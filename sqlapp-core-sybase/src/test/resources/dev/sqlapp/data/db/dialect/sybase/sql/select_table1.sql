@@ -56,7 +56,7 @@ WHERE 1=1
 	AND colC like /*'%' + colC_contains + '%'*/''
 	/*end*/
 /*if !_countSql && isNotEmpty(_orderBy) */
-ORDER BY /*$_orderBy;sqlKeywordCheck=true*/colA,colB
+ORDER BY /*$_orderBy;orderBy*/colA,colB
 /*end*/
 /*if isNotEmpty(_offset) */
 OFFSET /*_offset*/1 ROWS

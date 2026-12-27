@@ -230,7 +230,7 @@ class TwoWaySqlRegressionTest {
 		assertEquals(List.of(), bindValues(evaluated));
 		assertTrue(evaluated.getSql().contains(CountSqlConverter.COUNT_MARKER));
 
-		final SqlNode unsafe = parser.parse(dialect, "SELECT /*#x*/ FROM t");
+		final SqlNode unsafe = parser.parse(dialect, "SELECT /*#x;orderBy*/ FROM t");
 		assertThrows(SqlSecurityException.class, () -> unsafe.eval(Map.of("x", "a; DROP TABLE t")));
 	}
 
@@ -247,7 +247,7 @@ class TwoWaySqlRegressionTest {
 	void streamAndSchemaDirectivesEvaluateInCurrentForm() {
 		final ByteArrayInputStream in = new ByteArrayInputStream(new byte[] { 1, 2 });
 		final ByteArrayOutputStream out = new ByteArrayOutputStream();
-		final SqlParameterCollection streamEval = parser.parse(dialect, "/*@in src*/ /*@out dst*/ SELECT 1")
+		final SqlParameterCollection streamEval = parser.parse(dialect, "/*%in src*/ /*%out dst*/ SELECT 1")
 				.eval(Map.of("src", in, "dst", out));
 		assertEquals("SELECT 1", normalize(streamEval.getSql()));
 		assertSame(in, streamEval.getInputStream());
@@ -267,14 +267,14 @@ class TwoWaySqlRegressionTest {
 		table.getRows().add(row2);
 
 		final SqlParameterCollection valuesEval = parser
-				.parse(dialect, "INSERT INTO t (id, name) /*VALUES*/VALUES (/*id*/0, /*name*/'a')/*END*/")
+				.parse(dialect, "INSERT INTO t (id, name) /*%values*/VALUES (/*id*/0, /*name*/'a')/*END*/")
 				.eval(table, SqlEvaluationOptions.of(dialect));
 		assertEquals("INSERT INTO t (id, name) SELECT ?, ? FROM (VALUES(0)) UNION ALL SELECT ?, ? FROM (VALUES(0))",
 				normalize(valuesEval.getSql()).replaceAll(",\\s*", ", "));
 		assertEquals(List.of(1, "Alice", 2, "Bob"), bindValues(valuesEval));
 
 		final SqlParameterCollection rowsEval = parser
-				.parse(dialect, "SELECT * FROM t WHERE 1 = 1 /*ROWS=(keyType=PRIMARY_KEY)*/")
+				.parse(dialect, "SELECT * FROM t WHERE 1 = 1 /*%rows keyType=PRIMARY_KEY*/")
 				.eval(table, SqlEvaluationOptions.of(dialect));
 		assertTrue(normalize(rowsEval.getSql()).contains("id"), rowsEval.getSql());
 		assertEquals(List.of(1, 2), bindValues(rowsEval));

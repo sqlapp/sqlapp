@@ -37,11 +37,11 @@ public abstract class AbstractInsertRowsFactory<S extends AbstractSqlBuilder<?>>
 
 	@Override
 	protected void addValues(final S builder) {
-		builder.lineBreak()._add("/*VALUES*/").values();
+		builder.lineBreak()._add("/*%values*/").values();
 	}
 
 	@Override
 	protected void addInsertAfter(final Table table, final S builder) {
-		builder._add("/*END*/");
+		builder._add("/*end*/");
 	}
 }

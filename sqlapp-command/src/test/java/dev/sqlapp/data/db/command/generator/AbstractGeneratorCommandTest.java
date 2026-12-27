@@ -193,7 +193,7 @@ public abstract class AbstractGeneratorCommandTest extends AbstractDbCommandTest
 				"create table \"BBB\" (id int primary key, text varchar(10))", "drop table \"BBB\" IF EXISTS");
 		final Long time1 = time2 - 1;
 		handler.addUpDownSql(time1.toString(), "create table1",
-				"create /*#schemaName*/table \"AAA\" (id int primary key, text varchar(10))",
+				"create table \"AAA\" (id int primary key, text varchar(10))",
 				"drop table \"AAA\" IF EXISTS");
 		final Long time3 = time2 + 1;
 		handler.addUpDownSql(time3.toString(), "create table3",

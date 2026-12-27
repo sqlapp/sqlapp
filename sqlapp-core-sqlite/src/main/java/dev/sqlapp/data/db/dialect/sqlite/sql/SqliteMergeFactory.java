@@ -208,12 +208,12 @@ public class SqliteMergeFactory extends SqliteInsertFactory {
 
 		@Override
 		protected void addValues(SqliteSqlBuilder builder) {
-			builder.lineBreak()._add("/*VALUES*/").values();
+			builder.lineBreak()._add("/*%values*/").values();
 		}
 
 		@Override
 		protected void addInsertAfter(Table table, SqliteSqlBuilder builder) {
-			builder._add("/*END*/");
+			builder._add("/*end*/");
 			super.addInsertAfter(table, builder);
 		}
 	}

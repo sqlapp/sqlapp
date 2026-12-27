@@ -79,6 +79,18 @@ INSERT パスは、JDBC `addBatch` および `executeBatch` と構成された `
 
 `insertMethod` は行の書き込み方法を選びます。`JDBC_BATCH`（既定）は `insertSql` を使う JDBC バッチです。`AUTO` は通常の INSERT と同じ行を書ける場合にデータベースのバルク挿入（PostgreSQL COPY、MySQL LOAD DATA、SQL Server bulk copy）を使い、それ以外は JDBC バッチに戻ります。`NATIVE` はバルク挿入を必須にします。カスタマイズされた `insertSql`、identity 列を持つテーブル、既存行をスキップする既定の INSERT（一意キー）には使いません。テーブルを1回で書くため `batchesPerCommit` は適用されません。
 
+1つの `insertSql` で、親と子の行を挿入できます。`/*%statement generatedKeys=true*/` を付けると、
+そのステートメントで生成されたキーが、列名と同じ名前で後のステートメントに渡ります。
+
+```sql
+/*%statement generatedKeys=true*/
+INSERT INTO orders (name) VALUES (/*NAME*/'x');
+INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
+```
+
+JDBC バッチのキーを返さないデータベースでは、このような行を1行ずつ挿入します。
+データベースが各行に1つのキーを返さない場合、実行は失敗します。
+
 ルックアップ クエリ/ファイルの結果はメモリにキャッシュされるため、JDBC バッチ処理は一定の総メモリ使用量を意味しません。ルックアップ データセットのサイズを適切に保ち、生成されるボリュームを増やすときにヒープの使用量と挿入時間を測定します。
 
 ## スケールアップする前に結果を確認する {#check-the-result-before-scaling-up}

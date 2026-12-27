@@ -23,6 +23,7 @@ import java.util.List;
 
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParameterDefinition;
+import dev.sqlapp.jdbc.sql.GeneratedKey;
 import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
@@ -79,6 +80,15 @@ public class SqlNode extends Node {
 
 	public SqlType getSqlType() {
 		return this.sqlType;
+	}
+
+	/**
+	 * @return whether {@code /*%statement generatedKeys=true*&#47;} asks for the
+	 *         generated keys of this statement
+	 */
+	public boolean returnsGeneratedKeys() {
+		return getChildNodes().stream().anyMatch(node -> node instanceof StatementNode statement
+				&& statement.getGeneratedKey() == GeneratedKey.RETURN_GENERATED_KEYS);
 	}
 
 	@Override

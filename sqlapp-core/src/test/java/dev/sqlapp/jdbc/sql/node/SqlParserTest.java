@@ -33,7 +33,7 @@ public class SqlParserTest {
 		Dialect dialect = DialectResolver.getInstance().getDefaultDialect();
 		final String sql = """
 				MERGE "tableA" AS target_
-				USING ( /*VALUES*/VALUES ( '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
+				USING ( /*%values*/VALUES ( '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
 				ON (
 					target_."cola" = source_."cola"
 				)
@@ -67,7 +67,7 @@ public class SqlParserTest {
 		}
 		final String expected = """
 				MERGE "tableA" AS target_
-				USING ( /*VALUES*/VALUES ) AS source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
+				USING ( /*%values*/VALUES ) AS source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
 				ON (
 					target_."cola" = source_."cola"
 				)

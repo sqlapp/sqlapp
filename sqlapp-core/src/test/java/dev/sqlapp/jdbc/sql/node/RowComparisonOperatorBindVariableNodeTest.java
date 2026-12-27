@@ -56,11 +56,11 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		list.add(table);
 		list.add(table2);
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
-		Node node = SqlParser.getInstance().parse(dialect, "/*ROW>=(target=PARENT;prefix=a.)*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%row >=;target=PARENT;prefix=a.*/");
 		assertEquals(1, node.getChildNodes().size());
 		RowComparisonOperatorBindVariableNode bindVariableNode = (RowComparisonOperatorBindVariableNode) node
 				.getChildNodes().get(0);
-		assertEquals("/*ROW>=(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
+		assertEquals("/*%row >=;target=PARENT;prefix=a.*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
 				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
@@ -95,11 +95,11 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		list.add(table);
 		list.add(table2);
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
-		Node node = SqlParser.getInstance().parse(dialect, "/*ROW>(target=PARENT;prefix=a.)*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%row >;target=PARENT;prefix=a.*/");
 		assertEquals(1, node.getChildNodes().size());
 		RowComparisonOperatorBindVariableNode bindVariableNode = (RowComparisonOperatorBindVariableNode) node
 				.getChildNodes().get(0);
-		assertEquals("/*ROW>(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
+		assertEquals("/*%row >;target=PARENT;prefix=a.*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
 				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
@@ -134,11 +134,11 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		list.add(table);
 		list.add(table2);
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
-		Node node = SqlParser.getInstance().parse(dialect, "/*ROW<(target=PARENT;prefix=a.)*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%row <;target=PARENT;prefix=a.*/");
 		assertEquals(1, node.getChildNodes().size());
 		RowComparisonOperatorBindVariableNode bindVariableNode = (RowComparisonOperatorBindVariableNode) node
 				.getChildNodes().get(0);
-		assertEquals("/*ROW<(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
+		assertEquals("/*%row <;target=PARENT;prefix=a.*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
 				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
@@ -172,11 +172,11 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		list.add(table);
 		list.add(table2);
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
-		Node node = SqlParser.getInstance().parse(dialect, "/*ROW<=(target=PARENT;prefix=a.)*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%row <=;target=PARENT;prefix=a.*/");
 		assertEquals(1, node.getChildNodes().size());
 		RowComparisonOperatorBindVariableNode bindVariableNode = (RowComparisonOperatorBindVariableNode) node
 				.getChildNodes().get(0);
-		assertEquals("/*ROW<=(target=PARENT;prefix=a.)*/", bindVariableNode.getSql());
+		assertEquals("/*%row <=;target=PARENT;prefix=a.*/", bindVariableNode.getSql());
 		assertEquals("PARENT", bindVariableNode.getTarget());
 		SqlParameterCollection sqlParameterCollection = bindVariableNode
 				.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
@@ -214,7 +214,7 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		list.add(table);
 		list.add(table2);
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
-		Node node = SqlParser.getInstance().parse(dialect, "/*ROW>=(target=PARENT;prefix=a.)*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%row >=;target=PARENT;prefix=a.*/");
 		assertEquals(1, node.getChildNodes().size());
 		RowComparisonOperatorBindVariableNode bindVariableNode = (RowComparisonOperatorBindVariableNode) node
 				.getChildNodes().get(0);
@@ -257,7 +257,7 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		list.add(table);
 		list.add(table2);
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
-		Node node = SqlParser.getInstance().parse(dialect, "/*ROW>=(target=PARENT)*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%row >=;target=PARENT*/");
 		assertEquals(1, node.getChildNodes().size());
 		SqlParameterCollection sqlParameterCollection = node.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
 			p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
@@ -300,7 +300,7 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		list.add(table);
 		list.add(table2);
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
-		Node node = SqlParser.getInstance().parse(dialect, "/*ROW=(target=PARENT)*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%row =;target=PARENT*/");
 		assertEquals(1, node.getChildNodes().size());
 		SqlParameterCollection sqlParameterCollection = node.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
 			p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));
@@ -339,7 +339,7 @@ public class RowComparisonOperatorBindVariableNodeTest {
 		list.add(table);
 		list.add(table2);
 		TableRelationTreeHolder tableRelationTreeHolder = new TableRelationTreeHolder(list);
-		Node node = SqlParser.getInstance().parse(dialect, "/*ROW>=(target=PARENT)*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%row >=;target=PARENT*/");
 		assertEquals(1, node.getChildNodes().size());
 		SqlParameterCollection sqlParameterCollection = node.eval((Object) null, SqlEvaluationOptions.of(dialect), p -> {
 			p.setTableRelation(tableRelationTreeHolder.getTableRelation(table));

@@ -35,7 +35,7 @@ public class ParameterMakerFactoryTest {
 
 	@Test
 	public void test1() {
-		String sql = "  /*@name=abc;type=int@*/  ";
+		String sql = "  /*%param abc;type=INT*/  ";
 		List<ParameterMarkerNode> list = SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
 				.filter(ParameterMarkerNode.class::isInstance)
 				.map(ParameterMarkerNode.class::cast)
@@ -47,7 +47,7 @@ public class ParameterMakerFactoryTest {
 		node.eval(context, sqlParameterCollection);
 		assertEquals("", sqlParameterCollection.getSql());
 		assertEquals("abc", node.getParameterDefinition().getName());
-		assertEquals("int", node.getParameterDefinition().getType());
+		assertEquals("INT", node.getParameterDefinition().getType());
 	}
 
 }

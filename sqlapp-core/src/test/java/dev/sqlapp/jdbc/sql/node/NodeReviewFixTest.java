@@ -129,7 +129,7 @@ class NodeReviewFixTest {
 
 	@Test
 	void valuesWithoutRowsIsRejectedWithMessage() {
-		Node root = parse("/*VALUES*/VALUES(/*colA*/0)/*END*/");
+		Node root = parse("/*%values*/VALUES(/*colA*/0)/*END*/");
 		Map<String, Object> context = CommonUtils.map();
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> root.eval(context));
 		assertTrue(e.getMessage().contains("VALUES"), e.getMessage());
@@ -137,47 +137,12 @@ class NodeReviewFixTest {
 
 	@Test
 	void valuesRowTemplateIsEvaluatedOncePerRow() {
-		Node root = parse("/*VALUES*/VALUES(/*colA*2*/0)/*END*/");
+		Node root = parse("/*%values*/VALUES(/*colA*2*/0)/*END*/");
 		AtomicInteger count = new AtomicInteger();
 		SqlParameterCollection parameters = root.eval(table(3),
 				SqlEvaluationOptions.of(dialect, null, new CountingEvaluator(count)));
 		assertEquals(3, count.get());
 		assertEquals(3, parameters.getParameterSize());
-	}
-
-	// ReplaceVariableNode
-
-	@Test
-	void replaceWithLengthKeepsTrailingTextWhenValueIsNull() {
-		Node root = parse("SELECT * FROM /*$name;length=3*/abc_suffix");
-		Map<String, Object> context = CommonUtils.map();
-		context.put("name", null);
-		assertEquals("SELECT * FROM _suffix", root.eval(context).getSql().trim());
-		context.put("name", "xyz");
-		assertEquals("SELECT * FROM xyz_suffix", root.eval(context).getSql().trim());
-	}
-
-	@Test
-	void replaceLengthIsValidated() {
-		assertThrows(IllegalArgumentException.class, () -> parse("/*$name;length=20*/abc"));
-		assertThrows(IllegalArgumentException.class, () -> parse("/*$name;length=x*/abc"));
-		assertThrows(IllegalArgumentException.class, () -> parse("/*$name;length=-1*/abc"));
-	}
-
-	// sanitize
-
-	@Test
-	void sanitizeDoesNotRebuildRemovedTokens() {
-		assertEquals("", CommentNode.sanitize("//**"));
-		assertEquals("", CommentNode.sanitize("**//"));
-		assertEquals("", CommentNode.sanitize("-;-"));
-		assertEquals("a''b", CommentNode.sanitize("a'b"));
-		assertEquals("'a''b'", CommentNode.sanitize("'a'b'"));
-	}
-
-	@Test
-	void sanitizeAcceptsSingleQuote() {
-		assertEquals("''", CommentNode.sanitize("'"));
 	}
 
 	private static final class CountingEvaluator implements CachedEvaluator {

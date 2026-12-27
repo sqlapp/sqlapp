@@ -50,7 +50,33 @@ public class SqlSplitter {
 	public List<SplitResult> parse(String input) {
 		statements = CommonUtils.list();
 		parse(createSqlTokenizer(input));
+		attachLeadingDirectives();
 		return statements;
+	}
+
+	/**
+	 * Keeps {@code /*%…*&#47;} directives before the first word of a statement with
+	 * that statement. Otherwise they are split off as comments, and their settings
+	 * are lost.
+	 */
+	private void attachLeadingDirectives() {
+		final List<SplitResult> results = CommonUtils.list();
+		final StringBuilder directives = new StringBuilder();
+		for (final SplitResult result : statements) {
+			if (result.getTextType().isComment() && result.getText().trim().startsWith("/*%")) {
+				directives.append(result.getText().trim()).append('\n');
+			} else if (!result.getTextType().isComment() && !directives.isEmpty()) {
+				result.setText(directives + result.getText());
+				directives.setLength(0);
+				results.add(result);
+			} else {
+				results.add(result);
+			}
+		}
+		if (!directives.isEmpty()) {
+			throw new IllegalArgumentException("No statement follows the directive " + directives.toString().trim());
+		}
+		statements = results;
 	}
 
 	/**

@@ -34,7 +34,7 @@ class JdbcBatchUpdateSafetyTest {
 	@Test
 	void rejectsDynamicTemplatesBeforeAccessingTheConnection() {
 		for (String sql : List.of("UPDATE t SET v=1 /*if flag*/ WHERE id=1 /*end*/",
-				"DELETE FROM t WHERE id IN /*ids*/(0)", "/*for x:items*/ /*x*/0 /*end*/", "SELECT /*# value */",
+				"DELETE FROM t WHERE id IN /*ids*/(0)", "/*for x:items*/ /*x*/0 /*end*/", "SELECT /*#value;literal*/",
 				"SELECT /*include 'part'*/")) {
 			JdbcBatchUpdateHandler handler = new JdbcBatchUpdateHandler(parse(sql));
 			IllegalArgumentException error = assertThrows(IllegalArgumentException.class,

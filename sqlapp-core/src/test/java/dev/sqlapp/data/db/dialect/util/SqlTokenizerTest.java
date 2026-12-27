@@ -35,7 +35,7 @@ public class SqlTokenizerTest extends AbstractTest {
 		final SqlTokenizer sqlTokenizer = new SqlTokenizer(FileUtils.getResource(this, "split.sql"));
 		sqlTokenizer.hasNext();
 		String value = sqlTokenizer.next();
-		assertEquals("use master/*#schemaNameSuffix*/", value);
+		assertEquals("use master/*#schemaNameSuffix;raw*/", value);
 		assertFalse(sqlTokenizer.isComment());
 		sqlTokenizer.hasNext();
 		value = sqlTokenizer.next();

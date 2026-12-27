@@ -620,6 +620,37 @@ BIGTIMEとBIGDATETIMEにはASE 15.5以降が必要です。これらの列をOTH
   `schemaName(SqlComparisonOperator.IN, names)` の代わりに `schemaName(names)` を渡してください。
   ほかの比較はSQLに書きます。
 
+## 2-way SQLの文字列出力とディレクティブ {#text-output-and-directives-in-two-way-sql}
+
+以前の書き方はSQLの解析時に失敗し、メッセージに新しい書き方が出ます。
+
+| 以前 | 現在 |
+|---|---|
+| `/*#x*/`, `/*$x*/sample` | モードを付ける: `;identifier`, `;literal`, `;orderBy`, `;raw` |
+| `/*$x;length=3*/ALL_USERS` | `/*$x + '_USERS';identifier*/ALL_USERS` |
+| `/*$x;sqlKeywordCheck=true*/` | `/*$x;orderBy*/` |
+| `/*VALUES*/VALUES … /*END*/` | `/*%values*/VALUES … /*end*/` |
+| `/*ROWS=(target=ROOT)*/` | `/*%rows target=ROOT*/` |
+| `/*ROW>(columns=(A))*/` | `/*%row >;columns=(A)*/` |
+| `/*@name=x;type=int@*/` | `/*%param x;type=INT*/` |
+| `/*@in expr*/`, `/*@out expr*/` | `/*%in expr*/`, `/*%out expr*/` |
+| `/*query(generatedKey=RETURN_GENERATED_KEYS)*/` | `/*%statement generatedKeys=true*/` |
+
+- 文字列出力は、値から `--`、`;`、コメント記号を取り除かなくなりました。モードが受け付けない値は
+  `SqlSecurityException` で失敗します。null も、`literal` 以外では失敗します。
+  空の文字列は `raw` と `literal` が受け付けます。
+- `literal` は数値と真偽値を引用符なしで書き出します。以前は文字列でした。
+- `%statement` は、書かれたオプションだけを適用します。`query` は、フェッチサイズ 1024 などの既定値も
+  設定していました。
+- スクリプトを分割しても、先頭の `/*%…*/` ディレクティブはそのステートメントに付いたままです。
+  後にステートメントがないディレクティブはエラーです。
+- `GenerateDataInsertCommand` は、生成されたキーを同じ `insertSql` の後のステートメントに渡します。
+  JDBCバッチのキーを返さないデータベースでは、そのような `insertSql` を1行ずつ実行します。
+  1行分のステートメントの途中でコミットすることはなくなりました。
+- Transform のモデルの行コメントにある `/*$ref*/` は、そのまま残ります。
+- Java: `QueryNode` は `StatementNode` に、`OutputVariableNode.OutputMode` は `OutputMode` に変わりました。
+  `ReplaceVariableNode.getLength()` と `getSqlKeywordCheck()` は削除しました。
+
 ## シーケンスとIDENTITYの次の値 {#sequence-and-identity-next-value}
 
 `lastValue`と`identityLastValue`は、最後に発行した値ではなく、以前から次に発行する値を保持していました。

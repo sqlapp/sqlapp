@@ -30,27 +30,38 @@ import dev.sqlapp.jdbc.sql.ResultSetType;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 
 /**
- * JDBCのクエリのノード
- *
- * @author tatsuo satoh
+ * {@code /*%statement …*&#47;}: JDBC settings of the statement that contains it.
+ * Only the given options are applied. Writes no SQL.
  */
-public class QueryNode extends CommentNode {
+public class StatementNode extends CommentNode {
 
-	private Integer fetchSize = 1024;
-	private ResultSetType resultSetType = ResultSetType.getDefault();
-	private ResultSetConcurrency resultSetConcurrency = ResultSetConcurrency.getDefault();
-	private ResultSetHoldability resultSetHoldability = ResultSetHoldability.getDefault();
-	private GeneratedKey generatedKey = GeneratedKey.getDefault();
-	private FetchDirection fetchDirection = FetchDirection.getDefault();
+	private Integer fetchSize;
+	private ResultSetType resultSetType;
+	private ResultSetConcurrency resultSetConcurrency;
+	private ResultSetHoldability resultSetHoldability;
+	private GeneratedKey generatedKey;
+	private FetchDirection fetchDirection;
 
 	@Override
 	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
-		sqlParameters.setResultSetConcurrency(this.getResultSetConcurrency());
-		sqlParameters.setResultSetHoldability(this.getResultSetHoldability());
-		sqlParameters.setResultSetType(this.getResultSetType());
-		sqlParameters.setFetchSize(this.getFetchSize());
-		sqlParameters.setFetchDirection(this.getFetchDirection());
-		sqlParameters.setGeneratedKey(this.getGeneratedKey());
+		if (resultSetConcurrency != null) {
+			sqlParameters.setResultSetConcurrency(resultSetConcurrency);
+		}
+		if (resultSetHoldability != null) {
+			sqlParameters.setResultSetHoldability(resultSetHoldability);
+		}
+		if (resultSetType != null) {
+			sqlParameters.setResultSetType(resultSetType);
+		}
+		if (fetchSize != null) {
+			sqlParameters.setFetchSize(fetchSize);
+		}
+		if (fetchDirection != null) {
+			sqlParameters.setFetchDirection(fetchDirection);
+		}
+		if (generatedKey != null) {
+			sqlParameters.setGeneratedKey(generatedKey);
+		}
 		sqlParameters.markDirectiveBoundary();
 		return true;
 	}

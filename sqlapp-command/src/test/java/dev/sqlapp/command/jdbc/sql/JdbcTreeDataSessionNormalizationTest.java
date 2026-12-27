@@ -166,7 +166,7 @@ class JdbcTreeDataSessionNormalizationTest extends AbstractDbCommandTest {
 					INNER JOIN PRODUCTS p
 					  ON (fo.PRODUCT_NAME=p.PRODUCT_NAME)
 					WHERE 1=1
-					  /*ROWS=(target=ROOT;columns=(CUSTOMER_ID);mapping=(CUSTOMER_ID->ID);prefix=c.)*/
+					  /*%rows target=ROOT;columns=(CUSTOMER_ID);mapping=(CUSTOMER_ID->ID);prefix=c.*/
 					ORDER BY c.ID, p.ID
 					""";
 			session.select(orderDetails, selectForOrderDetails);

@@ -31,6 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.DbDataType;
@@ -61,6 +62,16 @@ public final class TwoWaySqlParser {
 
 	private static final ConcurrentHashMap<Class<? extends Dialect>, List<String>> DEFAULT_LITERALS_CACHE = new ConcurrentHashMap<>();
 	private static final ConcurrentHashMap<String, Boolean> VALID_MVEL_CACHE = new ConcurrentHashMap<>();
+
+	private static final Pattern MODEL_REFERENCE = Pattern
+			.compile("\\s*(?:ref|source)(?![\\p{L}\\p{N}_$])");
+	private static final Pattern REMOVED_ROWS = Pattern.compile("ROWS\\s*=\\s*\\(");
+	private static final Pattern REMOVED_ROW = Pattern.compile("ROW\\s*(?:<=|>=|=|<|>)\\s*\\(");
+	private static final Pattern REMOVED_QUERY = Pattern.compile("query\\s*\\([^)]*=");
+	private static final Pattern REMOVED_STREAM = Pattern.compile("@(?:in|out)\\s");
+	/** Words that follow a {@code $} output only when its sample was left out. */
+	private static final Set<String> CLAUSE_KEYWORDS = Set.of("SELECT", "FROM", "WHERE", "GROUP", "HAVING", "ORDER",
+			"UNION", "JOIN", "ON", "SET", "VALUES", "INTO", "LIMIT", "OFFSET", "FETCH");
 
 	private TwoWaySqlParser() {
 	}
@@ -158,6 +169,8 @@ public final class TwoWaySqlParser {
 		/** Lower bound of token index for the current pending static span (for column/operator lookback). */
 		private int staticTokenFloor = 0;
 		private boolean inLineElse = false;
+		/** Offset of {@code /*%statement*&#47;}, or -1. */
+		private int statementOffset = -1;
 
 		ParserState(final String sql, final SqlLexicalSettings settings, final List<String> dialectDefaultLiterals,
 				final TokenBuffer tokens, final SqlNode root) {
@@ -431,13 +444,10 @@ public final class TwoWaySqlParser {
 				return handlePercentDirective(index, start, end, bodyStart, bodyEnd);
 			}
 
-			// 4. Legacy directives kept until Phase 5 (VALUES, ROWS=, ROW, query, @)
-			final int legacyNext = tryLegacyDirective(index, start, end, bodyStart, bodyEnd);
-			if (legacyNext >= 0) {
-				return legacyNext;
-			}
+			// 4. Removed spellings of the % directives
+			rejectRemovedDirective(index, start, end, bodyStart, bodyEnd);
 
-			// 5. # or $ output directives (kept in Phase 3 semantics until Phase 5)
+			// 5. # or $ text output
 			if (first == '#') {
 				return handleOutputVariable(index, start, end, bodyStart + 1, bodyEnd);
 			}
@@ -623,147 +633,391 @@ public final class TwoWaySqlParser {
 		private int handlePercentDirective(final int index, final int start, final int end,
 				final int bodyStart, final int bodyEnd) {
 			final int nameStart = bodyStart + 1;
-			if (matchesKeywordAt(nameStart, bodyEnd, "COUNT")
-					&& skipHorizontalSpaces(nameStart + 5, bodyEnd) == bodyEnd) {
-				// Preserve /*%count*/ for CountSqlConverter.
-				appendStatic(start, end);
-				return index + 1;
+			int nameEnd = nameStart;
+			while (nameEnd < bodyEnd && isIdentPart(sql.charAt(nameEnd))) {
+				nameEnd++;
 			}
-			throw parseError("Unknown % directive: " + sql.substring(start, end), start, -1);
+			final String body = sql.substring(nameEnd, bodyEnd).trim();
+			if (nameEnd == bodyEnd || isWhitespace(sql.charAt(nameEnd))) {
+				switch (sql.substring(nameStart, nameEnd).toLowerCase(Locale.ROOT)) {
+				case "count":
+					requireNoOptions(body, start, end);
+					// Preserve /*%count*/ for CountSqlConverter.
+					appendStatic(start, end);
+					return index + 1;
+				case "param":
+					return handleParam(index, start, end, body);
+				case "in":
+					return handleStream(index, start, end, body, new InputStreamNode());
+				case "out":
+					return handleStream(index, start, end, body, new OutputStreamNode());
+				case "values":
+					requireNoOptions(body, start, end);
+					return handleValues(index, start, end);
+				case "rows":
+					return addCommentNode(parseRows(start, body), index, start, end, body);
+				case "row":
+					return addCommentNode(parseRow(start, body), index, start, end, body);
+				case "statement":
+					return addCommentNode(parseStatement(start, body), index, start, end, body);
+				default:
+					break;
+				}
+			}
+			throw parseError("Unknown % directive: " + sql.substring(start, end)
+					+ ". Use count, param, in, out, values, rows, row or statement", start, -1);
 		}
 
-		private int tryLegacyDirective(final int index, final int start, final int end,
-				final int bodyStart, final int bodyEnd) {
-			final char first = sql.charAt(bodyStart);
-			// /*VALUES*/ VALUES ... /*END*/
-			if ((first == 'V' || first == 'v') && matchesKeywordAt(bodyStart, bodyEnd, "VALUES")
-					&& skipHorizontalSpaces(bodyStart + 6, bodyEnd) == bodyEnd) {
-				int next = index + 1;
-				if (next < tokens.size() && tokens.kind(next) == Kind.WHITESPACE) {
-					next++;
+		private void requireNoOptions(final String body, final int start, final int end) {
+			if (!body.isEmpty()) {
+				throw parseError("Unexpected text in " + sql.substring(start, end), start, -1);
+			}
+		}
+
+		private int addCommentNode(final CommentNode node, final int index, final int start, final int end,
+				final String expression) {
+			node.setIndex(start);
+			node.setMatchText(sql.substring(start, end));
+			node.setSql(node.getMatchText());
+			node.setExpression(expression);
+			addDirectiveNode(node, index + 1);
+			return index + 1;
+		}
+
+		private int handleParam(final int index, final int start, final int end, final String body) {
+			final List<String> parts = splitTopLevelSemicolons(body);
+			final String name = parts.get(0).trim();
+			if (!isSingleVariableIdentifier(name)) {
+				throw parseError("Expected a parameter name, as in /*%param name;type=INT*/: "
+						+ sql.substring(start, end), start, -1);
+			}
+			final String type = parseOptions(parts, 1, start, "type").get("type");
+			if (type != null) {
+				parseDataType(type, start);
+			}
+			final ParameterMarkerNode node = new ParameterMarkerNode();
+			node.setParameterDefinition(new ParameterDefinition(name, type));
+			return addCommentNode(node, index, start, end, name);
+		}
+
+		private int handleStream(final int index, final int start, final int end, final String body,
+				final CommentNode node) {
+			if (body.isEmpty()) {
+				throw parseError("Missing expression in " + sql.substring(start, end), start, -1);
+			}
+			validateMvelExpression(body, start);
+			return addCommentNode(node, index, start, end, body);
+		}
+
+		private int handleValues(final int index, final int start, final int end) {
+			final int next = skipWs(index + 1);
+			if (next >= tokens.size() || !tokens.matchesKeyword(next, "VALUES")) {
+				throw parseError("/*%values*/ must be followed by VALUES", start, -1);
+			}
+			final ValuesBindVariableNode node = new ValuesBindVariableNode();
+			node.setIndex(start);
+			node.setMatchText(sql.substring(start, tokens.end(next)));
+			node.setSql(node.getMatchText());
+			node.setExpression(tokens.text(next));
+			addDirectiveNode(node, next + 1);
+			stack.push(new BlockFrame(node, start));
+			return next + 1;
+		}
+
+		/**
+		 * Reads {@code key=value} options in any order. Unknown and repeated keys are
+		 * errors.
+		 */
+		private Map<String, String> parseOptions(final List<String> parts, final int from, final int start,
+				final String... keys) {
+			final Map<String, String> result = new HashMap<>();
+			for (int i = from; i < parts.size(); i++) {
+				final String part = parts.get(i).trim();
+				if (part.isEmpty()) {
+					continue;
 				}
+				final int eq = part.indexOf('=');
+				if (eq <= 0 || eq == part.length() - 1) {
+					throw parseError("Invalid option '" + part + "'. Write key=value", start, -1);
+				}
+				final String name = part.substring(0, eq).trim();
+				String key = null;
+				for (final String candidate : keys) {
+					if (candidate.equalsIgnoreCase(name)) {
+						key = candidate;
+					}
+				}
+				if (key == null) {
+					throw parseError("Unknown option '" + name + "'. Use " + String.join(", ", keys), start, -1);
+				}
+				if (result.put(key, part.substring(eq + 1).trim()) != null) {
+					throw parseError("Duplicate option '" + name + "'", start, -1);
+				}
+			}
+			return result;
+		}
+
+		private DataType parseDataType(final String value, final int start) {
+			try {
+				return DataType.valueOf(value);
+			} catch (final IllegalArgumentException e) {
+				throw parseError("Invalid data type '" + value + "'", start, -1, e);
+			}
+		}
+
+		private RowsEqualsBindVariableNode parseRows(final int start, final String body) {
+			final Map<String, String> options = parseOptions(splitTopLevelSemicolons(body), 0, start, "target",
+					"keyType", "prefix", "columns", "mapping");
+			final RowsEqualsBindVariableNode node = new RowsEqualsBindVariableNode();
+			node.setTarget(parseTarget(options, start));
+			node.setKeyType(parseKeyType(options, start));
+			node.setPrefix(options.get("prefix"));
+			if (options.containsKey("columns")) {
+				node.setColumns(parseNames(options.get("columns"), "columns=(A,B)", start));
+			}
+			if (options.containsKey("mapping")) {
+				final Map<String, String> mapping = CommonUtils.upperMap();
+				for (final String entry : parseNames(options.get("mapping"), "mapping=(A->B,C->D)", start)) {
+					final int arrow = entry.indexOf("->");
+					final String from = arrow < 0 ? "" : entry.substring(0, arrow).trim();
+					final String to = arrow < 0 ? "" : entry.substring(arrow + 2).trim();
+					if (from.isEmpty() || to.isEmpty()) {
+						throw parseError("Invalid mapping '" + entry + "'. Write mapping=(A->B,C->D)", start, -1);
+					}
+					mapping.put(from, to);
+				}
+				node.setMapping(mapping);
+			}
+			return node;
+		}
+
+		private RowComparisonOperatorBindVariableNode parseRow(final int start, final String body) {
+			final List<String> parts = splitTopLevelSemicolons(body);
+			final RowComparisonOperator operator = RowComparisonOperator.parse(parts.get(0).trim());
+			if (operator == null) {
+				throw parseError("/*%row*/ needs a comparison operator first, as in /*%row >;columns=(A)*/. "
+						+ "Use =, <, <=, > or >=", start, -1);
+			}
+			final Map<String, String> options = parseOptions(parts, 1, start, "target", "keyType", "prefix",
+					"columns");
+			final RowComparisonOperatorBindVariableNode node = new RowComparisonOperatorBindVariableNode();
+			node.setRowComparisonOperator(operator);
+			node.setTarget(parseTarget(options, start));
+			node.setKeyType(parseKeyType(options, start));
+			node.setPrefix(options.get("prefix"));
+			if (options.containsKey("columns")) {
+				node.setColumns(new LinkedHashSet<>(parseNames(options.get("columns"), "columns=(A,B)", start)));
+			}
+			return node;
+		}
+
+		private String parseTarget(final Map<String, String> options, final int start) {
+			final String target = options.get("target");
+			if (target != null && !"ROOT".equalsIgnoreCase(target) && !"PARENT".equalsIgnoreCase(target)) {
+				throw parseError("Invalid target '" + target + "'. Use ROOT or PARENT", start, -1);
+			}
+			return target;
+		}
+
+		private ColumnSelectionStrategy parseKeyType(final Map<String, String> options, final int start) {
+			final String text = options.get("keyType");
+			final ColumnSelectionStrategy keyType = ColumnSelectionStrategy.parse(text);
+			if (text != null && keyType == null) {
+				throw parseError("Invalid keyType '" + text + "'", start, -1);
+			}
+			return keyType;
+		}
+
+		private List<String> parseNames(final String value, final String usage, final int start) {
+			final List<String> names = new ArrayList<>();
+			if (value.startsWith("(") && value.endsWith(")")) {
+				for (final String name : value.substring(1, value.length() - 1).split(",", -1)) {
+					names.add(name.trim());
+				}
+			}
+			if (names.isEmpty() || names.contains("")) {
+				throw parseError("Invalid value '" + value + "'. Write " + usage, start, -1);
+			}
+			return names;
+		}
+
+		private StatementNode parseStatement(final int start, final String body) {
+			if (!stack.isEmpty()) {
+				throw parseError("/*%statement*/ is not allowed inside " + stack.peek().block.getMatchText(), start,
+						stack.peek().openerOffset);
+			}
+			if (statementOffset >= 0) {
+				throw parseError("/*%statement*/ is allowed once for each statement", start, statementOffset);
+			}
+			statementOffset = start;
+			final Map<String, String> options = parseOptions(splitTopLevelSemicolons(body), 0, start,
+					"generatedKeys", "fetchSize", "fetchDirection", "resultSetType", "resultSetConcurrency",
+					"resultSetHoldability");
+			if (options.isEmpty()) {
+				throw parseError("/*%statement*/ needs an option, as in /*%statement generatedKeys=true*/", start, -1);
+			}
+			final StatementNode node = new StatementNode();
+			final String keys = options.get("generatedKeys");
+			if (keys != null) {
+				if (!"true".equalsIgnoreCase(keys) && !"false".equalsIgnoreCase(keys)) {
+					throw parseError("Invalid generatedKeys '" + keys + "'. Use true or false", start, -1);
+				}
+				node.setGeneratedKey("true".equalsIgnoreCase(keys) ? GeneratedKey.RETURN_GENERATED_KEYS
+						: GeneratedKey.NO_GENERATED_KEYS);
+			}
+			final String fetchSize = options.get("fetchSize");
+			if (fetchSize != null) {
+				try {
+					node.setFetchSize(Integer.valueOf(fetchSize));
+				} catch (final NumberFormatException e) {
+					throw parseError("Invalid fetchSize '" + fetchSize + "'", start, -1, e);
+				}
+			}
+			node.setFetchDirection(parseEnum(FetchDirection.class, options, "fetchDirection", start));
+			node.setResultSetType(parseEnum(ResultSetType.class, options, "resultSetType", start));
+			node.setResultSetConcurrency(
+					parseEnum(ResultSetConcurrency.class, options, "resultSetConcurrency", start));
+			node.setResultSetHoldability(
+					parseEnum(ResultSetHoldability.class, options, "resultSetHoldability", start));
+			if (keys != null && (node.getResultSetType() != null || node.getResultSetConcurrency() != null
+					|| node.getResultSetHoldability() != null)) {
+				throw parseError("JDBC cannot combine generatedKeys with resultSetType, resultSetConcurrency or "
+						+ "resultSetHoldability", start, -1);
+			}
+			return node;
+		}
+
+		private <E extends Enum<E>> E parseEnum(final Class<E> type, final Map<String, String> options,
+				final String key, final int start) {
+			final String value = options.get(key);
+			if (value == null) {
+				return null;
+			}
+			final List<String> names = new ArrayList<>();
+			for (final E constant : type.getEnumConstants()) {
+				if (constant.name().equalsIgnoreCase(value)) {
+					return constant;
+				}
+				names.add(constant.name());
+			}
+			throw parseError("Invalid " + key + " '" + value + "'. Use " + String.join(", ", names), start, -1);
+		}
+
+		/** Directives of earlier versions fail with their new form instead of becoming comments. */
+		private void rejectRemovedDirective(final int index, final int start, final int end, final int bodyStart,
+				final int bodyEnd) {
+			final String body = sql.substring(bodyStart, bodyEnd).trim();
+			String replacement = null;
+			if ("VALUES".equalsIgnoreCase(body)) {
+				final int next = skipWs(index + 1);
 				if (next < tokens.size() && tokens.matchesKeyword(next, "VALUES")) {
-					final int valuesEnd = tokens.end(next);
-					final ValuesBindVariableNode node = new ValuesBindVariableNode();
-					node.setIndex(start);
-					node.setMatchText(sql.substring(start, valuesEnd));
-					node.setSql(node.getMatchText());
-					node.setExpression(tokens.text(next));
-					addDirectiveNode(node, next + 1);
-					stack.push(new BlockFrame(node, start));
-					return next + 1;
+					replacement = "/*%values*/";
+				}
+			} else if (REMOVED_ROWS.matcher(body).lookingAt()) {
+				replacement = "/*%rows target=ROOT;prefix=c.*/";
+			} else if (REMOVED_ROW.matcher(body).lookingAt()) {
+				replacement = "/*%row >;columns=(A)*/";
+			} else if (REMOVED_QUERY.matcher(body).lookingAt()) {
+				replacement = "/*%statement generatedKeys=true;fetchSize=10*/";
+			} else if (body.startsWith("@")) {
+				if (body.length() > 2 && body.endsWith("@")) {
+					replacement = "/*%param name;type=INT*/";
+				} else if (REMOVED_STREAM.matcher(body).lookingAt()) {
+					replacement = body.startsWith("@in") ? "/*%in expr*/" : "/*%out expr*/";
 				}
 			}
-			// /*ROWS=(...)*/
-			if (first == 'R' && bodyEnd - bodyStart >= 7
-					&& sql.regionMatches(bodyStart, "ROWS=(", 0, 6) && sql.charAt(bodyEnd - 1) == ')') {
-				final String selector = sql.substring(bodyStart + 6, bodyEnd - 1);
-				final RowsEqualsBindVariableNode node = parseRowsEquals(start, end, selector);
-				addDirectiveNode(node, index + 1);
-				return index + 1;
+			if (replacement != null) {
+				throw parseError(sql.substring(start, end) + " is no longer supported. Write " + replacement, start,
+						-1);
 			}
-			// /*ROW <op> (...)*/
-			if (first == 'R' && bodyEnd - bodyStart >= 6
-					&& sql.regionMatches(bodyStart, "ROW", 0, 3) && sql.charAt(bodyEnd - 1) == ')') {
-				final RowComparisonOperatorBindVariableNode node = tryParseRowComparison(start, end, bodyStart + 3,
-						bodyEnd - 1);
-				if (node != null) {
-					addDirectiveNode(node, index + 1);
-					return index + 1;
-				}
+		}
+
+		/** Sets the expression and the single required mode of a text output. */
+		private void setOutput(final OutputVariableNode node, final int start, final int end, final int exprStart,
+				final int exprEnd) {
+			final String text = sql.substring(start, end);
+			final List<String> parts = splitTopLevelSemicolons(sql.substring(exprStart, exprEnd));
+			final String expression = parts.get(0).trim();
+			if (expression.isEmpty()) {
+				throw parseError("Missing expression in " + text, start, -1);
 			}
-			// /*query(...)*/
-			if (first == 'q' && bodyEnd - bodyStart >= 7 && sql.regionMatches(bodyStart, "query", 0, 5)) {
-				final int openParen = skipHorizontalSpaces(bodyStart + 5, bodyEnd);
-				int closeParen = bodyEnd - 1;
-				while (closeParen > openParen && isWhitespace(sql.charAt(closeParen))) {
-					closeParen--;
-				}
-				if (openParen < closeParen && sql.charAt(openParen) == '(' && sql.charAt(closeParen) == ')') {
-					final String inner = sql.substring(openParen + 1, closeParen);
-					final QueryNode node = parseQueryNode(start, end, inner);
-					addDirectiveNode(node, index + 1);
-					return index + 1;
-				}
+			if (parts.size() != 2) {
+				throw parseError((parts.size() < 2 ? "Missing output mode in " : "Use one output mode in ") + text
+						+ ". Use one of " + OutputMode.spellings() + ", as in /*" + sql.charAt(start + 2) + expression
+						+ ";identifier*/", start, -1);
 			}
-			// /*@in ...*/, /*@out ...*/, /*@...@*/
-			if (first == '@') {
-				if (bodyEnd - bodyStart > 3 && sql.regionMatches(bodyStart, "@in", 0, 3)
-						&& isWhitespace(sql.charAt(bodyStart + 3))) {
-					final InputStreamNode node = new InputStreamNode();
-					node.setIndex(start);
-					node.setMatchText(sql.substring(start, end));
-					node.setSql(node.getMatchText());
-					node.setExpression(sql.substring(bodyStart + 3, bodyEnd));
-					addDirectiveNode(node, index + 1);
-					return index + 1;
-				}
-				if (bodyEnd - bodyStart > 4 && sql.regionMatches(bodyStart, "@out", 0, 4)
-						&& isWhitespace(sql.charAt(bodyStart + 4))) {
-					final OutputStreamNode node = new OutputStreamNode();
-					node.setIndex(start);
-					node.setMatchText(sql.substring(start, end));
-					node.setSql(node.getMatchText());
-					node.setExpression(sql.substring(bodyStart + 4, bodyEnd));
-					addDirectiveNode(node, index + 1);
-					return index + 1;
-				}
-				if (bodyEnd - bodyStart >= 3 && sql.charAt(bodyEnd - 1) == '@') {
-					final ParameterMarkerNode node = new ParameterMarkerNode();
-					node.setIndex(start);
-					node.setMatchText(sql.substring(start, end));
-					node.setSql(node.getMatchText());
-					node.setExpression(sql.substring(bodyStart + 1, bodyEnd - 1));
-					addDirectiveNode(node, index + 1);
-					return index + 1;
-				}
+			final OutputMode mode = OutputMode.parse(parts.get(1).trim());
+			if (mode == null) {
+				throw parseError("Unknown output mode '" + parts.get(1).trim() + "' in " + text + ". Use one of "
+						+ OutputMode.spellings(), start, -1);
 			}
-			return -1;
+			validateMvelExpression(expression, start);
+			node.setExpression(expression);
+			node.setOutputMode(mode);
 		}
 
 		private int handleOutputVariable(final int index, final int start, final int end,
 				final int exprStart, final int exprEnd) {
-			final String expr = sql.substring(exprStart, exprEnd);
 			final OutputVariableNode node = new OutputVariableNode();
+			setOutput(node, start, end, exprStart, exprEnd);
 			node.setIndex(start);
 			node.setMatchText(sql.substring(start, end));
 			node.setSql(node.getMatchText());
-			node.setExpression(expr);
 			addDirectiveNode(node, index + 1);
 			return index + 1;
 		}
 
 		private int handleReplaceVariable(final int index, final int start, final int end,
 				final int exprStart, final int exprEnd) {
-			// Legacy Phase-3 replacement sample: contiguous non-whitespace, non-'(' tokens immediately after */.
-			int next = index + 1;
-			int sampleEnd = end;
-			while (next < tokens.size()) {
-				final Kind k = tokens.kind(next);
-				if (k == Kind.WHITESPACE || k == Kind.LINE_COMMENT || k == Kind.BLOCK_COMMENT) {
-					break;
-				}
-				if (k == Kind.SYMBOL && tokens.isSymbol(next, '(')) {
-					break;
-				}
-				if (tokens.start(next) != sampleEnd) {
-					break;
-				}
-				sampleEnd = tokens.end(next);
-				next++;
-			}
-			if (sampleEnd == end) {
-				// No adjacent sample token; preserve as comment (legacy behavior until Phase 5).
-				appendStatic(start, end);
-				return index + 1;
+			if (MODEL_REFERENCE.matcher(sql.substring(exprStart, exprEnd)).lookingAt()) {
+				throw parseError(sql.substring(start, end)
+						+ " is a Transform model reference, which is resolved before the SQL is parsed. "
+						+ "It cannot be used here", start, -1);
 			}
 			final ReplaceVariableNode node = new ReplaceVariableNode();
+			setOutput(node, start, end, exprStart, exprEnd);
+			final int sampleStart = skipSameLineHorizontalWhitespace(index + 1);
+			final int next = sampleStart < 0 || sampleStart >= tokens.size() ? -1
+					: findOutputSampleEnd(sampleStart, node.getOutputMode());
+			if (next < 0) {
+				throw parseError(sql.substring(start, end) + " needs a sample of mode "
+						+ node.getOutputMode().getText() + " on the same line. Without a sample, write /*#"
+						+ node.getExpression() + ";" + node.getOutputMode().getText() + "*/", start, -1);
+			}
 			node.setIndex(start);
-			node.setMatchText(sql.substring(start, sampleEnd));
+			node.setMatchText(sql.substring(start, tokens.end(next - 1)));
 			node.setSql(node.getMatchText());
-			node.setExpression(sql.substring(exprStart, exprEnd));
 			addDirectiveNode(node, next);
 			return next;
+		}
+
+		/** @return the index after the last token of the sample, or -1 */
+		private int findOutputSampleEnd(final int index, final OutputMode mode) {
+			if (tokens.kind(index) == Kind.WORD
+					&& CLAUSE_KEYWORDS.contains(tokens.text(index).toUpperCase(Locale.ROOT))) {
+				// The sample was left out, and the next clause follows.
+				return -1;
+			}
+			switch (mode) {
+			case IDENTIFIER:
+				return OutputValues.isIdentifier(tokens, index) ? index + 1 : -1;
+			case ORDER_BY:
+				final int end = OutputValues.findOrderByEnd(tokens, index, true);
+				if (end < 0) {
+					return -1;
+				}
+				return end;
+			case LITERAL:
+				final SampleMatch literal = tokens.isSymbol(index, '?') ? null : tryMatchSample(index);
+				return literal == null || literal.isList ? -1 : literal.lastTokenIndex + 1;
+			default:
+				final int path = OutputValues.findPathEnd(tokens, index);
+				if (path > index + 1) {
+					return path;
+				}
+				final SampleMatch sample = tryMatchSample(index);
+				return sample != null ? sample.lastTokenIndex + 1 : path;
+			}
 		}
 
 		private int handleBindCandidate(final int index, final int start, final int end,
@@ -1334,118 +1588,6 @@ public final class TwoWaySqlParser {
 				throw parseError("Invalid MVEL expression '" + expr
 						+ "'. Add a space after '/*' if this is a plain SQL comment", offset, -1, e);
 			}
-		}
-
-		private RowsEqualsBindVariableNode parseRowsEquals(final int start, final int end, final String selector) {
-			final RowsEqualsBindVariableNode node = new RowsEqualsBindVariableNode();
-			node.setIndex(start);
-			node.setMatchText(sql.substring(start, end));
-			node.setSql(node.getMatchText());
-			node.setExpression(selector);
-			final String[] args = selector.trim().split("\\s*;\\s*");
-			final Map<String, String> keyMap = CommonUtils.parseKeyValue(args);
-			node.setTarget(keyMap.get("target"));
-			node.setKeyType(ColumnSelectionStrategy.parse(keyMap.get("keyType")));
-			node.setPrefix(keyMap.get("prefix"));
-			final String colsArg = CommonUtils.unwrap(keyMap.get("columns"), "(", ")");
-			if (!CommonUtils.isEmpty(colsArg)) {
-				final List<String> columns = CommonUtils.list();
-				for (final String col : colsArg.split("\\s*,\\s*")) {
-					final String trimmed = CommonUtils.trim(col);
-					if (!CommonUtils.isEmpty(trimmed)) {
-						columns.add(trimmed);
-					}
-				}
-				node.setColumns(columns);
-			}
-			final String mapArg = CommonUtils.unwrap(keyMap.get("mapping"), "(", ")");
-			if (!CommonUtils.isEmpty(mapArg)) {
-				final Map<String, String> mapping = CommonUtils.upperMap();
-				for (final String entry : mapArg.trim().split("\\s*,\\s*")) {
-					final String trimmed = entry.trim();
-					if (!CommonUtils.isEmpty(trimmed)) {
-						final String[] pair = trimmed.split("\\s*->\\s*");
-						mapping.put(pair[0], pair[1]);
-					}
-				}
-				node.setMapping(mapping);
-			}
-			return node;
-		}
-
-		private RowComparisonOperatorBindVariableNode tryParseRowComparison(final int start, final int end,
-				final int afterRow, final int closeParenPos) {
-			int p = skipHorizontalSpaces(afterRow, closeParenPos);
-			final String op;
-			if (p + 1 < closeParenPos && (sql.regionMatches(p, ">=", 0, 2) || sql.regionMatches(p, "<=", 0, 2))) {
-				op = sql.substring(p, p + 2);
-				p += 2;
-			} else if (p < closeParenPos && (sql.charAt(p) == '>' || sql.charAt(p) == '<' || sql.charAt(p) == '=')) {
-				op = sql.substring(p, p + 1);
-				p += 1;
-			} else {
-				return null;
-			}
-			p = skipHorizontalSpaces(p, closeParenPos);
-			if (p >= closeParenPos || sql.charAt(p) != '(') {
-				return null;
-			}
-			final String selector = sql.substring(p + 1, closeParenPos);
-			final RowComparisonOperatorBindVariableNode node = new RowComparisonOperatorBindVariableNode();
-			node.setIndex(start);
-			node.setMatchText(sql.substring(start, end));
-			node.setSql(node.getMatchText());
-			node.setExpression(selector);
-			node.setRowComparisonOperator(RowComparisonOperator.parse(op));
-			final String[] args = selector.trim().split("\\s*;\\s*");
-			final Map<String, String> keyMap = CommonUtils.parseKeyValue(args);
-			node.setTarget(keyMap.get("target"));
-			node.setKeyType(ColumnSelectionStrategy.parse(keyMap.get("keyType")));
-			node.setPrefix(keyMap.get("prefix"));
-			String columnsArg = keyMap.get("columns");
-			if (!CommonUtils.isEmpty(columnsArg)) {
-				columnsArg = columnsArg.trim();
-				if (columnsArg.startsWith("(") && columnsArg.endsWith(")")) {
-					columnsArg = columnsArg.substring(1, columnsArg.length() - 1);
-				}
-				final Set<String> columns = CommonUtils.linkedSet();
-				for (final String col : columnsArg.split("\\s*,\\s*")) {
-					final String trimmed = CommonUtils.trim(col);
-					if (!CommonUtils.isEmpty(trimmed)) {
-						columns.add(trimmed);
-					}
-				}
-				node.setColumns(columns);
-			}
-			return node;
-		}
-
-		private QueryNode parseQueryNode(final int start, final int end, final String inner) {
-			final QueryNode node = new QueryNode();
-			node.setIndex(start);
-			node.setMatchText(sql.substring(start, end));
-			node.setSql(node.getMatchText());
-			node.setExpression(inner);
-			for (final String param : inner.trim().split("\\s*,\\s*")) {
-				final String[] pair = param.split("\\s*=\\s*");
-				if (pair.length != 2) {
-					continue;
-				}
-				if ("fetchSize".equalsIgnoreCase(pair[0])) {
-					node.setFetchSize(Integer.valueOf(pair[1]));
-				} else if ("resultSetType".equalsIgnoreCase(pair[0])) {
-					node.setResultSetType(ResultSetType.parse(pair[1]));
-				} else if ("resultSetConcurrency".equalsIgnoreCase(pair[0])) {
-					node.setResultSetConcurrency(ResultSetConcurrency.parse(pair[1]));
-				} else if ("resultSetHoldability".equalsIgnoreCase(pair[0])) {
-					node.setResultSetHoldability(ResultSetHoldability.parse(pair[1]));
-				} else if ("generatedKey".equalsIgnoreCase(pair[0])) {
-					node.setGeneratedKey(GeneratedKey.parse(pair[1]));
-				} else if ("fetchDirection".equalsIgnoreCase(pair[0])) {
-					node.setFetchDirection(FetchDirection.parse(pair[1]));
-				}
-			}
-			return node;
 		}
 
 		private int skipHorizontalSpaces(int p, final int limit) {

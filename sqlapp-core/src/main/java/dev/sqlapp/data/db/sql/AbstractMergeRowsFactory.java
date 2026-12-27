@@ -43,11 +43,11 @@ public abstract class AbstractMergeRowsFactory<S extends AbstractSqlBuilder<?>> 
 			final S builder) {
 		List<Column> columns = CommonUtils.list();
 		builder.using().space().brackets(() -> {
-			builder.space()._add("/*VALUES*/").values().space();
+			builder.space()._add("/*%values*/").values().space();
 			builder._add(createRowValue(obj, columns));
-			builder._add("/*END*/");
+			builder._add("/*end*/");
 		});
-		/// *VALUES*/VALUES('Taro',20)/*END*/
+		/// *%values*/VALUES('Taro',20)/*end*/
 		builder.as().space()._add(sourceTableAlias);
 		builder.space().brackets(() -> {
 			int i = 0;

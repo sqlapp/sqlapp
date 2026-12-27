@@ -80,7 +80,8 @@ runnable in an editor.
   run the SQL without the condition instead.
 - In `UPDATE` and `DELETE`, keep at least one condition outside `/*if*/`, so that a missing
   value cannot select every row.
-- Do not use the replacement directives `/*#name*/` and `/*$name*/` for input from outside.
+- Do not use text output (`/*#name;mode*/`, `/*$name;mode*/`) for input from outside. For a
+  sort order that the user selects, use `/*$name;orderBy*/` with a list of allowed columns.
 
 **Databases and data**
 

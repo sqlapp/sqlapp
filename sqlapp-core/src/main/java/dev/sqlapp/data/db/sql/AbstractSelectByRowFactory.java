@@ -97,13 +97,13 @@ public abstract class AbstractSelectByRowFactory<S extends AbstractSqlBuilder<?>
 		builder.lineBreak();
 		builder.where().true_();
 		builder.lineBreak();
-		builder._add("/*ROW" + rowComparisonOperator.getSymbol() + "(");
+		builder._add("/*%row " + rowComparisonOperator.getSymbol() + ";");
 		if (CommonUtils.isEmpty(columnsText)) {
 			builder._add("prefix=" + alias + ".");
 		} else {
 			builder._add("columns=(" + columnsText + ")");
 			builder._add(";prefix=" + alias + ".");
 		}
-		builder._add(")*/");
+		builder._add("*/");
 	}
 }

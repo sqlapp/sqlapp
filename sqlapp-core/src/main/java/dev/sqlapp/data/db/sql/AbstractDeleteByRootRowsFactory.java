@@ -60,7 +60,7 @@ public abstract class AbstractDeleteByRootRowsFactory<S extends AbstractSqlBuild
 	protected void addDeleteConditionColumns(final TableRelation obj, S builder) {
 		List<TableRelation> listParents = obj.getParentTableRelations();
 		if (listParents.isEmpty()) {
-			builder.lineBreak()._add("/*ROWS=(target=ROOT)*/");
+			builder.lineBreak()._add("/*%rows target=ROOT*/");
 			return;
 		}
 		builder.lineBreak();
@@ -97,12 +97,12 @@ public abstract class AbstractDeleteByRootRowsFactory<S extends AbstractSqlBuild
 					}
 				});
 				builder.lineBreak();
-				builder._add("/*ROWS=(");
+				builder._add("/*%rows ");
 				builder._add("target=ROOT");
 				if (useAliases) {
 					builder._add(";prefix=" + rootAlias + ".");
 				}
-				builder._add(")*/");
+				builder._add("*/");
 			});
 		});
 	}

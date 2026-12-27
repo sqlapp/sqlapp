@@ -76,7 +76,7 @@ public abstract class AbstractSelectForAppFactory<S extends AbstractSqlBuilder<?
 		final List<Column> columns = obj.getUniqueColumns();
 		builder.orderBy().space();
 		builder.setAppendAutoSpace(false);
-		builder.addComment("$" + ParameterDefinition.ORDER_BY_KEY_PARANETER_NAME + ";sqlKeywordCheck=true");
+		builder.addComment("$" + ParameterDefinition.ORDER_BY_KEY_PARANETER_NAME + ";orderBy");
 		if (!CommonUtils.isEmpty(columns)) {
 			builder.names(columns.toArray(new Column[0]));
 		} else {

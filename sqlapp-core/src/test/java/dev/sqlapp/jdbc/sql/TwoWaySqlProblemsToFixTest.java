@@ -29,7 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -184,7 +183,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 5: text output must require an explicit mode and reject unsafe values without stripping")
 	void replaceOutputRequiresModeAndRejectsUnsafeValue() {
 		assertThrows(SqlParseException.class, () -> parser.parse(dialect, "SELECT /*$x*/z FROM t"));
 
@@ -193,8 +191,8 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 5: /*query(...)*/ is removed and unknown/removed directives must fail at parse time")
 	void queryDirectiveWithUnknownKeyFailsAtParseTime() {
-		assertThrows(SqlParseException.class, () -> parser.parse(dialect, "/*query(fetchSzie=10)*/\nSELECT 1"));
+		assertThrows(SqlParseException.class, () -> parser.parse(dialect, "/*query(fetchSize=10)*/\nSELECT 1"));
+		assertThrows(SqlParseException.class, () -> parser.parse(dialect, "/*%statement fetchSzie=10*/\nSELECT 1"));
 	}
 }

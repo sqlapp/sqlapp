@@ -22,8 +22,6 @@ package dev.sqlapp.jdbc.sql.node;
 import static dev.sqlapp.util.CommonUtils.trim;
 
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
@@ -90,45 +88,5 @@ public class CommentNode extends Node {
 	@Override
 	public String toString() {
 		return this.getMatchText();
-	}
-
-	/**
-	 * 文字列のサニタイズ処理を行います
-	 */
-	protected static String sanitize(final String text) {
-		if (text == null || text.isEmpty()) {
-			return text;
-		}
-		if (text.length() >= 2 && text.charAt(0) == '\'' && text.charAt(text.length() - 1) == '\'') {
-			return "'" + sanitizeInternal(text.substring(1, text.length() - 1)) + "'";
-		}
-		return sanitizeInternal(text);
-	}
-
-	/**
-	 * 文字列のサニタイズ処理を行います
-	 */
-	protected static String sanitizeInternal(final String text) {
-		if (text == null) {
-			return text;
-		}
-		// Repeat token removal until stable: a single pass can rebuild a token (for
-		// example "//**" -> "/*" or "-;-" -> "--"). Quotes are escaped once afterwards.
-		String current = text;
-		String previous;
-		do {
-			previous = current;
-			current = current.replace("/*", "").replace("*/", "").replace("--", "").replace(";", "");
-		} while (!current.equals(previous));
-		return current.replace("'", "''");
-	}
-
-	private static final Pattern SQL_PATTERN = Pattern.compile(
-			"(SELECT|INSERT|UPDATE|MERGE|DELETE|DROP|TRUNCATE|UNION|TABLE)",
-			Pattern.CASE_INSENSITIVE + Pattern.MULTILINE);
-
-	protected boolean containsSqlWord(final String text) {
-		final Matcher matcher = SQL_PATTERN.matcher(text);
-		return matcher.find();
 	}
 }

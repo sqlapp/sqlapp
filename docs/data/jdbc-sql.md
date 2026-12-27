@@ -45,6 +45,35 @@ such as `UPPER(name)` a longer list is an error. Pass the dialect to the parser 
 the evaluation: SQL without a dialect is not divided. A statement with more binds than
 its database accepts fails with the count and the limit.
 
+## SQL text and directives
+
+`/*#expr;mode*/` writes a value as SQL text, and `/*$expr;mode*/sample` replaces a
+sample. Use them only where a bind is impossible, such as a table name or an ordering.
+The mode is required.
+
+| Mode | Use | Value |
+|---|---|---|
+| `identifier` | `FROM /*$table;identifier*/orders` | One name, quoted as a whole |
+| `literal` | `DEFAULT /*#value;literal*/` | Text, number, boolean, date or time |
+| `orderBy` | `ORDER BY /*$order;orderBy*/id, name` | Column names with optional `ASC`, `DESC` and `NULLS FIRST` or `NULLS LAST` |
+| `raw` | `use app/*#suffix;raw*/` | Unchanged text; never pass input from outside |
+
+A value that a mode does not accept is an error; nothing is removed from it. Dates and
+times with a zone are not accepted by `literal`, and some databases accept fewer types.
+Use a bind for them. The sample of `$` must stand on the same line.
+
+| Directive | Meaning |
+|---|---|
+| `/*%values*/VALUES (…)/*end*/` | Repeats the row for each source row |
+| `/*%rows target=ROOT;prefix=c.*/`, `/*%row >;columns=(A)*/` | Key conditions for rows of a Schema table |
+| `/*%param x;type=INT*/` | Declares a parameter |
+| `/*%in expr*/`, `/*%out expr*/` | Input and output streams |
+| `/*%statement generatedKeys=true*/` | JDBC settings of the statement |
+
+`%statement` accepts `generatedKeys`, `fetchSize`, `fetchDirection`, `resultSetType`,
+`resultSetConcurrency` and `resultSetHoldability`. Write it once for each statement and
+outside `/*if*/` and `/*for*/`.
+
 ## Dynamic templates
 
 For dynamic templates, opt into evaluation of each row:
@@ -106,7 +135,7 @@ the original execution error is propagated.
 Native paging is detected from evaluated parameter usage, including bind values and
 literal substitutions in nested includes. A paging clause in an unselected
 branch does not disable client-side limit/offset. A parameter declaration such
-as `/*@name=_row;type=int@*/` alone does not indicate that SQL uses native paging. `SqlParameterCollection`
+as `/*%param _row;type=INT*/` alone does not indicate that SQL uses native paging. `SqlParameterCollection`
 records this information through `registerEvaluatedParameter` and
 `hasEvaluatedParameter`; custom nodes that emit paging literals can record the
 reserved name in the same way. Clones have independent SQL-fragment and

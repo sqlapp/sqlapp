@@ -29,7 +29,7 @@ public class DatabricksInsertRowsFactory extends InsertRowsFactory {
 								? DatabricksJsonHandler.restoreJsonTypes(source, column)
 								: source);
 			}
-			builder.lineBreak()._add("FROM (/*VALUES*/ VALUES (");
+			builder.lineBreak()._add("FROM (/*%values*/ VALUES (");
 			for (int i = 0; i < columns.size(); i++) {
 				Column column = columns.get(i);
 				if (DatabricksJsonHandler.requiresJsonConversion(column)) {
@@ -40,7 +40,7 @@ public class DatabricksInsertRowsFactory extends InsertRowsFactory {
 				}
 				builder.comma(i > 0)._add(getValueDefinitionForInsert(column, signature));
 			}
-			builder._add(") /*END*/) AS _sqlapp_source(");
+			builder._add(") /*end*/) AS _sqlapp_source(");
 			for (int i = 0; i < columns.size(); i++)
 				builder.comma(i > 0)._add("_sqlapp_c" + i);
 			builder._add(")");

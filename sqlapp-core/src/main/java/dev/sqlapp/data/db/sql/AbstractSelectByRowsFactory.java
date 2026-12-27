@@ -41,9 +41,9 @@ public abstract class AbstractSelectByRowsFactory<S extends AbstractSqlBuilder<?
 		builder.lineBreak();
 		builder.where().true_();
 		builder.lineBreak();
-		builder._add("/*ROWS=(keyType=");
+		builder._add("/*%rows keyType=");
 		builder._add(strategy);
-		builder._add(")*/");
+		builder._add("*/");
 	}
 
 	@Override

@@ -105,44 +105,12 @@ public final class MigrationModelReferences {
 
 	/**
 	 * Replaces every reference and its placeholder with the supplied relation. A
-	 * reference left in a line comment loses its comment markers, because the
-	 * comment template evaluates comments inside line comments too.
+	 * reference in a line comment is kept, because the template parser does not read
+	 * line comments.
 	 */
 	public static String resolve(final String sql, final Function<Reference, String> relation) {
 		Objects.requireNonNull(relation, "relation");
-		return replace(disarmLineComments(sql), relation);
-	}
-
-	private static final java.util.regex.Pattern COMMENTED_REFERENCE = java.util.regex.Pattern
-			.compile("/\\*(\\$\\s*(?:ref|source)(?![\\p{L}\\p{N}_$])[^*]*)\\*/");
-
-	private static String disarmLineComments(final String sql) {
-		Objects.requireNonNull(sql, "sql");
-		StringBuilder builder = null;
-		int position = 0;
-		int i = 0;
-		while (i < sql.length()) {
-			final int skipped = skip(sql, i);
-			if (skipped > i && sql.startsWith("--", i)) {
-				final String comment = sql.substring(i, skipped);
-				final String disarmed = COMMENTED_REFERENCE.matcher(comment).replaceAll("$1");
-				if (!disarmed.equals(comment)) {
-					if (builder == null) {
-						builder = new StringBuilder(sql.length());
-					}
-					builder.append(sql, position, i).append(disarmed);
-					position = skipped;
-				}
-			}
-			if (skipped > i) {
-				i = skipped;
-			} else if (sql.startsWith("/*", i)) {
-				i = i + 2;
-			} else {
-				i++;
-			}
-		}
-		return builder == null ? sql : builder.append(sql, position, sql.length()).toString();
+		return replace(sql, relation);
 	}
 
 	private static String replace(final String sql, final Function<Reference, String> relation) {

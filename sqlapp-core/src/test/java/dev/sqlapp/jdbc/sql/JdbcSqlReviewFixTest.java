@@ -63,8 +63,8 @@ class JdbcSqlReviewFixTest {
 	@Test
 	void evaluatedLiteralAndMarkerUsageSurvivesNestedIncludes() throws Exception {
 		MapSqlRegistry registry = new MapSqlRegistry();
-		registry.put("page", "/*@name=_offset;type=int@*/ /*@name=_row;type=int@*/ "
-				+ "OFFSET /*# _offset */ ROWS FETCH NEXT /*# _row */ ROWS ONLY");
+		registry.put("page", "/*%param _offset;type=INT*/ /*%param _row;type=INT*/ "
+				+ "OFFSET /*#_offset;literal*/ ROWS FETCH NEXT /*#_row;literal*/ ROWS ONLY");
 		registry.put("nested", "/*include 'page'*/");
 		registry.put("query", ROWS + "/*if enabled*/ /*include 'nested'*/ /*end*/");
 		try (Connection connection = database()) {
@@ -76,7 +76,7 @@ class JdbcSqlReviewFixTest {
 				assertEquals(List.of(2, 3), rows);
 			}
 		}
-		SqlParameterCollection plainLiteral = parse("OFFSET /*# _offset */ ROWS").eval(Map.of("_offset", 1));
+		SqlParameterCollection plainLiteral = parse("OFFSET /*#_offset;literal*/ ROWS").eval(Map.of("_offset", 1));
 		assertTrue(plainLiteral.hasEvaluatedParameter("_offset"));
 	}
 

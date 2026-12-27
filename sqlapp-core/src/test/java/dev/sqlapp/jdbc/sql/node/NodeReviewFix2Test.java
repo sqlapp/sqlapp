@@ -124,7 +124,7 @@ class NodeReviewFix2Test {
 
 	@Test
 	void rowComparisonWithoutRelationRejectsParentTarget() {
-		Node root = parse("/*ROW>(target=PARENT)*/");
+		Node root = parse("/*%row >;target=PARENT*/");
 		Table table = table(1);
 		IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
 				() -> root.eval((Object) null, SqlEvaluationOptions.of(dialect),
@@ -134,7 +134,7 @@ class NodeReviewFix2Test {
 
 	@Test
 	void rowComparisonWithoutRelationOrTableIsRejected() {
-		Node root = parse("/*ROW>(columns=(colA))*/");
+		Node root = parse("/*%row >;columns=(colA)*/");
 		Table table = table(1);
 		assertThrows(IllegalArgumentException.class,
 				() -> root.eval((Object) null, SqlEvaluationOptions.of(dialect),
@@ -143,7 +143,7 @@ class NodeReviewFix2Test {
 
 	@Test
 	void rowComparisonWithoutRelationUsesTable() {
-		Node root = parse("/*ROW>(columns=(colA))*/");
+		Node root = parse("/*%row >;columns=(colA)*/");
 		Table table = table(2);
 		Row row = table.getRows().get(1);
 		SqlParameterCollection parameters = root.eval(table, SqlEvaluationOptions.of(dialect), p -> p.setRow(row));

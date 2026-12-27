@@ -70,7 +70,7 @@ public class SqlParserTest extends AbstractTest {
 				  and b like  /*b*/1
 				  and c like   /*a*/1
 				  and d in /*d*/(1)
-				/*query(resultSetType=TYPE_SCROLL_INSENSITIVE, fetchSize=50, resultSetConcurrency=CONCUR_UPDATABLE, resultSetHoldability=HOLD_CURSORS_OVER_COMMIT)*/
+				/*%statement resultSetType=TYPE_SCROLL_INSENSITIVE;fetchSize=50;resultSetConcurrency=CONCUR_UPDATABLE;resultSetHoldability=HOLD_CURSORS_OVER_COMMIT*/
 				""";
 		String resultSql = """
 				select * from test
@@ -176,7 +176,7 @@ public class SqlParserTest extends AbstractTest {
 				  and c like   /*a*/1
 				  /*end*/
 				  and d in /*d*/(1)
-				  ORDER BY /*$_orderBy;sqlKeywordCheck=true*/aaa,bbb
+				  ORDER BY /*$_orderBy;orderBy*/aaa,bbb
 				""";
 		String resultSql = """
 				select * from test
@@ -252,7 +252,7 @@ public class SqlParserTest extends AbstractTest {
 	public void testParseFor2() {
 		String sqlText = """
 				/*for a:range(3)*/
-				/*# a+1 */
+				/*# a+1 ; literal */
 				/*end*/
 				""";
 		String resultSql = """
@@ -319,7 +319,7 @@ public class SqlParserTest extends AbstractTest {
 					INNER JOIN PRODUCTS p
 					  ON (fo.PRODUCT_NAME=p.PRODUCT_NAME)
 					WHERE 1=1
-					  /*ROWS=(target=ROOT;columns=(CUSTOMER_ID);prefix=c.)*/
+					  /*%rows target=ROOT;columns=(CUSTOMER_ID);prefix=c.*/
 					ORDER BY c.ID, p.ID
 				""";
 		final Node node = parser.parse(dialect, sql);

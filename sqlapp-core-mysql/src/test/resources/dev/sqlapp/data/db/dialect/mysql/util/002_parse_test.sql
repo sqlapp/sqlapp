@@ -1,4 +1,4 @@
-use schema1/*#schemaNameSuffix*/;
+use schema1/*#schemaNameSuffix;raw*/;
 
 SELECT
 j.id,
@@ -10,7 +10,7 @@ FROM jobs j;
 
 -- ###################################################################################################
 -- Undo statements
-use schema1/*#schemaNameSuffix*/;
+use schema1/*#schemaNameSuffix;raw*/;
 SET SESSION FOREIGN_KEY_CHECKS=0;
 
 

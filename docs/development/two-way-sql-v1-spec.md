@@ -230,6 +230,8 @@ decimals and finite floating-point numbers; booleans in the dialect's spelling,
 or the standard keywords without a dialect; date and time values where the dialect has
 a literal form. Every other value, including NaN, infinity, binary data and
 collections, is an error that suggests a bind. Never fall back to `toString()`.
+The date and time text of the dialect is used only when it is quoted and still holds the
+whole value; values with a zone are always an error, because several dialects drop it.
 
 `orderBy` accepts a comma-separated list of plain or quoted identifier paths, each
 with optional `ASC` or `DESC` and optional `NULLS FIRST` or `NULLS LAST`. It rejects
@@ -283,7 +285,9 @@ INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
   add a second options type.
 - Generated keys must reach the later statements of the same `insertSql`. Today
   `GenerateDataInsertCommand` writes them to the source row after the values were copied
-  to a `ParametersContext`, so the next statement does not see them.
+  to a `ParametersContext`, so the next statement does not see them. Use a batch size of
+  one for dialects without `supportsBatchExecuteGeneratedKeys()`, and fail when the number
+  of returned keys differs from the number of rows.
 
 ## Implementation
 

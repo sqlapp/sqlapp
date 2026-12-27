@@ -38,12 +38,12 @@ public class H2InsertFactory extends AbstractInsertFactory<H2SqlBuilder> {
 
 		@Override
 		protected void addValues(H2SqlBuilder builder) {
-			builder.lineBreak()._add("/*VALUES*/").values();
+			builder.lineBreak()._add("/*%values*/").values();
 		}
 
 		@Override
 		protected void addInsertAfter(Table table, H2SqlBuilder builder) {
-			builder._add("/*END*/");
+			builder._add("/*end*/");
 		}
 	}
 }

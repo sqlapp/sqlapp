@@ -19,9 +19,7 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
-import static dev.sqlapp.util.CommonUtils.parseKeyValue;
 
-import java.util.Map;
 import java.util.Set;
 
 import dev.sqlapp.data.parameter.ParameterDefinition;
@@ -31,9 +29,6 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
  * パラメータ用の要素
  */
 public class ParameterMarkerNode extends CommentNode {
-
-	private String parameterName;
-	private String parameterType;
 
 	@Override
 	public boolean isFixedSqlShape() {
@@ -53,19 +48,5 @@ public class ParameterMarkerNode extends CommentNode {
 		if (def != null && (def.isUnknown() || def.getName() != null)) {
 			out.add(def);
 		}
-	}
-
-	@Override
-	void setExpression(final String expression) {
-		ensureMutable();
-		final Map<String, String> map = parseKeyValue(expression);
-		for (final Map.Entry<String, String> entry : map.entrySet()) {
-			if ("name".equalsIgnoreCase(entry.getKey())) {
-				parameterName = entry.getValue();
-			} else if ("type".equalsIgnoreCase(entry.getKey())) {
-				parameterType = entry.getValue();
-			}
-		}
-		this.setParameterDefinition(new ParameterDefinition(this.parameterName, this.parameterType));
 	}
 }

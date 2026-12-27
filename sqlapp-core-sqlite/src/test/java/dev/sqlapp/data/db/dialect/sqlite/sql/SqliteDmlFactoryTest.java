@@ -108,8 +108,8 @@ class SqliteDmlFactoryTest {
 				var statement = connection.createStatement()) {
 			statement.execute("CREATE TABLE t(value INT, computed INT AS (value+1))");
 			String insertSql = sql(read(connection, "t", "main"), SqlType.INSERT_ROWS);
-			assertTrue(insertSql.contains("/*VALUES*/"));
-			assertTrue(insertSql.contains("/*END*/"));
+			assertTrue(insertSql.contains("/*%values*/"));
+			assertTrue(insertSql.contains("/*end*/"));
 			assertFalse(insertSql.contains("computed"));
 			try (var insert = connection.prepareStatement(insertSql)) {
 				insert.setInt(1, 3);

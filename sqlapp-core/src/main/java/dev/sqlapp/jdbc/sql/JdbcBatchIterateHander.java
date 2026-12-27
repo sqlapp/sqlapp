@@ -55,6 +55,8 @@ public class JdbcBatchIterateHander implements AutoCloseable {
 
 	private Function<Object, Object> valueConverter = o -> o;
 
+	private String[] generatedKeyColumnNames;
+
 	private final List<StatementHolder> holders = CommonUtils.list();
 
 	private boolean initialized = false;
@@ -85,6 +87,16 @@ public class JdbcBatchIterateHander implements AutoCloseable {
 	 */
 	public void setRollbackHandler(SQLConsumer<Connection> rollbackHandler) {
 		this.rollbackHandler = rollbackHandler;
+	}
+
+	/**
+	 * Requests generated keys by column name, for databases that otherwise return a
+	 * row identifier. Applies only to statements that ask for generated keys.
+	 *
+	 * @param generatedKeyColumnNames column names, or null to let the driver choose
+	 */
+	public void setGeneratedKeyColumnNames(String[] generatedKeyColumnNames) {
+		this.generatedKeyColumnNames = generatedKeyColumnNames;
 	}
 
 	public void setBatchUpdateResultHandler(Consumer<BatchExecResult> batchUpdateResultHandler) {
@@ -186,7 +198,7 @@ public class JdbcBatchIterateHander implements AutoCloseable {
 		for (ValueHolder obj : values) {
 			if (holder.getSqlParameters(columnSize, rowSize) == null) {
 				sqlParameters = holder.getSqlNode().eval(obj.converted, SqlEvaluationOptions.of(dialect));
-				statement = sqlParameters.createStatement(connection);
+				statement = createStatement(connection, sqlParameters);
 				holder.setSqlParameters(columnSize, rowSize, sqlParameters, statement);
 				sqlParameters.setBind(statement);
 			} else {
@@ -227,7 +239,7 @@ public class JdbcBatchIterateHander implements AutoCloseable {
 			for (final StatementHolder holder : holders) {
 				if (holder.getSqlParameters(columnSize, rowSize) == null) {
 					sqlParameters = holder.getSqlNode().eval(valueHolder.converted(), SqlEvaluationOptions.of(dialect));
-					statement = sqlParameters.createStatement(connection);
+					statement = createStatement(connection, sqlParameters);
 					holder.setSqlParameters(columnSize, rowSize, sqlParameters, statement);
 					sqlParameters.setBind(statement);
 				} else {
@@ -248,12 +260,22 @@ public class JdbcBatchIterateHander implements AutoCloseable {
 				holder.getBatchExecResult().getValues().add(valueHolder);
 				holder.getBatchExecResult().setEnd(i, retArray, keys);
 				handleBatchResult(holder);
-				commitCountHandler.commit(connection);
 			}
+			// Commit between rows, never between the statements of one row.
+			commitCountHandler.commit(connection);
 			i++;
 		}
 		commitCountHandler.finalCommit(connection);
 		return i;
+	}
+
+	private PreparedStatement createStatement(final Connection connection, final SqlParameterCollection sqlParameters)
+			throws SQLException {
+		if (sqlParameters.getGeneratedKey() == GeneratedKey.RETURN_GENERATED_KEYS
+				&& !CommonUtils.isEmpty(generatedKeyColumnNames)) {
+			return connection.prepareStatement(sqlParameters.getSql(), generatedKeyColumnNames);
+		}
+		return sqlParameters.createStatement(connection);
 	}
 
 	private void handleBatchResult(StatementHolder holder) throws SQLException {

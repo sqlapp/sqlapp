@@ -35,7 +35,7 @@ public class InputStreamFactoryTest {
 
 	@Test
 	public void test1() {
-		String sql = "  /*@in System.in*/  ";
+		String sql = "  /*%in System.in*/  ";
 		List<InputStreamNode> list = SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
 				.filter(InputStreamNode.class::isInstance)
 				.map(InputStreamNode.class::cast)

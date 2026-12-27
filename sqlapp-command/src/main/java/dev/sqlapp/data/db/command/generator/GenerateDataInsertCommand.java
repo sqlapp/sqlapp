@@ -81,6 +81,7 @@ import dev.sqlapp.jdbc.bulk.JdbcBatchBulkInsertExecutor;
 import dev.sqlapp.jdbc.function.SQLConsumer;
 import dev.sqlapp.jdbc.function.SQLRunnable;
 import dev.sqlapp.jdbc.sql.CommitCountHolder;
+import dev.sqlapp.jdbc.sql.BatchExecResult;
 import dev.sqlapp.jdbc.sql.GeneratedKeyInfo;
 import dev.sqlapp.jdbc.sql.JdbcBatchIterateHander;
 import dev.sqlapp.jdbc.sql.JdbcHandler;
@@ -1540,21 +1541,28 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			final long[] updatedRowCount, final long handlerCommitSize, Function<Object, Object> valueConverter,
 			SQLConsumer<Connection> commitHandler) {
 		final GeneratorProgress progress = new GeneratorProgress(total, System::nanoTime);
-		final JdbcBatchIterateHander handler = new JdbcBatchIterateHander(nodes,
-				this.getTableOptions().getDmlBatchSize().apply(table), handlerCommitSize);
+		// Keys of an earlier statement are passed to the later ones of the same row.
+		final boolean passesGeneratedKeys = nodes.stream().limit(Math.max(0, nodes.size() - 1L))
+				.anyMatch(SqlNode::returnsGeneratedKeys);
+		int batchSize = this.getTableOptions().getDmlBatchSize().apply(table);
+		if (passesGeneratedKeys) {
+			batchSize = dialect.supportsBatchExecuteGeneratedKeys()
+					? Math.min(batchSize, dialect.getMaxGeneratedKeysBatchSize())
+					: 1;
+		}
+		final JdbcBatchIterateHander handler = new JdbcBatchIterateHander(nodes, batchSize, handlerCommitSize);
+		final Column identityColumn = getSingleIdentityColumn(table);
+		if (identityColumn != null) {
+			handler.setGeneratedKeyColumnNames(dialect.getGeneratedKeyColumnNames(table, identityColumn));
+		}
 		handler.setValueConverter(valueConverter);
 		handler.setCommitHandler(commitHandler);
 		handler.setBatchUpdateResultHandler(result -> {
 			updatedRowCount[0] = updatedRowCount[0] + result.getValues().size();
 			insertedRowCounter.add(result.getResult());
-			// INSERTで生成されたキーを反映する
-			final int max = result.getGeneratedKeys().size();
-			for (int i = 0; i < max; i++) {
-				final GeneratedKeyInfo gk = result.getGeneratedKeys().get(i);
-				@SuppressWarnings("unchecked")
-				final Map<String, Object> vals = (Map<String, Object>) result.getValues().get(i).value();
-				vals.put(gk.getColumnName(), gk.getValue());
-				vals.put(gk.getColumnLabel(), gk.getValue());
+			if (passesGeneratedKeys && result.getSqlNode().returnsGeneratedKeys()
+					&& result.getSqlNode() != nodes.get(nodes.size() - 1)) {
+				passGeneratedKeys(table, identityColumn, result);
 			}
 			debug("execute query batch size=[", result.getResult().length, "]. [", result.getMillis(), " ms]");
 			String message = progress.update(generatedCount[0]);
@@ -1563,6 +1571,56 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			}
 		});
 		return handler;
+	}
+
+	private static Column getSingleIdentityColumn(final Table table) {
+		final List<Column> columns = table.getColumns().stream().filter(Column::isIdentity).toList();
+		return columns.size() == 1 ? columns.get(0) : null;
+	}
+
+	/** Makes the generated keys of a statement visible to the later statements of the same rows. */
+	private static void passGeneratedKeys(final Table table, final Column identityColumn,
+			final BatchExecResult result) {
+		final List<List<GeneratedKeyInfo>> keysOfRows = CommonUtils.list();
+		for (final GeneratedKeyInfo key : result.getGeneratedKeys()) {
+			if (key.getColumnNo() == 0) {
+				keysOfRows.add(CommonUtils.list());
+			}
+			keysOfRows.get(keysOfRows.size() - 1).add(key);
+		}
+		final int rows = result.getValues().size();
+		if (keysOfRows.size() != rows) {
+			throw new IllegalStateException("The database returned " + keysOfRows.size() + " generated keys for " + rows
+					+ " rows of table " + table.getName()
+					+ ", so they cannot be passed to the later statements of insertSql. "
+					+ "Use an INSERT that adds one row for each generated row, or set dmlBatchSize to 1.");
+		}
+		for (int i = 0; i < rows; i++) {
+			final ParametersContext context = (ParametersContext) result.getValues().get(i).converted();
+			for (final GeneratedKeyInfo key : keysOfRows.get(i)) {
+				putGeneratedKey(context, table, key.getColumnName(), key);
+				putGeneratedKey(context, table, key.getColumnLabel(), key);
+			}
+			// Some drivers return a name of their own, such as GENERATED_KEY.
+			if (identityColumn != null && keysOfRows.get(i).size() == 1
+					&& context.get(identityColumn.getName()) == null) {
+				context.put(identityColumn.getName(), keysOfRows.get(i).get(0).getValue());
+			}
+		}
+	}
+
+	private static void putGeneratedKey(final ParametersContext context, final Table table, final String name,
+			final GeneratedKeyInfo key) {
+		if (CommonUtils.isEmpty(name)) {
+			return;
+		}
+		final Column column = table.getColumns().get(name);
+		final String parameterName = column == null ? name : column.getName();
+		// Some drivers return every column; keep the values that were inserted.
+		if (column == null || key.isAutoIncrement() || context.get(parameterName) == null) {
+			context.put(parameterName, key.getValue());
+			context.put(name, key.getValue());
+		}
 	}
 
 	private void executeSql(final Connection connection, final Dialect dialect, final Table table, String type,

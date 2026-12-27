@@ -61,7 +61,7 @@ public class H2MergeFactory extends AbstractMergeTableFactory<H2SqlBuilder> {
 		var columns = table.getColumns().stream().filter(column -> !isFormulaColumn(column)).toList();
 		builder.using().space()._add("(");
 		if (getSqlType() == SqlType.MERGE_ROWS)
-			builder._add("/*VALUES*/");
+			builder._add("/*%values*/");
 		builder.values().space()._add("(");
 		for (int i = 0; i < columns.size(); i++) {
 			builder.lineBreak();
@@ -87,7 +87,7 @@ public class H2MergeFactory extends AbstractMergeTableFactory<H2SqlBuilder> {
 		}
 		builder.lineBreak()._add(")");
 		if (getSqlType() == SqlType.MERGE_ROWS)
-			builder._add("/*END*/");
+			builder._add("/*end*/");
 		builder._add(")").as().space()._add(alias).space()._add("(");
 		for (int i = 0; i < columns.size(); i++) {
 			if (i > 0)

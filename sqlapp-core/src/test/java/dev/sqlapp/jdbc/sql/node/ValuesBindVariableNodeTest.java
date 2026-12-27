@@ -51,10 +51,10 @@ public class ValuesBindVariableNodeTest {
 	 */
 	@Test
 	public void testEval() {
-		Node node = SqlParser.getInstance().parse(dialect, "/*VALUES*/VALUES('Taro',20)/*END*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%values*/VALUES('Taro',20)/*END*/");
 		assertEquals(1, node.getChildNodes().size());
 		ValuesBindVariableNode valuesBindVariableArrayNode = (ValuesBindVariableNode) node.getChildNodes().get(0);
-		assertEquals("/*VALUES*/VALUES", valuesBindVariableArrayNode.getSql());
+		assertEquals("/*%values*/VALUES", valuesBindVariableArrayNode.getSql());
 		Table table = getTable();
 		SqlParameterCollection sqlParameterCollection = node.eval(table, SqlEvaluationOptions.of(dialect));
 		String exptected = """
@@ -102,10 +102,10 @@ public class ValuesBindVariableNodeTest {
 	 */
 	@Test
 	public void testEvalRowNumber() {
-		Node node = SqlParser.getInstance().parse(dialect, "/*VALUES*/VALUES('Taro',20)/*END*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%values*/VALUES('Taro',20)/*END*/");
 		assertEquals(1, node.getChildNodes().size());
 		ValuesBindVariableNode valuesBindVariableArrayNode = (ValuesBindVariableNode) node.getChildNodes().get(0);
-		assertEquals("/*VALUES*/VALUES", valuesBindVariableArrayNode.getSql());
+		assertEquals("/*%values*/VALUES", valuesBindVariableArrayNode.getSql());
 		Table table = getTable(true);
 		SqlParameterCollection sqlParameterCollection = node.eval(table, SqlEvaluationOptions.of(dialect));
 		String exptected = """
@@ -173,10 +173,10 @@ public class ValuesBindVariableNodeTest {
 	@Test
 	public void testEval2() {
 		Dialect customDialect = getCustomDialect();
-		Node node = SqlParser.getInstance().parse(customDialect, "/*VALUES*/VALUES('Taro',20)/*END*/");
+		Node node = SqlParser.getInstance().parse(customDialect, "/*%values*/VALUES('Taro',20)/*END*/");
 		assertEquals(1, node.getChildNodes().size());
 		ValuesBindVariableNode valuesBindVariableArrayNode = (ValuesBindVariableNode) node.getChildNodes().get(0);
-		assertEquals("/*VALUES*/VALUES", valuesBindVariableArrayNode.getSql());
+		assertEquals("/*%values*/VALUES", valuesBindVariableArrayNode.getSql());
 		Table table = getTable();
 		SqlParameterCollection sqlParameterCollection = node.eval(table, SqlEvaluationOptions.of(customDialect));
 		String exptected = """
@@ -231,7 +231,7 @@ public class ValuesBindVariableNodeTest {
 	public void testReEvalColumnCommentParameters() {
 		Dialect customDialect = getCustomDialect();
 		Node node = SqlParser.getInstance().parse(customDialect,
-				"/*VALUES*/VALUES(/*colA*/0,/*colB*/'',/*colC*/'')/*END*/");
+				"/*%values*/VALUES(/*colA*/0,/*colB*/'',/*colC*/'')/*END*/");
 		Table table = getTable();
 		SqlParameterCollection parameters = node.eval(table, SqlEvaluationOptions.of(customDialect));
 		List<BindParameter> bindParameters = parameters.getBindParameters().get(0).getBindParameters();
@@ -249,7 +249,7 @@ public class ValuesBindVariableNodeTest {
 
 	@Test
 	public void testEvalWithoutValuesUsesEvaluatedColumns() {
-		Node node = SqlParser.getInstance().parse(dialect, "/*VALUES*/VALUES(/*colB*/'',/*colC*/'')/*END*/");
+		Node node = SqlParser.getInstance().parse(dialect, "/*%values*/VALUES(/*colB*/'',/*colC*/'')/*END*/");
 		SqlParameterCollection parameters = node.eval(getTable(), SqlEvaluationOptions.of(dialect));
 		String expected = """
 				SELECT ?,? FROM (VALUES(0))

@@ -1,4 +1,4 @@
-use appdata_common/*#schemaNameSuffix*/;
+use appdata_common/*#schemaNameSuffix;raw*/;
 create TABLE sequence_numbers
 (
 	sequence_name varchar(127) not null,
@@ -13,5 +13,5 @@ create TABLE sequence_numbers
 -- ###################################################################################################
 
 -- Undo statements
-use appdata_common/*#schemaNameSuffix*/;
+use appdata_common/*#schemaNameSuffix;raw*/;
 DROP TABLE sequence_numbers;

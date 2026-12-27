@@ -201,7 +201,7 @@ class SqliteSelectRowsTest {
 				}
 				var relation = new TableRelationTreeHolder(table).getTableRelation(table);
 				var delete = SqlParser.getInstance().parse(dialect,
-						"DELETE FROM main.t WHERE 1=1 /*ROWS=(target=ROOT)*/");
+						"DELETE FROM main.t WHERE 1=1 /*%rows target=ROOT*/");
 				try (var parameters = delete.eval(List.of(), opts, p -> p.setTableRelation(relation));
 						var query = parameters.createStatement(connection)) {
 					assertEquals(0, query.executeUpdate());

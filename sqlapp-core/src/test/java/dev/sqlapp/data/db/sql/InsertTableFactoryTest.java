@@ -92,13 +92,13 @@ public class InsertTableFactoryTest extends AbstractStandardFactoryTest {
 					, "colC"
 					, "colD"
 				)
-				/*VALUES*/VALUES
+				/*%values*/VALUES
 				(
 					  /*colA*/0
 					, /*colB*/0
 					, /*colC*/'0'
 					, CURRENT_TIMESTAMP
-				)/*END*/""";
+				)/*end*/""";
 
 		SqlOperation operation = CommonUtils.first(factory.createSql(createTable()));
 

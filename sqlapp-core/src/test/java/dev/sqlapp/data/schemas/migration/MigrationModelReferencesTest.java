@@ -63,7 +63,7 @@ class MigrationModelReferencesTest {
 		assertEquals(List.of(new Reference(Kind.REF, null, List.of("stg_customer"))),
 				MigrationModelReferences.find(sql));
 		assertTrue(MigrationModelReferences.resolve(sql, reference -> "M")
-				.contains("-- FROM $ref('old_model')old_model\n"));
+				.contains("-- FROM /*$ref('old_model')*/old_model\n"));
 	}
 
 	@Test

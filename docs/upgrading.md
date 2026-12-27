@@ -815,6 +815,37 @@ Public method signatures and Schema XML formats are preserved.
   `ParametersContext.onEmptyList`. Pass `schemaName(names)` instead of
   `schemaName(SqlComparisonOperator.IN, names)`. Write another comparison in the SQL.
 
+## Text output and directives in two-way SQL
+
+The old spellings fail when the SQL is parsed, with the new form in the message.
+
+| Before | Now |
+|---|---|
+| `/*#x*/`, `/*$x*/sample` | Add a mode: `;identifier`, `;literal`, `;orderBy` or `;raw` |
+| `/*$x;length=3*/ALL_USERS` | `/*$x + '_USERS';identifier*/ALL_USERS` |
+| `/*$x;sqlKeywordCheck=true*/` | `/*$x;orderBy*/` |
+| `/*VALUES*/VALUES … /*END*/` | `/*%values*/VALUES … /*end*/` |
+| `/*ROWS=(target=ROOT)*/` | `/*%rows target=ROOT*/` |
+| `/*ROW>(columns=(A))*/` | `/*%row >;columns=(A)*/` |
+| `/*@name=x;type=int@*/` | `/*%param x;type=INT*/` |
+| `/*@in expr*/`, `/*@out expr*/` | `/*%in expr*/`, `/*%out expr*/` |
+| `/*query(generatedKey=RETURN_GENERATED_KEYS)*/` | `/*%statement generatedKeys=true*/` |
+
+- Text output no longer removes `--`, `;` or comment marks from a value. A value that the
+  mode does not accept fails with `SqlSecurityException`, as does null except for
+  `literal`. An empty text is accepted by `raw` and `literal`.
+- `literal` writes numbers and booleans without quotes. They were strings before.
+- `%statement` applies only the options that are written. `query` also set a fetch size of
+  1024 and other defaults.
+- Splitting a script keeps a leading `/*%…*/` directive with its statement. A directive
+  that no statement follows is an error.
+- `GenerateDataInsertCommand` passes generated keys to the later statements of the same
+  `insertSql`. For databases that return no keys for a JDBC batch, such an `insertSql`
+  runs row by row. A commit no longer falls between the statements of one row.
+- `/*$ref*/` in a line comment of a Transform model stays unchanged.
+- Java: `QueryNode` is now `StatementNode`, and `OutputVariableNode.OutputMode` is
+  `OutputMode`. `ReplaceVariableNode.getLength()` and `getSqlKeywordCheck()` are removed.
+
 ## Sequence and identity next value
 
 `lastValue` and `identityLastValue` always held the next value to issue, not the

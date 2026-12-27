@@ -1,5 +1,5 @@
 SELECT *
-FROM /*$dbaOrAll;length=3*/ALL_TRIGGERS
+FROM /*$dbaOrAll + '_TRIGGERS';identifier*/ALL_TRIGGERS
 WHERE 1=1
   /*if isNotEmpty(schemaName) */
   AND OWNER IN /*schemaName*/('%')

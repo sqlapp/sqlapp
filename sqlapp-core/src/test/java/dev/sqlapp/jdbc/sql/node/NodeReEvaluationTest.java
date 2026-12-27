@@ -46,7 +46,7 @@ class NodeReEvaluationTest {
 
 	@Test
 	void loopReplacementUsesEachIterationsText() {
-		Node node = parse("/*for name:names*/ /*$name*/sample /*end*/");
+		Node node = parse("/*for name:names*/ /*$name;raw*/sample /*end*/");
 		SqlParameterCollection parameters = node.eval(new HashMap<>(Map.of("names", List.of("one", "two", "three"))));
 		assertEquals("one two three", parameters.getSql().trim().replaceAll("\\s+", " "));
 	}
@@ -97,7 +97,7 @@ class NodeReEvaluationTest {
 			SchemaUtils.setInternalRowId(row, 10 + i);
 			table.getRows().add(row);
 		}
-		Node node = parse("/*VALUES*/VALUES()/*END*/");
+		Node node = parse("/*%values*/VALUES()/*END*/");
 		SqlParameterCollection parameters = node.eval(table);
 		assertEquals(List.of(10, "__row_no", 11, "__row_no"), values(parameters));
 		for (int base : new int[] { 20, 30 }) {

@@ -42,7 +42,7 @@ class JdbcSqlEvaluationOrderTest {
 
 	@Test
 	void declarationsDoNotDisableClientPagingWhenNativeClauseIsInactive() throws Exception {
-		SqlNode node = parse("/*@name=_row;type=int@*/ /*@name=_offset;type=int@*/ "
+		SqlNode node = parse("/*%param _row;type=INT*/ /*%param _offset;type=INT*/ "
 				+ "SELECT v FROM (VALUES(1),(2),(3),(4),(5)) t(v) ORDER BY v "
 				+ "/*if nativePaging*/ OFFSET /*_offset*/0 ROWS FETCH NEXT /*_row*/10 ROWS ONLY /*end*/");
 		try (Connection connection = database()) {
@@ -55,7 +55,7 @@ class JdbcSqlEvaluationOrderTest {
 				assertEquals(enabled, context.containsKeyInternal("_row"));
 			}
 		}
-		assertFalse(parse("/*@name=_row;type=int@*/ VALUES(1)").eval(Map.of()).hasEvaluatedParameter("_row"));
+		assertFalse(parse("/*%param _row;type=INT*/ VALUES(1)").eval(Map.of()).hasEvaluatedParameter("_row"));
 	}
 
 	@Test

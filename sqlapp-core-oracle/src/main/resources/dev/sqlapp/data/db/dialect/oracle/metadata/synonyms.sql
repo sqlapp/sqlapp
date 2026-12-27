@@ -1,7 +1,7 @@
 SELECT
   S.*
 , O.*
-FROM /*$dbaOrAll;length=3*/ALL_SYNONYMS S
+FROM /*$dbaOrAll + '_SYNONYMS';identifier*/ALL_SYNONYMS S
 INNER JOIN ALL_OBJECTS O
 ON (S.OWNER=O.OWNER
     AND

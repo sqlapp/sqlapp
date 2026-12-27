@@ -69,7 +69,7 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 				FROM FINAL TABLE
 				(
 					MERGE INTO "tableA" AS target_
-					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
+					USING ( /*%values*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*end*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
 					ON (
 						target_."cola" = source_."cola"
 					)
@@ -120,7 +120,7 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 				FROM FINAL TABLE
 				(
 					MERGE INTO "tableA" AS target_
-					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
+					USING ( /*%values*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*end*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
 					ON (
 						target_."colc" = source_."colc"
 					)
@@ -173,7 +173,7 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 				FROM FINAL TABLE
 				(
 					MERGE INTO "tableA" AS target_
-					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
+					USING ( /*%values*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*end*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
 					ON (
 						target_."cola" = source_."cola"
 					)
@@ -237,7 +237,7 @@ public class Hsql2MergeRowsFactoryTest extends AbstractHsqlSqlFactoryTest {
 				FROM FINAL TABLE
 				(
 					MERGE INTO "tableA" AS target_
-					USING ( /*VALUES*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*END*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
+					USING ( /*%values*/VALUES ( 0, '', '', LOCALTIMESTAMP, LOCALTIMESTAMP, 0 )/*end*/ ) AS source_ ( "cola", "colb", "colc", "created_at", "updated_at", "lock_version" )
 					ON (
 						target_."cola" = source_."cola"
 					)

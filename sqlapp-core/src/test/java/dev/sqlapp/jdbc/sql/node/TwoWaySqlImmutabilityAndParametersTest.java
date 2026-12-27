@@ -249,8 +249,8 @@ class TwoWaySqlImmutabilityAndParametersTest {
 				-- else
 				  x = 1
 				/*end*/
-				/*ROWS=(columns=(id,name);mapping=(id->uid))*/
-				/*ROW>(columns=(id))*/
+				/*%rows columns=(id,name);mapping=(id->uid)*/
+				/*%row >;columns=(id)*/
 				""");
 		assertThrows(UnsupportedOperationException.class, () -> node.getChildNodes().add(new SqlPartNode()));
 		assertThrows(UnsupportedOperationException.class, () -> node.getParameters().add(new ParameterDefinition("z")));
@@ -321,12 +321,12 @@ class TwoWaySqlImmutabilityAndParametersTest {
 		assertEquals("key", withThis.getParameterByName("key").getName());
 
 		// Dynamic ROWS / ROW / schemaless VALUES -> unknown
-		assertTrue(parser.parse(null, "SELECT * FROM t WHERE 1=1 /*ROWS=(keyType=PRIMARY_KEY)*/").hasUnknownParameters());
-		assertTrue(parser.parse(null, "SELECT * FROM t WHERE 1=1 /*ROW>(keyType=PRIMARY_KEY)*/").hasUnknownParameters());
-		assertTrue(parser.parse(null, "/*VALUES*/VALUES(1, 'a')/*END*/").hasUnknownParameters());
+		assertTrue(parser.parse(null, "SELECT * FROM t WHERE 1=1 /*%rows keyType=PRIMARY_KEY*/").hasUnknownParameters());
+		assertTrue(parser.parse(null, "SELECT * FROM t WHERE 1=1 /*%row >;keyType=PRIMARY_KEY*/").hasUnknownParameters());
+		assertTrue(parser.parse(null, "/*%values*/VALUES(1, 'a')/*END*/").hasUnknownParameters());
 
 		// VALUES with explicit bind directives knows its bindings
-		final SqlNode explicitValues = parser.parse(null, "/*VALUES*/VALUES(/*id*/0, /*name*/'a')/*END*/");
+		final SqlNode explicitValues = parser.parse(null, "/*%values*/VALUES(/*id*/0, /*name*/'a')/*END*/");
 		assertFalse(explicitValues.hasUnknownParameters());
 		assertEquals(Set.of("id", "name"), explicitValues.getParameters().stream()
 				.map(ParameterDefinition::getName).collect(Collectors.toSet()));

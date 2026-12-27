@@ -137,6 +137,18 @@ The bulk insert is not used for a customized `insertSql`, for tables with an
 identity column, or for tables whose default INSERT skips existing rows (unique
 keys). It writes a table in one pass, so `batchesPerCommit` does not apply.
 
+One `insertSql` can insert a parent and its children. `/*%statement generatedKeys=true*/`
+passes the generated key of a statement to the later ones, under its column name:
+
+```sql
+/*%statement generatedKeys=true*/
+INSERT INTO orders (name) VALUES (/*NAME*/'x');
+INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
+```
+
+Such rows are inserted one by one for databases that do not return the keys of a JDBC
+batch. The run fails if the database does not return one key for each row.
+
 Lookup query/file results are cached in memory, so JDBC batching does not imply
 constant total memory use. Keep lookup datasets appropriately sized and measure
 heap use as well as insertion time when increasing the generated volume.

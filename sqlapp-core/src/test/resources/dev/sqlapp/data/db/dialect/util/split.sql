@@ -1,4 +1,4 @@
-use master/*#schemaNameSuffix*/;
+use master/*#schemaNameSuffix;raw*/;
 SET SESSION FOREIGN_KEY_CHECKS=0;
 
 /* Create Tables */

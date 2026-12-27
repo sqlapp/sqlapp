@@ -35,7 +35,7 @@ public class OutputStreamFactoryTest {
 
 	@Test
 	public void test1() {
-		String sql = "  /*@out System.out*/  ";
+		String sql = "  /*%out System.out*/  ";
 		List<OutputStreamNode> list = SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
 				.filter(OutputStreamNode.class::isInstance)
 				.map(OutputStreamNode.class::cast)

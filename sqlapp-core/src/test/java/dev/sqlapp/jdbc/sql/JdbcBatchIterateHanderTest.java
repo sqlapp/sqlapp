@@ -58,7 +58,7 @@ class JdbcBatchIterateHanderTest extends AbstractDbTest {
 					NULL
 					, /*TXT*/'aaa'
 				)
-				/*query(generatedKey=RETURN_GENERATED_KEYS)*/""";
+				/*%statement generatedKeys=true*/""";
 		String updateSql = """
 				UPDATE TABA
 				SET TXT = CONCAT('abc', TXT)
@@ -133,7 +133,7 @@ class JdbcBatchIterateHanderTest extends AbstractDbTest {
 					NULL
 					, /*TXT*/'aaa'
 				)
-				/*query(generatedKey=NO_GENERATED_KEYS)*/""";
+				/*%statement generatedKeys=false*/""";
 		String updateSql = """
 				UPDATE TABA
 				SET TXT = CONCAT('abc', TXT)
@@ -192,7 +192,7 @@ class JdbcBatchIterateHanderTest extends AbstractDbTest {
 					NULL
 					, /*TXT*/'aaa'
 				)
-				/*query(generatedKey=RETURN_GENERATED_KEYS)*/""";
+				/*%statement generatedKeys=true*/""";
 		String updateSql = """
 				UPDATE TABA
 				SET TXT = CONCAT('abc', TXT)
@@ -266,7 +266,7 @@ class JdbcBatchIterateHanderTest extends AbstractDbTest {
 					NULL
 					, /*TXT*/'aaa'
 				)
-				/*query(generatedKey=RETURN_GENERATED_KEYS)*/""";
+				/*%statement generatedKeys=true*/""";
 		String updateSql = """
 				UPDATE TABA
 				SET TXT = CONCAT('abc', TXT)

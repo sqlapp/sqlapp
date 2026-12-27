@@ -6,7 +6,7 @@ SELECT
   , U.LOCK_DATE
   , U.EXPIRY_DATE
   /*end*/
-FROM /*$dbaOrAll;length=3*/ALL_USERS U
+FROM /*$dbaOrAll + '_USERS';identifier*/ALL_USERS U
 WHERE 1=1
   /*if isNotEmpty(schemaName)*/
   AND USERNAME IN /*schemaName*/('%')

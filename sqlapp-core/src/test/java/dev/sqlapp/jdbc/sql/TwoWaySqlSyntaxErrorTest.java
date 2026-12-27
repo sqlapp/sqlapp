@@ -253,9 +253,9 @@ class TwoWaySqlSyntaxErrorTest {
 	void directiveRemovalSeparatesOnlyJoiningTokensAcrossAllZeroOutputNodes() {
 		// ParameterMarkerNode and QueryNode boundaries
 		assertEquals("SELECT 1 FROM t",
-				parser.parse(dialect, "SELECT 1/*@name=x;type=int@*/FROM t").eval(Map.of()).getSql());
+				parser.parse(dialect, "SELECT 1/*%param x;type=INT*/FROM t").eval(Map.of()).getSql());
 		assertEquals("SELECT 1 FROM t",
-				parser.parse(dialect, "SELECT 1/*query(fetchSize=10)*/FROM t").eval(Map.of()).getSql());
+				parser.parse(dialect, "SELECT 1/*%statement fetchSize=10*/FROM t").eval(Map.of()).getSql());
 
 		// Same quotes, string prefix + quote, number + decimal point, operator-forming symbols
 		assertEquals("SELECT 'a' 'b'",
@@ -271,7 +271,7 @@ class TwoWaySqlSyntaxErrorTest {
 		assertEquals("SELECT a - - b",
 				parser.parse(dialect, "SELECT a -/*if f*/x/*end*/- b").eval(Map.of("f", false)).getSql());
 		assertEquals("SELECT a / * b",
-				parser.parse(dialect, "SELECT a //*@name=x@*/* b").eval(Map.of()).getSql());
+				parser.parse(dialect, "SELECT a //*%param x*/* b").eval(Map.of()).getSql());
 
 		// Non-joining pairs must NOT insert a space
 		assertEquals("SELECT 0+1",
@@ -281,7 +281,7 @@ class TwoWaySqlSyntaxErrorTest {
 		assertEquals("SELECT (a)",
 				parser.parse(dialect, "SELECT (/*if f*/a/*end*/)").eval(Map.of("f", true)).getSql());
 		assertEquals("SELECT t1.col",
-				parser.parse(dialect, "SELECT t1/*@name=x@*/.col").eval(Map.of()).getSql());
+				parser.parse(dialect, "SELECT t1/*%param x*/.col").eval(Map.of()).getSql());
 	}
 
 	@Test

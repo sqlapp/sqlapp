@@ -45,7 +45,7 @@ class ValuesReEvaluationBoundaryTest {
 
 	@Test
 	void changedRowCountRejectsBeforeUpdatingScalarOrGroupedValues() {
-		Node node = parse("SELECT /*version*/0; /*VALUES*/VALUES()/*END*/");
+		Node node = parse("SELECT /*version*/0; /*%values*/VALUES()/*END*/");
 		SqlParameterCollection parameters = node.eval(Map.of("version", 1, "rows", table(2, 10).getRows()));
 		for (int size : new int[] { 0, 1, 3, 4 }) {
 			assertFalse(SqlReEvaluator.reEval(Map.of("version", 2, "rows", table(size, 20).getRows()), parameters));
@@ -55,7 +55,7 @@ class ValuesReEvaluationBoundaryTest {
 
 	@Test
 	void originalTableMutationDoesNotChangeRecordedRowCount() {
-		Node node = parse("/*VALUES*/VALUES()/*END*/");
+		Node node = parse("/*%values*/VALUES()/*END*/");
 		Table table = table(2, 10);
 		SqlParameterCollection parameters = node.eval(table);
 		var row = table.newRow();
@@ -67,7 +67,7 @@ class ValuesReEvaluationBoundaryTest {
 
 	@Test
 	void sameRowCountUpdatesEachRow() {
-		Node node = parse("/*VALUES*/VALUES(/*id*/0)/*END*/");
+		Node node = parse("/*%values*/VALUES(/*id*/0)/*END*/");
 		SqlParameterCollection parameters = node.eval(table(2, 10));
 		assertTrue(SqlReEvaluator.reEval(table(2, 20), parameters));
 		assertEquals(List.of(20, 21), values(parameters));
@@ -75,7 +75,7 @@ class ValuesReEvaluationBoundaryTest {
 
 	@Test
 	void allFixedGroupedValuesDoNotRequireRowContext() {
-		Node node = parse("/*VALUES*/VALUES()/*END*/");
+		Node node = parse("/*%values*/VALUES()/*END*/");
 		SqlParameterCollection parameters = node.eval(table(2, 10));
 		parameters.fixed();
 		assertTrue(SqlReEvaluator.reEval(Map.of(), parameters));
@@ -84,7 +84,7 @@ class ValuesReEvaluationBoundaryTest {
 
 	@Test
 	void partiallyFixedGroupUpdatesOnlyUnfixedValues() {
-		Node node = parse("/*VALUES*/VALUES()/*END*/");
+		Node node = parse("/*%values*/VALUES()/*END*/");
 		SqlParameterCollection parameters = node.eval(table(2, 10));
 		parameters.getBindParameters().get(0).getBindParameters().get(0).fixed();
 		assertTrue(SqlReEvaluator.reEval(table(2, 20), parameters));
@@ -93,7 +93,7 @@ class ValuesReEvaluationBoundaryTest {
 
 	@Test
 	void cloneRetainsRowCountAndIndependentValues() {
-		Node node = parse("/*VALUES*/VALUES()/*END*/");
+		Node node = parse("/*%values*/VALUES()/*END*/");
 		SqlParameterCollection original = node.eval(table(2, 10));
 		SqlParameterCollection copy = original.clone();
 		assertEquals(2, copy.getBindParameters().get(0).getRowCount());
@@ -112,7 +112,7 @@ class ValuesReEvaluationBoundaryTest {
 					return supportsValues;
 				}
 			};
-			Node node = SqlParser.getInstance().parse(dialect, "/*VALUES*/VALUES(42)/*END*/");
+			Node node = SqlParser.getInstance().parse(dialect, "/*%values*/VALUES(42)/*END*/");
 			SqlParameterCollection parameters = node.eval(table(2, 10), SqlEvaluationOptions.of(dialect));
 			assertEquals(List.of(10, 11), values(parameters));
 			assertEquals(2, parameters.getSql().chars().filter(c -> c == '?').count());
@@ -124,7 +124,7 @@ class ValuesReEvaluationBoundaryTest {
 
 	@Test
 	void emptyReplacementProducesEmptySqlFragment() {
-		Node node = parse("SELECT /*$fragment*/sample FROM t");
+		Node node = parse("SELECT /*$fragment;raw*/sample FROM t");
 		assertEquals("SELECT  FROM t", node.eval(Map.of("fragment", "")).getSql());
 	}
 
@@ -144,7 +144,7 @@ class ValuesReEvaluationBoundaryTest {
 	@Test
 	void initialEmptyValuesFailsWithActionableError() {
 		IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-				() -> parse("/*VALUES*/VALUES()/*END*/").eval(table(0, 10)));
+				() -> parse("/*%values*/VALUES()/*END*/").eval(table(0, 10)));
 		assertTrue(error.getMessage().contains("at least one source row"));
 	}
 }
