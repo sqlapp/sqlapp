@@ -22,3 +22,9 @@ jar {
 javadoc {
 	include '**/jdbc/spring/boot/*'
 }
+
+// The skill examples test reads these files, so a change of them must run it again.
+tasks.named('test') {
+	inputs.dir(rootProject.file('skills/sqlapp-jdbc')).withPropertyName('skill')
+			.withPathSensitivity(PathSensitivity.RELATIVE)
+}

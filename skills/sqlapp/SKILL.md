@@ -1,6 +1,6 @@
 ---
 name: sqlapp
-description: Use the sqlapp Gradle plugin (dev.sqlapp.db) to export and compare database schemas, generate and check change SQL, run versioned migrations, transfer tables between databases, generate HTML/ER documentation, generate test data, find slow queries and other problems, and maintain partitions and expired rows. Use when a build applies dev.sqlapp.db or the user mentions sqlapp, for example "add a column with sqlapp", "スキーマの差分SQLを作って", "OracleからPostgreSQLへ移行したい", "ER図を作って", "テストデータを作って", "遅いSQLを調べて" or "古いデータを削除したい". Do not use for developing sqlapp itself.
+description: Use the sqlapp Gradle plugin (dev.sqlapp.db) to export and compare database schemas, generate and check change SQL, run versioned migrations, transfer tables between databases, generate HTML/ER documentation, generate test data, find slow queries and other problems, and maintain partitions and expired rows. Use when a build applies dev.sqlapp.db or the user mentions sqlapp, for example "add a column with sqlapp", "スキーマの差分SQLを作って", "OracleからPostgreSQLへ移行したい", "ER図を作って", "テストデータを作って", "遅いSQLを調べて" or "古いデータを削除したい". Do not use for Java code with the sqlapp-jdbc client (use the sqlapp-jdbc skill) or for developing sqlapp itself.
 ---
 
 # sqlapp

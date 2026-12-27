@@ -1,6 +1,6 @@
 name: Agent skill
 
-# The examples, task names and links of skills/sqlapp must match the plugin and the docs.
+# The examples, names and links of the skills must match the plugin, sqlapp-jdbc and the docs.
 on:
   push:
     branches: [main, develop]
@@ -9,6 +9,7 @@ on:
       - 'docs/**'
       - 'sqlapp-gradle-plugin/**'
       - 'sqlapp-command/**'
+      - 'sqlapp-jdbc*/**'
       - '.github/workflows/agent-skill.yml'
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - 'docs/**'
       - 'sqlapp-gradle-plugin/**'
       - 'sqlapp-command/**'
+      - 'sqlapp-jdbc*/**'
       - '.github/workflows/agent-skill.yml'
   workflow_dispatch:
 
@@ -34,4 +36,4 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - name: Check the skill examples
-        run: bash ./gradlew :sqlapp-gradle-plugin:test --tests '*SkillExamplesTest' --console=plain
+        run: bash ./gradlew :sqlapp-gradle-plugin:test --tests '*SkillExamplesTest' :sqlapp-jdbc-spring-boot-starter:test --tests '*SkillExamplesTest' --console=plain

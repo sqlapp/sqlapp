@@ -95,3 +95,9 @@ javadoc {
 	exclude '**/plugins/properties/**'
 	exclude '**/plugins/util/**'
 }
+
+// The skill examples test reads these files, so a change of them must run it again.
+tasks.named('test') {
+	inputs.dir(rootProject.file('skills/sqlapp')).withPropertyName('skill')
+			.withPathSensitivity(PathSensitivity.RELATIVE)
+}

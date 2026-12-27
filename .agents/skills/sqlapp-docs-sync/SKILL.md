@@ -85,7 +85,9 @@ For changes in `site/` itself also run `npm test` in `site`. `npm run build` nee
 demo output and is only necessary for navigation or layout changes.
 
 When a task, property or page that `skills/sqlapp` names has changed, update the skill and
-run `./gradlew :sqlapp-gradle-plugin:test --tests '*SkillExamplesTest'`.
+run `./gradlew :sqlapp-gradle-plugin:test --tests '*SkillExamplesTest'`. When `sqlapp-jdbc` or its
+guide has changed, do the same with `skills/sqlapp-jdbc` and
+`./gradlew :sqlapp-jdbc-spring-boot-starter:test --tests '*SkillExamplesTest'`.
 
 ## Working tree
 

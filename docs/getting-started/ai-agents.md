@@ -2,30 +2,39 @@
 
 [Documentation index](../README.md) · [Section index](README.md)
 
-The sqlapp skill teaches coding agents such as Claude Code and Codex which sqlapp
-task fits a request, how to configure it and when to ask you first. You describe the
-goal; the agent edits the build, runs the tasks and shows you the result.
+Two skills teach coding agents such as Claude Code and Codex to use sqlapp:
+
+| Skill | For |
+|---|---|
+| `sqlapp` | The Gradle tasks: which task fits a request, how to configure it and when to ask you first |
+| `sqlapp-jdbc` | Java code with the experimental [sqlapp-jdbc client](../data/sqlapp-jdbc.md): SQL templates, object writes and transactions |
+
+You describe the goal; the agent edits the build or the code, runs it and shows you the
+result.
 
 ## Install the skill
 
 Run this in the project that uses sqlapp. It needs Node.js 22.20 or later:
 
 ```shell
-npx skills add sqlapp/sqlapp
+npx skills add sqlapp/sqlapp --skill sqlapp
 ```
+
+For the Java client use `--skill sqlapp-jdbc`; name both to install both.
 
 The installer is the open-source [skills CLI](https://github.com/vercel-labs/skills),
 which sends anonymous usage data; set `DISABLE_TELEMETRY=1` to turn that off.
 
 Without Node.js, copy the folder [`skills/sqlapp`](../../skills/sqlapp/SKILL.md) of the
-sqlapp repository, including `references`, to the skill folder of your agent:
+sqlapp repository, including `references`, to the skill folder of your agent. For the Java
+client copy [`skills/sqlapp-jdbc`](../../skills/sqlapp-jdbc/SKILL.md) in the same way:
 
 | Agent | Folder in your project |
 |---|---|
 | Claude Code | `.claude/skills/sqlapp` |
 | Codex | `.agents/skills/sqlapp` |
 
-The build needs Java 25 and the `dev.sqlapp.db` plugin. If the plugin is missing, the
+For the Gradle tasks the build needs Java 25 and the `dev.sqlapp.db` plugin. If the plugin is missing, the
 agent follows [Gradle plugin getting started](../gradle-plugin/getting-started.md) and
 asks before adding it.
 
@@ -40,10 +49,12 @@ asks before adding it.
 | "Find out why this database is slow" | Reports the slow statements and what the numbers do not show |
 | "Fill the test database with 100 customers and 1,000 orders" | Writes the generation rules, previews the rows and waits before the insert |
 | "Delete the job history older than 90 days" | Writes the policy, shows the cutoff and the number of rows and waits |
+| "Write a customer search with optional conditions and a total" | With the skill for the Java client: writes one SQL template and its record, and tests it |
+| "Upsert these products in one transaction" | With the skill for the Java client: maps the table and uses the native UPSERT of the database |
 
 ## What the agent asks you first
 
-The skill tells the agent to:
+The skill for the Gradle tasks tells the agent to:
 
 - show the target, the task and the change, and wait for your approval before it
   changes a database;
@@ -57,5 +68,5 @@ CI.
 
 ## Update the skill
 
-The skill describes the current version of sqlapp. When you update the plugin, run the
+The skills describe the current version of sqlapp. When you update sqlapp, run the
 install command again, or copy the folder again.
