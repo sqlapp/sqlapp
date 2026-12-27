@@ -796,6 +796,9 @@ Public method signatures and Schema XML formats are preserved.
 
 - `col = /*x*/0` rejects a collection or an array, also with one element. Write
   `col IN /*x*/(0)`, or declare a type such as `/*x;type=ARRAY*/0` for one array value.
+  For PostgreSQL, `/*x;type=VARCHAR[]*/` converts a `List`, `Set` or Java array.
+- Java arrays and collections for a PostgreSQL array column are bound as an SQL array of
+  the element type of the column, and null as a null array.
 - An empty or null list for `IN /*xs*/(0)` fails with `IllegalArgumentException`. Its
   condition disappeared before, and could leave invalid SQL.
 - List elements keep their order. They were sorted before.

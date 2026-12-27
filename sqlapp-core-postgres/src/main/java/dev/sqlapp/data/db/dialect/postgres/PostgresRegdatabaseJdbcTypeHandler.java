@@ -23,6 +23,11 @@ final class PostgresRegdatabaseJdbcTypeHandler extends DefaultJdbcTypeHandler {
 	}
 
 	@Override
+	public boolean bindsArrays(final Column column) {
+		return "regdatabase".equalsIgnoreCase(column.getDataTypeName());
+	}
+
+	@Override
 	public Object getObject(ResultSet rs, int index) throws SQLException {
 		return delegate.getObject(rs, index);
 	}

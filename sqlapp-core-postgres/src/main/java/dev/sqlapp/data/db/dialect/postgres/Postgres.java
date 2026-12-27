@@ -138,6 +138,56 @@ public class Postgres extends Dialect {
 	 */
 	private static final long serialVersionUID = -7843214207236066501L;
 
+	/**
+	 * Uses the internal type names of PostgreSQL, which the driver resolves without
+	 * depending on SQL aliases.
+	 */
+	@Override
+	public String getJdbcArrayElementType(final Column column) {
+		final DataType type = column.getDataType();
+		if (type == null) {
+			return null;
+		}
+		// The length tells TEXT from VARCHAR(n).
+		final long length = column.getLength() == null ? 1 : column.getLength();
+		DbDataType<?> dbDataType = type == DataType.VARCHAR ? null : getDbDataTypes().getDbType(type);
+		if (dbDataType == null) {
+			dbDataType = getDbDataTypes().getDbType(type, length);
+		}
+		if (dbDataType == null || !dbDataType.isSupportsArray()) {
+			return null;
+		}
+		if (type.isInterval()) {
+			return "interval";
+		}
+		final String declared = column.getDataTypeName();
+		final boolean named = declared != null && !declared.isBlank();
+		if (!named && (type == DataType.RANGE || type == DataType.MULTIRANGE)) {
+			return null;
+		}
+		final String name = named ? declared
+				: type == DataType.LONGVARCHAR || type == DataType.CLOB ? "TEXT" : dbDataType.getTypeName();
+		final String plain = name.replaceAll("\\s*(?:\\([^)]*\\)|\\[[^]]*\\])", "").strip();
+		return switch (plain.toUpperCase(java.util.Locale.ROOT)) {
+		case "CHAR", "CHARACTER" -> "bpchar";
+		case "VARCHAR", "CHARACTER VARYING", "CHAR VARYING", "NVARCHAR" -> "varchar";
+		case "SMALLINT", "SMALLSERIAL" -> "int2";
+		case "INT", "INTEGER", "SERIAL" -> "int4";
+		case "BIGINT", "BIGSERIAL" -> "int8";
+		case "DECIMAL", "NUMERIC" -> "numeric";
+		case "REAL", "FLOAT4" -> "float4";
+		case "DOUBLE", "DOUBLE PRECISION", "FLOAT", "FLOAT8" -> "float8";
+		case "BOOLEAN", "BOOL" -> "bool";
+		case "BIT VARYING", "VARBIT" -> "varbit";
+		case "TIME", "TIME WITHOUT TIME ZONE" -> "time";
+		case "TIME WITH TIME ZONE", "TIMETZ" -> "timetz";
+		case "TIMESTAMP", "TIMESTAMP WITHOUT TIME ZONE" -> "timestamp";
+		case "TIMESTAMP WITH TIME ZONE", "TIMESTAMPTZ" -> "timestamptz";
+		default -> plain.equals(plain.toUpperCase(java.util.Locale.ROOT)) ? plain.toLowerCase(java.util.Locale.ROOT)
+				: plain;
+		};
+	}
+
 	private static void registerIntervalMatcher(DbDataType<?> type) {
 		String name = type.getDataType().getTypeName();
 		boolean seconds = type.getDataType() == DataType.INTERVAL || name.endsWith("SECOND");

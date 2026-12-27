@@ -37,6 +37,21 @@ never does.
 also one value for a resolved Schema column or a bind with a type such as
 `/*v;type=ARRAY*/0`.
 
+For PostgreSQL, a type with brackets binds a `List`, `Set` or Java array as one SQL
+array. An array column of a Schema table needs no type:
+
+```sql
+WHERE name = ANY(/*names;type=VARCHAR[]*/'{a,b}')
+```
+
+An empty array is valid, null is SQL NULL, and nested lists must be rectangular. The
+type must match the column, because PostgreSQL does not compare `text[]` with
+`varchar[]`: use `LONGVARCHAR[]` for `text[]`, and `VARBINARY[]` for `bytea[]`. In a
+list bind the type describes one candidate, so `tags IN /*v;type=VARCHAR[]*/('{a}')`
+takes a list of arrays. Other databases reject the brackets when the SQL is parsed;
+create a `java.sql.Array` for them. This is tested with PostgreSQL 10 and 18, and not on
+servers of the databases derived from it.
+
 A list becomes one `IN`, except when the dialect has a documented limit for one list:
 1,000 for Oracle before 23ai, 1,499 for Firebird before 5.0, 65,535 for later
 versions of both, and 30,000 for HiRDB. A longer list is written as `(id IN (...) OR id IN (...))`, and

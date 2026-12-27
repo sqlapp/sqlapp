@@ -1088,6 +1088,17 @@ public class Dialect implements Comparable<Dialect> {
 		return sb.toString();
 	}
 
+	/**
+	 * Element type name for <code>Connection.createArrayOf</code>, or null when
+	 * this dialect does not convert Java arrays and collections of the column to an
+	 * SQL array.
+	 *
+	 * @param column a column whose array dimension is not zero
+	 */
+	public String getJdbcArrayElementType(final Column column) {
+		return null;
+	}
+
 	/** Maximum parameter markers accepted in one prepared statement. */
 	public int getMaxStatementParameterCount() {
 		return Integer.MAX_VALUE;

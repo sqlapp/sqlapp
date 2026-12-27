@@ -100,7 +100,7 @@ public final class TwoWaySqlParser {
 				: SqlLexicalSettings.standard();
 		final List<String> dialectDefaultLiterals = getDialectDefaultLiterals(dialect);
 		final TokenBuffer tokens = SqlScanner.scan(sql, settings);
-		final ParserState state = new ParserState(sql, settings, dialectDefaultLiterals, tokens, root);
+		final ParserState state = new ParserState(dialect, sql, settings, dialectDefaultLiterals, tokens, root);
 		state.parseAll();
 		root.freeze();
 		return root;
@@ -160,6 +160,7 @@ public final class TwoWaySqlParser {
 	private static final class ParserState {
 		private final String sql;
 		private final SqlLexicalSettings settings;
+		private final Dialect dialect;
 		private final List<String> dialectDefaultLiterals;
 		private TokenBuffer tokens;
 		private final SqlNode root;
@@ -172,10 +173,12 @@ public final class TwoWaySqlParser {
 		/** Offset of {@code /*%statement*&#47;}, or -1. */
 		private int statementOffset = -1;
 
-		ParserState(final String sql, final SqlLexicalSettings settings, final List<String> dialectDefaultLiterals,
+		ParserState(final Dialect dialect, final String sql, final SqlLexicalSettings settings,
+				final List<String> dialectDefaultLiterals,
 				final TokenBuffer tokens, final SqlNode root) {
 			this.sql = sql;
 			this.settings = settings;
+			this.dialect = dialect;
 			this.dialectDefaultLiterals = dialectDefaultLiterals;
 			this.tokens = tokens;
 			this.root = root;
@@ -757,11 +760,29 @@ public final class TwoWaySqlParser {
 			return result;
 		}
 
+		/** Reads a type name with any number of trailing brackets, as in VARCHAR[]. */
 		private DataType parseDataType(final String value, final int start) {
 			try {
-				return DataType.valueOf(value);
+				return DataType.valueOf(value.substring(0, value.length() - 2 * arrayDimension(value)));
 			} catch (final IllegalArgumentException e) {
 				throw parseError("Invalid data type '" + value + "'", start, -1, e);
+			}
+		}
+
+		private static int arrayDimension(final String value) {
+			int result = 0;
+			for (int end = value.length(); value.startsWith("[]", end - 2); end -= 2) {
+				result++;
+			}
+			return result;
+		}
+
+		private void requireArraySupport(final DataType dataType, final int arrayDimension, final String type,
+				final int start) {
+			if (arrayDimension > 0 && dialect != null && dialect
+					.getJdbcArrayElementType(BindValues.arrayColumn("array", dataType, arrayDimension)) == null) {
+				throw parseError(dialect.getProductName() + " does not support the array type " + type
+						+ ". For a list of values, write IN /*name*/(0)", start, -1);
 			}
 		}
 
@@ -1067,7 +1088,8 @@ public final class TwoWaySqlParser {
 				final BindVariableArrayNode arrayNode = new BindVariableArrayNode();
 				arrayNode.setMatchText(sql.substring(matchStart, matchEnd));
 				arrayNode.setSql(arrayNode.getMatchText());
-				arrayNode.setBindConfig(parsed.expression, parsed.dataType, parsed.direction);
+				arrayNode.setBindConfig(parsed.expression, parsed.dataType, parsed.arrayDimension,
+						parsed.direction);
 				arrayNode.setParameterDefinition(new ParameterDefinition(parsed.expression));
 				if (lookback != null) {
 					arrayNode.setPredicate(sql.substring(lookback.columnStart, start), lookback.negated);
@@ -1077,7 +1099,8 @@ public final class TwoWaySqlParser {
 				final BindVariableNode scalarNode = new BindVariableNode();
 				scalarNode.setMatchText(sql.substring(matchStart, matchEnd));
 				scalarNode.setSql(scalarNode.getMatchText());
-				scalarNode.setBindConfig(parsed.expression, parsed.dataType, parsed.direction);
+				scalarNode.setBindConfig(parsed.expression, parsed.dataType, parsed.arrayDimension,
+						parsed.direction);
 				scalarNode.setParameterDefinition(new ParameterDefinition(parsed.expression));
 				node = scalarNode;
 			}
@@ -1527,7 +1550,8 @@ public final class TwoWaySqlParser {
 					|| tokens.matchesKeyword(idx, "ELSE") || tokens.matchesKeyword(idx, "SET"));
 		}
 
-		private record ParsedBindExpr(String expression, DataType dataType, ParameterDirection direction) {
+		private record ParsedBindExpr(String expression, DataType dataType, int arrayDimension,
+				ParameterDirection direction) {
 		}
 
 		private ParsedBindExpr parseBindExpressionAndOptions(final String rawBody, final int commentStart) {
@@ -1538,6 +1562,7 @@ public final class TwoWaySqlParser {
 			}
 			validateMvelExpression(expr, commentStart);
 			DataType dataType = null;
+			int arrayDimension = 0;
 			ParameterDirection direction = null;
 			final Set<String> seenKeys = new HashSet<>();
 			for (int i = 1; i < parts.size(); i++) {
@@ -1556,11 +1581,9 @@ public final class TwoWaySqlParser {
 					throw parseError("Duplicate bind option '" + key + "' in /*" + rawBody + "*/", commentStart, -1);
 				}
 				if ("type".equals(lowerKey)) {
-					try {
-						dataType = DataType.valueOf(val);
-					} catch (final IllegalArgumentException e) {
-						throw parseError("Invalid data type '" + val + "' in /*" + rawBody + "*/", commentStart, -1, e);
-					}
+					dataType = parseDataType(val, commentStart);
+					arrayDimension = arrayDimension(val);
+					requireArraySupport(dataType, arrayDimension, val, commentStart);
 				} else if ("direction".equals(lowerKey)) {
 					try {
 						direction = ParameterDirection.valueOf(val);
@@ -1571,7 +1594,7 @@ public final class TwoWaySqlParser {
 					throw parseError("Unknown bind option '" + key + "' in /*" + rawBody + "*/", commentStart, -1);
 				}
 			}
-			return new ParsedBindExpr(expr, dataType, direction);
+			return new ParsedBindExpr(expr, dataType, arrayDimension, direction);
 		}
 
 		private void validateMvelExpression(final String expr, final int offset) {

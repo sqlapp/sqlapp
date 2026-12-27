@@ -138,7 +138,8 @@ WHERE name = ANY(/*names;type=VARCHAR[]*/'{a,b}')
 Do not infer an array from surrounding SQL. An empty array is valid. In a list bind
 the type describes one candidate and the outermost level is the candidate list.
 Convert in the dialect's type handling, starting with PostgreSQL; a dialect
-without support fails clearly. MySQL `SET` columns are strings, not arrays: a Java
+without support fails when the SQL is parsed. A declaration with brackets wins over a
+resolved column that is no array. MySQL `SET` columns are strings, not arrays: a Java
 `Set` is not converted for them.
 
 ### Splitting long lists
@@ -413,8 +414,8 @@ reduced as above, and unknown parameters are reported explicitly.
 ### 6. SQL arrays
 
 - Add `type=VARCHAR[]` and PostgreSQL conversion, with unit tests for `Set`, `List`, Java
-  arrays, empty and nested values. A test on a real PostgreSQL server needs explicit
-  authorization; until it passes, document the feature as unverified.
+  arrays, empty and nested values. `PostgresArrayBindDockerTest` passes on PostgreSQL
+  10 and 18; the databases derived from PostgreSQL are not tested.
 
 ### 7. Documentation
 

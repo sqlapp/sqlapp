@@ -22,6 +22,11 @@ final class PostgresObjectIdentifierJdbcTypeHandler extends DefaultJdbcTypeHandl
 		this.type = type;
 	}
 
+	@Override
+	public boolean bindsArrays(final Column column) {
+		return true;
+	}
+
 	private Object read(String value) {
 		return "oid8".equals(type) ? new PostgresOid8Converter().convertObject(value) : value;
 	}

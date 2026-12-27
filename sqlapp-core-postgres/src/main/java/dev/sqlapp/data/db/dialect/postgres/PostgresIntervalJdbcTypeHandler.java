@@ -22,6 +22,11 @@ public final class PostgresIntervalJdbcTypeHandler extends DefaultJdbcTypeHandle
 	private static final long serialVersionUID = 1L;
 
 	@Override
+	public boolean bindsArrays(final Column column) {
+		return true;
+	}
+
+	@Override
 	public boolean fixedArrayDimensions() {
 		return false;
 	}

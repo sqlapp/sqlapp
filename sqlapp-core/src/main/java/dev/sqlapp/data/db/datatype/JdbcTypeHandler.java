@@ -35,6 +35,14 @@ public interface JdbcTypeHandler {
 	}
 
 	/**
+	 * Whether the column-aware {@code setObject} accepts a Java array for an array
+	 * column. Otherwise the binder converts each element and creates the SQL array.
+	 */
+	default boolean bindsArrays(Column column) {
+		return false;
+	}
+
+	/**
 	 * Configure a newly created, SQLapp-owned read statement; close restores
 	 * temporary connection settings.
 	 */

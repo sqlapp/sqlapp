@@ -159,11 +159,8 @@ public final class SqlReEvaluator {
 			final EvaluationState state) {
 		final CommentNode commentNode = parameter.getCommentNode();
 		if (commentNode != null) {
-			final Object value = ContextSchemaLookup.evalValueAndSetDataType(commentNode, context, parameter, state);
-			if (commentNode instanceof BindVariableNode) {
-				BindValues.requireSingle(value, parameter);
-			}
-			return value;
+			return commentNode instanceof BindVariableNode bindNode ? bindNode.evalValue(context, parameter, state)
+					: ContextSchemaLookup.evalValueAndSetDataType(commentNode, context, parameter, state);
 		}
 		final Column column = ContextSchemaLookup.getColumn(context, parameter.getName());
 		if (column != null) {

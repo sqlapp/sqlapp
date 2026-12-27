@@ -39,6 +39,8 @@ public class BindVariableArrayNode extends CommentNode {
 
 	private String parameterName;
 	private DataType dataType;
+	/** Column of a type declared with brackets, such as VARCHAR[], or null. */
+	private Column arrayColumn;
 	private ParameterDirection direction;
 
 	/**
@@ -54,10 +56,12 @@ public class BindVariableArrayNode extends CommentNode {
 		this.negated = negated;
 	}
 
-	void setBindConfig(final String parameterName, final DataType dataType, final ParameterDirection direction) {
+	void setBindConfig(final String parameterName, final DataType dataType, final int arrayDimension,
+			final ParameterDirection direction) {
 		ensureMutable();
 		this.parameterName = parameterName;
 		this.dataType = dataType;
+		this.arrayColumn = BindValues.arrayColumn(parameterName, dataType, arrayDimension);
 		this.direction = direction;
 		this.expression = parameterName;
 	}
@@ -150,6 +154,10 @@ public class BindVariableArrayNode extends CommentNode {
 					: element instanceof Row row ? ContextSchemaLookup.getColumn(row, parameterName) : null;
 			if (elementColumn != null) {
 				parameter.setDataType(elementColumn.getDataType());
+				if (elementColumn.getArrayDimension() > 0) {
+					parameter.setColumn(elementColumn);
+					parameter.setName(parameterName);
+				}
 				parameter.setValue(element instanceof Row row ? row.get(elementColumn) : element);
 			} else if (element instanceof Row) {
 				throw new IllegalArgumentException(
@@ -157,6 +165,7 @@ public class BindVariableArrayNode extends CommentNode {
 			} else {
 				parameter.setValue(element);
 			}
+			BindValues.setArray(parameter, arrayColumn, parameter.getValue());
 			parameters.add(parameter);
 		}
 		return parameters;

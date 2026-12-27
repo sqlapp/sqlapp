@@ -28,6 +28,20 @@ handler.execute(connection, contexts);
 `byte[]`、`char[]`、LOB、ストリーム、バッファーの値は、常に1つの値です。解決済みの Schema の列や、
 `/*v;type=ARRAY*/0` のように型を指定したバインドでは、配列も1つの値として扱います。
 
+PostgreSQL では、角括弧の付いた型を指定すると、`List`、`Set`、Java配列を1つのSQL配列としてバインドします。
+Schema のテーブルの配列列には、型の指定は要りません。
+
+```sql
+WHERE name = ANY(/*names;type=VARCHAR[]*/'{a,b}')
+```
+
+空の配列は有効です。null は SQL の NULL になります。入れ子のリストは、要素数がそろっている必要があります。
+PostgreSQL は `text[]` と `varchar[]` を比較しないため、型は列に合わせてください。`text[]` には
+`LONGVARCHAR[]`、`bytea[]` には `VARBINARY[]` を使います。リストのバインドでは、型は1つの候補を表します。
+そのため `tags IN /*v;type=VARCHAR[]*/('{a}')` には配列のリストを渡します。ほかのデータベースでは、角括弧は
+SQLの解析時にエラーになります。その場合は `java.sql.Array` を作成して渡してください。PostgreSQL 10 と 18 で
+テストしています。PostgreSQL から派生したデータベースのサーバーではテストしていません。
+
 リストは1つの `IN` になります。例外は、1つのリストの上限が文書化されている dialect です。上限は、
 23ai より前の Oracle が 1,000、5.0 より前の Firebird が 1,499、それ以降のバージョンはどちらも 65,535、HiRDB が 30,000 です。
 これを超えるリストは `(id IN (...) OR id IN (...))` と書き、`NOT IN` は `AND` でつなぎます。

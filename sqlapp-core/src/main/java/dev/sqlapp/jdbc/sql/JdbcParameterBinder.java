@@ -33,7 +33,11 @@ public final class JdbcParameterBinder {
 			final int index, final Object value) throws SQLException {
 		final DbDataType<?> dbDataType = column == null ? null
 				: resolve(dialect, column.getDataType(), column.getLength());
-		if (dbDataType != null) {
+		final String arrayElementType = dbDataType == null || column.getArrayDimension() == 0 ? null
+				: dialect.getJdbcArrayElementType(column);
+		if (arrayElementType != null) {
+			SqlArrays.bind(statement, index, value, column, dbDataType.getJdbcTypeHandler(), arrayElementType);
+		} else if (dbDataType != null) {
 			dbDataType.getJdbcTypeHandler().setObject(statement, index, value, column);
 		} else {
 			bind(statement, dialect, column == null ? null : column.getDataType(), index, value);

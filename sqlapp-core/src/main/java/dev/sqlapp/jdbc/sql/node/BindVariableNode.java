@@ -20,6 +20,7 @@
 package dev.sqlapp.jdbc.sql.node;
 
 import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.ParameterDirection;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
@@ -31,6 +32,8 @@ public class BindVariableNode extends CommentNode {
 
 	private String parameterName;
 	private DataType dataType;
+	/** Column of a type declared with brackets, such as VARCHAR[], or null. */
+	private Column arrayColumn;
 	private ParameterDirection direction;
 
 	@Override
@@ -42,17 +45,25 @@ public class BindVariableNode extends CommentNode {
 	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
 		final BindParameter parameter = newBindParameter();
 		parameter.setCommentNode(this);
-		final Object val = ContextSchemaLookup.evalValueAndSetDataType(this, context, parameter, state);
-		BindValues.requireSingle(val, parameter);
-		parameter.setValue(val);
+		parameter.setValue(evalValue(context, parameter, state));
 		sqlParameters.add(parameter);
 		return true;
 	}
 
-	void setBindConfig(final String parameterName, final DataType dataType, final ParameterDirection direction) {
+	/** Evaluates the value and sets the type of the parameter. */
+	Object evalValue(final Object context, final BindParameter parameter, final EvaluationState state) {
+		final Object value = ContextSchemaLookup.evalValueAndSetDataType(this, context, parameter, state);
+		BindValues.setArray(parameter, arrayColumn, value);
+		BindValues.requireSingle(value, parameter);
+		return value;
+	}
+
+	void setBindConfig(final String parameterName, final DataType dataType, final int arrayDimension,
+			final ParameterDirection direction) {
 		ensureMutable();
 		this.parameterName = parameterName;
 		this.dataType = dataType;
+		this.arrayColumn = BindValues.arrayColumn(parameterName, dataType, arrayDimension);
 		this.direction = direction;
 		this.expression = parameterName;
 	}

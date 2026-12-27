@@ -603,6 +603,9 @@ BIGTIMEとBIGDATETIMEにはASE 15.5以降が必要です。これらの列をOTH
 
 - `col = /*x*/0` は、要素が1つでもコレクションと配列を拒否します。`col IN /*x*/(0)` と書くか、
   配列を1つの値として渡す場合は `/*x;type=ARRAY*/0` のように型を指定してください。
+  PostgreSQL では、`/*x;type=VARCHAR[]*/` が `List`、`Set`、Java配列を変換します。
+- PostgreSQL の配列列に渡した Java配列とコレクションは、列の要素型のSQL配列としてバインドします。
+  null は null の配列になります。
 - `IN /*xs*/(0)` に空または null のリストを渡すと、`IllegalArgumentException` で失敗します。
   これまでは条件が消え、不正なSQLが残ることもありました。
 - リストの要素は渡した順序のままです。これまでは並べ替えていました。
