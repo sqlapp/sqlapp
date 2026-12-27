@@ -271,7 +271,7 @@ class DdlRiskAnalyzerTest {
 		assertEquals(RuleOutcome.RISK_DETECTED, evaluation.outcome());
 		assertEquals(DiagnosticSeverity.WARNING, result.findings().getFirst().defaultSeverity());
 		assertEquals("CHECK_CONSTRAINT", result.findings().getFirst().target().type());
-		assertEquals(4, result.rulesetVersion());
+		assertEquals(5, result.rulesetVersion());
 		assertFalse(result.coverage().uncheckedCategories().contains("CHECK_CONSTRAINT_ADDITION"));
 		assertFalse(result.coverage().uncheckedCategories().contains("FOREIGN_KEY_ADDITION"));
 	}

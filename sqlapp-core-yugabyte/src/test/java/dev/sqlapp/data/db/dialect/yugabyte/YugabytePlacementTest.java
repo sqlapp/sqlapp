@@ -97,4 +97,21 @@ class YugabytePlacementTest {
 			assertEquals(before, restored.asXml());
 		}
 	}
+
+	@Test
+	void createsForeignKeyExactlyOnceAfterPlacedUniqueForBothValidationStates() {
+		for (Dialect dialect : java.util.List.of(new Yugabyte11(), new Yugabyte15())) {
+			for (boolean validated : new boolean[] { false, true }) {
+				Table parent = table();
+				var unique = parent.getConstraints().addUniqueConstraint("uq", parent.getColumns().get("id"));
+				unique.getSpecifics().put("YSQL_HASH_COLUMNS", "0");
+				parent.getConstraints().addForeignKeyConstraint("fk_self", parent.getColumns().get("tenant"),
+						parent.getColumns().get("id")).setValidated(validated);
+				String generated = sql(dialect, parent);
+				assertEquals(1, generated.split("ADD CONSTRAINT fk_self", -1).length - 1, generated);
+				assertTrue(generated.indexOf("UNIQUE USING INDEX") < generated.indexOf("ADD CONSTRAINT fk_self"), generated);
+				assertEquals(!validated, generated.contains("NOT VALID"), generated);
+			}
+		}
+	}
 }

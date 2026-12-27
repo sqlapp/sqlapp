@@ -1878,6 +1878,22 @@ public class Dialect implements Comparable<Dialect> {
 		return false;
 	}
 
+	/** Defaults conservatively to unknown when non-enforcement is unsupported. */
+	public ConstraintStateSupport getConstraintEnforcementSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return supportsNonEnforcedConstraint(constraint) ? ConstraintStateSupport.MUTABLE : ConstraintStateSupport.UNKNOWN;
+	}
+
+	/** Defaults conservatively to unknown when unvalidated state is unsupported. */
+	public ConstraintStateSupport getConstraintValidationSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return supportsUnvalidatedConstraint(constraint) ? ConstraintStateSupport.MUTABLE : ConstraintStateSupport.UNKNOWN;
+	}
+
+	/** A write restriction caused by the resolved target state, or null. */
+	public String getConstraintWriteRestriction(dev.sqlapp.data.schemas.Constraint original,
+			dev.sqlapp.data.schemas.Constraint requested) {
+		return null;
+	}
+
 	/** Whether NO INHERIT is supported for this constraint kind. */
 	public boolean supportsConstraintNoInherit(dev.sqlapp.data.schemas.Constraint constraint) {
 		return false;

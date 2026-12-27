@@ -666,6 +666,24 @@ public class OracleAlterTableFactory extends AbstractAlterTableFactory<OracleSql
 	}
 
 	@Override
+	protected void addConstraintDefinition(Table originalTable, Table table,
+			dev.sqlapp.data.schemas.Constraint original, dev.sqlapp.data.schemas.Constraint target,
+			DbObjectDifference diff, List<SqlOperation> result) {
+		List<SqlOperation> operations = new java.util.ArrayList<>();
+		super.addConstraintDefinition(originalTable, table, original, target, diff, operations);
+		var previous = original;
+		if (previous == null && target != null && target.getName() != null)
+			previous = originalTable.getConstraints().get(target.getName());
+		String warning = target == null ? null : getDialect().getConstraintWriteRestriction(previous, target);
+		boolean omitted = target != null && (target.getEnforced() == null || target.getValidated() == null);
+		for (SqlOperation operation : operations) {
+			if (warning != null && omitted && operation.getSqlText().contains("DISABLE VALIDATE"))
+				result.add(new SqlOperation("-- WARNING: " + warning, SqlType.COMMENT, original, target));
+			result.add(operation);
+		}
+	}
+
+	@Override
 	protected boolean addAlterConstraintStateDefinition(Table originalTable, Table table,
 			dev.sqlapp.data.schemas.Constraint original, dev.sqlapp.data.schemas.Constraint target,
 			DbObjectDifference diff, List<SqlOperation> result) {

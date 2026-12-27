@@ -52,7 +52,7 @@ public class YugabyteCreateTableFactory extends PostgresCreateTableFactory {
 		if (hasPlacedUnique(table)) {
 			for (var constraint : table.getConstraints()) {
 				if (constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint
-						&& !Boolean.parseBoolean(constraint.getSpecifics().get("notValid"))) {
+						&& !Boolean.FALSE.equals(constraint.getValidated())) {
 					getSqlFactoryRegistry().createSql(constraint, dev.sqlapp.data.db.sql.SqlType.CREATE).stream()
 							.filter(op -> op.getSqlType() != dev.sqlapp.data.db.sql.SqlType.SET_COMMENT)
 							.forEach(result::add);

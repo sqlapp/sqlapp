@@ -333,6 +333,23 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 	protected void addConstraintDefinition(final Table originalTable, final Table table,
 			final Constraint originalConstraint, final Constraint constraint, final DbObjectDifference diff,
 			final List<SqlOperation> result) {
+		Constraint effective = constraint;
+		Constraint previous = originalConstraint;
+		if (previous == null && constraint != null && constraint.getName() != null) {
+			previous = originalTable.getConstraints().get(constraint.getName());
+			if (previous != null && previous.getClass() != constraint.getClass()) previous = null;
+		}
+		if (previous != null && constraint != null) {
+			for (String warning : ConstraintLifecycle.unconfirmedRequests(getDialect(), previous, constraint))
+				result.add(new SqlOperation("-- WARNING: " + warning, SqlType.COMMENT, previous, constraint));
+			effective = ConstraintLifecycle.normalize(getDialect(), previous, constraint);
+		}
+		addEffectiveConstraintDefinition(originalTable, table, originalConstraint, effective, diff, result);
+	}
+
+	private void addEffectiveConstraintDefinition(final Table originalTable, final Table table,
+			final Constraint originalConstraint, final Constraint constraint, final DbObjectDifference diff,
+			final List<SqlOperation> result) {
 		if (diff.getState() == State.Deleted) {
 			addDropConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
 		} else if (diff.getState() == State.Modified) {
@@ -359,7 +376,10 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 			Constraint requested, DbObjectDifference diff, List<SqlOperation> result) {
 		// Retain ownership and do not mutate either caller-provided model.
 		Table resolvedTable = table.clone();
-		Constraint resolved = resolvedTable.getConstraints().get(table.getConstraints().indexOf(requested));
+		Table requestedTable = requested.getAncestor(Table.class);
+		int index = (requestedTable == null ? table : requestedTable).getConstraints().indexOf(requested);
+		Constraint resolved = resolvedTable.getConstraints().get(index);
+		resolved.setEnforced(requested.getEnforced()).setValidated(requested.getValidated());
 		resolveConstraintLifecycle(original, requested, resolved);
 		addCreateConstraintDefinition(originalTable, resolvedTable, original, resolved, diff, result);
 	}

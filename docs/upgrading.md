@@ -39,6 +39,21 @@ production database and does not replace database-vendor upgrade guidance.
 - `Postgres180NotNullConstraintBuilder.setNotValid` is removed because it
   generated unsupported SQL. Validation demotion uses constraint recreation.
 
+- ALTER no longer recreates a constraint solely for an explicit true request on
+  a fixed or unconfirmable axis. Dialects classify each axis with
+  `ConstraintStateSupport` through `getConstraintEnforcementSupport` and
+  `getConstraintValidationSupport`. Unconfirmable requests produce
+  `SqlType.COMMENT` warnings and remain unfulfilled; metadata is not promoted.
+- Oracle omitted axes still preserve their original values. If this produces
+  `DISABLE VALIDATE`, generated SQL now warns that table DML is rejected. To
+  allow writes, explicitly request both enforcement and validation false.
+- DDL risk ruleset version 5 adds `DDL012` for Oracle write restrictions and
+  `DDL013` for unfulfilled state requests. `RuleEvaluation` now permits
+  `INDETERMINATE` to link warning findings; `NO_RISK_DETECTED` still cannot link
+  findings. Consumers must retain these warnings instead of treating omitted
+  lifecycle SQL as confirmation of the requested state.
+
+
 ## H2 ROW field names and PostgreSQL column queries
 
 - H2 `ROW(...)` types keep the case and spaces of quoted field names. Schema XML

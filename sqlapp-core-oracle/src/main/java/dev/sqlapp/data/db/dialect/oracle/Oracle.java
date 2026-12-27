@@ -574,4 +574,26 @@ public class Oracle extends Dialect {
 	public int getMaxInListSize() {
 		return 1000;
 	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintEnforcementSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return supportsNonEnforcedConstraint(constraint) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
+				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE;
+	}
+
+	@Override
+	public String getConstraintWriteRestriction(dev.sqlapp.data.schemas.Constraint original,
+			dev.sqlapp.data.schemas.Constraint requested) {
+		Boolean enforced = requested.getEnforced() == null && original != null ? original.getEnforced() : requested.getEnforced();
+		Boolean validated = requested.getValidated() == null && original != null ? original.getValidated() : requested.getValidated();
+		return Boolean.FALSE.equals(enforced) && Boolean.TRUE.equals(validated)
+				? "DISABLE VALIDATE rejects INSERT, UPDATE and DELETE on the table (ORA-25128). Specify validated=\"false\" as well to allow writes."
+				: null;
+	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintValidationSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return supportsUnvalidatedConstraint(constraint) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
+				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE;
+	}
 }

@@ -55,4 +55,23 @@ class OracleConstraintLifecycleTest {
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(table, SqlType.CREATE));
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(table, SqlType.CREATE_TEMPORARY));
 	}
+
+	@Test
+	void warnsOnlyWhenAnOmittedAxisProducesDisableValidateIncludingRecreation() {
+		Table before = table(true, true);
+		Table after = table(false, null);
+		String generated = sql(before, after);
+		assertTrue(generated.contains("-- WARNING: DISABLE VALIDATE rejects INSERT, UPDATE and DELETE"), generated);
+		assertTrue(generated.indexOf("-- WARNING:") < generated.indexOf("MODIFY CONSTRAINT"), generated);
+		assertFalse(sql(before, table(false, true)).contains("-- WARNING:"));
+		assertFalse(sql(before, table(false, false)).contains("-- WARNING:"));
+		assertFalse(sql(table(false, true), table(null, null)).contains("-- WARNING:"));
+		after.getConstraints().getCheckConstraints().getFirst().setExpression("ID > 1");
+		generated = sql(before, after);
+		assertTrue(generated.contains("DROP"), generated);
+		assertTrue(generated.contains("-- WARNING:"), generated);
+		assertTrue(generated.contains("DISABLE VALIDATE"), generated);
+		assertEquals(true, before.getConstraints().get("CK").getEnforced());
+		assertNull(after.getConstraints().get("CK").getValidated());
+	}
 }

@@ -446,4 +446,16 @@ public class Db2 extends Dialect {
 	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
 		return constraint instanceof dev.sqlapp.data.schemas.CheckConstraint || constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint || constraint instanceof dev.sqlapp.data.schemas.UniqueConstraint && this instanceof Db2_1050;
 	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintEnforcementSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return supportsNonEnforcedConstraint(constraint) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
+				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE;
+	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintValidationSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return constraint instanceof dev.sqlapp.data.schemas.UniqueConstraint && Boolean.TRUE.equals(constraint.getEnforced()) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE
+				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.UNKNOWN;
+	}
 }

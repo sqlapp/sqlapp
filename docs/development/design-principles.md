@@ -115,6 +115,13 @@ is to convert whenever a reasonable value exists rather than reject input.
   opt-out is separate from inherited provenance. See the
   [constraint lifecycle specification](constraint-lifecycle-state-spec.md). (2026-12)
 
+
+- Explicit true lifecycle requests use dialect capabilities: a guaranteed true
+  axis needs no SQL, while an unconfirmable axis remains unfulfilled and emits
+  persistent SQL warnings and an `INDETERMINATE` diagnostic. Oracle
+  `DISABLE VALIDATE` preserves omitted axes and warns about rejected table DML;
+  explicitly request both axes false to allow writes. (2026-12)
+
 ## Migration behavior
 
 - The schema diff never infers a column rename by default

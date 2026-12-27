@@ -105,6 +105,27 @@ class ConstraintLifecycleDockerTest {
 				String schema = connection.getMetaData().getUserName().toUpperCase(java.util.Locale.ROOT);
 				verifyUnvalidatedCheck(connection, schema);
 				Table source = read(connection, schema, "lifecycle_items");
+				statement(connection, "INSERT INTO \"lifecycle_items\" VALUES (1)");
+				Table disabled = source.clone();
+				disabled.getConstraints().get("ck_lifecycle").setEnforced(false).setValidated(null);
+				var operations = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry()
+						.getSqlFactory(disabled, SqlType.ALTER).createDiffSql(source.diff(disabled));
+				assertEquals(SqlType.COMMENT, operations.getFirst().getSqlType());
+				execute(connection, operations);
+				assertState(connection, schema, "lifecycle_items", "ck_lifecycle", false, true);
+				for (String dml : List.of("INSERT INTO \"lifecycle_items\" VALUES (1)",
+						"UPDATE \"lifecycle_items\" SET \"id\" = 2", "DELETE FROM \"lifecycle_items\"")) {
+					SQLException error = assertThrows(SQLException.class, () -> statement(connection, dml));
+					assertEquals(25128, error.getErrorCode(), error.getMessage());
+				}
+				source = read(connection, schema, "lifecycle_items");
+				Table writable = source.clone();
+				writable.getConstraints().get("ck_lifecycle").setEnforced(false).setValidated(false);
+				alter(connection, source, writable);
+				statement(connection, "INSERT INTO \"lifecycle_items\" VALUES (-1)");
+				statement(connection, "UPDATE \"lifecycle_items\" SET \"id\" = -2");
+				statement(connection, "DELETE FROM \"lifecycle_items\"");
+				source = read(connection, schema, "lifecycle_items");
 				for (boolean enforced : new boolean[] { false, true }) {
 					for (boolean validated : new boolean[] { false, true }) {
 						Table target = source.clone();
@@ -226,6 +247,7 @@ class ConstraintLifecycleDockerTest {
 	private void execute(Connection connection, List<SqlOperation> operations) throws SQLException {
 		for (var operation : operations) {
 			System.out.println(operation.getSqlText());
+			if (operation.getSqlType() == SqlType.COMMENT) continue;
 			statement(connection, operation.getSqlText());
 		}
 	}

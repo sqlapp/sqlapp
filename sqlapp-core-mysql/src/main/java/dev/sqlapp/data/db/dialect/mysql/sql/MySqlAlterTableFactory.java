@@ -69,10 +69,24 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 			MySqlPartitionChanges.keepOriginal(List.of(clonedOriginal), List.of(clonedTarget));
 			effectiveDifference = MySqlPartitionChanges.diff(clonedOriginal, clonedTarget, difference);
 		}
+		final List<SqlOperation> lifecycleWarnings = new java.util.ArrayList<>();
+		if (rawOriginal != null && rawTarget != null) {
+			Table normalized = effectiveDifference.getTarget(Table.class).clone();
+			for (Constraint requested : normalized.getConstraints()) {
+				Constraint original = requested.getName() == null ? null : rawOriginal.getConstraints().get(requested.getName());
+				if (original == null || original.getClass() != requested.getClass()) continue;
+				for (String warning : dev.sqlapp.data.db.sql.ConstraintLifecycle.unconfirmedRequests(getDialect(), original, requested))
+					lifecycleWarnings.add(new SqlOperation("-- WARNING: " + warning, SqlType.COMMENT, original, requested));
+				Constraint resolved = dev.sqlapp.data.db.sql.ConstraintLifecycle.normalize(getDialect(), original, requested);
+				requested.setEnforced(resolved.getEnforced()).setValidated(resolved.getValidated());
+			}
+			effectiveDifference = MySqlPartitionChanges.diff(effectiveDifference.getOriginal(Table.class), normalized, difference);
+		}
 		final Map<String, Difference<?>> allDiff = effectiveDifference.toDifference()
 				.getChangedProperties(this.getDialect());
 		final List<SqlOperation> result = CommonUtils.list();
 		result.addAll(partitions.comments());
+		result.addAll(lifecycleWarnings);
 		final MySqlSqlBuilder builder = createSqlBuilder();
 		final Table originalTable = effectiveDifference.getOriginal(Table.class);
 		final Table table = effectiveDifference.getTarget(Table.class);

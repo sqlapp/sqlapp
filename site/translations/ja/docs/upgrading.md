@@ -34,6 +34,20 @@
 - `Postgres180NotNullConstraintBuilder.setNotValid` は、未対応の SQL を生成していたため削除しました。
   検証済みから未検証への変更は制約の再作成で行います。
 
+- ALTER は、常に真である軸や確認不能な軸への明示的な true 要求だけでは制約を再作成しません。
+  方言は `ConstraintStateSupport` と `getConstraintEnforcementSupport`、
+  `getConstraintValidationSupport` により各軸を分類します。確認不能な要求には
+  `SqlType.COMMENT` の警告を出し、要求は未達のまま残します。メタデータを確認済みに変更しません。
+- Oracle では、省略した軸の元の値を引き続き維持します。その結果が
+  `DISABLE VALIDATE` になる場合、表への DML が拒否されることを生成 SQL で警告します。
+  書き込みを許可するには、強制状態と検証状態の両方に false を明示してください。
+- DDL リスク診断のルールセットはバージョン 5 になり、Oracle の書き込み制限用の `DDL012` と、
+  状態要求の未達を示す `DDL013` を追加しました。`RuleEvaluation` は
+  `INDETERMINATE` から警告の指摘を参照できるようになりました。
+  `NO_RISK_DETECTED` からは引き続き参照できません。利用側は警告を保持し、
+  状態変更 SQL が省略されたことを要求状態の確認済みという意味に解釈しないでください。
+
+
 ## H2 の ROW のフィールド名と PostgreSQL の列クエリ {#h2-row-field-names-and-postgresql-column-queries}
 
 - H2 の `ROW(...)` 型は、引用符付きフィールド名の大文字・小文字と空白を保持するようになりました。

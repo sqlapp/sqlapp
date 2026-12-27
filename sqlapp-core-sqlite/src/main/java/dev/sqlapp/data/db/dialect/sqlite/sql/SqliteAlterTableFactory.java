@@ -50,6 +50,13 @@ public class SqliteAlterTableFactory extends AbstractAlterTableFactory<SqliteSql
 		var constraints = (DbObjectDifferenceCollection) changes.get("constraints");
 		if (constraints != null) {
 			for (var diff : constraints.getList(State.Added, State.Modified, State.Deleted)) {
+				if (diff.getState() == State.Modified) {
+					var before = diff.getOriginal(dev.sqlapp.data.schemas.Constraint.class);
+					var after = diff.getTarget(dev.sqlapp.data.schemas.Constraint.class);
+					var effective = dev.sqlapp.data.db.sql.ConstraintLifecycle.normalize(getDialect(), before, after);
+					if (isConstraintLifecycleChangeOnly(before, effective) && !hasConstraintLifecycleChange(before, effective))
+						continue; // Shared generation still emits warnings for unconfirmed requests.
+				}
 				if ((diff.getOriginal() != null
 						&& !(diff.getOriginal() instanceof dev.sqlapp.data.schemas.CheckConstraint))
 						|| (diff.getTarget() != null

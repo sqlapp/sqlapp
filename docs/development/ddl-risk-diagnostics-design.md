@@ -716,3 +716,14 @@ diagnosed by `DDL011`; the ruleset version is 4.
 - The change is `SHARE_PARTITION_FUNCTION` (`SchemaChangeKind`).
 - Unrelated edits to a table that was already on the shared function do not
   re-emit `DDL011`.
+
+## Constraint lifecycle diagnostics (2026-12)
+
+Ruleset version 5 adds `DDL012` (Oracle `DISABLE VALIDATE` rejects table DML)
+and `DDL013` (an explicit lifecycle-state request cannot be guaranteed).
+Both produce WARNING findings. `DDL013` retains an `INDETERMINATE` evaluation;
+`RuleEvaluation` now allows an `INDETERMINATE` evaluation to link warning findings
+while `NO_RISK_DETECTED` still cannot link any. It does not claim successful
+validation and can fail policy evaluation through
+`failOnIndeterminate`. SQL generation and diagnostics share dialect capability
+resolution; see [constraint lifecycle state](constraint-lifecycle-state-spec.md).

@@ -19,7 +19,7 @@ public final class DdlRiskRules {
 	/** Ruleset ID recorded in results and reports. */
 	public static final String RULESET_ID = "sqlapp-ddl";
 	/** Version of the ruleset as a whole. */
-	public static final int RULESET_VERSION = 4;
+	public static final int RULESET_VERSION = 5;
 
 	public static final DiagnosticRule DROP_TABLE = new DiagnosticRule("DDL001", 1, DiagnosticSeverity.ERROR,
 			"Existing table is dropped", true, List.of("ROW_COUNT"));
@@ -46,10 +46,14 @@ public final class DdlRiskRules {
 			"Partition becomes a table of its own", false, List.of());
 	public static final DiagnosticRule SHARE_PARTITION_FUNCTION = new DiagnosticRule("DDL011", 1,
 			DiagnosticSeverity.WARNING, "Table shares a partition function with another table", false, List.of());
+	public static final DiagnosticRule CONSTRAINT_WRITE_RESTRICTION = new DiagnosticRule("DDL012", 1,
+			DiagnosticSeverity.WARNING, "Constraint state rejects writes to the table", false, List.of());
+	public static final DiagnosticRule CONSTRAINT_STATE_UNCONFIRMED = new DiagnosticRule("DDL013", 1,
+			DiagnosticSeverity.WARNING, "Requested constraint state cannot be guaranteed", false, List.of());
 	/** All rules in ID order. */
 	public static final List<DiagnosticRule> ALL = List.of(DROP_TABLE, DROP_COLUMN, NARROWING_TYPE_CHANGE, SET_NOT_NULL,
 			ADD_UNIQUENESS, ADD_NOT_NULL_COLUMN, ADD_FOREIGN_KEY, ADD_CHECK, ATTACH_PARTITION, DETACH_PARTITION,
-			SHARE_PARTITION_FUNCTION);
+			SHARE_PARTITION_FUNCTION, CONSTRAINT_WRITE_RESTRICTION, CONSTRAINT_STATE_UNCONFIRMED);
 
 	private static final Map<String, DiagnosticRule> BY_ID = ALL.stream()
 			.collect(Collectors.toUnmodifiableMap(DiagnosticRule::id, Function.identity()));

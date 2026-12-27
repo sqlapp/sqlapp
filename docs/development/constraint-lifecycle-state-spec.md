@@ -10,7 +10,9 @@ behavior for constraint lifecycle state before 1.0.
 
 ## 1. Motivation and current fragmentation
 
-Constraint lifecycle state is currently split across two partially overlapping
+This section records the situation before implementation.
+
+Before this implementation, constraint lifecycle state was split across two partially overlapping
 fields on `Constraint`, two ad-hoc fields on `NotNullConstraint`, and multiple
 dialect-specific `specifics` keys:
 
@@ -41,7 +43,7 @@ Because of this fragmentation:
   `ValidateConstraintFactory`, HTML/Excel docs) cannot reason uniformly about
   constraint enforcement or validation state.
 - `AbstractAlterTableFactory` defaults `State.Modified` on a constraint to
-  `DROP` + `CREATE` (only `SqlServer2005AlterTableFactory` currently has a
+  `DROP` + `CREATE` (only `SqlServer2005AlterTableFactory` previously had a
   `stateOnly` shortcut).
 - Before 1.0 ([compatibility before 1.0](design-principles.md#compatibility-before-10)),
   consolidating the model avoids locking incompatible fields and dialect-local
@@ -144,7 +146,7 @@ and **ALTER** follow different rules for `null`:
 | **Schema XML read** | Remains `null` | Remains `null` | `Boolean.TRUE` | `Boolean.FALSE` |
 | **MetadataReader** | Leave `null` when catalog does not confirm enforcement | Leave `null` when catalog does not confirm validation | Set `Boolean.TRUE` when catalog or engine semantics positively confirm it | Set `Boolean.FALSE` when catalog reports non-enforced / unvalidated |
 | **CREATE DDL** | Use database default (omit enforcement clause) | Use database default (omit validation clause) | Use database default or explicit clause if dialect requires | Emit `NOT ENFORCED` / `DISABLE` / `NOCHECK` / `NOT VALID` / `NOVALIDATE`, or throw if unsupported |
-| **ALTER DDL (diff resolution)** | **No change requested**: resolve against `original.enforced` before diff/SQL generation (subject to coupled-axis rules in §3.2) | **No change requested**: resolve against `original.validated` before diff/SQL generation (subject to coupled-axis rules in §3.2) | **Explicit request**: emit state-change ALTER whenever `original` is not `Boolean.TRUE` (including `null -> true` and `false -> true`) | **Explicit request**: emit state-change ALTER whenever `original` is not `Boolean.FALSE` (including `null -> false` and `true -> false`) |
+| **ALTER DDL (diff resolution)** | **No change requested**: resolve against `original.enforced` before diff/SQL generation (subject to coupled-axis rules in §3.2) | **No change requested**: resolve against `original.validated` before diff/SQL generation (subject to coupled-axis rules in §3.2) | **Explicit request**: apply the capability rules below for `null -> true`; otherwise emit state-change ALTER when `original` is not `Boolean.TRUE` | **Explicit request**: emit state-change ALTER whenever `original` is not `Boolean.FALSE` (including `null -> false` and `true -> false`) |
 | **Safety checks (`RowPurgePlanner`)** | **Reject** on constraint object (unknown enforcement is not proven safe) | **Reject** on constraint object (unknown validation is not proven safe) | Accept constraint only when **both** `enforced == true` and `validated == true` | Reject constraint **and** block its backing index (see §5.1) |
 | **`DdlRiskAnalyzer`** | On ADD: database default (enforced); on ALTER: no enforcement change requested | On ADD: database default (validated); on ALTER: no validation change requested | Existing rows are validated when operation requires validation (see §5.2) | Does not validate existing rows unless another axis requires it (e.g., Oracle `DISABLE VALIDATE`) |
 | **HealthCheck (`ConstraintState`)** | Not applicable to catalog health queries (catalog queries read native columns directly) | Not applicable to catalog health queries | `VALID` (when both `true`) | `NOT_ENFORCED` (when `enforced=false`) / `NOT_VALIDATED` (when `enforced!=false && validated=false`) |
@@ -152,10 +154,35 @@ and **ALTER** follow different rules for `null`:
 For `noInherit` (`boolean`, default `false`): omit from XML when `false`, write
 `noInherit="true"` when `true`.
 
+#### Explicit true requests and dialect capabilities
+
+`Dialect.getConstraintEnforcementSupport` and `getConstraintValidationSupport`
+classify each constraint kind independently with `ConstraintStateSupport`:
+
+| Capability | `null -> true` request | Result |
+|---|---|---|
+| `ALWAYS_TRUE` | No lifecycle SQL | The engine guarantees this axis; no state change is needed |
+| `UNKNOWN` | No lifecycle SQL; emit `SqlType.COMMENT` warning | The request remains unfulfilled; `DDL013` records a WARNING finding and `INDETERMINATE` evaluation |
+| `MUTABLE` | Use the existing ALTER/recreation path (reject unsupported combinations) | The dialect can establish the supported requested state |
+
+The default is conservative: an axis without lifecycle SQL support is `UNKNOWN`,
+not automatically `ALWAYS_TRUE`. A missing catalog field alone never proves a
+positive guarantee. For example H2 `NOCHECK`, HSQLDB integrity switches and SQLite
+PRAGMAs can leave existing rows unchecked. Their CHECK/FK validation remains
+`UNKNOWN`. Confirmed PK/UK metadata is unchanged; normalization does not turn
+unknown metadata into true or make it safe for `RowPurgePlanner`.
+
+SQL generation and diagnostics share `ConstraintLifecycle` resolution. Warnings
+identify the constraint and axis, recur on subsequent diffs until confirmed,
+and also accompany a real definition change without suppressing that change.
+`DDL013` does not report successful validation or schedule a validation check as
+if SQL had been applied. Existing diagnostic policy controls still apply: use
+`failOnIndeterminate` to fail a report with these unresolved requests.
+
 #### Null-resolution rule for ALTER DDL and recreation
 
 Model-level `equals()` and `diff()` distinguish all three values (`null`,
-`true`, `false`). However, **before generating ALTER SQL** (whether an
+`true`, `false`). However, **before generating ALTER SQL** (after capability normalization, whether an
 in-place state transition or a `DROP` + `CREATE` for a definition change):
 
 1. For each axis (`enforced`, `validated`), if the target value is `null`, it
@@ -203,13 +230,13 @@ in-place state transition or a `DROP` + `CREATE` for a definition change):
 Evidence tags used in the tables below:
 - `[codebase]`: verified in existing sqlapp code/tests
 - `[official doc]`: checked against vendor SQL documentation
-- `[unverified]`: not yet verified against official vendor docs or a live engine; must be verified before implementing that dialect's phase
+- `[unverified]`: not yet verified against official vendor docs or a live engine; retained as an explicit verification limitation
 
 ### 3.1 Full lifecycle dialects (enforcement + validation)
 
 | Dialect | Constraint kinds | Version boundary | Metadata mapping | CREATE clauses | In-place ALTER transitions | Explicit forbidden combinations |
 |---|---|---|---|---|---|---|
-| **PostgreSQL** | CHECK, FK, NOT NULL (18+), Domain CHECK | `NOT VALID`: FK 9.1+, CHECK 9.2+, NOT NULL 18+ `[codebase]` `[official doc]`<br>`NO INHERIT`: CHECK 9.2+, NOT NULL 18+ `[codebase]` `[official doc]`<br>`NOT ENFORCED` CREATE: CHECK/FK 18+ `[codebase]` `[official doc]`<br>`ALTER CONSTRAINT ... [NOT] ENFORCED`: **FK 18+, CHECK 19+** `[official doc]` | `conenforced` (18+; for <18 or PK/UK/EXCLUDE, `true` when confirmed by catalog), `convalidated`, `connoinherit`; PK/UK confirmed in catalog set `enforced=true, validated=true` | `NO INHERIT`, `NOT ENFORCED` (18+), `NOT VALID` | `validated: false/null -> true`: `ALTER TABLE ... VALIDATE CONSTRAINT` `[codebase]` `[official doc]`<br>`enforced` toggle on **FK (18+)** and **CHECK (19+)**: `ALTER TABLE ... ALTER CONSTRAINT ... [NOT] ENFORCED` `[official doc]`<br>`enforced` toggle on **CHECK (18)**: not supported in-place -> `DROP` + `CREATE` `[official doc]`<br>`noInherit` on NOT NULL (18+): `ALTER TABLE ... ALTER CONSTRAINT ... [NO] INHERIT` `[codebase]` `[official doc]`<br>`validated: true -> false` (any kind, including NOT NULL 18+): not supported in-place (`ALTER CONSTRAINT ... NOT VALID` does not exist in PG 18 `[official doc]`) -> fall back to `DROP` + `CREATE` (and remove invalid `Postgres180NotNullConstraintBuilder.setNotValid`) | Explicit `(enforced=false, validated=true)` on PG 18+ (`NOT ENFORCED` is always `NOT VALID`); `NOT VALID` / `NOT ENFORCED` on PK/UK/EXCLUDE or unsupported versions |
+| **PostgreSQL** | CHECK, FK, NOT NULL (18+), Domain CHECK | `NOT VALID`: FK 9.1+, CHECK 9.2+, NOT NULL 18+ `[codebase]` `[official doc]`<br>`NO INHERIT`: CHECK 9.2+, NOT NULL 18+ `[codebase]` `[official doc]`<br>`NOT ENFORCED` CREATE: CHECK/FK 18+ `[codebase]` `[official doc]`<br>`ALTER CONSTRAINT ... [NOT] ENFORCED`: **FK 18+, CHECK 19+** `[official doc]` (CHECK 19+ direct ALTER is not implemented; current factories recreate) | `conenforced` (18+; for <18 or PK/UK/EXCLUDE, `true` when confirmed by catalog), `convalidated`, `connoinherit`; PK/UK confirmed in catalog set `enforced=true, validated=true` | `NO INHERIT`, `NOT ENFORCED` (18+), `NOT VALID` | `validated: false/null -> true`: `ALTER TABLE ... VALIDATE CONSTRAINT` `[codebase]` `[official doc]`<br>`enforced` toggle on **FK (18+)** and **CHECK (19+, not implemented here)**: `ALTER TABLE ... ALTER CONSTRAINT ... [NOT] ENFORCED` `[official doc]`<br>`enforced` toggle on **CHECK (18)**: not supported in-place -> `DROP` + `CREATE` `[official doc]`<br>`noInherit` on NOT NULL (18+): `ALTER TABLE ... ALTER CONSTRAINT ... [NO] INHERIT` `[codebase]` `[official doc]`<br>`validated: true -> false` (any kind, including NOT NULL 18+): not supported in-place (`ALTER CONSTRAINT ... NOT VALID` does not exist in PG 18 `[official doc]`) -> fall back to `DROP` + `CREATE` (and remove invalid `Postgres180NotNullConstraintBuilder.setNotValid`) | Explicit `(enforced=false, validated=true)` on PG 18+ (`NOT ENFORCED` is always `NOT VALID`); `NOT VALID` / `NOT ENFORCED` on PK/UK/EXCLUDE or unsupported versions |
 | **Oracle** | PK, UK, FK, CHECK, NOT NULL, Domain CHECK (23ai+) | All supported Oracle versions; domain checks 23ai+ `[codebase]` | `STATUS` (`ENABLED` -> `enforced=true`, `DISABLED` -> `false`); `VALIDATED` (`VALIDATED` -> `validated=true`, `NOT VALIDATED` -> `false`) `[codebase]` | `[ENABLE\|DISABLE] [VALIDATE\|NOVALIDATE]` `[codebase]` `[official doc]` | Any state-only change among the 4 combinations: `ALTER TABLE ... MODIFY CONSTRAINT <name> ENABLE\|DISABLE VALIDATE\|NOVALIDATE` (always emit both clauses when preserving the other axis; see §3.2) `[official doc]` | None of the 4 `(enforced, validated)` combinations are forbidden (`DISABLE VALIDATE` is valid) `[official doc]` |
 | **SQL Server** | CHECK, FK (PK/UK backing `is_disabled` where applicable) | SQL Server 2005+ (`is_disabled`, `is_not_trusted`); 2000 (`IsDisabled`) `[codebase]` | `is_disabled = 0` -> `enforced=true`, `1` -> `false`; `is_not_trusted = 0` -> `validated=true`, `1` -> `false`; PK/UK confirmed active -> `enforced=true, validated=true` `[codebase]` | `WITH CHECK` / `WITH NOCHECK`; disabled or untrusted inline constraints emit follow-up `NOCHECK` / `CHECK CONSTRAINT` `[codebase]` | See coupled-axis table in §3.2 (`WITH CHECK CHECK CONSTRAINT`, `NOCHECK CONSTRAINT`, `CHECK CONSTRAINT`) `[codebase]` `[official doc]` | Explicit `(enforced=false, validated=true)` (disabled constraints cannot be trusted in SQL Server) `[codebase]` `[official doc]` |
 
@@ -237,6 +264,36 @@ table below defines the exact resulting state and generated SQL:
 | **PostgreSQL 18+** | `(false, false)` | `(true, false)` (both explicit) | Not supported in-place -> `DROP` + `CREATE` (with `NOT VALID`) or explicit error per dialect option | `(true, false)` | No |
 | **PostgreSQL 18+** | any | `(false, true)` (both explicit) | **Throw `IllegalArgumentException`** | — | — |
 
+Additional rejection and re-enable cases:
+
+| Dialect | Original | Target | Behavior |
+|---|---|---|---|
+| SQL Server / PostgreSQL | `(false, *)` | `(null, true)` | Throw; enable enforcement explicitly before validating |
+| SQL Server | `(null, null)` | `(null, false)` | Throw; specify enforcement explicitly to select the resulting state |
+| SQL Server | `(false, false)` | `(true, false)` | `CHECK CONSTRAINT`, resulting in `(true, false)` without existing-row validation |
+
+#### Oracle write restriction (B: preserve omitted axes and warn)
+
+Oracle `(true, true) -> (false, null)` intentionally preserves validation and
+produces `DISABLE VALIDATE`, **not** `DISABLE NOVALIDATE`. This state rejects
+INSERT, UPDATE and DELETE with ORA-25128. `enforced=false` describes the native
+disabled constraint state; it does not promise that writes are permitted.
+
+When an omitted axis resolves to `DISABLE VALIDATE`, emit this `SqlType.COMMENT`
+immediately before the statement that applies that state:
+
+```sql
+-- WARNING: DISABLE VALIDATE rejects INSERT, UPDATE and DELETE on the table (ORA-25128). Specify validated="false" as well to allow writes.
+```
+
+This also applies to definition-change recreation. Explicit `(false, true)` is
+intentional and receives no SQL comment. Both explicit and implicit requests
+receive the `DDL012` write-restriction WARNING in DDL risk diagnostics. A no-op
+with both axes omitted emits neither a SQL comment nor a write-restriction finding. Specify both `enforced=false` and
+`validated=false` when the intended result is to allow writes without enforcing
+the constraint. The Docker test checks DML rejection and subsequent successful
+INSERT/UPDATE/DELETE after that explicit request.
+
 When an unspecified (`null`) axis changes as a mandatory side effect of the
 database engine (for example SQL Server `NOCHECK CONSTRAINT` clearing trust, or
 PostgreSQL `ALTER CONSTRAINT ... ENFORCED` validating existing rows), sqlapp
@@ -245,26 +302,27 @@ engine behavior in `DdlRiskAnalyzer`.
 
 ### 3.3 Enforcement-only and informational-constraint dialects
 
-Every dialect below uses `Constraint.enabled` (or `enforced`) strictly for
-enforcement and can migrate from `enabled` to `enforced`:
+The implemented mappings below use the shared `enforced` property. The final
+column records the handling of explicit true requests when metadata is null;
+`M` = `MUTABLE`, `T` = `ALWAYS_TRUE`, `?` = `UNKNOWN`.
 
-| Dialect | Constraint kinds | Version boundary | Metadata mapping | CREATE clauses | In-place ALTER transitions | Notes / validation |
-|---|---|---|---|---|---|---|
-| **DB2 LUW** | PK, UK, FK, CHECK | `NOT ENFORCED` on PK/UK: LUW 10.5+; FK/CHECK: all supported `[codebase]` | `ENFORCED = 'Y'` -> `enforced=true` (and `validated=true` for PK/UK), `'N'` -> `enforced=false, validated=null` `[codebase]` | `NOT ENFORCED` when `enforced=false` `[codebase]` | `ALTER TABLE ... ALTER [FOREIGN KEY\|CHECK] <name> [NOT] ENFORCED` (FK & CHECK only `[official doc]`; PK/UK not supported in-place -> `DROP` + `CREATE`) | Keep `TRUSTED` / `ENABLE QUERY OPTIMIZATION` in `specifics`; reject `validated=false` |
-| **DB2 for z/OS / IBM i** | PK, UK, FK, CHECK | Host dialects `[codebase]` | `ENFORCED = 'Y'` -> `enforced=true`, `'N'` -> `enforced=false` `[codebase]` | Reject `enforced=false` (`Db2HostSqlBuilder` / `Db2HostAlterTableFactory` currently reject non-enforced constraints `[codebase]`) | Reject `enforced=false` / `validated=false` | Separated from DB2 LUW because host SQL builders do not emit `NOT ENFORCED` |
-| **MySQL / MariaDB** | CHECK (MySQL 8.0.16+), PK/UK/FK | MySQL 8.0.16+ (`ENFORCED` column) `[codebase]` | `ENFORCED = 'YES'` -> `enforced=true`, `'NO'` -> `false`; PK/UK -> `enforced=true, validated=true` `[codebase]` | `NOT ENFORCED` when `enforced=false` (MySQL CHECK only) `[codebase]` | MySQL 8.0.16+: `ALTER TABLE ... ALTER CHECK <name> [NOT] ENFORCED` `[unverified]` | MariaDB does not support `NOT ENFORCED` on CHECK; reject `enforced=false` on MariaDB and `validated=false` on both |
-| **Cloud Spanner** | FK (GoogleSQL), CHECK | Current GoogleSQL `[codebase]` `[unverified]` | `ENFORCED = 'YES'` -> `enforced=true`, `'NO'` -> `false` `[codebase]` | `NOT ENFORCED` on FK when `enforced=false` `[codebase]` | `DROP` + `CREATE` `[unverified]` | Reject `enforced=false` on CHECK, `enforced=false` with FK `ON DELETE`, and `validated=false` |
-| **Databricks** | PK, UK, FK (informational), CHECK (enforced) | PK/FK: Runtime 13.3+; UK: Runtime 18.2+ `[codebase]` `[unverified]` | PK/UK/FK -> `enforced=false`; CHECK -> `enforced=true` `[codebase]` | `NOT ENFORCED` on PK/UK/FK `[codebase]` | Unsupported / `DROP` + `CREATE` | Reject `enforced=true` on PK/UK/FK, `enforced=false` on CHECK, and `validated=false` |
-| **Vertica** | CHECK (7.2+), PK/UK | CHECK 7.2+ `[codebase]` `[unverified]` | `IS_ENABLED` -> `enforced` `[codebase]` | `ENABLED` / `DISABLED` `[codebase]` | `DROP` + `CREATE` `[unverified]` | Reject `validated=false` |
-| **Firebird** | PK, UK, FK, CHECK | All supported `[codebase]` | Unique backing `INDEX_INACTIVE` -> `enforced=!inactive` (and `validated=true` when active) `[codebase]` | Reject `enforced=false` `[codebase]` | Reject `enforced=false` / `validated=false` | Replaces `!constraint.isEnabled()` in `FirebirdConstraintSql` |
-| **Informix** | PK, UK, FK, CHECK, NOT NULL | All supported `[codebase]` `[unverified]` | `InformixConstraintModes`: `DISABLED` -> `enforced=false`, `ENABLED` / `FILTERING *` -> `enforced=true` `[codebase]` | `DISABLED` / filtering mode `[codebase]` | Per Informix mode rules `[unverified]` | Replaces `isEnabled()` in `InformixConstraintModes` and `InformixCreateNotNullConstraintFactory`; reject `validated=false` |
-| **HiRDB** | PK, UK, FK, CHECK | All supported `[codebase]` | Existing readers | Reject `enforced=false`, `validated=false` `[codebase]` | Reject | Simplifies `!isEnabled() || Boolean.FALSE.equals(getEnforced())` to `Boolean.FALSE.equals(getEnforced())` |
-| **Sybase / MDB / H2 / HSQL / SQLite / Snowflake / BigQuery / Yugabyte / others** | Existing constraint kinds | Existing boundaries `[codebase]` | Sybase `is_disabled` -> `enforced`; readers for always-enforced engines set `enforced=true, validated=true` on confirmed PK/UK | `AbstractSqlFactory` rejects `enforced=false` and `validated=false` by default | Default `DROP` + `CREATE` | Dialects that support `enforced=false` or `validated=false` override the base guard |
+| Dialect | Constraint kinds | Version boundary | Metadata mapping | CREATE clauses | In-place ALTER transitions | Notes / validation | True request resolution (enforcement / validation) |
+|---|---|---|---|---|---|---|---|
+| **DB2 LUW** | PK, UK, FK, CHECK | `NOT ENFORCED` on PK/UK: LUW 10.5+; FK/CHECK: all supported `[codebase]` | `ENFORCED = 'Y'` -> `enforced=true` (and `validated=true` for PK/UK), `'N'` -> `enforced=false, validated=null` `[codebase]` | `NOT ENFORCED` when `enforced=false` `[codebase]` | `ALTER TABLE ... ALTER [FOREIGN KEY\|CHECK] <name> [NOT] ENFORCED` (FK & CHECK only `[official doc]`; PK/UK not supported in-place -> `DROP` + `CREATE`) | Keep `TRUSTED` / `ENABLE QUERY OPTIMIZATION` in `specifics`; reject `validated=false` | M when non-enforcement is supported, otherwise T / PK/UK with confirmed/requested enforcement true: T; CHECK/FK and non-enforced PK/UK: ? |
+| **DB2 for z/OS / IBM i** | PK, UK, FK, CHECK | Host dialects `[codebase]` | `ENFORCED = 'Y'` -> `enforced=true`, `'N'` -> `enforced=false` `[codebase]` | Reject `enforced=false` (`Db2HostSqlBuilder` / `Db2HostAlterTableFactory` currently reject non-enforced constraints `[codebase]`) | Reject `enforced=false` / `validated=false` | Separated from DB2 LUW because host SQL builders do not emit `NOT ENFORCED` | ? / ? (conservative base capability) |
+| **MySQL / MariaDB** | CHECK (MySQL 8.0.16+), PK/UK/FK | MySQL 8.0.16+ (`ENFORCED` column) `[codebase]` | `ENFORCED = 'YES'` -> `enforced=true`, `'NO'` -> `false`; PK/UK -> `enforced=true, validated=true` `[codebase]` | `NOT ENFORCED` when `enforced=false` (MySQL CHECK only) `[codebase]` | MySQL 8.0.16+: `ALTER TABLE ... ALTER CHECK <name> [NOT] ENFORCED` `[codebase]` (verified on MySQL 8.0.46; exact 8.0.16 boundary not exercised) | MariaDB does not support `NOT ENFORCED` on CHECK; reject `enforced=false` on MariaDB and `validated=false` on both | Supported MySQL CHECK: M; PK/UK: T; FK and unsupported CHECK: ? / PK/UK: T; CHECK/FK: ? |
+| **Cloud Spanner** | FK (GoogleSQL), CHECK | Current GoogleSQL `[codebase]` `[unverified]` | `ENFORCED = 'YES'` -> `enforced=true`, `'NO'` -> `false` `[codebase]` | `NOT ENFORCED` on FK when `enforced=false` `[codebase]` | `DROP` + `CREATE` `[unverified]` | Reject `enforced=false` on CHECK, `enforced=false` with FK `ON DELETE`, and `validated=false` | Supported FK: M; otherwise ? / ? |
+| **Databricks** | PK, UK, FK (informational), CHECK (enforced) | PK/FK: Runtime 13.3+; UK: Runtime 18.2+ `[codebase]` `[unverified]` | PK/UK/FK -> `enforced=false`; CHECK -> `enforced=true` `[codebase]` | `NOT ENFORCED` on PK/UK/FK `[codebase]` | Unsupported / `DROP` + `CREATE` | Reject `enforced=true` on PK/UK/FK, `enforced=false` on CHECK, and `validated=false` | Informational kinds support only false; explicit true is rejected / ? |
+| **Vertica** | CHECK (7.2+), PK/UK | CHECK 7.2+ `[codebase]` `[unverified]` | `IS_ENABLED` -> `enforced` `[codebase]` | `ENABLED` / `DISABLED` `[codebase]` | `DROP` + `CREATE` `[unverified]` | Reject `validated=false` | Supported kinds: M / ? |
+| **Firebird** | PK, UK, FK, CHECK | All supported `[codebase]` | Unique backing `INDEX_INACTIVE` -> `enforced=!inactive` (and `validated=true` when active) `[codebase]` | Reject `enforced=false` `[codebase]` | Reject `enforced=false` / `validated=false` | Replaces `!constraint.isEnabled()` in `FirebirdConstraintSql` | ? / ? (confirmed active PK/UK metadata already records true) |
+| **Informix** | PK, UK, FK, CHECK, NOT NULL | All supported `[codebase]` `[unverified]` | `InformixConstraintModes`: `DISABLED` -> `enforced=false`, `ENABLED` / `FILTERING *` -> `enforced=true` `[codebase]` | `DISABLED` / filtering mode `[codebase]` | Per Informix mode rules `[unverified]` | Replaces `isEnabled()` in `InformixConstraintModes` and `InformixCreateNotNullConstraintFactory`; reject `validated=false` | Supported kinds: M / ? |
+| **HiRDB** | PK, UK, FK, CHECK | All supported `[codebase]` | Existing readers | Reject `enforced=false`, `validated=false` `[codebase]` | Reject | Simplifies `!isEnabled() || Boolean.FALSE.equals(getEnforced())` to `Boolean.FALSE.equals(getEnforced())` | ? / ? |
+| **Sybase / MDB / H2 / HSQL / SQLite / Snowflake / BigQuery / Yugabyte / others** | Existing constraint kinds | Existing boundaries `[codebase]` | Sybase `is_disabled` -> `enforced`; readers set `enforced=true, validated=true` on confirmed active PK/UK; absent CHECK/FK metadata is not positive evidence | `AbstractSqlFactory` rejects `enforced=false` and `validated=false` by default | Default `DROP` + `CREATE` | Dialects that support `enforced=false` or `validated=false` override the base guard | H2/HSQL/SQLite PK/UK: T/T; H2 CHECK: T/?; HSQL/SQLite CHECK and all three FK: ?/?; Yugabyte inherits PostgreSQL capabilities; other kinds use conservative base defaults |
 
 ### 3.4 Base SQL factory guard
 
 `AbstractSqlFactory` validates `enforced`, `validated`, and `noInherit` by
-default (enabled in Phase 4 once all dialects have migrated):
+by default:
 - `Boolean.FALSE.equals(constraint.getEnforced())` -> throw
   `UnsupportedOperationException` unless overridden by a dialect that supports
   non-enforced constraints.
@@ -278,7 +336,8 @@ default (enabled in Phase 4 once all dialects have migrated):
 ## 4. ALTER state-transition architecture
 
 In `AbstractAlterTableFactory.addConstraintDefinition`:
-1. **Resolve omitted (`null`) target axes** against `original` first (per
+1. Normalize explicit `null -> true` requests by dialect capability first,
+   retaining warnings for unfulfilled axes. **Resolve omitted (`null`) target axes** against `original` (per
    §2.5). If the resolved target equals `original` (no effective change), emit
    nothing and return.
 2. Introduce `isConstraintLifecycleChangeOnly(Constraint original, Constraint target)`
@@ -303,6 +362,9 @@ In `AbstractAlterTableFactory.addConstraintDefinition`:
    statements and throw on explicitly forbidden combinations.
 
 **Additional ALTER paths outside `AbstractAlterTableFactory.addConstraintDefinition`**:
+- **SQLite native ALTER preflight**: lifecycle no-ops and unconfirmed true requests
+  bypass constraint-version checks; shared generation retains the warnings.
+  Real unsupported structural changes still fail explicitly.
 - **MySQL combined ALTER** (`MySqlAlterTableFactory`): applies lifecycle
   changes in the combined clause builder and preserves omitted axes on recreation.
 - **SQL Server inline column CHECK constraints** (`SqlServer2005AlterTableFactory.addOtherDefinitions`):
@@ -398,7 +460,11 @@ Required updates (aligned with §2.5 and the coupled-axis table in §3.2):
   intentionally treats `is_not_for_replication = 1` as `VALID` even when
   `is_not_trusted = 1`, whereas the Schema model records the raw catalog state
   (`validated = false` and `specifics["is_not_for_replication"] = "true"`).
-  This distinction is intentional and documented so DDL recreation preserves
+  Whether `WITH CHECK CHECK` can restore trust for `NOT FOR REPLICATION`
+constraints remains unverified and is outside this change; do not assume that
+`validated=true` converges for that combination.
+
+This distinction is intentional and documented so DDL recreation preserves
   `WITH NOCHECK ... NOT FOR REPLICATION` while health checks avoid false
   positives.
 
@@ -419,8 +485,7 @@ Required updates (aligned with §2.5 and the coupled-axis table in §3.2):
 ## 6. Incompatible changes (pre-1.0)
 
 Per [compatibility before 1.0](design-principles.md#compatibility-before-10),
-all breaking changes below will be applied in Phase 4 (after all callers are
-migrated in Phases 2–3) and recorded in `docs/upgrading.md`:
+the following breaking changes were applied and recorded in `docs/upgrading.md`:
 
 1. **Java API**:
    - Remove `EnabledProperty` (`isEnabled()` / `setEnabled(boolean)`) from
@@ -512,8 +577,10 @@ pipeline `metadata -> Schema XML -> clone / equals / diff -> CREATE & ALTER DDL 
 
 ## 8. Implementation phases (always-green order)
 
-Phases are ordered so that **every phase compiles and passes all tests across
-all modules** without breaking downstream callers:
+These phases are retained as implementation history.
+
+The implementation followed these phases. Temporary fields and compatibility
+paths mentioned here describe intermediate steps, not current APIs:
 
 1. **Phase 1 — Additive shared model & ALTER infrastructure (`sqlapp-core`)**:
    - Add `ValidatedProperty`, `NoInheritProperty`, `SchemaProperties.VALIDATED`,
@@ -663,3 +730,65 @@ path; it does not extend the lifecycle matrix above to all PostgreSQL 19 states.
 All containers were disposable test-owned instances. No external or production
 database was accessed. Other products and exact older lifecycle version
 boundaries (including MySQL 8.0.16) were not exercised by this Docker run.
+
+### Follow-up verification
+
+The follow-up adds Oracle write-restriction diagnostics (`DDL012`) and
+unfulfilled lifecycle-state diagnostics (`DDL013`, ruleset version 5), preserves
+the omitted-axis rule, and removes Yugabyte's remaining legacy `notValid` lookup.
+Yugabyte unit tests verify exactly one FK creation after a placed unique
+constraint for both validated and unvalidated FKs. Current-run test results are
+reported separately from the historical verification record above.
+
+References for conservative unknown state:
+[H2 constraint and integrity commands](https://www.h2database.com/html/commands.html),
+[HSQLDB integrity controls](https://www.hsqldb.org/doc/guide/management-chapt.html),
+[SQLite integrity PRAGMAs](https://www.sqlite.org/pragma.html), and
+[Oracle ORA-25128](https://docs.oracle.com/en/error-help/db/ora-25128/).
+
+### Follow-up results (2026-12-27)
+
+Executed with Java 25 and the repository Gradle Wrapper, using `--offline
+--console=plain --max-workers=2 --continue` and
+`-Dorg.gradle.java.compile-classpath-packaging=true`. A temporary init script
+isolated all output under the OS temporary directory. Repository build scripts,
+dependency versions and local settings were not changed for this verification.
+
+| Task / scope | Tests | Skipped | Failures / errors |
+|---|---:|---:|---:|
+| `:sqlapp-core:test` (one unrelated class excluded; see below) | 3030 | 1 | 0 |
+| `:sqlapp-core-oracle:test` | 721 | 16 | 0 |
+| `:sqlapp-core-mysql:test` | 507 | 8 | 0 |
+| `:sqlapp-core-yugabyte:test` | 49 | 1 | 0 |
+| `:sqlapp-core-db2:test` | 452 | 0 | 0 |
+| `:sqlapp-core-h2:test` | 400 | 0 | 0 |
+| `:sqlapp-core-hsql:test` | 241 | 0 | 0 |
+| `:sqlapp-core-sqlite:test` | 883 | 0 | 0 |
+| `:sqlapp-core-postgres:test` | 753 | 28 | 0 |
+| `:sqlapp-core-dialect-test:test --tests '*ConstraintLifecycleDialectTest'` | 7 | 0 | 0 |
+| `:sqlapp-command:test --tests '*DiagnoseDdlRisk*Test'` | 16 | 0 | 0 |
+| `:sqlapp-core-dialect-test:dockerTest --tests '*ConstraintLifecycleDockerTest.oracle23'` | 1 | 0 | 0 |
+
+The final invocation passed: 7,006 tests passed and 54 were skipped under their
+normal conditions. This is not a claim that the entire repository test suite ran.
+The unrelated in-progress `RowPurgeJdbcCutoffTest` referenced a missing
+`RowPurgeStatement.TimestampCutoff` API and blocked test-source compilation; the
+temporary init script excluded that one class. The Docker compilation was
+restricted to `ConstraintLifecycleDockerTest.java`; other Docker test sources
+were not compiled in the final invocation. Earlier attempts encountered missing
+class outputs and unrelated Docker compilation failures; the final run used
+isolated output and JAR compile classpaths.
+
+Oracle Free 23.26.4.0.0 (26ai branding), from
+`gvenzl/oracle-free:23-slim-faststart`, confirmed the generated warning, preserved
+validation, ORA-25128 for INSERT/UPDATE/DELETE with an existing valid row, and
+successful writes after explicitly requesting both axes false. The test also
+retained the existing four-state, metadata and XML checks. Its disposable
+container was removed after completion. No external or production database was
+accessed; no SQL Server NOT FOR REPLICATION experiment was performed.
+
+`python -B scripts/check_documentation.py` passed (1,501 links, 134 reachable
+pages), and the site's `npm test` passed all seven tests. Reviewed Japanese
+public-guide translations were updated with their source hashes. Translation
+validation still reports the same five unrelated stale/invalid pages:
+compatibility, roadmap, command API, Gradle plugin README and task reference.

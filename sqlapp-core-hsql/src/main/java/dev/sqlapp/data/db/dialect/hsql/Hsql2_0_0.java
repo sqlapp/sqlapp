@@ -173,4 +173,19 @@ public class Hsql2_0_0 extends Hsql {
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintEnforcementSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		if (supportsNonEnforcedConstraint(constraint)) return dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE;
+		return constraint instanceof dev.sqlapp.data.schemas.UniqueConstraint
+				? dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE
+				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.UNKNOWN;
+	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintValidationSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return constraint instanceof dev.sqlapp.data.schemas.UniqueConstraint
+				? dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE
+				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.UNKNOWN;
+	}
 }

@@ -5,7 +5,8 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Evaluation of one rule against one in-scope change. RISK_DETECTED links at
+ * Evaluation of one rule against one in-scope change. INDETERMINATE may link
+ * warning findings describing an unfulfilled request. RISK_DETECTED links at
  * least one finding; a finding can be shared, for example by a unique index
  * that backs a unique constraint already diagnosed.
  */
@@ -20,8 +21,8 @@ public record RuleEvaluation(String ruleId, int ruleVersion, String changeId, Ru
 		if (outcome == RuleOutcome.RISK_DETECTED && findingIds.isEmpty()) {
 			throw new IllegalArgumentException("RISK_DETECTED requires a finding: " + ruleId + " " + changeId);
 		}
-		if (outcome != RuleOutcome.RISK_DETECTED && !findingIds.isEmpty()) {
-			throw new IllegalArgumentException("Only RISK_DETECTED has findings: " + ruleId + " " + changeId);
+		if (outcome == RuleOutcome.NO_RISK_DETECTED && !findingIds.isEmpty()) {
+			throw new IllegalArgumentException("NO_RISK_DETECTED cannot have findings: " + ruleId + " " + changeId);
 		}
 	}
 }

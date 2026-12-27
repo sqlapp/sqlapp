@@ -902,4 +902,16 @@ public class Postgres extends Dialect {
 	public boolean supportsConstraintNoInherit(dev.sqlapp.data.schemas.Constraint constraint) {
 		return constraint instanceof dev.sqlapp.data.schemas.CheckConstraint && this instanceof Postgres92 || constraint instanceof dev.sqlapp.data.schemas.NotNullConstraint && this instanceof Postgres180;
 	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintEnforcementSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return supportsNonEnforcedConstraint(constraint) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
+				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE;
+	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintValidationSupport(dev.sqlapp.data.schemas.Constraint constraint) {
+		return supportsUnvalidatedConstraint(constraint) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
+				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE;
+	}
 }

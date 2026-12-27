@@ -117,7 +117,7 @@ public final class DdlRiskAnalyzer {
 		} catch (final ColumnRenameDeclarationException e) {
 			throw new DiagnosticConfigurationException(e.getMessage());
 		}
-		final Walker walker = new Walker(equalsHandler, catalogOf(before), catalogOf(after));
+		final Walker walker = new Walker(equalsHandler, catalogOf(before), catalogOf(after), database);
 		if (difference.getState().isChanged()) {
 			walker.node(difference);
 		}
@@ -320,14 +320,29 @@ public final class DdlRiskAnalyzer {
 		private final RenameSource renameSource;
 		private final Catalog beforeCatalog;
 		private final Catalog afterCatalog;
+		private final dev.sqlapp.data.db.dialect.Dialect dialect;
 
-		Walker(final EqualsHandler equalsHandler, final Catalog beforeCatalog, final Catalog afterCatalog) {
+		Walker(final EqualsHandler equalsHandler, final Catalog beforeCatalog, final Catalog afterCatalog, final DatabaseCondition database) {
+			this.dialect = resolveDialect(database);
 			this.equalsHandler = equalsHandler;
 			this.beforeCatalog = beforeCatalog;
 			this.afterCatalog = afterCatalog;
 			this.renameSource = equalsHandler.getColumnRenameDetection() == ColumnRenameDetection.EXPLICIT
 					? RenameSource.DECLARED
 					: RenameSource.INFERRED;
+		}
+
+		private static dev.sqlapp.data.db.dialect.Dialect resolveDialect(DatabaseCondition database) {
+			String[] version = database.afterVersion().split("[^0-9]+");
+			if (version.length == 0) return null;
+			try {
+				var resolved = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(database.product(),
+						Integer.parseInt(version[0]), version.length > 1 ? Integer.parseInt(version[1]) : 0, null);
+				return resolved == dev.sqlapp.data.db.dialect.DefaultDialectHolder.DefaultDialect ? null : resolved;
+			} catch (NumberFormatException e) {
+				// Preserve generic diagnostics when the recorded version cannot select a dialect.
+				return null;
+			}
 		}
 
 		private String renameNote(final Table table, final Column before) {
@@ -636,19 +651,48 @@ public final class DdlRiskAnalyzer {
 				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
 				return;
 			}
+			Constraint previousState = before;
+			if (previousState == null && beforeTable != null && after.getName() != null)
+				previousState = beforeTable.getConstraints().get(after.getName());
+			List<String> unconfirmed = dialect == null ? List.of()
+					: dev.sqlapp.data.db.sql.ConstraintLifecycle.unconfirmedRequests(dialect, previousState, after);
+			String restriction = dialect == null ? null : dialect.getConstraintWriteRestriction(previousState, after);
+			if (before != null && restriction != null) {
+				Constraint resolved = after.clone();
+				if (resolved.getEnforced() == null) resolved.setEnforced(before.getEnforced());
+				if (resolved.getValidated() == null) resolved.setValidated(before.getValidated());
+				if (before.equals(resolved)) restriction = null;
+			}
+			String lifecycleChangeId = null;
+			if (restriction != null || !unconfirmed.isEmpty()) {
+				lifecycleChangeId = inScope(kind, target, previous(before, after), properties, null, null, null);
+				if (restriction != null) risk(DdlRiskRules.CONSTRAINT_WRITE_RESTRICTION, lifecycleChangeId, target, restriction,
+						"Specify validated=false as well to allow writes, or confirm the write restriction is intended.", null);
+				if (!unconfirmed.isEmpty()) recordFinding(DdlRiskRules.CONSTRAINT_STATE_UNCONFIRMED, lifecycleChangeId,
+						target, String.join(" ", unconfirmed),
+						"Verify the constraint state with the database before relying on this guarantee.",
+						"The requested state remains unfulfilled.", RuleOutcome.INDETERMINATE);
+			}
+			if (before != null && dialect != null && !unconfirmed.isEmpty()) {
+				Constraint normalized = dev.sqlapp.data.db.sql.ConstraintLifecycle.normalize(dialect, before, after);
+				Constraint resolved = normalized.clone();
+				if (resolved.getEnforced() == null) resolved.setEnforced(before.getEnforced());
+				if (resolved.getValidated() == null) resolved.setValidated(before.getValidated());
+				if (before.equals(resolved)) return;
+			}
 			if (current instanceof ForeignKeyConstraint foreignKey) {
-				foreignKey(table, difference, before, foreignKey, target, kind, properties);
+				foreignKey(table, difference, before, foreignKey, target, kind, properties, lifecycleChangeId);
 				return;
 			}
 			if (current instanceof CheckConstraint check) {
-				check(table, difference, before, check, target, kind, properties);
+				check(table, difference, before, check, target, kind, properties, lifecycleChangeId);
 				return;
 			}
 			if (!(current instanceof UniqueConstraint unique)) {
 				final OutOfScopeReason reason = current instanceof ExcludeConstraint
 						? OutOfScopeReason.RULE_NOT_IMPLEMENTED
 						: OutOfScopeReason.UNSUPPORTED_OBJECT_TYPE;
-				outOfScope(kind, target, null, reason, properties, null, null,
+				if (lifecycleChangeId == null) outOfScope(kind, target, null, reason, properties, null, null,
 						reason == OutOfScopeReason.RULE_NOT_IMPLEMENTED
 								? "Existing rows can violate the new constraint; this rule is not implemented yet and "
 										+ "no absence of violations is inferred."
@@ -656,10 +700,10 @@ public final class DdlRiskAnalyzer {
 				return;
 			}
 			if (difference.getState() == State.Modified && !redefinesUniqueness(properties) && !requestsValidation(before, unique)) {
-				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
+				if (lifecycleChangeId == null) outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
 				return;
 			}
-			final String changeId = inScope(kind, target, previous(before, after), properties, null,
+			final String changeId = lifecycleChangeId != null ? lifecycleChangeId : inScope(kind, target, previous(before, after), properties, null,
 					describeColumns(unique.getColumns()), null);
 			if (notEnforced(before, unique, changeId, DdlRiskRules.ADD_UNIQUENESS)) return;
 			final String findingId = risk(DdlRiskRules.ADD_UNIQUENESS, changeId, target,
@@ -674,14 +718,14 @@ public final class DdlRiskAnalyzer {
 
 		private void foreignKey(final Table table, final DbObjectDifference difference, final Constraint before,
 				final ForeignKeyConstraint foreignKey, final DiagnosticTarget target, final SchemaChangeKind kind,
-				final List<String> properties) {
+				final List<String> properties, final String lifecycleChangeId) {
 			if (difference.getState() == State.Modified && !requestsValidation(before, foreignKey) && properties.stream().map(n -> n.toLowerCase(Locale.ROOT))
 					.noneMatch(n -> n.contains("column") || n.contains("related") || n.contains("match"))) {
-				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null,
+				if (lifecycleChangeId == null) outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null,
 						"Only the actions or the deferrability changed; existing rows are not validated again.");
 				return;
 			}
-			final String changeId = inScope(kind, target, previous(before, foreignKey), properties, null,
+			final String changeId = lifecycleChangeId != null ? lifecycleChangeId : inScope(kind, target, previous(before, foreignKey), properties, null,
 					describeColumns(foreignKey.getColumns()) + " -> " + nullToEmpty(foreignKey.getRelatedTableName())
 							+ describeColumns(foreignKey.getRelatedColumns()),
 					null);
@@ -706,13 +750,13 @@ public final class DdlRiskAnalyzer {
 
 		private void check(final Table table, final DbObjectDifference difference, final Constraint before,
 				final CheckConstraint check, final DiagnosticTarget target, final SchemaChangeKind kind,
-				final List<String> properties) {
+				final List<String> properties, final String lifecycleChangeId) {
 			if (difference.getState() == State.Modified && !requestsValidation(before, check) && properties.stream().map(n -> n.toLowerCase(Locale.ROOT))
 					.noneMatch(n -> n.contains("expression") || n.contains("column"))) {
-				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
+				if (lifecycleChangeId == null) outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
 				return;
 			}
-			final String changeId = inScope(kind, target, previous(before, check), properties, null,
+			final String changeId = lifecycleChangeId != null ? lifecycleChangeId : inScope(kind, target, previous(before, check), properties, null,
 					check.getExpression(), null);
 			if (notEnforced(before, check, changeId, DdlRiskRules.ADD_CHECK)) {
 				return;
@@ -725,6 +769,8 @@ public final class DdlRiskAnalyzer {
 		}
 
 		private boolean requestsValidation(Constraint before, Constraint target) {
+			if (before != null && dialect != null)
+				target = dev.sqlapp.data.db.sql.ConstraintLifecycle.normalize(dialect, before, target);
 			return before != null && (Boolean.TRUE.equals(target.getValidated())
 					&& !Boolean.TRUE.equals(before.getValidated())
 					|| Boolean.TRUE.equals(target.getEnforced()) && !Boolean.TRUE.equals(before.getEnforced())
@@ -844,11 +890,16 @@ public final class DdlRiskAnalyzer {
 
 		private String risk(final DiagnosticRule rule, final String changeId, final DiagnosticTarget target,
 				final String reason, final String action, final String note) {
+			return recordFinding(rule, changeId, target, reason, action, note, RuleOutcome.RISK_DETECTED);
+		}
+
+		private String recordFinding(final DiagnosticRule rule, final String changeId, final DiagnosticTarget target,
+				final String reason, final String action, final String note, final RuleOutcome outcome) {
 			final String findingId = String.format(Locale.ROOT, "F%04d", ++findingSequence);
 			findings.add(new DiagnosticFinding(findingId, rule.id(), changeId, target, rule.defaultSeverity(),
 					rule.defaultSeverity(), EvidenceMethod.STATIC_SCHEMA, reason, action, null, rule.requiresLiveData(),
 					rule.liveDataChecks(), VerificationStatus.NOT_PERFORMED, null, Map.of()));
-			evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, RuleOutcome.RISK_DETECTED,
+			evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, outcome,
 					EvidenceMethod.STATIC_SCHEMA, List.of(findingId), note));
 			return findingId;
 		}
