@@ -37,6 +37,9 @@ asks before adding it.
 | "Move the tables and rows of this database to the new one" | Reviews the transfer, shows the tables and the DDL and waits |
 | "Create HTML documentation with ER diagrams for this database" | Exports the metadata and generates the site |
 | "Does the production database still match our Schema XML?" | Runs the drift check and reports the differences |
+| "Find out why this database is slow" | Reports the slow statements and what the numbers do not show |
+| "Fill the test database with 100 customers and 1,000 orders" | Writes the generation rules, previews the rows and waits before the insert |
+| "Delete the job history older than 90 days" | Writes the policy, shows the cutoff and the number of rows and waits |
 
 ## What the agent asks you first
 

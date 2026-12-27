@@ -1,6 +1,6 @@
 ---
 name: sqlapp
-description: Use the sqlapp Gradle plugin (dev.sqlapp.db) to export and compare database schemas, generate and check change SQL, run versioned migrations, transfer tables between databases, generate HTML/ER documentation, and check or maintain a database. Use when a build applies dev.sqlapp.db or the user mentions sqlapp, for example "add a column with sqlapp", "スキーマの差分SQLを作って", "OracleからPostgreSQLへ移行したい" or "ER図を作って". Do not use for developing sqlapp itself.
+description: Use the sqlapp Gradle plugin (dev.sqlapp.db) to export and compare database schemas, generate and check change SQL, run versioned migrations, transfer tables between databases, generate HTML/ER documentation, generate test data, find slow queries and other problems, and maintain partitions and expired rows. Use when a build applies dev.sqlapp.db or the user mentions sqlapp, for example "add a column with sqlapp", "スキーマの差分SQLを作って", "OracleからPostgreSQLへ移行したい", "ER図を作って", "テストデータを作って", "遅いSQLを調べて" or "古いデータを削除したい". Do not use for developing sqlapp itself.
 ---
 
 # sqlapp
@@ -69,12 +69,13 @@ Gradle Wrapper (`./gradlew <task>`, in PowerShell `.\gradlew.bat <task>`).
 | Assess Access before moving to Oracle or SQL Server | `assessDatabaseMigration` | None | [Guide](https://sqlapp.dev/docs/gradle-plugin/database-migration-assessment.html) |
 | Assess an Oracle version upgrade or move | `assessMigration` | None, or reads only with a `dataSource` | [Guide](https://sqlapp.dev/docs/gradle-plugin/oracle-migration-assessment.html) |
 | Generate HTML documentation and ER diagrams | `exportSchemaXml`, then `generateHtmlDocs` | Reads metadata | [Guide](https://sqlapp.dev/docs/gradle-plugin/schema-sql-and-html.html) |
-| Check that a database matches its Schema XML | `checkSchemaDrift` | Reads metadata | [Guide](https://sqlapp.dev/docs/gradle-plugin/schema-drift.html) |
-| Find exhausted sequences and unusable indexes | `checkDatabaseHealth` | Reads catalog views | [Guide](https://sqlapp.dev/docs/gradle-plugin/database-health.html) |
-| Find slow queries | `reportSlowQueries` | Reads catalog views | [Guide](https://sqlapp.dev/docs/gradle-plugin/slow-query-report.html) |
-| Find duplicate or unused indexes | `reportIndexUsage` | Reads catalog views | [Guide](https://sqlapp.dev/docs/gradle-plugin/index-usage.html) |
-| Maintain partitions | `planMaintenance`, then `applyMaintenance` | `applyMaintenance` **changes it** | [Guide](https://sqlapp.dev/docs/gradle-plugin/partition-maintenance.html) |
-| Delete expired rows | `planMaintenance`, then `applyMaintenance` | `applyMaintenance` **changes it** | [Guide](https://sqlapp.dev/docs/gradle-plugin/row-purge.html) |
+| Generate test data | `exportSchemaXml`, then the generator tasks | The insert **changes it** | [references/test-data.md](references/test-data.md) |
+| Check that a database matches its Schema XML | `checkSchemaDrift` | Reads metadata | [references/diagnosis.md](references/diagnosis.md) |
+| Find exhausted sequences, unusable indexes and unvalidated constraints | `checkDatabaseHealth` | Reads catalog views | [references/diagnosis.md](references/diagnosis.md) |
+| Find slow queries | `reportSlowQueries` | Reads catalog views | [references/diagnosis.md](references/diagnosis.md) |
+| Find duplicate or unused indexes | `reportIndexUsage` | Reads catalog views | [references/diagnosis.md](references/diagnosis.md) |
+| Maintain partitions | `planMaintenance`, then `applyMaintenance` | `applyMaintenance` **changes it** | [references/maintenance.md](references/maintenance.md) |
+| Delete expired rows | `planMaintenance`, then `applyMaintenance` | `applyMaintenance` **changes it** | [references/maintenance.md](references/maintenance.md) |
 | Transform data with tested SQL models | `executeMigrationModels` | **Changes it** | [Guide](https://sqlapp.dev/docs/gradle-plugin/migration-models.html) |
 | Show findings on pull requests | `sarifReportFile` of the check tasks | Same as the check | [Guide](https://sqlapp.dev/docs/gradle-plugin/ci-sarif.html) |
 
