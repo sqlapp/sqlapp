@@ -375,6 +375,15 @@ statement uses.
   schema that the source records: the parsing schema of Oracle, the schema of the
   module on SQL Server, and the selected database of MySQL and MariaDB. Otherwise
   all candidates are listed.
+- **Synonyms are followed**, also from one to the next. A public synonym of Oracle
+  comes after the objects of the parsing schema and before those of other schemas.
+  A synonym of a remote table, or of a table that the file does not have, is not
+  found, with the name of its target.
+- **Views are expanded** with `SqlTableNames` on their masked definition. A name without a
+  schema is one of the schema of the view, except on PostgreSQL, which leaves out
+  the schema by the search path of the export. The tables belong to the view
+  (`baseTables`), not to the statement, whose own names stay as written. They are
+  `null` when the file has no readable definition, which is not the same as none.
 - The report gives no advice such as a missing index. That needs the plan.
 
 The accuracy was measured on 2026-12-27 with view definitions of the databases

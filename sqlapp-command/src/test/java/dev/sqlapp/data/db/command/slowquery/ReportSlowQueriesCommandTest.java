@@ -39,7 +39,9 @@ import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Statistics;
+import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.View;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -248,6 +250,12 @@ class ReportSlowQueriesCommandTest {
 		Catalog catalog = new Catalog("app");
 		catalog.getSchemas().add(new Schema("public"));
 		catalog.getSchemas().get("public").getTables().add(orders);
+		View recent = new View("recent");
+		recent.setStatement("SELECT o.id FROM orders o JOIN \"<lost>\" l ON l.id = o.id");
+		catalog.getSchemas().get("public").getViews().add(recent);
+		catalog.getSchemas().get("public").getViews().add(new View("opaque"));
+		catalog.getSchemas().get("public").getSynonyms().add(new Synonym("ord").setObjectSchemaName("public").setObjectName("orders"));
+		catalog.getSchemas().get("public").getSynonyms().add(new Synonym("far").setObjectSchemaName("hr").setObjectName("<pay>"));
 		Path schemaFile = tempDir.resolve("schema.xml");
 		catalog.writeXml(schemaFile.toFile());
 
@@ -274,6 +282,24 @@ class ReportSlowQueriesCommandTest {
 		assertTrue(text.contains("tmp: not in the schema file"));
 		assertTrue(text.contains("<tr id=\"table-1\"><td>public.orders</td>"));
 		assertTrue(text.contains("ix_note (&lt;note&gt;)"));
+
+		command = commandReturning(cumulativeReport("2026-12-26T00:00:00Z", 20, 2000.0, "SELECT * FROM recent, opaque, ord, far"));
+		command.setSchemaFile(schemaFile.toFile());
+		command.setReportFile(json.toFile());
+		command.setHtmlReportFile(html.toFile());
+		command.run();
+		root = JsonMapper.builder().build().readTree(Files.readString(json, StandardCharsets.UTF_8));
+		assertEquals("public.orders", root.get("statements").get(0).get("tableSynonyms").get("ord").asString());
+		assertEquals("public.recent", root.get("tables").get(0).get("name").asString());
+		assertEquals("public.orders", root.get("tables").get(0).get("baseTables").get(0).asString());
+		assertEquals("<lost>", root.get("tables").get(0).get("baseTablesNotFound").get(0).asString());
+		text = Files.readString(html, StandardCharsets.UTF_8);
+		assertTrue(text.contains("public.recent</a>, view of <a href=\"#table-2\">public.orders</a> (1,234,567)<br>"), text);
+		assertTrue(text.contains("&lt;lost&gt; in this view: not found"));
+		assertTrue(text.contains("view without a readable definition"));
+		assertTrue(text.contains("public.orders</a> (1,234,567), synonym ord"));
+		assertTrue(text.contains("far (synonym of hr.&lt;pay&gt;): not in the schema file"));
+		assertTrue(text.contains("<tr id=\"table-2\"><td>public.orders</td>"));
 		// Still a baseline for later comparisons
 		assertEquals(1, SlowQueryReportJsonReader.read(json.toFile()).statements().size());
 

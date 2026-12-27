@@ -86,6 +86,16 @@ public final class SqlTableNames {
 		return new SqlTableNames(tokenize(maskedText)).find();
 	}
 
+	/**
+	 * Splits a qualified name such as {@code [shop].[dbo].[orders]} into its parts,
+	 * without quotes. A part left out is empty.
+	 */
+	static List<String> parts(String qualifiedName) {
+		Set<List<String>> into = new LinkedHashSet<>();
+		new SqlTableNames(tokenize(qualifiedName)).table(0, true, into);
+		return into.isEmpty() ? List.of(qualifiedName) : into.iterator().next();
+	}
+
 	private List<List<String>> find() {
 		levels.push(new Level());
 		for (int i = 0; i < tokens.size();) {

@@ -95,6 +95,7 @@ public final class SlowQueryReportJsonWriter {
 				map.put("tables", used.tables());
 				map.put("tablesNotFound", used.notFound());
 				map.put("tablesAmbiguous", used.ambiguous());
+				map.put("tableSynonyms", used.synonyms());
 			}
 			statements.add(map);
 		}

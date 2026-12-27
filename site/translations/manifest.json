@@ -102,7 +102,7 @@
   "docs/gradle-plugin/index-maintenance.md": "862daa3249f8b9d777984108698b4f23874418be54c4654c6a69a8e1e1287f4d",
   "sqlapp-core-tidb/README.md": "8c13e89fcfa5c93310b43d2a3b6e19680162fb19e4579659531503075bb96c0a",
   "sqlapp-core-opengauss/README.md": "730d928286b12fa2445a6fce423672a059f5bd8cd71a2b8bd83fe42a17b427cf",
-  "docs/gradle-plugin/slow-query-report.md": "72266c2a4f2f45f9404f0c5f05a671fee7fa58f9e9c8a1d4aefa5d1534eaf3b7",
+  "docs/gradle-plugin/slow-query-report.md": "81a784d695c964d7ec0f5700755c988fbfbb746c8d3b8c85e63b63cdf85dd6cd",
   "docs/data/generator-reference.md": "e0ef2785ac3e27f21668e04a350f39bcddcb27ac7cc20a729090d211a3f2532b",
   "docs/development/dialect-feature-matrix.md": "3bd8a98fe14276db4b2cc8dfba22f3ffbebe57782bae2c1118023d8a445e4014"
 }

@@ -86,11 +86,18 @@ tasks.named('reportSlowQueries') {
   statistics as well, and on Oracle they can push other statements out of the
   shared pool.
 - Table names are taken from the statement text. A name that the file does not
-  have, for example of a system view, a temporary table or a synonym, is listed
+  have, for example of a system view or a temporary table, is listed
   as not found. When several schemas have the table and the database does not
   record which one was used, all of them are listed.
-- For a view the report names the view, not its tables. A text that the database cut
-  off can use more tables than shown.
+- For a view the report also shows the tables behind it, through other views as well.
+  They come from the definition in the file. A view whose definition the file does
+  not have, for example an encrypted one, is marked. A materialized view is
+  shown as it is, because a statement reads its own rows.
+- For a synonym the report shows the table that it stands for. When the table is in a
+  schema that the file does not have, the report names it, so that you can add the
+  schema to `includeSchemas` of `exportSchemaXml`. Tables behind a database link or
+  on another server are not in the file.
+- A text that the database cut off can use more tables than shown.
 
 ## Comparing against a baseline
 

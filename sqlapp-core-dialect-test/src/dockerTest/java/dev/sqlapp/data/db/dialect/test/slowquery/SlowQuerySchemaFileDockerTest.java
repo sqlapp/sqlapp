@@ -44,6 +44,11 @@ class SlowQuerySchemaFileDockerTest {
 	private static final String JOIN = "SELECT o.id, (SELECT MAX(i.id) FROM items i) FROM orders o "
 			+ "LEFT JOIN sales s ON s.id = o.id WHERE o.note = 'SECRET'";
 
+	private static final String VIEW = "CREATE VIEW v_orders AS SELECT o.id FROM orders o "
+			+ "JOIN sales s ON s.id = o.id WHERE o.note <> 'from secret'";
+
+	private static final String OUTER_VIEW = "CREATE VIEW v_outer AS SELECT v.id FROM v_orders v JOIN items i ON i.id = v.id";
+
 	@TempDir
 	Path tempDir;
 
@@ -62,7 +67,7 @@ class SlowQuerySchemaFileDockerTest {
 					"CREATE TABLE sales (id int) PARTITION BY RANGE (id)",
 					"CREATE TABLE sales1 PARTITION OF sales FOR VALUES FROM (0) TO (100)",
 					"INSERT INTO orders SELECT g, 'n' FROM generate_series(1, 200) g",
-					"INSERT INTO sales SELECT g FROM generate_series(1, 50) g");
+					"INSERT INTO sales SELECT g FROM generate_series(1, 50) g", VIEW, OUTER_VIEW);
 			// A session adds its own rows again when it ends after ANALYZE
 			execute(dataSource, "ANALYZE");
 			verify(dataSource, "public", 200, 50);
@@ -100,6 +105,7 @@ class SlowQuerySchemaFileDockerTest {
 				"INSERT INTO orders WITH RECURSIVE g AS (SELECT 1 n UNION ALL SELECT n + 1 FROM g WHERE n < 200) "
 						+ "SELECT n, 'n' FROM g",
 				"INSERT INTO sales SELECT id FROM orders WHERE id <= 50",
+				VIEW, OUTER_VIEW,
 				// The digest has SYSTEM_USER for this name
 				"SELECT id FROM user");
 		try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement()) {
@@ -127,8 +133,9 @@ class SlowQuerySchemaFileDockerTest {
 					"CREATE INDEX ix_note ON orders (note)", "CREATE TABLE items (id int PRIMARY KEY)",
 					"CREATE TABLE sales (id int) ON ps (id)",
 					"INSERT INTO orders SELECT TOP 200 ROW_NUMBER() OVER (ORDER BY (SELECT 1)), 'n' FROM sys.all_columns",
-					"INSERT INTO sales SELECT id FROM orders WHERE id <= 50");
-			verify(dataSource, "dbo", 200, 50);
+					"INSERT INTO sales SELECT id FROM orders WHERE id <= 50", VIEW, OUTER_VIEW,
+					"CREATE SYNONYM ord FOR dbo.orders");
+			verifySynonyms(dataSource, verify(dataSource, "dbo", 200, 50), "dbo.orders", "ord");
 		}
 	}
 
@@ -145,7 +152,7 @@ class SlowQuerySchemaFileDockerTest {
 			sys.setURL(url);
 			sys.setUser("sys as sysdba");
 			sys.setPassword("Test_1234");
-			execute(sys, "GRANT SELECT_CATALOG_ROLE TO test");
+			execute(sys, "GRANT SELECT_CATALOG_ROLE, CREATE VIEW, CREATE SYNONYM, CREATE PUBLIC SYNONYM TO test");
 			OracleDataSource dataSource = new OracleDataSource();
 			dataSource.setURL(url);
 			dataSource.setUser("test");
@@ -155,8 +162,9 @@ class SlowQuerySchemaFileDockerTest {
 					"CREATE TABLE sales (id NUMBER) PARTITION BY RANGE (id) (PARTITION p1 VALUES LESS THAN (100))",
 					"INSERT INTO orders SELECT LEVEL, 'n' FROM dual CONNECT BY LEVEL <= 200",
 					"INSERT INTO sales SELECT id FROM orders WHERE id <= 50",
-					"BEGIN DBMS_STATS.GATHER_SCHEMA_STATS(USER); END;");
-			verify(dataSource, "TEST", 200, 50);
+					"BEGIN DBMS_STATS.GATHER_SCHEMA_STATS(USER); END;", VIEW, OUTER_VIEW, "CREATE SYNONYM ord FOR orders",
+					"CREATE PUBLIC SYNONYM pub_ord FOR orders");
+			verifySynonyms(dataSource, verify(dataSource, "TEST", 200, 50), "TEST.ORDERS", "ord", "pub_ord");
 		}
 	}
 
@@ -169,18 +177,12 @@ class SlowQuerySchemaFileDockerTest {
 		export.setDumpRows(false);
 		export.run();
 		// After the export, whose queries can push the statement out of the shared pool of Oracle
-		execute(dataSource, JOIN);
+		execute(dataSource, JOIN, "SELECT COUNT(*) FROM v_outer");
 		if (dataSource instanceof SQLServerDataSource) {
 			execute(dataSource, "EXEC sp_query_store_flush_db");
 		}
 
-		ReportSlowQueriesCommand report = new ReportSlowQueriesCommand();
-		report.setDataSource(dataSource);
-		report.setSchemaFile(tempDir.resolve("schema.xml").toFile());
-		report.setReportFile(tempDir.resolve("report.json").toFile());
-		report.setHtmlReportFile(tempDir.resolve("report.html").toFile());
-		report.run();
-
+		ReportSlowQueriesCommand report = report(dataSource);
 		SlowQuerySchemaContext context = report.getSchemaContext();
 		StatementTables join = null;
 		for (int i = 0; i < context.statements().size(); i++) {
@@ -203,7 +205,40 @@ class SlowQuerySchemaFileDockerTest {
 		assertEquals(sales, partitioned.rows());
 		assertEquals("[id]", partitioned.partitionKey().toString().toLowerCase());
 		assertTrue(Files.readString(tempDir.resolve("report.html")).contains("Tables of the Statements"));
+		TableInfo view = table(context, schema, "v_outer");
+		assertEquals("VIEW", view.type());
+		assertEquals(List.of(schema + ".items", schema + ".orders", schema + ".sales"),
+				view.baseTables().stream().map(name -> lower(name, schema)).sorted().toList());
+		assertTrue(view.baseTablesNotFound().isEmpty(), view.toString());
 		return context;
+	}
+
+	private ReportSlowQueriesCommand report(DataSource dataSource) {
+		ReportSlowQueriesCommand report = new ReportSlowQueriesCommand();
+		report.setDataSource(dataSource);
+		report.setSchemaFile(tempDir.resolve("schema.xml").toFile());
+		report.setReportFile(tempDir.resolve("report.json").toFile());
+		report.setHtmlReportFile(tempDir.resolve("report.html").toFile());
+		report.run();
+		return report;
+	}
+
+	private void verifySynonyms(DataSource dataSource, SlowQuerySchemaContext before, String table, String... synonyms)
+			throws Exception {
+		assertTrue(before.statements().stream().noneMatch(s -> s.synonyms().containsKey(synonyms[0])));
+		for (String synonym : synonyms) {
+			execute(dataSource, "SELECT MAX(id) FROM " + synonym);
+		}
+		if (dataSource instanceof SQLServerDataSource) {
+			execute(dataSource, "EXEC sp_query_store_flush_db");
+		}
+		SlowQuerySchemaContext context = report(dataSource).getSchemaContext();
+		for (String synonym : synonyms) {
+			StatementTables used = context.statements().stream().filter(s -> s.synonyms().containsKey(synonym)).findFirst()
+					.orElseThrow(() -> new AssertionError(synonym + ": " + context.statements()));
+			assertEquals(table, used.synonyms().get(synonym));
+			assertEquals(List.of(table), used.tables());
+		}
 	}
 
 	private static TableInfo table(SlowQuerySchemaContext context, String schema, String name) {

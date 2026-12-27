@@ -237,22 +237,44 @@ public final class SlowQueryReportHtmlWriter {
 			SlowQuerySchemaContext.StatementTables tables = used.get(statement);
 			List<String> lines = new ArrayList<>();
 			for (String name : tables.tables()) {
-				if (!shown.contains(name)) {
-					shown.add(name);
+				StringBuilder line = new StringBuilder(link(name));
+				tables.synonyms().forEach((synonym, table) -> {
+					if (table.equals(name)) {
+						line.append(", synonym ").append(escapeHtml(synonym));
+					}
+				});
+				SlowQuerySchemaContext.TableInfo table = context.tables().get(name);
+				if (table.baseTables() == null) {
+					line.append(", <span class=\"muted\">view without a readable definition</span>");
+				} else if (!table.baseTables().isEmpty()) {
+					line.append(", view of ").append(String.join(", ", table.baseTables().stream().map(this::link).toList()));
 				}
-				Long rows = context.tables().get(name).rows();
-				lines.add("<a href=\"#table-" + (shown.indexOf(name) + 1) + "\">" + escapeHtml(name) + "</a>"
-						+ (rows != null ? " (" + formatRows(rows) + ")" : ""));
+				for (String missing : table.baseTablesNotFound()) {
+					line.append("<br><span class=\"muted\">").append(escapeHtml(missing))
+							.append(" in this view: not found in the schema file, or in several schemas</span>");
+				}
+				lines.add(line.toString());
 			}
 			for (SlowQuerySchemaContext.AmbiguousTable name : tables.ambiguous()) {
 				lines.add("<span class=\"muted\">" + escapeHtml(name.name() + ": one of "
 						+ String.join(", ", name.candidates())) + "</span>");
 			}
 			for (String name : tables.notFound()) {
-				lines.add("<span class=\"muted\">" + escapeHtml(name) + ": not in the schema file</span>");
+				String table = tables.synonyms().get(name);
+				lines.add("<span class=\"muted\">" + escapeHtml(name + (table != null ? " (synonym of " + table + ")" : ""))
+						+ ": not in the schema file</span>");
 			}
 			sb.append("<td>").append(lines.isEmpty() ? "<span class=\"muted\">-</span>" : String.join("<br>", lines))
 					.append("</td>");
+		}
+
+		private String link(String name) {
+			if (!shown.contains(name)) {
+				shown.add(name);
+			}
+			Long rows = context.tables().get(name).rows();
+			return "<a href=\"#table-" + (shown.indexOf(name) + 1) + "\">" + escapeHtml(name) + "</a>"
+					+ (rows != null ? " (" + formatRows(rows) + ")" : "");
 		}
 
 		void append(StringBuilder sb) {
