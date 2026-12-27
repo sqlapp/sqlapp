@@ -190,7 +190,7 @@ maintenance/runs/20261225T030000Z-<run id>/
   範囲インデックスとみなすのは、`HASH` の列を含まない `lsm` インデックスだけです。単一列のインデックスは `ASC` か `DESC` を付けない限り `HASH` なので、
   期限の列のインデックスは `(created_at ASC)` のように作ってください。`lockTimeout` は行ロックの待ちを終わらせず、`statementTimeout` が終わらせます。
   実行ロックはパーティション保守と同じ advisory lock です。行パージには `yb_ddl_transaction_block_enabled` は不要です。YSQL 11 には対応しません。
-- **CockroachDB**（24.3 と 25.4）: `DELETE ... WHERE <条件> LIMIT ?` です。一意キーは不要で、`skipLocked` には対応しません。
+- **CockroachDB**（24.3 と 25.4）: `DELETE ... WHERE <predicate> LIMIT ?` です。一意キーは不要で、`skipLocked` には対応しません。
   行ロックを待ったバッチは、コミットされた行を見て、まだ条件に合う場合だけ削除します。期限の列のインデックスは、
   先頭のキー列が隠れたシャード列になる HASH 分割（`USING HASH`）のものは数えません。`lockTimeout` は行ロックの待ちを終わらせ（`55P03`）、
   `statementTimeout` はバッチを取り消します（`57014`）。直列化の失敗（`40001`）は `maxRetriesPerBatch` まで再試行します。
@@ -204,7 +204,7 @@ maintenance/runs/20261225T030000Z-<run id>/
   実行ロックはパーティション保守と同じ advisory lock です。openGauss 5.0 と B 互換（MySQL 互換）のデータベースには表の継承がありません。
   B 互換は 7.0 の `dolphin` 拡張で確認しました。そこでは `||` が `OR` で、真偽値は `1` として読まれます。
 - **Informix**（14.10）: 断片化していない表は `rowid` で削除します。
-  `DELETE ... WHERE rowid IN (SELECT x.r FROM (SELECT FIRST ? rowid AS r ...) AS x) AND <条件>` の形で、キーは不要です。
+  `DELETE ... WHERE rowid IN (SELECT x.r FROM (SELECT FIRST ? rowid AS r ...) AS x) AND <predicate>` の形で、キーは不要です。
   断片化した表には `rowid` がないので、主キーか NOT NULL の列からなる一意キーが必要で、同じ形で使います。
   `FIRST` は導出表の中でだけ使え、`IN` の副問い合わせに直接は書けません（エラー -944）。`skipLocked` には対応しません。
   データベースはログ付きである必要があり、RAW 表には対応しません。`lockTimeout` は `SET LOCK MODE TO WAIT` で、`statementTimeout` を上限にします。
@@ -222,17 +222,17 @@ maintenance/runs/20261225T030000Z-<run id>/
   HSQLDB にはロック待ちのタイムアウトがなく、JDBC の問い合わせタイムアウトもロックを待っている文を終わらせません。
   既定の `LOCKS` トランザクションモードでは、バッチはほかのトランザクションが終わるまで待ちます。
   実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
-- **SQLite**: `rowid` を持つ表は `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <条件>` で削除し、キーは不要です。
+- **SQLite**: `rowid` を持つ表は `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <predicate>` で削除し、キーは不要です。
   `WITHOUT ROWID` の表は主キーで削除します。SQLite には日付の型がありません。sqlapp と `CURRENT_TIMESTAMP` が書く
   ISO-8601 の文字列（`YYYY-MM-DD` か `YYYY-MM-DD HH:MM:SS[.SSS]`）の期限は、カットオフを `date(?)` か `datetime(?)` として比べ、
-  秒に切り捨てるので、その秒の中の行は後の実行に残ります。タイムゾーン付きの列は `datetime(列)` として比べるので、インデックスは使われません。
+  秒に切り捨てるので、その秒の中の行は後の実行に残ります。タイムゾーン付きの列は `datetime(column)` として比べるので、インデックスは使われません。
   整数は sqlapp が読むのと同じく、Unix 秒、または 10^11 以上ならエポックからのミリ秒（SQLite の JDBC ドライバーが既定で書く形）として、
   ポリシーの `timeZone` で求めたカットオフと比べます。1 つの列に両方の形が混ざっていても構いません。実数のユリウス日は削除しません。部分インデックスと式のインデックスは数えません。
   書き込みはデータベース全体をロックするので、`skipLocked` には対応しません。`lockTimeout` と `statementTimeout` は、
   短いほうを `PRAGMA busy_timeout` に設定して、データベースのロックの待ちを合わせて区切ります。
   SQLite のドライバーは JDBC の問い合わせタイムアウトもビジータイムアウトとして使うので、それは設定せず、待たないバッチには時間の上限がありません。
   外部キーは `PRAGMA foreign_keys` がオフでも報告します。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
-- **DuckDB**（2.0 で確認）: `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <条件>` で削除し、キーは不要です。
+- **DuckDB**（2.0 で確認）: `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <predicate>` で削除し、キーは不要です。
   DuckDB は範囲を行グループごとの最小値と最大値（ゾーンマップ）で絞り込み、インデックスは使いません（ART インデックスは等価の検索だけに使われます）。
   そのためポリシーには `requireIndex: false` が必要で、計画は `MISSING_INDEX` の警告付きになります。
   時間とともに追加された行のように、おおむね期限の順に並んでいれば、この走査は軽くなります。`skipLocked` には対応しません。

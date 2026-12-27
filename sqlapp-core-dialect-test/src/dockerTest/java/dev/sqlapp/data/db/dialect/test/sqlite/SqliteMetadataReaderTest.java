@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.sqlite.Sqlite;
+import dev.sqlapp.data.db.dialect.sqlite.SqliteSpecifics;
 import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
@@ -127,11 +128,11 @@ class SqliteMetadataReaderTest {
 			assertEquals("id", view.getColumns().get(0).getName());
 			assertEquals("code", view.getColumns().get(1).getName());
 			assertEquals(Boolean.TRUE,
-					schema.getTables().get("metadata_strict").getSpecifics().get("strict", Boolean.class));
+					schema.getTables().get("metadata_strict").getSpecifics().get(SqliteSpecifics.STRICT, Boolean.class));
 			assertEquals(Boolean.TRUE, schema.getTables().get("metadata_without_rowid").getSpecifics()
-					.get("without_rowid", Boolean.class));
+					.get(SqliteSpecifics.WITHOUT_ROWID, Boolean.class));
 			assertEquals(Boolean.TRUE,
-					schema.getTables().get("metadata_strict").getSpecifics().get("strict", Boolean.class));
+					schema.getTables().get("metadata_strict").getSpecifics().get(SqliteSpecifics.STRICT, Boolean.class));
 			var withoutRowidPrimaryKey = schema.getTables().get("metadata_without_rowid").getConstraints().stream()
 					.filter(UniqueConstraint.class::isInstance).map(UniqueConstraint.class::cast)
 					.filter(UniqueConstraint::isPrimaryKey).findFirst().orElseThrow();

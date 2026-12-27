@@ -215,8 +215,9 @@ When the start record cannot be written, the table is not purged.
   insert-only, replica, virtual and temporal tables are not supported. The run
   lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning.
 - **YugabyteDB** (YSQL 15, 2026.1): YSQL has no `ctid`, so a batch locks and
-  deletes its rows by a key: `DELETE ... WHERE key IN (SELECT key ... LIMIT ?
-  FOR UPDATE OF c [SKIP LOCKED])`, with the predicate checked again on the
+  deletes its rows by a key:
+  `DELETE ... WHERE key IN (SELECT key ... LIMIT ? FOR UPDATE OF c [SKIP LOCKED])`,
+  with the predicate checked again on the
   deleted rows. The table needs a primary key or a non-deferrable unique key of
   not null columns; a partitioned table uses its primary key, which holds the
   partition key. `skipLocked` is supported. Tables with inheritance children
@@ -249,8 +250,8 @@ When the start record cannot be written, the table is not purged.
   have no table inheritance. B compatibility was checked on 7.0 with the
   `dolphin` extension, where `||` is `OR` and a boolean is read as `1`.
 - **Informix** (14.10): a table that is not fragmented is deleted by `rowid`:
-  `DELETE ... WHERE rowid IN (SELECT x.r FROM (SELECT FIRST ? rowid AS r ...)
-  AS x) AND <predicate>`, without a key. A fragmented table has no `rowid` and
+  `DELETE ... WHERE rowid IN (SELECT x.r FROM (SELECT FIRST ? rowid AS r ...) AS x) AND <predicate>`,
+  without a key. A fragmented table has no `rowid` and
   needs a primary key or a unique key of not null columns, used the same way.
   `FIRST` is allowed only in the derived table, not directly in the `IN`
   subquery (error -944). No `skipLocked`. The database must be logged; raw
