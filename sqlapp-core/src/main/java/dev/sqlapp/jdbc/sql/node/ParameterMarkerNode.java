@@ -42,8 +42,14 @@ public class ParameterMarkerNode extends CommentNode {
 	private String parameterType;
 
 	@Override
+	public boolean isFixedSqlShape() {
+		return true;
+	}
+
+	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
 		// A declaration does not prove that the parameter was emitted in SQL.
+		sqlParameters.markDirectiveBoundary();
 		return true;
 	}
 

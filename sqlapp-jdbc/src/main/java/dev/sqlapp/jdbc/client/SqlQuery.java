@@ -480,10 +480,7 @@ public final class SqlQuery<T> {
 
 	private EvaluatedSql evaluate(final SqlSource sqlSource, final Dialect dialect) {
 		if (sqlSource.literal()) {
-			final SqlNode literal = new SqlNode(dialect);
-			final var part = new dev.sqlapp.jdbc.sql.node.SqlPartNode();
-			part.setSql(sqlSource.text());
-			literal.addChildNode(part);
+			final SqlNode literal = SqlNode.ofLiteral(dialect, sqlSource.text());
 			return EvaluatedSql.evaluate(literal, parameters, sqlSource.identity(), dialect);
 		}
 		final SqlNode node;

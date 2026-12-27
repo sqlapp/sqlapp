@@ -74,6 +74,7 @@ public class QueryNode extends CommentNode {
 		sqlParameters.setFetchSize(this.getFetchSize());
 		sqlParameters.setFetchDirection(this.getFetchDirection());
 		sqlParameters.setGeneratedKey(this.getGeneratedKey());
+		sqlParameters.markDirectiveBoundary();
 		return true;
 	}
 

@@ -83,7 +83,15 @@ public abstract class Node implements Comparator<Node>, Cloneable, Comparable<No
 	/**
 	 * Eval実行クラス
 	 */
-	private transient CachedEvaluator evaluator = CachedMvelEvaluator.getInstance();
+	private transient volatile CachedEvaluator evaluator = CachedMvelEvaluator.getInstance();
+
+	/**
+	 * Whether this node always emits the same SQL shape regardless of context
+	 * (used by fixed-shape batch execution instead of {@code instanceof} lists).
+	 */
+	public boolean isFixedSqlShape() {
+		return false;
+	}
 
 	public List<Node> getChildNodes() {
 		return childNodeList;

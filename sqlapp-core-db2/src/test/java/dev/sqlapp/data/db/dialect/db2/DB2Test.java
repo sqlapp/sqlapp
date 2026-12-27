@@ -89,14 +89,15 @@ public class DB2Test {
 					  \"id\"
 					, \"txt\"
 				)
+
 				VALUES
 				  (
 					  default
-					,?
+					, ?
 				)
 				, (
 					  default
-					,?
+					, ?
 				)) ORDER BY INPUT SEQUENCE""", sql);
 	}
 

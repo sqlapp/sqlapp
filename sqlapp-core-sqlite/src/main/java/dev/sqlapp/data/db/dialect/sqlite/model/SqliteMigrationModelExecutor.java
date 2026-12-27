@@ -385,7 +385,7 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 			return;
 		}
 		if (!snapshot.relations.containsKey(STATE))
-			execute(connection, stateSql(), Map.of());
+			executeLiteral(connection, stateSql());
 		// Obtain SQLite's database writer lock before evaluating any model. A stale
 		// read snapshot fails to upgrade with SQLITE_BUSY rather than overwriting it.
 		execute(connection, "UPDATE main." + identifier(STATE) + " SET output_name=output_name WHERE 0", Map.of());
@@ -469,7 +469,17 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 	}
 
 	private void buildView(Connection connection, MigrationModel model, String selectSql) throws SQLException {
-		labels(connection, selectSql, Map.of()); // Compile, without executing user expressions.
+		final String evaluatedSelect;
+		var context = new ParametersContext();
+		context.putAll(model.parameters());
+		try (var evaluated = SqlParser.getInstance().parse(dialect, selectSql).eval(context)) {
+			if (!evaluated.getBindParameters().isEmpty())
+				throw new IllegalArgumentException("SQLite VIEW models require parameter-free SQL: " + model.name());
+			labels(connection, evaluated); // Compile, without executing user expressions.
+			evaluatedSelect = evaluated.getSql();
+		} catch (java.io.IOException e) {
+			throw new SQLException("Could not close evaluated SQLite view parameters", e);
+		}
 		String key = SqliteModelCatalog.key(model.name());
 		var old = catalog.ownership.get(key);
 		if (old != null && !old.contract().equals(VIEW_CONTRACT)) {
@@ -479,7 +489,7 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 		String token = old == null ? UUID.randomUUID().toString() : old.token();
 		if (old != null)
 			execute(connection, "DROP VIEW " + relation(model), Map.of());
-		execute(connection, "CREATE VIEW " + relation(model) + " " + marker(token) + " AS\n" + selectSql, Map.of());
+		executeLiteral(connection, "CREATE VIEW " + relation(model) + " " + marker(token) + " AS\n" + evaluatedSelect);
 		recordOwnership(connection, model, token, VIEW_CONTRACT, null);
 	}
 
@@ -537,7 +547,7 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 				}
 				String token = old == null ? UUID.randomUUID().toString() : old.token();
 				if (old == null)
-					execute(connection, createSql(desired, marker(token)), Map.of());
+					executeLiteral(connection, createSql(desired, marker(token)));
 				if (!incremental)
 					execute(connection, "DELETE FROM " + relation(model), Map.of());
 				String columns = names(desired.getColumns().stream().map(Column::getName).toList());
@@ -779,6 +789,12 @@ public final class SqliteMigrationModelExecutor extends AbstractMigrationModelEx
 
 	private String names(List<String> names) {
 		return names.stream().map(this::identifier).collect(Collectors.joining(","));
+	}
+
+	private void executeLiteral(Connection connection, String sql) throws SQLException {
+		try (var statement = connection.createStatement()) {
+			statement.execute(sql);
+		}
 	}
 
 	private String marker(String token) {

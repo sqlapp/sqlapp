@@ -166,10 +166,9 @@ class NodeReviewFixTest {
 
 	@Test
 	void replaceLengthIsValidated() {
-		ReplaceVariableNodeFactory factory = new ReplaceVariableNodeFactory();
-		assertThrows(IllegalArgumentException.class, () -> factory.parseSql("/*$name;length=20*/abc"));
-		assertThrows(IllegalArgumentException.class, () -> factory.parseSql("/*$name;length=x*/abc"));
-		assertThrows(IllegalArgumentException.class, () -> factory.parseSql("/*$name;length=-1*/abc"));
+		assertThrows(IllegalArgumentException.class, () -> parse("/*$name;length=20*/abc"));
+		assertThrows(IllegalArgumentException.class, () -> parse("/*$name;length=x*/abc"));
+		assertThrows(IllegalArgumentException.class, () -> parse("/*$name;length=-1*/abc"));
 	}
 
 	// sanitize

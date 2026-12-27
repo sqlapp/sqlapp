@@ -23,22 +23,27 @@ import static dev.sqlapp.util.CommonUtils.list;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlParser;
 
 public class BindVariableArrayNodeFactoryTest {
+
+	private static List<BindVariableArrayNode> parseNodes(final String sql) {
+		return SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
+				.filter(BindVariableArrayNode.class::isInstance)
+				.map(BindVariableArrayNode.class::cast)
+				.toList();
+	}
 
 	@Test
 	public void testDate() {
 		final String sql = " aaa in /*aaa*/(1) and bbb in /*bbb*/('2') and ccc in /*ccc*/(1, 2) and ddd\nin /*ddd*/('a' , 'b')";
-		final BindVariableArrayNodeFactory factory = new BindVariableArrayNodeFactory();
-		final Map<Integer, BindVariableArrayNode> map = factory.parseSql(sql);
-		final List<BindVariableArrayNode> list = list(map.values());
+		final List<BindVariableArrayNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableArrayNode node = list.get(i++);
 		assertEquals("aaa in /*aaa*/(1)", node.getMatchText());
@@ -61,9 +66,7 @@ public class BindVariableArrayNodeFactoryTest {
 	@Test
 	public void testComma() {
 		final String sql = " aaa in /*aaa*/(111), ";
-		final BindVariableArrayNodeFactory factory = new BindVariableArrayNodeFactory();
-		final Map<Integer, BindVariableArrayNode> map = factory.parseSql(sql);
-		final List<BindVariableArrayNode> list = list(map.values());
+		final List<BindVariableArrayNode> list = parseNodes(sql);
 		int i = 0;
 		final BindVariableArrayNode node = list.get(i++);
 		assertEquals("aaa in /*aaa*/(111)", node.getMatchText());
@@ -73,9 +76,7 @@ public class BindVariableArrayNodeFactoryTest {
 	@Test
 	public void testEval() {
 		final String sql = " aaa in /*aval*/(111)  ";
-		final BindVariableArrayNodeFactory factory = new BindVariableArrayNodeFactory();
-		final Map<Integer, BindVariableArrayNode> map = factory.parseSql(sql);
-		final List<BindVariableArrayNode> list = list(map.values());
+		final List<BindVariableArrayNode> list = parseNodes(sql);
 		int i = 0;
 		final BindVariableArrayNode node = list.get(i++);
 		final ParametersContext context = new ParametersContext();
@@ -198,14 +199,10 @@ public class BindVariableArrayNodeFactoryTest {
 	@Test
 	public void testEval2() {
 		final String sql = "AND SCHEMA_NAME(t.schema_id) IN /*schemaName;type=NVARCHAR*/('%')";
-		final BindVariableArrayNodeFactory factory = new BindVariableArrayNodeFactory();
-		final Map<Integer, BindVariableArrayNode> map = factory.parseSql(sql);
-		final List<BindVariableArrayNode> list = list(map.values());
-		int i = 0;
-		final BindVariableArrayNode node = list.get(i++);
+		final SqlNode root = SqlParser.getInstance().parse(null, sql);
 		final ParametersContext context = new ParametersContext();
 		context.put("schemaName", 1);
-		final SqlParameterCollection sqlParameterCollection = node.eval(context);
-		assertEquals("SCHEMA_NAME(t.schema_id) IN (?)", sqlParameterCollection.getSql());
+		final SqlParameterCollection sqlParameterCollection = root.eval(context);
+		assertEquals("AND SCHEMA_NAME(t.schema_id) IN (?)", sqlParameterCollection.getSql());
 	}
 }

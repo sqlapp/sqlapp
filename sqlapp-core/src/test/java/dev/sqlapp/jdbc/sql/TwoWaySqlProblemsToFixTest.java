@@ -60,7 +60,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: reserved /*end*/ must take precedence over bind and separate adjacent tokens")
 	void endFollowedImmediatelyByKeywordDoesNotBecomeBind() {
 		final SqlNode node = parser.parse(dialect, "SELECT * FROM t WHERE 1 = 1 /*if f*/ AND x=1 /*end*/AND y=2");
 
@@ -74,7 +73,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: reserved /*if(f)*/ must not require whitespace after the comment")
 	void ifWithParenthesizedConditionAndNoFollowingWhitespaceWorks() {
 		final SqlNode node = parser.parse(dialect, "SELECT 0/*if(f)*/+1/*end*/ FROM t");
 
@@ -88,7 +86,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: scanner must not parse directives inside string literals or line comments")
 	void directivesInsideStringLiteralsAndLineCommentsArePreservedVerbatim() {
 		final String sql = "SELECT '/*a*/1' AS s -- /*a*/1\nFROM t";
 		final SqlParameterCollection evaluated = parser.parse(dialect, sql).eval(Map.of("a", 99));
@@ -97,7 +94,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: string literal sample must consume doubled single quotes")
 	void escapedSingleQuoteSampleIsConsumedWhole() {
 		final SqlParameterCollection evaluated = parser.parse(dialect, "SELECT /*x*/'O''Brien' FROM t")
 				.eval(Map.of("x", "Alice"));
@@ -106,7 +102,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: numeric sample must stop before semicolon, arithmetic operator and cast")
 	void numericSampleStopsBeforeSemicolonOperatorAndCast() {
 		final SqlParameterCollection semi = parser.parse(dialect, "SELECT /*x*/1;").eval(Map.of("x", 10));
 		assertEquals("SELECT ?;", normalize(semi.getSql()));
@@ -122,7 +117,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: parenthesized sample list must respect quoted parentheses")
 	void parenthesizedSampleListWithQuotedClosingParenIsConsumedWhole() {
 		final SqlParameterCollection evaluated = parser.parse(dialect, "SELECT * FROM t WHERE name IN /*ids*/('a)b','c')")
 				.eval(Map.of("ids", List.of("x", "y")));
@@ -131,7 +125,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: operator lookback must require word boundaries and never split identifiers")
 	void identifierEndingWithInIsNotSplitByListBind() {
 		final SqlParameterCollection evaluated = parser.parse(dialect, "SELECT domain /*ids*/(1,2) FROM t")
 				.eval(Map.of("ids", List.of(10, 20)));
@@ -167,7 +160,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: /*id*/ 0 must bind and /* id */0 must fail as ambiguous")
 	void spacedSampleBindsAndLeadingSpaceBeforeSampleFails() {
 		final SqlParameterCollection spacedSample = parser.parse(dialect, "SELECT /*id*/ 0 FROM t")
 				.eval(Map.of("id", 7));
@@ -178,7 +170,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 3: block /*else*/ must work as branch and -- elseif must fail with guidance")
 	void blockElseBranchWorksAndLineElseifFails() {
 		final SqlNode node = parser.parse(dialect, "SELECT /*if flag*/ 1 /*else*/ 2 /*end*/ FROM t");
 		assertEquals("SELECT 1 FROM t", normalize(node.eval(Map.of("flag", true)).getSql()));

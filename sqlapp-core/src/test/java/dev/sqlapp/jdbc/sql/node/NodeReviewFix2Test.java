@@ -90,8 +90,10 @@ class NodeReviewFix2Test {
 	// 8: INTERVAL and TIME ZONE literals are consumed whole
 
 	private String matchedValue(String sql) {
-		BindVariableNodeFactory factory = new BindVariableNodeFactory();
-		List<BindVariableNode> nodes = new ArrayList<>(factory.parseSql(sql).values());
+		List<BindVariableNode> nodes = parse(sql).getChildNodes().stream()
+				.filter(BindVariableNode.class::isInstance)
+				.map(BindVariableNode.class::cast)
+				.toList();
 		assertEquals(1, nodes.size(), sql);
 		return nodes.get(0).getMatchText();
 	}

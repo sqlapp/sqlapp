@@ -49,7 +49,7 @@ public class ForNodeTest {
 		Map<String, Object> context = CommonUtils.map();
 		context.put("b", new int[] { 1, 2, 3, 4 });
 		SqlParameterCollection sqlParameterCollection = node.eval(context);
-		assertEquals("aaaa", sqlParameterCollection.getSql());
+		assertEquals("\na\na\na\na", sqlParameterCollection.getSql());
 	}
 
 	/**
@@ -61,7 +61,7 @@ public class ForNodeTest {
 		Map<String, Object> context = CommonUtils.map();
 		context.put("b", new int[] { 1, 2, 3, 4 });
 		SqlParameterCollection sqlParameterCollection = node.eval(context);
-		assertEquals("aaaa", sqlParameterCollection.getSql());
+		assertEquals("\na\na\na\na", sqlParameterCollection.getSql());
 	}
 
 }

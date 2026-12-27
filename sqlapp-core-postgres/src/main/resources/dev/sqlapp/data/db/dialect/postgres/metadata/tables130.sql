@@ -51,7 +51,7 @@ SELECT
   , d.description AS remarks
   , c.oid AS table_id
   , sp.spcname
-  /*FOR VALUES IN ('aa', 'bb')*/
+  /* FOR VALUES IN ('aa', 'bb') */
   , pg_get_expr(c.relpartbound, c.oid) AS partition_expression
   , pg_get_partkeydef(c.oid) AS partition_strategy_column
   , pg_get_partition_constraintdef(c.oid)

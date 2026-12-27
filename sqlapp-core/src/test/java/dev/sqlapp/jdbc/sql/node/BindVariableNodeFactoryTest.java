@@ -23,7 +23,6 @@ import static dev.sqlapp.util.CommonUtils.list;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
@@ -31,15 +30,21 @@ import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlParser;
 
 public class BindVariableNodeFactoryTest {
+
+	private static List<BindVariableNode> parseNodes(final String sql) {
+		return SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
+				.filter(BindVariableNode.class::isInstance)
+				.map(BindVariableNode.class::cast)
+				.toList();
+	}
 
 	@Test
 	public void testDate() {
 		String sql = " aaa= /*aaa*/time '10:20' and bbb= /*bbb*/date '2011' and ccc= /*ccc*/datetime '20110101' and ddd= /*ddd*/timestamp '20110101'";
-		BindVariableNodeFactory factory = new BindVariableNodeFactory();
-		Map<Integer, BindVariableNode> map = factory.parseSql(sql);
-		List<BindVariableNode> list = list(map.values());
+		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
 		assertEquals("aaa= /*aaa*/time '10:20'", node.getMatchText());
@@ -62,9 +67,7 @@ public class BindVariableNodeFactoryTest {
 	@Test
 	public void testInterval() {
 		String sql = "aaa= /*aaa*/interval '2-1' and bbb= /*bbb*/interval '2011' year to month and ";
-		BindVariableNodeFactory factory = new BindVariableNodeFactory();
-		Map<Integer, BindVariableNode> map = factory.parseSql(sql);
-		List<BindVariableNode> list = list(map.values());
+		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
 		assertEquals("aaa= /*aaa*/interval '2-1'", node.getMatchText());
@@ -77,9 +80,7 @@ public class BindVariableNodeFactoryTest {
 	@Test
 	public void testComma() {
 		String sql = " aaa like /*aaa*/111,  ";
-		BindVariableNodeFactory factory = new BindVariableNodeFactory();
-		Map<Integer, BindVariableNode> map = factory.parseSql(sql);
-		List<BindVariableNode> list = list(map.values());
+		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
 		assertEquals("aaa like /*aaa*/111", node.getMatchText());
@@ -89,9 +90,7 @@ public class BindVariableNodeFactoryTest {
 	@Test
 	public void testEval() {
 		String sql = " aaa like /*aaa*/111 ";
-		BindVariableNodeFactory factory = new BindVariableNodeFactory();
-		Map<Integer, BindVariableNode> map = factory.parseSql(sql);
-		List<BindVariableNode> list = list(map.values());
+		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
 		ParametersContext context = new ParametersContext();
@@ -110,9 +109,7 @@ public class BindVariableNodeFactoryTest {
 	@Test
 	public void testEval2() {
 		String sql = "(/*aaa*/111, /*bbb*/111)";
-		BindVariableNodeFactory factory = new BindVariableNodeFactory();
-		Map<Integer, BindVariableNode> map = factory.parseSql(sql);
-		List<BindVariableNode> list = list(map.values());
+		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
 		ParametersContext context = new ParametersContext();
@@ -127,18 +124,16 @@ public class BindVariableNodeFactoryTest {
 		context = new ParametersContext();
 		context.put("bbb", 1);
 		sqlParameterCollection = node.eval(context);
-		assertEquals(12, node.getIndex());
+		assertEquals(13, node.getIndex());
 		assertEquals("bbb", node.getExpression());
-		assertEquals(" /*bbb*/111", node.getMatchText());
+		assertEquals("/*bbb*/111", node.getMatchText());
 		assertEquals("?", sqlParameterCollection.getSql());
 	}
 
 	@Test
 	public void testEval3() {
 		String sql = " AND si.table_cat LIKE /*catalogName;type=NVARCHAR*/'%' )";
-		BindVariableNodeFactory factory = new BindVariableNodeFactory();
-		Map<Integer, BindVariableNode> map = factory.parseSql(sql);
-		List<BindVariableNode> list = list(map.values());
+		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
 		ParametersContext context = new ParametersContext();

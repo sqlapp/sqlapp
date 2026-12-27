@@ -19,9 +19,7 @@
 
 package dev.sqlapp.jdbc.sql;
 
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -44,25 +42,6 @@ public final class SqlScanner {
 	@FunctionalInterface
 	public interface TokenConsumer {
 		void accept(Kind kind, int start, int end, boolean unterminated);
-	}
-
-	/** Immutable token snapshot referencing spans into the source SQL. */
-	public record Token(Kind kind, int start, int end, boolean unterminated) {
-
-		/** Returns the token substring from {@code sql}. */
-		public String text(final String sql) {
-			return sql.substring(start, end);
-		}
-
-		/** Compares a {@link Kind#WORD} token against an uppercase ASCII keyword in place. */
-		public boolean matchesKeyword(final CharSequence sql, final String upperAsciiKeyword) {
-			return kind == Kind.WORD && SqlScanner.matchesAsciiIgnoreCase(sql, start, end, upperAsciiKeyword);
-		}
-
-		/** Whether this token is a single-character {@link Kind#SYMBOL} equal to {@code c}. */
-		public boolean isSymbol(final CharSequence sql, final char c) {
-			return kind == Kind.SYMBOL && end - start == 1 && sql.charAt(start) == c;
-		}
 	}
 
 	/** Compact primitive-backed token buffer produced by {@link #scan(String, SqlLexicalSettings)}. */
@@ -134,18 +113,6 @@ public final class SqlScanner {
 		public boolean isSymbol(final int index, final char c) {
 			return kind(index) == Kind.SYMBOL && ends[index] - starts[index] == 1 && sql.charAt(starts[index]) == c;
 		}
-
-		public Token get(final int index) {
-			return new Token(kind(index), starts[index], ends[index], isUnterminated(index));
-		}
-
-		public List<Token> toList() {
-			final List<Token> list = new ArrayList<>(size);
-			for (int i = 0; i < size; i++) {
-				list.add(get(i));
-			}
-			return list;
-		}
 	}
 
 	private SqlScanner() {
@@ -193,9 +160,21 @@ public final class SqlScanner {
 	/** Scans {@code sql} into a compact {@link TokenBuffer}. */
 	public static TokenBuffer scan(final String sql, final SqlLexicalSettings settings) {
 		Objects.requireNonNull(sql, "sql");
+		return scanRange(sql, 0, sql.length(), settings);
+	}
+
+	/**
+	 * Scans the slice {@code sql[startOffset..endOffset)} into a {@link TokenBuffer}
+	 * whose token offsets remain absolute indices into {@code sql}.
+	 */
+	public static TokenBuffer scanRange(final String sql, final int startOffset, final int endOffset,
+			final SqlLexicalSettings settings) {
+		Objects.requireNonNull(sql, "sql");
+		Objects.checkFromToIndex(startOffset, endOffset, sql.length());
 		final SqlLexicalSettings effective = settings != null ? settings : SqlLexicalSettings.standard();
-		final TokenBuffer buffer = new TokenBuffer(sql, Math.min(4096, Math.max(16, sql.length() / 4)));
-		scan(sql, effective, buffer::add);
+		final int sliceLen = endOffset - startOffset;
+		final TokenBuffer buffer = new TokenBuffer(sql, Math.min(4096, Math.max(16, sliceLen / 4)));
+		scanRange(sql, startOffset, endOffset, effective, buffer::add);
 		return buffer;
 	}
 
@@ -205,6 +184,11 @@ public final class SqlScanner {
 	 */
 	public static void scan(final String sql, final SqlLexicalSettings settings, final TokenConsumer consumer) {
 		Objects.requireNonNull(sql, "sql");
+		scanRange(sql, 0, sql.length(), settings, consumer);
+	}
+
+	private static void scanRange(final String sql, final int startOffset, final int endOffset,
+			final SqlLexicalSettings settings, final TokenConsumer consumer) {
 		Objects.requireNonNull(consumer, "consumer");
 		final SqlLexicalSettings effective = settings != null ? settings : SqlLexicalSettings.standard();
 
@@ -219,8 +203,8 @@ public final class SqlScanner {
 		final boolean dashRequiresWhitespace = effective.isDashLineCommentRequiresWhitespace();
 		final boolean nestedComments = effective.isNestedBlockComments();
 
-		final int length = sql.length();
-		int pos = 0;
+		final int length = endOffset;
+		int pos = startOffset;
 
 		while (pos < length) {
 			final int start = pos;
@@ -527,7 +511,7 @@ public final class SqlScanner {
 	 */
 	private static int scanBlockComment(final String sql, int pos, final int length, final boolean nested) {
 		if (!nested) {
-			final int end = sql.indexOf("*/", pos);
+			final int end = sql.indexOf("*/", pos, length);
 			return end < 0 ? -1 : end + 2;
 		}
 		int depth = 1;
@@ -591,7 +575,7 @@ public final class SqlScanner {
 		};
 		int pos = delimiterPos + 1;
 		while (pos < length) {
-			final int closePos = sql.indexOf(close, pos);
+			final int closePos = sql.indexOf(close, pos, length);
 			if (closePos < 0 || closePos + 1 >= length) {
 				return -1;
 			}
@@ -633,10 +617,11 @@ public final class SqlScanner {
 	 */
 	private static int findClosingDollarTag(final String sql, final int tagStart, final int tagEnd, final int length) {
 		final int tagLen = tagEnd - tagStart;
+		final int maxEnd = length - tagLen + 1;
 		int search = tagEnd;
-		while (search <= length - tagLen) {
-			final int next = sql.indexOf('$', search);
-			if (next < 0 || next > length - tagLen) {
+		while (search < maxEnd) {
+			final int next = sql.indexOf('$', search, maxEnd);
+			if (next < 0) {
 				return -1;
 			}
 			if (sql.regionMatches(next, sql, tagStart, tagLen)) {

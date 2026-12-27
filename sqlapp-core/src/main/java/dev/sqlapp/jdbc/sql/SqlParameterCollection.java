@@ -330,24 +330,128 @@ public class SqlParameterCollection implements Closeable, Cloneable {
 
 	private Dialect dialect = null;
 
-	private static final Pattern pattern = Pattern.compile("^[ \t]*(\n|\r)", Pattern.MULTILINE);
+	private boolean directiveBoundary = false;
+
+	/**
+	 * Marks that a template directive was just evaluated or omitted so the next
+	 * appended SQL fragment inserts a single space if and only if concatenating
+	 * would fuse two adjacent SQL tokens.
+	 */
+	public void markDirectiveBoundary() {
+		this.directiveBoundary = true;
+	}
+
+	private static boolean isLeadingBlankLine(final CharSequence value) {
+		final int len = value.length();
+		if (len == 0) {
+			return false;
+		}
+		int i = 0;
+		while (i < len) {
+			final char ch = value.charAt(i);
+			if (ch == ' ' || ch == '\t') {
+				i++;
+			} else if (ch == '\n' || ch == '\r') {
+				return i + 1 == len;
+			} else {
+				return false;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isTokenWordChar(final char c) {
+		return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')
+				|| c == '_' || c == '$' || (c > 0x7F && Character.isLetterOrDigit(c));
+	}
+
+	private static boolean isAsciiDigit(final char c) {
+		return c >= '0' && c <= '9';
+	}
+
+	/**
+	 * Returns true when {@code buf} ends with a numeric literal token (not an
+	 * identifier that happens to end in a digit, such as {@code t1}).
+	 */
+	private static boolean endsWithNumber(final CharSequence buf) {
+		final int len = buf.length();
+		if (len == 0 || !isAsciiDigit(buf.charAt(len - 1))) {
+			return false;
+		}
+		int i = len - 1;
+		while (i >= 0 && (isAsciiDigit(buf.charAt(i)) || buf.charAt(i) == '_')) {
+			i--;
+		}
+		if (i < 0) {
+			return true;
+		}
+		final char prev = buf.charAt(i);
+		return !isTokenWordChar(prev);
+	}
+
+	private static boolean wouldJoinTokens(final CharSequence leftSql, final char right) {
+		final int len = leftSql.length();
+		if (len == 0) {
+			return false;
+		}
+		final char left = leftSql.charAt(len - 1);
+		if (isTokenWordChar(left) && isTokenWordChar(right)) {
+			return true;
+		}
+		// Same quotes would merge into an escaped quote ('' / "" / ``).
+		if (left == right && (left == '\'' || left == '"' || left == '`')) {
+			return true;
+		}
+		// String prefix (e.g. N, X, B, E, U, Q) followed by a single-quoted string.
+		if (isTokenWordChar(left) && right == '\'') {
+			return true;
+		}
+		// Number followed by a decimal point (1 and .5 -> 1.5), without breaking t1.col.
+		if (right == '.' && endsWithNumber(leftSql)) {
+			return true;
+		}
+		// Multi-character SQL operators and comment delimiters.
+		return switch (left) {
+		case '<' -> right == '=' || right == '>' || right == '<' || right == '@';
+		case '>' -> right == '=' || right == '>';
+		case '!' -> right == '=' || right == '~';
+		case '^' -> right == '=';
+		case '=' -> right == '=' || right == '>';
+		case ':' -> right == ':' || right == '=';
+		case '|' -> right == '|' || right == '/';
+		case '&' -> right == '&';
+		case '-' -> right == '-' || right == '>';
+		case '/' -> right == '*';
+		case '*' -> right == '/';
+		case '#' -> right == '>';
+		case '@' -> right == '@' || right == '>';
+		case '~' -> right == '*';
+		case '?' -> right == '&' || right == '|' || right == '?';
+		case '$' -> right == '$';
+		default -> false;
+		};
+	}
 
 	public SqlParameterCollection addSql(final CharSequence value, boolean condition) {
-		if (!condition) {
+		if (!condition || value == null || value.length() == 0) {
 			return this;
 		}
 		if (isEmpty(sql)) {
-			Matcher matcher = pattern.matcher(value);
-			if (matcher.matches()) {
+			if (isLeadingBlankLine(value)) {
 				return this;
 			}
 		} else {
 			char c = sql.charAt(sql.length() - 1);
 			if ('\n' == c || '\r' == c) {
-				Matcher matcher = pattern.matcher(value);
-				if (matcher.matches()) {
+				if (isLeadingBlankLine(value)) {
 					return this;
 				}
+			}
+		}
+		if (directiveBoundary) {
+			directiveBoundary = false;
+			if (wouldJoinTokens(sql, value.charAt(0))) {
+				sql.append(' ');
 			}
 		}
 		sql.append(value);
@@ -365,6 +469,12 @@ public class SqlParameterCollection implements Closeable, Cloneable {
 	public SqlParameterCollection addSql(char c, boolean condition) {
 		if (!condition) {
 			return this;
+		}
+		if (directiveBoundary) {
+			directiveBoundary = false;
+			if (wouldJoinTokens(sql, c)) {
+				sql.append(' ');
+			}
 		}
 		sql.append(c);
 		return this;

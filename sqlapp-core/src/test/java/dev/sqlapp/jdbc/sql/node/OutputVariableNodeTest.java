@@ -30,7 +30,10 @@ class OutputVariableNodeTest {
 	}
 
 	private OutputVariableNode node(String sql) {
-		List<OutputVariableNode> nodes = new ArrayList<>(new OutputVariableNodeFactory().parseSql(sql).values());
+		List<OutputVariableNode> nodes = SqlParser.getInstance().parse(dialect, sql).getChildNodes().stream()
+				.filter(OutputVariableNode.class::isInstance)
+				.map(OutputVariableNode.class::cast)
+				.toList();
 		assertEquals(1, nodes.size());
 		return nodes.get(0);
 	}
@@ -127,8 +130,7 @@ class OutputVariableNodeTest {
 
 	@Test
 	void unknownOrConflictingOptionsAreRejected() {
-		OutputVariableNodeFactory factory = new OutputVariableNodeFactory();
-		assertThrows(IllegalArgumentException.class, () -> factory.parseSql("SELECT /*#v;quoted*/"));
-		assertThrows(IllegalArgumentException.class, () -> factory.parseSql("SELECT /*#v;literal;raw*/"));
+		assertThrows(IllegalArgumentException.class, () -> SqlParser.getInstance().parse(dialect, "SELECT /*#v;quoted*/"));
+		assertThrows(IllegalArgumentException.class, () -> SqlParser.getInstance().parse(dialect, "SELECT /*#v;literal;raw*/"));
 	}
 }

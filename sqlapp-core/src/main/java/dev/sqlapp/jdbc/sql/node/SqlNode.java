@@ -53,6 +53,24 @@ public class SqlNode extends Node {
 		this.addChildNode(sqlPart);
 	}
 
+	/**
+	 * Creates a fixed-text SQL node without parsing template directives.
+	 */
+	public static SqlNode ofLiteral(final Dialect dialect, final String sql) {
+		final SqlNode node = new SqlNode(dialect);
+		final SqlPartNode part = new SqlPartNode();
+		part.setSql(sql);
+		part.setSourceSql(sql);
+		node.setSourceSql(sql);
+		node.addChildNode(part);
+		return node;
+	}
+
+	@Override
+	public boolean isFixedSqlShape() {
+		return true;
+	}
+
 	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
 		List<Node> nodes = getChildNodes();

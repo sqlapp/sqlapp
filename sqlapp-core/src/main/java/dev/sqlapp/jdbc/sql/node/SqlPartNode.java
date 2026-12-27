@@ -26,9 +26,14 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 public class SqlPartNode extends Node implements Cloneable {
 
 	@Override
+	public boolean isFixedSqlShape() {
+		return true;
+	}
+
+	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
 		String sqlPart = this.getSql();
-		if (!isBlank(sqlPart)) {
+		if (sqlPart != null && !sqlPart.isEmpty()) {
 			sqlParameters.addSql(sqlPart);
 		}
 		return true;
@@ -37,7 +42,7 @@ public class SqlPartNode extends Node implements Cloneable {
 	@Override
 	public String toString() {
 		StringBuilder builder = new StringBuilder();
-		if (!isBlank(this.getSql())) {
+		if (this.getSql() != null && !this.getSql().isEmpty()) {
 			builder.append(this.getSql());
 		}
 		for (Node element : getChildNodes()) {

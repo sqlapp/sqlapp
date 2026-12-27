@@ -133,6 +133,7 @@ public class SelectByRootRowsFactoryTest extends AbstractStandardFactoryTest {
 				INNER JOIN PUBLIC.CUSTOMERS AS a2
 				ON( a1.CUSTOMER_ID = a2.CUSTOMER_ID )
 				WHERE 1=1
+
 					 AND a2.CUSTOMER_ID IN ( ?, ?, ? )
 				ORDER BY a.ORDER_ID, a.LINE_NO
 				""";

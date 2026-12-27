@@ -483,4 +483,29 @@ class SqliteMigrationModelExecutorTest {
 			assertEquals("new", scalar(c, "SELECT fingerprint FROM _sqlapp_transform_state"));
 		}
 	}
+
+	@Test
+	void buildViewEvaluatesTemplatesAndRejectsBindParameters() throws Exception {
+		try (var c = open()) {
+			var filtered = new MigrationModel("v_if", null,
+					"SELECT 1 AS n /*if x != null*/ WHERE 1=0 /*end*/",
+					MigrationModel.Materialization.VIEW, Map.of());
+			var elseBranch = new MigrationModel("v_else", null,
+					"SELECT /*if x != null*/ 1\n-- else 2\n/*end*/ AS n",
+					MigrationModel.Materialization.VIEW, Map.of());
+			run(c, List.of(filtered, elseBranch), e -> {
+				e.materialize(c, filtered, filtered.sql());
+				e.materialize(c, elseBranch, elseBranch.sql());
+			});
+			assertEquals(1, number(c, "SELECT n FROM v_if"));
+			assertEquals(2, number(c, "SELECT n FROM v_else"));
+
+			var withBind = new MigrationModel("v_bind", null,
+					"SELECT /*x*/5 AS n",
+					MigrationModel.Materialization.VIEW, Map.of("x", 9));
+			IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+					() -> run(c, List.of(withBind), e -> e.materialize(c, withBind, withBind.sql())));
+			assertTrue(ex.getMessage().contains("parameter-free"), ex.getMessage());
+		}
+	}
 }

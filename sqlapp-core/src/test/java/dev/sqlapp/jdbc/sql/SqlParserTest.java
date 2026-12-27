@@ -78,7 +78,8 @@ public class SqlParserTest extends AbstractTest {
 				  and a = ?
 				  and b like ?
 				  and c like ?
-				  and d IN (?,?)""";
+				  and d IN (?,?)
+				""";
 		final SqlExecuter sql = new SqlExecuter(sqlText);
 		final SqlNode node = parser.parse(dialect, sql.toString());
 		final ParametersContext context = new ParametersContext();
@@ -116,7 +117,8 @@ public class SqlParserTest extends AbstractTest {
 				  and b like ?
 				  and b like ?
 				  and c like ?
-				  and c like ?""";
+				  and c like ?
+				""";
 		final SqlExecuter sql = new SqlExecuter(sqlText);
 		final SqlNode node = parser.parse(dialect, sql.toString());
 		final ParametersContext context = new ParametersContext();
@@ -179,9 +181,11 @@ public class SqlParserTest extends AbstractTest {
 		String resultSql = """
 				select * from test
 				where 0=0
-				  and a = ?\s
+				  and a = ?
+				 \s
 				  and d IN (?,?)
-				  ORDER BY aaa,bbb""";
+				  ORDER BY aaa,bbb
+				""";
 		final SqlExecuter sql = new SqlExecuter(sqlText);
 		final SqlNode node = parser.parse(dialect, sql.toString());
 		final ParametersContext context = new ParametersContext();
@@ -229,7 +233,9 @@ public class SqlParserTest extends AbstractTest {
 				/*end*/
 				""";
 		String resultSql = """
+
 				1
+
 				1
 				""";
 		final SqlExecuter sql = new SqlExecuter(sqlText);
@@ -327,7 +333,8 @@ public class SqlParserTest extends AbstractTest {
 					  ON (fo.CUSTOMER_NAME=c.CUSTOMER_NAME)
 					INNER JOIN PRODUCTS p
 					  ON (fo.PRODUCT_NAME=p.PRODUCT_NAME)
-					WHERE 1=1 AND 1=0
+					WHERE 1=1
+					   AND 1=0
 					ORDER BY c.ID, p.ID
 				""";
 		assertEquals(expected.trim(), sqlParameters.getSql().trim());
@@ -361,8 +368,9 @@ public class SqlParserTest extends AbstractTest {
 					    ID
 					    , TXT
 					)
-					SELECT ?
-					   ,?
+					SELECT
+					   ?
+					   , ?
 					WHERE NOT EXISTS
 					  (
 

@@ -67,7 +67,7 @@ public class SqlParserTest {
 		}
 		final String expected = """
 				MERGE "tableA" AS target_
-				USING ( /*VALUES*/VALUES  ) AS source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
+				USING ( /*VALUES*/VALUES ) AS source_ ( "colb", "colc", "created_at", "updated_at", "lock_version" )
 				ON (
 					target_."cola" = source_."cola"
 				)

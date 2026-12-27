@@ -120,8 +120,8 @@ public class InsertTableFactoryTest extends AbstractStandardFactoryTest {
 
 		assertEquals(6, parameters.getParameterSize());
 		String normalizedSql = parameters.getSql().replaceAll("\\s+", " ").trim();
-		assertTrue(normalizedSql.contains("SELECT ? ,? ,? , CURRENT_TIMESTAMP FROM (VALUES(0)) UNION ALL "
-				+ "SELECT ? ,? ,? , CURRENT_TIMESTAMP FROM (VALUES(0))"), parameters.getSql());
+		assertTrue(normalizedSql.contains("SELECT ? , ? , ? , CURRENT_TIMESTAMP FROM (VALUES(0)) UNION ALL "
+				+ "SELECT ? , ? , ? , CURRENT_TIMESTAMP FROM (VALUES(0))"), parameters.getSql());
 	}
 
 	private static class LegacyInsertFactory extends InsertFactory {

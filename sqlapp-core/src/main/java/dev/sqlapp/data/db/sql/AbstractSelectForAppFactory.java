@@ -60,7 +60,7 @@ public abstract class AbstractSelectForAppFactory<S extends AbstractSqlBuilder<?
 	protected void addSelectFromTable(final Table obj, final S builder) {
 		builder.select().space()._add(toIfExpression("!" + ParameterDefinition.COUNTSQL_KEY_PARANETER_NAME));
 		addSelectAllColumns(obj, builder);
-		builder._add("--else count(*)");
+		builder._add("-- else count(*)");
 		builder.lineBreak();
 		builder._add(this.getEndIfExpression());
 		builder.lineBreak();

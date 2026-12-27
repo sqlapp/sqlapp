@@ -87,6 +87,7 @@ public class DeleteByParentRowsFactoryTest extends AbstractStandardFactoryTest {
 					WHERE 1=1
 						AND "tabA"."colAB" = "tabB"."colBB"
 						AND "tabA"."colAD" = "tabB"."colBD"
+				\t\t
 					 AND (
 						 ( "tabB"."colBA" = ? AND "tabB"."colBE" = ? )
 						OR ( "tabB"."colBA" = ? AND "tabB"."colBE" = ? )
@@ -141,6 +142,7 @@ public class DeleteByParentRowsFactoryTest extends AbstractStandardFactoryTest {
 					WHERE 1=1
 						AND "tabA"."colAB" = "tabB"."colBB"
 						AND "tabA"."colAD" = "tabB"."colBD"
+				\t\t
 					 AND (
 						 ( "tabB"."colBA", "tabB"."colBE" ) = ( ?, ? )
 						OR ( "tabB"."colBA", "tabB"."colBE" ) = ( ?, ? )
@@ -195,6 +197,7 @@ public class DeleteByParentRowsFactoryTest extends AbstractStandardFactoryTest {
 					WHERE 1=1
 						AND "tabA"."colAB" = "tabB"."colBB"
 						AND "tabA"."colAD" = "tabB"."colBD"
+				\t\t
 					 AND ( "tabB"."colBA", "tabB"."colBE" ) IN ( ( ?, ? ), ( ?, ? ), ( ?, ? ) )
 				)
 				""";

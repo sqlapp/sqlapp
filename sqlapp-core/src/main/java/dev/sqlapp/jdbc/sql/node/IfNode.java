@@ -38,23 +38,26 @@ public class IfNode extends NeedsEndNode {
 
 	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
-		sqlParameters.addSql(' ');
+		sqlParameters.markDirectiveBoundary();
+		boolean result = false;
 		boolean eval = evalBoolean(context);
 		if (eval) {
-			return evalChildren(context, sqlParameters);
+			result = evalChildren(context, sqlParameters);
 		} else {
 			int size = elseIfNodes.size();
 			for (int i = 0; i < size; i++) {
 				ElseIfNode elseIfNode = elseIfNodes.get(i);
 				if (elseIfNode.eval(context, sqlParameters)) {
-					return true;
+					result = true;
+					break;
 				}
 			}
-			if (elseNode != null) {
-				return elseNode.eval(context, sqlParameters);
+			if (!result && elseNode != null) {
+				result = elseNode.eval(context, sqlParameters);
 			}
 		}
-		return false;
+		sqlParameters.markDirectiveBoundary();
+		return result;
 	}
 
 	public List<ElseIfNode> getElseIfNodes() {

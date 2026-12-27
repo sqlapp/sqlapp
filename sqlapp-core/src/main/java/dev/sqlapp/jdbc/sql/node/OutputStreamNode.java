@@ -31,6 +31,7 @@ public class OutputStreamNode extends CommentNode {
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
 		Object val = evalExpression(this.getExpression(), context);
 		sqlParameters.setOutputStream(val);
+		sqlParameters.markDirectiveBoundary();
 		return true;
 	}
 

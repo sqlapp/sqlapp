@@ -39,6 +39,11 @@ public class BindVariableNode extends AbstractColumnNode {
 	private BindParameter bindParameter = new BindParameter();
 
 	@Override
+	public boolean isFixedSqlShape() {
+		return true;
+	}
+
+	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
 		String operatorText = this.getColumnOperator(bindParameter.getName(), context);
 		addColumnOperator(sqlParameters, operatorText);

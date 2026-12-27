@@ -73,7 +73,14 @@ public class OutputVariableNode extends CommentNode implements Cloneable {
 		if (val != null) {
 			sqlParameters.registerEvaluatedParameter(getExpression());
 			final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : getDialect();
-			sqlParameters.addSql(toSql(val, dialect));
+			final String out = toSql(val, dialect);
+			if (out == null || out.isEmpty()) {
+				sqlParameters.markDirectiveBoundary();
+			} else {
+				sqlParameters.addSql(out);
+			}
+		} else {
+			sqlParameters.markDirectiveBoundary();
 		}
 		return true;
 	}

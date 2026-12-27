@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,6 @@ import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.jdbc.sql.SqlScanner.Kind;
-import dev.sqlapp.jdbc.sql.SqlScanner.Token;
 import dev.sqlapp.jdbc.sql.SqlScanner.TokenBuffer;
 
 /**
@@ -38,10 +38,29 @@ import dev.sqlapp.jdbc.sql.SqlScanner.TokenBuffer;
  */
 class SqlScannerTest {
 
+	private record Token(Kind kind, int start, int end, boolean unterminated) {
+		String text(final String sql) {
+			return sql.substring(start, end);
+		}
+
+		boolean matchesKeyword(final CharSequence sql, final String upperAsciiKeyword) {
+			return kind == Kind.WORD && SqlScanner.matchesAsciiIgnoreCase(sql, start, end, upperAsciiKeyword);
+		}
+
+		boolean isSymbol(final CharSequence sql, final char c) {
+			return kind == Kind.SYMBOL && end - start == 1 && sql.charAt(start) == c;
+		}
+	}
+
 	private static List<Token> nonWhitespace(final String sql, final SqlLexicalSettings settings) {
-		return SqlScanner.scan(sql, settings).toList().stream()
-				.filter(t -> t.kind() != Kind.WHITESPACE)
-				.toList();
+		final TokenBuffer buf = SqlScanner.scan(sql, settings);
+		final List<Token> result = new ArrayList<>();
+		for (int i = 0; i < buf.size(); i++) {
+			if (buf.kind(i) != Kind.WHITESPACE) {
+				result.add(new Token(buf.kind(i), buf.start(i), buf.end(i), buf.isUnterminated(i)));
+			}
+		}
+		return result;
 	}
 
 	@Test
@@ -343,5 +362,34 @@ class SqlScannerTest {
 				.lexicalSettings(custom)
 				.build();
 		assertEquals(custom, syntax.toLexicalSettings());
+	}
+
+	@Test
+	void scanRangeNeverReadsPastEndOffsetWhenCloserIsOutsideRange() {
+		final SqlLexicalSettings nested = SqlLexicalSettings.builder().nestedBlockComments(true).build();
+		final SqlLexicalSettings pg = SqlLexicalSettings.builder().dollarQuotedStrings(true).build();
+		final SqlLexicalSettings oracle = SqlLexicalSettings.builder().alternativeQuoting(true).build();
+
+		assertRangeBounded("SELECT /* open\n close */", "\n", SqlLexicalSettings.standard(), Kind.BLOCK_COMMENT);
+		assertRangeBounded("SELECT /* outer /* inner */\n close */", "\n", nested, Kind.BLOCK_COMMENT);
+		assertRangeBounded("SELECT 'open\n close'", "\n", SqlLexicalSettings.standard(), Kind.STRING_LITERAL);
+		assertRangeBounded("SELECT \"open\n close\"", "\n", SqlLexicalSettings.standard(), Kind.QUOTED_IDENTIFIER);
+		assertRangeBounded("SELECT $tag$open\n close$tag$", "\n", pg, Kind.STRING_LITERAL);
+		assertRangeBounded("SELECT q'[open\n close]'", "\n", oracle, Kind.STRING_LITERAL);
+	}
+
+	private static void assertRangeBounded(final String sql, final String cutMarker,
+			final SqlLexicalSettings settings, final Kind expectedLastKind) {
+		final int endOffset = sql.indexOf(cutMarker);
+		final TokenBuffer buf = SqlScanner.scanRange(sql, 0, endOffset, settings);
+		assertTrue(buf.size() > 0, sql);
+		for (int i = 0; i < buf.size(); i++) {
+			final int idx = i;
+			assertTrue(buf.end(idx) <= endOffset, () -> "token " + idx + " exceeded endOffset in: " + sql);
+		}
+		final int last = buf.size() - 1;
+		assertEquals(expectedLastKind, buf.kind(last), sql);
+		assertEquals(endOffset, buf.end(last), sql);
+		assertTrue(buf.isUnterminated(last), sql);
 	}
 }

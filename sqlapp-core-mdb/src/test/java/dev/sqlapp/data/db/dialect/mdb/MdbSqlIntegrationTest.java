@@ -252,7 +252,7 @@ class MdbSqlIntegrationTest {
 			final SqlParameterCollection parameters = CommonUtils
 					.first(dialect.createSqlFactoryRegistry().createSqlNodes(table, SqlType.INSERT_ROWS))
 					.eval(table.getRows());
-			assertTrue(parameters.getSql().replaceAll("\\s+", " ").contains("VALUES (?"), parameters.getSql());
+			assertTrue(parameters.getSql().replaceAll("\\s+", " ").contains("VALUES ( ?"), parameters.getSql());
 			assertFalse(parameters.getSql().contains("(VALUES(0))"), parameters.getSql());
 			try (PreparedStatement statement = connection.prepareStatement(parameters.getSql())) {
 				final List<BindParameter> bindParameters = parameters.getBindParameters().get(0).getBindParameters();

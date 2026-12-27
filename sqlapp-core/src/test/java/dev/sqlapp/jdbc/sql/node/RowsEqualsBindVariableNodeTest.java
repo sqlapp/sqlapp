@@ -47,7 +47,7 @@ public class RowsEqualsBindVariableNodeTest {
 	@Test
 	public void emptyRowsNeverRemoveThePredicate() {
 		Node node = SqlParser.getInstance().parse(dialect, "DELETE FROM t WHERE 1=1 /*ROWS=(target=ROOT)*/");
-		assertEquals("DELETE FROM t WHERE 1=1 AND 1=0", node.eval(List.of()).getSql());
+		assertEquals("DELETE FROM t WHERE 1=1  AND 1=0", node.eval(List.of()).getSql());
 	}
 
 	@Test

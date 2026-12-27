@@ -29,15 +29,21 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlParser;
 
 public class ReplaceVariableNodeFactoryTest {
+
+	private static List<ReplaceVariableNode> parseNodes(final String sql) {
+		return SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
+				.filter(ReplaceVariableNode.class::isInstance)
+				.map(ReplaceVariableNode.class::cast)
+				.toList();
+	}
 
 	@Test
 	public void test1() {
 		String sql = "  /*$aaa*/all_db_links  ";
-		ReplaceVariableNodeFactory factory = new ReplaceVariableNodeFactory();
-		Map<Integer, ReplaceVariableNode> map = factory.parseSql(sql);
-		List<ReplaceVariableNode> list = list(map.values());
+		List<ReplaceVariableNode> list = parseNodes(sql);
 		int i = 0;
 		ReplaceVariableNode node = list.get(i++);
 		Map<String, String> context = map();
@@ -50,9 +56,7 @@ public class ReplaceVariableNodeFactoryTest {
 	@Test
 	public void test2() {
 		String sql = "  /*$aaa; length=3*/all_db_links  ";
-		ReplaceVariableNodeFactory factory = new ReplaceVariableNodeFactory();
-		Map<Integer, ReplaceVariableNode> map = factory.parseSql(sql);
-		List<ReplaceVariableNode> list = list(map.values());
+		List<ReplaceVariableNode> list = parseNodes(sql);
 		int i = 0;
 		ReplaceVariableNode node = list.get(i++);
 		Map<String, String> context = map();
@@ -65,9 +69,7 @@ public class ReplaceVariableNodeFactoryTest {
 	@Test
 	public void test3() {
 		String sql = "  ORDER BY /*$_orderBy;sqlKeywordCheck=true*/aaa,bbb";
-		ReplaceVariableNodeFactory factory = new ReplaceVariableNodeFactory();
-		Map<Integer, ReplaceVariableNode> map = factory.parseSql(sql);
-		List<ReplaceVariableNode> list = list(map.values());
+		List<ReplaceVariableNode> list = parseNodes(sql);
 		int i = 0;
 		ReplaceVariableNode node = list.get(i++);
 		Map<String, String> context = map();

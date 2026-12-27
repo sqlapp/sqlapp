@@ -34,6 +34,7 @@ import dev.sqlapp.jdbc.sql.ResultSetConcurrency;
 import dev.sqlapp.jdbc.sql.ResultSetHoldability;
 import dev.sqlapp.jdbc.sql.ResultSetType;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlParser;
 
 /**
  * SQLに埋め込んでJDBCの挙動を変えるQueryNodeのテスト
@@ -43,9 +44,10 @@ class QueryNodeFactoryTest {
 	@Test
 	void test() {
 		String sql = "  /*query(fetchSize=10, resultSetType=TYPE_SCROLL_INSENSITIVE, resultSetConcurrency=CONCUR_READ_ONLY , resultSetHoldability=HOLD_CURSORS_OVER_COMMIT, fetchDirection=FETCH_UNKNOWN, generatedKey=NO_GENERATED_KEYS)*/ ";
-		QueryNodeFactory factory = new QueryNodeFactory();
-		Map<Integer, QueryNode> map = factory.parseSql(sql);
-		List<QueryNode> list = list(map.values());
+		List<QueryNode> list = SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
+				.filter(QueryNode.class::isInstance)
+				.map(QueryNode.class::cast)
+				.toList();
 		int i = 0;
 		QueryNode node = list.get(i++);
 		Map<String, String> context = map();

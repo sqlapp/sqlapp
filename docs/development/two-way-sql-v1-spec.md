@@ -350,13 +350,26 @@ Done when: `CountSqlConverterTest` and the count tests of the dialects pass unch
 
 ### 3. Parser and nodes
 
-- Replace the parser and nodes. Implement the lexical, bind sample and control flow rules.
-  Read the old spelling of output, `VALUES`, `ROWS`, `ROW`, `@` and `query` directives until
-  phase 5.
+- Replace the parser and remove the node factories. Implement the lexical, bind sample
+  and control flow rules. Read the old spelling of output, `VALUES`, `ROWS`, `ROW`, `@`
+  and `query` directives until phase 5.
 - Compare old and new results for all bundled and generated SQL before deleting the old
   parser. Explain each difference by a rule in this document. Do not ship both.
 
 Done when: the performance target is met and the tests for these rules are enabled.
+
+### 3b. Immutable nodes
+
+- Make parsed templates immutable and thread-safe without cloning: pass `Dialect`,
+  include registry and evaluation state into evaluation instead of storing or mutating
+  them on nodes, and remove node cloning.
+- Reduce `Node` to source range, evaluation and declared parameters; move table, row and
+  column lookup and `reEval` elsewhere.
+- Mark parameters that cannot be determined statically as unknown instead of omitting
+  them.
+
+Done when: parsed templates are evaluated without mutating or cloning nodes, `Node` is
+reduced as above, and unknown parameters are reported explicitly.
 
 ### 4. Values
 

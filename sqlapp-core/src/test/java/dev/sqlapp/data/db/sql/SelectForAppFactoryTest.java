@@ -55,7 +55,7 @@ public class SelectForAppFactoryTest extends AbstractStandardFactoryTest {
 		String expected = """
 				SELECT /*if !_countSql */
 				*
-				--else count(*)
+				-- else count(*)
 				/*end*/
 				FROM "tableA"
 				WHERE 1=1

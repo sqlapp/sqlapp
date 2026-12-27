@@ -29,15 +29,17 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlParser;
 
 public class ParameterMakerFactoryTest {
 
 	@Test
 	public void test1() {
 		String sql = "  /*@name=abc;type=int@*/  ";
-		ParameterMarkerNodeFactory factory = new ParameterMarkerNodeFactory();
-		Map<Integer, ParameterMarkerNode> map = factory.parseSql(sql);
-		List<ParameterMarkerNode> list = list(map.values());
+		List<ParameterMarkerNode> list = SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
+				.filter(ParameterMarkerNode.class::isInstance)
+				.map(ParameterMarkerNode.class::cast)
+				.toList();
 		int i = 0;
 		ParameterMarkerNode node = list.get(i++);
 		Map<String, String> context = map();

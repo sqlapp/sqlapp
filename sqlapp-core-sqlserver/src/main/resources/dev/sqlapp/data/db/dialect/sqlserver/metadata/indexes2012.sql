@@ -70,7 +70,6 @@ WHERE i.type IN (1, 2, 3, 4, 5, 6)
   /*if isNotEmpty(indexName) */
   AND i.name IN /*indexName;type=NVARCHAR*/('%')
   /*end*/
-  /*end*/
   /*if isNotEmpty(tableName) */
   AND o.name IN /*tableName;type=NVARCHAR*/('%')
   /*end*/

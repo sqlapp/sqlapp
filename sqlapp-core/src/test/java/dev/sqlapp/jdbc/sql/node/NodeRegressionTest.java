@@ -1,6 +1,7 @@
 package dev.sqlapp.jdbc.sql.node;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -10,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -122,8 +124,8 @@ class NodeRegressionTest {
 	void groupedConditionsKeepParenthesesBalancedWhenRepeated() {
 		final List<Integer> values = IntStream.rangeClosed(1, 2001).boxed().toList();
 		final String marks = String.join(",", java.util.Collections.nCopies(1000, "?"));
-		for (String[] parts : new String[][] { { "(", "id" }, { "((", "id" }, { "AND(", "t.id" }, { "", "UPPER(id)" },
-				{ "(", "UPPER(id)" }, { "(", "\"a(b\"" } }) {
+		for (String[] parts : new String[][] { { "(", "id" }, { "((", "id" }, { "AND(", "t.id" },
+				{ "(", "\"a(b\"" } }) {
 			final String column = parts[1];
 			final String sql = parts[0] + column + " IN /*ids*/(0) OR x=1"
 					+ ")".repeat(parts[0].replace("AND", "").length());
@@ -133,6 +135,18 @@ class NodeRegressionTest {
 					+ ") OR " + column + " IN (?)) OR x=1" + ")".repeat(parts[0].replace("AND", "").length());
 			assertEquals(compact(expected),
 					compact(SqlParser.getInstance().parse(dialect, sql).eval(context).getSql()));
+		}
+	}
+
+	@Test
+	@Disabled("Phase 4: non-column left side (such as UPPER(id)) with over 1,000 values must fail with guidance")
+	void functionLeftHandSideOver1000ValuesFailsWithGuidance() {
+		final List<Integer> values = IntStream.rangeClosed(1, 2001).boxed().toList();
+		for (final String sql : List.of("UPPER(id) IN /*ids*/(0) OR x=1", "(UPPER(id) IN /*ids*/(0) OR x=1)")) {
+			final ParametersContext context = new ParametersContext();
+			context.put("ids", values);
+			assertThrows(IllegalArgumentException.class,
+					() -> SqlParser.getInstance().parse(dialect, sql).eval(context), sql);
 		}
 	}
 

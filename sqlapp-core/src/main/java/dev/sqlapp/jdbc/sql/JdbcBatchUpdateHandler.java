@@ -239,12 +239,12 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 	}
 
 	private void validateFixedSql(Node node, List<BindVariableNode> bindings) {
-		Class<?> type = node.getClass();
-		if (type == BindVariableNode.class) {
-			bindings.add((BindVariableNode) node);
-		} else if (type != SqlNode.class && type != SqlPartNode.class && type != ParameterMarkerNode.class) {
-			throw new IllegalArgumentException("Batch SQL contains " + type.getSimpleName()
+		if (!node.isFixedSqlShape()) {
+			throw new IllegalArgumentException("Batch SQL contains " + node.getClass().getSimpleName()
 					+ "; use setEvaluateSqlPerRow(true) for dynamic or custom nodes");
+		}
+		if (node instanceof BindVariableNode binding) {
+			bindings.add(binding);
 		}
 		for (Node child : node.getChildNodes()) {
 			validateFixedSql(child, bindings);

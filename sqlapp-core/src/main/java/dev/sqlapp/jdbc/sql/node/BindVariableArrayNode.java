@@ -41,6 +41,10 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 
 	private BindParameter bindParameter = new BindParameter();
 
+	public BindParameter getBindParameter() {
+		return bindParameter;
+	}
+
 	/**
 	 * Text captured in front of the column that opens an outer group, such as the
 	 * parenthesis in <code>(col IN (...) OR ...)</code>. It is written once even
@@ -178,6 +182,14 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 
 	private void buildColumnOperator(final String operatorText, final List<BindParameter> parameters,
 			final SqlParameterCollection sqlParameters) {
+		if (this.getColumn() == null && operatorText == null) {
+			if (!parameters.isEmpty()) {
+				sqlParameters.addSql('(');
+				sqlParameters.addAll(parameters);
+				sqlParameters.addSql(')');
+			}
+			return;
+		}
 		SqlComparisonOperator operator = SqlComparisonOperator.parse(operatorText);
 		if (parameters.size() > 1) {
 			if (operator != null && operator.allowMultiple()) {

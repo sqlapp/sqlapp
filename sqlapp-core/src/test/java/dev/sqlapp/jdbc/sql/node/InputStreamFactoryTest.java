@@ -29,15 +29,17 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlParser;
 
 public class InputStreamFactoryTest {
 
 	@Test
 	public void test1() {
 		String sql = "  /*@in System.in*/  ";
-		InputStreamNodeFactory factory = new InputStreamNodeFactory();
-		Map<Integer, InputStreamNode> map = factory.parseSql(sql);
-		List<InputStreamNode> list = list(map.values());
+		List<InputStreamNode> list = SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
+				.filter(InputStreamNode.class::isInstance)
+				.map(InputStreamNode.class::cast)
+				.toList();
 		int i = 0;
 		InputStreamNode node = list.get(i++);
 		Map<String, String> context = map();

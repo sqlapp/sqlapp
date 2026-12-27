@@ -161,6 +161,7 @@ public class ForNode extends NeedsEndNode implements Cloneable {
 
 	@Override
 	public boolean eval(Object context, SqlParameterCollection sqlParameters) {
+		sqlParameters.markDirectiveBoundary();
 		Object val = evalExpression(this.getExpression(), context);
 		if (context instanceof ParametersContext) {
 			execLoop((ParametersContext) context, sqlParameters, val);
@@ -173,6 +174,7 @@ public class ForNode extends NeedsEndNode implements Cloneable {
 			Map<String, Object> map = map();
 			execLoop(map, sqlParameters, val);
 		}
+		sqlParameters.markDirectiveBoundary();
 		return true;
 	}
 

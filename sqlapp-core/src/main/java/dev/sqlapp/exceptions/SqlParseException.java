@@ -32,8 +32,67 @@ public class SqlParseException extends SqlappException {
 	 */
 	private static final long serialVersionUID = -9041345051937881992L;
 
-	public SqlParseException(String message) {
-		super(message);
+	private final int line;
+	private final int column;
+	private final int openerLine;
+	private final int openerColumn;
+
+	public SqlParseException(final String message) {
+		this(message, 0, 0, 0, 0, null);
 	}
 
+	public SqlParseException(final String message, final Throwable cause) {
+		this(message, 0, 0, 0, 0, cause);
+	}
+
+	public SqlParseException(final String message, final int line, final int column) {
+		this(message, line, column, 0, 0, null);
+	}
+
+	public SqlParseException(final String message, final int line, final int column, final Throwable cause) {
+		this(message, line, column, 0, 0, cause);
+	}
+
+	public SqlParseException(final String message, final int line, final int column,
+			final int openerLine, final int openerColumn, final Throwable cause) {
+		super(formatMessage(message, line, column, openerLine, openerColumn), cause);
+		this.line = line;
+		this.column = column;
+		this.openerLine = openerLine;
+		this.openerColumn = openerColumn;
+	}
+
+	private static String formatMessage(final String message, final int line, final int column,
+			final int openerLine, final int openerColumn) {
+		if (line <= 0) {
+			return message;
+		}
+		final StringBuilder sb = new StringBuilder(message);
+		sb.append(" (line ").append(line).append(", column ").append(column);
+		if (openerLine > 0) {
+			sb.append("; opened at line ").append(openerLine).append(", column ").append(openerColumn);
+		}
+		sb.append(')');
+		return sb.toString();
+	}
+
+	/** 1-based line number of the offending token, or 0 if unavailable. */
+	public int getLine() {
+		return line;
+	}
+
+	/** 1-based column number of the offending token, or 0 if unavailable. */
+	public int getColumn() {
+		return column;
+	}
+
+	/** 1-based line number of the matching block opener, or 0 if not applicable. */
+	public int getOpenerLine() {
+		return openerLine;
+	}
+
+	/** 1-based column number of the matching block opener, or 0 if not applicable. */
+	public int getOpenerColumn() {
+		return openerColumn;
+	}
 }
