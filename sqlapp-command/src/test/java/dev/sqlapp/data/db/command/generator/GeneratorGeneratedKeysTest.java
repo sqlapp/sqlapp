@@ -23,6 +23,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.util.List;
 import java.util.Map;
 
@@ -91,6 +99,59 @@ class GeneratorGeneratedKeysTest extends AbstractGeneratorCommandTest {
 				}
 			}
 		}
+	}
+
+	/** As Vertica and Spanner do. */
+	@Test
+	void aDatabaseWithoutHoldableCursorsWorks() throws Exception {
+		try (var source = newInternalDataSource(); var ds = new HikariDataSource(source) {
+			@Override
+			public Connection getConnection() throws SQLException {
+				return withoutHoldableCursors(super.getConnection());
+			}
+		}) {
+			try {
+				run(ds, "INSERT INTO ORDERS (NAME) VALUES (/*NAME*/'x')", 5, 2);
+				assertEquals(5, count(ds, "SELECT COUNT(*) FROM ORDERS"));
+			} finally {
+				drop(ds);
+			}
+		}
+	}
+
+	private static Connection withoutHoldableCursors(final Connection connection) {
+		return proxy(Connection.class, connection, (method, args) -> {
+			if ("getMetaData".equals(method.getName())) {
+				return proxy(DatabaseMetaData.class, connection.getMetaData(),
+						(m, a) -> "supportsResultSetHoldability".equals(m.getName())
+								? Boolean.valueOf(a[0].equals(ResultSet.CLOSE_CURSORS_AT_COMMIT))
+								: null);
+			}
+			if ("prepareStatement".equals(method.getName()) && args.length == 4
+					&& args[3].equals(ResultSet.HOLD_CURSORS_OVER_COMMIT)) {
+				throw new SQLFeatureNotSupportedException("holdable cursor");
+			}
+			return null;
+		});
+	}
+
+	private interface Answer {
+		/** @return the result, or null to call the target */
+		Object get(Method method, Object[] args) throws Throwable;
+	}
+
+	private static <T> T proxy(final Class<T> type, final T target, final Answer answer) {
+		return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type }, (p, method, args) -> {
+			final Object result = answer.get(method, args);
+			if (result != null) {
+				return result;
+			}
+			try {
+				return method.invoke(target, args);
+			} catch (final InvocationTargetException e) {
+				throw e.getCause();
+			}
+		}));
 	}
 
 	/** For example two statements separated by ; for a database whose scripts use GO. */

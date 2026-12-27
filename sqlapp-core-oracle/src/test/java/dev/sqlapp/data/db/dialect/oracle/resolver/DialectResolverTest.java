@@ -34,7 +34,6 @@ import dev.sqlapp.data.db.dialect.oracle.Oracle19c;
 import dev.sqlapp.data.db.dialect.oracle.Oracle21c;
 import dev.sqlapp.data.db.dialect.oracle.Oracle23ai;
 import dev.sqlapp.data.db.dialect.oracle.Oracle26ai;
-import dev.sqlapp.data.db.dialect.oracle.TimesTen;
 import dev.sqlapp.data.db.dialect.resolver.ProductNameDialectResolver;
 
 public class DialectResolverTest {
@@ -56,9 +55,6 @@ public class DialectResolverTest {
 		assertTrue(DialectResolver.getInstance().getDialect("Oracle", 23, 25, 0) instanceof Oracle23ai);
 		assertTrue(DialectResolver.getInstance().getDialect("Oracle", 23, 26, 0) instanceof Oracle26ai);
 		assertTrue(DialectResolver.getInstance().getDialect("Oracle", 26, 0, 0) instanceof Oracle26ai);
-		dialect = DialectResolver.getInstance().getDialect("TimesTen", 23, 0, 0);
-		System.out.println(dialect);
-		assertTrue(dialect instanceof TimesTen);
 	}
 
 	@Test

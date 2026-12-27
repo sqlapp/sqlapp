@@ -30,7 +30,6 @@ import dev.sqlapp.data.db.datatype.PrecisionProperties;
 import dev.sqlapp.data.db.datatype.ScaleProperties;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.dialect.oracle.TimesTen;
 import dev.sqlapp.data.schemas.AbstractColumn;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.FunctionReturning;
@@ -657,14 +656,9 @@ public class OracleSqlBuilder extends AbstractSqlBuilder<OracleSqlBuilder> {
 	 * @param condition
 	 */
 	public OracleSqlBuilder _add(IndexType value, boolean condition) {
-		if (condition) {
-			if (IndexType.BTree == value) {
-				if (this.getDialect().getClass().equals(TimesTen.class)) {
-					_add(value.toString());
-				}
-			} else {
-				_add(value.toString());
-			}
+		// B-tree is the default and has no keyword.
+		if (condition && IndexType.BTree != value) {
+			_add(value.toString());
 		}
 		return instance();
 	}

@@ -66,7 +66,8 @@ public final class TemporalLiteralAssertions {
 	private static void verify(final Connection connection, final Dialect dialect, final Case test) throws Exception {
 		final String table = "TL_" + Long.toString(System.nanoTime(), 36);
 		try (var statement = connection.createStatement()) {
-			statement.execute("CREATE TABLE " + table + " (C " + test.type() + ")");
+			statement.execute("CREATE TABLE " + table + " (C " + test.type() + ")"
+					+ (connection.getMetaData().getDatabaseProductName().contains("Spanner") ? " PRIMARY KEY ()" : ""));
 			final var reader = dialect.getCatalogReader().getSchemaReader().getTableReader();
 			final Column column = reader.getAllFull(connection).stream()
 					.filter(t -> table.equalsIgnoreCase(t.getName())).findFirst().orElseThrow().getColumns().get(0);
@@ -74,7 +75,17 @@ public final class TemporalLiteralAssertions {
 			final String context = test.type() + " " + column.getDataType() + " " + literal;
 			System.out.println("Literal: " + context);
 			try {
-				assertEquals(1, statement.executeUpdate("INSERT INTO " + table + " VALUES (" + literal + ")"), context);
+				assertEquals(1, statement.executeUpdate("INSERT INTO " + table + " (C) VALUES (" + literal + ")"), context);
+				if (connection.getMetaData().getDatabaseProductName().startsWith("Vertica")
+						&& test.value() instanceof LocalTime) {
+					// The driver returns only milliseconds, so the server returns the text.
+					try (var rows = statement
+							.executeQuery("SELECT CAST(C AS VARCHAR) FROM " + table + " WHERE C = " + literal)) {
+						assertTrue(rows.next(), context + " does not find its row");
+						assertEquals(test.value(), LocalTime.parse(rows.getString(1)), context);
+					}
+					return;
+				}
 				if (isJtds(connection) && nano(test.value()) % 1_000_000 != 0) {
 					// jTDS reads no more than milliseconds, so the server returns the parts.
 					try (var rows = statement.executeQuery("SELECT DATEPART(hh, C), DATEPART(mi, C), DATEPART(ss, C),"

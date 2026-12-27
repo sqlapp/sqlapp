@@ -50,10 +50,6 @@ public class OracleDialectResolver extends ProductNameDialectResolver {
 		super("Oracle.*", new OracleVersionResolver());
 	}
 
-	public ProductNameDialectResolver[] getRelatedProducts() {
-		return new ProductNameDialectResolver[] { new TimesTenDialectResolver() };
-	}
-
 	/**
 	 * MAX_STRING_SIZEを判定するSQL。STANDARDではORA-00910になる。権限は不要。
 	 */

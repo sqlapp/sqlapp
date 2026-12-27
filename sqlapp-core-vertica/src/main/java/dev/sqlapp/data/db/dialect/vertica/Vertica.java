@@ -203,6 +203,12 @@ public class Vertica extends Dialect {
 		return true;
 	}
 
+	/** The JDBC driver refuses {@code RETURN_GENERATED_KEYS}. */
+	@Override
+	public boolean supportsGeneratedKeys() {
+		return false;
+	}
+
 	@Override
 	public boolean requiresExplicitIdentityValuesForGeneratedKeys() {
 		return true;

@@ -152,10 +152,16 @@ return one key for each row. Such rows are inserted one by one for databases tha
 return the keys of a JDBC batch.
 
 This is tested on PostgreSQL 18, MySQL 8.4, MariaDB 11.8, SQL Server 2022, Oracle 23,
-Db2 12.1, Firebird 5, Informix 14.10, SAP ASE, TiDB 8.5, OceanBase 4.3 and openGauss 7.0.
+Db2 12.1, Firebird 5, Informix 14.10, SAP ASE, TiDB 8.5, OceanBase 4.3, openGauss 7.0,
+CockroachDB 25.4, YugabyteDB 2026.1, AlloyDB Omni 16 and the Spanner emulator.
+
+The JDBC drivers of SAP HANA and Vertica return no generated keys, so `generatedKeys=true`
+fails there. Leave it out, set `dmlBatchSize` to 1, and write `CURRENT_IDENTITY_VALUE()` on
+SAP HANA, or `CURRVAL` of the sequence of the column on Vertica, in the later statement.
 
 MySQL Connector/J keeps all rows of `startValueSql` in memory. For a very large result,
-add `useCursorFetch=true` to the JDBC URL.
+add `useCursorFetch=true` to the JDBC URL. Vertica and Spanner cannot keep these rows open
+across a commit, so do not set `batchesPerCommit` there.
 
 Lookup query/file results are cached in memory, so JDBC batching does not imply
 constant total memory use. Keep lookup datasets appropriately sized and measure

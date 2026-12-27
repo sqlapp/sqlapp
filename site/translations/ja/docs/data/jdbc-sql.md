@@ -60,7 +60,8 @@ PostgreSQL は `text[]` と `varchar[]` を比較しないため、型は列に�
 `LONGVARCHAR[]`、`bytea[]` には `VARBINARY[]` を使います。リストのバインドでは、型は1つの候補を表します。
 そのため `tags IN /*v;type=VARCHAR[]*/('{a}')` には配列のリストを渡します。ほかのデータベースでは、角括弧は
 SQLの解析時にエラーになります。その場合は `java.sql.Array` を作成して渡してください。PostgreSQL 10 と 18、
-openGauss 7.0 でテストしています。PostgreSQL から派生したほかのデータベースのサーバーではテストしていません。
+openGauss 7.0、YugabyteDB 2026.1、AlloyDB Omni 16、CockroachDB 25.4 でテストしています。CockroachDB 自体は、
+入れ子の配列と、配列に対する `IN` に対応していません。
 
 リストは1つの `IN` になります。例外は、1つのリストの上限が文書化されている dialect です。上限は、
 23ai より前の Oracle が 1,000、5.0 より前の Firebird が 1,499、それ以降のバージョンはどちらも 65,535、HiRDB が 30,000 です。

@@ -60,7 +60,14 @@ public final class PostgresArrayBindAssertions {
 		try (var statement = connection.createStatement()) {
 			statement.execute("SET TIME ZONE 'UTC'");
 			final List<Executable> checks = new ArrayList<>();
-			elementTypes().forEach((type, value) -> checks.add(() -> {
+			// CockroachDB has no point type, nested arrays or IN for arrays, and its json is jsonb.
+			final boolean cockroach = DialectResolver.getInstance().getDialect(connection).getProductName()
+					.startsWith("Cockroach");
+			final Map<String, Object> types = elementTypes();
+			if (cockroach) {
+				types.keySet().removeIf(type -> type.startsWith("POINT ") || type.startsWith("JSON "));
+			}
+			types.forEach((type, value) -> checks.add(() -> {
 				final String name = type.substring(0, type.indexOf(' '));
 				final String expected = type.substring(type.indexOf(' ') + 1);
 				final String sqlType = expected.substring(0, expected.indexOf('|'));
@@ -72,13 +79,16 @@ public final class PostgresArrayBindAssertions {
 			}));
 			Assertions.assertAll("array types", checks);
 
-			assertEquals(List.of("{{1,2},{3,4}}"),
-					query(connection, "SELECT /*v;type=INT[][]*/'{}'::text", List.of(List.of(1, 2), List.of(3, 4))));
-			assertEquals(List.of("{}"), query(connection, "SELECT /*v;type=INT[][]*/'{}'::text", List.of(List.of())));
+			if (!cockroach) {
+				assertEquals(List.of("{{1,2},{3,4}}"), query(connection, "SELECT /*v;type=INT[][]*/'{}'::text",
+						List.of(List.of(1, 2), List.of(3, 4))));
+				assertEquals(List.of("{}"),
+						query(connection, "SELECT /*v;type=INT[][]*/'{}'::text", List.of(List.of())));
+			}
 			assertNull(query(connection, "SELECT /*v;type=INT[]*/'{}'::int[]::text", null).getFirst());
 
 			statement.execute("DROP TABLE IF EXISTS array_bind");
-			statement.execute("CREATE TABLE array_bind(id INT PRIMARY KEY, name VARCHAR(10), tags TEXT[], nums INT[][], "
+			statement.execute("CREATE TABLE array_bind(id INT PRIMARY KEY, name VARCHAR(10), tags TEXT[], nums INT[]" + (cockroach ? ", " : "[], ")
 					+ "at TIMESTAMPTZ[], data BYTEA[], spans INTERVAL[])");
 			statement.execute("INSERT INTO array_bind(id, name, tags) VALUES (1, 'a', '{x}'), (2, 'b', '{x,y}'), (3, 'c', '{}')");
 			assertEquals(List.of("1", "3"), query(connection, ANY, new LinkedHashSet<>(List.of("c", "a"))));
@@ -86,15 +96,17 @@ public final class PostgresArrayBindAssertions {
 			assertEquals(List.of(), query(connection, ANY, List.of()));
 			assertEquals(List.of("2"), query(connection,
 					"SELECT id FROM array_bind WHERE tags @> /*v;type=LONGVARCHAR[]*/'{a}'", List.of("y")));
-			assertEquals(List.of("1", "2"),
-					query(connection, "SELECT id FROM array_bind WHERE tags IN /*v;type=LONGVARCHAR[]*/('{a}') ORDER BY id",
-							List.of(List.of("x"), List.of("x", "y"))));
-			writesSchemaColumns(connection);
+			if (!cockroach) {
+				assertEquals(List.of("1", "2"), query(connection,
+						"SELECT id FROM array_bind WHERE tags IN /*v;type=LONGVARCHAR[]*/('{a}') ORDER BY id",
+						List.of(List.of("x"), List.of("x", "y"))));
+			}
+			writesSchemaColumns(connection, cockroach);
 		}
 	}
 
 	/** Columns read from the database need no declaration. */
-	private static void writesSchemaColumns(final Connection connection) throws Exception {
+	private static void writesSchemaColumns(final Connection connection, final boolean cockroach) throws Exception {
 		final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 		final var reader = dialect.getCatalogReader().getSchemaReader().getTableReader();
 		reader.setObjectName("array_bind");
@@ -103,7 +115,7 @@ public final class PostgresArrayBindAssertions {
 		table.getRows().add(row);
 		row.put("id", 9);
 		row.put("tags", new String[] { "a \"q\"", null, "b\\c,{}" });
-		row.put("nums", new int[][] { { 1, 2 }, { 3, 4 } });
+		row.put("nums", cockroach ? new int[] { 1, 2 } : new int[][] { { 1, 2 }, { 3, 4 } });
 		row.put("at", new OffsetDateTime[] { OffsetDateTime.parse("2026-01-02T03:04:05+09:00") });
 		row.put("data", new byte[][] { { 0, -1 } });
 		row.put("spans", new String[] { "1 day" });
@@ -114,7 +126,8 @@ public final class PostgresArrayBindAssertions {
 			parameters.setBind(statement);
 			assertEquals(1, statement.executeUpdate());
 		}
-		assertEquals(List.of("true"), query(connection, "SELECT (tags = ARRAY['a \"q\"', NULL, E'b\\\\c,{}'] AND nums = '{{1,2},{3,4}}'"
+		assertEquals(List.of("true"), query(connection, "SELECT (tags = ARRAY['a \"q\"', NULL, E'b\\\\c,{}'] AND nums = '"
+				+ (cockroach ? "{1,2}" : "{{1,2},{3,4}}") + "'"
 				+ " AND at = '{2026-01-01 18:04:05+00}' AND data = ARRAY[decode('00ff', 'hex')] AND spans = '{1 day}')::text"
 				+ " FROM array_bind WHERE id = 9", null));
 		assertTrue(table.getColumns().get("tags").getArrayDimension() > 0);

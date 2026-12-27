@@ -224,6 +224,11 @@ Firebirdの方言は、`TIME` と `TIMESTAMP`、およびFirebird 4.0以降の�
   保存された値と異なることがあり、`TIMESTAMP` の桁数を宣言できないSAP HANAでは、アプリケーションが
   設定する監査の時刻を拒否していました。
 
+## TimesTenのDialectの削除 {#timesten-dialect-removed}
+
+`sqlapp-core-oracle` にあったTimesTenのDialectを削除しました。古い型の登録だけの内容で、サーバーで
+テストしたことはありませんでした。TimesTenへの接続は認識されなくなります。
+
 ## 生成するSQLの日付と時刻のリテラル {#date-and-time-literals-in-generated-sql}
 
 生成した `INSERT` 文や `/*#value;literal*/` のように、値をリテラルで書くSQLは、値全体を保ち、データベースで
@@ -242,7 +247,7 @@ Firebirdの方言は、`TIME` と `TIMESTAMP`、およびFirebird 4.0以降の�
   `TIMESTAMP` は、ドライバーが変換しないJDBCエスケープではなくなりました。
 - Spannerの `TIMESTAMP` は、`Z` を付けてUTCで書きます。以前は、サーバーが自身の既定のゾーンで
   文字列を読み取っていました。
-- `DATETIME` の値は、Informix、SAP HANA、TimesTenで引用符が付きます。5.6.4より前のMySQLでは、
+- `DATETIME` の値は、Informix、SAP HANAで引用符が付きます。5.6.4より前のMySQLでは、
   `ClassCastException` で失敗しなくなりました。
 
 ゾーンのない列に入れるオフセット付きの値は、バインド値と同じく、これまでどおりJVMの既定のゾーンに
@@ -733,6 +738,8 @@ BIGTIMEとBIGDATETIMEにはASE 15.5以降が必要です。これらの列をOTH
   その間の挿入を Connector/J が拒否するためです。行がメモリに収まらない場合は、JDBC URL に
   `useCursorFetch=true` を追加してください。
 - openGauss の `JSONB` 列は、`JSON` ではなく `JSONB` として読み込みます。
+- `GeneratedKeyInfo.getCatalogName()` と `getSchemaName()` は削除しました。使われておらず、
+  Spanner のドライバーでは読み取ると失敗するためです。
 - Transform のモデルの行コメントにある `/*$ref*/` は、そのまま残ります。
 - Java: `QueryNode` は `StatementNode` に、`OutputVariableNode.OutputMode` は `OutputMode` に変わりました。
   `ReplaceVariableNode.getLength()` と `getSqlKeywordCheck()` は削除しました。

@@ -255,6 +255,12 @@ use these digits:
   Before, a Firebird audit time could differ from the one stored, and SAP HANA,
   where a `TIMESTAMP` cannot declare its precision, refused application audit times.
 
+## TimesTen dialect removed
+
+The TimesTen dialect of `sqlapp-core-oracle` is removed. It held only old type
+registrations and was never tested on a server. A TimesTen connection is no longer
+recognized.
+
 ## Date and time literals in generated SQL
 
 SQL that contains values as literals, such as generated `INSERT` statements and
@@ -274,7 +280,7 @@ files can differ after regeneration:
   DuckDB `TIMESTAMP` is no longer a JDBC escape, which its driver does not translate.
 - Spanner `TIMESTAMP` is written in UTC with `Z`; before, the server read the text in its
   own default zone.
-- `DATETIME` values have quotes on Informix, SAP HANA and TimesTen, and MySQL before
+- `DATETIME` values have quotes on Informix and SAP HANA, and MySQL before
   5.6.4 no longer fails with a `ClassCastException`.
 
 A value with an offset in a column without a zone is still converted to the default
@@ -933,6 +939,8 @@ The old spellings fail when the SQL is parsed, with the new form in the message.
   because Connector/J refuses the inserts meanwhile. Add `useCursorFetch=true` to the
   JDBC URL when they do not fit in memory.
 - openGauss `JSONB` columns are read as `JSONB`, no longer as `JSON`.
+- `GeneratedKeyInfo.getCatalogName()` and `getSchemaName()` are removed. Nothing used them,
+  and the Spanner driver fails when they are read.
 - `/*$ref*/` in a line comment of a Transform model stays unchanged.
 - Java: `QueryNode` is now `StatementNode`, and `OutputVariableNode.OutputMode` is
   `OutputMode`. `ReplaceVariableNode.getLength()` and `getSqlKeywordCheck()` are removed.

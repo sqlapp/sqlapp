@@ -830,6 +830,13 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Whether the JDBC driver returns generated keys at all, also for one row.
+	 */
+	public boolean supportsGeneratedKeys() {
+		return true;
+	}
+
+	/**
 	 * Whether the JDBC driver accepts {@code prepareStatement(sql, String[])} to
 	 * request specific generated key columns instead of
 	 * {@link java.sql.Statement#RETURN_GENERATED_KEYS}.

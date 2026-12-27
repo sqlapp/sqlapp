@@ -93,10 +93,16 @@ INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
 JDBC バッチのキーを返さないデータベースでは、このような行を1行ずつ挿入します。
 
 PostgreSQL 18、MySQL 8.4、MariaDB 11.8、SQL Server 2022、Oracle 23、Db2 12.1、Firebird 5、Informix 14.10、
-SAP ASE、TiDB 8.5、OceanBase 4.3、openGauss 7.0 でテストしています。
+SAP ASE、TiDB 8.5、OceanBase 4.3、openGauss 7.0、CockroachDB 25.4、YugabyteDB 2026.1、AlloyDB Omni 16、
+Spanner エミュレーターでテストしています。
+
+SAP HANA と Vertica の JDBC ドライバーは生成されたキーを返さないため、`generatedKeys=true` は失敗します。
+その場合は付けずに、`dmlBatchSize` を 1 にして、後のステートメントに、SAP HANA では
+`CURRENT_IDENTITY_VALUE()`、Vertica では列のシーケンスの `CURRVAL` を書いてください。
 
 MySQL Connector/J は `startValueSql` のすべての行をメモリに保持します。結果が非常に大きい場合は、
-JDBC URL に `useCursorFetch=true` を追加してください。
+JDBC URL に `useCursorFetch=true` を追加してください。Vertica と Spanner は、これらの行を開いたまま
+コミットできないため、`batchesPerCommit` を設定しないでください。
 
 ルックアップ クエリ/ファイルの結果はメモリにキャッシュされるため、JDBC バッチ処理は一定の総メモリ使用量を意味しません。ルックアップ データセットのサイズを適切に保ち、生成されるボリュームを増やすときにヒープの使用量と挿入時間を測定します。
 

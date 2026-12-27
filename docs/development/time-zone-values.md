@@ -54,12 +54,13 @@ Revisit `ZonedDateTime` when a later JDBC specification or the target drivers
 
 ## Remaining verification
 
-SQL literals were executed on 2026-12-27 by `TemporalLiteralDockerTest`,
-`TemporalLiteralTest`, `H2TemporalLiteralTest`, `OpenGaussValueTest` and
-`OceanBaseValueTest`: PostgreSQL 10 and 18, MySQL 5.7 and 8.4, MariaDB 10.5 and 11.8,
+SQL literals were executed on 2026-12-27 and 2026-12-28 by `TemporalLiteralDockerTest`,
+`TemporalLiteralTest`, `H2TemporalLiteralTest`, `OpenGaussValueTest`,
+`OceanBaseValueTest` and `DownloadedServersValueDockerTest`: PostgreSQL 10 and 18, MySQL 5.7 and 8.4, MariaDB 10.5 and 11.8,
 SQL Server 2022, Oracle 23, Db2 12.1, Firebird 5, Informix 14.10, SAP ASE, TiDB 8.5,
-OceanBase 4.3, openGauss 7.0, HSQLDB, H2 and DuckDB. The literals of Spanner, SAP HANA,
-TimesTen and the other dialects were checked only as text.
+OceanBase 4.3, openGauss 7.0, CockroachDB 25.4, YugabyteDB 2026.1, AlloyDB Omni 16,
+Vertica 25.1, SAP HANA 2.0 SPS 08, the Spanner emulator, HSQLDB, H2 and DuckDB. The
+literals of the other dialects were checked only as text.
 
 Real-engine round trips through each driver's `getObject(int, Class)` have not
 been run for Firebird, PostgreSQL, Oracle, SQL Server and H2. Whether each

@@ -509,7 +509,6 @@ preflight SELECTs change counters without changing types or constraints.
 | Informix | Native leading/trailing fields retained, including HOUR and FRACTION-only; leading 1..9, fraction 0..5 | Named collections require a separate model | Adapter/native qualifier tests; no Informix server execution |
 | Vertica | Native driver objects; int64 microseconds; fraction 0..6; YEAR TO MONTH constrained by driver's int year constructor | Rejected pending native qualification | Real Vertica 25.3 driver objects offline; no Vertica server execution |
 | Dr.Sum | Experimental DAY TO SECOND text adapter, length treated as fractional precision 0..6 | Rejected | Codec/unit tests only; existing dialect remains experimental, server metadata and binding assumptions unverified |
-| TimesTen | Existing six legacy scalar registrations use exact common codecs; corrected YEAR spelling and SECOND registration | Rejected | Registration/codec tests only; server syntax, ranges and drivers unverified |
 
 PostgreSQL before 15 has an int32 limit in its text interval input parser.
 Ordinary values use an explicitly signed clock to avoid overflowing a large
@@ -664,8 +663,8 @@ Real-server qualification in disposable local containers:
 | Vertica | 25.1.0-0 | All 13 qualifiers, finite microsecond endpoints, ARRAY, metadata, generated INSERT and recreation |
 
 Informix 12.10.FC12W1DE was initially blocked by fixture JDBC authentication;
-Stage 10 below completes this qualification. Dr.Sum and TimesTen have no available dedicated
-environment and were skipped as requested. Tests never connect to an external
+Stage 10 below completes this qualification. Dr.Sum has no available dedicated
+environment and was skipped as requested. Tests never connect to an external
 or production database. Real-server tests remain opt-in. The additional command
 fixture tests require the Informix/Vertica dialects and JDBC drivers on the test
 runtime and sqlapp.interval.additional=true; they use only the dedicated loopback

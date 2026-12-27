@@ -34,10 +34,6 @@ import dev.sqlapp.util.ToStringBuilder;
  * 生成されたキーの情報を管理します
  */
 public class GeneratedKeyInfo {
-	/** カタログ名 */
-	private final String catalogName;
-	/** スキーマ名 */
-	private final String schemaName;
 	/** テーブル名 */
 	private final String tableName;
 	/** カラム名 */
@@ -67,8 +63,7 @@ public class GeneratedKeyInfo {
 
 	protected GeneratedKeyInfo(ResultSetMetaData metaData, ResultSet rs, int columnNo, Dialect dialect)
 			throws SQLException {
-		this.catalogName = metaData.getCatalogName(columnNo);
-		this.schemaName = metaData.getSchemaName(columnNo);
+		// The Spanner driver fails for the catalog and schema of a generated key.
 		this.tableName = metaData.getTableName(columnNo);
 		this.columnName = metaData.getColumnName(columnNo);
 		this.columnLabel = metaData.getColumnLabel(columnNo);
@@ -94,20 +89,6 @@ public class GeneratedKeyInfo {
 		this.value = rs.getObject(columnNo);
 		this.columnNo = columnNo - 1;
 		this.converters = Converters.getDefault();
-	}
-
-	/**
-	 * @return the catalogName
-	 */
-	public String getCatalogName() {
-		return catalogName;
-	}
-
-	/**
-	 * @return the schemaName
-	 */
-	public String getSchemaName() {
-		return schemaName;
 	}
 
 	/**
@@ -195,8 +176,6 @@ public class GeneratedKeyInfo {
 	@Override
 	public String toString() {
 		ToStringBuilder builder = new ToStringBuilder();
-		builder.add("catalogName", catalogName);
-		builder.add("schemaName", schemaName);
 		builder.add("tableName", tableName);
 		builder.add("columnName", columnName);
 		builder.add("columnLabel", columnLabel);

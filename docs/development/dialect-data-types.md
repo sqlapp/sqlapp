@@ -302,7 +302,7 @@ is rendered for another product:
 | `DECLARED_UNIT` | Oracle; Db2 LUW 10.5 and later | `VARCHAR2(10 CHAR)`; `VARCHAR(10 CODEUNITS32)` |
 | `NATIONAL_TYPES` | SQL Server, SAP ASE, SAP HANA | `NVARCHAR(10)`; `CHAR` becomes `NCHAR`, and a length beyond the national type becomes the national variable-length type, such as SQL Server `NVARCHAR(MAX)` |
 | `BYTES` | Db2 before 10.5, Db2 for i, Db2 for z/OS, Informix, Vertica, Apache Phoenix, HiRDB, ClickHouse `FixedString` (`CHAR`) | `VARCHAR(10)`, unchanged and reported |
-| `UNKNOWN` | Other dialects, such as Dr.Sum and TimesTen | `VARCHAR(10)`, unchanged and reported |
+| `UNKNOWN` | Other dialects, such as Dr.Sum | `VARCHAR(10)`, unchanged and reported |
 
 The rules:
 

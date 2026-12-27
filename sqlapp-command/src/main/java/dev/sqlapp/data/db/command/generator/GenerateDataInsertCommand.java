@@ -731,7 +731,11 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		sqlParameterCollection.setFetchSize(fetchSize);
 		sqlParameterCollection.setResultSetType(ResultSetType.TYPE_FORWARD_ONLY);
 		sqlParameterCollection.setResultSetConcurrency(ResultSetConcurrency.CONCUR_READ_ONLY);
-		sqlParameterCollection.setResultSetHoldability(ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT);
+		// Vertica and Spanner cannot prepare a holdable cursor. It is only needed for
+		// commits while the rows are read.
+		sqlParameterCollection.setResultSetHoldability(
+				dialect.supportsHoldCursorsOverCommit(connection) ? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT
+						: ResultSetHoldability.CLOSE_CURSORS_AT_COMMIT);
 		if (countRowsBeforeInsert) {
 			execute(table.getName() + " Start Value SQL", () -> {
 				info(tableConfig.getStartValueSql());
@@ -1548,6 +1552,12 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		final boolean passesGeneratedKeys = nodes.stream().limit(Math.max(0, nodes.size() - 1L))
 				.anyMatch(SqlNode::returnsGeneratedKeys);
 		int batchSize = this.getTableOptions().getDmlBatchSize().apply(table);
+		if (passesGeneratedKeys && !dialect.supportsGeneratedKeys()) {
+			throw new IllegalArgumentException("insertSql of table " + table.getName()
+					+ " has generatedKeys=true, but the JDBC driver of " + dialect.getProductName()
+					+ " returns no generated keys. Remove it, set dmlBatchSize to 1, and use the current value of the"
+					+ " sequence, or the last identity value, in the later statement.");
+		}
 		if (passesGeneratedKeys) {
 			batchSize = dialect.supportsBatchExecuteGeneratedKeys()
 					? Math.min(batchSize, dialect.getMaxGeneratedKeysBatchSize())
