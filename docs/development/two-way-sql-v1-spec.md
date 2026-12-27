@@ -243,16 +243,33 @@ Options may follow in any order; unknown keys are errors.
 | `/*VALUES*/VALUES … /*END*/` | `/*%values*/VALUES … /*end*/` | Block; the word `VALUES` must follow, after optional whitespace |
 | `/*ROWS=(target=ROOT;prefix=c.)*/` | `/*%rows target=ROOT;prefix=c.*/` | Options: `target`, `keyType`, `prefix`, `columns`, `mapping` |
 | `/*ROW>(columns=(A))*/` | `/*%row >;columns=(A)*/` | Operator first (`=` `<` `<=` `>` `>=`), then `target`, `keyType`, `prefix`, `columns` |
-| `/*query(…)*/` | Removed | See below |
+| `/*query(generatedKey=RETURN_GENERATED_KEYS,fetchSize=10)*/` | `/*%statement generatedKeys=true;fetchSize=10*/` | Execution settings; see below |
 
 `columns=(A,B)` and `mapping=(A->B,C->D)` keep their value syntax.
 
-Execution settings belong to the caller. Add an immutable value, for example
-`StatementOptions`, with fetch size, fetch direction, result set type, concurrency,
-holdability and generated keys, where null means unspecified. Let the handlers that
-read these settings from evaluated SQL accept it. `JdbcBatchIterateHander` needs one for
-each SQL node, because its tests request generated keys for one statement of a group.
-Then remove `QueryNode`; `/*query(…)*/` becomes an error that names the replacement.
+`/*%statement …*/` sets JDBC execution settings for the statement that contains it and
+writes no SQL. It stays in the template because SQL in configuration files, such as
+`insertSql` of the test data generator, has no caller that could pass them, and one
+`insertSql` can hold several statements with different settings:
+
+```sql
+/*%statement generatedKeys=true*/
+INSERT INTO orders (name) VALUES (/*name*/'x');
+INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
+```
+
+- Options: `generatedKeys` (`true` or `false`), `fetchSize`, `fetchDirection`,
+  `resultSetType`, `resultSetConcurrency` and `resultSetHoldability`. Unknown keys and
+  invalid values are errors at parse time.
+- Allow it once for each statement and not inside `if`, `for` or `%values`.
+- It may stand before the first word of the statement. Splitting a script must keep it
+  with the statement that follows. Today a leading `/*query(…)*/` is split off as a
+  comment and lost without an error.
+- Callers that already set these values on `SqlParameterCollection` keep doing so. Do not
+  add a second options type.
+- Generated keys must reach the later statements of the same `insertSql`. Today
+  `GenerateDataInsertCommand` writes them to the source row after the values were copied
+  to a `ParametersContext`, so the next statement does not see them.
 
 ## Implementation
 
@@ -280,7 +297,8 @@ object. Make parsing cheap; do not add another cache.
 - Stay linear for every input, including unterminated quotes and comments, and long text
   without whitespace.
 - `CountSqlConverter` uses the same scanner and keeps its own parenthesis and query
-  checks. `SqlTokenizer` keeps splitting scripts and is not changed.
+  checks. `SqlTokenizer` keeps splitting scripts; only the handling of a
+  leading `/*%statement …*/` changes, in phase 5.
 
 ### Parser and nodes
 
@@ -353,7 +371,9 @@ Done when: the performance target is met and the tests for these rules are enabl
 
 - Apply the output modes and the `%` forms. Migrate every generator, resource and test in
   the same change, and make the old spellings errors.
-- Add `StatementOptions` and remove `QueryNode`.
+- Replace `/*query(…)*/` with `/*%statement …*/`, keep it with its statement when a script
+  is split, and pass generated keys to later statements. Test this through
+  `GenerateDataInsertCommand` with a parent and a child INSERT.
 - Remove `disarmLineComments` from `MigrationModelReferences` once tests show that the
   parser no longer reads line comments.
 
