@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.dialect.test.sqlserver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -15,9 +16,11 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.SQLTimeoutException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.io.TempDir;
@@ -39,8 +42,9 @@ import dev.sqlapp.data.db.slowquery.StatementTextStatus;
 
 /**
  * Docker integration tests for SQL Server Query Store slow query reporting on
- * SQL Server 2017 to 2025, including encrypted modules, dropped modules, and
- * logins with and without {@code VIEW DEFINITION}.
+ * SQL Server 2017 to 2025, including encrypted, dropped and recreated modules,
+ * aborted and failed executions, and logins with and without
+ * {@code VIEW DEFINITION}.
  */
 class SqlServerSlowQueryDockerTest {
 
@@ -236,12 +240,12 @@ class SqlServerSlowQueryDockerTest {
 
 				// Keep the baseline and the first comparison inside one interval
 				waitForSecondOfMinute(st, 0, 35);
-				long before = executeUntilRecorded(conn, Instant.EPOCH);
+				long before = executeUntilRecorded(conn, "dbo.usp_count", Instant.EPOCH);
 				ReportSlowQueriesCommand baseline = new ReportSlowQueriesCommand();
 				baseline.setDataSource(ds);
 				baseline.setReportFile(baselineJson.toFile());
 				baseline.run();
-				assertEquals(before, countExecutions(baseline.getReport()));
+				assertEquals(before, countExecutions(baseline.getReport(), "dbo.usp_count"));
 				Instant baselineEnd = baseline.getReport().periodEnd();
 
 				ReportSlowQueriesCommand tooEarly = new ReportSlowQueriesCommand();
@@ -253,8 +257,8 @@ class SqlServerSlowQueryDockerTest {
 				assertFalse(Files.exists(currentJson));
 
 				waitForNextMinute(st);
-				long after = executeUntilRecorded(conn, baselineEnd);
-				assertEquals(before + after, recordedExecutions(conn, Instant.EPOCH));
+				long after = executeUntilRecorded(conn, "dbo.usp_count", baselineEnd);
+				assertEquals(before + after, recordedExecutions(conn, "dbo.usp_count", Instant.EPOCH));
 				ReportSlowQueriesCommand current = new ReportSlowQueriesCommand();
 				current.setDataSource(ds);
 				current.setBaselineReportFile(baselineJson.toFile());
@@ -263,7 +267,7 @@ class SqlServerSlowQueryDockerTest {
 
 				assertTrue(current.getComparison().sameDatabase());
 				assertFalse(current.getReport().periodStart().isBefore(baselineEnd));
-				assertEquals(after, countExecutions(current.getReport()), "baseline executions must not be counted again");
+				assertEquals(after, countExecutions(current.getReport(), "dbo.usp_count"), "baseline executions must not be counted again");
 				SlowQueryStatementComparison compared = current.getComparison().statements().stream()
 						.filter(s -> s.module() != null && "dbo.usp_count".equals(s.module().displayName()))
 						.findFirst().orElseThrow();
@@ -274,19 +278,140 @@ class SqlServerSlowQueryDockerTest {
 		}
 	}
 
+	@ParameterizedTest
+	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2017-latest",
+			"mcr.microsoft.com/mssql/server:2019-latest", "mcr.microsoft.com/mssql/server:2022-latest",
+			"mcr.microsoft.com/mssql/server:2025-latest" })
+	void countsAbortedAndFailedExecutions(String image) throws Exception {
+		try (MSSQLServerContainer container = new MSSQLServerContainer(image).acceptLicense()) {
+			container.start();
+			SQLServerDataSource ds = createDatabase(container, "SQ_ABORTED", 60);
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				st.execute("CREATE TABLE dbo.numbers (id int PRIMARY KEY)");
+				st.execute("INSERT INTO dbo.numbers SELECT TOP (5000) ROW_NUMBER() OVER (ORDER BY (SELECT 1)) "
+						+ "FROM sys.all_columns a CROSS JOIN sys.all_columns b");
+				st.execute("CREATE PROCEDURE dbo.usp_slow @max int AS BEGIN SELECT COUNT_BIG(*) FROM dbo.numbers a "
+						+ "CROSS JOIN dbo.numbers b CROSS JOIN dbo.numbers c "
+						+ "WHERE a.id <= @max AND b.id <= @max AND c.id <= @max AND (a.id * b.id + c.id) % 7 = 3; END");
+				st.execute("CREATE PROCEDURE dbo.usp_divide @id int AS BEGIN "
+						+ "SELECT SUM(100 / (id - @id)) FROM dbo.numbers; END");
+				executeUntilRecorded(conn, "dbo.usp_slow 5", "dbo.usp_slow", Instant.EPOCH);
+				executeUntilRecorded(conn, "dbo.usp_divide -1", "dbo.usp_divide", Instant.EPOCH);
+
+				// The client gives up after one second, like an application with a query timeout
+				try (Statement impatient = conn.createStatement()) {
+					impatient.setQueryTimeout(1);
+					for (int i = 0; i < 2; i++) {
+						assertThrows(SQLTimeoutException.class, () -> impatient.execute("EXEC dbo.usp_slow 5000"));
+					}
+				}
+				for (int i = 0; i < 3; i++) {
+					SQLException e = assertThrows(SQLException.class, () -> {
+						try (Statement failing = conn.createStatement();
+								ResultSet rs = failing.executeQuery("EXEC dbo.usp_divide 1")) {
+							rs.next();
+						}
+					});
+					assertEquals(8134, e.getErrorCode(), "divide by zero");
+				}
+				st.execute("EXEC sp_query_store_flush_db");
+				long slowRecorded = recordedExecutions(conn, "dbo.usp_slow", Instant.EPOCH);
+				long divideRecorded = recordedExecutions(conn, "dbo.usp_divide", Instant.EPOCH);
+
+				SlowQueryReport report = report(ds, tempDir.resolve("aborted.json"), null).getReport();
+				SlowQueryStatement slow = statementOf(report, "dbo.usp_slow");
+				assertEquals(slowRecorded, slow.executions(), "aborted executions are part of the executions");
+				assertEquals(2L, slow.abortedExecutions());
+				assertEquals(0L, slow.failedExecutions());
+				assertTrue(slow.totalTimeMs() >= 1800, "the time of aborted executions counts: " + slow);
+				assertTrue(slow.maxTimeMs() >= 900 && slow.maxTimeMs() <= slow.totalTimeMs(), slow.toString());
+				assertEquals(slow.totalTimeMs() / slowRecorded, slow.meanTimeMs(), 0.001);
+				assertEquals("dbo.usp_slow", report.statements().get(0).module().displayName(),
+						"a statement that times out is the slowest one");
+
+				SlowQueryStatement divide = statementOf(report, "dbo.usp_divide");
+				assertEquals(divideRecorded, divide.executions());
+				assertEquals(0L, divide.abortedExecutions());
+				assertEquals(3L, divide.failedExecutions());
+			}
+		}
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = { "mcr.microsoft.com/mssql/server:2017-latest",
+			"mcr.microsoft.com/mssql/server:2019-latest", "mcr.microsoft.com/mssql/server:2022-latest",
+			"mcr.microsoft.com/mssql/server:2025-latest" })
+	void comparesModulesThatWereDroppedAndCreatedAgain(String image) throws Exception {
+		try (MSSQLServerContainer container = new MSSQLServerContainer(image).acceptLicense()) {
+			container.start();
+			SQLServerDataSource ds = createDatabase(container, "SQ_RECREATED", 1);
+			Path baselineJson = tempDir.resolve("recreated-baseline.json");
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				String create = "CREATE PROCEDURE dbo.usp_count AS BEGIN SELECT COUNT(*) FROM dbo.orders; END";
+				st.execute("CREATE TABLE dbo.orders (id int PRIMARY KEY)");
+				st.execute(create);
+				long before = executeUntilRecorded(conn, "dbo.usp_count", Instant.EPOCH);
+				Instant baselineEnd = report(ds, baselineJson, null).getReport().periodEnd();
+
+				long oldId = objectId(st, "dbo.usp_count");
+				st.execute("DROP PROCEDURE dbo.usp_count");
+				st.execute(create);
+				assertNotEquals(oldId, objectId(st, "dbo.usp_count"));
+				waitForNextMinute(st);
+				long after = executeUntilRecorded(conn, "dbo.usp_count", baselineEnd);
+
+				// One window over both: the old module has no name any more and stays separate
+				SlowQueryReport both = report(ds, tempDir.resolve("recreated-both.json"), null).getReport();
+				SlowQueryStatement created = statementOf(both, "dbo.usp_count");
+				assertEquals(after, created.executions());
+				List<SlowQueryStatement> dropped = both.statements().stream()
+						.filter(s -> s.module() != null && !s.module().resolved()).toList();
+				assertEquals(1, dropped.size(), both.statements().toString());
+				assertEquals(before, dropped.get(0).executions());
+				assertEquals(created.identifier(), dropped.get(0).identifier());
+				assertEquals(Long.toString(oldId), dropped.get(0).module().unresolvedObjectId());
+				assertFalse(both.complete());
+
+				// A comparison finds the module by its name, although the object_id changed
+				ReportSlowQueriesCommand current = report(ds, tempDir.resolve("recreated-current.json"), baselineJson);
+				List<SlowQueryStatementComparison> compared = current.getComparison().statements().stream()
+						.filter(s -> s.module() != null && "dbo.usp_count".equals(s.module().displayName())).toList();
+				assertEquals(1, compared.size(), compared.toString());
+				assertEquals(StatementMatchKind.MATCHED_BY_IDENTIFIER, compared.get(0).matchKind());
+				assertEquals(before, compared.get(0).baselineExecutions());
+				assertEquals(after, compared.get(0).currentExecutions());
+			}
+		}
+	}
+
+	private static SQLServerDataSource createDatabase(MSSQLServerContainer container, String dbName,
+			int intervalMinutes) throws SQLException {
+		try (Connection master = container.createConnection(""); Statement st = master.createStatement()) {
+			st.execute("CREATE DATABASE " + dbName);
+			st.execute("ALTER DATABASE " + dbName + " SET QUERY_STORE = ON (OPERATION_MODE = READ_WRITE, "
+					+ "QUERY_CAPTURE_MODE = ALL, INTERVAL_LENGTH_MINUTES = " + intervalMinutes + ")");
+		}
+		return dataSource(container, dbName, container.getUsername(), container.getPassword());
+	}
+
+	private static long executeUntilRecorded(Connection conn, String procedure, Instant from) throws SQLException {
+		return executeUntilRecorded(conn, procedure, procedure, from);
+	}
+
 	/**
 	 * Runs the procedure until Query Store holds some executions of it. Query Store
 	 * of a new database can leave out executions, so the number that it recorded is
 	 * the expected value, not the number of calls.
 	 */
-	private static long executeUntilRecorded(Connection conn, Instant from) throws SQLException {
+	private static long executeUntilRecorded(Connection conn, String call, String procedure, Instant from)
+			throws SQLException {
 		try (Statement st = conn.createStatement()) {
 			for (int attempt = 0; attempt < 20; attempt++) {
 				for (int i = 0; i < 5; i++) {
-					st.execute("EXEC dbo.usp_count");
+					st.execute("EXEC " + call);
 				}
 				st.execute("EXEC sp_query_store_flush_db");
-				long recorded = recordedExecutions(conn, from);
+				long recorded = recordedExecutions(conn, procedure, from);
 				if (recorded > 0) {
 					return recorded;
 				}
@@ -296,15 +421,16 @@ class SqlServerSlowQueryDockerTest {
 	}
 
 	/** Executions of the procedure in the intervals that start at or after {@code from}. */
-	private static long recordedExecutions(Connection conn, Instant from) throws SQLException {
+	private static long recordedExecutions(Connection conn, String procedure, Instant from) throws SQLException {
 		try (PreparedStatement ps = conn.prepareStatement("SELECT COALESCE(SUM(rs.count_executions), 0) "
 				+ "FROM sys.query_store_runtime_stats rs "
 				+ "JOIN sys.query_store_runtime_stats_interval i "
 				+ "ON i.runtime_stats_interval_id = rs.runtime_stats_interval_id "
 				+ "JOIN sys.query_store_plan p ON p.plan_id = rs.plan_id "
 				+ "JOIN sys.query_store_query q ON q.query_id = p.query_id "
-				+ "WHERE q.object_id = OBJECT_ID('dbo.usp_count') AND i.start_time >= ?")) {
-			ps.setObject(1, from.atOffset(ZoneOffset.UTC));
+				+ "WHERE q.object_id = OBJECT_ID(?) AND i.start_time >= ?")) {
+			ps.setString(1, procedure);
+			ps.setObject(2, from.atOffset(ZoneOffset.UTC));
 			try (ResultSet rs = ps.executeQuery()) {
 				rs.next();
 				return rs.getLong(1);
@@ -312,10 +438,35 @@ class SqlServerSlowQueryDockerTest {
 		}
 	}
 
-	private static long countExecutions(SlowQueryReport report) {
+	private static long countExecutions(SlowQueryReport report, String procedure) {
 		return report.statements().stream()
-				.filter(s -> s.module() != null && "dbo.usp_count".equals(s.module().displayName()))
+				.filter(s -> s.module() != null && procedure.equals(s.module().displayName()))
 				.mapToLong(SlowQueryStatement::executions).sum();
+	}
+
+	private static SlowQueryStatement statementOf(SlowQueryReport report, String procedure) {
+		List<SlowQueryStatement> found = report.statements().stream()
+				.filter(s -> s.module() != null && procedure.equals(s.module().displayName())).toList();
+		assertEquals(1, found.size(), procedure + ": " + report.statements());
+		return found.get(0);
+	}
+
+	private static ReportSlowQueriesCommand report(SQLServerDataSource ds, Path file, Path baseline) {
+		ReportSlowQueriesCommand command = new ReportSlowQueriesCommand();
+		command.setDataSource(ds);
+		command.setReportFile(file.toFile());
+		if (baseline != null) {
+			command.setBaselineReportFile(baseline.toFile());
+		}
+		command.run();
+		return command;
+	}
+
+	private static long objectId(Statement st, String procedure) throws SQLException {
+		try (ResultSet rs = st.executeQuery("SELECT OBJECT_ID('" + procedure + "')")) {
+			rs.next();
+			return rs.getLong(1);
+		}
 	}
 
 	private static int secondOfMinute(Statement st) throws SQLException {

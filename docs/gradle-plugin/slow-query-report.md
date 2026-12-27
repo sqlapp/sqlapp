@@ -267,6 +267,10 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
 - Executions, total time, mean time, CPU time and logical reads are computed as
   weighted totals and weighted means across intervals, plans and execution
   types (including aborted and failed executions).
+- A procedure that a deployment drops and creates again gets a new `object_id`.
+  A comparison with a baseline still finds it by its name. A window that also
+  covers the time before the deployment shows the old executions separately as an
+  unresolved module, and the report is marked incomplete.
 - The numbers are what Query Store recorded. In tests, Query Store of a newly
   created database sometimes left out executions, so an execution count can be
   lower than the number of calls.
