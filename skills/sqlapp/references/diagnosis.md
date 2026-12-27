@@ -10,7 +10,7 @@ change the database only after the user agrees.
 
 | Question | Use | Databases |
 |---|---|---|
-| Is something about to fail? Sequences that run out, invalid indexes, unvalidated constraints, transaction ID wraparound | `checkDatabaseHealth` | PostgreSQL, SQL Server |
+| Is something about to fail? Sequences that run out, invalid indexes, unvalidated constraints, transaction ID wraparound | `checkDatabaseHealth` | PostgreSQL, SQL Server, MySQL, MariaDB, Oracle |
 | Which statements take the time? Did a release make them slower? | `reportSlowQueries` | PostgreSQL, MySQL, Oracle, SQL Server, TiDB |
 | Which indexes are duplicate or unused? | `reportIndexUsage` | PostgreSQL, SQL Server, MySQL, MariaDB, Oracle |
 | Does the database still match the expected schema? | `checkSchemaDrift` | Those that `exportSchemaXml` reads |
