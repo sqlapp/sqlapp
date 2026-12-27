@@ -30,8 +30,6 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
 
-import dev.sqlapp.data.parameter.ParametersContext;
-import dev.sqlapp.jdbc.sql.node.BindVariableNode;
 import dev.sqlapp.jdbc.sql.node.Node;
 import dev.sqlapp.jdbc.sql.node.ParameterMarkerNode;
 import dev.sqlapp.jdbc.sql.node.SqlPartNode;
@@ -118,9 +116,8 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 	}
 
 	protected void doExecuteBatch(final Connection connection, Object context) throws Exception {
-		List<BindVariableNode> bindings = new ArrayList<>();
 		if (!evaluateSqlPerRow) {
-			validateFixedSql(getNode(), bindings);
+			validateFixedSql(getNode());
 		}
 		class BatchIterator extends AbstractIterator<Object> {
 			PreparedStatement statement;
@@ -154,15 +151,6 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 
 			@Override
 			protected void handle(Object obj, int index) throws SQLException {
-				if (!evaluateSqlPerRow && obj instanceof ParametersContext) {
-					ParametersContext parameters = (ParametersContext) obj;
-					for (BindVariableNode binding : bindings) {
-						if (parameters.getOperator(binding.getParameterName()) != null) {
-							throw new IllegalArgumentException(
-									"Dynamic parameter operators require setEvaluateSqlPerRow(true)");
-						}
-					}
-				}
 				if (evaluateSqlPerRow || sqlParameters == null) {
 					SqlParameterCollection next = getNode().eval(obj, evaluationOptions());
 					evaluated.add(next);
@@ -239,16 +227,13 @@ public class JdbcBatchUpdateHandler extends JdbcHandler {
 		}
 	}
 
-	private void validateFixedSql(Node node, List<BindVariableNode> bindings) {
+	private void validateFixedSql(Node node) {
 		if (!node.isFixedSqlShape()) {
 			throw new IllegalArgumentException("Batch SQL contains " + node.getClass().getSimpleName()
 					+ "; use setEvaluateSqlPerRow(true) for dynamic or custom nodes");
 		}
-		if (node instanceof BindVariableNode binding) {
-			bindings.add(binding);
-		}
 		for (Node child : node.getChildNodes()) {
-			validateFixedSql(child, bindings);
+			validateFixedSql(child);
 		}
 	}
 }

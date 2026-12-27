@@ -559,4 +559,10 @@ public class Oracle extends Dialect {
 	public boolean supportsUnvalidatedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
 		return true;
 	}
+
+	/** Fails with ORA-01795 beyond it. */
+	@Override
+	public int getMaxInListSize() {
+		return 1000;
+	}
 }

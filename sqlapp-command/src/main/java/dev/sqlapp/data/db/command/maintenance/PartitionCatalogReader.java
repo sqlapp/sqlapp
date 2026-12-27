@@ -15,7 +15,6 @@ import dev.sqlapp.data.parameter.ParametersContextBuilder;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
 
@@ -62,7 +61,7 @@ public final class PartitionCatalogReader {
 		// again
 		tableReader.setReadDetachPending(true);
 		final ParametersContext context = ParametersContextBuilder.create()
-				.schemaName(SqlComparisonOperator.IN, schemaNames.toArray(new String[0])).build();
+				.schemaName(schemaNames.toArray(new String[0])).build();
 		final List<Table> tables = tableReader.getAll(connection, context);
 		final boolean allSchemas = policies.stream().anyMatch(p -> p.schemaName() == null);
 		final Set<String> detailSchemas = new LinkedHashSet<>();
@@ -84,8 +83,8 @@ public final class PartitionCatalogReader {
 			}
 		}
 		final ParametersContext detailContext = ParametersContextBuilder.create()
-				.schemaName(SqlComparisonOperator.IN, detailSchemas.toArray(new String[0]))
-				.tableName(SqlComparisonOperator.IN, policyTables.toArray(new String[0])).build();
+				.schemaName(detailSchemas.toArray(new String[0]))
+				.tableName(policyTables.toArray(new String[0])).build();
 		final DoubleKeyMap<String, String, Table> details = CommonUtils.doubleKeyMap();
 		tableReader.getAllFull(connection, detailContext).forEach(t -> details.put(t.getSchemaName(), t.getName(), t));
 		for (final Table table : tables) {

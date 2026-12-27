@@ -1094,6 +1094,15 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Maximum elements of one <code>IN (...)</code> list. A longer list bind is
+	 * written as several predicates. Override it only for a documented limit of the
+	 * database.
+	 */
+	public int getMaxInListSize() {
+		return Integer.MAX_VALUE;
+	}
+
+	/**
 	 * Returns whether a forward-only, read-only cursor can remain open across a
 	 * commit for the current connection. Dialects may override this when a driver
 	 * does not report its capability correctly.

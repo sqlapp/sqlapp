@@ -42,4 +42,10 @@ public class Firebird50 extends Firebird40 {
 	public String handleInsertReturningSql(final Table table, final Column identityColumn, final String sql) {
 		return sql + "\nRETURNING " + getObjectFullName(identityColumn.getName());
 	}
+
+	/** The limit of one list since Firebird 5.0. */
+	@Override
+	public int getMaxInListSize() {
+		return 65535;
+	}
 }

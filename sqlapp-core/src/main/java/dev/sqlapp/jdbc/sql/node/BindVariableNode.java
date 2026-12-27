@@ -27,7 +27,7 @@ import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 /**
  * バインド変数用の要素
  */
-public class BindVariableNode extends AbstractColumnNode {
+public class BindVariableNode extends CommentNode {
 
 	private String parameterName;
 	private DataType dataType;
@@ -40,11 +40,10 @@ public class BindVariableNode extends AbstractColumnNode {
 
 	@Override
 	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
-		final String operatorText = this.getColumnOperator(parameterName, context);
-		addColumnOperator(sqlParameters, operatorText);
 		final BindParameter parameter = newBindParameter();
 		parameter.setCommentNode(this);
 		final Object val = ContextSchemaLookup.evalValueAndSetDataType(this, context, parameter, state);
+		BindValues.requireSingle(val, parameter);
 		parameter.setValue(val);
 		sqlParameters.add(parameter);
 		return true;

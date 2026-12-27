@@ -22,7 +22,6 @@ package dev.sqlapp.data.parameter;
 import dev.sqlapp.data.schemas.DbObjects;
 import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.properties.SchemaModelProperty;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 
 /**
  * Schema Paratmers Context
@@ -62,18 +61,6 @@ public class ParametersContextBuilder {
 		parametersContext.put(prop.getLabel(), value);
 	}
 
-	private void putOperatorValues(String name, SqlComparisonOperator op, Object arg) {
-		parametersContext.putOperatorValue(name, op, arg);
-	}
-
-	private void putOperatorValues(DbObjects prop, SqlComparisonOperator op, Object arg) {
-		parametersContext.putOperatorValue(prop.getCamelCaseNameLabel(), op, arg);
-	}
-
-	private void putOperatorValues(SchemaModelProperty prop, SqlComparisonOperator op, Object arg) {
-		parametersContext.putOperatorValue(prop.getLabel(), op, arg);
-	}
-
 	private ParametersContextBuilder instance() {
 		return this;
 	}
@@ -88,16 +75,6 @@ public class ParametersContextBuilder {
 		return instance();
 	}
 
-	public ParametersContextBuilder tableName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(SchemaProperties.TABLE_NAME, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder tableName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(SchemaProperties.TABLE_NAME, op, arg);
-		return instance();
-	}
-
 	public ParametersContextBuilder schemaName(String... arg) {
 		put(SchemaProperties.SCHEMA_NAME, arg);
 		return instance();
@@ -105,16 +82,6 @@ public class ParametersContextBuilder {
 
 	public ParametersContextBuilder schemaName(Object arg) {
 		put(SchemaProperties.SCHEMA_NAME, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder schemaName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(SchemaProperties.SCHEMA_NAME, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder schemaName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(SchemaProperties.SCHEMA_NAME, op, arg);
 		return instance();
 	}
 
@@ -128,16 +95,6 @@ public class ParametersContextBuilder {
 		return instance();
 	}
 
-	public ParametersContextBuilder catalogName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(SchemaProperties.CATALOG_NAME, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder catalogName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(SchemaProperties.CATALOG_NAME, op, arg);
-		return instance();
-	}
-
 	public ParametersContextBuilder columnName(String... arg) {
 		put(SchemaProperties.COLUMN_NAME, arg);
 		return instance();
@@ -145,16 +102,6 @@ public class ParametersContextBuilder {
 
 	public ParametersContextBuilder columnName(Object arg) {
 		put(SchemaProperties.COLUMN_NAME, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder columnName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(SchemaProperties.COLUMN_NAME, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder columnName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(SchemaProperties.COLUMN_NAME, op, arg);
 		return instance();
 	}
 
@@ -168,16 +115,6 @@ public class ParametersContextBuilder {
 		return instance();
 	}
 
-	public ParametersContextBuilder functionName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(DbObjects.FUNCTION, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder functionName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(DbObjects.FUNCTION, op, arg);
-		return instance();
-	}
-
 	public ParametersContextBuilder procedureName(String... arg) {
 		put(DbObjects.PROCEDURE, arg);
 		return instance();
@@ -185,16 +122,6 @@ public class ParametersContextBuilder {
 
 	public ParametersContextBuilder procedureName(Object arg) {
 		put(DbObjects.PROCEDURE, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder procedureName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(DbObjects.PROCEDURE, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder procedureName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(DbObjects.PROCEDURE, op, arg);
 		return instance();
 	}
 
@@ -208,16 +135,6 @@ public class ParametersContextBuilder {
 		return instance();
 	}
 
-	public ParametersContextBuilder packageName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(DbObjects.PACKAGE, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder packageName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(DbObjects.PACKAGE, op, arg);
-		return instance();
-	}
-
 	public ParametersContextBuilder sequenceName(String... arg) {
 		put(DbObjects.SEQUENCE, arg);
 		return instance();
@@ -225,16 +142,6 @@ public class ParametersContextBuilder {
 
 	public ParametersContextBuilder sequenceName(Object arg) {
 		put(DbObjects.SEQUENCE, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder sequenceName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(DbObjects.SEQUENCE, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder sequenceName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(DbObjects.SEQUENCE, op, arg);
 		return instance();
 	}
 
@@ -248,16 +155,6 @@ public class ParametersContextBuilder {
 		return instance();
 	}
 
-	public ParametersContextBuilder tableSpaceName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(DbObjects.TABLE_SPACE, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder tableSpaceName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(DbObjects.TABLE_SPACE, op, arg);
-		return instance();
-	}
-
 	public ParametersContextBuilder objectName(String... arg) {
 		put(SchemaProperties.OBJECT_NAME, arg);
 		return instance();
@@ -265,16 +162,6 @@ public class ParametersContextBuilder {
 
 	public ParametersContextBuilder objectName(Object arg) {
 		put(SchemaProperties.OBJECT_NAME, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder objectName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(SchemaProperties.OBJECT_NAME, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder objectName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(SchemaProperties.OBJECT_NAME, op, arg);
 		return instance();
 	}
 
@@ -288,16 +175,6 @@ public class ParametersContextBuilder {
 		return instance();
 	}
 
-	public ParametersContextBuilder userName(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(SchemaProperties.USER_NAME, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder userName(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(SchemaProperties.USER_NAME, op, arg);
-		return instance();
-	}
-
 	public ParametersContextBuilder operator(String... arg) {
 		put(DbObjects.OPERATOR, arg);
 		return instance();
@@ -305,16 +182,6 @@ public class ParametersContextBuilder {
 
 	public ParametersContextBuilder operator(Object arg) {
 		put(DbObjects.OPERATOR, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder operator(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(DbObjects.OPERATOR, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder operator(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(DbObjects.OPERATOR, op, arg);
 		return instance();
 	}
 
@@ -328,16 +195,6 @@ public class ParametersContextBuilder {
 		return instance();
 	}
 
-	public ParametersContextBuilder operatorClass(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(DbObjects.OPERATOR_CLASS, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder operatorClass(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(DbObjects.OPERATOR_CLASS, op, arg);
-		return instance();
-	}
-
 	public ParametersContextBuilder assembly(String... arg) {
 		put(DbObjects.ASSEMBLY, arg);
 		return instance();
@@ -345,16 +202,6 @@ public class ParametersContextBuilder {
 
 	public ParametersContextBuilder assembly(Object arg) {
 		put(DbObjects.ASSEMBLY, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder assembly(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(DbObjects.ASSEMBLY, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder assembly(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(DbObjects.ASSEMBLY, op, arg);
 		return instance();
 	}
 
@@ -370,16 +217,6 @@ public class ParametersContextBuilder {
 		return instance();
 	}
 
-	public ParametersContextBuilder constraint(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(CONSTRAINT_NAME, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder constraint(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(CONSTRAINT_NAME, op, arg);
-		return instance();
-	}
-
 	public ParametersContextBuilder index(String... arg) {
 		put(SchemaProperties.INDEX_NAME, arg);
 		return instance();
@@ -387,16 +224,6 @@ public class ParametersContextBuilder {
 
 	public ParametersContextBuilder index(Object arg) {
 		put(SchemaProperties.INDEX_NAME, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder index(SqlComparisonOperator op, String... arg) {
-		putOperatorValues(SchemaProperties.INDEX_NAME, op, arg);
-		return instance();
-	}
-
-	public ParametersContextBuilder index(SqlComparisonOperator op, Object arg) {
-		putOperatorValues(SchemaProperties.INDEX_NAME, op, arg);
 		return instance();
 	}
 

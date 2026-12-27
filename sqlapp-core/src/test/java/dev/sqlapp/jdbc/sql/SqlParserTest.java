@@ -75,10 +75,10 @@ public class SqlParserTest extends AbstractTest {
 		String resultSql = """
 				select * from test
 				where 0=0
-				  and a = ?
-				  and b like ?
-				  and c like ?
-				  and d IN (?,?)
+				  and a= ?
+				  and b like  ?
+				  and c like   ?
+				  and d in (?,?)
 				""";
 		final SqlExecuter sql = new SqlExecuter(sqlText);
 		final SqlNode node = parser.parse(dialect, sql.toString());
@@ -113,7 +113,7 @@ public class SqlParserTest extends AbstractTest {
 		String resultSql = """
 				select * from test
 				where 0=0
-				  and a = ?
+				  and a= ?
 				  and b like ?
 				  and b like ?
 				  and c like ?
@@ -181,9 +181,9 @@ public class SqlParserTest extends AbstractTest {
 		String resultSql = """
 				select * from test
 				where 0=0
-				  and a = ?
+				  and a= ?
 				 \s
-				  and d IN (?,?)
+				  and d in (?,?)
 				  ORDER BY aaa,bbb
 				""";
 		final SqlExecuter sql = new SqlExecuter(sqlText);
@@ -376,7 +376,7 @@ public class SqlParserTest extends AbstractTest {
 
 					     SELECT *
 					     FROM TABA
-					     WHERE ID = ?
+					     WHERE ID= ?
 					  )
 					""";
 		assertEquals(expected.trim(), sqlParameters.getSql().trim());

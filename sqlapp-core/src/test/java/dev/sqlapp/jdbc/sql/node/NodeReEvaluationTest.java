@@ -3,6 +3,7 @@ package dev.sqlapp.jdbc.sql.node;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashMap;
@@ -16,7 +17,6 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
@@ -58,7 +58,7 @@ class NodeReEvaluationTest {
 		String sql = parameters.getSql();
 		assertTrue(SqlReEvaluator.reEval(Map.of("tenant", 2, "ids", List.of(4, 3)), parameters));
 		assertEquals(sql, parameters.getSql());
-		assertEquals(List.of(2, 3, 4), values(parameters));
+		assertEquals(List.of(2, 4, 3), values(parameters));
 		assertEquals(List.of(0, 1, 2),
 				parameters.getBindParameters().stream().map(holder -> holder.getBindParameter().getOrdinal()).toList());
 	}
@@ -67,7 +67,12 @@ class NodeReEvaluationTest {
 	void changedArraySizeDoesNotPartiallyUpdateBindings() {
 		Node node = parse("SELECT * FROM t WHERE tenant=/*tenant*/0 AND id IN /*ids*/(0)");
 		SqlParameterCollection parameters = node.eval(Map.of("tenant", 1, "ids", List.of(1, 2)));
-		for (List<Integer> ids : List.of(List.<Integer>of(), List.of(3), List.of(3, 4, 5))) {
+		assertThrows(IllegalArgumentException.class,
+				() -> SqlReEvaluator.reEval(Map.of("tenant", 2, "ids", List.of()), parameters));
+		assertThrows(IllegalArgumentException.class,
+				() -> SqlReEvaluator.reEval(Map.of("tenant", List.of(2), "ids", List.of(3, 4)), parameters));
+		assertEquals(List.of(1, 1, 2), values(parameters));
+		for (List<Integer> ids : List.of(List.of(3), List.of(3, 4, 5))) {
 			assertFalse(SqlReEvaluator.reEval(Map.of("tenant", 2, "ids", ids), parameters));
 			assertEquals(List.of(1, 1, 2), values(parameters));
 		}
@@ -80,37 +85,6 @@ class NodeReEvaluationTest {
 		parameters.fixed();
 		assertTrue(SqlReEvaluator.reEval(Map.of(), parameters));
 		assertEquals(List.of(1, 2), values(parameters));
-	}
-
-	@Test
-	void emptyArrayCannotGrowWithoutRebuildingSql() {
-		Node node = parse("id IN /*ids*/(0)");
-		SqlParameterCollection parameters = node.eval(Map.of("ids", List.of()));
-		assertFalse(SqlReEvaluator.reEval(Map.of("ids", List.of(1)), parameters));
-		assertEquals(List.of(), values(parameters));
-	}
-
-	@Test
-	void changedArrayOperatorRequiresNewSql() {
-		Node node = parse("id IN /*ids*/(0)");
-		ParametersContext context = new ParametersContext();
-		context.put("ids", List.of(1, 2));
-		SqlParameterCollection parameters = node.eval(context);
-		context.putOperator("ids", SqlComparisonOperator.NOT_IN);
-		assertFalse(SqlReEvaluator.reEval(context, parameters));
-		assertEquals(List.of(1, 2), values(parameters));
-	}
-
-	@Test
-	void reEvaluationRetainsArrayValueConversion() {
-		Node node = parse("name LIKE /*names*/('sample')");
-		ParametersContext context = new ParametersContext();
-		context.put("names", List.of("a", "b"));
-		context.putOperator("names", SqlComparisonOperator.STARTS_WITH);
-		SqlParameterCollection parameters = node.eval(context);
-		context.put("names", List.of("c", "d"));
-		assertTrue(SqlReEvaluator.reEval(context, parameters));
-		assertEquals(List.of("c%", "d%"), values(parameters));
 	}
 
 	@Test

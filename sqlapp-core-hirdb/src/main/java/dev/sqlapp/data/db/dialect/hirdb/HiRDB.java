@@ -674,4 +674,13 @@ public class HiRDB extends Dialect {
 			final dev.sqlapp.data.db.datatype.DataType dataType) {
 		return dev.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
 	}
+
+	/**
+	 * The documented limit of HiRDB Version 9. The limit of Version 10 is assumed to
+	 * be the same.
+	 */
+	@Override
+	public int getMaxInListSize() {
+		return 30000;
+	}
 }

@@ -101,22 +101,22 @@ class NodeReviewFix2Test {
 
 	@Test
 	void intervalSecondIsConsumedWhole() {
-		assertEquals("a = /*x*/INTERVAL '1' SECOND", matchedValue("a = /*x*/INTERVAL '1' SECOND"));
+		assertEquals("/*x*/INTERVAL '1' SECOND", matchedValue("a = /*x*/INTERVAL '1' SECOND"));
 		assertEquals("SELECT ?", parse("SELECT /*x*/INTERVAL '1' SECOND").eval(Map.of("x", 1)).getSql().trim());
 	}
 
 	@Test
 	void intervalPrecisionIsConsumedWhole() {
-		assertEquals("a = /*x*/INTERVAL '100' DAY(3)", matchedValue("a = /*x*/INTERVAL '100' DAY(3)"));
-		assertEquals("a = /*x*/INTERVAL '1 2:3:4.5' DAY TO SECOND(3)",
+		assertEquals("/*x*/INTERVAL '100' DAY(3)", matchedValue("a = /*x*/INTERVAL '100' DAY(3)"));
+		assertEquals("/*x*/INTERVAL '1 2:3:4.5' DAY TO SECOND(3)",
 				matchedValue("a = /*x*/INTERVAL '1 2:3:4.5' DAY TO SECOND(3)"));
-		assertEquals("a = /*x*/INTERVAL '1-2' YEAR(2) TO MONTH",
+		assertEquals("/*x*/INTERVAL '1-2' YEAR(2) TO MONTH",
 				matchedValue("a = /*x*/INTERVAL '1-2' YEAR(2) TO MONTH"));
 	}
 
 	@Test
 	void timestampWithTimeZoneIsConsumedWhole() {
-		assertEquals("a = /*x*/TIMESTAMP WITH TIME ZONE '2026-01-01 00:00:00+09:00'",
+		assertEquals("/*x*/TIMESTAMP WITH TIME ZONE '2026-01-01 00:00:00+09:00'",
 				matchedValue("a = /*x*/TIMESTAMP WITH TIME ZONE '2026-01-01 00:00:00+09:00'"));
 	}
 

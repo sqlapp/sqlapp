@@ -84,7 +84,7 @@ class SqlRegistryRegressionTest {
 		SqlEvaluationOptions options = SqlEvaluationOptions.of(dialect, registry);
 		for (int value : new int[] { 1, 2 }) {
 			SqlParameterCollection result = query.eval(Map.of("id", value), options);
-			assertEquals("SELECT * FROM t WHERE id = ?", result.getSql().trim());
+			assertEquals("SELECT * FROM t WHERE id= ?", result.getSql().trim());
 			assertEquals(value, result.getBindParameters().get(0).getBindParameter().getValue());
 		}
 		registry.put("part", "other_id=/*id*/0");

@@ -494,4 +494,13 @@ public class SqlServer2000 extends Dialect {
 			dev.sqlapp.data.schemas.Constraint requested) {
 		return false;
 	}
+
+	/**
+	 * A request accepts 2,100 procedure parameters. The driver runs a prepared
+	 * statement through a system procedure that uses up to three of them.
+	 */
+	@Override
+	public int getMaxStatementParameterCount() {
+		return 2097;
+	}
 }

@@ -28,7 +28,6 @@ import java.util.Set;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.SimpleBeanUtils;
 import dev.sqlapp.util.ToStringBuilder;
@@ -42,8 +41,6 @@ import dev.sqlapp.util.ToStringBuilder;
 public class ParametersContext implements javax.script.Bindings, Cloneable {
 
 	private Map<String, Object> internalMap = map();
-
-	private Map<String, SqlComparisonOperator> operatorMap = map();
 
 	private Table table;
 
@@ -79,24 +76,10 @@ public class ParametersContext implements javax.script.Bindings, Cloneable {
 	}
 
 	/**
-	 * @return the operatorMap
-	 */
-	protected Map<String, SqlComparisonOperator> getOperatorMap() {
-		return operatorMap;
-	}
-
-	/**
 	 * @param internalMap the internalMap to set
 	 */
 	protected void setInternalMap(Map<String, Object> internalMap) {
 		this.internalMap = internalMap;
-	}
-
-	/**
-	 * @param operatorMap the operatorMap to set
-	 */
-	protected void setOperatorMap(Map<String, SqlComparisonOperator> operatorMap) {
-		this.operatorMap = operatorMap;
 	}
 
 	@Override
@@ -148,33 +131,6 @@ public class ParametersContext implements javax.script.Bindings, Cloneable {
 	public void put(Object value) {
 		Map<String, Object> map = SimpleBeanUtils.toMap(value);
 		getInternalMap().putAll(map);
-	}
-
-	/**
-	 * Called when a list bind, such as <code>IN /&#42;ids&#42;/(0)</code>, is
-	 * evaluated without any value, so that its condition is left out of the SQL.
-	 * Does nothing by default.
-	 * 
-	 * @param name the parameter name
-	 */
-	public void onEmptyList(String name) {
-	}
-
-	public SqlComparisonOperator getOperator(String name) {
-		return getOperatorMap().get(name);
-	}
-
-	public SqlComparisonOperator putOperator(String name, SqlComparisonOperator value) {
-		return getOperatorMap().put(name, value);
-	}
-
-	public void putOperatorValue(String name, SqlComparisonOperator op, Object arg) {
-		put(name, arg);
-		putOperator(name, op);
-	}
-
-	public SqlComparisonOperator removeOperator(String name) {
-		return getOperatorMap().remove(name);
 	}
 
 	@Override
@@ -231,7 +187,6 @@ public class ParametersContext implements javax.script.Bindings, Cloneable {
 	public ParametersContext clone() {
 		ParametersContext context = new ParametersContext();
 		context.internalMap = CommonUtils.map(this.getInternalMap());
-		context.operatorMap = CommonUtils.map(this.getOperatorMap());
 		return context;
 	}
 

@@ -104,14 +104,6 @@ class JdbcBatchUpdateSafetyTest {
 	}
 
 	@Test
-	void dynamicParameterOperatorsRequireExplicitEvaluation() {
-		ParametersContext context = new ParametersContext();
-		context.putOperatorValue("id", SqlComparisonOperator.GT, 1);
-		JdbcBatchUpdateHandler handler = new JdbcBatchUpdateHandler(parse("DELETE FROM t WHERE id=/*id*/0"));
-		assertThrows(IllegalArgumentException.class, () -> handler.execute(null, List.of(context)));
-	}
-
-	@Test
 	void dynamicListsCanChangeTheirNumberOfBindVariables() throws Exception {
 		JdbcBatchUpdateHandler handler = new JdbcBatchUpdateHandler(parse("DELETE FROM t WHERE id IN /*ids*/(0)"));
 		handler.setEvaluateSqlPerRow(true);

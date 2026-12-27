@@ -308,4 +308,10 @@ public class Firebird extends Dialect {
 			final dev.sqlapp.data.db.datatype.DataType dataType) {
 		return dev.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
 	}
+
+	/** Firebird before 5.0 rejects longer lists. */
+	@Override
+	public int getMaxInListSize() {
+		return 1499;
+	}
 }

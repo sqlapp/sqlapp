@@ -41,7 +41,6 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DoubleKeyMap;
 
@@ -94,7 +93,7 @@ public abstract class AbstractSchemaDataSourceCommand extends AbstractDataSource
 		});
 		final DoubleKeyMap<String, String, Table> tableMap = CommonUtils.doubleKeyMap();
 		final ParametersContext context = ParametersContextBuilder.create()
-				.catalogName(SqlComparisonOperator.IN, catalogNames).schemaName(SqlComparisonOperator.IN, schemaNames)
+				.catalogName(catalogNames).schemaName(schemaNames)
 				.build();
 		final TableReader tableReader = schemaReader.getTableReader();
 		final List<Table> tables = tableReader.getAllFull(connection, context);
@@ -164,7 +163,7 @@ public abstract class AbstractSchemaDataSourceCommand extends AbstractDataSource
 			return;
 		}
 		final ParametersContext context = ParametersContextBuilder.create()
-				.schemaName(SqlComparisonOperator.IN, schemaNames).tableName(SqlComparisonOperator.IN, tableNames)
+				.schemaName(schemaNames).tableName(tableNames)
 				.build();
 		final List<Table> tables = tableReader.getAllFull(connection, context);
 		tables.forEach(t -> {

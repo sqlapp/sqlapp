@@ -22,6 +22,7 @@ package dev.sqlapp.jdbc.sql;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -105,6 +106,23 @@ class TwoWaySqlBundledResourcesTest {
 			"sqlapp-core-oracle/src/main/resources/dev/sqlapp/data/db/dialect/oracle/metadata/rolePrivileges.sql",
 			"sqlapp-core-oracle/src/main/resources/dev/sqlapp/data/db/dialect/oracle/metadata/userPrivileges.sql");
 
+	/**
+	 * Resources with a list that is always required. Their readers do not run them
+	 * for an empty list; a test in each module proves it.
+	 */
+	static final Set<String> REQUIRED_LIST_RESOURCES = Set.of(
+			"sqlapp-core-informix/src/main/resources/dev/sqlapp/data/db/dialect/informix/metadata/indexOperatorClasses.sql",
+			"sqlapp-core-informix/src/main/resources/dev/sqlapp/data/db/dialect/informix/metadata/indexRoutines.sql",
+			"sqlapp-core-informix/src/main/resources/dev/sqlapp/data/db/dialect/informix/metadata/routinePrivilegeParameters.sql",
+			"sqlapp-core-oracle/src/main/resources/dev/sqlapp/data/db/dialect/oracle/metadata/mviewDefinitions10g.sql",
+			"sqlapp-core-phoenix/src/main/resources/dev/sqlapp/data/db/dialect/phoenix/metadata/indexColumns.sql",
+			"sqlapp-core-postgres/src/main/resources/dev/sqlapp/data/db/dialect/postgres/metadata/typeById.sql",
+			"sqlapp-core-sybase/src/main/resources/dev/sqlapp/data/db/dialect/sybase/metadata/columnDefinitions.sql");
+
+	/** Catalog function calls that take one schema and one table. */
+	static final Set<String> SINGLE_NAME_RESOURCES = Set.of("columnComments2000.sql", "tableComments2000.sql",
+			"columnComments.sql", "tableComments.sql");
+
 	private final SqlParser parser = SqlParser.getInstance();
 	private final Dialect dialect = DialectResolver.getInstance().getDefaultDialect();
 
@@ -167,6 +185,7 @@ class TwoWaySqlBundledResourcesTest {
 		context.put("dbLinkName", List.of("DBL_A"));
 		context.put("definitionName", List.of("DEF_A"));
 		context.put("definitionOwner", List.of("OWN_A"));
+		context.put("definitionIds", List.of(1));
 		context.put("dimensionName", List.of("DIM_A"));
 		context.put("directoryName", List.of("DIR_A"));
 		context.put("domainName", List.of("DOM_A"));
@@ -177,12 +196,14 @@ class TwoWaySqlBundledResourcesTest {
 		context.put("hasPageSize", Boolean.TRUE);
 		context.put("id", List.of(1));
 		context.put("indexName", List.of("IDX_A"));
+		context.put("indexNames", List.of("IDX_A"));
 		context.put("maskName", List.of("MASK_A"));
 		context.put("mvewLogName", List.of("MVL_A"));
 		context.put("mviewName", List.of("MV_A"));
 		context.put("objectName", List.of("OBJ_A"));
 		context.put("objectType", List.of("TABLE"));
 		context.put("oid", List.of(1));
+		context.put("operatorClassIds", List.of(1));
 		context.put("operatorClassName", List.of("OPCLASS_A"));
 		context.put("operatorName", List.of("OP_A"));
 		context.put("packageName", List.of("PKG_A"));
@@ -195,6 +216,7 @@ class TwoWaySqlBundledResourcesTest {
 		context.put("readerOptions", Map.of("excludeSystemObjects", Boolean.TRUE, "readDefinition", Boolean.TRUE));
 		context.put("relkind", List.of("r"));
 		context.put("roleName", List.of("ROLE_A"));
+		context.put("routineIds", List.of(1));
 		context.put("routineName", List.of("RTN_A"));
 		context.put("ruleName", List.of("RULE_A"));
 		context.put("scheduleName", List.of("SCHED_A"));
@@ -205,9 +227,11 @@ class TwoWaySqlBundledResourcesTest {
 		context.put("tableName", List.of("TBL_A"));
 		context.put("tableSpaceName", List.of("TS_A"));
 		context.put("triggerName", List.of("TRG_A"));
+		context.put("typeId", 1L);
 		context.put("typeName", List.of("TYPE_A"));
 		context.put("userName", List.of("USR_A"));
 		context.put("viewName", List.of("VW_A"));
+		context.put("xmlSchemaName", List.of("XSC_A"));
 		return context;
 	}
 
@@ -252,6 +276,7 @@ class TwoWaySqlBundledResourcesTest {
 		expectedEmptyFixtureResources.addAll(READER_OPTIONS_FIXTURE_RESOURCES);
 		expectedEmptyFixtureResources.addAll(HAS_PAGE_SIZE_FIXTURE_RESOURCES);
 		expectedEmptyFixtureResources.addAll(DBA_OR_USER_FIXTURE_RESOURCES);
+		expectedEmptyFixtureResources.addAll(REQUIRED_LIST_RESOURCES);
 
 		final Set<String> actualEmptyFixtureResources = new TreeSet<>();
 		final Map<String, String> populatedFailures = new LinkedHashMap<>();
@@ -260,6 +285,9 @@ class TwoWaySqlBundledResourcesTest {
 
 		final ParametersContext populated = fixedPopulatedContext();
 		final ParametersContext alternate = fixedAlternateContext();
+		final ParametersContext singleNames = fixedPopulatedContext();
+		singleNames.put("schemaName", "SCH_A");
+		singleNames.put("tableName", "TBL_A");
 
 		for (final Path file : sqlFiles) {
 			final String relative = repoRoot.relativize(file).toString().replace('\\', '/');
@@ -283,7 +311,8 @@ class TwoWaySqlBundledResourcesTest {
 			}
 
 			try {
-				final SqlParameterCollection evaluated = node.eval(populated);
+				final SqlParameterCollection evaluated = node.eval(
+						SINGLE_NAME_RESOURCES.contains(file.getFileName().toString()) ? singleNames : populated);
 				assertNotNull(evaluated.getSql(), relative);
 				assertFalse(evaluated.getSql().isBlank(), "Empty SQL after populated eval: " + relative);
 			} catch (final RuntimeException e) {
@@ -291,6 +320,10 @@ class TwoWaySqlBundledResourcesTest {
 			}
 
 			try {
+				if (REQUIRED_LIST_RESOURCES.contains(relative)) {
+					assertThrows(IllegalArgumentException.class, () -> node.eval(alternate), relative);
+					continue;
+				}
 				final SqlParameterCollection evaluated = node.eval(alternate);
 				assertNotNull(evaluated.getSql(), relative);
 				assertFalse(evaluated.getSql().isBlank(), "Empty SQL after alternate eval: " + relative);

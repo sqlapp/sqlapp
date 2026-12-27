@@ -17,9 +17,35 @@ The default batch path checks the node structure once before preparing any
 statement. It accepts ordinary scalar bind variables, SQL text and parameter
 markers. It rejects conditionals, loops, variable-length bind lists, SQL
 replacement/output, includes and custom node types with an actionable error.
-`ParametersContext` operator overrides also require the dynamic path. A SQL
-string constructed directly with `new SqlNode(sql)` is treated as fixed text;
+A SQL string constructed directly with `new SqlNode(sql)` is treated as fixed text;
 use the parser for template directives.
+
+## One value or a list
+
+The sample decides whether a bind takes one value or a list; the number of values
+never does.
+
+| Template | Value | Result |
+|---|---|---|
+| `id = /*id*/0` | One value or null | `id = ?` |
+| `id = /*id*/0` | Collection or array | Error, also for one element |
+| `id IN /*ids*/(0)` | Collection or array | One bind for each element, in its order |
+| `id IN /*ids*/(0)` | One value | `id IN (?)` |
+| `id IN /*ids*/(0)` | Null or empty | Error; put the condition inside `/*if isNotEmpty(ids)*/` |
+
+`byte[]`, `char[]`, LOB, stream and buffer values are always one value. An array is
+also one value for a resolved Schema column or a bind with a type such as
+`/*v;type=ARRAY*/0`.
+
+A list becomes one `IN`, except when the dialect has a documented limit for one list:
+1,000 for Oracle before 23ai, 1,499 for Firebird before 5.0, 65,535 for later
+versions of both, and 30,000 for HiRDB. A longer list is written as `(id IN (...) OR id IN (...))`, and
+`NOT IN` with `AND`. This needs a plain column on the left side; for an expression
+such as `UPPER(name)` a longer list is an error. Pass the dialect to the parser or to
+the evaluation: SQL without a dialect is not divided. A statement with more binds than
+its database accepts fails with the count and the limit.
+
+## Dynamic templates
 
 For dynamic templates, opt into evaluation of each row:
 

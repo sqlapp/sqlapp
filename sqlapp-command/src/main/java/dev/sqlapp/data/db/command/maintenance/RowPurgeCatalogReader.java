@@ -9,7 +9,6 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.SchemaReader;
 import dev.sqlapp.data.db.metadata.TableReader;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.parameter.ParametersContextBuilder;
 import dev.sqlapp.data.schemas.Schema;
@@ -46,8 +45,8 @@ public final class RowPurgeCatalogReader {
 		}
 		final TableReader tableReader = schemaReader.getTableReader();
 		final ParametersContext context = ParametersContextBuilder.create()
-				.schemaName(SqlComparisonOperator.IN, schemas.toArray(new String[0]))
-				.tableName(SqlComparisonOperator.IN, tables.toArray(new String[0])).build();
+				.schemaName(schemas.toArray(new String[0]))
+				.tableName(tables.toArray(new String[0])).build();
 		return tableReader.getAllFull(connection, context);
 	}
 }

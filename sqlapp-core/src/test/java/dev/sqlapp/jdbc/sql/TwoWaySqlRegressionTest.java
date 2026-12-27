@@ -145,7 +145,13 @@ class TwoWaySqlRegressionTest {
 		for (int i = 1; i <= 1001; i++) {
 			many.add(i);
 		}
-		final SqlParameterCollection split = node.eval(Map.of("ids", many));
+		final Dialect limited = new Dialect(null) {
+			@Override
+			public int getMaxInListSize() {
+				return 1000;
+			}
+		};
+		final SqlParameterCollection split = node.eval(Map.of("ids", many), SqlEvaluationOptions.of(limited));
 		final String splitSql = normalize(split.getSql());
 		assertTrue(splitSql.startsWith("SELECT * FROM t WHERE ( id IN (?"), splitSql);
 		assertTrue(splitSql.contains(") OR id IN (?) )"), splitSql);

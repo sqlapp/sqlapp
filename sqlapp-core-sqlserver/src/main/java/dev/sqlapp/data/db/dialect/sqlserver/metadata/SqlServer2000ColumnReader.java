@@ -32,6 +32,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.ColumnReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
@@ -102,8 +103,11 @@ public class SqlServer2000ColumnReader extends ColumnReader {
 	protected void setColumnComments(Connection connection, ParametersContext context, final List<Column> columns,
 			String schemaName, String tableName) {
 		SqlNode node = getSqlNodeCache().getString("columnComments2000.sql");
-		context.put(TABLE_NAME, tableName);
-		execute(connection, node, context, new ResultSetNextHandler() {
+		// The comment function takes one schema and one table.
+		final ParametersContext parameters = context.clone();
+		parameters.put(SchemaProperties.SCHEMA_NAME.getLabel(), schemaName);
+		parameters.put(SchemaProperties.TABLE_NAME.getLabel(), tableName);
+		execute(connection, node, parameters, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String columnName = getString(rs, "objname");

@@ -49,6 +49,12 @@ class TwoWaySqlProblemsToFixTest {
 
 	private final SqlParser parser = SqlParser.getInstance();
 	private final Dialect dialect = DialectResolver.getInstance().getDefaultDialect();
+	private final Dialect oracleLike = new Dialect(null) {
+		@Override
+		public int getMaxInListSize() {
+			return 1000;
+		}
+	};
 
 	private static String normalize(final String sql) {
 		return sql.replaceAll("\\s+", " ").replaceAll(",\\s*", ", ").trim();
@@ -133,13 +139,12 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 4: long NOT IN list must retain column, keep NOT IN and join chunks with AND")
 	void notInListOver1000ValuesSplitsWithColumnAndAnd() {
 		final List<Integer> ids = new ArrayList<>(1001);
 		for (int i = 1; i <= 1001; i++) {
 			ids.add(i);
 		}
-		final SqlParameterCollection evaluated = parser.parse(dialect, "SELECT * FROM t WHERE c NOT IN /*ids*/(0)")
+		final SqlParameterCollection evaluated = parser.parse(oracleLike, "SELECT * FROM t WHERE c NOT IN /*ids*/(0)")
 				.eval(Map.of("ids", ids));
 		final String sql = normalize(evaluated.getSql());
 		assertTrue(sql.startsWith("SELECT * FROM t WHERE ( c NOT IN (?"), sql);
@@ -148,7 +153,6 @@ class TwoWaySqlProblemsToFixTest {
 	}
 
 	@Test
-	@Disabled("Phase 4: byte[] must be treated as one scalar bind even inside IN list")
 	void byteArrayIsBoundAsSingleScalarElementInList() {
 		final byte[] payload = new byte[] { 1, 2, 3 };
 		final SqlParameterCollection evaluated = parser.parse(dialect, "SELECT * FROM t WHERE data IN /*x*/(0)")

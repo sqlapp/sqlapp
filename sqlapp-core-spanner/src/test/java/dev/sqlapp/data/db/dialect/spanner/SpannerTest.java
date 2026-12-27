@@ -96,7 +96,7 @@ public class SpannerTest {
 		table.getColumns().add(identity);
 		assertTrue(dialect.supportsIdentity());
 		assertTrue(dialect.supportsInsertReturningResultSet());
-		assertEquals(950, dialect.getMaxStatementParameterCount());
+		assertEquals(10000, dialect.getMaxStatementParameterCount());
 		assertEquals("INSERT INTO parent_table(txt) VALUES (?)\nTHEN RETURN `id`",
 				dialect.handleInsertReturningSql(table, identity, "INSERT INTO parent_table(txt) VALUES (?)"));
 		assertTrue(dialect.supportsMergeReturningResultSet());

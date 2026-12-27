@@ -791,11 +791,11 @@ public final class TwoWaySqlParser {
 			final String rawBody = sql.substring(bodyStart, bodyEnd);
 			final ParsedBindExpr parsed = parseBindExpressionAndOptions(rawBody, start);
 
-			// Token-based lookback for optional preceding column + operator.
-			final ColumnOperatorLookback lookback = lookbackColumnOperator(index);
+			// Only a list can be repeated, so only a list needs the predicate before it.
+			final InPredicate lookback = sample.isList ? lookbackInPredicate(index) : null;
 			final int matchStart;
 			if (lookback != null) {
-				// Trim captured column+operator from the pending static SQL.
+				// Trim the captured predicate from the pending static SQL.
 				final int curStart = currentStaticStart();
 				if (lookback.columnStart <= curStart) {
 					setCurrentStaticRange(-1, -1);
@@ -808,13 +808,16 @@ public final class TwoWaySqlParser {
 			}
 
 			final int matchEnd = tokens.end(sample.lastTokenIndex);
-			final AbstractColumnNode node;
+			final CommentNode node;
 			if (sample.isList) {
 				final BindVariableArrayNode arrayNode = new BindVariableArrayNode();
 				arrayNode.setMatchText(sql.substring(matchStart, matchEnd));
 				arrayNode.setSql(arrayNode.getMatchText());
 				arrayNode.setBindConfig(parsed.expression, parsed.dataType, parsed.direction);
 				arrayNode.setParameterDefinition(new ParameterDefinition(parsed.expression));
+				if (lookback != null) {
+					arrayNode.setPredicate(sql.substring(lookback.columnStart, start), lookback.negated);
+				}
 				node = arrayNode;
 			} else {
 				final BindVariableNode scalarNode = new BindVariableNode();
@@ -825,10 +828,6 @@ public final class TwoWaySqlParser {
 				node = scalarNode;
 			}
 			node.setIndex(matchStart);
-			if (lookback != null) {
-				node.setColumn(lookback.column);
-				node.setOperator(lookback.operator);
-			}
 			addDirectiveNode(node, sample.lastTokenIndex + 1);
 			return sample.lastTokenIndex + 1;
 		}
@@ -1065,10 +1064,11 @@ public final class TwoWaySqlParser {
 			return -1;
 		}
 
-		private record ColumnOperatorLookback(int columnStart, String column, String operator) {
+		/** A column followed by IN or NOT IN directly before a list bind. */
+		private record InPredicate(int columnStart, boolean negated) {
 		}
 
-		private ColumnOperatorLookback lookbackColumnOperator(final int commentTokenIndex) {
+		private InPredicate lookbackInPredicate(final int commentTokenIndex) {
 			final int sStart = currentStaticStart();
 			if (sStart < 0) {
 				return null;
@@ -1081,53 +1081,17 @@ public final class TwoWaySqlParser {
 				return null;
 			}
 
-			// Match operator tokens backward.
-			final String operator;
-			int beforeOp;
-			final Kind k = tokens.kind(idx);
-			if (k == Kind.WORD) {
-				if (tokens.matchesKeyword(idx, "IN") || tokens.matchesKeyword(idx, "LIKE")) {
-					final String word = tokens.text(idx);
-					int prev = idx - 1;
-					while (prev >= staticTokenFloor && tokens.kind(prev) == Kind.WHITESPACE) {
-						prev--;
-					}
-					if (prev >= staticTokenFloor && tokens.start(prev) >= sStart
-							&& tokens.matchesKeyword(prev, "NOT")) {
-						operator = tokens.text(prev) + " " + word;
-						beforeOp = prev - 1;
-					} else {
-						operator = word;
-						beforeOp = idx - 1;
-					}
-				} else if (tokens.matchesKeyword(idx, "REGEXP")) {
-					operator = tokens.text(idx);
-					beforeOp = idx - 1;
-				} else {
-					return null;
-				}
-			} else if (k == Kind.SYMBOL && tokens.end(idx) - tokens.start(idx) == 1) {
-				final char c2 = sql.charAt(tokens.start(idx));
-				if (c2 != '=' && c2 != '>' && c2 != '<') {
-					return null;
-				}
-				if (idx - 1 >= staticTokenFloor && tokens.start(idx - 1) >= sStart
-						&& tokens.kind(idx - 1) == Kind.SYMBOL
-						&& tokens.end(idx - 1) == tokens.start(idx)) {
-					final char c1 = sql.charAt(tokens.start(idx - 1));
-					if ((c2 == '=' && (c1 == '>' || c1 == '<' || c1 == '!' || c1 == '^'))
-							|| (c2 == '>' && c1 == '<')) {
-						operator = sql.substring(tokens.start(idx - 1), tokens.end(idx));
-						beforeOp = idx - 2;
-					} else {
-						return null;
-					}
-				} else {
-					operator = String.valueOf(c2);
-					beforeOp = idx - 1;
-				}
-			} else {
+			if (!tokens.matchesKeyword(idx, "IN")) {
 				return null;
+			}
+			int beforeOp = idx - 1;
+			while (beforeOp >= staticTokenFloor && tokens.kind(beforeOp) == Kind.WHITESPACE) {
+				beforeOp--;
+			}
+			final boolean negated = beforeOp >= staticTokenFloor && tokens.start(beforeOp) >= sStart
+					&& tokens.matchesKeyword(beforeOp, "NOT");
+			if (negated) {
+				beforeOp--;
 			}
 
 			// Skip whitespace before operator and match a qualified or simple column identifier.
@@ -1140,7 +1104,6 @@ public final class TwoWaySqlParser {
 			if (!isColumnIdentifierToken(beforeOp)) {
 				return null;
 			}
-			final int columnEnd = tokens.end(beforeOp);
 			int columnStart = tokens.start(beforeOp);
 			int cur = beforeOp;
 			while (true) {
@@ -1166,7 +1129,7 @@ public final class TwoWaySqlParser {
 			if (!isValidColumnPredecessor(cur, sStart)) {
 				return null;
 			}
-			return new ColumnOperatorLookback(columnStart, sql.substring(columnStart, columnEnd), operator);
+			return new InPredicate(columnStart, negated);
 		}
 
 		private boolean isValidColumnPredecessor(final int columnTokenIdx, final int sStart) {

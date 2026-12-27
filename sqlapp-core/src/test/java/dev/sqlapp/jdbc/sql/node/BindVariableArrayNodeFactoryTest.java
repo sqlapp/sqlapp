@@ -27,7 +27,6 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.parameter.ParametersContext;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
@@ -48,19 +47,15 @@ public class BindVariableArrayNodeFactoryTest {
 		BindVariableArrayNode node = list.get(i++);
 		assertEquals("aaa in /*aaa*/(1)", node.getMatchText());
 		assertEquals("aaa", node.getExpression());
-		assertEquals("in", node.getOperator());
 		node = list.get(i++);
 		assertEquals("bbb in /*bbb*/('2')", node.getMatchText());
 		assertEquals("bbb", node.getExpression());
-		assertEquals("in", node.getOperator());
 		node = list.get(i++);
 		assertEquals("ccc in /*ccc*/(1, 2)", node.getMatchText());
 		assertEquals("ccc", node.getExpression());
-		assertEquals("in", node.getOperator());
 		node = list.get(i++);
 		assertEquals("ddd\nin /*ddd*/('a' , 'b')", node.getMatchText());
 		assertEquals("ddd", node.getExpression());
-		assertEquals("in", node.getOperator());
 	}
 
 	@Test
@@ -83,117 +78,13 @@ public class BindVariableArrayNodeFactoryTest {
 		context.put("aval", new int[] { 2, 1 });
 		SqlParameterCollection sqlParameterCollection = node.eval(context);
 		assertEquals(1, node.getIndex());
-		assertEquals("aaa IN (?,?)", sqlParameterCollection.getSql());
-		assertEquals(1, sqlParameterCollection.getBindParameters().get(0).getBindParameter().getValue());
-		assertEquals(2, sqlParameterCollection.getBindParameters().get(1).getBindParameter().getValue());
+		assertEquals("aaa in (?,?)", sqlParameterCollection.getSql());
+		assertEquals(2, sqlParameterCollection.getBindParameters().get(0).getBindParameter().getValue());
+		assertEquals(1, sqlParameterCollection.getBindParameters().get(1).getBindParameter().getValue());
 		//
 		context.put("aval", 1);
-		context.putOperator("aval", SqlComparisonOperator.EQ);
 		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa = ?", sqlParameterCollection.getSql());
-		//
-		context.putOperator("aval", SqlComparisonOperator.NEQ);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa <> ?", sqlParameterCollection.getSql());
-		//
-		context.put("aval", "a");
-		context.putOperator("aval", SqlComparisonOperator.NOT_LIKE);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa NOT LIKE ?", sqlParameterCollection.getSql());
-		//
-		context.put("aval", "a");
-		context.putOperator("aval", SqlComparisonOperator.LIKE);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa LIKE ?", sqlParameterCollection.getSql());
-		assertEquals("a", sqlParameterCollection.getBindParameters().get(0).getBindParameter().getValue());
-		//
-		context.put("aval", "a");
-		context.putOperator("aval", SqlComparisonOperator.STARTS_WITH);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa LIKE ?", sqlParameterCollection.getSql());
-		assertEquals("a%", sqlParameterCollection.getBindParameters().get(0).getBindParameter().getValue());
-		//
-		context.put("aval", "a");
-		context.putOperator("aval", SqlComparisonOperator.ENDS_WITH);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa LIKE ?", sqlParameterCollection.getSql());
-		assertEquals("%a", sqlParameterCollection.getBindParameters().get(0).getBindParameter().getValue());
-		//
-		context.put("aval", "a");
-		context.putOperator("aval", SqlComparisonOperator.CONTAINS);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa LIKE ?", sqlParameterCollection.getSql());
-		assertEquals("%a%", sqlParameterCollection.getBindParameters().get(0).getBindParameter().getValue());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.EQ);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa IN (?,?)", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.NEQ);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa NOT IN (?,?)", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.LIKE);
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa LIKE ? OR aaa LIKE ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.NOT_LIKE);
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" NOT ( aaa LIKE ? OR aaa LIKE ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.GT_AND_LT);
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa > ? AND aaa < ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.GT_AND_LT.reverse());
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa <= ? OR aaa >= ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.GTE_AND_LT);
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa >= ? AND aaa < ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.GTE_AND_LT.reverse());
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa < ? OR aaa >= ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.GT_AND_LTE);
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa > ? AND aaa <= ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.GT_AND_LTE.reverse());
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa <= ? OR aaa > ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.GTE_AND_LTE);
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa >= ? AND aaa <= ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.GTE_AND_LTE.reverse());
-		sqlParameterCollection = node.eval(context);
-		assertEquals(" ( aaa < ? OR aaa > ? ) ", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.BETWEEN);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa BETWEEN ? AND ?", sqlParameterCollection.getSql());
-		//
-		context.put("aval", new int[] { 1, 2 });
-		context.putOperator("aval", SqlComparisonOperator.BETWEEN.reverse());
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa NOT BETWEEN ? AND ?", sqlParameterCollection.getSql());
+		assertEquals("aaa in (?)", sqlParameterCollection.getSql());
 	}
 
 	@Test

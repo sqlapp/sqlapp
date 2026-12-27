@@ -39,7 +39,7 @@ class EmptyListH2Test {
 
 	private void rejects(final Executable work) {
 		final SqlTemplateException failure = assertThrows(SqlTemplateException.class, work);
-		assertTrue(failure.getMessage().contains("List parameter(s) [ids] are empty or null"), failure.getMessage());
+		assertTrue(failure.getMessage().contains("List parameter ids is empty or null"), failure.getMessage());
 		assertTrue(failure.getMissingParameters().isEmpty());
 		assertEquals(List.of(), database.preparedSql, "no SQL may run");
 	}

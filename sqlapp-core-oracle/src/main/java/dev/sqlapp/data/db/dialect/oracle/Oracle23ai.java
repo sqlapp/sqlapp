@@ -85,4 +85,10 @@ public class Oracle23ai extends Oracle21c {
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new Oracle23aiSqlFactoryRegistry(this);
 	}
+
+	/** The limit of one expression list since 23ai. */
+	@Override
+	public int getMaxInListSize() {
+		return 65535;
+	}
 }

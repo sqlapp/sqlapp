@@ -115,7 +115,7 @@ The sample form decides between one value and a list. The number of values never
 | Template | Supplied value | Result |
 |---|---|---|
 | `col = /*x*/0` | Scalar or null | `col = ?` |
-| `col = /*x*/0` | Collection or array, even with one element | Error suggesting `IN /*x*/(0)` or an array type, unless the target is an array |
+| `col = /*x*/0` | Collection or array, even with one element | Error suggesting `IN /*x*/(0)`, unless the target is a resolved Schema column or a declared non-scalar type, such as `ARRAY` or `VECTOR` |
 | `col IN /*xs*/(0)` | Collection or array | One bind for each element, in iteration order |
 | `col IN /*xs*/(0)` | Non-null scalar | `col IN (?)`; metadata readers rely on this |
 | `col IN /*xs*/(0)` | Null or empty | Error, for every context type |
@@ -143,14 +143,28 @@ without support fails clearly. MySQL `SET` columns are strings, not arrays: a Ja
 
 ### Splitting long lists
 
-Keep the limit of 1,000 elements for each `IN`, as a dialect method that a dialect can
-override. Beyond it, repeat the predicate: join `IN` with `OR` and `NOT IN` with
-`AND`, in parentheses.
+A list becomes one `IN`, however long it is. Only a dialect whose database documents a
+maximum number of elements for one list overrides `Dialect.getMaxInListSize()`; the
+default is no limit. SQL evaluated without a dialect is never split.
+
+| Dialect | Elements of one list |
+|---|---|
+| Oracle before 23ai | 1,000 |
+| Oracle 23ai and later | 65,535 |
+| Firebird before 5.0 | 1,499 |
+| Firebird 5.0 and later | 65,535 |
+| HiRDB | 30,000 (documented for Version 9, assumed for Version 10) |
+
+Beyond the limit, repeat the predicate: join `IN` with `OR` and `NOT IN` with `AND`,
+in parentheses.
 
 This is the only place that recognizes the expression before a bind. Accept a plain
 or quoted, optionally qualified, column followed by the exact words `IN` or
-`NOT IN`. For any other left side, a list within the limit expands normally, and a
-longer one fails with guidance.
+`NOT IN`. For any other left side, a list beyond the limit fails with guidance,
+because repeating an expression can change its cost or its result.
+
+Splitting does not reduce the number of binds. A statement with more binds than
+`Dialect.getMaxStatementParameterCount()` fails with the count and the limit.
 
 ### Operator overrides are removed
 
@@ -374,7 +388,8 @@ reduced as above, and unknown parameters are reported explicitly.
 
 ### 4. Values
 
-- Apply the value rules, list splitting and binary scalars; remove sorting.
+- Apply the value rules, list limits of the dialects, the limit of binds for each
+  statement, and binary scalars; remove sorting.
 - Remove operator overrides.
 - Nine bundled list binds are not inside a condition on the same variable, among them
   `typeById.sql` and `mviewDefinitions10g.sql`. For each, prove with a test that callers

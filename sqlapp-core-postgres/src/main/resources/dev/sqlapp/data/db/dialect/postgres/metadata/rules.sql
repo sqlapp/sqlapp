@@ -4,9 +4,9 @@ SELECT
 FROM pg_catalog.pg_rules r
 WHERE 0=0
   /*if isNotEmpty(schemaName)*/
-  AND r.schemaname = /*schemaName*/'public'
+  AND r.schemaname IN /*schemaName*/('public')
   /*end*/
   /*if isNotEmpty(ruleName)*/
-  AND r.rulename = /*ruleName*/''
+  AND r.rulename IN /*ruleName*/('%')
   /*end*/
 ORDER BY r.schemaname, r.rulename

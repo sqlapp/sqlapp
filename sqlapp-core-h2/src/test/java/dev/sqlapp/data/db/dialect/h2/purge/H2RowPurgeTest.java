@@ -47,7 +47,6 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.parameter.ParametersContextBuilder;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 
 /**
  * Row purge on an in-memory H2 2.x database, from the live metadata to the
@@ -107,8 +106,8 @@ class H2RowPurgeTest {
 			names.add(p.tableName());
 		});
 		ParametersContext context = ParametersContextBuilder.create()
-				.schemaName(SqlComparisonOperator.IN, schemas.toArray(new String[0]))
-				.tableName(SqlComparisonOperator.IN, names.toArray(new String[0])).build();
+				.schemaName(schemas.toArray(new String[0]))
+				.tableName(names.toArray(new String[0])).build();
 		return dialect.getCatalogReader().getSchemaReader().getTableReader().getAllFull(c, context);
 	}
 

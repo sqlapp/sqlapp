@@ -381,7 +381,8 @@ SNAPPY・GZIP・ZSTD・LZ4_RAW・従来のLZ4で圧縮されたファイルを�
 失敗するようになりました。これまでは条件がSQLから消え、対象の行が変わるおそれがありました。
 条件を `/*if isNotEmpty(ids)*/` の中に置くか、空のリストではSQLを実行しないでください。
 ツリーセッションのルートクエリーでは `TreeWriteException` になります。
-`sqlapp-core` のテンプレートのクラスは変わりません。
+`sqlapp-core` のテンプレートのクラスも同じように失敗します。
+[2-way SQLの値](#values-in-two-way-sql)を参照してください。
 
 ## sqlapp-jdbcの失敗メッセージとSQLログ {#sqlapp-jdbc-failure-messages-and-sql-log}
 
@@ -594,9 +595,30 @@ BIGTIMEとBIGDATETIMEにはASE 15.5以降が必要です。これらの列をOTH
 
 ## JDBC SQL テンプレートの実行 {#jdbc-sql-template-execution}
 
-`JdbcBatchUpdateHandler` は、最初の行の SQL 構造を後の行に再利用するのではなく、既定の高速バッチ パスで動的テンプレートを拒否するようになりました。 SQL が `reEval()` を使用し続ける問題を修正しました。条件、ループ、可変長バインド リスト、SQL 置換/出力、インクルード、カスタム ノード、またはパラメーター演算子のオーバーライドを使用する場合は、`evaluateSqlPerRow` から `setEvaluateSqlPerRow(true)` を設定します。例とトランザクション境界については、[JDBC SQL テンプレート](data/jdbc-sql.md) を参照してください。バッチ サイズ 1 以下では、すでにすべての行が独立して評価されています。
+`JdbcBatchUpdateHandler` は、最初の行の SQL 構造を後の行に再利用するのではなく、既定の高速バッチ パスで動的テンプレートを拒否するようになりました。 SQL が `reEval()` を使用し続ける問題を修正しました。条件、ループ、可変長バインド リスト、SQL 置換/出力、インクルード、またはカスタム ノードを使用する場合は、`evaluateSqlPerRow` から `setEvaluateSqlPerRow(true)` を設定します。例とトランザクション境界については、[JDBC SQL テンプレート](data/jdbc-sql.md) を参照してください。バッチ サイズ 1 以下では、すでにすべての行が独立して評価されています。
 
 ハンドラー コンストラクターで提供される生成キー コールバックは、通常のコンテキストベースの実行で実行されるようになりました。 SQL レジストリの単一文字列登録、キャッシュ ロード、インクルード拡張、条件分岐、混合 JDBC 結果、および INOUT バインディングの動作も修正されました。コレクション クローンには独立したバインド パラメーター コンテナーが含まれるようになりました。それらの値とストリーム参照は共有されたままになります。パブリック メソッドのシグネチャと Schema XML 形式は保持されます。
+
+## 2-way SQLの値 {#values-in-two-way-sql}
+
+- `col = /*x*/0` は、要素が1つでもコレクションと配列を拒否します。`col IN /*x*/(0)` と書くか、
+  配列を1つの値として渡す場合は `/*x;type=ARRAY*/0` のように型を指定してください。
+- `IN /*xs*/(0)` に空または null のリストを渡すと、`IllegalArgumentException` で失敗します。
+  これまでは条件が消え、不正なSQLが残ることもありました。
+- リストの要素は渡した順序のままです。これまでは並べ替えていました。
+- リストのバインドでも、`byte[]`、`Byte[]`、`char[]` は1つの値です。これまでは要素に展開していました。
+- `Collection` ではない `Iterable`、`Enumeration`、`Map` は1つの値です。先に `List` にコピーしてください。
+- リストを分割するのは、1つの `IN` リストに上限がある dialect だけです。共通の上限 1,000 はなくなり、
+  dialect なしで評価したSQLは分割しません。1,000要素を超えるリストには Oracle の dialect を指定してください。
+  上限を超える場合、単純な列ではない式は失敗します。
+- `Dialect.getMaxStatementParameterCount()` を超えるバインドを含むステートメントは、実行前に失敗します。
+  SQL Server の dialect は新たに 2,097 を、Spanner は 950 に代えて 10,000 を定義します。
+  複数行の INSERT も同じ値で分割します。
+- バインドの前のSQLは書かれたとおりにコピーします。`a=/*a*/1` は `a = ?` ではなく `a= ?` になります。
+- `SqlComparisonOperator`、`ParametersContext` の演算子のメソッド、`ParametersContextBuilder` の
+  演算子の引数を削除しました。`ParametersContext.onEmptyList` も削除しました。
+  `schemaName(SqlComparisonOperator.IN, names)` の代わりに `schemaName(names)` を渡してください。
+  ほかの比較はSQLに書きます。
 
 ## シーケンスとIDENTITYの次の値 {#sequence-and-identity-next-value}
 

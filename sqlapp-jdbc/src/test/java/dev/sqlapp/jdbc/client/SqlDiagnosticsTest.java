@@ -211,7 +211,7 @@ class SqlDiagnosticsTest {
 		assertThrows(SqlBatchException.class,
 				() -> jdbc.sql("UPDATE missing SET item=/*item*/'x'").batchUpdate(List.of(Map.of("item", "secret"))));
 		assertEquals(1, log.messages.size());
-		assertTrue(log.messages.getFirst().contains("UPDATE missing SET item = ?"), log.messages.toString());
+		assertTrue(log.messages.getFirst().contains("UPDATE missing SET item= ?"), log.messages.toString());
 		assertFalse(log.messages.getFirst().contains("secret"));
 	}
 

@@ -473,7 +473,8 @@ An empty or null list for `IN` or `NOT IN` now fails with `SqlTemplateException`
 any SQL runs. Until now its condition disappeared from the SQL, which could change the
 selected rows. Put the condition inside `/*if isNotEmpty(ids)*/`, or do not run the SQL
 for an empty list. In the root query of a tree session the failure is a
-`TreeWriteException`. The template classes of `sqlapp-core` are unchanged.
+`TreeWriteException`. The template classes of `sqlapp-core` now fail in the same way; see
+[Values in two-way SQL](#values-in-two-way-sql).
 
 ## sqlapp-jdbc failure messages and SQL log
 
@@ -781,8 +782,7 @@ TIMESTAMP columns before applying it.
 path instead of reusing the first row's SQL structure for later rows. Fixed SQL
 continues to use `reEval()`. Set `evaluateSqlPerRow` through
 `setEvaluateSqlPerRow(true)` when using conditionals, loops, variable-length bind
-lists, SQL replacement/output, includes, custom nodes or parameter operator
-overrides. See [JDBC SQL templates](data/jdbc-sql.md) for examples and transaction
+lists, SQL replacement/output, includes or custom nodes. See [JDBC SQL templates](data/jdbc-sql.md) for examples and transaction
 boundaries. Batch size 1 or less already evaluates every row independently.
 
 Generated-key callbacks supplied in handler constructors now run on ordinary
@@ -791,6 +791,29 @@ include expansion, conditional branches, mixed JDBC results and INOUT binding
 also have corrected behavior. Collection clones now have independent bind
 parameter containers; their values and stream references remain shared.
 Public method signatures and Schema XML formats are preserved.
+
+## Values in two-way SQL
+
+- `col = /*x*/0` rejects a collection or an array, also with one element. Write
+  `col IN /*x*/(0)`, or declare a type such as `/*x;type=ARRAY*/0` for one array value.
+- An empty or null list for `IN /*xs*/(0)` fails with `IllegalArgumentException`. Its
+  condition disappeared before, and could leave invalid SQL.
+- List elements keep their order. They were sorted before.
+- `byte[]`, `Byte[]` and `char[]` are one value in a list bind. They were expanded.
+- An `Iterable` that is not a `Collection`, an `Enumeration` and a `Map` are one value.
+  Copy them to a `List` first.
+- A list is divided only for a dialect with a limit for one `IN` list. The common limit
+  of 1,000 is gone, and SQL evaluated without a dialect is never divided. Supply the
+  Oracle dialect for lists over 1,000 elements. Over the limit, an expression that is
+  not a plain column fails.
+- A statement with more binds than `Dialect.getMaxStatementParameterCount()` fails
+  before it runs. The SQL Server dialects now define 2,097, and Spanner 10,000 instead
+  of 950. INSERT statements with several rows are divided at the same values.
+- SQL before a bind is copied as written: `a=/*a*/1` becomes `a= ?`, not `a = ?`.
+- `SqlComparisonOperator`, the operator methods of `ParametersContext` and the operator
+  arguments of `ParametersContextBuilder` are removed, with
+  `ParametersContext.onEmptyList`. Pass `schemaName(names)` instead of
+  `schemaName(SqlComparisonOperator.IN, names)`. Write another comparison in the SQL.
 
 ## Sequence and identity next value
 

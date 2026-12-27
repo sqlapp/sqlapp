@@ -28,6 +28,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 
 import dev.sqlapp.data.DataMessageReader;
+import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.exceptions.ExpressionExecutionException;
 import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
@@ -140,7 +141,18 @@ public abstract class Node {
 		final SqlParameterCollection sqlParameters = new SqlParameterCollection(resolved.getDialect());
 		ContextSchemaLookup.initialize(sqlParameters, context, initializer);
 		this.eval(context, sqlParameters, resolved);
+		checkParameterCount(sqlParameters);
 		return sqlParameters;
+	}
+
+	private static void checkParameterCount(final SqlParameterCollection sqlParameters) {
+		final Dialect dialect = sqlParameters.getDialect();
+		if (dialect == null || sqlParameters.getParameterSize() <= dialect.getMaxStatementParameterCount()) {
+			return;
+		}
+		throw new IllegalArgumentException("The SQL has " + sqlParameters.getParameterSize() + " bind parameters, but "
+				+ dialect.getProductName() + " accepts at most " + dialect.getMaxStatementParameterCount()
+				+ " in one statement. Run it in several parts, or load the values into a table and join it");
 	}
 
 	/**

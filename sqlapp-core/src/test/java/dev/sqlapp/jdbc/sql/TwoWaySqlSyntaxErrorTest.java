@@ -295,7 +295,13 @@ class TwoWaySqlSyntaxErrorTest {
 			assertEquals(1001, evaluated.getBindParameters().stream().flatMap(BindParameterHolder::stream).count());
 		}
 		// Qualified column with spaces around '.' must stay intact when split
-		final SqlParameterCollection qualifiedSpaced = parser.parse(dialect,
+		final Dialect limited = new Dialect(null) {
+			@Override
+			public int getMaxInListSize() {
+				return 1000;
+			}
+		};
+		final SqlParameterCollection qualifiedSpaced = parser.parse(limited,
 				"SELECT * FROM t WHERE a . c IN /*ids*/(0)").eval(Map.of("ids", ids));
 		final String qSql = qualifiedSpaced.getSql().replaceAll("\\s+", " ").trim();
 		assertTrue(qSql.contains("a . c IN (?,") && qSql.contains("OR a . c IN (?)"), qSql);

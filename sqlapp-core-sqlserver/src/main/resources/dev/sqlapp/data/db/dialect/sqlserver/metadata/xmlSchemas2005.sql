@@ -11,7 +11,7 @@ WHERE xsc.xml_collection_id <> 1
   /*if isNotEmpty(schemaName) */
   AND s.name IN /*schemaName*/('%')
   /*end*/
-  /*if isNotEmpty(functionName) */
+  /*if isNotEmpty(xmlSchemaName) */
   AND xsc.name IN /*xmlSchemaName*/('%')
   /*end*/
 ORDER BY s.name, xsc.name

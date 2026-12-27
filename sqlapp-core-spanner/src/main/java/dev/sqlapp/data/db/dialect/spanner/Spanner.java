@@ -261,7 +261,7 @@ public class Spanner extends Dialect {
 
 	@Override
 	public int getMaxStatementParameterCount() {
-		return 950;
+		return 10000;
 	}
 
 	@Override

@@ -19,37 +19,40 @@
 
 package dev.sqlapp.jdbc.sql.node;
 
-import java.util.Collections;
+import java.util.ArrayList;
 import java.util.List;
 
 import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.jdbc.sql.BindParameter;
 import dev.sqlapp.jdbc.sql.ParameterDirection;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
-import dev.sqlapp.util.AbstractIterator;
-import dev.sqlapp.util.CommonUtils;
 
 /**
  * IN 句で利用する複数のバインド変数のノード
  *
  * @author satoh
  */
-public class BindVariableArrayNode extends AbstractColumnNode {
+public class BindVariableArrayNode extends CommentNode {
 
 	private String parameterName;
 	private DataType dataType;
 	private ParameterDirection direction;
 
 	/**
-	 * Text captured in front of the column that opens an outer group, such as the
-	 * parenthesis in <code>(col IN (...) OR ...)</code>. It is written once even
-	 * when the condition is repeated.
+	 * The column and <code>IN</code> or <code>NOT IN</code> as written, or null for
+	 * any other text before the list, which stays in the static SQL.
 	 */
-	private String groupPrefix = "";
+	private String predicate;
+	private boolean negated;
+
+	void setPredicate(final String predicate, final boolean negated) {
+		ensureMutable();
+		this.predicate = predicate;
+		this.negated = negated;
+	}
 
 	void setBindConfig(final String parameterName, final DataType dataType, final ParameterDirection direction) {
 		ensureMutable();
@@ -72,44 +75,16 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 	}
 
 	@Override
-	void setColumn(final String column) {
-		ensureMutable();
-		final int start = groupPrefixLength(column);
-		this.groupPrefix = start == 0 ? "" : column.substring(0, start);
-		super.setColumn(start == 0 ? column : column.substring(start));
-	}
-
-	/** Returns the end of the last parenthesis that the column text leaves open. */
-	private static int groupPrefixLength(final String column) {
-		if (column == null) {
-			return 0;
-		}
-		int closed = 0;
-		char quote = 0;
-		for (int i = column.length() - 1; i >= 0; i--) {
-			final char c = column.charAt(i);
-			if (quote != 0) {
-				if (c == quote) {
-					quote = 0;
-				}
-			} else if (c == '"' || c == '`' || c == '\'') {
-				quote = c;
-			} else if (c == ')') {
-				closed++;
-			} else if (c == '(' && closed-- == 0) {
-				return i + 1;
-			}
-		}
-		return 0;
-	}
-
-	@Override
 	boolean eval(final Object context, final SqlParameterCollection sqlParameters, final EvaluationState state) {
-		final Object val = evalExpression(parameterName, context, state);
-		final SqlParameterCollection fragment = new SqlParameterCollection(
-				sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect());
-		fragment.addSql(groupPrefix);
-		addValues(fragment, context, val);
+		final List<BindParameter> parameters = getParameters(context, evalExpression(parameterName, context, state));
+		if (parameters.isEmpty()) {
+			throw new IllegalArgumentException("List parameter " + parameterName
+					+ " is empty or null. Put the condition inside /*if isNotEmpty(" + parameterName
+					+ ")*/ ... /*end*/, or do not run the statement for an empty list");
+		}
+		final Dialect dialect = sqlParameters.getDialect() != null ? sqlParameters.getDialect() : state.dialect();
+		final SqlParameterCollection fragment = new SqlParameterCollection(dialect);
+		addList(fragment, parameters, dialect);
 		sqlParameters.addSql(fragment.getSql());
 		fragment.getBindParameters().forEach(holder -> {
 			holder.getBindParameter().setOrdinal(sqlParameters.getBindParameters().size());
@@ -120,15 +95,35 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 		return true;
 	}
 
-	static final int SPLIT_SIZE = 1000;
-
-	private void addValues(final SqlParameterCollection sqlParameters, final Object context, final Object val) {
-		final String operatorText = this.getColumnOperator(parameterName, context);
-		final List<BindParameter> parameters = getParameters(context, val, operatorText);
-		if (parameters.isEmpty() && context instanceof ParametersContext paramsContext) {
-			paramsContext.onEmptyList(parameterName);
+	private void addList(final SqlParameterCollection sqlParameters, final List<BindParameter> parameters,
+			final Dialect dialect) {
+		final int size = parameters.size();
+		final int max = dialect == null ? Integer.MAX_VALUE : dialect.getMaxInListSize();
+		if (size <= max) {
+			addPredicate(sqlParameters, parameters);
+			return;
 		}
-		buildColumnOperator(operatorText, parameters, sqlParameters);
+		if (predicate == null) {
+			throw new IllegalArgumentException("List parameter " + parameterName + " has " + size + " elements, but "
+					+ dialect.getProductName() + " accepts at most " + max
+					+ " in one list. Only a condition such as column IN /*" + parameterName
+					+ "*/(0) can be divided; write a plain column before IN, or supply fewer elements");
+		}
+		sqlParameters.addSql(" ( ");
+		for (int from = 0; from < size; from += max) {
+			if (from > 0) {
+				sqlParameters.addSql(negated ? " AND " : " OR ");
+			}
+			addPredicate(sqlParameters, parameters.subList(from, Math.min(size, from + max)));
+		}
+		sqlParameters.addSql(" ) ");
+	}
+
+	private void addPredicate(final SqlParameterCollection sqlParameters, final List<BindParameter> parameters) {
+		sqlParameters.addSql(predicate);
+		sqlParameters.addSql('(');
+		sqlParameters.addAll(parameters);
+		sqlParameters.addSql(')');
 	}
 
 	private BindParameter newBindParameter() {
@@ -143,177 +138,27 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 		return bp;
 	}
 
-	private List<BindParameter> getParameters(final Object context, final Object val, final String operatorText) {
+	private List<BindParameter> getParameters(final Object context, final Object val) {
 		final Column column = ContextSchemaLookup.getColumn(context, parameterName);
-		final List<BindParameter> parameters = CommonUtils.list();
-		final SqlComparisonOperator operator = SqlComparisonOperator.parse(operatorText);
-		final BindVariableArrayNode own = this;
-		final AbstractIterator<Object> itr = new AbstractIterator<Object>() {
-			@Override
-			protected void handle(final Object obj, final int index) {
-				final BindParameter parameter = newBindParameter();
-				parameter.setCommentNode(own);
-				final Object resolved;
-				// Resolve the column from each element so that rows are read individually.
-				final Column elementColumn = column != null ? column
-						: obj instanceof Row row ? ContextSchemaLookup.getColumn(row, parameterName) : null;
-				if (elementColumn != null) {
-					parameter.setDataType(elementColumn.getDataType());
-					if (obj instanceof Row row) {
-						resolved = row.get(elementColumn);
-					} else {
-						resolved = obj;
-					}
-				} else if (obj instanceof Row) {
-					throw new IllegalArgumentException("Column " + parameterName
-							+ " was not found for a Row element. " + getMatchText());
-				} else {
-					resolved = obj;
-				}
-				if (operator != null) {
-					parameter.setValue(operator.getConverter().apply(resolved));
-				} else {
-					parameter.setValue(resolved);
-				}
-				parameters.add(parameter);
+		final List<Object> elements = BindValues.toElements(val);
+		final List<BindParameter> parameters = new ArrayList<>(elements.size());
+		for (final Object element : elements) {
+			final BindParameter parameter = newBindParameter();
+			parameter.setCommentNode(this);
+			// Resolve the column from each element so that rows are read individually.
+			final Column elementColumn = column != null ? column
+					: element instanceof Row row ? ContextSchemaLookup.getColumn(row, parameterName) : null;
+			if (elementColumn != null) {
+				parameter.setDataType(elementColumn.getDataType());
+				parameter.setValue(element instanceof Row row ? row.get(elementColumn) : element);
+			} else if (element instanceof Row) {
+				throw new IllegalArgumentException(
+						"Column " + parameterName + " was not found for a Row element. " + getMatchText());
+			} else {
+				parameter.setValue(element);
 			}
-		};
-		try {
-			itr.execute(val);
-		} catch (final RuntimeException e) {
-			throw e;
-		} catch (final Exception e) {
-			throw new RuntimeException(e);
-		}
-		if (parameters.size() > 1) {
-			// Sort a copy: a failed sort must not leave the list partially reordered.
-			final List<BindParameter> sorted = CommonUtils.list(parameters);
-			try {
-				Collections.sort(sorted);
-				return sorted;
-			} catch (final ClassCastException e) {
-				// Values of mutually incomparable types keep their iteration order.
-			}
+			parameters.add(parameter);
 		}
 		return parameters;
-	}
-
-	private void buildColumnOperator(final String operatorText, final List<BindParameter> parameters,
-			final SqlParameterCollection sqlParameters) {
-		if (this.getColumn() == null && operatorText == null) {
-			if (!parameters.isEmpty()) {
-				sqlParameters.addSql('(');
-				sqlParameters.addAll(parameters);
-				sqlParameters.addSql(')');
-			}
-			return;
-		}
-		SqlComparisonOperator operator = SqlComparisonOperator.parse(operatorText);
-		if (parameters.size() > 1) {
-			if (operator != null && operator.allowMultiple()) {
-				buildMultipleColumnOperator(operator, parameters, sqlParameters);
-			} else if (operator != null && operator.getMultipleOperator() != null) {
-				operator = operator.getMultipleOperator();
-				buildMultipleColumnOperator(operator, parameters, sqlParameters);
-			} else if (operator != null && operator.getParameterCount() != null) {
-				if (operator.getOperaterElements() != null) {
-					// a <= x < b
-					final String conjuction = operator.conjuction();
-					sqlParameters.addSql(" ( ");
-					if (parameters.size() != operator.getOperaterElements().length) {
-						throw new IllegalArgumentException("name=" + this.getColumn() + ",parameter.size="
-								+ parameters.size() + ", acceptableSize=" + operator.getOperaterElements().length);
-					}
-					for (int i = 0; i < operator.getOperaterElements().length; i++) {
-						sqlParameters.addSql(conjuction, i > 0);
-						final SqlComparisonOperator op = operator.getOperaterElements()[i];
-						addColumnOperator(sqlParameters, op.getSqlValue());
-						final BindParameter param = parameters.get(i);
-						sqlParameters.add(param);
-					}
-					sqlParameters.addSql(" ) ");
-				} else {
-					// BETWEEN
-					addColumnOperator(sqlParameters, operator.getSqlValue());
-					final String conjuction = operator.conjuction();
-					for (int i = 0; i < parameters.size(); i++) {
-						sqlParameters.addSql(conjuction, i > 0);
-						final BindParameter param = parameters.get(i);
-						sqlParameters.add(param);
-					}
-				}
-			} else {
-				if (operator != null && operator.isNegationOperator() && operator.reverse() != null) {
-					operator = operator.reverse();
-					sqlParameters.addSql(" NOT ( ");
-				} else {
-					sqlParameters.addSql(" ( ");
-				}
-				for (int i = 0; i < parameters.size(); i++) {
-					sqlParameters.addSql(" OR ", i > 0);
-					if (operator == null) {
-						addColumnOperator(sqlParameters, operatorText);
-					} else {
-						addColumnOperator(sqlParameters, operator.getSqlValue());
-					}
-					final BindParameter param = parameters.get(i);
-					sqlParameters.add(param);
-				}
-				sqlParameters.addSql(" ) ");
-			}
-		} else if (parameters.size() == 1) {
-			if (operator == null) {
-				addColumnOperator(sqlParameters, operatorText);
-				sqlParameters.add(CommonUtils.first(parameters));
-			} else {
-				addColumnOperator(sqlParameters, operator.getSqlValue());
-				if (operator.allowMultiple()) {
-					sqlParameters.addSql('(');
-					sqlParameters.addAll(parameters);
-					sqlParameters.addSql(')');
-				} else {
-					sqlParameters.add(CommonUtils.first(parameters));
-				}
-			}
-		}
-	}
-
-	private void buildMultipleColumnOperator(final SqlComparisonOperator operator, final List<BindParameter> parameters,
-			final SqlParameterCollection sqlParameters) {
-		if (parameters.size() <= SPLIT_SIZE) {
-			addColumnOperator(sqlParameters, operator.getSqlValue());
-			sqlParameters.addSql('(');
-			sqlParameters.addAll(parameters);
-			sqlParameters.addSql(')');
-		} else {
-			final List<List<BindParameter>> splits = splitBindParameters(parameters, SPLIT_SIZE);
-			sqlParameters.addSql(" ( ");
-			for (int i = 0; i < splits.size(); i++) {
-				if (i > 0) {
-					sqlParameters.addSql(operator.isNegationOperator() ? " AND " : " OR ");
-				}
-				addColumnOperator(sqlParameters, operator.getSqlValue());
-				sqlParameters.addSql('(');
-				final List<BindParameter> params = splits.get(i);
-				sqlParameters.addAll(params);
-				sqlParameters.addSql(')');
-			}
-			sqlParameters.addSql(" ) ");
-		}
-	}
-
-	private List<List<BindParameter>> splitBindParameters(final List<BindParameter> parameters, final int size) {
-		final List<List<BindParameter>> result = CommonUtils.list();
-		List<BindParameter> current = CommonUtils.list();
-		result.add(current);
-		for (int i = 0; i < parameters.size(); i++) {
-			final BindParameter parameter = parameters.get(i);
-			current.add(parameter);
-			if (current.size() >= size && i + 1 < parameters.size()) {
-				current = CommonUtils.list();
-				result.add(current);
-			}
-		}
-		return result;
 	}
 }

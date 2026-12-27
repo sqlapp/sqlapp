@@ -130,23 +130,28 @@ final class EvaluatedSql implements AutoCloseable {
 		try {
 			parameters = node.eval(context, SqlEvaluationOptions.of(dialect, includeRegistry));
 		} catch (final RuntimeException e) {
+			// A list that was not supplied fails as an empty one; name the real cause.
+			if (outputs != null) {
+				context.getMissing().removeAll(outputs.keySet());
+			}
+			requireSupplied(context, sourceIdentity);
 			throw new SqlTemplateException("Cannot evaluate the SQL template: " + e.getMessage(), sourceIdentity, e);
 		}
 		final EvaluatedSql evaluated = new EvaluatedSql(sourceIdentity, dialect, parameters, supplied);
 		if (outputs != null) {
 			context.getMissing().removeAll(evaluated.applyOutputs(outputs));
 		}
+		requireSupplied(context, sourceIdentity);
+		return evaluated;
+	}
+
+	private static void requireSupplied(final TrackingParametersContext context, final String sourceIdentity) {
 		if (!context.getMissing().isEmpty()) {
 			final List<String> missing = List.copyOf(context.getMissing());
 			throw new SqlTemplateException(
 					"Missing SQL parameter(s) " + missing + "; supply them with param(name, value) (null is allowed)",
 					sourceIdentity, missing);
 		}
-		final String emptyLists = context.emptyListMessage();
-		if (emptyLists != null) {
-			throw new SqlTemplateException(emptyLists, sourceIdentity, (Throwable) null);
-		}
-		return evaluated;
 	}
 
 	/**

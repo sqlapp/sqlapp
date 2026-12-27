@@ -141,7 +141,7 @@ class TreeTraversalH2Test {
 		final TreeWriteException failure = failure(Order.class,
 				session -> session.select(Order.class, sql, Map.of("ids", List.of())));
 		assertEquals(WriteException.Reason.INVALID_INPUT, failure.getReason());
-		assertTrue(failure.getMessage().contains("[ids]"), failure.getMessage());
+		assertTrue(failure.getMessage().contains("List parameter ids is empty or null"), failure.getMessage());
 		final List<String> customers = new ArrayList<>();
 		jdbc.execute(Order.class, session -> {
 			session.select(Order.class, sql, Map.of("ids", List.of(-1L)));

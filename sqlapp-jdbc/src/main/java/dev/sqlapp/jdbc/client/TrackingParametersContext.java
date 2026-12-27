@@ -27,42 +27,20 @@ import dev.sqlapp.data.parameter.ParametersContext;
 
 /**
  * Parameters context that records names the template evaluated but the caller
- * did not supply, and lists without values, whose condition the evaluation
- * leaves out. Legacy evaluation accepts both; the facade reports them instead.
+ * did not supply. Legacy evaluation accepts them; the facade reports them.
  */
 final class TrackingParametersContext extends ParametersContext {
 
 	private static final long serialVersionUID = 1L;
 
 	private final Set<String> missing;
-	private final Set<String> emptyLists;
 
 	TrackingParametersContext() {
-		this(new LinkedHashSet<>(), new LinkedHashSet<>());
+		this(new LinkedHashSet<>());
 	}
 
-	private TrackingParametersContext(final Set<String> missing, final Set<String> emptyLists) {
+	private TrackingParametersContext(final Set<String> missing) {
 		this.missing = missing;
-		this.emptyLists = emptyLists;
-	}
-
-	@Override
-	public void onEmptyList(final String name) {
-		emptyLists.add(name);
-	}
-
-	/**
-	 * Why the evaluated SQL must not run although it can be valid: without its list
-	 * a condition disappears, and <code>a = 1 AND id NOT IN (...)</code> becomes
-	 * <code>a = 1 AND id</code>. Null when every list had a value.
-	 */
-	String emptyListMessage() {
-		if (emptyLists.isEmpty()) {
-			return null;
-		}
-		return "List parameter(s) " + emptyLists + " are empty or null, which would remove their conditions from the SQL;"
-				+ " put the condition inside /*if isNotEmpty(" + emptyLists.iterator().next()
-				+ ")*/ ... /*end*/, or do not run the statement for an empty list";
 	}
 
 	@Override
@@ -86,9 +64,8 @@ final class TrackingParametersContext extends ParametersContext {
 	/** A copy for a loop body; what is recorded there is reported here too. */
 	@Override
 	public TrackingParametersContext clone() {
-		final TrackingParametersContext copy = new TrackingParametersContext(missing, emptyLists);
+		final TrackingParametersContext copy = new TrackingParametersContext(missing);
 		copy.getInternalMap().putAll(getInternalMap());
-		copy.getOperatorMap().putAll(getOperatorMap());
 		return copy;
 	}
 }

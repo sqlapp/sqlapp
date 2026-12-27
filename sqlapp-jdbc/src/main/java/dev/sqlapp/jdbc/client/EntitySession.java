@@ -32,13 +32,11 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
-import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.jdbc.client.EntityBinding.PropertyBinding;
 import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
-import dev.sqlapp.jdbc.sql.SqlParser;
 
 /**
  * Callback-scoped session of one tree execution, created by
@@ -255,25 +253,13 @@ public final class EntitySession {
 			throw invalid("Only the root query takes parameters; the query of " + type.getSimpleName()
 					+ " receives the current root batch rows. Use select(" + type.getSimpleName() + ".class, sql)");
 		}
-		rejectEmptyLists(sql, parameters);
-		tree.select(binding.table(), sql, new LinkedHashMap<>(parameters));
-		selections.add(binding);
-	}
-
-	/** The tree executor evaluates the root query itself and accepts empty lists. */
-	private void rejectEmptyLists(final String sql, final Map<String, ?> parameters) {
-		final TrackingParametersContext context = new TrackingParametersContext();
-		context.putAll(parameters);
 		try {
-			SqlParser.getInstance().parse(client.dialect(), SqlType.SELECT_BY_ROW, sql).eval(context);
-		} catch (final RuntimeException e) {
-			// The tree executor reports an invalid template with its own context.
-			return;
+			tree.select(binding.table(), sql, new LinkedHashMap<>(parameters));
+		} catch (final IllegalArgumentException e) {
+			// The template is evaluated here, for example with an empty list.
+			throw invalid(e.getMessage());
 		}
-		final String message = context.emptyListMessage();
-		if (message != null) {
-			throw invalid(message);
-		}
+		selections.add(binding);
 	}
 
 	/**

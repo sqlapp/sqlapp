@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.parameter.ParametersContext;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
 
@@ -47,21 +46,21 @@ public class BindVariableNodeFactoryTest {
 		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
-		assertEquals("aaa= /*aaa*/time '10:20'", node.getMatchText());
+		assertEquals("/*aaa*/time '10:20'", node.getMatchText());
 		assertEquals("aaa", node.getExpression());
-		assertEquals("aaa= /*aaa*/time '10:20'", node.getSql());
+		assertEquals("/*aaa*/time '10:20'", node.getSql());
 		node = list.get(i++);
-		assertEquals("bbb= /*bbb*/date '2011'", node.getMatchText());
+		assertEquals("/*bbb*/date '2011'", node.getMatchText());
 		assertEquals("bbb", node.getExpression());
-		assertEquals("bbb= /*bbb*/date '2011'", node.getSql());
+		assertEquals("/*bbb*/date '2011'", node.getSql());
 		node = list.get(i++);
-		assertEquals("ccc= /*ccc*/datetime '20110101'", node.getMatchText());
+		assertEquals("/*ccc*/datetime '20110101'", node.getMatchText());
 		assertEquals("ccc", node.getExpression());
-		assertEquals("ccc= /*ccc*/datetime '20110101'", node.getSql());
+		assertEquals("/*ccc*/datetime '20110101'", node.getSql());
 		node = list.get(i++);
-		assertEquals("ddd= /*ddd*/timestamp '20110101'", node.getMatchText());
+		assertEquals("/*ddd*/timestamp '20110101'", node.getMatchText());
 		assertEquals("ddd", node.getExpression());
-		assertEquals("ddd= /*ddd*/timestamp '20110101'", node.getSql());
+		assertEquals("/*ddd*/timestamp '20110101'", node.getSql());
 	}
 
 	@Test
@@ -70,10 +69,10 @@ public class BindVariableNodeFactoryTest {
 		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
-		assertEquals("aaa= /*aaa*/interval '2-1'", node.getMatchText());
+		assertEquals("/*aaa*/interval '2-1'", node.getMatchText());
 		assertEquals("aaa", node.getExpression());
 		node = list.get(i++);
-		assertEquals("bbb= /*bbb*/interval '2011' year to month", node.getMatchText());
+		assertEquals("/*bbb*/interval '2011' year to month", node.getMatchText());
 		assertEquals("bbb", node.getExpression());
 	}
 
@@ -83,7 +82,7 @@ public class BindVariableNodeFactoryTest {
 		List<BindVariableNode> list = parseNodes(sql);
 		int i = 0;
 		BindVariableNode node = list.get(i++);
-		assertEquals("aaa like /*aaa*/111", node.getMatchText());
+		assertEquals("/*aaa*/111", node.getMatchText());
 		assertEquals("aaa", node.getExpression());
 	}
 
@@ -96,14 +95,10 @@ public class BindVariableNodeFactoryTest {
 		ParametersContext context = new ParametersContext();
 		context.put("aval", 1);
 		SqlParameterCollection sqlParameterCollection = node.eval(context);
-		assertEquals(1, node.getIndex());
+		assertEquals(10, node.getIndex());
 		assertEquals("aaa", node.getExpression());
-		assertEquals("aaa like /*aaa*/111", node.getMatchText());
-		assertEquals("aaa like ?", sqlParameterCollection.getSql());
-		//
-		context.putOperator("aaa", SqlComparisonOperator.EQ);
-		sqlParameterCollection = node.eval(context);
-		assertEquals("aaa = ?", sqlParameterCollection.getSql());
+		assertEquals("/*aaa*/111", node.getMatchText());
+		assertEquals("?", sqlParameterCollection.getSql());
 	}
 
 	@Test
@@ -139,10 +134,10 @@ public class BindVariableNodeFactoryTest {
 		ParametersContext context = new ParametersContext();
 		context.put("aaa", 1);
 		SqlParameterCollection sqlParameterCollection = node.eval(context);
-		assertEquals(5, node.getIndex());
+		assertEquals(23, node.getIndex());
 		assertEquals("catalogName", node.getExpression());
-		assertEquals("si.table_cat LIKE /*catalogName;type=NVARCHAR*/'%'", node.getMatchText());
-		assertEquals("si.table_cat LIKE ?", sqlParameterCollection.getSql());
+		assertEquals("/*catalogName;type=NVARCHAR*/'%'", node.getMatchText());
+		assertEquals("?", sqlParameterCollection.getSql());
 		assertEquals(DataType.NVARCHAR, node.getDataType());
 	}
 }

@@ -11,14 +11,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.jdbc.sql.MapSqlRegistry;
-import dev.sqlapp.jdbc.sql.SqlComparisonOperator;
 import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
 import dev.sqlapp.jdbc.sql.SqlParameterCollection;
 import dev.sqlapp.jdbc.sql.SqlParser;
@@ -26,6 +24,12 @@ import dev.sqlapp.jdbc.sql.SqlParser;
 class NodeRegressionTest {
 
 	private final Dialect dialect = DialectResolver.getInstance().getDefaultDialect();
+	private final Dialect limited = new Dialect(null) {
+		@Override
+		public int getMaxInListSize() {
+			return 1000;
+		}
+	};
 
 	@Test
 	void includePreservesRegisteredSqlAcrossEvaluations() {
@@ -42,7 +46,7 @@ class NodeRegressionTest {
 		SqlEvaluationOptions options = SqlEvaluationOptions.of(dialect, registry);
 		for (int value : new int[] { 1, 2 }) {
 			SqlParameterCollection parameters = node.eval(Map.of("id", value), options);
-			assertEquals("SELECT * FROM t WHERE id = ?", parameters.getSql().trim());
+			assertEquals("SELECT * FROM t WHERE id= ?", parameters.getSql().trim());
 			assertEquals(1, parameters.getParameterSize());
 			assertEquals(value, parameters.getBindParameters().get(0).getBindParameter().getValue());
 			assertFalse(included.getChildNodes().isEmpty());
@@ -83,7 +87,7 @@ class NodeRegressionTest {
 	private void assertLoopBindings(Object context) {
 		Node node = SqlParser.getInstance().parse(dialect, "/*for a:b*/ x=/*a*/0 /*end*/");
 		SqlParameterCollection parameters = node.eval(context);
-		assertEquals("x = ? x = ? x = ?", parameters.getSql().trim().replaceAll("\\s+", " "));
+		assertEquals("x= ? x= ? x= ?", parameters.getSql().trim().replaceAll("\\s+", " "));
 		assertEquals(3, parameters.getParameterSize());
 		assertEquals(List.of(1, 2, 3),
 				parameters.getBindParameters().stream().map(holder -> holder.getBindParameter().getValue()).toList());
@@ -115,29 +119,22 @@ class NodeRegressionTest {
 			final String expected = parts[0] + "(" + column + " IN (" + marks + ") OR " + column + " IN (" + marks
 					+ ") OR " + column + " IN (?)) OR x=1" + ")".repeat(parts[0].replace("AND", "").length());
 			assertEquals(compact(expected),
-					compact(SqlParser.getInstance().parse(dialect, sql).eval(context).getSql()));
+					compact(SqlParser.getInstance().parse(limited, sql).eval(context).getSql()));
 		}
 	}
 
 	@Test
-	@Disabled("Phase 4: non-column left side (such as UPPER(id)) with over 1,000 values must fail with guidance")
 	void functionLeftHandSideOver1000ValuesFailsWithGuidance() {
 		final List<Integer> values = IntStream.rangeClosed(1, 2001).boxed().toList();
 		for (final String sql : List.of("UPPER(id) IN /*ids*/(0) OR x=1", "(UPPER(id) IN /*ids*/(0) OR x=1)")) {
 			final ParametersContext context = new ParametersContext();
 			context.put("ids", values);
 			assertThrows(IllegalArgumentException.class,
-					() -> SqlParser.getInstance().parse(dialect, sql).eval(context), sql);
+					() -> SqlParser.getInstance().parse(limited, sql).eval(context), sql);
+			// Without a limit of the database the left side does not matter.
+			assertEquals(2001,
+					SqlParser.getInstance().parse(dialect, sql).eval(context).getSql().chars().filter(c -> c == '?').count());
 		}
-	}
-
-	@Test
-	void groupedLikeConditionsKeepParenthesesBalanced() {
-		final ParametersContext context = new ParametersContext();
-		context.put("names", List.of("a", "b"));
-		context.putOperator("names", SqlComparisonOperator.LIKE);
-		assertEquals(compact("((name LIKE ? OR name LIKE ?) OR x=1)"), compact(
-				SqlParser.getInstance().parse(dialect, "(name IN /*names*/('%') OR x=1)").eval(context).getSql()));
 	}
 
 	private String compact(String sql) {
@@ -146,12 +143,10 @@ class NodeRegressionTest {
 
 	private void assertArrayConditions(String operator, String conjunction) {
 		for (int size : new int[] { 1, 999, 1000, 1001, 1999, 2000, 2001, 3000 }) {
-			Node node = SqlParser.getInstance().parse(dialect, "id IN /*ids*/(0)");
+			Node node = SqlParser.getInstance().parse(limited, "id " + operator + " /*ids*/(0)");
 			List<Integer> values = IntStream.rangeClosed(1, size).boxed().toList();
 			ParametersContext context = new ParametersContext();
 			context.put("ids", values);
-			context.putOperator("ids",
-					"NOT IN".equals(operator) ? SqlComparisonOperator.NOT_IN : SqlComparisonOperator.IN);
 			SqlParameterCollection parameters = node.eval(context);
 			String expected = IntStream.range(0, (size + 999) / 1000).mapToObj(group -> {
 				int count = Math.min(1000, size - group * 1000);
