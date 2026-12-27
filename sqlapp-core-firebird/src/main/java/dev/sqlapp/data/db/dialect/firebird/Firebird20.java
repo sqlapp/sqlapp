@@ -87,6 +87,6 @@ public class Firebird20 extends Firebird {
 
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.standard();
+		return CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
 	}
 }

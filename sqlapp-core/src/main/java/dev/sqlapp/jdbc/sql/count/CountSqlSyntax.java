@@ -21,15 +21,17 @@ package dev.sqlapp.jdbc.sql.count;
 
 import java.util.Objects;
 
+import dev.sqlapp.jdbc.sql.SqlLexicalSettings;
+
 /**
  * Dialect-specific syntax used when an evaluated read query is wrapped into a
  * row count query.
  * <p>
  * A dialect that returns an instance from
  * {@link dev.sqlapp.data.db.dialect.Dialect#getCountSqlSyntax()} declares that
- * the derived-table wrapper below is valid for it. Lexical flags only describe
- * how the converter recognizes literals, quoted identifiers and comments so
- * that keywords inside them are never treated as SQL structure.
+ * the derived-table wrapper below is valid for it. Lexical settings describe
+ * how the scanner recognizes literals, quoted identifiers and comments so that
+ * keywords inside them are never treated as SQL structure.
  * </p>
  */
 public final class CountSqlSyntax {
@@ -39,13 +41,7 @@ public final class CountSqlSyntax {
 	private final boolean orderByAllowedInDerivedTable;
 	private final boolean unnamedColumnsAllowed;
 	private final boolean duplicateColumnNamesAllowed;
-	private final boolean backslashEscapes;
-	private final boolean dollarQuotedStrings;
-	private final boolean bracketQuotedIdentifiers;
-	private final boolean backtickQuotedIdentifiers;
-	private final boolean hashLineComments;
-	private final boolean nestedBlockComments;
-	private final boolean alternativeQuoting;
+	private final SqlLexicalSettings lexicalSettings;
 
 	private CountSqlSyntax(final Builder builder) {
 		this.countExpression = builder.countExpression;
@@ -53,13 +49,7 @@ public final class CountSqlSyntax {
 		this.orderByAllowedInDerivedTable = builder.orderByAllowedInDerivedTable;
 		this.unnamedColumnsAllowed = builder.unnamedColumnsAllowed;
 		this.duplicateColumnNamesAllowed = builder.duplicateColumnNamesAllowed;
-		this.backslashEscapes = builder.backslashEscapes;
-		this.dollarQuotedStrings = builder.dollarQuotedStrings;
-		this.bracketQuotedIdentifiers = builder.bracketQuotedIdentifiers;
-		this.backtickQuotedIdentifiers = builder.backtickQuotedIdentifiers;
-		this.hashLineComments = builder.hashLineComments;
-		this.nestedBlockComments = builder.nestedBlockComments;
-		this.alternativeQuoting = builder.alternativeQuoting;
+		this.lexicalSettings = builder.lexicalSettings.build();
 	}
 
 	/**
@@ -86,13 +76,7 @@ public final class CountSqlSyntax {
 		builder.orderByAllowedInDerivedTable = orderByAllowedInDerivedTable;
 		builder.unnamedColumnsAllowed = unnamedColumnsAllowed;
 		builder.duplicateColumnNamesAllowed = duplicateColumnNamesAllowed;
-		builder.backslashEscapes = backslashEscapes;
-		builder.dollarQuotedStrings = dollarQuotedStrings;
-		builder.bracketQuotedIdentifiers = bracketQuotedIdentifiers;
-		builder.backtickQuotedIdentifiers = backtickQuotedIdentifiers;
-		builder.hashLineComments = hashLineComments;
-		builder.nestedBlockComments = nestedBlockComments;
-		builder.alternativeQuoting = alternativeQuoting;
+		builder.lexicalSettings = lexicalSettings.toBuilder();
 		return builder;
 	}
 
@@ -127,37 +111,42 @@ public final class CountSqlSyntax {
 
 	/** Whether a backslash escapes the next character inside string literals. */
 	public boolean isBackslashEscapes() {
-		return backslashEscapes;
+		return lexicalSettings.isBackslashEscapes();
 	}
 
 	/** Whether {@code $tag$ ... $tag$} strings are recognized. */
 	public boolean isDollarQuotedStrings() {
-		return dollarQuotedStrings;
+		return lexicalSettings.isDollarQuotedStrings();
 	}
 
 	/** Whether {@code [identifier]} is a quoted identifier. */
 	public boolean isBracketQuotedIdentifiers() {
-		return bracketQuotedIdentifiers;
+		return lexicalSettings.isBracketQuotedIdentifiers();
 	}
 
 	/** Whether {@code `identifier`} is a quoted identifier. */
 	public boolean isBacktickQuotedIdentifiers() {
-		return backtickQuotedIdentifiers;
+		return lexicalSettings.isBacktickQuotedIdentifiers();
 	}
 
 	/** Whether {@code #} starts a line comment. */
 	public boolean isHashLineComments() {
-		return hashLineComments;
+		return lexicalSettings.isHashLineComments();
 	}
 
 	/** Whether block comments nest. */
 	public boolean isNestedBlockComments() {
-		return nestedBlockComments;
+		return lexicalSettings.isNestedBlockComments();
 	}
 
 	/** Whether Oracle alternative quoting {@code q'[...]'} is recognized. */
 	public boolean isAlternativeQuoting() {
-		return alternativeQuoting;
+		return lexicalSettings.isAlternativeQuoting();
+	}
+
+	/** Returns the lexical portion of this syntax for {@link dev.sqlapp.jdbc.sql.SqlScanner}. */
+	public SqlLexicalSettings toLexicalSettings() {
+		return lexicalSettings;
 	}
 
 	/**
@@ -182,13 +171,7 @@ public final class CountSqlSyntax {
 		private boolean orderByAllowedInDerivedTable = true;
 		private boolean unnamedColumnsAllowed = true;
 		private boolean duplicateColumnNamesAllowed = false;
-		private boolean backslashEscapes = false;
-		private boolean dollarQuotedStrings = false;
-		private boolean bracketQuotedIdentifiers = false;
-		private boolean backtickQuotedIdentifiers = false;
-		private boolean hashLineComments = false;
-		private boolean nestedBlockComments = false;
-		private boolean alternativeQuoting = false;
+		private SqlLexicalSettings.Builder lexicalSettings = SqlLexicalSettings.builder();
 
 		private Builder() {
 		}
@@ -218,38 +201,44 @@ public final class CountSqlSyntax {
 			return this;
 		}
 
+		/** Replaces all lexical flags from {@code settings}. */
+		public Builder lexicalSettings(final SqlLexicalSettings settings) {
+			this.lexicalSettings = Objects.requireNonNull(settings, "settings").toBuilder();
+			return this;
+		}
+
 		public Builder backslashEscapes(final boolean value) {
-			this.backslashEscapes = value;
+			this.lexicalSettings.backslashEscapes(value);
 			return this;
 		}
 
 		public Builder dollarQuotedStrings(final boolean value) {
-			this.dollarQuotedStrings = value;
+			this.lexicalSettings.dollarQuotedStrings(value);
 			return this;
 		}
 
 		public Builder bracketQuotedIdentifiers(final boolean value) {
-			this.bracketQuotedIdentifiers = value;
+			this.lexicalSettings.bracketQuotedIdentifiers(value);
 			return this;
 		}
 
 		public Builder backtickQuotedIdentifiers(final boolean value) {
-			this.backtickQuotedIdentifiers = value;
+			this.lexicalSettings.backtickQuotedIdentifiers(value);
 			return this;
 		}
 
 		public Builder hashLineComments(final boolean value) {
-			this.hashLineComments = value;
+			this.lexicalSettings.hashLineComments(value);
 			return this;
 		}
 
 		public Builder nestedBlockComments(final boolean value) {
-			this.nestedBlockComments = value;
+			this.lexicalSettings.nestedBlockComments(value);
 			return this;
 		}
 
 		public Builder alternativeQuoting(final boolean value) {
-			this.alternativeQuoting = value;
+			this.lexicalSettings.alternativeQuoting(value);
 			return this;
 		}
 

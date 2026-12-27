@@ -218,7 +218,17 @@ public class Informix extends Dialect {
 
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.standard();
+		return CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
+	}
+
+	/**
+	 * Standard SQL lexical settings. Informix {@code { ... }} brace comments are
+	 * intentionally not supported because they cannot be distinguished from JDBC
+	 * escape syntax such as {@code {call ...}}.
+	 */
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.standard();
 	}
 
 	@Override

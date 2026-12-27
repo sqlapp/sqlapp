@@ -87,7 +87,15 @@ public class DuckDb extends Dialect {
 
 	@Override
 	public dev.sqlapp.jdbc.sql.count.CountSqlSyntax getCountSqlSyntax() {
-		return dev.sqlapp.jdbc.sql.count.CountSqlSyntax.standard();
+		return dev.sqlapp.jdbc.sql.count.CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
+	}
+
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.dollarQuotedStrings(true)
+				.nestedBlockComments(true)
+				.build();
 	}
 
 	@Override

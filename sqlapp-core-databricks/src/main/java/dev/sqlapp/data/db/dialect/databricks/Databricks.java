@@ -212,8 +212,18 @@ public class Databricks extends Dialect {
 
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true)
-				.nestedBlockComments(true).build();
+		return CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
+	}
+
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.backslashEscapes(true)
+				.doubleQuoteBackslashEscapes(true)
+				.dollarQuotedStrings(true)
+				.backtickQuotedIdentifiers(true)
+				.nestedBlockComments(true)
+				.build();
 	}
 
 	@Override

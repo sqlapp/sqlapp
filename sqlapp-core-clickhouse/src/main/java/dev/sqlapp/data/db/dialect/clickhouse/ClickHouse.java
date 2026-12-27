@@ -214,6 +214,17 @@ public class ClickHouse extends Dialect {
 	}
 
 	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.backslashEscapes(true)
+				.doubleQuoteBackslashEscapes(true)
+				.backtickBackslashEscapes(true)
+				.backtickQuotedIdentifiers(true)
+				.hashLineComments(true)
+				.build();
+	}
+
+	@Override
 	protected dev.sqlapp.data.db.dialect.TableMigration.Result convertTableForMigration(
 			dev.sqlapp.data.schemas.Table source, dev.sqlapp.data.schemas.Table remapped, Dialect sourceDialect,
 			java.util.Map<String, String> settings) {

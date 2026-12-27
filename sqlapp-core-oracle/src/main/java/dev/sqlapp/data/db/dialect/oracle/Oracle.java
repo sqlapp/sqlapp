@@ -535,7 +535,14 @@ public class Oracle extends Dialect {
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.builder().alternativeQuoting(true).build();
+		return CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
+	}
+
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.alternativeQuoting(true)
+				.build();
 	}
 
 	@Override

@@ -75,6 +75,7 @@ import dev.sqlapp.jdbc.sql.JdbcHandler;
 import dev.sqlapp.jdbc.sql.ResultSetNext;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.util.AbstractSqlBuilder;
+import dev.sqlapp.jdbc.sql.SqlLexicalSettings;
 import dev.sqlapp.jdbc.sql.count.CountSqlSyntax;
 import dev.sqlapp.util.CaseInsensitiveMap;
 import dev.sqlapp.util.CommonUtils;
@@ -672,6 +673,16 @@ public class Dialect implements Comparable<Dialect> {
 	 */
 	public CountSqlSyntax getCountSqlSyntax() {
 		return null;
+	}
+
+	/**
+	 * Lexical settings for SQL scanning (quotes, escapes and comments),
+	 * independent of whether automatic count conversion is supported.
+	 *
+	 * @return non-null lexical settings; standard SQL by default
+	 */
+	public SqlLexicalSettings getSqlLexicalSettings() {
+		return SqlLexicalSettings.standard();
 	}
 
 	/**

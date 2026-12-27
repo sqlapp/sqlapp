@@ -295,7 +295,15 @@ public class Sybase extends Dialect {
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
 		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").orderByAllowedInDerivedTable(false)
-				.unnamedColumnsAllowed(false).bracketQuotedIdentifiers(true).nestedBlockComments(true).build();
+				.unnamedColumnsAllowed(false).lexicalSettings(getSqlLexicalSettings()).build();
+	}
+
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.bracketQuotedIdentifiers(true)
+				.nestedBlockComments(true)
+				.build();
 	}
 
 	/** A SELECT needs no FROM clause. */

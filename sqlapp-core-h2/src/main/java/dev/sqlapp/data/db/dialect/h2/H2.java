@@ -466,7 +466,14 @@ public class H2 extends Dialect {
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.standard();
+		return CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
+	}
+
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.dollarQuotedStrings(true)
+				.build();
 	}
 
 	@Override

@@ -97,6 +97,14 @@ public class MaxDb extends MySql {
 	}
 
 	/**
+	 * Not verified for MaxDB; use standard SQL instead of inheriting MySQL rules.
+	 */
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.standard();
+	}
+
+	/**
 	 * Not verified for MaxDB.
 	 */
 	@Override

@@ -258,6 +258,13 @@ public class HiRDB extends Dialect {
 		HiRDBBatchInsertSupport.validate(connection, table);
 	}
 
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.nestedBlockComments(true)
+				.build();
+	}
+
 	/**
 	 * Creates a table privilege with options supported by HiRDB's GRANT/REVOKE.
 	 *

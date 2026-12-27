@@ -221,7 +221,15 @@ public class Spanner extends Dialect {
 
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.builder().backslashEscapes(true).backtickQuotedIdentifiers(true).hashLineComments(true)
+		return CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
+	}
+
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.backslashEscapes(true)
+				.backtickQuotedIdentifiers(true)
+				.hashLineComments(true)
 				.build();
 	}
 

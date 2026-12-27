@@ -211,7 +211,7 @@ public class SapHana extends Dialect {
 
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.standard();
+		return CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
 	}
 
 	@Override

@@ -39,7 +39,8 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").build();
+		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").lexicalSettings(getSqlLexicalSettings())
+				.build();
 	}
 
 	/** Host product family; selects platform-specific catalog and DDL grammar. */

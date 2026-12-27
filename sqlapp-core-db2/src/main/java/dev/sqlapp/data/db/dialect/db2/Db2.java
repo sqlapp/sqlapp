@@ -232,7 +232,15 @@ public class Db2 extends Dialect {
 
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {
-		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").build();
+		return CountSqlSyntax.builder().countExpression("COUNT_BIG(*)").lexicalSettings(getSqlLexicalSettings())
+				.build();
+	}
+
+	@Override
+	public dev.sqlapp.jdbc.sql.SqlLexicalSettings getSqlLexicalSettings() {
+		return dev.sqlapp.jdbc.sql.SqlLexicalSettings.builder()
+				.nestedBlockComments(true)
+				.build();
 	}
 
 	@Override

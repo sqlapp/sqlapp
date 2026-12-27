@@ -26,6 +26,8 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.sqlapp.jdbc.sql.SqlScanner;
+
 /**
  * Converts an evaluated single read query into a query returning its row count.
  * <p>
@@ -86,7 +88,7 @@ public final class CountSqlConverter {
 			throw new UnsupportedCountSqlException(UnsupportedCountStructure.UNSUPPORTED_DIALECT, null);
 		}
 		Objects.requireNonNull(sql, "sql");
-		final List<Token> tokens = new Lexer(sql, syntax).tokenize();
+		final List<Token> tokens = tokenize(sql, syntax);
 		final List<String> diagnostics = new ArrayList<>();
 		final List<Token> significant = significantTokens(tokens);
 		if (significant.isEmpty()) {
@@ -583,198 +585,47 @@ public final class CountSqlConverter {
 		}
 	}
 
-	static final class Lexer {
-		private final String sql;
-		private final CountSqlSyntax syntax;
-		private int pos;
-		private int depth;
-		private final List<Token> tokens = new ArrayList<>();
-
-		Lexer(final String sql, final CountSqlSyntax syntax) {
-			this.sql = sql;
-			this.syntax = syntax;
-		}
-
-		List<Token> tokenize() {
-			final int length = sql.length();
-			while (pos < length) {
-				final char c = sql.charAt(pos);
-				final int start = pos;
-				if (Character.isWhitespace(c)) {
-					while (pos < length && Character.isWhitespace(sql.charAt(pos))) {
-						pos++;
-					}
-					add(TokenType.WHITESPACE, start, depth);
-				} else if (c == '-' && peek(1) == '-' || c == '#' && syntax.isHashLineComments()) {
-					while (pos < length && sql.charAt(pos) != '\n' && sql.charAt(pos) != '\r') {
-						pos++;
-					}
-					add(TokenType.COMMENT, start, depth);
-				} else if (c == '/' && peek(1) == '*') {
-					blockComment();
-					add(TokenType.COMMENT, start, depth);
-				} else if (c == '\'') {
-					quoted('\'', syntax.isBackslashEscapes());
-					add(TokenType.STRING, start, depth);
-				} else if ((c == 'E' || c == 'e') && peek(1) == '\'' && syntax.isDollarQuotedStrings()) {
-					// PostgreSQL escape string constant.
-					pos++;
-					quoted('\'', true);
-					add(TokenType.STRING, start, depth);
-				} else if ((c == 'N' || c == 'n' || c == 'X' || c == 'x' || c == 'B' || c == 'b') && peek(1) == '\'') {
-					pos++;
-					quoted('\'', syntax.isBackslashEscapes());
-					add(TokenType.STRING, start, depth);
-				} else if ((c == 'q' || c == 'Q') && peek(1) == '\'' && syntax.isAlternativeQuoting()) {
-					alternativeQuoted();
-					add(TokenType.STRING, start, depth);
-				} else if ((c == 'N' || c == 'n') && (peek(1) == 'q' || peek(1) == 'Q') && peek(2) == '\''
-						&& syntax.isAlternativeQuoting()) {
-					pos++;
-					alternativeQuoted();
-					add(TokenType.STRING, start, depth);
-				} else if (c == '"') {
-					quoted('"', false);
-					add(TokenType.QUOTED_IDENTIFIER, start, depth);
-				} else if (c == '`' && syntax.isBacktickQuotedIdentifiers()) {
-					quoted('`', false);
-					add(TokenType.QUOTED_IDENTIFIER, start, depth);
-				} else if (c == '[' && syntax.isBracketQuotedIdentifiers()) {
-					quoted(']', false);
-					add(TokenType.QUOTED_IDENTIFIER, start, depth);
-				} else if (c == '$' && syntax.isDollarQuotedStrings() && dollarQuoted()) {
-					add(TokenType.STRING, start, depth);
-				} else if (Character.isDigit(c) || c == '.' && Character.isDigit(peek(1))) {
-					while (pos < length && (Character.isLetterOrDigit(sql.charAt(pos)) || sql.charAt(pos) == '.')) {
-						pos++;
-					}
-					add(TokenType.NUMBER, start, depth);
-				} else if (Character.isLetter(c) || c == '_' || c == '@' || c == '$') {
-					while (pos < length && (Character.isLetterOrDigit(sql.charAt(pos)) || sql.charAt(pos) == '_'
-							|| sql.charAt(pos) == '$' || sql.charAt(pos) == '#' || sql.charAt(pos) == '@')) {
-						pos++;
-					}
-					add(TokenType.WORD, start, depth);
-				} else if (c == '(') {
-					pos++;
-					add(TokenType.SYMBOL, start, depth);
-					depth++;
-				} else if (c == ')') {
-					depth--;
-					if (depth < 0) {
-						throw malformed("unbalanced closing parenthesis");
-					}
-					pos++;
-					add(TokenType.SYMBOL, start, depth);
-				} else {
-					pos++;
-					add(TokenType.SYMBOL, start, depth);
-				}
+	private static List<Token> tokenize(final String sql, final CountSqlSyntax syntax) {
+		final List<Token> tokens = new ArrayList<>();
+		final int[] depth = { 0 };
+		SqlScanner.scan(sql, syntax.toLexicalSettings(), (kind, start, end, unterminated) -> {
+			if (unterminated) {
+				final String detail = kind == SqlScanner.Kind.BLOCK_COMMENT
+						? "unterminated block comment"
+						: "unterminated quoted text";
+				throw new UnsupportedCountSqlException(UnsupportedCountStructure.MALFORMED_SQL, detail);
 			}
-			if (depth != 0) {
-				throw malformed("unclosed parenthesis");
-			}
-			return tokens;
-		}
-
-		private char peek(final int offset) {
-			final int index = pos + offset;
-			return index < sql.length() ? sql.charAt(index) : '\0';
-		}
-
-		private void add(final TokenType type, final int start, final int tokenDepth) {
-			tokens.add(new Token(type, sql.substring(start, pos), start, tokenDepth));
-		}
-
-		private void blockComment() {
-			int nesting = 0;
-			final int length = sql.length();
-			while (pos < length) {
-				if (sql.charAt(pos) == '/' && peek(1) == '*') {
-					nesting++;
-					pos += 2;
-					if (!syntax.isNestedBlockComments() && nesting > 1) {
-						nesting = 1;
-					}
-				} else if (sql.charAt(pos) == '*' && peek(1) == '/') {
-					nesting--;
-					pos += 2;
-					if (nesting == 0) {
-						return;
-					}
-				} else {
-					pos++;
-				}
-			}
-			throw malformed("unterminated block comment");
-		}
-
-		private void quoted(final char close, final boolean backslashEscapes) {
-			final int length = sql.length();
-			pos++;
-			while (pos < length) {
-				final char c = sql.charAt(pos);
-				if (backslashEscapes && c == '\\') {
-					pos += 2;
-					continue;
-				}
-				if (c == close) {
-					if (peek(1) == close) {
-						pos += 2;
-						continue;
-					}
-					pos++;
+			if (kind == SqlScanner.Kind.SYMBOL && end - start == 1) {
+				final char c = sql.charAt(start);
+				if (c == '(') {
+					tokens.add(new Token(TokenType.SYMBOL, "(", start, depth[0]));
+					depth[0]++;
 					return;
 				}
-				pos++;
+				if (c == ')') {
+					depth[0]--;
+					if (depth[0] < 0) {
+						throw new UnsupportedCountSqlException(UnsupportedCountStructure.MALFORMED_SQL,
+								"unbalanced closing parenthesis");
+					}
+					tokens.add(new Token(TokenType.SYMBOL, ")", start, depth[0]));
+					return;
+				}
 			}
-			throw malformed("unterminated quoted text");
-		}
-
-		private void alternativeQuoted() {
-			// q'X...X' where X is a delimiter; brackets pair with their counterpart.
-			pos += 2;
-			if (pos >= sql.length()) {
-				throw malformed("unterminated alternative quoted text");
-			}
-			final char open = sql.charAt(pos);
-			final char close = switch (open) {
-			case '[' -> ']';
-			case '{' -> '}';
-			case '(' -> ')';
-			case '<' -> '>';
-			default -> open;
+			final TokenType type = switch (kind) {
+			case WHITESPACE -> TokenType.WHITESPACE;
+			case WORD -> TokenType.WORD;
+			case NUMBER -> TokenType.NUMBER;
+			case SYMBOL -> TokenType.SYMBOL;
+			case STRING_LITERAL -> TokenType.STRING;
+			case QUOTED_IDENTIFIER -> TokenType.QUOTED_IDENTIFIER;
+			case LINE_COMMENT, BLOCK_COMMENT -> TokenType.COMMENT;
 			};
-			final int end = sql.indexOf(close + "'", pos + 1);
-			if (end < 0) {
-				throw malformed("unterminated alternative quoted text");
-			}
-			pos = end + 2;
+			tokens.add(new Token(type, sql.substring(start, end), start, depth[0]));
+		});
+		if (depth[0] != 0) {
+			throw new UnsupportedCountSqlException(UnsupportedCountStructure.MALFORMED_SQL, "unclosed parenthesis");
 		}
-
-		private boolean dollarQuoted() {
-			int index = pos + 1;
-			while (index < sql.length() && (Character.isLetterOrDigit(sql.charAt(index)) || sql.charAt(index) == '_')) {
-				index++;
-			}
-			if (index >= sql.length() || sql.charAt(index) != '$') {
-				return false;
-			}
-			if (index > pos + 1 && Character.isDigit(sql.charAt(pos + 1))) {
-				// Positional parameter such as $1.
-				return false;
-			}
-			final String tag = sql.substring(pos, index + 1);
-			final int end = sql.indexOf(tag, index + 1);
-			if (end < 0) {
-				throw malformed("unterminated dollar-quoted string");
-			}
-			pos = end + tag.length();
-			return true;
-		}
-
-		private UnsupportedCountSqlException malformed(final String detail) {
-			return new UnsupportedCountSqlException(UnsupportedCountStructure.MALFORMED_SQL, detail);
-		}
+		return tokens;
 	}
 }
