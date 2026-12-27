@@ -20,6 +20,26 @@ replacement/output, includes and custom node types with an actionable error.
 A SQL string constructed directly with `new SqlNode(sql)` is treated as fixed text;
 use the parser for template directives.
 
+## How a comment is read
+
+A template stays SQL that an editor can run. A bind replaces the sample after it:
+
+| Template | Result |
+|---|---|
+| `/*id*/0`, `/*id*/ 0` | Bind. `/*id;type=INT*/0` also gives the type |
+| `/*id*/` with the sample on the next line, or without a sample | Ordinary comment; the SQL after it runs as written |
+| `/* id */ 0`, `/* any text */ 0` | Ordinary comment |
+| `/* id */0` | Error, because it looks like a bind |
+| `/*id*/name`, `/*two words*/0` | Error with the line and column |
+| `'/*id*/0'`, `-- /*id*/0`, `/*+ hint */` | Never read as a directive |
+
+A sample is a string, a number, `TRUE`, `FALSE`, `NULL`, `DEFAULT`, `?`, a date or time
+literal, `CURRENT_TIMESTAMP` and similar keywords, or a list in parentheses. Only the
+sample is removed: `/*id*/1::int` becomes `?::int`. The SQL around it is copied as written.
+
+To find a bind that became a comment, compare the number of binds with the template, for
+example with `prepare().binds()` in `sqlapp-jdbc`.
+
 ## One value or a list
 
 The sample decides whether a bind takes one value or a list; the number of values
@@ -130,8 +150,11 @@ template. For a directly parsed template, pass the registry at evaluation:
 without options uses the dialect it was parsed with.
 Conditional templates use `/*if condition*/`, optional `-- else if condition`
 lines, an optional `-- else` line, and one closing `/*end*/`. Each branch can
-contain bind variables and nested conditionals. The legacy inline form
-`-- else SQL text` remains supported.
+contain bind variables and nested conditionals. SQL may follow `-- else` on its line.
+The block forms `/*else if condition*/` and `/*else*/` have the same meaning, but an SQL
+editor then runs all branches. A branch counts only at the start of a line directly
+inside an open `/*if*/`. A missing `/*end*/`, an `/*end*/` without an opener, an empty
+condition and `elseif` are errors, also in branches that are not selected.
 
 Inline `else` SQL is parsed as part of that branch, so bind comments and nested
 directives are evaluated once. Loop contexts may use immutable maps such as

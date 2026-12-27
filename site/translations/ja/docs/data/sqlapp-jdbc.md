@@ -138,8 +138,11 @@ var sameQuery = jdbc.sql(sql)
 - `InputStream` と `Reader` は1回しか読めないため `param` では拒否されます。
   呼び出しごとに新しい値を作るには `paramSupplier(name, supplier)` を使います。
   サプライヤーが返したクローズ可能な値は、テンプレートで使われなくても、呼び出しの後に閉じます。
-- スカラー値はJDBCバインドになります。識別子やSQLの置換は既存テンプレートの意味のままで、
-  信頼できるSQL構造にだけ使ってください。
+- スカラー値はJDBCバインドになります。`/*name*/` のサンプルは同じ行に書いてください。
+  同じ行にないとただのコメントになり、サンプルの値がそのまま実行されます。
+  [コメントの読み方](jdbc-sql.md#how-a-comment-is-read)を参照してください。
+- 名前や並べ替えはバインドできません。`/*$table;identifier*/orders` や `/*$order;orderBy*/id` のように
+  モードを付けて書きます。[SQLの文字列とディレクティブ](jdbc-sql.md#sql-text-and-directives)を参照してください。
 
 ## データベースのメタデータ取得 {#reading-database-metadata}
 

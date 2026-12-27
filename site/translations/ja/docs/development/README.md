@@ -50,7 +50,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | 重複、冗長、未使用の索引のレポートを確認する | [索引の利用状況レポート](index-usage-report-design.md) |
 | 遅いクエリのレポートとベースラインとの比較を確認する | [遅いクエリのレポート](slow-query-report.md) |
 | SQLスプリッターの引用符とセッションの方針を確認する | [SQLスプリッターのレビュー](sql-splitter-review.md) |
-| 1.0 前の 2-way SQL 構文とパーサー刷新案を確認する | [Two-way SQL before 1.0（英語の仕様案）](../../../../../docs/development/two-way-sql-v1-spec.md) |
+| 2-way SQL の構文とパーサーの規則、およびその理由を確認する | [Two-way SQL before 1.0（英語の仕様）](../../../../../docs/development/two-way-sql-v1-spec.md) |
 | 共有ユーティリティの変更と変換のルールを確認する | [共有ユーティリティの動作](utilities.md) |
 | デフォルト値の移行の提案を確認する | [デフォルト値の移行](default-value-migration.md) |
 | Accessの複合列の設計と未完了の検証を確認する | [Accessの複合列](access-complex-columns.md) |

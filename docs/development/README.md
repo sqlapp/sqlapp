@@ -50,7 +50,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review the report of duplicate, redundant and unused indexes | [Index usage report](index-usage-report-design.md) |
 | Review the slow query report and its baseline comparison | [Slow query report](slow-query-report.md) |
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
-| Review the proposed two-way SQL grammar and parser redesign before 1.0 | [Two-way SQL before 1.0](two-way-sql-v1-spec.md) |
+| Read the rules of the two-way SQL grammar and parser, and their reasons | [Two-way SQL before 1.0](two-way-sql-v1-spec.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |
 | Review Access complex column design and pending verification | [Access complex columns](access-complex-columns.md) |

@@ -796,6 +796,22 @@ also have corrected behavior. Collection clones now have independent bind
 parameter containers; their values and stream references remain shared.
 Public method signatures and Schema XML formats are preserved.
 
+## Syntax of two-way SQL
+
+- Comments inside string literals, quoted identifiers and `--` comments are no longer read
+  as directives. A line branch such as `-- else` is the only exception.
+- Only the sample is removed. SQL directly after it, such as `;`, `+2` or `::int`, was lost
+  before.
+- `/* id */0` and a bind before an unsupported sample, such as `/*id*/name`, are errors.
+  `/* id */0` ran with the sample value before.
+- `/*else if condition*/` and `/*else*/` are branches now. `elseif`, unknown bind options
+  and blocks that are not closed or not opened are errors when the SQL is parsed.
+- Java: the node factories such as `BindVariableNodeFactory` are removed. Parsed templates
+  are immutable and can be shared between threads. Pass the dialect and the SQL registry
+  with `SqlEvaluationOptions`.
+
+See [how a comment is read](data/jdbc-sql.md#how-a-comment-is-read).
+
 ## Values in two-way SQL
 
 - `col = /*x*/0` rejects a collection or an array, also with one element. Write

@@ -74,7 +74,8 @@ runnable in an editor.
 - Pass every value with `param(...)`. Never concatenate a value into the SQL.
 - Write the bind comment without spaces and directly before the sample value:
   `/*id*/0`. `/* id */0` fails with the line and column, but `/* id */ 0` is an ordinary
-  comment, and the statement **runs with the sample value** without any error.
+  comment, and the statement **runs with the sample value** without any error. The same
+  happens when the sample stands on the next line.
 - Put a condition with a list inside `/*if isNotEmpty(ids)*/`, and decide what an empty
   list means. Outside it, an empty or null list fails before the SQL runs. Older versions
   run the SQL without the condition instead.

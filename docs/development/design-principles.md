@@ -186,6 +186,27 @@ is to convert whenever a reasonable value exists rather than reject input.
   their metadata/SQL support; implement and report the feature gate separately.
   (2026-12)
 
+## Two-way SQL
+
+- A template stays ordinary SQL that runs in an SQL editor. A misspelled directive fails
+  or stays a harmless comment; it never runs with a different meaning. (2026-12)
+- Keep `/*name*/sample` without an extra bind marker. A marker would only move the silent
+  failure to a forgotten marker. (2026-12)
+- The form of the sample decides between one value and a list, never the number of values.
+  An empty list is an error, because a missing condition can select every row. (2026-12)
+- A bind only inserts values; a caller never changes an operator. Text output always names
+  its mode and rejects a value instead of removing characters from it. (2026-12)
+- New directives use `/*%name*/`. The set is fixed in sqlapp-core, without a plugin
+  mechanism. (2026-12)
+- An array is one SQL array only when its type is known: from the column, from
+  `java.sql.Array` or from a declaration such as `type=VARCHAR[]`. Do not infer it from the
+  SQL around the bind. (2026-12)
+- The limit of one `IN` list belongs to a dialect, and only when the database documents
+  it. There is no common limit. (2026-12)
+- Parse in one linear pass without regular expressions over the text, and keep parsed
+  templates immutable. (2026-12)
+- See the [two-way SQL specification](two-way-sql-v1-spec.md).
+
 ## Libraries and dependencies
 
 - MVEL stays the expression language of 2-way SQL. It is also the language of

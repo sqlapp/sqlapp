@@ -2,8 +2,9 @@
 
 [Development index](README.md) · [Design principles](design-principles.md)
 
-Status: approved for implementation (2026-12-27). Nothing here is implemented yet.
-New Java names are proposals; the implementer may adjust them to local conventions.
+Status: implemented, phases 1 to 7 (2026-12-27). This page records the rules and their
+reasons. "Today", "current" and the phases describe the work and the code before it; for
+use, read [JDBC SQL templates](../data/jdbc-sql.md) and [upgrading](../upgrading.md).
 
 ## Goal and decisions
 
@@ -24,7 +25,7 @@ Replace old forms without aliases or deprecation. Agreed decisions:
 
 ## Problems to fix
 
-Reproduced on 2026-12-27 against the then-current build:
+Reproduced on 2026-12-27 before the change. All rows are fixed:
 
 | Input | Current result |
 |---|---|

@@ -152,8 +152,12 @@ them when explicitly supplying null.
   read only once. Use `paramSupplier(name, supplier)` to create a fresh value for
   each call. A closeable value from a supplier is closed after the call, even
   when the template does not use it.
-- Scalar values are JDBC binds. Identifier or SQL replacement keeps its existing
-  template meaning and is only for trusted SQL structure.
+- Scalar values are JDBC binds. The sample after `/*name*/` must stand on the same line;
+  otherwise the comment is an ordinary comment and the sample itself runs. See
+  [how a comment is read](jdbc-sql.md#how-a-comment-is-read).
+- A name or an ordering cannot be a bind. Write it with a mode, such as
+  `/*$table;identifier*/orders` or `/*$order;orderBy*/id`. See
+  [SQL text and directives](jdbc-sql.md#sql-text-and-directives).
 
 ## Reading database metadata
 
