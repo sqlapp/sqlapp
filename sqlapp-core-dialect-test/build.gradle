@@ -22,8 +22,10 @@ tasks.named('compileJava', JavaCompile) {
 	options.compilerArgs = ['-Xlint:unchecked', '-Xlint:deprecation', '-parameters']
 }
 
+// Only the checks across dialects that need no database. The tests in
+// dev.sqlapp.data.db.command connect to databases of a local environment.
 test {
-	enabled = false
+	include 'dev/sqlapp/data/db/dialect/test/**'
 }
 
 sourceSets {

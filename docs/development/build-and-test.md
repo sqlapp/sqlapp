@@ -138,8 +138,8 @@ understood.
 | Real-engine integration tests | `sqlapp-core-dialect-test:dockerTest` | Disposable Testcontainers databases or emulators |
 | Proprietary/service-only verification | Manual, environment-specific | Explicitly supplied licensed database or cloud service |
 
-`sqlapp-core-dialect-test:test` is disabled. Its opt-in integration source set
-is executed through `dockerTest`, so a successful normal `build` is not evidence
+`sqlapp-core-dialect-test:test` runs only the checks across dialects that need no
+database. The opt-in integration source set of the module is executed through `dockerTest`, so a successful normal `build` is not evidence
 that real database containers ran.
 
 ## Docker dialect tests

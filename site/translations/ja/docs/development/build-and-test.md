@@ -121,7 +121,7 @@ Javaコンパイルの規約を適用せずにメタデータと署名を設定�
  | 実エンジン統合テスト | `sqlapp-core-dialect-test:dockerTest` | 使い捨ての Testcontainers データベースまたはエミュレーター | 
  | 独自/サービスのみの検証 | 手動、環境固有 | 明示的に提供されたライセンス付きデータベースまたはクラウド サービス | 
 
-`sqlapp-core-dialect-test:test` は無効になっています。そのオプトイン統合ソース セットは `dockerTest` を通じて実行されるため、通常の `build` が成功しても、実際のデータベース コンテナーが実行されたという証拠にはなりません。
+`sqlapp-core-dialect-test:test` は、データベースを必要としない Dialect 横断の検査だけを実行します。このモジュールのオプトイン統合ソース セットは `dockerTest` を通じて実行されるため、通常の `build` が成功しても、実際のデータベース コンテナーが実行されたという証拠にはなりません。
 
 ## Docker Dialectテスト {#docker-dialect-tests}
 
