@@ -906,6 +906,11 @@ The old spellings fail when the SQL is parsed, with the new form in the message.
 - `GenerateDataInsertCommand` passes generated keys to the later statements of the same
   `insertSql`. For databases that return no keys for a JDBC batch, such an `insertSql`
   runs row by row. A commit no longer falls between the statements of one row.
+  `generatedKeys=true` on the last statement of an `insertSql` is an error.
+- `GenerateDataInsertCommand` no longer streams the rows of `startValueSql` on MySQL,
+  because Connector/J refuses the inserts meanwhile. Add `useCursorFetch=true` to the
+  JDBC URL when they do not fit in memory.
+- openGauss `JSONB` columns are read as `JSONB`, no longer as `JSON`.
 - `/*$ref*/` in a line comment of a Transform model stays unchanged.
 - Java: `QueryNode` is now `StatementNode`, and `OutputVariableNode.OutputMode` is
   `OutputMode`. `ReplaceVariableNode.getLength()` and `getSqlKeywordCheck()` are removed.

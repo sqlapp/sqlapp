@@ -27,7 +27,16 @@ public final class SqlReadyDb2Container extends Db2Container {
 
 	@Override
 	protected void waitUntilContainerStarted() {
-		DriverManager.setLoginTimeout(2);
+		final int loginTimeout = DriverManager.getLoginTimeout();
+		try {
+			DriverManager.setLoginTimeout(2);
+			waitForSql();
+		} finally {
+			DriverManager.setLoginTimeout(loginTimeout);
+		}
+	}
+
+	private void waitForSql() {
 		final long deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(10);
 		SQLException lastException = null;
 		while (System.nanoTime() < deadline) {

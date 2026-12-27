@@ -90,7 +90,7 @@ public class OpenGauss extends Postgres92 {
 
 	/**
 	 * Adds the openGauss {@code TINYINT} ({@code int1}), which is unsigned: 0 to
-	 * 255.
+	 * 255, and {@code JSONB}, which PostgreSQL has from 9.4.
 	 */
 	@Override
 	protected void registerDataType() {
@@ -99,6 +99,12 @@ public class OpenGauss extends Postgres92 {
 			type.clearColumnTypeMatchers();
 			type.addColumnTypeMatcher("TINYINT");
 			type.addColumnTypeMatcher("INT1");
+			enableArray(type);
+		});
+		getDbDataTypes().addJsonbType(type -> {
+			type.setLiteralPrefix("'");
+			type.setLiteralSuffix("'::jsonb");
+			type.setCastForUpdate(true);
 			enableArray(type);
 		});
 	}

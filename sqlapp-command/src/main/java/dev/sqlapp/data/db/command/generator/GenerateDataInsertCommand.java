@@ -874,7 +874,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				+ ", batchSize=" + batchSize);
 		final long[] generatedCount = new long[1];
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
-			dialect.setFetchSizeForStream(statement, fetchSize);
+			setStartRowFetchSize(statement);
 			final long[] readRowCount = new long[1];
 			final long[] updatedRowCount = new long[1];
 			List<Map<String, Object>> resultSetValueMapList = CommonUtils.list();
@@ -994,7 +994,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				+ ", batchSize=" + batchSize);
 		final long[] generatedCount = new long[1];
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
-			dialect.setFetchSizeForStream(statement, fetchSize);
+			setStartRowFetchSize(statement);
 			long[] readRowCount = new long[1];
 			final long[] updatedRowCount = new long[1];
 			final List<Map<String, Object>> valueList = CommonUtils.list();
@@ -1126,7 +1126,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		long startIndex = 0;
 		final List<GeneratorPreviewRow> tableSamples = CommonUtils.list();
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, parameters)) {
-			dialect.setFetchSizeForStream(statement, fetchSize);
+			setStartRowFetchSize(statement);
 			try (final ResultSet results = statement.executeQuery()) {
 				final Table startTable = new Table();
 				DbUtils.readTableMetaData(results, startTable);
@@ -1280,11 +1280,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		final long[] generatedCount = new long[1];
 		final BulkOption option = createBulkOption(dialect, executor, table);
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
-			if (allowsStatementsWhileStreaming(dialect)) {
-				dialect.setFetchSizeForStream(statement, fetchSize);
-			} else if (fetchSize > 0) {
-				statement.setFetchSize(fetchSize);
-			}
+			setStartRowFetchSize(statement);
 			try (final ResultSet resultSet = statement.executeQuery()) {
 				DbUtils.readTableMetaData(resultSet, startTable);
 				final GeneratedRowIterator rows = new GeneratedRowIterator(resultSet, startTable, table, tableConfig,
@@ -1305,13 +1301,15 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	}
 
 	/**
-	 * The bulk insert runs while startValueSql rows are still being read. MySQL and
-	 * MariaDB Connector/J reject any statement on a connection with an open
-	 * streaming result set, so their start rows are read without streaming.
+	 * Other statements run on the connection while the startValueSql rows are read:
+	 * the inserts, and queries of the database metadata. Connector/J rejects them
+	 * during {@link Dialect#setFetchSizeForStream}, so that is only for reads that
+	 * run alone.
 	 */
-	private static boolean allowsStatementsWhileStreaming(final Dialect dialect) {
-		final String product = dialect.getProductName();
-		return !"MySQL".equals(product) && !"MariaDB".equals(product);
+	private void setStartRowFetchSize(final PreparedStatement statement) throws SQLException {
+		if (fetchSize > 0) {
+			statement.setFetchSize(fetchSize);
+		}
 	}
 
 	/** Carries a SQLException through an Iterator. */
@@ -1541,6 +1539,11 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			final long[] updatedRowCount, final long handlerCommitSize, Function<Object, Object> valueConverter,
 			SQLConsumer<Connection> commitHandler) {
 		final GeneratorProgress progress = new GeneratorProgress(total, System::nanoTime);
+		if (!nodes.isEmpty() && nodes.get(nodes.size() - 1).returnsGeneratedKeys()) {
+			throw new IllegalArgumentException("insertSql of table " + table.getName()
+					+ " has generatedKeys=true, but no later statement that could use the keys. Separate the statements as "
+					+ dialect.getProductName() + " scripts do, for example with GO for SQL Server and SAP ASE.");
+		}
 		// Keys of an earlier statement are passed to the later ones of the same row.
 		final boolean passesGeneratedKeys = nodes.stream().limit(Math.max(0, nodes.size() - 1L))
 				.anyMatch(SqlNode::returnsGeneratedKeys);
@@ -1598,26 +1601,32 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		for (int i = 0; i < rows; i++) {
 			final ParametersContext context = (ParametersContext) result.getValues().get(i).converted();
 			for (final GeneratedKeyInfo key : keysOfRows.get(i)) {
-				putGeneratedKey(context, table, key.getColumnName(), key);
-				putGeneratedKey(context, table, key.getColumnLabel(), key);
+				putGeneratedKey(context, table, identityColumn, key.getColumnName(), key);
+				putGeneratedKey(context, table, identityColumn, key.getColumnLabel(), key);
 			}
-			// Some drivers return a name of their own, such as GENERATED_KEY.
+			// Some drivers return a name of their own, such as GENERATED_KEY. The key
+			// replaces a value of startValueSql with the name of the identity column.
 			if (identityColumn != null && keysOfRows.get(i).size() == 1
-					&& context.get(identityColumn.getName()) == null) {
+					&& isUnknownColumn(table, keysOfRows.get(i).get(0))) {
 				context.put(identityColumn.getName(), keysOfRows.get(i).get(0).getValue());
 			}
 		}
 	}
 
-	private static void putGeneratedKey(final ParametersContext context, final Table table, final String name,
-			final GeneratedKeyInfo key) {
+	private static boolean isUnknownColumn(final Table table, final GeneratedKeyInfo key) {
+		return (key.getColumnName() == null || table.getColumns().get(key.getColumnName()) == null)
+				&& (key.getColumnLabel() == null || table.getColumns().get(key.getColumnLabel()) == null);
+	}
+
+	private static void putGeneratedKey(final ParametersContext context, final Table table,
+			final Column identityColumn, final String name, final GeneratedKeyInfo key) {
 		if (CommonUtils.isEmpty(name)) {
 			return;
 		}
 		final Column column = table.getColumns().get(name);
 		final String parameterName = column == null ? name : column.getName();
 		// Some drivers return every column; keep the values that were inserted.
-		if (column == null || key.isAutoIncrement() || context.get(parameterName) == null) {
+		if (column == null || column == identityColumn || key.isAutoIncrement() || context.get(parameterName) == null) {
 			context.put(parameterName, key.getValue());
 			context.put(name, key.getValue());
 		}

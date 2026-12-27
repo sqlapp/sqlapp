@@ -88,8 +88,15 @@ INSERT INTO orders (name) VALUES (/*NAME*/'x');
 INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
 ```
 
+ステートメントは、そのデータベースのスクリプトと同じ方法で区切ります。SQL Server と SAP ASE では `GO` です。
+キーを使える後のステートメントがない場合と、データベースが各行に1つのキーを返さない場合、実行は失敗します。
 JDBC バッチのキーを返さないデータベースでは、このような行を1行ずつ挿入します。
-データベースが各行に1つのキーを返さない場合、実行は失敗します。
+
+PostgreSQL 18、MySQL 8.4、MariaDB 11.8、SQL Server 2022、Oracle 23、Db2 12.1、Firebird 5、Informix 14.10、
+SAP ASE、TiDB 8.5、OceanBase 4.3、openGauss 7.0 でテストしています。
+
+MySQL Connector/J は `startValueSql` のすべての行をメモリに保持します。結果が非常に大きい場合は、
+JDBC URL に `useCursorFetch=true` を追加してください。
 
 ルックアップ クエリ/ファイルの結果はメモリにキャッシュされるため、JDBC バッチ処理は一定の総メモリ使用量を意味しません。ルックアップ データセットのサイズを適切に保ち、生成されるボリュームを増やすときにヒープの使用量と挿入時間を測定します。
 

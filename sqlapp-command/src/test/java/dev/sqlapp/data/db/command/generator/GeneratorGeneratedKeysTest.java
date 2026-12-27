@@ -21,6 +21,7 @@ package dev.sqlapp.data.db.command.generator;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import java.util.Map;
@@ -88,6 +89,21 @@ class GeneratorGeneratedKeysTest extends AbstractGeneratorCommandTest {
 				} finally {
 					drop(ds);
 				}
+			}
+		}
+	}
+
+	/** For example two statements separated by ; for a database whose scripts use GO. */
+	@Test
+	void keysWithoutALaterStatementAreRefused() throws Exception {
+		try (var ds = newInternalDataSource()) {
+			try {
+				final var error = assertThrows(RuntimeException.class, () -> run(ds,
+						"/*%statement generatedKeys=true*/\nINSERT INTO ORDERS (NAME) VALUES (/*NAME*/'x');", 3, 500));
+				assertTrue(String.valueOf(error).contains("no later statement"), error.toString());
+				assertEquals(0, count(ds, "SELECT COUNT(*) FROM ORDERS"));
+			} finally {
+				drop(ds);
 			}
 		}
 	}

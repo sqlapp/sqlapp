@@ -59,8 +59,8 @@ WHERE name = ANY(/*names;type=VARCHAR[]*/'{a,b}')
 PostgreSQL は `text[]` と `varchar[]` を比較しないため、型は列に合わせてください。`text[]` には
 `LONGVARCHAR[]`、`bytea[]` には `VARBINARY[]` を使います。リストのバインドでは、型は1つの候補を表します。
 そのため `tags IN /*v;type=VARCHAR[]*/('{a}')` には配列のリストを渡します。ほかのデータベースでは、角括弧は
-SQLの解析時にエラーになります。その場合は `java.sql.Array` を作成して渡してください。PostgreSQL 10 と 18 で
-テストしています。PostgreSQL から派生したデータベースのサーバーではテストしていません。
+SQLの解析時にエラーになります。その場合は `java.sql.Array` を作成して渡してください。PostgreSQL 10 と 18、
+openGauss 7.0 でテストしています。PostgreSQL から派生したほかのデータベースのサーバーではテストしていません。
 
 リストは1つの `IN` になります。例外は、1つのリストの上限が文書化されている dialect です。上限は、
 23ai より前の Oracle が 1,000、5.0 より前の Firebird が 1,499、それ以降のバージョンはどちらも 65,535、HiRDB が 30,000 です。

@@ -121,7 +121,7 @@ sqlappのdolphinへの対応:
 | マテリアライズドビュー | `gs_matview.ivm`が設定されている場合は`CREATE INCREMENTAL MATERIALIZED VIEW`。内部の`mlog_`/`matviewmap_`表は除外します | `opengauss.incremental` |
 | 生成列 | `GENERATED ALWAYS AS (...) STORED`（`pg_attrdef.adgencol`） | — |
 | プロシージャー | 完全なDDLを`definition`に格納します（gsqlの`/`終端は除きます）。`ROUTINE_KIND=PROCEDURE` | — |
-| 型 | `nvarchar2`の長さ。符号なしの`TINYINT`（0〜255）を`UTINYINT`として扱います | — |
+| 型 | `nvarchar2`の長さ。符号なしの`TINYINT`（0〜255）を`UTINYINT`として扱います。`JSONB` | — |
 | シノニム | `pg_synonym`から読み取り、`CREATE OR REPLACE SYNONYM name FOR schema.object`で作成します。参照先が変わった場合はその場で置き換えます | — |
 | パッケージ（`A`データベース） | 仕様部と本体（初期化ブロックを含む）を`gs_package`から、`AUTHID DEFINER`または`CURRENT_USER`付きの完全な`CREATE OR REPLACE PACKAGE [BODY]`文として再構成します。パッケージのルーチンは関数として読み取りません | — |
 | 行レベルセキュリティのポリシー | `pg_rlspolicy`から`CREATE ROW LEVEL SECURITY POLICY ... AS PERMISSIVE/RESTRICTIVE FOR ... TO ... USING (...)`として読み取り、表の後に作成します。表が行レベルセキュリティを適用するかどうかは、表の`enable_rowsecurity`と`force_rowsecurity`ストレージオプションです | `postgres.schemaObjects.v1` |

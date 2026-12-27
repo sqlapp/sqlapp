@@ -69,8 +69,8 @@ type must match the column, because PostgreSQL does not compare `text[]` with
 `varchar[]`: use `LONGVARCHAR[]` for `text[]`, and `VARBINARY[]` for `bytea[]`. In a
 list bind the type describes one candidate, so `tags IN /*v;type=VARCHAR[]*/('{a}')`
 takes a list of arrays. Other databases reject the brackets when the SQL is parsed;
-create a `java.sql.Array` for them. This is tested with PostgreSQL 10 and 18, and not on
-servers of the databases derived from it.
+create a `java.sql.Array` for them. This is tested with PostgreSQL 10 and 18 and
+openGauss 7.0, and not on servers of the other databases derived from PostgreSQL.
 
 A list becomes one `IN`, except when the dialect has a documented limit for one list:
 1,000 for Oracle before 23ai, 1,499 for Firebird before 5.0, 65,535 for later

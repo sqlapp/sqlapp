@@ -145,7 +145,7 @@ The shared PostgreSQL model is used, with these openGauss additions:
 | Materialized view | `CREATE INCREMENTAL MATERIALIZED VIEW` when `gs_matview.ivm` is set; the internal `mlog_`/`matviewmap_` tables are skipped | `opengauss.incremental` |
 | Generated column | `GENERATED ALWAYS AS (...) STORED` (`pg_attrdef.adgencol`) | — |
 | Procedure | Complete DDL as `definition` (without the gsql `/` terminator); `ROUTINE_KIND=PROCEDURE` | — |
-| Types | `nvarchar2` length; unsigned `TINYINT` (0–255) as `UTINYINT` | — |
+| Types | `nvarchar2` length; unsigned `TINYINT` (0–255) as `UTINYINT`; `JSONB` | — |
 | Synonym | `CREATE OR REPLACE SYNONYM name FOR schema.object` from `pg_synonym`; a changed target is replaced in place | — |
 | Package (`A` databases) | Specification and body, including the initialization block, rebuilt from `gs_package` as complete `CREATE OR REPLACE PACKAGE [BODY]` statements with `AUTHID DEFINER` or `CURRENT_USER`; the package's routines are not read as functions | — |
 | Row-level security policy | `CREATE ROW LEVEL SECURITY POLICY ... AS PERMISSIVE/RESTRICTIVE FOR ... TO ... USING (...)` from `pg_rlspolicy`, created after the tables; whether a table enforces row-level security is its `enable_rowsecurity` and `force_rowsecurity` storage options | `postgres.schemaObjects.v1` |

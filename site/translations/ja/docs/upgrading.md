@@ -707,6 +707,11 @@ BIGTIMEとBIGDATETIMEにはASE 15.5以降が必要です。これらの列をOTH
 - `GenerateDataInsertCommand` は、生成されたキーを同じ `insertSql` の後のステートメントに渡します。
   JDBCバッチのキーを返さないデータベースでは、そのような `insertSql` を1行ずつ実行します。
   1行分のステートメントの途中でコミットすることはなくなりました。
+  `insertSql` の最後のステートメントに `generatedKeys=true` を付けるとエラーになります。
+- `GenerateDataInsertCommand` は、MySQL で `startValueSql` の行をストリーミングしなくなりました。
+  その間の挿入を Connector/J が拒否するためです。行がメモリに収まらない場合は、JDBC URL に
+  `useCursorFetch=true` を追加してください。
+- openGauss の `JSONB` 列は、`JSON` ではなく `JSONB` として読み込みます。
 - Transform のモデルの行コメントにある `/*$ref*/` は、そのまま残ります。
 - Java: `QueryNode` は `StatementNode` に、`OutputVariableNode.OutputMode` は `OutputMode` に変わりました。
   `ReplaceVariableNode.getLength()` と `getSqlKeywordCheck()` は削除しました。

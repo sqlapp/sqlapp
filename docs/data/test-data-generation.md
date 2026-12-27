@@ -146,8 +146,16 @@ INSERT INTO orders (name) VALUES (/*NAME*/'x');
 INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
 ```
 
-Such rows are inserted one by one for databases that do not return the keys of a JDBC
-batch. The run fails if the database does not return one key for each row.
+Separate the statements as scripts of the database do: with `GO` for SQL Server and SAP
+ASE. The run fails if no later statement can use the keys, or if the database does not
+return one key for each row. Such rows are inserted one by one for databases that do not
+return the keys of a JDBC batch.
+
+This is tested on PostgreSQL 18, MySQL 8.4, MariaDB 11.8, SQL Server 2022, Oracle 23,
+Db2 12.1, Firebird 5, Informix 14.10, SAP ASE, TiDB 8.5, OceanBase 4.3 and openGauss 7.0.
+
+MySQL Connector/J keeps all rows of `startValueSql` in memory. For a very large result,
+add `useCursorFetch=true` to the JDBC URL.
 
 Lookup query/file results are cached in memory, so JDBC batching does not imply
 constant total memory use. Keep lookup datasets appropriately sized and measure
