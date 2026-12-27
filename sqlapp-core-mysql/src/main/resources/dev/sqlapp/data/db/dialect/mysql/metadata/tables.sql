@@ -3,7 +3,7 @@ t.*
 , c.CHARACTER_SET_NAME AS TABLE_CHARACTER_SET
 FROM information_schema.tables t
 LEFT JOIN information_schema.collations c ON c.COLLATION_NAME = t.TABLE_COLLATION
-WHERE TRUE 
+WHERE t.TABLE_TYPE <> 'VIEW'
   /*if isNotEmpty(schemaName)*/
   AND t.table_schema IN /*schemaName*/('%')
   /*end*/
