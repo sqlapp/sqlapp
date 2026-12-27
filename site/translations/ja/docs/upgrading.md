@@ -5,6 +5,27 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## GradleのJSON整形 {#gradle-json-formatting}
+
+`ConvertDataTask`、`GenerateHtmlDocsTask`、`UpdateDictionariesTask`では、
+`jsonConverter`、`yamlConverter`、`tomlConverter`のプロパティと設定メソッドを、
+デフォルトが`true`の入力`jsonIndentOutput: Property<Boolean>`に置き換えました。
+Groovyでは`jsonConverter { indentOutput = false }`を`jsonIndentOutput = false`に、
+Kotlinでは`jsonIndentOutput.set(false)`に変更してください。値はタスク実行時に反映され、
+Configuration Cacheに対応します。
+
+`JsonConverterTaskProperty`、`YamlConverterTaskProperty`、
+`TomlConverterTaskProperty`の各インターフェースと、コンバーターのgetter/setterは削除しました。
+これらのGradleタスクには、任意の形式コンバーターのインスタンス、サブクラス、Mapperの
+カスタマイズを渡せなくなります。その用途にはコマンドAPIを使用してください。
+YAML/TOMLはJSON用のインデントフラグを使用しないため、旧コンバータープロパティに
+対応するインデント設定は追加しません。コマンドとcoreのコンバーターAPIは引き続き利用できます。
+`converters.put(...)`は別の機能で、引き続き`--no-configuration-cache`が必要です。
+
+対応する`TaskPropertiesEnum.JSON_CONVERTER`、
+`TaskPropertiesEnum.YAML_CONVERTER`、`TaskPropertiesEnum.TOML_CONVERTER`の各定数は、
+`TaskPropertiesEnum.JSON_INDENT_OUTPUT`に置き換えました。
+
 ## 制約のライフサイクル状態 {#constraint-lifecycle-state}
 
 - `Constraint` と `DomainCheckConstraint` は、null を許す `enforced` と

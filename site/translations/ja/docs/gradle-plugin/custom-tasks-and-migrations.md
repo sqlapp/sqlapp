@@ -42,12 +42,24 @@ tasks.register('convertDataToJson', ConvertDataTask) {
     directory = layout.projectDirectory.dir('data/input')
     outputDirectory = layout.buildDirectory.dir('data/json')
     outputFileType = 'json'
+    jsonIndentOutput = false
     recursive = false
     removeOriginalFile = false
 }
 ```
 
 `./gradlew convertDataToJson` を実行します。 `directory` は入力ディレクトリを識別します。 `outputDirectory` は宛先を識別します。 `includes` および `excludes` は、ディレクトリ タスクの基本クラスから継承された入力ファイル パターンのリストです。このタスクは、JDBC 接続を使用せずに、サポートされているデータ ファイルを変換します。この例では、ソース ファイルを明示的に保持します。
+
+`jsonIndentOutput`のデフォルトは`true`です。JSONオブジェクトをコンパクトにするには`false`を指定します。
+保存済みデータの変換では、どちらの設定でも配列の行区切りに改行を使用します。
+`GenerateHtmlDocsTask`と`UpdateDictionariesTask`でも設定できます。
+この設定はGradle Configuration Cacheに対応しています。YAMLとTOMLの整形は
+このJSON用の設定とは独立しています。
+
+スカラー変換を独自に登録する`converters.put(...)`は、現在Gradle Configuration Cacheに
+対応していません（Gradle 9.9.3で検証）。保持するオブジェクトの状態に含まれる
+`java.util.Locale`をシリアライズできないためです。この高度な設定を使用するタスクは
+`--no-configuration-cache`を指定して実行してください。
 
 ## SQL ファイルを実行する {#execute-sql-files}
 

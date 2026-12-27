@@ -42,48 +42,18 @@ import dev.sqlapp.gradle.plugins.properties.DictionaryFileTypeTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.DirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.FileDirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.ForeignKeyDefinitionDirectoryTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.JsonConverterTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.JsonIndentOutputTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OutputDirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.PlaceholderTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TargetFileTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.TomlConverterTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.UseSchemaNameDirectoryTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.YamlConverterTaskProperty;
-import dev.sqlapp.util.JsonConverter;
-import dev.sqlapp.util.YamlConverter;
 
 @DisableCachingByDefault
 public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocsCommand>
 		implements FileDirectoryTaskProperty, DirectoryTaskProperty, OutputDirectoryTaskProperty,
 		PlaceholderTaskProperty, UseSchemaNameDirectoryTaskProperty, DictionaryFileDirectoryTaskProperty,
 		DictionaryFileTypeTaskProperty, TargetFileTaskProperty, ForeignKeyDefinitionDirectoryTaskProperty,
-		JsonConverterTaskProperty, TomlConverterTaskProperty, YamlConverterTaskProperty {
-
-	private JsonConverter jsonConverter;
-
-	@Internal
-	@Override
-	public JsonConverter getJsonConverter() {
-		return this.jsonConverter;
-	}
-
-	@Override
-	public void setJsonConverter(JsonConverter jsonConverter) {
-		this.jsonConverter = jsonConverter;
-	}
-
-	private YamlConverter yamlConverter;
-
-	@Internal
-	@Override
-	public YamlConverter getYamlConverter() {
-		return this.yamlConverter;
-	}
-
-	@Override
-	public void setYamlConverter(YamlConverter yamlConverter) {
-		this.yamlConverter = yamlConverter;
-	}
+		JsonIndentOutputTaskProperty {
 
 	@Override
 	protected GenerateHtmlDocsCommand createCommand() {
@@ -125,7 +95,9 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 		virtualForeignKeyLabel = value;
 	}
 
+	@Override
 	protected void beforeRun(GenerateHtmlDocsCommand command) {
+		command.getJsonConverter().setIndentOutput(getJsonIndentOutput().get());
 		if (getRenderOptions().isPresent()) {
 			getRenderOptions().get().setRenderOption(command.getRenderOptions());
 		}
@@ -134,12 +106,6 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 		}
 		if (getForeignKeyDefinitionDirectory().isPresent()) {
 			command.setForeignKeyDefinitionDirectory(getForeignKeyDefinitionDirectory().get().getAsFile());
-		}
-		if (getJsonConverter() != null) {
-			command.setJsonConverter(getJsonConverter());
-		}
-		if (getYamlConverter() != null) {
-			command.setYamlConverter(getYamlConverter());
 		}
 		if (getVirtualForeignKeyLabel() != null) {
 			command.setVirtualForeignKeyLabel(getVirtualForeignKeyLabel());

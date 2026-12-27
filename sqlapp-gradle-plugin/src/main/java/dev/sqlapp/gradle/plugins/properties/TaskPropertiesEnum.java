@@ -45,7 +45,6 @@ import dev.sqlapp.data.db.command.properties.FileDirectoryProperty;
 import dev.sqlapp.data.db.command.properties.FileTypeProperty;
 import dev.sqlapp.data.db.command.properties.ForeignKeyDefinitionDirectoryProperty;
 import dev.sqlapp.data.db.command.properties.GeneratorConfigFactoryProperty;
-import dev.sqlapp.data.db.command.properties.JsonConverterProperty;
 import dev.sqlapp.data.db.command.properties.ObjectTargetProperty;
 import dev.sqlapp.data.db.command.properties.OnlyCurrentCatalogProperty;
 import dev.sqlapp.data.db.command.properties.OnlyCurrentSchemaProperty;
@@ -68,15 +67,11 @@ import dev.sqlapp.data.db.command.properties.SqlTypesProperty;
 import dev.sqlapp.data.db.command.properties.TableOptionsProperty;
 import dev.sqlapp.data.db.command.properties.TableTargetProperty;
 import dev.sqlapp.data.db.command.properties.TargetFileProperty;
-import dev.sqlapp.data.db.command.properties.TomlConverterProperty;
 import dev.sqlapp.data.db.command.properties.UseSchemaNameDirectoryProperty;
-import dev.sqlapp.data.db.command.properties.YamlConverterProperty;
 import dev.sqlapp.data.db.sql.Options;
 import dev.sqlapp.data.db.sql.TableOptions;
 import dev.sqlapp.gradle.plugins.extension.DataSourceExtension;
 import dev.sqlapp.jdbc.SqlappDataSource;
-import dev.sqlapp.util.JsonConverter;
-import dev.sqlapp.util.YamlConverter;
 
 public enum TaskPropertiesEnum {
 	CONSOLE_OUTPUT_LEVEL() {
@@ -540,26 +535,16 @@ public enum TaskPropertiesEnum {
 			}
 		}
 	},
-	JSON_CONVERTER() {
+	JSON_INDENT_OUTPUT() {
 		@Override
 		public boolean isInstanceof(Object obj) {
-			return obj instanceof JsonConverterTaskProperty;
+			return obj instanceof JsonIndentOutputTaskProperty;
 		}
 
 		@Override
-		public void setProperty(Object taskProps, Object obj) {
-			if (!isInstanceof(taskProps)) {
-				return;
-			}
-			if (!(obj instanceof JsonConverterProperty)) {
-				return;
-			}
-			final JsonConverterTaskProperty extension = cast(taskProps);
-			final JsonConverterProperty prop = cast(obj);
-			if (extension.getJsonConverter() != null) {
-				prop.setJsonConverter(extension.getJsonConverter());
-			} else if (prop.getJsonConverter() != null) {
-				prop.getJsonConverter().setIndentOutput(true);
+		public void initialize(ObjectFactory objects, Object obj) {
+			if (obj instanceof JsonIndentOutputTaskProperty property) {
+				property.getJsonIndentOutput().convention(true);
 			}
 		}
 	},
@@ -1064,30 +1049,6 @@ public enum TaskPropertiesEnum {
 			}
 		}
 	},
-	TOML_CONVERTER() {
-		@Override
-		public boolean isInstanceof(Object obj) {
-			return obj instanceof TomlConverterTaskProperty;
-		}
-
-		@Override
-		public void setProperty(Object taskProps, Object obj) {
-			if (!isInstanceof(taskProps)) {
-				return;
-			}
-			if (!isInstanceof(taskProps)) {
-				return;
-			}
-			if (!(obj instanceof TomlConverterProperty)) {
-				return;
-			}
-			final TomlConverterTaskProperty extension = cast(taskProps);
-			final TomlConverterProperty prop = cast(obj);
-			if (extension.getTomlConverter() != null) {
-				prop.setTomlConverter(extension.getTomlConverter());
-			}
-		}
-	},
 	USE_SCHEMA_NAME_DIRECTORY() {
 		@Override
 		public boolean isInstanceof(Object obj) {
@@ -1108,30 +1069,7 @@ public enum TaskPropertiesEnum {
 				prop.setUseSchemaNameDirectory(extension.getUseSchemaNameDirectory().get());
 			}
 		}
-	},
-	YAML_CONVERTER() {
-		@Override
-		public boolean isInstanceof(Object obj) {
-			return obj instanceof YamlConverterTaskProperty;
-		}
-
-		@Override
-		public void setProperty(Object taskProps, Object obj) {
-			if (!isInstanceof(taskProps)) {
-				return;
-			}
-			if (!(obj instanceof YamlConverterProperty)) {
-				return;
-			}
-			final YamlConverterTaskProperty extension = cast(taskProps);
-			final YamlConverterProperty prop = cast(obj);
-			if (extension.getYamlConverter() != null) {
-				prop.setYamlConverter(extension.getYamlConverter());
-			} else if (prop.getYamlConverter() != null) {
-				prop.getYamlConverter().setIndentOutput(true);
-			}
-		}
-	},;
+	};
 
 	private static boolean isPresent(ListProperty<String> property) {
 		if (!property.isPresent()) {

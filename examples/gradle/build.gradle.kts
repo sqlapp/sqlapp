@@ -176,6 +176,7 @@ mapOf("toJson" to "json", "toYaml" to "yaml", "toCsv" to "csv").forEach { (taskN
         recursive.set(false)
         sheetName.set("TABLE")
         outputFileType.set(format)
+        if (format == "json") jsonIndentOutput.set(false)
         removeOriginalFile.set(false)
         if (format == "csv") csvEncoding.set("UTF8")
     }

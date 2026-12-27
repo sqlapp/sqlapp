@@ -32,50 +32,20 @@ import dev.sqlapp.gradle.plugins.properties.CsvEncodingTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.DataSourceTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.DirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.FileTypeTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.JsonConverterTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.JsonIndentOutputTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OutputDirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.RemoveOriginalFileTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.TargetFileTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.TomlConverterTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.YamlConverterTaskProperty;
-import dev.sqlapp.util.JsonConverter;
-import dev.sqlapp.util.YamlConverter;
 
 @DisableCachingByDefault
 public abstract class UpdateDictionariesTask extends AbstractDirectoryTask<UpdateDictionariesCommand>
 		implements DataSourceTaskProperty, DirectoryTaskProperty, OutputDirectoryTaskProperty, FileTypeTaskProperty,
-		TargetFileTaskProperty, CsvEncodingTaskProperty, JsonConverterTaskProperty, TomlConverterTaskProperty,
-		YamlConverterTaskProperty, RemoveOriginalFileTaskProperty {
+		TargetFileTaskProperty, CsvEncodingTaskProperty, JsonIndentOutputTaskProperty,
+		RemoveOriginalFileTaskProperty {
 
 	@Override
 	protected UpdateDictionariesCommand createCommand() {
 		return new UpdateDictionariesCommand();
-	}
-
-	private JsonConverter jsonConverter;
-
-	@Internal
-	@Override
-	public JsonConverter getJsonConverter() {
-		return this.jsonConverter;
-	}
-
-	@Override
-	public void setJsonConverter(JsonConverter jsonConverter) {
-		this.jsonConverter = jsonConverter;
-	}
-
-	private YamlConverter yamlConverter;
-
-	@Internal
-	@Override
-	public YamlConverter getYamlConverter() {
-		return this.yamlConverter;
-	}
-
-	@Override
-	public void setYamlConverter(YamlConverter yamlConverter) {
-		this.yamlConverter = yamlConverter;
 	}
 
 	private Predicate<String> withSchema;
@@ -100,14 +70,9 @@ public abstract class UpdateDictionariesTask extends AbstractDirectoryTask<Updat
 	@Override
 	protected void beforeRun(UpdateDictionariesCommand command) {
 		super.beforeRun(command);
+		command.getJsonConverter().setIndentOutput(getJsonIndentOutput().get());
 		if (getWithSchema() != null) {
 			command.setWithSchema(getWithSchema());
-		}
-		if (getJsonConverter() != null) {
-			command.setJsonConverter(getJsonConverter());
-		}
-		if (getYamlConverter() != null) {
-			command.setYamlConverter(getYamlConverter());
 		}
 		if (getOutputRemarksAsDisplayName().isPresent()) {
 			command.setOutputRemarksAsDisplayName(getOutputRemarksAsDisplayName().get());

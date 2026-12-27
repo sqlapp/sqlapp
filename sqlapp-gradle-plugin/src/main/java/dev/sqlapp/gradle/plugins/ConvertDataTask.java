@@ -20,71 +20,32 @@
 package dev.sqlapp.gradle.plugins;
 
 import org.gradle.api.Action;
-import org.gradle.api.tasks.Internal;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.export.ConvertDataCommand;
 import dev.sqlapp.gradle.plugins.properties.ConvertersTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.CsvEncodingTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.JsonConverterTaskProperty;
+import dev.sqlapp.gradle.plugins.properties.JsonIndentOutputTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OutputDirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.OutputFileTypeTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.RecursiveTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.RemoveOriginalFileTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.SheetNameTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.TomlConverterTaskProperty;
-import dev.sqlapp.gradle.plugins.properties.YamlConverterTaskProperty;
-import dev.sqlapp.util.JsonConverter;
-import dev.sqlapp.util.TomlConverter;
-import dev.sqlapp.util.YamlConverter;
 
 @DisableCachingByDefault
 public abstract class ConvertDataTask extends AbstractDirectoryTask<ConvertDataCommand>
 		implements OutputDirectoryTaskProperty, OutputFileTypeTaskProperty, SheetNameTaskProperty,
-		CsvEncodingTaskProperty, ConvertersTaskProperty, JsonConverterTaskProperty, TomlConverterTaskProperty,
-		YamlConverterTaskProperty, RecursiveTaskProperty, RemoveOriginalFileTaskProperty {
+		CsvEncodingTaskProperty, ConvertersTaskProperty, JsonIndentOutputTaskProperty,
+		RecursiveTaskProperty, RemoveOriginalFileTaskProperty {
 
 	public void call(Action<ConvertDataTask> cons) {
 		cons.execute(this);
 	}
 
-	private JsonConverter jsonConverter;
-
-	@Internal
 	@Override
-	public JsonConverter getJsonConverter() {
-		return this.jsonConverter;
-	}
-
-	@Override
-	public void setJsonConverter(JsonConverter jsonConverter) {
-		this.jsonConverter = jsonConverter;
-	}
-
-	private YamlConverter yamlConverter;
-
-	@Internal
-	@Override
-	public YamlConverter getYamlConverter() {
-		return this.yamlConverter;
-	}
-
-	@Override
-	public void setYamlConverter(YamlConverter yamlConverter) {
-		this.yamlConverter = yamlConverter;
-	}
-
-	private TomlConverter tomlConverter;
-
-	@Internal
-	@Override
-	public TomlConverter getTomlConverter() {
-		return this.tomlConverter;
-	}
-
-	@Override
-	public void setTomlConverter(TomlConverter tomlConverter) {
-		this.tomlConverter = tomlConverter;
+	protected void beforeRun(ConvertDataCommand command) {
+		super.beforeRun(command);
+		command.getJsonConverter().setIndentOutput(getJsonIndentOutput().get());
 	}
 
 	@Override

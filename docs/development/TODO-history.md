@@ -7,6 +7,34 @@ Completed items, verification records and decided-not-to-do notes moved from
 Each entry describes the state when it was recorded; later entries or the main
 guides can supersede it.
 
+## Explicit Gradle converter customization
+
+- [x] Replaced Gradle format-converter objects with
+  `jsonIndentOutput: Property<Boolean>` (default `true`) on `ConvertDataTask`,
+  `GenerateHtmlDocsTask` and `UpdateDictionariesTask` (2026-12-28).
+  The setting is applied to the command's JSON converter during execution.
+  YAML/TOML ignore JSON indentation, so no equivalent switches are exposed.
+  `JsonIndentOutputTaskTest` covers defaults, provider mapping and format behavior;
+  `ConfigurationCacheTest.jsonIndentOutputStoresAndReusesConfigurationCache`
+  verifies both output settings before and after reuse, with and without Isolated
+  Projects. Scalar `converters.put(...)` remains unsupported and is covered by
+  `customScalarConverterRequiresConfigurationCacheDisabled`.
+
+- [x] Verified on 2026-12-28 with Java 25 and the Gradle 9.9.3 wrapper:
+  `ConfigurationCacheTest.explicitConverterCustomizationRequiresConfigurationCacheDisabled`
+  covers `jsonConverter`, `yamlConverter`, `tomlConverter` and
+  `converters.put(...)` separately. All four fail to store the configuration
+  cache, including with Isolated Projects enabled, because `java.util.Locale`
+  uses `ObjectOutputStream.putFields`, which this Gradle version does not support.
+  The format converters retain Jackson mapper state; registering a scalar
+  converter also initializes the standard converter registry. The test checks
+  successful file conversion and retained custom settings with
+  `--no-configuration-cache`. No external database is used.
+  Default configuration store/reuse remains covered by the existing tests.
+  This records the earlier object-based API; the replacement above supersedes
+  its format-converter limitation. Scalar registration remains open in
+  [Migration TODO](TODO.md).
+
 ## Incompatible changes before 1.0 (sqlapp-core)
 
 Review of `sqlapp-core` on 2026-12-24 for incompatible changes that become hard

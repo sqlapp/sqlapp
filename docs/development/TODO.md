@@ -1,6 +1,6 @@
 # Migration TODO
 
-Updated: 2026-12-27.
+Updated: 2026-12-28.
 
 Completed items, verification records and decided-not-to-do notes have been
 moved to [Migration TODO history](TODO-history.md).
@@ -21,8 +21,11 @@ moved to [Migration TODO history](TODO-history.md).
 - [ ] Confirm the boolean property naming rule with the maintainer: `Boolean getX`
   for nullable tri-state values (`getReadOnly`, `getStable`) vs. `boolean isX`
   for two-state values (`isCompression`, `isUnlogged`).
-- [ ] Verify Gradle Configuration Cache when a build explicitly customizes
-  `jsonConverter`, `yamlConverter`, `tomlConverter` or `converters.put(...)`.
+- [ ] Support Gradle Configuration Cache with `converters.put(...)` customization.
+  Verified on Gradle 9.9.3: serializing `java.util.Locale` fails;
+  `--no-configuration-cache` succeeds. Format-converter objects have been
+  replaced by `jsonIndentOutput`, which supports cache store/reuse. See the
+  [verification record](TODO-history.md#explicit-gradle-converter-customization).
 
 ## Partition maintenance
 

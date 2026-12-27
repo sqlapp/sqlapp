@@ -8,6 +8,28 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Gradle JSON formatting
+
+`ConvertDataTask`, `GenerateHtmlDocsTask` and `UpdateDictionariesTask` replace
+the `jsonConverter`, `yamlConverter` and `tomlConverter` properties and configuration
+methods with `jsonIndentOutput: Property<Boolean>`, an input defaulting to `true`.
+Replace `jsonConverter { indentOutput = false }` with `jsonIndentOutput = false`
+in Groovy, or `jsonIndentOutput.set(false)` in Kotlin. The value is applied during
+task execution and supports Configuration Cache.
+
+The `JsonConverterTaskProperty`, `YamlConverterTaskProperty` and
+`TomlConverterTaskProperty` interfaces and their converter getters/setters are
+removed. Arbitrary format-converter instances, subclasses and mapper customization
+are no longer accepted by these Gradle tasks; use the command API when those
+customizations are required. YAML/TOML ignore the JSON indentation flag, so their
+former converter properties have no replacement indentation switch. Command and
+core converter APIs remain available. `converters.put(...)` is separate and still
+requires `--no-configuration-cache`.
+
+The corresponding `TaskPropertiesEnum.JSON_CONVERTER`,
+`TaskPropertiesEnum.YAML_CONVERTER` and `TaskPropertiesEnum.TOML_CONVERTER`
+constants are replaced by `TaskPropertiesEnum.JSON_INDENT_OUTPUT`.
+
 ## Constraint lifecycle state
 
 - `Constraint` and `DomainCheckConstraint` use nullable `enforced` and

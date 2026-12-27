@@ -58,6 +58,7 @@ tasks.register('convertDataToJson', ConvertDataTask) {
     directory = layout.projectDirectory.dir('data/input')
     outputDirectory = layout.buildDirectory.dir('data/json')
     outputFileType = 'json'
+    jsonIndentOutput = false
     recursive = false
     removeOriginalFile = false
 }
@@ -68,6 +69,17 @@ Run `./gradlew convertDataToJson`. `directory` identifies the input directory;
 lists of input file patterns inherited from the directory task base class.
 This task converts supported data files without a JDBC connection. The
 example explicitly retains source files.
+
+`jsonIndentOutput` defaults to `true`; set it to `false` for compact JSON objects.
+Saved-data conversion still separates array rows with newlines in either mode.
+It is also available on `GenerateHtmlDocsTask` and `UpdateDictionariesTask`.
+The setting supports Gradle Configuration Cache. YAML and TOML formatting is
+independent of this JSON setting.
+
+Custom scalar registration with `converters.put(...)` is currently incompatible
+with Gradle Configuration Cache (verified with Gradle 9.9.3): its object state
+fails to serialize `java.util.Locale`. Run tasks using this advanced setting with
+`--no-configuration-cache`.
 
 ## Execute SQL files
 

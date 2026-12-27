@@ -8,20 +8,87 @@ import org.gradle.testkit.runner.GradleRunner
 import org.gradle.testkit.runner.TaskOutcome
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+
+import dev.sqlapp.util.JsonConverter
 
 /**
  * Runs plugin tasks twice with the configuration cache (and isolated projects):
  * the first run stores the cache without problems and the second run reuses it.
+ * Explicit converter objects are a documented exception, verified separately.
  */
 class ConfigurationCacheTest {
 	@TempDir
 	File testProjectDir
 
+	@Test
+	void customScalarConverterRequiresConfigurationCacheDisabled() {
+		new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-custom-converter'\n"
+		new File(testProjectDir, 'input').mkdirs()
+		new File(testProjectDir, 'input/table.xml').bytes = new File('./src/test/resources/convert/table.xml').bytes
+		new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+tasks.register('convertData', dev.sqlapp.gradle.plugins.ConvertDataTask) {
+    directory = file('input')
+    includes.add('**/*.*')
+    outputDirectory = layout.buildDirectory.dir('converted')
+    outputFileType = 'json'
+    converters.put(String, new dev.sqlapp.data.converter.StringConverter(useIntern: true))
+    doLast { task ->
+        assert task.converters.converters.convertObject(new String('custom-value'), String).is('custom-value'.intern())
+    }
+}
+"""
+		def runner = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
+		for (boolean isolatedProjects : [false, true]) {
+			List<String> args = [':convertData', '--configuration-cache', '--offline']
+			if (isolatedProjects) {
+				args.add('-Dorg.gradle.unsafe.isolated-projects=true')
+			}
+			def failure = runner.withArguments(args).buildAndFail()
+			assertTrue(failure.output.contains("error writing value of type 'java.util.Locale'"), failure.output)
+			assertTrue(failure.output.contains('Configuration cache entry discarded'), failure.output)
+		}
+		// Keep the real customization intact, and verify the documented workaround.
+		def result = runner.withArguments(':convertData', '--no-configuration-cache', '--offline').build()
+		assertEquals(TaskOutcome.SUCCESS, result.task(':convertData').outcome, result.output)
+		assertEquals('[]', new File(testProjectDir, 'build/converted/input/table.json').getText('UTF-8').trim())
+	}
+
+	@ParameterizedTest
+	@CsvSource(['false, false', 'false, true', 'true, false', 'true, true'])
+	void jsonIndentOutputStoresAndReusesConfigurationCache(boolean indent, boolean isolatedProjects) {
+		new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-json-indent'\n"
+		new File(testProjectDir, 'input').mkdirs()
+		new File(testProjectDir, 'input/items.jsonl').setText('{"ID":1}\n', 'UTF-8')
+		new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+tasks.register('convertData', dev.sqlapp.gradle.plugins.ConvertDataTask) {
+    directory = file('input')
+    includes.add('**/*.jsonl')
+    outputDirectory = layout.buildDirectory.dir('converted')
+    outputFileType = 'json'
+    jsonIndentOutput = providers.provider { ${indent} }
+}
+"""
+		runTwiceWithConfigCache(':convertData', isolatedProjects, {
+			File output = new File(testProjectDir, 'build/converted/input/items.json')
+			String json = output.getText('UTF-8').trim()
+			assertEquals([[ID: 1]], new JsonConverter().fromJsonString(json, List))
+			// The streaming file writer keeps its array/row separators in both modes.
+			assertEquals(indent, json.contains('\n  "ID"'), json)
+			if (!indent) {
+				assertEquals('[\n{"ID":1}\n]', json)
+			}
+			// Force execution after restoration, even if task output tracking changes.
+			assertTrue(output.delete())
+		})
+	}
+
 	private static String jarPath(Class<?> type) {
 		return "'" + new File(type.protectionDomain.codeSource.location.toURI()).path.replace('\\', '/') + "'"
 	}
 
-	private void runTwiceWithConfigCache(String taskPath, boolean isolatedProjects = true) {
+	private void runTwiceWithConfigCache(String taskPath, boolean isolatedProjects = true, Closure verifyOutput = null) {
 		List<String> args = [taskPath, '--configuration-cache', '--offline', '--stacktrace']
 		if (isolatedProjects) {
 			args.add('-Dorg.gradle.unsafe.isolated-projects=true')
@@ -31,9 +98,11 @@ class ConfigurationCacheTest {
 		def first = runner.build()
 		assertEquals(TaskOutcome.SUCCESS, first.task(taskPath).outcome, first.output)
 		assertTrue(first.output.contains('Configuration cache entry stored'), first.output)
+		verifyOutput?.call()
 		def second = runner.build()
 		assertTrue(second.task(taskPath).outcome in [TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE], second.output)
 		assertTrue(second.output.contains('Reusing configuration cache'), second.output)
+		verifyOutput?.call()
 	}
 
 	@Test
@@ -60,6 +129,7 @@ generateHtmlDocs {
     targetFile = file('Catalog.xml')
     outputDirectory = layout.buildDirectory.dir('docs')
     multiThread = false
+    jsonIndentOutput = false
     def opts = objects.newInstance(dev.sqlapp.gradle.plugins.extension.RenderOptionExtension)
     opts.tableClass = 'striped'
     opts.withRows = false
@@ -79,6 +149,7 @@ tasks.register('updateDictionaries', dev.sqlapp.gradle.plugins.UpdateDictionarie
     targetFile = file('schema.xml')
     directory = file('dictionaries')
     fileType = 'csv'
+    jsonIndentOutput = false
     outputRemarksAsDisplayName = true
 }
 """
