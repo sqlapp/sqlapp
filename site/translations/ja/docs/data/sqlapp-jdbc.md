@@ -130,6 +130,10 @@ var sameQuery = jdbc.sql(sql)
 - 参照されるパラメーターはすべて指定する必要があります。`/*if*/` 条件だけで使うものも含みます。
   `null` も指定された値として扱います。指定がない名前は失敗し、
   `SqlTemplateException#getMissingParameters()` で確認できます。使われないパラメーターは許可されます。
+- `IN` や `NOT IN` に渡すリストには、1つ以上の要素が必要です。空または null のリストは、
+  SQL の実行前に `SqlTemplateException` で失敗します。そのままでは条件が SQL から消えるためです。
+  空のリストが「絞り込まない」を意味する場合は、条件を `/*if isNotEmpty(ids)*/` の中に置きます。
+  「該当なし」を意味する場合は、SQL を実行しないでください。
 - List、Set、Map、配列はクエリー定義時にコピーされます。
 - `InputStream` と `Reader` は1回しか読めないため `param` では拒否されます。
   呼び出しごとに新しい値を作るには `paramSupplier(name, supplier)` を使います。

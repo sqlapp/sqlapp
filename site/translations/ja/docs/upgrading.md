@@ -341,6 +341,14 @@ Apache Parquet Java・Hadoop・Aircompressorは、テストを含めて使用し
 SNAPPY・GZIP・ZSTD・LZ4_RAW・従来のLZ4で圧縮されたファイルを読めます。
 任意のコーデックがない場合は、追加すべき依存を示すエラーになります。
 
+## sqlapp-jdbcの空のリスト {#sqlapp-jdbc-empty-lists}
+
+`IN` や `NOT IN` に空または null のリストを渡すと、SQLの実行前に `SqlTemplateException` で
+失敗するようになりました。これまでは条件がSQLから消え、対象の行が変わるおそれがありました。
+条件を `/*if isNotEmpty(ids)*/` の中に置くか、空のリストではSQLを実行しないでください。
+ツリーセッションのルートクエリーでは `TreeWriteException` になります。
+`sqlapp-core` のテンプレートのクラスは変わりません。
+
 ## sqlapp-jdbcの失敗メッセージとSQLログ {#sqlapp-jdbc-failure-messages-and-sql-log}
 
 新しい `getSql()` で失敗したSQLを取得できる場合、`SqlappJdbcException` のメッセージの末尾に

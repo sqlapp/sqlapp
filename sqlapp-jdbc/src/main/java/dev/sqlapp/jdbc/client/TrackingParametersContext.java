@@ -27,21 +27,42 @@ import dev.sqlapp.data.parameter.ParametersContext;
 
 /**
  * Parameters context that records names the template evaluated but the caller
- * did not supply. Legacy evaluation treats them as null; the facade reports
- * them instead.
+ * did not supply, and lists without values, whose condition the evaluation
+ * leaves out. Legacy evaluation accepts both; the facade reports them instead.
  */
 final class TrackingParametersContext extends ParametersContext {
 
 	private static final long serialVersionUID = 1L;
 
 	private final Set<String> missing;
+	private final Set<String> emptyLists;
 
 	TrackingParametersContext() {
-		this(new LinkedHashSet<>());
+		this(new LinkedHashSet<>(), new LinkedHashSet<>());
 	}
 
-	private TrackingParametersContext(final Set<String> missing) {
+	private TrackingParametersContext(final Set<String> missing, final Set<String> emptyLists) {
 		this.missing = missing;
+		this.emptyLists = emptyLists;
+	}
+
+	@Override
+	public void onEmptyList(final String name) {
+		emptyLists.add(name);
+	}
+
+	/**
+	 * Why the evaluated SQL must not run although it can be valid: without its list
+	 * a condition disappears, and <code>a = 1 AND id NOT IN (...)</code> becomes
+	 * <code>a = 1 AND id</code>. Null when every list had a value.
+	 */
+	String emptyListMessage() {
+		if (emptyLists.isEmpty()) {
+			return null;
+		}
+		return "List parameter(s) " + emptyLists + " are empty or null, which would remove their conditions from the SQL;"
+				+ " put the condition inside /*if isNotEmpty(" + emptyLists.iterator().next()
+				+ ")*/ ... /*end*/, or do not run the statement for an empty list";
 	}
 
 	@Override
@@ -62,10 +83,10 @@ final class TrackingParametersContext extends ParametersContext {
 		return missing;
 	}
 
-	/** A copy for a loop body; names missing there are reported here too. */
+	/** A copy for a loop body; what is recorded there is reported here too. */
 	@Override
 	public TrackingParametersContext clone() {
-		final TrackingParametersContext copy = new TrackingParametersContext(missing);
+		final TrackingParametersContext copy = new TrackingParametersContext(missing, emptyLists);
 		copy.getInternalMap().putAll(getInternalMap());
 		copy.getOperatorMap().putAll(getOperatorMap());
 		return copy;

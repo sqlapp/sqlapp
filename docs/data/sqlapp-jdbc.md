@@ -143,6 +143,10 @@ them when explicitly supplying null.
 - Every referenced parameter must be supplied, including parameters used only in
   `/*if*/` conditions. `null` is a supplied value. Missing names fail with
   `SqlTemplateException#getMissingParameters()`; unused parameters are allowed.
+- A list for `IN` or `NOT IN` must have at least one element. An empty or null list
+  fails with `SqlTemplateException` before any SQL runs, because the condition would
+  otherwise disappear from the SQL. When an empty list means "no restriction", put the
+  condition inside `/*if isNotEmpty(ids)*/`; when it means "no rows", do not run the SQL.
 - Lists, sets, maps and arrays are copied when the query is defined.
 - `InputStream` and `Reader` values are rejected by `param`, because they can be
   read only once. Use `paramSupplier(name, supplier)` to create a fresh value for

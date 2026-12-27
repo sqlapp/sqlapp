@@ -150,6 +150,16 @@ public class ParametersContext implements javax.script.Bindings, Cloneable {
 		getInternalMap().putAll(map);
 	}
 
+	/**
+	 * Called when a list bind, such as <code>IN /&#42;ids&#42;/(0)</code>, is
+	 * evaluated without any value, so that its condition is left out of the SQL.
+	 * Does nothing by default.
+	 * 
+	 * @param name the parameter name
+	 */
+	public void onEmptyList(String name) {
+	}
+
 	public SqlComparisonOperator getOperator(String name) {
 		return getOperatorMap().get(name);
 	}

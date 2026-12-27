@@ -138,6 +138,10 @@ final class EvaluatedSql implements AutoCloseable {
 					"Missing SQL parameter(s) " + missing + "; supply them with param(name, value) (null is allowed)",
 					sourceIdentity, missing);
 		}
+		final String emptyLists = context.emptyListMessage();
+		if (emptyLists != null) {
+			throw new SqlTemplateException(emptyLists, sourceIdentity, (Throwable) null);
+		}
 		return evaluated;
 	}
 

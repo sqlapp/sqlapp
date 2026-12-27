@@ -431,6 +431,14 @@ entry points, flat files, Schema XML and configuration remain unchanged.
 Hardwood's writer API is experimental. SNAPPY, GZIP, ZSTD, LZ4_RAW and legacy LZ4
 compressed files can be read; errors name missing optional codec dependencies.
 
+## sqlapp-jdbc empty lists
+
+An empty or null list for `IN` or `NOT IN` now fails with `SqlTemplateException` before
+any SQL runs. Until now its condition disappeared from the SQL, which could change the
+selected rows. Put the condition inside `/*if isNotEmpty(ids)*/`, or do not run the SQL
+for an empty list. In the root query of a tree session the failure is a
+`TreeWriteException`. The template classes of `sqlapp-core` are unchanged.
+
 ## sqlapp-jdbc failure messages and SQL log
 
 Messages of `SqlappJdbcException` now end with `(getSql() returns the SQL)` when

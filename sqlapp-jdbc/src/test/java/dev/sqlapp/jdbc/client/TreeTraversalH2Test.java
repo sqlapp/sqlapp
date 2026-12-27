@@ -135,6 +135,24 @@ class TreeTraversalH2Test {
 	}
 
 	@Test
+	void emptyListInRootQueryFailsBeforeItRuns() {
+		final String sql = "SELECT \"order_id\", \"customer\", \"status\" FROM \"orders\" WHERE \"status\" = 'READY'"
+				+ " AND \"order_id\" NOT IN /*ids*/(0) ORDER BY \"order_id\"";
+		final TreeWriteException failure = failure(Order.class,
+				session -> session.select(Order.class, sql, Map.of("ids", List.of())));
+		assertEquals(WriteException.Reason.INVALID_INPUT, failure.getReason());
+		assertTrue(failure.getMessage().contains("[ids]"), failure.getMessage());
+		final List<String> customers = new ArrayList<>();
+		jdbc.execute(Order.class, session -> {
+			session.select(Order.class, sql, Map.of("ids", List.of(-1L)));
+			while (session.next(Order.class)) {
+				customers.add(session.getEntity(Order.class).getCustomer());
+			}
+		});
+		assertEquals(List.of("alice", "bob", "dave"), customers);
+	}
+
+	@Test
 	void traversalAppliesOnlyExplicitMarks() {
 		final List<String> visited = new ArrayList<>();
 		final TreeWriteResult result = jdbc.execute(Order.class, WriteOptions.defaults().batchSize(2), session -> {

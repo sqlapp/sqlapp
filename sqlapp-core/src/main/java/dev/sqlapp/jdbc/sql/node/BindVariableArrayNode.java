@@ -22,6 +22,7 @@ package dev.sqlapp.jdbc.sql.node;
 import java.util.Collections;
 import java.util.List;
 
+import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.jdbc.sql.BindParameter;
@@ -112,6 +113,9 @@ public class BindVariableArrayNode extends AbstractColumnNode {
 	private void addValues(final SqlParameterCollection sqlParameters, final Object context, final Object val) {
 		final String operatorText = this.getColumnOperator(bindParameter.getName(), context);
 		final List<BindParameter> parameters = getParameters(context, val, operatorText);
+		if (parameters.isEmpty() && context instanceof ParametersContext) {
+			((ParametersContext) context).onEmptyList(bindParameter.getName());
+		}
 		buildColumnOperator(operatorText, parameters, sqlParameters);
 	}
 
