@@ -38,7 +38,7 @@ class FirebirdConstraintValidationSqlTest {
 		target.getColumns().get(0).setCheckConstraint(new CheckConstraint("inline", "ID>0").setEnforced(false));
 		var registry = DialectHolder.defaultDialect25.createSqlFactoryRegistry();
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(target, SqlType.CREATE));
-		assertThrows(IllegalArgumentException.class, () -> registry.createSql(original.diff(target), SqlType.ALTER));
+		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(original.diff(target), SqlType.ALTER));
 	}
 
 	@Test

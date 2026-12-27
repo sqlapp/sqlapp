@@ -68,7 +68,7 @@ class YugabyteRowPurgeSupportTest {
 	private static Table inspected(Table table) {
 		for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
 			if (constraint.getEnforced() == null) {
-				constraint.setEnforced(Boolean.TRUE);
+				constraint.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 			}
 		}
 		return table;

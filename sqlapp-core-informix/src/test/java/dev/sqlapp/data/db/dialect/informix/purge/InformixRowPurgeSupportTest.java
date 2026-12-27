@@ -56,7 +56,7 @@ class InformixRowPurgeSupportTest {
 			UniqueConstraint pk = new UniqueConstraint("jobs_pk", true,
 					java.util.Arrays.stream(keys).map(k -> table.getColumns().get(k)).toArray(Column[]::new));
 			// as inspect leaves an Informix key
-			pk.setEnforced(Boolean.TRUE);
+			pk.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 			pk.setDeferrability(dev.sqlapp.data.schemas.Deferrability.NotDeferrable);
 			table.getConstraints().add(pk);
 		}

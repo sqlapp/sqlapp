@@ -58,7 +58,7 @@ class SapHanaRowPurgeSupportTest {
 			UniqueConstraint pk = new UniqueConstraint("PK_JOBS", true,
 					java.util.Arrays.stream(keys).map(k -> table.getColumns().get(k)).toArray(Column[]::new));
 			// as inspect marks the keys of SAP HANA
-			pk.setEnforced(Boolean.TRUE);
+			pk.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 			pk.setDeferrability(Deferrability.NotDeferrable);
 			table.getConstraints().add(pk);
 		}

@@ -227,6 +227,6 @@ class FirebirdSchemaForeignKeyOrderTest {
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(external, SqlType.CREATE));
 		var disabled = circular();
 		disabled.getTables().get(0).getConstraints().getForeignKeyConstraints().get(0).setEnforced(false);
-		assertThrows(IllegalArgumentException.class, () -> registry.createSql(disabled, SqlType.CREATE));
+		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(disabled, SqlType.CREATE));
 	}
 }

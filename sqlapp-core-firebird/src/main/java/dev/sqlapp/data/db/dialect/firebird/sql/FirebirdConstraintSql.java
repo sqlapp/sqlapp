@@ -16,7 +16,7 @@ final class FirebirdConstraintSql {
 			throw new IllegalArgumentException(
 					"Firebird supports primary, unique, foreign key and check constraints only");
 		if (Boolean.FALSE.equals(constraint.getEnforced()))
-			throw new IllegalArgumentException("Firebird constraints cannot be disabled");
+			throw new UnsupportedOperationException("Firebird constraints cannot be disabled");
 		if (constraint.getDeferrability() != null
 				&& constraint.getDeferrability() != dev.sqlapp.data.schemas.Deferrability.NotDeferrable)
 			throw new IllegalArgumentException("Firebird constraints cannot be deferred");
