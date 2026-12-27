@@ -8,6 +8,42 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Constraint lifecycle state
+
+- `Constraint` and `DomainCheckConstraint` use nullable `enforced` and
+  `validated` properties. Replace constraint `isEnabled()` / `setEnabled(...)`
+  with `getEnforced()` / `setEnforced(Boolean)`. Enabled properties on indexes,
+  triggers, events, masks and system versioning are unchanged.
+- `NotNullConstraint.isValidated()` becomes `getValidated()`; its setter accepts
+  a nullable Boolean. CHECK and named NOT NULL constraints expose `noInherit`.
+- In constraint XML, replace `enabled="true|false"` (or `enable`) with
+  `enforced="true|false"`. Old attributes fail with a migration error. Omitted
+  enforcement and validation attributes remain unknown, rather than confirmed.
+- Replace PostgreSQL specifics `notValid`, `notEnforced` and `noInherit`, Oracle
+  `VALIDATED`, and SQL Server `is_not_trusted` with the shared properties.
+  Negative flags invert when mapped to the positive shared properties.
+- ALTER treats a null target axis as no change requested and preserves the
+  original state during recreation. CREATE uses the database default when an
+  axis is omitted. Unsupported explicit states fail instead of being discarded.
+- Row purge accepts a constraint as a row identity only when enforcement and
+  validation are both confirmed. A valid unique index can independently qualify,
+  except when its owning constraint is explicitly non-enforced, unvalidated or
+  deferred. Re-export metadata before planning destructive maintenance.
+- Excel constraint sheets replace the Enabled column with Enforced, Validated
+  and No Inherit. Empty enforcement/validation cells mean unknown. HTML shows
+  lifecycle columns only when a section contains a non-default state.
+- `Postgres180NotNullConstraintBuilder.setNotValid` is removed because it
+  generated unsupported SQL. Validation demotion uses constraint recreation.
+
+## H2 ROW field names and PostgreSQL column queries
+
+- H2 `ROW(...)` types keep the case and spaces of quoted field names. Schema XML
+  exported before this change can hold them in upper case; export it again before
+  comparing it with a database.
+- `PostgresUtils.setColumnMetadata` takes the name of a user-defined type from the
+  `type_name` column of the result set instead of running a query for each column.
+  A custom column query must return `type_name`; a missing value is an error.
+
 ## DataSource ownership, versioned files, maintenance packages and Gradle naming
 
 - `AbstractDataSourceCommand.isCloseDataSource()` now defaults to `false`, so

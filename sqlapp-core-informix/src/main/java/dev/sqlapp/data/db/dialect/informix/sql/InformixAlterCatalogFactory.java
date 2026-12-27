@@ -210,7 +210,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 				Table referenced = targets.get(id(foreign.getRelatedTable()));
 				var referencedNames = foreign.getRelatedColumns().stream().map(ReferenceColumn::getName).toList();
 				if (referenced.getConstraints().stream()
-						.noneMatch(constraint -> constraint instanceof UniqueConstraint key && key.isEnabled() && key
+						.noneMatch(constraint -> constraint instanceof UniqueConstraint key && !Boolean.FALSE.equals(key.getEnforced()) && key
 								.getColumns().stream().map(ReferenceColumn::getName).toList().equals(referencedNames)))
 					throw unsupported(
 							"new foreign key target must have an enabled primary or unique constraint on the referenced columns");
@@ -456,7 +456,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 			var name = constraint.getColumnName();
 			Column column = name == null ? null : table.getColumns().get(name);
 			if (column == null || result.putIfAbsent(name, constraint) != null
-					|| constraint.isEnabled() && !column.isNotNull())
+					|| !Boolean.FALSE.equals(constraint.getEnforced()) && !column.isNotNull())
 				throw unsupported("NOT NULL constraints require a resolved column and a consistent, unique definition");
 		}
 		return result;
@@ -476,7 +476,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 	private static CheckConstraint checkDefinitionWithoutExpressionOrMode(CheckConstraint check) {
 		var definition = (CheckConstraint) check.clone();
 		definition.setExpression(null);
-		definition.setEnabled(true);
+		definition.setEnforced(true);
 		definition.getSpecifics().remove(InformixConstraintModes.MODE);
 		return definition;
 	}
@@ -650,7 +650,7 @@ public class InformixAlterCatalogFactory extends SimpleSqlFactory<Catalog, Infor
 							.stream().anyMatch(c -> entry.getValue().getColumns().get(c.getName()) == null))
 						throw unsupported(
 								"key constraints require resolved key columns without included payload columns");
-					if (unique.isPrimaryKey() && unique.isEnabled() && unique.getColumns().stream()
+					if (unique.isPrimaryKey() && !Boolean.FALSE.equals(unique.getEnforced()) && unique.getColumns().stream()
 							.anyMatch(c -> !entry.getValue().getColumns().get(c.getName()).isNotNull()))
 						throw unsupported("enabled primary-key columns must remain NOT NULL");
 				}

@@ -9,9 +9,6 @@ import dev.sqlapp.util.AbstractSqlBuilder;
  * Specifics.
  */
 public final class PostgresConstraintOptions {
-	public static final String NOT_VALID = "notValid";
-	public static final String NO_INHERIT = "noInherit";
-
 	private PostgresConstraintOptions() {
 	}
 
@@ -20,12 +17,9 @@ public final class PostgresConstraintOptions {
 
 	static void appendNoInherit(dev.sqlapp.data.schemas.CheckConstraint constraint, AbstractSqlBuilder<?> builder,
 			boolean supported) {
-		String value = constraint.getSpecifics().get(NO_INHERIT);
-		if (value != null && !"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
-			throw new IllegalArgumentException("Constraint noInherit must be true or false.");
-		}
-		if (supported && Boolean.parseBoolean(value))
-			builder.space()._add("NO INHERIT");
+		if (!constraint.isNoInherit()) return;
+		if (!supported) throw new UnsupportedOperationException("NO INHERIT requires PostgreSQL 9.2 or later");
+		builder.space()._add("NO INHERIT");
 	}
 
 	static void constraintComment(Constraint constraint, dev.sqlapp.data.schemas.Table table,
@@ -80,13 +74,7 @@ public final class PostgresConstraintOptions {
 	}
 
 	static boolean isNotValid(Constraint constraint) {
-		String value = constraint.getSpecifics().get(NOT_VALID);
-		if (value == null)
-			return false;
-		if (!"true".equalsIgnoreCase(value) && !"false".equalsIgnoreCase(value)) {
-			throw new IllegalArgumentException("Constraint notValid must be true or false.");
-		}
-		return Boolean.parseBoolean(value);
+		return Boolean.FALSE.equals(constraint.getValidated());
 	}
 
 	static void appendNotValid(Constraint constraint, AbstractSqlBuilder<?> builder, boolean supported) {

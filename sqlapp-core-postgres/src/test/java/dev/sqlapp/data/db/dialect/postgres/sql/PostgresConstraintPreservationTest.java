@@ -56,20 +56,19 @@ class PostgresConstraintPreservationTest {
 			table.getColumns().add("id", c -> c.setDataType(DataType.INT));
 			var check = new CheckConstraint("positive", "id > 0");
 			table.getConstraints().add(check);
-			check.getSpecifics().put(PostgresConstraintOptions.NO_INHERIT, "true");
+			check.setNoInherit(true);
 			boolean supported = version[0] > 9 || version[1] >= 2;
-			assertEquals(supported,
-					registry.createSql(check, SqlType.CREATE).get(0).getSqlText().contains("NO INHERIT"));
+			if (supported) assertTrue(registry.createSql(check, SqlType.CREATE).get(0).getSqlText().contains("NO INHERIT"));
+			else assertThrows(UnsupportedOperationException.class, () -> registry.createSql(check, SqlType.CREATE));
 			if (supported) {
 				check.setRemarks("retained");
-				check.getSpecifics().put(PostgresConstraintOptions.NOT_VALID, "true");
+				check.setValidated(false);
 				var operations = registry.createSql(table, SqlType.CREATE);
 				assertEquals(3, operations.size());
 				assertTrue(operations.get(1).getSqlText().endsWith("NO INHERIT NOT VALID"));
 				assertEquals(1, operations.stream().filter(op -> op.getSqlType() == SqlType.SET_COMMENT).count());
 			}
-			check.getSpecifics().put(PostgresConstraintOptions.NO_INHERIT, "invalid");
-			assertThrows(IllegalArgumentException.class, () -> registry.createSql(check, SqlType.CREATE));
+			assertThrows(IllegalArgumentException.class, () -> dev.sqlapp.data.schemas.SchemaProperties.NO_INHERIT.setValue(check, "invalid"));
 		}
 	}
 }

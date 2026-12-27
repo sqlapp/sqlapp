@@ -42,7 +42,7 @@ class Postgres180CommonEnforcementValidationTest extends AbstractPostgresSqlFact
 				parent.getColumns().get("id"));
 		SqlFactory<ForeignKeyConstraint> factory = sqlFactoryRegistry.getSqlFactory(foreignKey, SqlType.CREATE);
 		foreignKey.setEnforced(false);
-		assertThrows(UnsupportedOperationException.class, () -> factory.createSql(foreignKey));
+		assertTrue(factory.createSql(foreignKey).getFirst().getSqlText().contains("NOT ENFORCED"));
 		foreignKey.setEnforced(null);
 		assertDoesNotThrow(() -> factory.createSql(foreignKey));
 	}

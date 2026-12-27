@@ -119,6 +119,7 @@ DBを変更する例は、使い捨てDBか明示的に許可されたDBで先�
 - [アーキテクチャ](development/architecture.md)：モジュール境界、Schema、Dialect検出、コマンド・Gradle層、依存方向。
 - [ビルドとテスト](development/build-and-test.md)：Java 25設定、対象を絞ったGradleコマンド、統合テスト境界、依存関係の診断。
 - [ロードマップ](development/roadmap.md)：現在の方向性と既知の作業領域。
+- [制約ライフサイクル](development/constraint-lifecycle-state-spec.md) は、共通の制約状態と移行を定義します。
 - [CONTRIBUTING](../CONTRIBUTING.md)：貢献と検証のルール。
 
 sqlappのライセンスは[GNU Lesser General Public License version 3以降](../LICENSE.md)です。

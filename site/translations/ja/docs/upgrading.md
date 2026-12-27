@@ -5,6 +5,40 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 制約のライフサイクル状態 {#constraint-lifecycle-state}
+
+- `Constraint` と `DomainCheckConstraint` は、null を許す `enforced` と
+  `validated` を使います。制約の `isEnabled()` / `setEnabled(...)` は
+  `getEnforced()` / `setEnforced(Boolean)` に置き換えてください。インデックス、
+  トリガー、イベント、マスク、システムバージョニングの有効状態は変更しません。
+- `NotNullConstraint.isValidated()` は `getValidated()` になり、setter は
+  null を許す Boolean を受け取ります。CHECK と名前付き NOT NULL 制約は `noInherit` を公開します。
+- 制約の XML では、`enabled="true|false"`（または `enable`）を
+  `enforced="true|false"` に置き換えてください。旧属性は移行を案内するエラーになります。
+  強制状態と検証状態の属性を省略した場合は、確認済みではなく不明として保持します。
+- PostgreSQL の specifics `notValid`、`notEnforced`、`noInherit`、Oracle の
+  `VALIDATED`、SQL Server の `is_not_trusted` は共通プロパティに置き換えてください。
+  否定形のフラグから肯定形の共通プロパティへ移す際は値を反転します。
+- ALTER の目標の軸が null の場合は、その軸の変更を要求せず、再作成でも元の状態を保持します。
+  CREATE で軸を省略した場合はデータベースの既定動作を使います。
+  明示した状態が未対応の場合は、破棄せずエラーにします。
+- 行削除の計画では、強制・検証が両方確認済みの場合だけ制約を行識別に使います。
+  有効な一意インデックスは独立して採用できますが、所有する制約が明示的に非強制・未検証、
+  または遅延可能な場合は採用しません。破壊的な保守を計画する前にメタデータを再出力してください。
+- Excel の制約シートでは Enabled 列を Enforced、Validated、No Inherit に置き換えます。
+  強制・検証の空欄は不明を意味します。HTML の状態列は、その節に既定以外の状態がある場合だけ表示します。
+- `Postgres180NotNullConstraintBuilder.setNotValid` は、未対応の SQL を生成していたため削除しました。
+  検証済みから未検証への変更は制約の再作成で行います。
+
+## H2 の ROW のフィールド名と PostgreSQL の列クエリ {#h2-row-field-names-and-postgresql-column-queries}
+
+- H2 の `ROW(...)` 型は、引用符付きフィールド名の大文字・小文字と空白を保持するようになりました。
+  この変更より前に出力した Schema XML では、フィールド名が大文字になっていることがあります。
+  データベースと比較する前に、もう一度出力してください。
+- `PostgresUtils.setColumnMetadata` は、ユーザー定義型の名前を、列ごとにクエリを実行する代わりに、
+  結果セットの `type_name` 列から取得します。独自の列クエリは `type_name` を返す必要があります。
+  値がない場合はエラーになります。
+
 ## DataSource の所有権、ファイルのバージョン、保守パッケージと Gradle の命名 {#datasource-ownership-versioned-files-maintenance-packages-and-gradle-naming}
 
 - `AbstractDataSourceCommand.isCloseDataSource()` の既定値が `false` になりました。

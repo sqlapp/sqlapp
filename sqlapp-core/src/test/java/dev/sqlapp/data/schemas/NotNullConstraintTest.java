@@ -37,7 +37,7 @@ class NotNullConstraintTest {
 				.getConstraints().getNotNullConstraints().get(0);
 		assertEquals("ID", restoredConstraint.getColumnName());
 		assertTrue(restoredConstraint.isNoInherit());
-		assertTrue(!restoredConstraint.isValidated());
+		assertTrue(Boolean.FALSE.equals(restoredConstraint.getValidated()));
 		assertSame(restored.getSchemas().get("PUBLIC").getTables().get("CUSTOMERS").getColumns().get("ID"),
 				restoredConstraint.getColumn());
 	}

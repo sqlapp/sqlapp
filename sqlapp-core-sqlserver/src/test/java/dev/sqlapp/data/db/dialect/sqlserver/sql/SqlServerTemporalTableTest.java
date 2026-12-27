@@ -35,7 +35,7 @@ class SqlServerTemporalTableTest {
 		Table original = table();
 		original.getColumns().get("id").setCheckConstraint(new CheckConstraint("CK_ID", "id > 0"));
 		Table target = original.clone();
-		target.getColumns().get("id").getCheckConstraint().setEnabled(false);
+		target.getColumns().get("id").getCheckConstraint().setEnforced(false);
 		SqlFactory<Table> alter = registry(16).getSqlFactory(target, SqlType.ALTER);
 		assertThrows(IllegalArgumentException.class, () -> alter.createDiffSql(original.diff(target)));
 	}

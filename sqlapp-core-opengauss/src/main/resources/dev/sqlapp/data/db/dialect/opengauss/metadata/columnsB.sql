@@ -14,6 +14,9 @@ SELECT
 	           FROM pg_catalog.pg_set st WHERE st.settypid = t.oid), ')')
 	      ELSE t.typname END AS typname
 	,a.atttypid
+	/* Name of the column type, or of the element type of an array type. */
+	, CASE WHEN en.nspname = 'pg_catalog' THEN format_type(et.oid, null)
+	       ELSE concat(quote_ident(en.nspname), '.', quote_ident(et.typname)) END AS type_name
 	,a.attnotnull
 	,a.atttypmod
 	,a.attndims
@@ -92,6 +95,10 @@ INNER JOIN pg_catalog.pg_attribute a
   ON (c.oid=a.attrelid)
 INNER JOIN pg_catalog.pg_type t
   ON (a.atttypid = t.oid)
+INNER JOIN pg_catalog.pg_type et
+  ON (et.oid = CASE WHEN t.typelem <> 0 AND t.typinput = 'pg_catalog.array_in'::regproc THEN t.typelem ELSE t.oid END)
+INNER JOIN pg_catalog.pg_namespace en
+  ON (et.typnamespace = en.oid)
 LEFT OUTER JOIN pg_catalog.pg_attrdef def
   ON (a.attrelid=def.adrelid AND a.attnum = def.adnum)
 LEFT OUTER JOIN pg_catalog.pg_description dsc

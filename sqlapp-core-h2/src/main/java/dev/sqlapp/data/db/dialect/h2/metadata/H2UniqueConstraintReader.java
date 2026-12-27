@@ -68,6 +68,7 @@ public class H2UniqueConstraintReader extends UniqueConstraintReader {
 				UniqueConstraint c = map.get(catalog_name, schema_name, constraint_name);
 				if (c == null) {
 					c = new UniqueConstraint(constraint_name, primary);
+					c.setEnforced(true).setValidated(true);
 					c.setCatalogName(catalog_name);
 					c.setSchemaName(schema_name);
 					c.setTableName(table_name);

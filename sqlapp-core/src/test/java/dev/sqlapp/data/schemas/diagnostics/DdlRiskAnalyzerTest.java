@@ -304,7 +304,7 @@ class DdlRiskAnalyzerTest {
 	@Test
 	void disabledOrNotEnforcedConstraintsAreNoRisk() {
 		final DdlRiskResult disabled = analyze(
-				t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0").setEnabled(false));
+				t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0").setEnforced(false));
 		assertEquals(RuleOutcome.NO_RISK_DETECTED, only(disabled, "DDL008").outcome());
 		assertTrue(disabled.findings().isEmpty());
 		final DdlRiskResult notEnforced = DdlRiskAnalyzer.analyze(catalog(DdlRiskAnalyzerTest::addRegion),
@@ -320,6 +320,35 @@ class DdlRiskAnalyzerTest {
 		assertTrue(result.findings().isEmpty(), result.findings()::toString);
 		assertEquals(OutOfScopeReason.NO_APPLICABLE_RULE, result.changes().stream()
 				.filter(c -> "fk_region".equals(c.target().name())).findFirst().orElseThrow().outOfScopeReason());
+	}
+
+	@Test
+	void validationStateControlsExistingRowViolationRiskIndependentlyOfEnforcement() {
+		for (Boolean enforced : new Boolean[] { null, true, false }) {
+			for (Boolean validated : new Boolean[] { null, true, false }) {
+				DdlRiskResult result = analyze(t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0")
+						.setEnforced(enforced).setValidated(validated));
+				boolean skipped = Boolean.FALSE.equals(validated) || Boolean.FALSE.equals(enforced) && !Boolean.TRUE.equals(validated);
+				assertEquals(skipped ? RuleOutcome.NO_RISK_DETECTED : RuleOutcome.RISK_DETECTED, only(result, "DDL008").outcome());
+			}
+		}
+	}
+
+	@Test
+	void explicitValidationPromotionIncludesUnknownAndDisabledConstraints() {
+		for (Boolean beforeValidated : new Boolean[] { null, false }) {
+			for (Boolean enforced : new Boolean[] { true, false }) {
+				Catalog before = catalog(t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0")
+						.setEnforced(enforced).setValidated(beforeValidated));
+				Catalog after = before.clone();
+				after.getSchemas().getFirst().getTables().get("customer").getConstraints().get("ck_amount").setValidated(true);
+				assertEquals(RuleOutcome.RISK_DETECTED, only(DdlRiskAnalyzer.analyze(before, after), "DDL008").outcome());
+			}
+		}
+		Catalog before = catalog(t -> t.getConstraints().addCheckConstraint("ck_amount", "amount > 0").setValidated(false));
+		Catalog after = before.clone();
+		after.getSchemas().getFirst().getTables().get("customer").getConstraints().get("ck_amount").setValidated(null);
+		assertTrue(DdlRiskAnalyzer.analyze(before, after).findings().isEmpty());
 	}
 
 	@Test

@@ -80,7 +80,7 @@ public class SpannerForeignKeyConstraintReader extends ForeignKeyConstraintReade
 					positions.put(fk_catalog, fk_schema, fk_name, colList);
 					list.add(c);
 				} else if (!java.util.Objects.equals(c.getTableName(), header.getTableName())
-						|| c.isEnabled() != header.isEnabled() || c.getDeleteRule() != header.getDeleteRule()
+						|| !java.util.Objects.equals(c.getEnforced(), header.getEnforced()) || c.getDeleteRule() != header.getDeleteRule()
 						|| !java.util.Objects.equals(c.getSpecifics().get("spanner_state"),
 								header.getSpecifics().get("spanner_state"))) {
 					throw new IllegalArgumentException("Inconsistent Cloud Spanner foreign-key header: " + fk_name);
@@ -159,7 +159,7 @@ public class SpannerForeignKeyConstraintReader extends ForeignKeyConstraintReade
 		final String enforced = getString(rs, "enforced");
 		if (!"YES".equalsIgnoreCase(enforced) && !"NO".equalsIgnoreCase(enforced))
 			throw new IllegalArgumentException("Unknown Cloud Spanner foreign-key ENFORCED metadata: " + enforced);
-		c.setEnabled("YES".equalsIgnoreCase(enforced));
+		c.setEnforced("YES".equalsIgnoreCase(enforced));
 		setSpecifics(rs, "spanner_state", c);
 		return c;
 	}

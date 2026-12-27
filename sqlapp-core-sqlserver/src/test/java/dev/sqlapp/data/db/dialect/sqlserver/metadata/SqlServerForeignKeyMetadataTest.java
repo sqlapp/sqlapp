@@ -20,12 +20,16 @@ class SqlServerForeignKeyMetadataTest {
 					"table_name", "child", "catalog_name", "catalog", "is_disabled", flag ? 1 : 0, "is_not_trusted",
 					flag, "is_not_for_replication", flag, "update_referential_action_desc", "NO_ACTION",
 					"delete_referential_action_desc", "CASCADE");
+			Object[] last = { null };
 			ResultSet row = (ResultSet) Proxy.newProxyInstance(getClass().getClassLoader(),
 					new Class<?>[] { ResultSet.class }, (proxy, method, args) -> {
+						if (method.getName().equals("wasNull")) return last[0] == null;
 						Object value = args != null && args.length > 0 ? values.get(args[0]) : null;
+						last[0] = value;
 						return switch (method.getName()) {
 						case "getString", "getNString" -> value == null ? null : value.toString();
 						case "getObject" -> value;
+						case "getBoolean" -> Boolean.TRUE.equals(value);
 						case "getInt" -> value == null ? 0 : ((Number) value).intValue();
 						default -> null;
 						};
@@ -36,14 +40,14 @@ class SqlServerForeignKeyMetadataTest {
 					return values.containsKey(label);
 				}
 			});
-			assertEquals(!flag, constraint.isEnabled());
-			assertEquals(Boolean.toString(flag), constraint.getSpecifics().get("is_not_trusted"));
+			assertEquals(!flag, !Boolean.FALSE.equals(constraint.getEnforced()));
+			assertEquals(!flag, constraint.getValidated());
 			assertEquals(Boolean.toString(flag), constraint.getSpecifics().get("is_not_for_replication"));
 			var table = new dev.sqlapp.data.schemas.Table("child");
 			table.getConstraints().add(constraint);
 			dev.sqlapp.data.schemas.Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 			assertEquals(constraint.getSpecifics(), restored.getConstraints().get(0).getSpecifics());
-			assertEquals(constraint.isEnabled(), restored.getConstraints().get(0).isEnabled());
+			assertEquals(!Boolean.FALSE.equals(constraint.getEnforced()), restored.getConstraints().get(0).getEnforced());
 		}
 	}
 

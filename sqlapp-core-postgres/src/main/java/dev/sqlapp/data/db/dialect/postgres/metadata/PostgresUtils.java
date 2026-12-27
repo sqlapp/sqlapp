@@ -169,7 +169,14 @@ public class PostgresUtils extends ReaderUtils {
 		String kind = rs.getString("typtype");
 		if ((column.getDataType() == dev.sqlapp.data.db.datatype.DataType.OTHER && rs.getString("atttypid") != null)
 				|| "e".equals(kind) || "d".equals(kind) || "c".equals(kind) || "r".equals(kind) || "m".equals(kind)) {
-			NamedArgument type = getTypeInfoById(rs.getStatement().getConnection(), dialect, rs.getString("atttypid"));
+			// The column query names the type, so no query per column is needed.
+			String typeName = rs.getString("type_name");
+			if (isEmpty(typeName)) {
+				throw new IllegalArgumentException("PostgreSQL column type name not found: " + column.getName());
+			}
+			NamedArgument type = new NamedArgument();
+			type.setDialect(dialect);
+			type.setDataTypeName(typeName);
 			column.setDataType(type.getDataType()).setDataTypeName(type.getDataTypeName());
 		}
 		if (!isEmpty(sequenceName)) {

@@ -28,6 +28,15 @@ public class Oracle23aiAlterDomainFactory extends SimpleSqlFactory<Domain, Oracl
 		Domain target = difference.getTarget(Domain.class);
 		if (original == null || target == null)
 			throw new IllegalArgumentException("ALTER DOMAIN requires both versions");
+		// Null is an omitted ALTER request, even when the reader confirmed true.
+		// Work on a clone so a caller's source and requested Schema stay intact.
+		target = target.clone();
+		for (var check : target.getChecks()) {
+			var previous = original.getChecks().get(check.getName());
+			if (previous == null) continue;
+			if (check.getEnforced() == null) check.setEnforced(previous.getEnforced());
+			if (check.getValidated() == null) check.setValidated(previous.getValidated());
+		}
 		if (original.equals(target))
 			return List.of();
 		if (OracleDomainAssociationUtils.isFlexible(original) || OracleDomainAssociationUtils.isFlexible(target)

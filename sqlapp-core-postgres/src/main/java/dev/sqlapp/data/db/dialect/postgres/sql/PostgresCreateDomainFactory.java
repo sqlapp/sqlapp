@@ -22,6 +22,11 @@ public class PostgresCreateDomainFactory extends AbstractCreateDomainFactory<Pos
 	}
 
 	@Override
+	protected boolean supportsUnvalidatedDomainChecks() {
+		return getDialect() instanceof dev.sqlapp.data.db.dialect.postgres.Postgres92;
+	}
+
+	@Override
 	protected void addCreateObject(final Domain obj, final PostgresSqlBuilder builder) {
 		if (obj.getDataType() == DataType.ENUM && !obj.getChecks().isEmpty()) {
 			throw new IllegalArgumentException("PostgreSQL enum types cannot have domain checks: " + obj.getName());
@@ -58,10 +63,15 @@ public class PostgresCreateDomainFactory extends AbstractCreateDomainFactory<Pos
 			if (!isEmpty(obj.getCheck()))
 				builder.space()._add("CHECK (")._add(obj.getCheck())._add(")");
 			for (var check : obj.getChecks()) {
-				if (!check.isEnabled() || check.getDeferrability() != null
+				if (Boolean.FALSE.equals(check.getEnforced()) || check.getDeferrability() != null
 						&& check.getDeferrability() != dev.sqlapp.data.schemas.Deferrability.NotDeferrable) {
 					throw new IllegalArgumentException(
 							"PostgreSQL domain checks must be enabled and not deferrable: " + check.getName());
+				}
+				if (Boolean.FALSE.equals(check.getValidated())) {
+					if (!(getDialect() instanceof dev.sqlapp.data.db.dialect.postgres.Postgres92))
+						throw new UnsupportedOperationException("Unvalidated domain checks require PostgreSQL 9.2 or later");
+					continue; // CREATE DOMAIN has no NOT VALID clause; add it below via ALTER DOMAIN.
 				}
 				if (!isEmpty(check.getName()))
 					builder.space()._add("CONSTRAINT").space().name(check.getName());
@@ -72,6 +82,14 @@ public class PostgresCreateDomainFactory extends AbstractCreateDomainFactory<Pos
 
 	@Override
 	protected void addOptions(final Domain obj, List<SqlOperation> sqlList) {
+		for (var check : obj.getChecks()) {
+			if (!Boolean.FALSE.equals(check.getValidated())) continue;
+			var builder = createSqlBuilder();
+			builder.alter().space()._add("DOMAIN").space().name(obj, getOptions().isDecorateSchemaName())
+					.space()._add("ADD CONSTRAINT ").name(check, false).space()._add("CHECK (")
+					._add(check.getExpression())._add(") NOT VALID");
+			addSql(sqlList, builder, SqlType.ALTER, obj);
+		}
 		if (obj.getRemarks() == null)
 			return;
 		PostgresSqlBuilder builder = createSqlBuilder();

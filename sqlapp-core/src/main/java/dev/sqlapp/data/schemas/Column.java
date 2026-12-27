@@ -487,7 +487,7 @@ public final class Column extends AbstractColumn<Column>
 
 	private boolean hasDetailedCheckConstraint() {
 		CheckConstraint check = getCheckConstraint();
-		return check != null && (!isEmpty(check.getName()) || !check.isEnabled() || !check.getSpecifics().isEmpty()
+		return check != null && (!isEmpty(check.getName()) || check.getEnforced() != null || check.getValidated() != null || check.isNoInherit() || !check.getSpecifics().isEmpty()
 				|| check.getDeferrability() != null || !isEmpty(check.getRemarks()));
 	}
 

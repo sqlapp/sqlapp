@@ -36,11 +36,15 @@ public class Postgres83SqlFactoryRegistry extends Postgres82SqlFactoryRegistry {
 	@Override
 	protected void initializeAllStateSqls() {
 		super.initializeAllStateSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.Domain.class, dev.sqlapp.data.schemas.State.Modified,
+				dev.sqlapp.data.db.sql.SqlType.ALTER);
 	}
 
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.Domain.class, dev.sqlapp.data.db.sql.SqlType.ALTER,
+				PostgresAlterDomainFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Domain.class, dev.sqlapp.data.db.sql.SqlType.CREATE,
 				PostgresCreateDomainFactory.class);
 	}

@@ -336,12 +336,63 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		if (diff.getState() == State.Deleted) {
 			addDropConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
 		} else if (diff.getState() == State.Modified) {
+			if (!hasConstraintLifecycleChange(originalConstraint, constraint)
+					&& isConstraintLifecycleChangeOnly(originalConstraint, constraint))
+				return;
+			if (isConstraintLifecycleChangeOnly(originalConstraint, constraint)
+					&& addAlterConstraintStateDefinition(originalTable, table, originalConstraint, constraint, diff, result))
+				return;
 			addDropConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
 			//
-			addCreateConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
+			addRecreatedConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
 		} else if (diff.getState() == State.Added) {
-			addCreateConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
+			// A changed CHECK expression can be paired as Deleted + Added by the
+			// collection's structural matcher. It is still a recreation of this name.
+			Constraint previous = constraint.getName() == null ? null : originalTable.getConstraints().get(constraint.getName());
+			if (previous != null && previous.getClass() == constraint.getClass())
+				addRecreatedConstraintDefinition(originalTable, table, previous, constraint, diff, result);
+			else addCreateConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
 		}
+	}
+
+	private void addRecreatedConstraintDefinition(Table originalTable, Table table, Constraint original,
+			Constraint requested, DbObjectDifference diff, List<SqlOperation> result) {
+		// Retain ownership and do not mutate either caller-provided model.
+		Table resolvedTable = table.clone();
+		Constraint resolved = resolvedTable.getConstraints().get(table.getConstraints().indexOf(requested));
+		resolveConstraintLifecycle(original, requested, resolved);
+		addCreateConstraintDefinition(originalTable, resolvedTable, original, resolved, diff, result);
+	}
+
+	/** Carries omitted axes through definition changes; dialects handle mandatory coupling. */
+	protected void resolveConstraintLifecycle(Constraint original, Constraint requested, Constraint resolved) {
+		if (resolved.getEnforced() == null) resolved.setEnforced(original.getEnforced());
+		if (resolved.getValidated() == null) resolved.setValidated(original.getValidated());
+	}
+
+	/** Whether only lifecycle properties differ; raw Schema differences retain all three values. */
+	protected boolean isConstraintLifecycleChangeOnly(Constraint original, Constraint target) {
+		Constraint normalized = target.clone();
+		normalized.setEnforced(original.getEnforced());
+		normalized.setValidated(original.getValidated());
+		if (normalized instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> n
+				&& original instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> o)
+			n.setNoInherit(o.isNoInherit());
+		return original.equals(normalized);
+	}
+
+	/** A null target flag requests no change on that axis. */
+	protected boolean hasConstraintLifecycleChange(Constraint original, Constraint target) {
+		return target.getEnforced() != null && !java.util.Objects.equals(original.getEnforced(), target.getEnforced())
+				|| target.getValidated() != null && !java.util.Objects.equals(original.getValidated(), target.getValidated())
+				|| target instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> n
+						&& original instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> o
+						&& n.isNoInherit() != o.isNoInherit();
+	}
+
+	protected boolean addAlterConstraintStateDefinition(Table originalTable, Table table,
+			Constraint original, Constraint target, DbObjectDifference diff, List<SqlOperation> result) {
+		return !hasConstraintLifecycleChange(original, target);
 	}
 
 	/**

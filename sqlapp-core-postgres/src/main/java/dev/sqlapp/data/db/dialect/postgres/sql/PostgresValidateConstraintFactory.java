@@ -19,8 +19,7 @@ public class PostgresValidateConstraintFactory extends AbstractSqlFactory<Constr
 				|| constraint.getName() == null || constraint.getName().isBlank())
 			throw new IllegalArgumentException(
 					"VALIDATE_CONSTRAINT requires a named constraint owned by a named Schema table.");
-		if (Boolean.FALSE.equals(constraint.getEnforced()) || Boolean
-				.parseBoolean(constraint.getSpecifics().get(Postgres180CreateCheckConstraintFactory.NOT_ENFORCED)))
+		if (Boolean.FALSE.equals(constraint.getEnforced()))
 			throw new IllegalArgumentException("Enable constraint enforcement explicitly before validating it.");
 		var builder = createSqlBuilder(getDialect());
 		builder.alter().table().space()

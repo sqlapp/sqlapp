@@ -6,6 +6,11 @@ This note records the completed H2, SAP HANA, Cloud Spanner, and Vertica
 enhancement work and the remaining environment-dependent boundaries. Read it
 together with the `Less-covered database dialects` section of `docs/development/roadmap.md`.
 
+The proposed [shared design for all deferred items](less-covered-dialects-shared-design.md)
+compares reusable concepts across databases and records existing implementations
+that have moved beyond this historical completion record. It is not yet approved
+and does not mark the roadmap items as completed.
+
 ## Working rules
 
 - Prefer an existing shared Schema property when it represents the database

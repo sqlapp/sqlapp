@@ -103,7 +103,7 @@ final class Db2HostSupplementalReaders {
 							var check = new CheckConstraint(id(rs, "CONSTRAINT_NAME"), requiredText(rs, "CHECK_TEXT"));
 							check.setSchemaName(id(rs, "SCHEMA_NAME"));
 							check.setTableName(id(rs, "TABLE_NAME"));
-							check.setEnabled("Y".equals(id(rs, "ENFORCED")));
+							check.setEnforced("Y".equals(id(rs, "ENFORCED")));
 							result.add(check);
 						}
 					});

@@ -100,7 +100,7 @@ public class InformixSqlBuilder extends AbstractSqlBuilder<InformixSqlBuilder> {
 						"Multiple Informix NOT NULL constraints for column: " + column.getName());
 			if (!constraints.isEmpty()) {
 				final var constraint = constraints.get(0);
-				if (constraint.isNoInherit() || !constraint.isValidated())
+				if (constraint.isNoInherit() || !!Boolean.FALSE.equals(constraint.getValidated()))
 					throw new IllegalArgumentException("Unsupported Informix NOT NULL options: " + column.getName());
 				name = constraint.getName();
 				owner = constraint.getSpecifics().get(dev.sqlapp.data.db.dialect.informix.Informix.OBJECT_OWNER);

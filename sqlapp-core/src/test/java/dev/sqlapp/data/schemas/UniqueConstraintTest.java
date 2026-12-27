@@ -38,12 +38,12 @@ public class UniqueConstraintTest extends AbstractDbObjectTest<UniqueConstraint>
 			Column column = new Column("id").setDataType(dev.sqlapp.data.db.datatype.DataType.INT).setNullable(true);
 			table.getColumns().add(column);
 			UniqueConstraint key = new UniqueConstraint("disabled_key", primary);
-			key.setEnabled(false);
+			key.setEnforced(false);
 			key.getColumns().add(column);
 			table.getConstraints().add(key);
 			org.junit.jupiter.api.Assertions.assertFalse(column.isNotNull());
 			Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
-			org.junit.jupiter.api.Assertions.assertFalse(restored.getConstraints().get("disabled_key").isEnabled());
+			org.junit.jupiter.api.Assertions.assertEquals(Boolean.FALSE, restored.getConstraints().get("disabled_key").getEnforced());
 			org.junit.jupiter.api.Assertions.assertFalse(restored.getColumns().get("id").isNotNull());
 		}
 	}
@@ -54,13 +54,13 @@ public class UniqueConstraintTest extends AbstractDbObjectTest<UniqueConstraint>
 		Column column = new Column("id").setDataType(dev.sqlapp.data.db.datatype.DataType.INT).setNullable(true);
 		table.getColumns().add(column);
 		NotNullConstraint constraint = new NotNullConstraint("disabled_nn");
-		constraint.setEnabled(false);
+		constraint.setEnforced(false);
 		constraint.setColumn(column);
 		table.getConstraints().add(constraint);
 		org.junit.jupiter.api.Assertions.assertFalse(column.isNotNull());
 		Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 		org.junit.jupiter.api.Assertions
-				.assertFalse(restored.getConstraints().getNotNullConstraints().get(0).isEnabled());
+				.assertEquals(Boolean.FALSE, restored.getConstraints().getNotNullConstraints().get(0).getEnforced());
 		org.junit.jupiter.api.Assertions.assertFalse(restored.getColumns().get("id").isNotNull());
 	}
 

@@ -13,12 +13,10 @@ import dev.sqlapp.util.AbstractSqlBuilder;
  */
 public class Postgres180CreateCheckConstraintFactory extends AbstractCreateCheckConstraintFactory<AbstractSqlBuilder<?>>
 		implements PostgresConstraintOptions.NotValidFactory {
-	public static final String NOT_ENFORCED = "notEnforced";
-
 	@Override
 	protected void addCheckConstraintAfter(CheckConstraint constraint, AbstractSqlBuilder<?> builder) {
 		PostgresConstraintOptions.appendNoInherit(constraint, builder, true);
-		if (Boolean.parseBoolean(constraint.getSpecifics().get(NOT_ENFORCED))) {
+		if (Boolean.FALSE.equals(constraint.getEnforced())) {
 			builder.space()._add("NOT ENFORCED");
 		}
 		PostgresConstraintOptions.appendNotValid(constraint, builder, true);

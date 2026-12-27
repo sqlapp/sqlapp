@@ -542,4 +542,14 @@ public class Oracle extends Dialect {
 	public boolean supportsSequencePreallocation() {
 		return true;
 	}
+
+	@Override
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return true;
+	}
+
+	@Override
+	public boolean supportsUnvalidatedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return true;
+	}
 }

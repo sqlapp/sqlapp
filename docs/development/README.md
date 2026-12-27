@@ -13,6 +13,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Refresh the generated product previews | [Demo previews](build-and-test.md#refresh-readme-demo-previews) |
 | Check copied HTML and SVG navigation | [Generated example checks](build-and-test.md#check-the-saved-gradle-html-example) |
 | Review planned work | [Roadmap](roadmap.md) |
+| Review shared constraint states and migration | [Constraint lifecycle](constraint-lifecycle-state-spec.md) |
 | Review SQL-first persistence reuse and implemented experimental APIs | [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) |
 | Review the design for importing CSV and TSV files with sqlapp-jdbc | [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md) |
 | Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
@@ -24,6 +25,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | See which features each dialect implements, lacks or cannot support | [Dialect feature matrix](dialect-feature-matrix.md) |
 | Review `MigrationModelExecutorProvider` coverage and next enhancement targets | [Transform dialect support status](transform-dialect-status.md) |
 | Continue dialect implementation and verification | [Dialect enhancement continuation](dialect-enhancement-continuation.md) |
+| Review the proposed shared design for H2, SAP HANA, Cloud Spanner and Vertica | [Less-covered dialects shared design](less-covered-dialects-shared-design.md) |
 | Verify data type resolution, ranges and real-engine recreation | [Dialect data types](dialect-data-types.md) |
 | Review time zone value handling and the ZonedDateTime memo | [Time zone values](time-zone-values.md) |
 | Understand analytical constraint, nested-type and storage metadata | [Analytical schema metadata](analytical-schema.md) |
@@ -48,6 +50,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review the report of duplicate, redundant and unused indexes | [Index usage report](index-usage-report-design.md) |
 | Review the slow query report and its baseline comparison | [Slow query report](slow-query-report.md) |
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
+| Review the proposed two-way SQL grammar and parser redesign before 1.0 | [Two-way SQL before 1.0](two-way-sql-v1-spec.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |
 | Review Access complex column design and pending verification | [Access complex columns](access-complex-columns.md) |

@@ -18,8 +18,6 @@ class Postgres180NotNullConstraintBuilderTest {
 	@Test
 	void testConstraintStateAlterations() {
 		NotNullConstraint constraint = constraint();
-		assertEquals("ALTER TABLE public.customers ALTER CONSTRAINT nn_customer_id NOT VALID",
-				builder.setNotValid(constraint));
 		assertEquals("ALTER TABLE public.customers VALIDATE CONSTRAINT nn_customer_id", builder.validate(constraint));
 		assertEquals("ALTER TABLE public.customers ALTER CONSTRAINT nn_customer_id NO INHERIT",
 				builder.setNoInherit(constraint, true));

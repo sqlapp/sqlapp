@@ -384,4 +384,9 @@ public class Informix extends Dialect {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.informix.purge.InformixRowPurgeSupport(this);
 	}
+
+	@Override
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return true;
+	}
 }

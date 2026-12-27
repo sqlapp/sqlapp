@@ -282,4 +282,9 @@ public class Mdb extends Dialect {
 			final dev.sqlapp.data.db.datatype.DataType dataType) {
 		return dev.sqlapp.data.db.dialect.CharacterLengthSupport.CHARACTERS;
 	}
+
+	@Override
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint;
+	}
 }

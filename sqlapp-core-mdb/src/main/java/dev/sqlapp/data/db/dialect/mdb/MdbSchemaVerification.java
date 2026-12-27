@@ -104,7 +104,7 @@ final class MdbSchemaVerification {
 	private static void indexes(final List<String> issues, final Table expected, final Table actual) {
 		final List<Index> indexes = new ArrayList<>(expected.getIndexes());
 		for (final UniqueConstraint key : expected.getConstraints().getUniqueConstraints(c -> !c.isPrimaryKey())) {
-			final Index index = new Index(key.getName()).setUnique(true).setEnabled(key.isEnabled());
+			final Index index = new Index(key.getName()).setUnique(true).setEnabled(!Boolean.FALSE.equals(key.getEnforced()));
 			for (final var column : key.getColumns())
 				index.getColumns().add(column.getName());
 			indexes.add(index);
@@ -152,7 +152,7 @@ final class MdbSchemaVerification {
 				issues.add("Missing foreign key: " + location);
 				continue;
 			}
-			equal(issues, location, "enabled", key.isEnabled(), found.isEnabled());
+			equal(issues, location, "enforced", !Boolean.FALSE.equals(key.getEnforced()), !Boolean.FALSE.equals(found.getEnforced()));
 			equal(issues, location, "parent table", identifier(key.getRelatedTableName()),
 					identifier(found.getRelatedTableName()));
 			equal(issues, location, "columns", key.getColumns().stream().map(c -> identifier(c.getName())).toList(),

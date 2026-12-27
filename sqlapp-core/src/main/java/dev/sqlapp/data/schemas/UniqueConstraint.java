@@ -255,10 +255,7 @@ public final class UniqueConstraint extends Constraint
 		stax.indent();
 		stax.writeStartElement(PRIMARY_KEY_CONSTRAINT);
 		writeName(stax);
-		if (!isEnabled())
-			stax.writeAttribute(SchemaProperties.ENABLED.getLabel(), false);
-		stax.writeAttribute(SchemaProperties.ENFORCED.getLabel(), this.getEnforced());
-		stax.writeAttribute(SchemaProperties.DEFERRABILITY.getLabel(), this.getDeferrability());
+		writeLifecycleAttributes(stax);
 		stax.writeAttribute(SchemaProperties.INDEX_TYPE.getLabel(), this.getIndexType());
 		writeCommonAttribute(stax);
 		stax.addIndentLevel(1);
@@ -397,8 +394,14 @@ public final class UniqueConstraint extends Constraint
 	}
 
 	@Override
-	public UniqueConstraint setEnabled(final boolean bool) {
-		super.setEnabled(bool);
+	public UniqueConstraint setValidated(Boolean value) {
+		super.setValidated(value);
+		return this;
+	}
+
+	@Override
+	public UniqueConstraint setEnforced(Boolean bool) {
+		super.setEnforced(bool);
 		return instance();
 	}
 

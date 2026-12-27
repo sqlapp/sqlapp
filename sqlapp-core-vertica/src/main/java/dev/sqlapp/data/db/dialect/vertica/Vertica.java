@@ -357,4 +357,9 @@ public class Vertica extends Dialect {
 			final dev.sqlapp.data.db.datatype.DataType dataType) {
 		return dev.sqlapp.data.db.dialect.CharacterLengthSupport.BYTES;
 	}
+
+	@Override
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return true;
+	}
 }

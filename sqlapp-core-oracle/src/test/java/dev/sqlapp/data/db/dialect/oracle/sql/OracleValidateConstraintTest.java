@@ -20,7 +20,7 @@ class OracleValidateConstraintTest {
 			table.getConstraints().add(new UniqueConstraint("Unique Name", false));
 			table.getConstraints().add(new UniqueConstraint("Primary Name", true));
 			table.getConstraints().add(new NotNullConstraint("Not Null Name", new Column("id")));
-			check.getSpecifics().put("VALIDATED", "NOT VALIDATED");
+			check.setValidated(false);
 			String before = table.asXml();
 			for (var constraint : table.getConstraints()) {
 				var sql = registry.createSqlRequired(constraint, SqlType.VALIDATE_CONSTRAINT).getFirst();
@@ -47,10 +47,10 @@ class OracleValidateConstraintTest {
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));
 		var table = new Table("t");
 		table.getConstraints().add(check);
-		check.setEnabled(false);
+		check.setEnforced(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));
-		check.setEnabled(true);
+		check.setEnforced(true);
 		check.setEnforced(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));

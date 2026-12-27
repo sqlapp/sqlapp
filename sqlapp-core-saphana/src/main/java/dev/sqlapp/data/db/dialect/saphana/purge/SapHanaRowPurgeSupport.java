@@ -146,7 +146,7 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 					(String) row[5], (Boolean) row[6], issues);
 			// primary and unique keys of SAP HANA are always enforced and never deferred
 			for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
-				constraint.setEnforced(Boolean.TRUE);
+				constraint.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 				constraint.setDeferrability(Deferrability.NotDeferrable);
 			}
 			Set<String> usable = indexes.getOrDefault(key, Set.of());

@@ -39,7 +39,7 @@ final class Postgres180ColumnMetadata {
 			boolean noInherit = Boolean.parseBoolean(column.getSpecifics().remove(NO_INHERIT));
 			boolean validated = Boolean.parseBoolean(column.getSpecifics().remove(VALIDATED));
 			NotNullConstraint constraint = new NotNullConstraint(name, column).setNoInherit(noInherit)
-					.setValidated(validated);
+					.setValidated(validated).setEnforced(true);
 			table.getConstraints().add(constraint);
 		}
 	}

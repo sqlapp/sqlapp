@@ -10,19 +10,15 @@ import java.util.function.Supplier;
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.object.ReferenceColumnsProperty;
-import dev.sqlapp.util.xml.AbstractSetValue;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
 
 /**
  * Named NOT NULL constraint on one table column.
  */
-public final class NotNullConstraint extends Constraint implements ReferenceColumnsProperty<NotNullConstraint> {
-	private static final String NO_INHERIT = "noInherit";
-	private static final String VALIDATED = "validated";
+public final class NotNullConstraint extends Constraint implements ReferenceColumnsProperty<NotNullConstraint>, dev.sqlapp.data.schemas.properties.NoInheritProperty<NotNullConstraint> {
 	private final ReferenceColumnCollection columns = new ReferenceColumnCollection();
 	private boolean noInherit;
-	private boolean validated = true;
 
 	public NotNullConstraint() {
 	}
@@ -62,7 +58,7 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 		columns.clear();
 		if (column != null) {
 			columns.add(new ReferenceColumn(column));
-			if (isEnabled())
+			if (!Boolean.FALSE.equals(getEnforced()))
 				column.setNotNull(true);
 		}
 		return this;
@@ -85,18 +81,14 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 		return this;
 	}
 
-	public boolean isValidated() {
-		return validated;
-	}
-
-	public NotNullConstraint setValidated(boolean validated) {
-		this.validated = validated;
-		return this;
-	}
+	@Override
+	public NotNullConstraint setValidated(Boolean value) { super.setValidated(value); return this; }
+	@Override
+	public NotNullConstraint setEnforced(Boolean value) { super.setEnforced(value); return this; }
 
 	void resetColumn(Table table) {
 		columns.setTable(table);
-		if (isEnabled() && getColumn() != null) {
+		if (!Boolean.FALSE.equals(getEnforced()) && getColumn() != null) {
 			getColumn().setNotNull(true);
 		}
 	}
@@ -105,10 +97,7 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		if (noInherit) {
-			stax.writeAttribute(NO_INHERIT, true);
-		}
-		if (!validated) {
-			stax.writeAttribute(VALIDATED, false);
+			stax.writeAttribute(SchemaProperties.NO_INHERIT, this);
 		}
 	}
 
@@ -127,7 +116,7 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 			return false;
 		}
 		NotNullConstraint val = (NotNullConstraint) obj;
-		return noInherit == val.noInherit && validated == val.validated && eqColumnName(columns, val.columns)
+		return equals(SchemaProperties.NO_INHERIT, val, equalsHandler) && eqColumnName(columns, val.columns)
 				&& equalsHandler.equalsResult(this, obj);
 	}
 
@@ -141,7 +130,6 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 		super.cloneProperties(clone);
 		NotNullConstraint copy = (NotNullConstraint) clone;
 		copy.noInherit = noInherit;
-		copy.validated = validated;
 		if (!columns.isEmpty()) {
 			copy.columns.add(columns.get(0).clone());
 		}
@@ -150,8 +138,7 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 	@Override
 	protected void toStringDetail(ToStringBuilder builder) {
 		builder.add("columnName", getColumnName());
-		builder.add(NO_INHERIT, noInherit);
-		builder.add(VALIDATED, validated);
+		builder.add(SchemaProperties.NO_INHERIT, noInherit);
 		super.toStringDetail(builder);
 	}
 
@@ -163,23 +150,6 @@ public final class NotNullConstraint extends Constraint implements ReferenceColu
 	@Override
 	protected AbstractNamedObjectXmlReaderHandler<Constraint> getDbObjectXmlReaderHandler() {
 		return new AbstractNamedObjectXmlReaderHandler<Constraint>(NotNullConstraint::new) {
-			@Override
-			protected void initializeSetValue() {
-				super.initializeSetValue();
-				register(NO_INHERIT, new AbstractSetValue<Constraint, Object>() {
-					@Override
-					public void setValue(Constraint target, String name, Object value) {
-						((NotNullConstraint) target).setNoInherit(Boolean.parseBoolean(String.valueOf(value)));
-					}
-				});
-				register(VALIDATED, new AbstractSetValue<Constraint, Object>() {
-					@Override
-					public void setValue(Constraint target, String name, Object value) {
-						((NotNullConstraint) target).setValidated(Boolean.parseBoolean(String.valueOf(value)));
-					}
-				});
-			}
-
 			@Override
 			protected ConstraintCollection toParent(Object parentObject) {
 				return parentObject instanceof ConstraintCollection ? (ConstraintCollection) parentObject : null;

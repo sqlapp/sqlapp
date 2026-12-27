@@ -1310,9 +1310,7 @@ public class SchemaUtils {
 	 * @return 正規化した後の値
 	 */
 	public static String normalizeDataType(String value) {
-		// Structured type expressions contain field identifiers and, potentially,
-		// quoted names/literals. Scalar type-name normalization is not safe there.
-		if (value != null && value.stripLeading().matches("(?is)(STRUCT|MAP|UNION)\\s*\\(.*")) {
+		if (isStructuredTypeExpression(value)) {
 			return trim(value);
 		}
 		if (isQuotedQualifiedTypeName(value) || isQuotedUserTypeName(value)) {
@@ -1373,6 +1371,15 @@ public class SchemaUtils {
 			}
 		}
 		return builder.toString();
+	}
+
+	/**
+	 * Returns whether a type name is a structured type expression. It contains
+	 * field identifiers and, potentially, quoted names and literals, so scalar
+	 * type-name normalization is not safe there.
+	 */
+	public static boolean isStructuredTypeExpression(String value) {
+		return value != null && value.stripLeading().matches("(?is)(ROW|STRUCT|MAP|UNION)\\s*\\(.*");
 	}
 
 	/**

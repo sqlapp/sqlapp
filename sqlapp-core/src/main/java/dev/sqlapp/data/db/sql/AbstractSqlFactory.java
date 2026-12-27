@@ -54,9 +54,18 @@ public abstract class AbstractSqlFactory<T, S extends AbstractSqlBuilder<?>> imp
 	protected void validateConstraintEnforcement(dev.sqlapp.data.schemas.Constraint constraint) {
 		if (constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint fk && fk.isVirtual())
 			return;
-		if (Boolean.FALSE.equals(constraint.getEnforced()))
+		for (String key : java.util.List.of("notValid", "notEnforced", "noInherit", "VALIDATED", "is_not_trusted"))
+			if (constraint.getSpecifics().containsKey(key))
+				throw new IllegalArgumentException("Migrate constraint specifics[" + key
+						+ "] to enforced, validated or noInherit on the shared constraint: " + constraint.getName());
+		if (Boolean.FALSE.equals(constraint.getEnforced()) && !getDialect().supportsNonEnforcedConstraint(constraint))
 			throw new UnsupportedOperationException(
 					"Non-enforced constraints require dialect-specific SQL support: " + constraint.getName());
+		if (Boolean.FALSE.equals(constraint.getValidated()) && !getDialect().supportsUnvalidatedConstraint(constraint))
+			throw new UnsupportedOperationException("Unvalidated constraints require dialect-specific SQL support: " + constraint.getName());
+		if (constraint instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> p && p.isNoInherit()
+				&& !getDialect().supportsConstraintNoInherit(constraint))
+			throw new UnsupportedOperationException("NO INHERIT requires dialect-specific SQL support: " + constraint.getName());
 	}
 
 	protected boolean hasJdbcReadExpression(Column column) {

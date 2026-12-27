@@ -79,9 +79,15 @@ class GenerateExcelDocsCommandTest {
 
 			// Constraints sheet includes PK, FK, and CHECK.
 			final Sheet constraints = wb.getSheet(GenerateExcelDocsCommand.SHEET_CONSTRAINTS);
+			assertEquals("Enforced", constraints.getRow(0).getCell(11).getStringCellValue());
+			assertEquals("Validated", constraints.getRow(0).getCell(12).getStringCellValue());
+			assertEquals("No Inherit", constraints.getRow(0).getCell(13).getStringCellValue());
 			assertEquals("PRIMARY KEY", constraints.getRow(1).getCell(4).getStringCellValue());
 			assertEquals("CHECK", constraints.getRow(2).getCell(4).getStringCellValue());
 			assertEquals("AMOUNT >= 0", constraints.getRow(2).getCell(10).getStringCellValue());
+			assertEquals("NO", constraints.getRow(2).getCell(11).getStringCellValue());
+			assertEquals("NO", constraints.getRow(2).getCell(12).getStringCellValue());
+			assertEquals("YES", constraints.getRow(2).getCell(13).getStringCellValue());
 			assertEquals("FOREIGN KEY", constraints.getRow(3).getCell(4).getStringCellValue());
 			assertEquals("APP.ORDERS", constraints.getRow(3).getCell(6).getStringCellValue());
 			assertEquals("Cascade", constraints.getRow(3).getCell(9).getStringCellValue());
@@ -159,7 +165,7 @@ class GenerateExcelDocsCommandTest {
 		orders.getColumns().add(orderId);
 		orders.getColumns().add(amount);
 		orders.setPrimaryKey("PK_ORDERS", orderId);
-		orders.getConstraints().addCheckConstraint("CK_ORDERS_AMOUNT", "AMOUNT >= 0");
+		orders.getConstraints().addCheckConstraint("CK_ORDERS_AMOUNT", "AMOUNT >= 0").setEnforced(false).setValidated(false).setNoInherit(true);
 		orders.getIndexes().add(new Index("IX_ORDERS_AMOUNT", amount));
 		schema.getTables().add(orders);
 

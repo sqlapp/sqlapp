@@ -43,6 +43,12 @@ public class Oracle23aiCreateDomainFactory extends OracleCreateDomainFactory {
 	}
 
 	@Override
+	protected boolean supportsNonEnforcedDomainChecks() { return true; }
+
+	@Override
+	protected boolean supportsUnvalidatedDomainChecks() { return true; }
+
+	@Override
 	protected boolean supportsDomainDefinition() {
 		return true;
 	}
@@ -136,14 +142,10 @@ public class Oracle23aiCreateDomainFactory extends OracleCreateDomainFactory {
 				}
 				builder.space()._add(rely);
 			}
-			builder.space()._add(check.isEnabled() ? "ENABLE" : "DISABLE");
-			String validated = check.getSpecifics().get(VALIDATED);
-			if (validated != null) {
-				if (!"VALIDATED".equals(validated) && !"NOT VALIDATED".equals(validated)) {
-					throw new IllegalArgumentException("Invalid domain check VALIDATED: " + check.getName());
-				}
-				builder.space()._add("VALIDATED".equals(validated) ? "VALIDATE" : "NOVALIDATE");
-			}
+			if (check.getEnforced() != null || check.getValidated() != null)
+				builder.space()._add(Boolean.FALSE.equals(check.getEnforced()) ? "DISABLE" : "ENABLE");
+			if (check.getValidated() != null)
+				builder.space()._add(check.getValidated() ? "VALIDATE" : "NOVALIDATE");
 		}
 	}
 

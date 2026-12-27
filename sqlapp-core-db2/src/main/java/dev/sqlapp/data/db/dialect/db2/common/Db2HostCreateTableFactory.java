@@ -62,7 +62,7 @@ public class Db2HostCreateTableFactory extends Db2CreateTableFactory {
 		if (table.getTableSpaceName() != null && table.getSpecifics().get(Db2HostTables.DATABASE) == null)
 			throw new IllegalArgumentException("A z/OS table space requires its database: " + table.getName());
 		for (var constraint : table.getConstraints()) {
-			if (!constraint.isEnabled())
+			if (Boolean.FALSE.equals(constraint.getEnforced()))
 				throw new IllegalArgumentException(
 						"Non-enforced constraints require extended Db2 host support: " + constraint.getName());
 		}

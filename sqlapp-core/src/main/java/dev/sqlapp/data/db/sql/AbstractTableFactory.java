@@ -44,6 +44,9 @@ public abstract class AbstractTableFactory<S extends AbstractSqlBuilder<?>> exte
 		validatePhysicalLayout(table);
 		for (var constraint : table.getConstraints())
 			validateConstraintEnforcement(constraint);
+		for (var column : table.getColumns())
+			if (column.getCheckConstraint() != null)
+				validateConstraintEnforcement(column.getCheckConstraint());
 	}
 
 	/** Dialects must explicitly consume physical layout metadata. */

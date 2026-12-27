@@ -19,11 +19,11 @@ class VerticaConstraintSqlTest {
 				for (boolean primary : new boolean[] { true, false }) {
 					UniqueConstraint key = new UniqueConstraint(primary ? "pk" : "uq", primary);
 					key.getColumns().add("id");
-					key.setEnabled(enabled);
+					key.setEnforced(enabled);
 					table.getConstraints().add(key);
 				}
 				CheckConstraint check = new CheckConstraint("positive", "id > 0");
-				check.setEnabled(enabled);
+				check.setEnforced(enabled);
 				table.getConstraints().add(check);
 				Table restored = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
 				String suffix = enabled ? " ENABLED" : " DISABLED";

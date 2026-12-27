@@ -152,7 +152,7 @@ public class SqliteRowPurgeSupport implements RowPurgeSupport {
 			}
 			// primary keys and unique constraints of SQLite are checked by each statement
 			for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
-				constraint.setEnforced(Boolean.TRUE);
+				constraint.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 				constraint.setDeferrability(Deferrability.NotDeferrable);
 			}
 			Set<String> found = indexes.getOrDefault(key, Set.of());

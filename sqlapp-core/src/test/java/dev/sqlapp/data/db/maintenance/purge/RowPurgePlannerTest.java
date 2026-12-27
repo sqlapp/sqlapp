@@ -111,14 +111,14 @@ class RowPurgePlannerTest {
 	void prefersAnEnforcedNonDeferredPrimaryKeyAndRejectsUnknownEnforcement() {
 		Table table = table(null, "public");
 		UniqueConstraint primary = new UniqueConstraint("pk_jobs", true, table.getColumns().get("id"));
-		primary.setEnforced(true);
+		primary.setEnforced(true).setValidated(true);
 		primary.setDeferrability(Deferrability.NotDeferrable);
 		table.getConstraints().add(primary);
 		assertEquals(List.of("id"),
 				planner.plan(policy(), List.of(metadata(table, KEY)), NOW).target().rowIdentityColumns());
 		primary.setEnforced(null);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
-		primary.setEnforced(true);
+		primary.setEnforced(true).setValidated(true);
 		primary.setDeferrability(Deferrability.InitiallyDeferred);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
 	}
@@ -138,13 +138,37 @@ class RowPurgePlannerTest {
 	}
 
 	@Test
+	void requiresConfirmedValidationButAllowsAnIndependentVerifiedIndexForUnknownState() {
+		Table table = table(null, "public");
+		table.getColumns().get("id").setNotNull(true);
+		UniqueConstraint constraint = new UniqueConstraint("uk_jobs_constraint", false, table.getColumns().get("id"));
+		constraint.setEnforced(true).setValidated(true).setDeferrability(Deferrability.NotDeferrable);
+		constraint.setIndexName("uk_jobs");
+		constraint.addColumn("id");
+		table.getConstraints().add(constraint);
+		assertFalse(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
+		for (Boolean validated : new Boolean[] { null, false }) {
+			constraint.setValidated(validated);
+			assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
+		}
+		table.getIndexes().add(new Index("uk_jobs", table.getColumns().get("id")).setUnique(true));
+		for (Boolean enforced : new Boolean[] { null, true, false }) {
+			for (Boolean validated : new Boolean[] { null, true, false }) {
+				constraint.setEnforced(enforced).setValidated(validated);
+				assertEquals(Boolean.FALSE.equals(enforced) || Boolean.FALSE.equals(validated),
+						has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));
+			}
+		}
+	}
+
+	@Test
 	void aDeferredConstraintsBackingIndexCannotBypassTheKeyCheck() {
 		Table table = table(null, "public");
 		Index index = new Index("uk_jobs", table.getColumns().get("id")).setUnique(true).setEnabled(true);
 		table.getIndexes().add(index);
 		UniqueConstraint constraint = new UniqueConstraint("uk_jobs_constraint", false, table.getColumns().get("id"));
 		constraint.setIndexName("uk_jobs");
-		constraint.setEnforced(true);
+		constraint.setEnforced(true).setValidated(true);
 		constraint.setDeferrability(Deferrability.InitiallyDeferred);
 		table.getConstraints().add(constraint);
 		assertTrue(has(planner.plan(policy(), List.of(metadata(table, KEY)), NOW), Code.NO_UNIQUE_KEY));

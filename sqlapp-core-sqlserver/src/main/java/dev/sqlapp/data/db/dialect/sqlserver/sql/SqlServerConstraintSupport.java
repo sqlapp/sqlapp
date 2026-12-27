@@ -26,12 +26,12 @@ final class SqlServerConstraintSupport {
 	}
 
 	static boolean untrusted(Constraint constraint) {
-		boolean untrusted = flag(constraint, "is_not_trusted");
+		boolean untrusted = Boolean.FALSE.equals(constraint.getValidated());
 		flag(constraint, "is_not_for_replication");
-		if (!constraint.isEnabled() && constraint.getSpecifics().containsKey("is_not_trusted") && !untrusted)
+		if (Boolean.FALSE.equals(constraint.getEnforced()) && Boolean.TRUE.equals(constraint.getValidated()))
 			throw new IllegalArgumentException(
 					"Disabled constraints cannot be marked trusted: " + constraint.getName());
-		return untrusted || !constraint.isEnabled();
+		return untrusted || Boolean.FALSE.equals(constraint.getEnforced());
 	}
 
 	static void replication(Constraint constraint, SqlServerSqlBuilder builder) {
@@ -60,12 +60,43 @@ final class SqlServerConstraintSupport {
 
 	static boolean stateOnly(Constraint original, Constraint target) {
 		Constraint normalized = target.clone();
-		normalized.setEnabled(original.isEnabled());
-		if (original.getSpecifics().containsKey("is_not_trusted"))
-			normalized.getSpecifics().put("is_not_trusted", original.getSpecifics().get("is_not_trusted"));
-		else
-			normalized.getSpecifics().remove("is_not_trusted");
+		normalized.setEnforced(original.getEnforced());
+		normalized.setValidated(original.getValidated());
 		return original.equals(normalized);
+	}
+
+	static void changeState(Constraint original, Constraint target, SqlServerSqlBuilder builder,
+			boolean decorate, List<SqlOperation> result) {
+		untrusted(target); // Reject only an explicitly forbidden pair.
+		boolean enforcementChanged = target.getEnforced() != null
+				&& !java.util.Objects.equals(original.getEnforced(), target.getEnforced());
+		boolean validationChanged = target.getValidated() != null
+				&& !java.util.Objects.equals(original.getValidated(), target.getValidated());
+		if (!enforcementChanged && !validationChanged) return;
+		Boolean enforced = target.getEnforced() == null ? original.getEnforced() : target.getEnforced();
+		if (Boolean.TRUE.equals(target.getValidated()) && Boolean.FALSE.equals(enforced))
+			throw new IllegalArgumentException("Enable constraint enforcement explicitly before validating it.");
+		String action;
+		if (Boolean.FALSE.equals(target.getEnforced()) || Boolean.FALSE.equals(enforced)) {
+			action = "NOCHECK CONSTRAINT ";
+		} else if (Boolean.TRUE.equals(target.getValidated())) {
+			action = "WITH CHECK CHECK CONSTRAINT ";
+		} else if (Boolean.FALSE.equals(target.getValidated()) && !Boolean.FALSE.equals(original.getValidated())) {
+			stateStatement(target, builder, decorate, "NOCHECK CONSTRAINT ", result);
+			builder = (SqlServerSqlBuilder) builder.getDialect().createSqlBuilder();
+			action = "CHECK CONSTRAINT ";
+		} else {
+			action = "CHECK CONSTRAINT ";
+		}
+		stateStatement(target, builder, decorate, action, result);
+	}
+
+	private static void stateStatement(Constraint constraint, SqlServerSqlBuilder builder, boolean decorate,
+			String action, List<SqlOperation> result) {
+		if (constraint.getName() == null || constraint.getName().isBlank())
+			throw new IllegalArgumentException("A named constraint is required to change lifecycle state");
+		builder.alter().table().name(table(constraint), decorate).space()._add(action).name(constraint.getName());
+		result.add(new SqlOperation(builder.toString(), SqlType.ALTER, null, constraint));
 	}
 
 	static void changeState(Constraint constraint, SqlServerSqlBuilder builder, boolean decorate,
@@ -87,12 +118,12 @@ final class SqlServerConstraintSupport {
 			return;
 		if (constraint.getName() == null || constraint.getName().isBlank())
 			throw new IllegalArgumentException("A named constraint is required to restore disabled or untrusted state");
-		if (inline || !constraint.isEnabled()) {
+		if (inline || Boolean.FALSE.equals(constraint.getEnforced())) {
 			builder.alter().table().name(table(constraint), decorate).space()._add("NOCHECK CONSTRAINT ")
 					.name(constraint.getName());
 			result.add(new SqlOperation(builder.toString(), SqlType.ALTER, null, constraint));
 		}
-		if (inline && constraint.isEnabled()) {
+		if (inline && !Boolean.FALSE.equals(constraint.getEnforced())) {
 			builder = (SqlServerSqlBuilder) builder.getDialect().createSqlBuilder();
 			builder.alter().table().name(table(constraint), decorate).space()._add("CHECK CONSTRAINT ")
 					.name(constraint.getName());

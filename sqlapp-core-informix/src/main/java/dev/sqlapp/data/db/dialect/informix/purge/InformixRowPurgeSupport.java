@@ -150,7 +150,7 @@ public class InformixRowPurgeSupport implements RowPurgeSupport {
 			// transaction defers it, which row purge does not
 			for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
 				if (constraint.getEnforced() == null) {
-					constraint.setEnforced(Boolean.TRUE);
+					constraint.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 				}
 				if (constraint.getDeferrability() == null) {
 					constraint.setDeferrability(Deferrability.NotDeferrable);

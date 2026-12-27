@@ -30,7 +30,7 @@ public final class InformixConstraintModes {
 
 	public static void apply(Constraint constraint, String state) {
 		final String mode = decode(state);
-		constraint.setEnabled(!"DISABLED".equals(mode));
+		constraint.setEnforced(!"DISABLED".equals(mode));
 		constraint.getSpecifics().remove(MODE);
 		if (mode.startsWith("FILTERING "))
 			constraint.getSpecifics().put(MODE, mode);
@@ -39,8 +39,8 @@ public final class InformixConstraintModes {
 	public static String sql(Constraint constraint) {
 		final String mode = constraint.getSpecifics().get(MODE);
 		if (mode == null)
-			return constraint.isEnabled() ? null : "DISABLED";
-		if (!constraint.isEnabled())
+			return !Boolean.FALSE.equals(constraint.getEnforced()) ? null : "DISABLED";
+		if (Boolean.FALSE.equals(constraint.getEnforced()))
 			throw new IllegalArgumentException(
 					"Filtering Informix constraint must be enabled: " + constraint.getName());
 		if (!java.util.Set.of("FILTERING WITHOUT ERROR", "FILTERING WITH ERROR").contains(mode))

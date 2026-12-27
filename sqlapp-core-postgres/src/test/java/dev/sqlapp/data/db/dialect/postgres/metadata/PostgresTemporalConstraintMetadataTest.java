@@ -18,11 +18,11 @@ class PostgresTemporalConstraintMetadataTest {
 				"NO INHERIT NOT ENFORCED NOT VALID" }) {
 			var check = new CheckConstraint("ck", "id > 0");
 			PostgresTemporalConstraintMetadata.apply(check, "CHECK (id > 0) " + suffix);
-			assertEquals("true", check.getSpecifics().get("noInherit"));
+			assertEquals(true, check.isNoInherit());
 		}
 		var check = new CheckConstraint("ck", "label <> 'NO INHERIT'");
 		PostgresTemporalConstraintMetadata.apply(check, "CHECK (label <> 'NO INHERIT')");
-		assertNull(check.getSpecifics().get("noInherit"));
+		assertEquals(false, check.isNoInherit());
 	}
 
 	@Test
@@ -72,14 +72,12 @@ class PostgresTemporalConstraintMetadataTest {
 	void testRestoreNotEnforced() {
 		CheckConstraint check = new CheckConstraint("CK_AMOUNT", "amount >= 0");
 		PostgresTemporalConstraintMetadata.apply(check, "CHECK ((amount >= 0)) NOT ENFORCED");
-		assertEquals("true", check.getSpecifics()
-				.get(dev.sqlapp.data.db.dialect.postgres.sql.Postgres180CreateCheckConstraintFactory.NOT_ENFORCED));
+		assertEquals(Boolean.FALSE, check.getEnforced());
 
 		ForeignKeyConstraint foreignKey = new ForeignKeyConstraint("FK_PARENT");
 		PostgresTemporalConstraintMetadata.apply(foreignKey,
 				"FOREIGN KEY (parent_id) REFERENCES parent(id) NOT ENFORCED");
-		assertEquals("true", foreignKey.getSpecifics()
-				.get(dev.sqlapp.data.db.dialect.postgres.sql.Postgres180CreateCheckConstraintFactory.NOT_ENFORCED));
+		assertEquals(Boolean.FALSE, foreignKey.getEnforced());
 	}
 
 	@Test
@@ -88,14 +86,14 @@ class PostgresTemporalConstraintMetadataTest {
 				"CHECK (id > 0) NOT VALID NOT ENFORCED" }) {
 			var check = new CheckConstraint("positive", "id > 0");
 			PostgresTemporalConstraintMetadata.apply(check, definition);
-			assertEquals("true", check.getSpecifics().get("notValid"));
+			assertEquals(Boolean.FALSE, check.getValidated());
 		}
 		var check = new CheckConstraint("message", "label <> 'NOT VALID'");
 		PostgresTemporalConstraintMetadata.apply(check, "CHECK (label <> 'NOT VALID')");
-		assertNull(check.getSpecifics().get("notValid"));
+		assertEquals(Boolean.TRUE, check.getValidated());
 		var fk = new ForeignKeyConstraint("fk");
 		PostgresTemporalConstraintMetadata.apply(fk, "FOREIGN KEY (id) REFERENCES parent(id) NOT VALID");
-		assertEquals("true", fk.getSpecifics().get("notValid"));
+		assertEquals(Boolean.FALSE, fk.getValidated());
 	}
 
 }

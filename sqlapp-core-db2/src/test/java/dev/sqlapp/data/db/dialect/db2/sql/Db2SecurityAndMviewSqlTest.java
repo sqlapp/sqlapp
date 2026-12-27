@@ -52,7 +52,7 @@ class Db2SecurityAndMviewSqlTest extends AbstractDb2SqlFactoryTest {
 		var statements = sql(table, SqlType.CREATE);
 		assertEquals(1, statements.size());
 		assertFalse(statements.getFirst().contains("DESC"), statements.toString());
-		constraint.setEnabled(false);
+		constraint.setEnforced(false);
 		var modern = DialectResolver.getInstance().getDialect("DB2", 11, 5, 0).createSqlFactoryRegistry();
 		SqlFactory<UniqueConstraint> factory = modern.getSqlFactory(constraint, SqlType.CREATE);
 		assertTrue(factory.createSql(constraint).getFirst().getSqlText().endsWith("NOT ENFORCED"));

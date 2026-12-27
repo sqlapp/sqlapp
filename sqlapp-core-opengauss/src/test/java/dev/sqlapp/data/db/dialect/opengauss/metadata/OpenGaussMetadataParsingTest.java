@@ -58,4 +58,16 @@ class OpenGaussMetadataParsingTest {
 				OpenGaussFunctionReader.withoutTerminator("CREATE OR REPLACE PROCEDURE p()\nAS  DECLARE begin null; end;\n/\n"));
 		assertEquals("SELECT 1", OpenGaussFunctionReader.withoutTerminator("SELECT 1"));
 	}
+
+	@Test
+	void columnQueriesNameTheTypeWithoutTheOrOperatorOfDolphin() throws Exception {
+		for (final String name : new String[] { "columns.sql", "columnsB.sql" }) {
+			try (var input = OpenGaussBColumnReader.class.getResourceAsStream(name)) {
+				final String sql = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+						.replaceAll("(?s)/\\*.*?\\*/", "");
+				assertTrue(sql.contains("AS type_name"), name);
+				assertFalse(sql.contains("||"), name);
+			}
+		}
+	}
 }

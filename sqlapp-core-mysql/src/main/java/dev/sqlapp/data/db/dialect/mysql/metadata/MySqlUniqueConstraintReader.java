@@ -68,6 +68,7 @@ public class MySqlUniqueConstraintReader extends UniqueConstraintReader {
 				if (c == null) {
 					boolean primary = !"UNIQUE".equalsIgnoreCase(getString(rs, "constraint_type"));
 					c = new UniqueConstraint(constraint_name, primary);
+					c.setEnforced(true).setValidated(true);
 					c.setCatalogName(catalog_name);
 					c.setSchemaName(schema_name);
 					c.setTableName(table_name);

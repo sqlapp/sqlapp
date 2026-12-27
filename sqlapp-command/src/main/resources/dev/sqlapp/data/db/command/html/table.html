@@ -156,7 +156,28 @@ boolean first=true;
 				</div>
 			</div>
 
+			@if{obj.constraints.checkConstraints.size()>0}
+			@code{_prefix=analyzeAllProperties(obj.constraints.checkConstraints); no=1;}
+			<div class="panel panel-default" id="CheckConstraints">
+				<div class="header">@{getMessage("CheckConstraints")}</div>
+				<div class="body"><table @{attr("class", renderOptions.tableClass)}>
+				<thead><tr><th>#</th><th>@{getMessage("Name")}</th><th>@{getMessage("Expression")}</th>
+				@if{_prefix.nonEnforcedCount>0}<th>Enforced</th>@end{}
+				@if{_prefix.unvalidatedCount>0}<th>Validated</th>@end{}
+				@if{_prefix.noInheritCount>0}<th>NO INHERIT</th>@end{}
+				</tr></thead><tbody>
+				@foreach{cons : obj.constraints.checkConstraints}<tr>
+				<td>@{no++}</td><td>@{escape(cons.name)}</td><td>@{escape(cons.expression)}</td>
+				@if{_prefix.nonEnforcedCount>0}<td>@{renderOptions.checkIcon(cons.enforced)}</td>@end{}
+				@if{_prefix.unvalidatedCount>0}<td>@{renderOptions.checkIcon(cons.validated)}</td>@end{}
+				@if{_prefix.noInheritCount>0}<td>@{renderOptions.checkIcon(cons.noInherit)}</td>@end{}
+				</tr>@end{}
+				</tbody></table></div>
+			</div>
+			@end{}
+
 			@if{obj.constraints.notNullConstraints.size()>0}
+			@code{_prefix=analyzeAllProperties(obj.constraints.notNullConstraints);}
 			<div class="panel panel-default">
 				<div class="header">@{getMessage("NotNullConstraintName")}</div>
 				<div class="body">
@@ -166,9 +187,15 @@ boolean first=true;
 								<th @{renderOptions.tableHeaderColAttr("#")}>#</th>
 								<th @{renderOptions.tableHeaderColAttr("Name")}>@{getMessage("Name")}</th>
 								<th @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
-								<th @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
-								<th @{renderOptions.tableHeaderColAttr("NoInherit")}>NO INHERIT</th>
+								@if{_prefix.nonEnforcedCount>0}
+								<th @{renderOptions.tableHeaderColAttr("Enforced")}>Enforced</th>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
 								<th @{renderOptions.tableHeaderColAttr("Validated")}>Validated</th>
+								@end{}
+								@if{_prefix.noInheritCount>0}
+								<th @{renderOptions.tableHeaderColAttr("NoInherit")}>NO INHERIT</th>
+								@end{}
 							</tr>
 						</thead>
 						@code{no=1;}
@@ -177,9 +204,15 @@ boolean first=true;
 								<td @{renderOptions.tableBodyColAttr("#")}>@{no++}</td>
 								<td @{renderOptions.tableBodyColAttr("Name")}>@{escape(cons.name)}</td>
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(cons.columnName)}</td>
-								<td @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
-								<td @{renderOptions.tableBodyColAttr("NoInherit")}>@{renderOptions.checkIcon(cons.noInherit)}</td>
+								@if{_prefix.nonEnforcedCount>0}
+								<td @{renderOptions.tableBodyColAttr("Enforced")}>@{renderOptions.checkIcon(cons.enforced)}</td>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
 								<td @{renderOptions.tableBodyColAttr("Validated")}>@{renderOptions.checkIcon(cons.validated)}</td>
+								@end{}
+								@if{_prefix.noInheritCount>0}
+								<td @{renderOptions.tableBodyColAttr("NoInherit")}>@{renderOptions.checkIcon(cons.noInherit)}</td>
+								@end{}
 							</tr>
 						@end{}</tbody>
 					</table>
@@ -203,7 +236,12 @@ boolean first=true;
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Index")}>@{getMessage("Index")}</th>
 								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Primary")}>@{getMessage("Primary")}</th>
-								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								@if{_prefix.nonEnforcedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enforced")}>Enforced</th>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Validated")}>Validated</th>
+								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
 								<!-- include(incTableHeader1.html) -->
 							</tr>
@@ -230,7 +268,12 @@ boolean first=true;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Index")}>@{escape(cons.indexName)}</td>
 								@end{}
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Primary")}>@{renderOptions.checkIcon(cons.primaryKey)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
+								@if{_prefix.nonEnforcedCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enforced")}>@{renderOptions.checkIcon(cons.enforced)}</td>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Validated")}>@{renderOptions.checkIcon(cons.validated)}</td>
+								@end{}
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>
 								@if{first}
@@ -263,7 +306,12 @@ boolean first=true;
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Name")}>@{getMessage("Name")}</th>
 								<th colspan="2" @{renderOptions.tableHeaderColAttr("CascadeRule")}>@{getMessage("CascadeRule")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("MatchOption")}>@{getMessage("MatchOption")}</th>
-								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								@if{_prefix.nonEnforcedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enforced")}>Enforced</th>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Validated")}>Validated</th>
+								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Virtual")}>@{getMessage("Virtual")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("RelatedTable")}>@{getMessage("RelatedTable")}</th>
@@ -292,7 +340,12 @@ boolean first=true;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("CascadeRule")}>@{escape(cons.?deleteRule.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("CascadeRule")}>@{escape(cons.?updateRule.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("MatchOption")}>@{escape(cons.?matchOption.?displayName)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
+								@if{_prefix.nonEnforcedCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enforced")}>@{renderOptions.checkIcon(cons.enforced)}</td>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Validated")}>@{renderOptions.checkIcon(cons.validated)}</td>
+								@end{}
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Virtual")}>@{renderOptions.checkIcon(cons.virtual)}</td>
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>
@@ -327,7 +380,12 @@ boolean first=true;
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Name")}>@{getMessage("Name")}</th>
 								<th colspan="2" @{renderOptions.tableHeaderColAttr("CascadeRule")}>@{getMessage("CascadeRule")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("MatchOption")}>@{getMessage("MatchOption")}</th>
-								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								@if{_prefix.nonEnforcedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enforced")}>Enforced</th>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Validated")}>Validated</th>
+								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
 								<!-- include(incTableHeader1.html) -->
 							</tr>
@@ -354,7 +412,12 @@ boolean first=true;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("MatchOption")}>@{escape(cons.?deleteRule.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("MatchOption")}>@{escape(cons.?updateRule.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("MatchOption")}>@{escape(cons.?matchOption.?displayName)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
+								@if{_prefix.nonEnforcedCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enforced")}>@{renderOptions.checkIcon(cons.enforced)}</td>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Validated")}>@{renderOptions.checkIcon(cons.validated)}</td>
+								@end{}
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>
 								<!-- include(incTableBody.html).replace("obj.", "cons.") -->
@@ -523,7 +586,12 @@ boolean first=true;
 					<table @{attr("class", renderOptions.tableClass)}>
 						<thead>
 							<tr>
-								<th @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								@if{_prefix.nonEnforcedCount>0}
+								<th @{renderOptions.tableHeaderColAttr("Enforced")}>Enforced</th>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<th @{renderOptions.tableHeaderColAttr("Validated")}>Validated</th>
+								@end{}
 								<th @{renderOptions.tableHeaderColAttr("Implicit")}>@{getMessage("Implicit")}</th>
 								<th @{renderOptions.tableHeaderColAttr("PeriodName")}>@{getMessage("PeriodName")}</th>
 								<th @{renderOptions.tableHeaderColAttr("HistoryTableName")}>@{getMessage("HistoryTableName")}</th>

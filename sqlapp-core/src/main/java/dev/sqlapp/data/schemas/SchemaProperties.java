@@ -3935,6 +3935,62 @@ public enum SchemaProperties implements SchemaModelProperty {
 			return isGetterInstanceof(obj) ? ((EnforcedProperty<?>) obj).getEnforced() : null;
 		}
 	},
+	VALIDATED() {
+		@Override
+		public Class<?> getPropertyClass() {
+			return ValidatedProperty.class;
+		}
+
+		@Override
+		public Class<?> getValueClass() {
+			return Boolean.class;
+		}
+
+		@Override
+		public boolean isInstanceof(final Object obj) {
+			return obj instanceof ValidatedProperty;
+		}
+
+		@Override
+		protected boolean setValueInternal(final Object obj, final Object value) {
+			if (value != null && !(value instanceof Boolean) && !"true".equalsIgnoreCase(value.toString())
+					&& !"false".equalsIgnoreCase(value.toString()) && !"t".equalsIgnoreCase(value.toString())
+					&& !"f".equalsIgnoreCase(value.toString()))
+				throw new IllegalArgumentException("validated must be true or false: " + value);
+			((ValidatedProperty<?>) obj).setValidated(value == null ? null
+					: ("true".equalsIgnoreCase(value.toString()) || "t".equalsIgnoreCase(value.toString())));
+			return true;
+		}
+
+		@Override
+		public Boolean getValue(final Object obj) {
+			return isGetterInstanceof(obj) ? ((ValidatedProperty<?>) obj).getValidated() : null;
+		}
+	},
+	NO_INHERIT() {
+		@Override
+		public Class<?> getPropertyClass() { return NoInheritProperty.class; }
+		@Override
+		public Class<?> getValueClass() { return boolean.class; }
+		@Override
+		public Boolean getDefaultValue() { return Boolean.FALSE; }
+		@Override
+		public boolean isInstanceof(Object obj) { return obj instanceof NoInheritProperty; }
+		@Override
+		protected boolean setValueInternal(Object obj, Object value) {
+			if (value != null && !(value instanceof Boolean) && !"true".equalsIgnoreCase(value.toString())
+					&& !"false".equalsIgnoreCase(value.toString()) && !"t".equalsIgnoreCase(value.toString())
+					&& !"f".equalsIgnoreCase(value.toString()))
+				throw new IllegalArgumentException("noInherit must be true or false: " + value);
+			((NoInheritProperty<?>) obj).setNoInherit(Boolean.TRUE.equals(value) || "true".equalsIgnoreCase(String.valueOf(value))
+					|| "t".equalsIgnoreCase(String.valueOf(value)));
+			return true;
+		}
+		@Override
+		public Boolean getValue(Object obj) {
+			return isGetterInstanceof(obj) ? ((NoInheritProperty<?>) obj).isNoInherit() : null;
+		}
+	},
 	DEFERRABILITY() {
 		@Override
 		public final Class<?> getPropertyClass() {

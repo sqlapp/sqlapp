@@ -22,10 +22,6 @@ public class Postgres180NotNullConstraintBuilder {
 		this.dialect = Objects.requireNonNull(dialect, "dialect");
 	}
 
-	public String setNotValid(NotNullConstraint constraint) {
-		return alterConstraint(constraint, "NOT VALID");
-	}
-
 	public String validate(NotNullConstraint constraint) {
 		checkVersion();
 		return alterTable(constraint) + " VALIDATE CONSTRAINT "

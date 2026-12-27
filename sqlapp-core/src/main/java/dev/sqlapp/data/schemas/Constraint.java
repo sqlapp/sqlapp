@@ -26,7 +26,7 @@ import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.DeferrabilityProperty;
 import dev.sqlapp.data.schemas.properties.TableNameProperty;
-import dev.sqlapp.data.schemas.properties.EnabledProperty;
+import dev.sqlapp.data.schemas.properties.ValidatedProperty;
 import dev.sqlapp.data.schemas.properties.EnforcedProperty;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
@@ -38,18 +38,17 @@ import dev.sqlapp.util.ToStringBuilder;
  * 
  */
 public abstract class Constraint extends AbstractSchemaObject<Constraint>
-		implements Comparable<Constraint>, TableNameProperty<Constraint>, EnabledProperty<Constraint>,
+		implements Comparable<Constraint>, TableNameProperty<Constraint>, ValidatedProperty<Constraint>,
 		DeferrabilityProperty<Constraint>, EnforcedProperty<Constraint>, HasParent<ConstraintCollection> {
 	/**
 	 * テーブル名
 	 */
 	private String tableName = null;
-	/** 制約が有効かを表す */
-	private boolean enable = (Boolean) SchemaProperties.ENABLED.getDefaultValue();
 	/** 制約のチェックの遅延 */
 	private Deferrability deferrability = null;
 
 	private Boolean enforced;
+	private Boolean validated;
 
 	@Override
 	public Boolean getEnforced() {
@@ -74,13 +73,11 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	}
 
 	@Override
-	public boolean isEnabled() {
-		return enable;
-	}
+	public Boolean getValidated() { return validated; }
 
 	@Override
-	public Constraint setEnabled(boolean enable) {
-		this.enable = enable;
+	public Constraint setValidated(Boolean validated) {
+		this.validated = validated;
 		return this;
 	}
 
@@ -138,7 +135,7 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 			return false;
 		}
 		Constraint val = (Constraint) obj;
-		if (!equals(SchemaProperties.ENABLED, val, equalsHandler)) {
+		if (!equals(SchemaProperties.VALIDATED, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.ENFORCED, val, equalsHandler)) {
@@ -272,7 +269,7 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 
 	@Override
 	protected void toStringDetail(ToStringBuilder builder) {
-		builder.add(SchemaProperties.ENABLED, this.isEnabled());
+		builder.add(SchemaProperties.VALIDATED, this.getValidated());
 		builder.add(SchemaProperties.ENFORCED, this.getEnforced());
 		builder.add(SchemaProperties.DEFERRABILITY, this.getDeferrability());
 	}
@@ -286,9 +283,11 @@ public abstract class Constraint extends AbstractSchemaObject<Constraint>
 	@Override
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
-		if (!this.isEnabled()) {
-			stax.writeAttribute(SchemaProperties.ENABLED.getLabel(), this.isEnabled());
-		}
+		writeLifecycleAttributes(stax);
+	}
+
+	protected final void writeLifecycleAttributes(StaxWriter stax) throws XMLStreamException {
+		stax.writeAttribute(SchemaProperties.VALIDATED.getLabel(), this.getValidated());
 		stax.writeAttribute(SchemaProperties.ENFORCED.getLabel(), this.getEnforced());
 		stax.writeAttribute(SchemaProperties.DEFERRABILITY.getLabel(), this.getDeferrability());
 	}

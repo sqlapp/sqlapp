@@ -72,7 +72,7 @@
 | **Informix** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | 状態表の行 + `SET LOCK MODE TO WAIT` | なし | なし | なし / なし | なし | なし |
 | **Oracle** | `AUTO` / `DELETE` のみ | あり（秒単位、既定 3s） | テーブルロック待機秒設定 | なし | なし | なし / なし | なし | なし |
 | **MySQL** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（8.4。非トランザクション DDL） | あり（8.4。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
-| **MariaDB** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（10.5 / 11.4 / 11.8。非トランザクション DDL、`INFORMATION_SCHEMA.VIEWS` からビュー依存を解決） | あり（10.5 / 11.4 / 11.8。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
+| **Aurora MySQL** | `AUTO` / `DELETE` のみ（仮定） | あり（秒単位の整数、既定 3s。仮定） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout`（仮定） | あり（MySQL 互換を仮定。AWS Aurora 未検証） | あり（MySQL 互換を仮定。ステップ単位 InnoDB Tx。AWS Aurora 未検証） | なし / なし | なし | なし |
 | **OceanBase MySQL** | `AUTO` / `DELETE` のみ | あり（整数秒、既定 3 秒） | `GET_LOCK` + `ob_trx_lock_timeout`（マイクロ秒） | あり（4.3+、非トランザクション DDL） | あり（4.3+、ステップ単位 DML tx） | なし / なし | なし | なし |
 | **TiDB** | `AUTO` / `DELETE` のみ | あり（整数秒、1〜3600、既定3秒） | クラスター共通の `GET_LOCK` + `innodb_lock_wait_timeout`。悲観的セッション | あり（非トランザクショナル DDL。既存ビューを保持・検証） | あり（ステップ単位の DML トランザクション） | なし / なし | なし | なし |
 | **MariaDB** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（10.5 / 11.4 / 11.8。非トランザクション DDL、`INFORMATION_SCHEMA.VIEWS` からビュー依存を解決） | あり（10.5 / 11.4 / 11.8。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
@@ -132,7 +132,7 @@
    - DuckDB には所有権マーカーがなく、オプションなしでも出力を作り直す。オプションは事前確認と、失われるもの・影響する可能性があるビューとトリガーの報告を追加する。
    - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要。Docker テストは Aurora の識別情報を付けた upstream PostgreSQL で動くため、エンジンの検証にはならない）、続いて分散 PostgreSQL 系。
 3. **Tree Steps (`supportsTreeSteps` / `buildTreeStep`, Delivery 2)**
-| **MariaDB** | `AUTO` / `DELETE` のみ | あり（秒単位の整数、既定 3s） | `GET_LOCK` + `innodb_lock_wait_timeout` / `lock_wait_timeout` | あり（10.5 / 11.4 / 11.8。非トランザクション DDL、`INFORMATION_SCHEMA.VIEWS` からビュー依存を解決） | あり（10.5 / 11.4 / 11.8。ステップ単位 InnoDB Tx） | なし / なし | なし | なし |
+   - 現状: **PostgreSQL**、**AlloyDB**（AlloyDB Omni 15–17 で検証）、**openGauss**（5.0.0 / 7.0.0-RC3）、**SQL Server**（SQL Server 2022 で検証。`XACT_ABORT` が有効なためステップごとのセーブポイントはなし）、**SQLite**、**DuckDB**（1.0–2.0。セーブポイントはなく、`REPLACE` は互いに参照するテーブルを作り直す）、**MySQL**（MySQL 8.4 で検証。各ステップの `DELETE` と書き込みをラン単位の `GET_LOCK` 配下で 1 つの InnoDB DML トランザクションとして公開し、先行モデル・ステップ全体のロールバックはなし）、**Aurora MySQL**（MySQL 互換の仮定で有効化。upstream MySQL 8.4 コンテナでテスト済み、AWS Aurora 実機未検証）、**MariaDB**（10.5 / 11.4 / 11.8 で検証。ラン単位の `GET_LOCK` 配下でステップ単位の InnoDB DML トランザクションとして公開）が対応。
    - 次の候補: **Aurora PostgreSQL**（実際の Aurora クラスタが必要）、続いて他のトランザクション対応エンジン（**Db2**、**SAP HANA**、**Informix**）。
 4. **ストレージレイアウト (`supportsStorage`: `ROWSTORE` / `COLUMNSTORE`)**
    - 現状: **SQL Server** と **SAP HANA**（行テーブルまたは列テーブル）が対応。

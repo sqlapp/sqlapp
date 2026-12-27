@@ -18,7 +18,7 @@ public class MdbCreateForeignKeyConstraintFactory extends AbstractCreateForeignK
 
 	@Override
 	public void addObjectDetail(final ForeignKeyConstraint key, final Table table, final MdbSqlBuilder builder) {
-		if (!key.isEnabled()) {
+		if (Boolean.FALSE.equals(key.getEnforced())) {
 			throw new UnsupportedOperationException("UCanAccess cannot create a non-enforced Access relationship: "
 					+ key.getName() + ". Use MdbJackcessSupport.addRelationship or rebuild instead.");
 		}

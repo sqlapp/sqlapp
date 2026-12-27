@@ -552,6 +552,32 @@ public class GenerateHtmlDocsCommandTest {
 	}
 
 	@Test
+	void constraintLifecycleColumnsAppearOnlyForNonDefaultStates() throws IOException {
+		for (boolean special : new boolean[] { false, true }) {
+			File outputDir = new File(testProjectDir, "lifecycle-" + special);
+			Catalog catalog = new Catalog("CATALOG").setDialect(DialectResolver.getInstance().getDialect("PostgreSQL", 18, 0, null));
+			Schema schema = new Schema("public");
+			Table table = new Table("items");
+			catalog.getSchemas().add(schema); schema.getTables().add(table);
+			table.getColumns().add(new Column("id").setDataType(DataType.INT));
+			var check = table.getConstraints().addCheckConstraint("positive", "id > 0");
+			if (special) check.setEnforced(false).setValidated(false).setNoInherit(true);
+			GenerateHtmlDocsCommand command = new GenerateHtmlDocsCommand();
+			command.setCatalog(catalog); command.setOutputDirectory(outputDir); command.setMultiThread(false);
+			command.run();
+			Path tablePath;
+			try (var paths = Files.list(new File(outputDir, "tables").toPath())) {
+				tablePath = paths.filter(p -> p.getFileName().toString().contains("items")).findFirst().orElseThrow();
+			}
+			String html = Files.readString(tablePath);
+			assertTrue(html.contains("positive"));
+			assertEquals(special, html.contains(">Enforced</th>"));
+			assertEquals(special, html.contains(">Validated</th>"));
+			assertEquals(special, html.contains(">NO INHERIT</th>"));
+		}
+	}
+
+	@Test
 	public void testVectorDocumentation() throws IOException {
 		File outputDir = new File(testProjectDir, "vector-html");
 		Catalog catalog = new Catalog("CATALOG");

@@ -24,7 +24,7 @@ class PostgresNotValidConstraintTest {
 			var check = new CheckConstraint("positive", "id > 0");
 			child.getConstraints().add(check);
 			for (var constraint : child.getConstraints()) {
-				constraint.getSpecifics().put(PostgresConstraintOptions.NOT_VALID, "true");
+				constraint.setValidated(false);
 				constraint.setRemarks("retained");
 				assertTrue(registry.createSql(constraint, SqlType.CREATE).get(0).getSqlText().endsWith("NOT VALID"));
 			}
@@ -35,7 +35,7 @@ class PostgresNotValidConstraintTest {
 			assertTrue(operations.get(2).getSqlText().endsWith("NOT VALID"));
 			assertTrue(operations.get(3).getSqlText().startsWith("COMMENT"));
 			assertEquals(2, child.getConstraints().size());
-			assertEquals("true", fk.getSpecifics().get(PostgresConstraintOptions.NOT_VALID));
+			assertEquals(Boolean.FALSE, fk.getValidated());
 		}
 	}
 
@@ -52,20 +52,19 @@ class PostgresNotValidConstraintTest {
 					parent.getColumns().get("id"));
 			var check = new CheckConstraint("positive", "id > 0");
 			child.getConstraints().add(check);
-			fk.getSpecifics().put(PostgresConstraintOptions.NOT_VALID, "true");
+			fk.setValidated(false);
 			if (minor >= 1)
 				assertTrue(registry.createSql(fk, SqlType.CREATE).get(0).getSqlText().contains("NOT VALID"));
 			else
-				assertThrows(IllegalArgumentException.class, () -> registry.createSql(fk, SqlType.CREATE));
-			fk.getSpecifics().clear();
-			check.getSpecifics().put(PostgresConstraintOptions.NOT_VALID, "true");
+				assertThrows(UnsupportedOperationException.class, () -> registry.createSql(fk, SqlType.CREATE));
+			fk.setValidated(null);
+			check.setValidated(false);
 			if (minor >= 2)
 				assertEquals(2, registry.createSql(child, SqlType.CREATE).size());
 			else
-				assertThrows(IllegalArgumentException.class, () -> registry.createSql(child, SqlType.CREATE));
-			check.getSpecifics().put(PostgresConstraintOptions.NOT_VALID, "invalid");
-			assertThrows(IllegalArgumentException.class, () -> registry.createSql(check, SqlType.CREATE));
-			check.getSpecifics().put(PostgresConstraintOptions.NOT_VALID, "false");
+				assertThrows(UnsupportedOperationException.class, () -> registry.createSql(child, SqlType.CREATE));
+			assertThrows(IllegalArgumentException.class, () -> dev.sqlapp.data.schemas.SchemaProperties.VALIDATED.setValue(check, "invalid"));
+			check.setValidated(true);
 			assertEquals(1, registry.createSql(child, SqlType.CREATE).size());
 		}
 	}

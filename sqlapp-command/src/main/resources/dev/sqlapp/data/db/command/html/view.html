@@ -143,7 +143,12 @@ int no=1;
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Index")}>@{getMessage("Index")}</th>
 								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Primary")}>@{getMessage("Primary")}</th>
-								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								@if{_prefix.nonEnforcedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enforced")}>Enforced</th>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Validated")}>Validated</th>
+								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
 								<!-- include(incTableHeader1.html) -->
 							</tr>
@@ -169,7 +174,12 @@ int no=1;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Index")}>@{coalesce(cons.indexName, "")}</td>
 								@end{}
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Primary")}>@{renderOptions.checkIcon(cons.primaryKey)}</td>
-								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(cons.enabled)}</td>
+								@if{_prefix.nonEnforcedCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enforced")}>@{renderOptions.checkIcon(cons.enforced)}</td>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Validated")}>@{renderOptions.checkIcon(cons.validated)}</td>
+								@end{}
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{column.name}</td>
 								@code{
@@ -201,7 +211,12 @@ int no=1;
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Name")}>@{getMessage("Name")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Unique")}>@{getMessage("Unique")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Type")}>@{getMessage("Type")}</th>
-								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								@if{_prefix.nonEnforcedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enforced")}>Enforced</th>
+								@end{}
+								@if{_prefix.unvalidatedCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Validated")}>Validated</th>
+								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Order")}>@{getMessage("Order")}</th>
 								@if{_prefix.includedColumnsCount>0}

@@ -75,7 +75,7 @@ class PostgresDomainNamedChecksTest {
 		String sql = dialect.createSqlFactoryRegistry().createSql(restored, SqlType.CREATE).get(0).getSqlText();
 		assertTrue(sql.contains("CONSTRAINT lower CHECK (VALUE > 0)"), sql);
 		assertTrue(sql.contains("CONSTRAINT upper CHECK (VALUE < 100)"), sql);
-		restored.getChecks().get(0).setEnabled(false);
+		restored.getChecks().get(0).setEnforced(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> dialect.createSqlFactoryRegistry().createSql(restored, SqlType.CREATE));
 	}

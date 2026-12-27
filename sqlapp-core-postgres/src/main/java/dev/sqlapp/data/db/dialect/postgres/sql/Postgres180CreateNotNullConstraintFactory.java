@@ -49,7 +49,7 @@ public class Postgres180CreateNotNullConstraintFactory
 		if (constraint.isNoInherit()) {
 			builder.space()._add("NO INHERIT");
 		}
-		if (!constraint.isValidated()) {
+		if (Boolean.FALSE.equals(constraint.getValidated())) {
 			builder.space()._add("NOT VALID");
 		}
 	}

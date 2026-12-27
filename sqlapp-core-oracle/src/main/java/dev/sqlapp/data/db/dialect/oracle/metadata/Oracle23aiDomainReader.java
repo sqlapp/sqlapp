@@ -59,10 +59,10 @@ public class Oracle23aiDomainReader extends DomainReader {
 								expression);
 						check.setDeferrability(OracleMetadataUtils.getDeferrability(getString(rs, "DEFERRABLE"),
 								getString(rs, "DEFERRED")));
-						check.setEnabled(!"DISABLED".equals(getString(rs, "CONSTRAINT_STATUS")));
+						check.setEnforced(!"DISABLED".equals(getString(rs, "CONSTRAINT_STATUS")));
 						String validated = getString(rs, "VALIDATED");
 						if (validated != null)
-							check.getSpecifics().put(Oracle23aiCreateDomainFactory.VALIDATED, validated);
+							check.setValidated("VALIDATED".equals(validated));
 						String rely = getString(rs, "RELY");
 						if (rely != null)
 							check.getSpecifics().put(Oracle23aiCreateDomainFactory.RELY, rely);

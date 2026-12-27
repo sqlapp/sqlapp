@@ -555,7 +555,7 @@ public class Dialect implements Comparable<Dialect> {
 
 	private String normalize(String dataTypeName) {
 		String text = trim(dataTypeName);
-		if (text != null && text.matches("(?is)(STRUCT|MAP|UNION)\\s*\\(.*"))
+		if (dev.sqlapp.data.schemas.SchemaUtils.isStructuredTypeExpression(text))
 			return text;
 		if (dev.sqlapp.data.schemas.SchemaUtils.isQuotedQualifiedTypeName(text)
 				|| dev.sqlapp.data.schemas.SchemaUtils.isQuotedUserTypeName(text))
@@ -1835,5 +1835,26 @@ public class Dialect implements Comparable<Dialect> {
 	/** Whether JDBC setReadOnly can be used as a read-only connection hint. */
 	public boolean supportsJdbcReadOnlyHint() {
 		return true;
+	}
+
+	/** Whether this dialect can render a non-enforced constraint of this kind. */
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return false;
+	}
+
+	/** Whether this dialect can retain an unvalidated constraint of this kind. */
+	public boolean supportsUnvalidatedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return false;
+	}
+
+	/** Whether NO INHERIT is supported for this constraint kind. */
+	public boolean supportsConstraintNoInherit(dev.sqlapp.data.schemas.Constraint constraint) {
+		return false;
+	}
+
+	/** Whether enabling a constraint without a validation request checks existing rows. */
+	public boolean validatesOnEnablingConstraint(dev.sqlapp.data.schemas.Constraint original,
+			dev.sqlapp.data.schemas.Constraint requested) {
+		return !Boolean.FALSE.equals(requested.getValidated() == null ? original.getValidated() : requested.getValidated());
 	}
 }

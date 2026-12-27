@@ -215,7 +215,7 @@ public final class RowPurgePlanner {
 		constraints.sort(Comparator.comparing(UniqueConstraint::isPrimaryKey).reversed()
 				.thenComparing(UniqueConstraint::getName, Comparator.nullsFirst(Comparator.naturalOrder())));
 		for (UniqueConstraint constraint : constraints) {
-			if (!constraint.isEnabled() || !Boolean.TRUE.equals(constraint.getEnforced())
+			if (!Boolean.TRUE.equals(constraint.getEnforced()) || !Boolean.TRUE.equals(constraint.getValidated())
 					|| constraint.getDeferrability() != Deferrability.NotDeferrable) {
 				continue;
 			}
@@ -228,8 +228,9 @@ public final class RowPurgePlanner {
 				.sorted(Comparator.comparing(Index::getName, Comparator.nullsFirst(Comparator.naturalOrder())))
 				.toList()) {
 			boolean deferredConstraint = constraints.stream()
-					.anyMatch(c -> Objects.equals(c.getIndexName(), index.getName())
-							&& c.getDeferrability() != Deferrability.NotDeferrable);
+					.anyMatch(c -> (Objects.equals(c.getIndexName(), index.getName()) || Objects.equals(c.getName(), index.getName()))
+							&& (c.getDeferrability() != Deferrability.NotDeferrable
+								|| Boolean.FALSE.equals(c.getEnforced()) || Boolean.FALSE.equals(c.getValidated())));
 			if (index.isEnabled() && index.isUnique() && empty(index.getWhere()) && !deferredConstraint) {
 				List<String> names = keyColumns(table, index.getColumns(), true);
 				if (!names.isEmpty()) {

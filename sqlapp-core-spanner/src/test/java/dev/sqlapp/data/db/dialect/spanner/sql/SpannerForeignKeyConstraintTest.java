@@ -94,7 +94,7 @@ class SpannerForeignKeyConstraintTest {
 		assertEquals(1, dropped.size());
 		assertTrue(dropped.get(0).getSqlText().contains("DROP CONSTRAINT `Customer FK`"));
 		final var target = table.clone();
-		((ForeignKeyConstraint) target.getConstraints().get(0)).setEnabled(false);
+		((ForeignKeyConstraint) target.getConstraints().get(0)).setEnforced(false);
 		final var changes = registry.createSql(table.diff(target), SqlType.ALTER);
 		assertEquals(2, changes.size());
 		assertTrue(changes.get(0).getSqlText().contains("DROP CONSTRAINT"));
@@ -109,9 +109,9 @@ class SpannerForeignKeyConstraintTest {
 		for (final var action : java.util.List.of(CascadeRule.Cascade, CascadeRule.SetNull)) {
 			fk.setDeleteRule(action);
 			assertTrue(registry.createSql(fk, SqlType.CREATE).get(0).getSqlText().endsWith("ON DELETE " + action));
-			fk.setEnabled(false);
+			fk.setEnforced(false);
 			assertThrows(IllegalArgumentException.class, () -> registry.createSql(fk, SqlType.CREATE));
-			fk.setEnabled(true);
+			fk.setEnforced(true);
 		}
 		fk.setDeleteRule(CascadeRule.Restrict);
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(fk, SqlType.CREATE));

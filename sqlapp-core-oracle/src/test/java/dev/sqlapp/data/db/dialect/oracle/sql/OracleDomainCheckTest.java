@@ -65,9 +65,7 @@ class OracleDomainCheckTest {
 		assertThrows(IllegalArgumentException.class,
 				() -> DialectHolder.oracle23aiDialect.createSqlFactoryRegistry().createSql(domain, SqlType.CREATE));
 		domain.getChecks().get(0).setExpression("VALUE > 0");
-		domain.getChecks().get(0).getSpecifics().put(Oracle23aiCreateDomainFactory.VALIDATED, "invalid");
-		assertThrows(IllegalArgumentException.class,
-				() -> DialectHolder.oracle23aiDialect.createSqlFactoryRegistry().createSql(domain, SqlType.CREATE));
+		assertThrows(IllegalArgumentException.class, () -> dev.sqlapp.data.schemas.SchemaProperties.VALIDATED.setValue(domain.getChecks().get(0), "invalid"));
 	}
 
 	@Test

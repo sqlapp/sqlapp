@@ -197,6 +197,8 @@ public class SchemaUtilsTest {
 				SchemaUtils.normalizeDataType(" STRUCT(x INTEGER, \"Mixed  Case\" MAP(VARCHAR, INTEGER)) "));
 		assertEquals("MAP(VARCHAR, STRUCT(x INTEGER))[]",
 				SchemaUtils.normalizeDataType("MAP(VARCHAR, STRUCT(x INTEGER))[]"));
+		assertEquals("ROW(\"a.b\" INTEGER,\"low\" ROW(\"X\" INTEGER))ARRAY[3]",
+				SchemaUtils.normalizeDataType(" ROW(\"a.b\" INTEGER,\"low\" ROW(\"X\" INTEGER))ARRAY[3] "));
 		assertEquals("ENUM('a','b','c')", SchemaUtils.normalizeDataType("enum( 'a', 'b', 'c' )"));
 		assertEquals("VARCHAR(MAX)", SchemaUtils.normalizeDataType("VARCHAR(max)"));
 		assertEquals("VARCHAR(MAX)", SchemaUtils.normalizeDataType(" VARCHAR ( MAX )"));

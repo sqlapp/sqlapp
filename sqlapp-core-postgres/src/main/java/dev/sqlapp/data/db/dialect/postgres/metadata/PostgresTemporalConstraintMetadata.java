@@ -7,7 +7,6 @@ package dev.sqlapp.data.db.dialect.postgres.metadata;
 
 import java.util.Locale;
 
-import dev.sqlapp.data.db.dialect.postgres.sql.PostgresConstraintOptions;
 import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.db.dialect.postgres.sql.Postgres180CreateForeignKeyConstraintFactory;
 import dev.sqlapp.data.db.dialect.postgres.sql.Postgres180CreateUniqueConstraintFactory;
@@ -21,6 +20,7 @@ final class PostgresTemporalConstraintMetadata {
 	}
 
 	static void apply(UniqueConstraint constraint, String definition) {
+		constraint.setEnforced(true).setValidated(true);
 		if (matches(definition, "\\bWITHOUT\\s+OVERLAPS\\s*\\)")) {
 			constraint.getSpecifics().put(Postgres180CreateUniqueConstraintFactory.WITHOUT_OVERLAPS, "true");
 		}
@@ -34,21 +34,20 @@ final class PostgresTemporalConstraintMetadata {
 	}
 
 	static void apply(CheckConstraint constraint, String definition) {
-		if (matches(definition, "\\sNO INHERIT(?:\\s+(?:NOT VALID|NOT ENFORCED))*\\s*$")) {
-			constraint.getSpecifics().put(PostgresConstraintOptions.NO_INHERIT, "true");
-		}
+		constraint.setNoInherit(matches(definition, "\\sNO INHERIT(?:\\s+(?:NOT VALID|NOT ENFORCED))*\\s*$"));
 		applyEnforcement(constraint, definition);
 	}
 
 	private static void applyEnforcement(Constraint constraint, String definition) {
+		if (definition == null) return;
+		constraint.setEnforced(true).setValidated(true);
 		if (definition != null
 				&& definition.toUpperCase(Locale.ROOT).trim().matches("(?s).*\\sNOT VALID(?:\\s+NOT ENFORCED)?")) {
-			constraint.getSpecifics().put(PostgresConstraintOptions.NOT_VALID, "true");
+			constraint.setValidated(false);
 		}
 		if (matches(definition, "\\sNOT ENFORCED(?:\\s+NOT VALID)?\\s*$")) {
-			constraint.getSpecifics().put(
-					dev.sqlapp.data.db.dialect.postgres.sql.Postgres180CreateCheckConstraintFactory.NOT_ENFORCED,
-					"true");
+			constraint.setEnforced(false);
+			constraint.setValidated(false);
 		}
 	}
 

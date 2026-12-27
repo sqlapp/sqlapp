@@ -36,7 +36,7 @@ class Postgres180ColumnMetadataTest {
 		Table table = table(column);
 		Postgres180ColumnMetadata.moveNamedNotNullConstraints(table);
 		assertTrue(table.getConstraints().getNotNullConstraints().get(0).isNoInherit());
-		assertTrue(!table.getConstraints().getNotNullConstraints().get(0).isValidated());
+		assertTrue(!table.getConstraints().getNotNullConstraints().get(0).getValidated());
 	}
 
 	private Table table(Column column) {

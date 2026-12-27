@@ -88,9 +88,9 @@ public class OracleCheckConstraintReader extends CheckConstraintReader {
 					String deferrable = getString(rs, "DEFERRABLE");
 					String deferred = getString(rs, "DEFERRED");
 					c.setDeferrability(OracleMetadataUtils.getDeferrability(deferrable, deferred));
-					c.setEnabled("ENABLED".equalsIgnoreCase(getString(rs, "STATUS")));
+					c.setEnforced("ENABLED".equalsIgnoreCase(getString(rs, "STATUS")));
 					c.setValid(!"INVALID".equalsIgnoreCase(getString(rs, "INVALID")));
-					setSpecifics(rs, "VALIDATED", c);
+					c.setValidated(getString(rs, "VALIDATED") == null ? null : "VALIDATED".equals(getString(rs, "VALIDATED")));
 					setSpecifics(rs, "RELY", c);
 					setSpecifics(rs, "GENERATED", c);
 					result.add(c);

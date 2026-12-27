@@ -203,8 +203,8 @@ class OracleSchemaParityRegressionTest {
 		fk.setUpdateRule(CascadeRule.None);
 		for (Constraint constraint : List.of(check, unique, fk)) {
 			constraint.setDeferrability(Deferrability.InitiallyDeferred);
-			constraint.setEnabled(false);
-			constraint.getSpecifics().put("VALIDATED", "NOT VALIDATED");
+			constraint.setEnforced(false);
+			constraint.setValidated(false);
 			constraint.getSpecifics().put("RELY", "RELY");
 			table.getConstraints().add(constraint);
 		}
@@ -297,9 +297,9 @@ class OracleSchemaParityRegressionTest {
 			}
 		}.doGetAll(null, new ParametersContext(), new ProductVersionInfo()).get(0);
 		for (Constraint constraint : List.of(check, unique, fk)) {
-			assertEquals("NOT VALIDATED", constraint.getSpecifics().get("VALIDATED"));
+			assertEquals(Boolean.FALSE, constraint.getValidated());
 			assertEquals("RELY", constraint.getSpecifics().get("RELY"));
-			assertFalse(constraint.isEnabled());
+			assertFalse(!Boolean.FALSE.equals(constraint.getEnforced()));
 			assertEquals(Deferrability.InitiallyDeferred, constraint.getDeferrability());
 		}
 		assertEquals(3, calls.get());

@@ -83,6 +83,7 @@ public class DatabricksCreateTableFactory extends AbstractCreateTableFactory<Dat
 
 	@Override
 	protected void validateConstraintEnforcement(dev.sqlapp.data.schemas.Constraint constraint) {
+		super.validateConstraintEnforcement(constraint);
 		// DatabricksConstraintSql validates the CHECK versus PK/FK semantics.
 	}
 

@@ -325,4 +325,59 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 			}
 		}
 	}
+
+	@Override
+	protected void resolveConstraintLifecycle(Constraint original, Constraint requested, Constraint resolved) {
+		super.resolveConstraintLifecycle(original, requested, resolved);
+		if (requested.getValidated() == null && requested.getEnforced() != null
+				&& !java.util.Objects.equals(requested.getEnforced(), original.getEnforced()))
+			resolved.setValidated(requested.getEnforced());
+	}
+
+	@Override
+	protected boolean addAlterConstraintStateDefinition(Table originalTable, Table table, Constraint original,
+			Constraint target, DbObjectDifference diff, List<SqlOperation> result) {
+		if (!hasConstraintLifecycleChange(original, target)) return true;
+		validateConstraintEnforcement(target);
+		if (Boolean.FALSE.equals(target.getEnforced()) && Boolean.TRUE.equals(target.getValidated()))
+			throw new IllegalArgumentException("NOT ENFORCED cannot be VALIDATED");
+		boolean enforcementChange = target.getEnforced() != null
+				&& !java.util.Objects.equals(original.getEnforced(), target.getEnforced());
+		boolean validationChange = target.getValidated() != null
+				&& !java.util.Objects.equals(original.getValidated(), target.getValidated());
+		boolean noInheritChange = target instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> n
+				&& original instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> o
+				&& n.isNoInherit() != o.isNoInherit();
+		// PostgreSQL 18 can toggle FK enforcement, but CHECK requires recreation.
+		if (enforcementChange && !(target instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint)) return false;
+		if (noInheritChange && !(target instanceof dev.sqlapp.data.schemas.NotNullConstraint)) return false;
+		if (validationChange && Boolean.FALSE.equals(target.getValidated())) return false;
+		if (enforcementChange && Boolean.TRUE.equals(target.getEnforced())
+				&& Boolean.FALSE.equals(target.getValidated())) return false;
+		if (target.getName() == null || target.getName().isBlank())
+			throw new IllegalArgumentException("A named constraint is required to change lifecycle state");
+		if (enforcementChange) {
+			var builder = createSqlBuilder();
+			builder.alter().table().name(table, getOptions().isDecorateSchemaName()).space()
+					._add("ALTER CONSTRAINT ").name(target, false).space()
+					._add(target.getEnforced() ? "ENFORCED" : "NOT ENFORCED");
+			result.add(createOperation(builder.toString(), SqlType.ALTER, original, target));
+		}
+		if (validationChange && Boolean.TRUE.equals(target.getValidated()) && !enforcementChange) {
+			if (Boolean.FALSE.equals(original.getEnforced()) && target.getEnforced() == null)
+				throw new IllegalArgumentException("Enable constraint enforcement explicitly before validating it");
+			var builder = createSqlBuilder();
+			builder.alter().table().name(table, getOptions().isDecorateSchemaName()).space()
+					._add("VALIDATE CONSTRAINT ").name(target, false);
+			result.add(createOperation(builder.toString(), SqlType.VALIDATE_CONSTRAINT, original, target));
+		}
+		if (noInheritChange) {
+			var builder = createSqlBuilder();
+			builder.alter().table().name(table, getOptions().isDecorateSchemaName()).space()
+					._add("ALTER CONSTRAINT ").name(target, false).space()
+					._add(((dev.sqlapp.data.schemas.NotNullConstraint) target).isNoInherit() ? "NO INHERIT" : "INHERIT");
+			result.add(createOperation(builder.toString(), SqlType.ALTER, original, target));
+		}
+		return true;
+	}
 }

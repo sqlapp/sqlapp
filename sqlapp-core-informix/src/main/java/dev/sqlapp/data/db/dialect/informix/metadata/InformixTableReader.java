@@ -150,8 +150,8 @@ public class InformixTableReader extends JdbcTableReader {
 					column.getSpecifics().remove(InformixConstraintModes.NOT_NULL_OWNER);
 					column.getSpecifics().remove(InformixConstraintModes.NOT_NULL_MODE);
 					if (named.isPresent() || primaryColumn)
-						column.setNotNull(column.isIdentity() || named.isPresent() && named.get().isEnabled()
-								|| primaryColumn && primary.isEnabled());
+						column.setNotNull(column.isIdentity() || named.isPresent() && !Boolean.FALSE.equals(named.get().getEnforced())
+								|| primaryColumn && !Boolean.FALSE.equals(primary.getEnforced()));
 				}
 			}
 	}

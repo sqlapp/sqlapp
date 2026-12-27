@@ -121,17 +121,22 @@ public class SqlServer2005AlterTableFactory extends AbstractAlterTableFactory<Sq
 	}
 
 	@Override
-	protected void addConstraintDefinition(Table originalTable, Table table, Constraint original, Constraint target,
+	protected void resolveConstraintLifecycle(Constraint original, Constraint requested, Constraint resolved) {
+		super.resolveConstraintLifecycle(original, requested, resolved);
+		if (requested.getValidated() == null && Boolean.FALSE.equals(requested.getEnforced()))
+			resolved.setValidated(false);
+	}
+
+	@Override
+	protected boolean addAlterConstraintStateDefinition(Table originalTable, Table table, Constraint original, Constraint target,
 			DbObjectDifference diff, List<SqlOperation> result) {
-		if (diff.getState() == dev.sqlapp.data.schemas.State.Modified
-				&& (target instanceof dev.sqlapp.data.schemas.CheckConstraint
-						|| target instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint)
-				&& SqlServerConstraintSupport.stateOnly(original, target)) {
-			SqlServerConstraintSupport.changeState(target, createSqlBuilder(), getOptions().isDecorateSchemaName(),
+		if (target instanceof dev.sqlapp.data.schemas.CheckConstraint
+						|| target instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint) {
+			SqlServerConstraintSupport.changeState(original, target, createSqlBuilder(), getOptions().isDecorateSchemaName(),
 					result);
-			return;
+			return true;
 		}
-		super.addConstraintDefinition(originalTable, table, original, target, diff, result);
+		return super.addAlterConstraintStateDefinition(originalTable, table, original, target, diff, result);
 	}
 
 	@Override
@@ -230,7 +235,7 @@ public class SqlServer2005AlterTableFactory extends AbstractAlterTableFactory<Sq
 			if (original.getCheckConstraint() != null && column.getCheckConstraint() != null
 					&& SqlServerConstraintSupport.stateOnly(original.getCheckConstraint(),
 							column.getCheckConstraint())) {
-				SqlServerConstraintSupport.changeState(column.getCheckConstraint(), createSqlBuilder(),
+				SqlServerConstraintSupport.changeState(original.getCheckConstraint(), column.getCheckConstraint(), createSqlBuilder(),
 						getOptions().isDecorateSchemaName(), result);
 				continue;
 			}

@@ -676,7 +676,7 @@ class OracleMetadataReaderTest {
 			assertNotNull(child.getConstraints().get("CK_METADATA_CHILD_AMOUNT"));
 			ForeignKeyConstraint foreignKey = assertInstanceOf(ForeignKeyConstraint.class,
 					child.getConstraints().get("FK_METADATA_CHILD_PARENT"));
-			assertTrue(foreignKey.isEnabled());
+			assertTrue(!Boolean.FALSE.equals(foreignKey.getEnforced()));
 			assertEquals("PARENT_ID", foreignKey.getColumns().get(0).getName());
 			assertEquals("ID", foreignKey.getRelatedColumns().get(0).getName());
 

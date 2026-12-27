@@ -140,7 +140,7 @@ public class FirebirdRowPurgeSupport implements RowPurgeSupport {
 			}
 			// Firebird constraints are not deferrable: each statement checks them
 			for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
-				constraint.setEnforced(Boolean.TRUE);
+				constraint.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 				constraint.setDeferrability(Deferrability.NotDeferrable);
 			}
 			Set<String> found = indexes.getOrDefault(name, Set.of());

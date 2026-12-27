@@ -106,7 +106,7 @@ public class H2RowPurgeSupport implements RowPurgeSupport {
 			boolean regular = "BASE TABLE".equals(type);
 			// H2 enforces every unique key at once
 			for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
-				constraint.setEnforced(Boolean.TRUE);
+				constraint.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 				constraint.setDeferrability(Deferrability.NotDeferrable);
 			}
 			Set<String> rangeIndexes = new HashSet<>();

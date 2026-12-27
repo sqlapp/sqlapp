@@ -2,6 +2,9 @@
 SELECT
 	  current_database() AS catalog_name
 	, n.nspname, c.relname, c.relkind, a.attname, t.typname, a.atttypid
+	/* Name of the column type, or of the element type of an array type. */
+	, CASE WHEN en.nspname = 'pg_catalog' THEN format_type(et.oid, null)
+	       ELSE quote_ident(en.nspname) || '.' || quote_ident(et.typname) END AS type_name
 	, a.attnotnull, a.atttypmod, a.attndims, a.attlen, a.attnum
 	, col_description(c.oid, a.attnum) AS remarks
 	, pg_catalog.pg_get_expr(def.adbin, def.adrelid) AS adsrc
@@ -25,6 +28,10 @@ FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON c.relnamespace=n.oid
 JOIN pg_catalog.pg_attribute a ON c.oid=a.attrelid
 JOIN pg_catalog.pg_type t ON a.atttypid=t.oid
+INNER JOIN pg_catalog.pg_type et
+  ON (et.oid = CASE WHEN t.typelem <> 0 AND t.typinput = 'pg_catalog.array_in'::regproc THEN t.typelem ELSE t.oid END)
+INNER JOIN pg_catalog.pg_namespace en
+  ON (et.typnamespace = en.oid)
 LEFT JOIN pg_catalog.pg_attrdef def ON a.attrelid=def.adrelid AND a.attnum=def.adnum
 LEFT JOIN pg_catalog.pg_description dsc ON c.oid=dsc.objoid AND a.attnum=dsc.objsubid
 LEFT JOIN pg_depend dep ON dep.refclassid=('pg_class'::regclass)::oid AND dep.refobjid=c.oid AND dep.refobjsubid=a.attnum

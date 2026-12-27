@@ -664,4 +664,23 @@ public class OracleAlterTableFactory extends AbstractAlterTableFactory<OracleSql
 			builder.name(partition);
 		}
 	}
+
+	@Override
+	protected boolean addAlterConstraintStateDefinition(Table originalTable, Table table,
+			dev.sqlapp.data.schemas.Constraint original, dev.sqlapp.data.schemas.Constraint target,
+			DbObjectDifference diff, List<SqlOperation> result) {
+		if (!hasConstraintLifecycleChange(original, target)) return true;
+		Boolean enforced = target.getEnforced() == null ? original.getEnforced() : target.getEnforced();
+		Boolean validated = target.getValidated() == null ? original.getValidated() : target.getValidated();
+		if (enforced == null) enforced = true;
+		if (validated == null) validated = enforced;
+		if (target.getName() == null || target.getName().isBlank())
+			throw new IllegalArgumentException("A named constraint is required to change lifecycle state");
+		var builder = createSqlBuilder();
+		builder.alter().table().name(table, getOptions().isDecorateSchemaName()).space()
+				._add("MODIFY CONSTRAINT ").name(target, false).space()._add(enforced ? "ENABLE" : "DISABLE")
+				.space()._add(validated ? "VALIDATE" : "NOVALIDATE");
+		result.add(createOperation(builder.toString(), SqlType.ALTER, original, target));
+		return true;
+	}
 }

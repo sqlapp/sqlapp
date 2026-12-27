@@ -823,4 +823,27 @@ public class Postgres extends Dialect {
 	public boolean supportsSequencePreallocation() {
 		return true;
 	}
+
+	@Override
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		if (Boolean.TRUE.equals(constraint.getValidated()))
+			throw new IllegalArgumentException("NOT ENFORCED constraints cannot be VALIDATED");
+		return this instanceof Postgres180 && (constraint instanceof dev.sqlapp.data.schemas.CheckConstraint || constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint);
+	}
+
+	@Override
+	public boolean supportsUnvalidatedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint && this instanceof Postgres91 || constraint instanceof dev.sqlapp.data.schemas.CheckConstraint && this instanceof Postgres92 || constraint instanceof dev.sqlapp.data.schemas.NotNullConstraint && this instanceof Postgres180;
+	}
+
+	@Override
+	public boolean validatesOnEnablingConstraint(dev.sqlapp.data.schemas.Constraint original,
+			dev.sqlapp.data.schemas.Constraint requested) {
+		return !Boolean.FALSE.equals(requested.getValidated());
+	}
+
+	@Override
+	public boolean supportsConstraintNoInherit(dev.sqlapp.data.schemas.Constraint constraint) {
+		return constraint instanceof dev.sqlapp.data.schemas.CheckConstraint && this instanceof Postgres92 || constraint instanceof dev.sqlapp.data.schemas.NotNullConstraint && this instanceof Postgres180;
+	}
 }

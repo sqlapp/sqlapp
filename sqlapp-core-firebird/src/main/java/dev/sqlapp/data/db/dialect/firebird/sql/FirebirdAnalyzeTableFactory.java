@@ -30,7 +30,7 @@ public class FirebirdAnalyzeTableFactory extends SimpleSqlFactory<Table, Firebir
 		for (Constraint constraint : table.getConstraints()) {
 			if (!(constraint instanceof UniqueConstraint || constraint instanceof ForeignKeyConstraint))
 				continue;
-			if (!constraint.isEnabled())
+			if (Boolean.FALSE.equals(constraint.getEnforced()))
 				throw new IllegalArgumentException(
 						"Firebird indexed constraints cannot be disabled: " + constraint.getName());
 			String name = constraint.getSpecifics().get("firebird.indexName");

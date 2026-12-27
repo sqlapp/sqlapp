@@ -305,7 +305,7 @@ public class GenerateExcelDocsCommand extends AbstractSchemaFileCommand {
 	private void writeConstraintsSheet(final Sheet sheet, final Catalog catalog, final Styles styles,
 			final Stats stats) {
 		final String[] headers = { "Schema", "Table", "Constraint Name", "Qualified Name", "Type", "Columns",
-				"Reference Table", "Reference Columns", "Update Rule", "Delete Rule", "Expression", "Enabled",
+				"Reference Table", "Reference Columns", "Update Rule", "Delete Rule", "Expression", "Enforced", "Validated", "No Inherit",
 				"Remarks" };
 		writeHeader(sheet, headers, styles.header);
 		final SheetWriter writer = new SheetWriter(sheet, SHEET_CONSTRAINTS, styles.cell, maxRowsPerSheet);
@@ -348,13 +348,15 @@ public class GenerateExcelDocsCommand extends AbstractSchemaFileCommand {
 
 					writer.writeRow(schemaName, safe(table.getName()), safe(constraint.getName()),
 							qualified(tableQualified, constraint.getName()), type, cols, refTable, refCols, updateRule,
-							deleteRule, expression, constraint.isEnabled() ? "YES" : "NO",
+							deleteRule, expression, constraint.getEnforced() == null ? "" : constraint.getEnforced() ? "YES" : "NO",
+							constraint.getValidated() == null ? "" : constraint.getValidated() ? "YES" : "NO",
+							constraint instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> p ? p.isNoInherit() ? "YES" : "NO" : "",
 							safe(constraint.getRemarks()));
 				}
 			}
 		}
 		finalizeSheet(sheet, headers.length, writer,
-				new int[] { 16, 26, 28, 42, 14, 28, 28, 28, 14, 14, 36, 10, 36 });
+				new int[] { 16, 26, 28, 42, 14, 28, 28, 28, 14, 14, 36, 10, 10, 10, 36 });
 	}
 
 	private void writeIndexesSheet(final Sheet sheet, final Catalog catalog, final Styles styles, final Stats stats) {

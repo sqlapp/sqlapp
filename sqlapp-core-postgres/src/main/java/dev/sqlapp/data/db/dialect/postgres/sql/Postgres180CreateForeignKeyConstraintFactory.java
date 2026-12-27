@@ -69,7 +69,7 @@ public class Postgres180CreateForeignKeyConstraintFactory
 
 	@Override
 	protected void addAfter(ForeignKeyConstraint constraint, AbstractSqlBuilder<?> builder) {
-		if (Boolean.parseBoolean(constraint.getSpecifics().get(Postgres180CreateCheckConstraintFactory.NOT_ENFORCED))) {
+		if (Boolean.FALSE.equals(constraint.getEnforced())) {
 			builder.space()._add("NOT ENFORCED");
 		}
 		PostgresConstraintOptions.appendNotValid(constraint, builder, true);

@@ -655,12 +655,13 @@ public final class DdlRiskAnalyzer {
 								: null);
 				return;
 			}
-			if (difference.getState() == State.Modified && !redefinesUniqueness(properties)) {
+			if (difference.getState() == State.Modified && !redefinesUniqueness(properties) && !requestsValidation(before, unique)) {
 				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
 				return;
 			}
 			final String changeId = inScope(kind, target, previous(before, after), properties, null,
 					describeColumns(unique.getColumns()), null);
+			if (notEnforced(before, unique, changeId, DdlRiskRules.ADD_UNIQUENESS)) return;
 			final String findingId = risk(DdlRiskRules.ADD_UNIQUENESS, changeId, target,
 					"Existing rows with duplicate key values" + (unique.isPrimaryKey() ? " or NULL keys" : "")
 							+ " make the change fail; the result also depends on the database's NULL handling for "
@@ -674,7 +675,7 @@ public final class DdlRiskAnalyzer {
 		private void foreignKey(final Table table, final DbObjectDifference difference, final Constraint before,
 				final ForeignKeyConstraint foreignKey, final DiagnosticTarget target, final SchemaChangeKind kind,
 				final List<String> properties) {
-			if (difference.getState() == State.Modified && properties.stream().map(n -> n.toLowerCase(Locale.ROOT))
+			if (difference.getState() == State.Modified && !requestsValidation(before, foreignKey) && properties.stream().map(n -> n.toLowerCase(Locale.ROOT))
 					.noneMatch(n -> n.contains("column") || n.contains("related") || n.contains("match"))) {
 				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null,
 						"Only the actions or the deferrability changed; existing rows are not validated again.");
@@ -684,7 +685,7 @@ public final class DdlRiskAnalyzer {
 					describeColumns(foreignKey.getColumns()) + " -> " + nullToEmpty(foreignKey.getRelatedTableName())
 							+ describeColumns(foreignKey.getRelatedColumns()),
 					null);
-			if (notEnforced(foreignKey, changeId, DdlRiskRules.ADD_FOREIGN_KEY)) {
+			if (notEnforced(before, foreignKey, changeId, DdlRiskRules.ADD_FOREIGN_KEY)) {
 				return;
 			}
 			final String findingId = risk(DdlRiskRules.ADD_FOREIGN_KEY, changeId, target,
@@ -706,14 +707,14 @@ public final class DdlRiskAnalyzer {
 		private void check(final Table table, final DbObjectDifference difference, final Constraint before,
 				final CheckConstraint check, final DiagnosticTarget target, final SchemaChangeKind kind,
 				final List<String> properties) {
-			if (difference.getState() == State.Modified && properties.stream().map(n -> n.toLowerCase(Locale.ROOT))
+			if (difference.getState() == State.Modified && !requestsValidation(before, check) && properties.stream().map(n -> n.toLowerCase(Locale.ROOT))
 					.noneMatch(n -> n.contains("expression") || n.contains("column"))) {
 				outOfScope(kind, target, null, OutOfScopeReason.NO_APPLICABLE_RULE, properties, null, null, null);
 				return;
 			}
 			final String changeId = inScope(kind, target, previous(before, check), properties, null,
 					check.getExpression(), null);
-			if (notEnforced(check, changeId, DdlRiskRules.ADD_CHECK)) {
+			if (notEnforced(before, check, changeId, DdlRiskRules.ADD_CHECK)) {
 				return;
 			}
 			final String findingId = risk(DdlRiskRules.ADD_CHECK, changeId, target,
@@ -723,15 +724,26 @@ public final class DdlRiskAnalyzer {
 					check.getExpression()));
 		}
 
+		private boolean requestsValidation(Constraint before, Constraint target) {
+			return before != null && (Boolean.TRUE.equals(target.getValidated())
+					&& !Boolean.TRUE.equals(before.getValidated())
+					|| Boolean.TRUE.equals(target.getEnforced()) && !Boolean.TRUE.equals(before.getEnforced())
+							&& (beforeTable.getDialect() == null ? !Boolean.FALSE.equals(target.getValidated())
+									: beforeTable.getDialect().validatesOnEnablingConstraint(before, target)));
+		}
+
 		/** Records NO_RISK_DETECTED for a disabled or not-enforced constraint. */
-		private boolean notEnforced(final Constraint constraint, final String changeId, final DiagnosticRule rule) {
-			if (constraint.isEnabled() && !Boolean.FALSE.equals(constraint.getEnforced())) {
+		private boolean notEnforced(final Constraint before, final Constraint constraint, final String changeId, final DiagnosticRule rule) {
+			if (requestsValidation(before, constraint)) return false;
+			Boolean validated = constraint.getValidated() == null && before != null ? before.getValidated() : constraint.getValidated();
+			Boolean enforced = constraint.getEnforced() == null && before != null ? before.getEnforced() : constraint.getEnforced();
+			if (!Boolean.FALSE.equals(validated)
+					&& (!Boolean.FALSE.equals(enforced) || Boolean.TRUE.equals(validated))) {
 				return false;
 			}
 			evaluations.add(new RuleEvaluation(rule.id(), rule.version(), changeId, RuleOutcome.NO_RISK_DETECTED,
 					EvidenceMethod.STATIC_SCHEMA, List.of(),
-					"The constraint is " + (constraint.isEnabled() ? "not enforced" : "disabled")
-							+ "; the database does not validate existing rows."));
+					"Existing rows are not checked for violations by this statement. Lock impact is not evaluated by this rule."));
 			return true;
 		}
 

@@ -21,16 +21,14 @@ final class OracleConstraintState {
 
 	static void after(Constraint constraint, OracleSqlBuilder builder) {
 		String rely = constraint.getSpecifics().get("RELY");
-		String validated = constraint.getSpecifics().get("VALIDATED");
+		Boolean validated = constraint.getValidated();
 		if (rely != null && !"RELY".equals(rely) && !"NORELY".equals(rely))
 			throw new IllegalArgumentException("Invalid constraint RELY: " + constraint.getName());
-		if (validated != null && !"VALIDATED".equals(validated) && !"NOT VALIDATED".equals(validated))
-			throw new IllegalArgumentException("Invalid constraint VALIDATED: " + constraint.getName());
 		if (rely != null)
 			builder.space()._add(rely);
-		if (!constraint.isEnabled() || validated != null)
-			builder.space()._add(constraint.isEnabled() ? "ENABLE" : "DISABLE");
+		if (constraint.getEnforced() != null || validated != null)
+			builder.space()._add(!Boolean.FALSE.equals(constraint.getEnforced()) ? "ENABLE" : "DISABLE");
 		if (validated != null)
-			builder.space()._add("VALIDATED".equals(validated) ? "VALIDATE" : "NOVALIDATE");
+			builder.space()._add(validated ? "VALIDATE" : "NOVALIDATE");
 	}
 }

@@ -21,23 +21,16 @@ columns and indexes.
 
 ## Constraint lifecycle state
 
-`NotNullConstraint` represents a named `NOT NULL` constraint in the shared
-Schema model, with `noInherit` and `validated` scoped to that object.
+The [constraint lifecycle specification](constraint-lifecycle-state-spec.md)
+defines shared enforcement and validation state, XML, ALTER transitions,
+diagnostics and documentation output. Inheritance opt-out is separate from
+the provenance of a constraint inherited from a parent.
 
-Validation and trust state still needs a cross-database design across all
-constraint types. PostgreSQL has `NOT VALID` and `convalidated`, Oracle has
-ENABLE/DISABLE with VALIDATE/NOVALIDATE, SQL Server distinguishes disabled and
-untrusted constraints, and DB2 exposes enforcement and validation-related
-states.
-
-Before adding a shared property:
-
-1. Separate enabled/enforced, validated/trusted, and inherited state.
-2. Apply the model consistently to check, foreign-key, unique, and named
-   `NOT NULL` constraints.
-3. Define XML defaults that preserve existing documents.
-4. Add HTML rendering only when a non-default state exists.
-5. Add per-dialect metadata and DDL mappings with explicit version boundaries.
+Shared inherited provenance remains deferred. PostgreSQL currently retains
+local/inherited metadata in its dialect-specific partition representation;
+do not infer inherited provenance by negating the inheritance opt-out flag.
+Oracle domain lifecycle ALTER remains explicitly unsupported; omitted target
+axes are resolved without recreating the domain.
 
 ## Tree-level value verification for destructive copy restarts
 
@@ -108,13 +101,14 @@ The H2, SAP HANA, Cloud Spanner and Vertica dialects cover modern scalar types
 and core metadata/DDL paths (see
 [Dialect enhancement continuation](dialect-enhancement-continuation.md)).
 Features below need shared modeling or a larger cross-database design and
-remain deferred.
+remain deferred. The proposed
+[shared design](less-covered-dialects-shared-design.md) records what is already
+implemented for each item, the remaining work and its order.
 
 ### H2
 
 - row types and nested row fields
-- enum labels as first-class schema objects
-- multiset element definitions
+- schema differences for a changed enum label order
 - declared aggregate definitions and Java alias implementation details
 - compatibility-mode-specific identifiers, types and DDL behavior
 
@@ -126,32 +120,33 @@ remain deferred.
   `VECTOR_INDEXES` metadata
 - graph workspaces and knowledge-graph objects
 - JSON document collections as objects distinct from relational tables
-- HANA Cloud fuzzy-search index search-mode metadata round trips from
-  `M_FUZZY_SEARCH_INDEXES`; DDL uses the existing full-text index model
 - workload classes, remote sources and virtual tables
 
 ### Cloud Spanner
 
-- interleaved-table parent, `ON DELETE` behavior and key ordering
-- change streams and their tracked-object configuration
+- typed references for the interleaved-table parent, and for the tables and
+  columns that change streams track; metadata and DDL already work, but these
+  names do not follow a rename
 - property graphs, graph node/edge tables and labels
-- search-index partitioning, ordering and interleaving definitions; basic
-  TOKENLIST-column, STORING, WHERE and sharding-option DDL uses the existing
-  column and full-text index model
-- mutable vector-index operations; CREATE and metadata recovery use the
-  existing vector-index model and Spanner-specific tree options
+- typed references for the search-index sort column and interleaving parent;
+  metadata and DDL already cover partitioning, ordering and interleaving
+- mutable vector-index operations other than `disable_search`; CREATE and
+  metadata recovery use the existing vector-index model and Spanner-specific
+  tree options
 - locality-group objects and placement keys; table, column and index
   locality/storage options are preserved in dialect specifics
-- named schemas for PostgreSQL-dialect databases versus GoogleSQL databases
-- `STRUCT`, `PROTO`, named enum and graph value definitions
+- databases that use the PostgreSQL interface, which need a separate design;
+  only GoogleSQL is supported
+- `PROTO` and named enum definitions; `STRUCT` and graph values are not column
+  types in Spanner
 - generated UUID primary-key strategies
 - generated identity behavior that does not map to the shared identity
   properties or Spanner-specific options
-- sequence ALTER operations and dependency-aware sequence default-expression
-  modeling; CREATE and metadata round trips use the existing Sequence model
+- dependency-aware sequence default-expression modeling; CREATE, metadata and
+  ALTER of skip ranges and counters use the existing Sequence model
 - view dependency extraction and structured security semantics shared with
-  other databases; Spanner CREATE and metadata round trips currently preserve
-  the security type in dialect specifics
+  other databases; Spanner CREATE, ALTER and metadata round trips currently
+  preserve the security type in dialect specifics
 
 ### Vertica
 
@@ -161,13 +156,16 @@ and DDL factories (`VerticaProjectionReader`, `VerticaAlterProjectionFactory`,
 `VerticaDropProjectionFactory`). The following Vertica features remain
 deferred:
 
-- flex tables and their key/value materialization
+- structured key/value materialization of flex tables; their vendor DDL is
+  already retained
 - complex `ARRAY`, `SET`, `MAP` and `ROW` element/field definitions
 - external tables and COPY/parser/reject-data configuration
-- text indexes and user-defined transform or analytic functions
+- library prerequisites and shared function kinds for user-defined transform or
+  analytic functions; text index DDL is already retained
 - storage policies, resource pools and fault-group topology
-- temporary-view lifetime and structured schema-privilege inheritance
-  (`INCLUDE/EXCLUDE SCHEMA PRIVILEGES`) shared with other databases
+- temporary-view lifetime and schema-privilege inheritance as concepts shared
+  with other databases; Vertica views already round-trip both, including
+  `INCLUDE/EXCLUDE SCHEMA PRIVILEGES`, in dialect specifics
 - exact IDENTITY start-value round trips after rows have been generated;
   Vertica exposes the current distributed value but not the original start
   value in its sequence catalog

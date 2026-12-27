@@ -23,7 +23,7 @@ class Postgres180NotEnforcedConstraintTest extends AbstractPostgresSqlFactoryTes
 		Table table = table("ORDERS");
 		CheckConstraint check = new CheckConstraint("CK_AMOUNT", "AMOUNT >= 0");
 		table.getConstraints().add(check);
-		check.getSpecifics().put(Postgres180CreateCheckConstraintFactory.NOT_ENFORCED, "true");
+		check.setEnforced(false);
 		SqlFactory<CheckConstraint> factory = sqlFactoryRegistry.getSqlFactory(check, SqlType.CREATE);
 		String sql = factory.createSql(check).get(0).getSqlText();
 		assertTrue(sql.contains("NOT ENFORCED"), sql);
@@ -35,7 +35,7 @@ class Postgres180NotEnforcedConstraintTest extends AbstractPostgresSqlFactoryTes
 		Table child = table("CHILD");
 		ForeignKeyConstraint fk = child.getConstraints().addForeignKeyConstraint("FK_CHILD",
 				child.getColumns().get("ID"), parent.getColumns().get("ID"));
-		fk.getSpecifics().put(Postgres180CreateCheckConstraintFactory.NOT_ENFORCED, "true");
+		fk.setEnforced(false);
 		SqlFactory<ForeignKeyConstraint> factory = sqlFactoryRegistry.getSqlFactory(fk, SqlType.CREATE);
 		String sql = factory.createSql(fk).get(0).getSqlText();
 		assertTrue(sql.contains("NOT ENFORCED"), sql);

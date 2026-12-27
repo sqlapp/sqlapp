@@ -13,6 +13,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | 生成された製品プレビューを更新する | [デモのプレビュー](build-and-test.md#refresh-readme-demo-previews) |
 | コピーされたHTMLとSVGのナビゲーションを確認する | [生成済みの例のチェック](build-and-test.md#check-the-saved-gradle-html-example) |
 | 計画中の作業を確認する | [ロードマップ](roadmap.md) |
+| 制約状態の共通化と移行を確認する | [制約ライフサイクル](constraint-lifecycle-state-spec.md) |
 | SQLファーストな永続化の再利用と、実装済みの実験的APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
 | sqlapp-jdbcによるCSV・TSVファイル取り込みの設計を確認する | [sqlapp-jdbcのファイル取り込み](sqlapp-jdbc-file-import.md) |
 | 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |
@@ -24,6 +25,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | 各Dialectの実装済み・未実装・対応不可の機能を確認する | [Dialect機能一覧](dialect-feature-matrix.md) |
 | `MigrationModelExecutorProvider` の対応状況と次の強化対象を確認する | [TransformのDialect対応状況](transform-dialect-status.md) |
 | Dialectの実装と検証を続ける | [Dialect強化の継続](dialect-enhancement-continuation.md) |
+| H2、SAP HANA、Cloud Spanner、Verticaの共有設計の提案を確認する | [対応の少ないDialectの共有設計](less-covered-dialects-shared-design.md) |
 | データ型の解決、範囲、実DBでの再作成を検証する | [Dialectのデータ型](dialect-data-types.md) |
 | タイムゾーン値の扱いとZonedDateTimeのメモを確認する | [タイムゾーンの値](time-zone-values.md) |
 | 分析用DBの制約・入れ子型・ストレージのメタデータを理解する | [分析用Schemaメタデータ](analytical-schema.md) |
@@ -48,6 +50,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | 重複、冗長、未使用の索引のレポートを確認する | [索引の利用状況レポート](index-usage-report-design.md) |
 | 遅いクエリのレポートとベースラインとの比較を確認する | [遅いクエリのレポート](slow-query-report.md) |
 | SQLスプリッターの引用符とセッションの方針を確認する | [SQLスプリッターのレビュー](sql-splitter-review.md) |
+| 1.0 前の 2-way SQL 構文とパーサー刷新案を確認する | [Two-way SQL before 1.0（英語の仕様案）](../../../../../docs/development/two-way-sql-v1-spec.md) |
 | 共有ユーティリティの変更と変換のルールを確認する | [共有ユーティリティの動作](utilities.md) |
 | デフォルト値の移行の提案を確認する | [デフォルト値の移行](default-value-migration.md) |
 | Accessの複合列の設計と未完了の検証を確認する | [Accessの複合列](access-complex-columns.md) |

@@ -548,4 +548,15 @@ public class MySql extends Dialect {
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return NativeUpsertStrategy.INSERT_ON_DUPLICATE_KEY;
 	}
+
+	@Override
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return "MySQL".equalsIgnoreCase(getProductName()) && this instanceof MySql8016 && constraint instanceof dev.sqlapp.data.schemas.CheckConstraint;
+	}
+
+	@Override
+	public boolean validatesOnEnablingConstraint(dev.sqlapp.data.schemas.Constraint original,
+			dev.sqlapp.data.schemas.Constraint requested) {
+		return !Boolean.FALSE.equals(requested.getValidated());
+	}
 }

@@ -76,7 +76,7 @@ public class YugabyteRowPurgeSupport extends PostgresRowPurgeSupport {
 		for (Table table : tables) {
 			for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
 				if (constraint.getEnforced() == null) {
-					constraint.setEnforced(Boolean.TRUE);
+					constraint.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
 				}
 			}
 		}

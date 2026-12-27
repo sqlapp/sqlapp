@@ -157,4 +157,22 @@ public class Db2AlterTableFactory extends AlterTableFactory {
 		}
 		return super.createDiffSql(difference);
 	}
+
+	@Override
+	protected boolean addAlterConstraintStateDefinition(dev.sqlapp.data.schemas.Table originalTable,
+			dev.sqlapp.data.schemas.Table table, dev.sqlapp.data.schemas.Constraint original,
+			dev.sqlapp.data.schemas.Constraint target, dev.sqlapp.data.schemas.DbObjectDifference diff,
+			java.util.List<dev.sqlapp.data.db.sql.SqlOperation> result) {
+		if (!hasConstraintLifecycleChange(original, target)) return true;
+		validateConstraintEnforcement(target);
+		if (!(target instanceof dev.sqlapp.data.schemas.CheckConstraint || target instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint)) return false;
+		if (target.getEnforced() == null || java.util.Objects.equals(original.getEnforced(), target.getEnforced()))
+			return false;
+		var builder = createSqlBuilder();
+		builder.alter().table().name(table, getOptions().isDecorateSchemaName()).space()
+				._add(target instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint ? "ALTER FOREIGN KEY " : "ALTER CHECK ").name(target, false).space()
+				._add(target.getEnforced() ? "ENFORCED" : "NOT ENFORCED");
+		result.add(createOperation(builder.toString(), dev.sqlapp.data.db.sql.SqlType.ALTER, original, target));
+		return true;
+	}
 }

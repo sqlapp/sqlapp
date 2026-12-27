@@ -299,8 +299,14 @@ public final class ExcludeConstraint extends Constraint implements IndexTypeProp
 	}
 
 	@Override
-	public ExcludeConstraint setEnabled(boolean bool) {
-		super.setEnabled(bool);
+	public ExcludeConstraint setValidated(Boolean value) {
+		super.setValidated(value);
+		return this;
+	}
+
+	@Override
+	public ExcludeConstraint setEnforced(Boolean bool) {
+		super.setEnforced(bool);
 		return instance();
 	}
 

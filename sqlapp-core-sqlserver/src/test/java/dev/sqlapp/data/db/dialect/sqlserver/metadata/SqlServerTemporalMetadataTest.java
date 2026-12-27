@@ -73,14 +73,14 @@ class SqlServerTemporalMetadataTest {
 		Column column = new Column("X").setDataType(dev.sqlapp.data.db.datatype.DataType.INT)
 				.setCheckConstraint(new CheckConstraint("CK_X", "X > 0"));
 		table.getColumns().add(column);
-		CheckConstraint complete = new CheckConstraint("CK_X", "X > 0").setEnabled(false);
-		complete.getSpecifics().put("is_not_trusted", "true");
+		CheckConstraint complete = new CheckConstraint("CK_X", "X > 0").setEnforced(false);
+		complete.setValidated(false);
 		complete.getSpecifics().put("is_not_for_replication", "true");
 		table.getConstraints().add(complete);
 		new SqlServer2005TableReader(DialectHolder.defaultDialect2005).retainTableCheckConstraints(table);
 		assertNull(column.getCheckConstraint());
 		assertSame(complete, table.getConstraints().get("CK_X"));
-		assertFalse(complete.isEnabled());
+		assertFalse(!Boolean.FALSE.equals(complete.getEnforced()));
 	}
 
 	@Test

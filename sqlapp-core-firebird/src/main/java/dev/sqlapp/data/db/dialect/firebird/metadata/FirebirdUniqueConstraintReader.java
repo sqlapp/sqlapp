@@ -67,11 +67,12 @@ public class FirebirdUniqueConstraintReader extends UniqueConstraintReader {
 				UniqueConstraint c = map.get(catalog_name, schema_name, constraint_name);
 				if (c == null) {
 					c = new UniqueConstraint(constraint_name, primary);
+					c.setEnforced(true).setValidated(true);
 					c.setPrimaryKey(primary);
 					c.setCatalogName(catalog_name);
 					c.setSchemaName(schema_name);
 					c.setTableName(table_name);
-					c.setEnabled(!rs.getBoolean("INDEX_INACTIVE"));
+					c.setEnforced(!rs.getBoolean("INDEX_INACTIVE"));
 					String indexName = trim(getString(rs, INDEX_NAME));
 					if (indexName != null && !indexName.startsWith("RDB$"))
 						c.getSpecifics().put("firebird.indexName", indexName);

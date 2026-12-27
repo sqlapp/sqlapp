@@ -54,8 +54,9 @@ public class H2DialectRoundTripTest {
 	@ValueSource(strings = { "DECIMAL(18,4)", "NUMERIC(28,9)", "VARCHAR(42)", "CHAR(7)", "VARBINARY(17)", "BINARY(5)",
 			"TIMESTAMP(3)", "TIMESTAMP(2) WITH TIME ZONE", "TIME(4)", "TIME(2) WITH TIME ZONE", "INTEGER ARRAY[5]",
 			"VARCHAR(9) ARRAY[3] ARRAY[4]", "ENUM('x','it''s','日本語')", "INTERVAL DAY(3) TO SECOND(4)",
-			"INTERVAL YEAR(5) TO MONTH", "ROW(X INTEGER,Y VARCHAR(8))", "JSON", "UUID", "BOOLEAN", "DECFLOAT(23)",
-			"CLOB", "BLOB" })
+			"INTERVAL YEAR(5) TO MONTH", "ROW(X INTEGER,Y VARCHAR(8))",
+			"ROW(\"a.b\" INTEGER,\"low  case\" ROW(\"q\" VARCHAR(8)))", "ROW(\"low\" INTEGER) ARRAY[3]",
+			"JSON", "UUID", "BOOLEAN", "DECFLOAT(23)", "CLOB", "BLOB" })
 	void preservesNativeColumnTypes(String type) throws Exception {
 		try (var source = DriverManager.getConnection("jdbc:h2:mem:");
 				var target = DriverManager.getConnection("jdbc:h2:mem:");

@@ -38,6 +38,7 @@ public class SqliteUniqueConstraintReader extends UniqueConstraintReader {
 						String name = key.name() != null ? key.name()
 								: key.primary() ? null : "sqlite_unique_" + table + "_" + (++sequence);
 						var constraint = new UniqueConstraint(name, key.primary());
+					constraint.setEnforced(true).setValidated(true);
 						constraint.setDialect(getDialect());
 						constraint.setCatalogName(getCatalogName(context));
 						constraint.setSchemaName(getSchemaName(context));

@@ -470,4 +470,20 @@ public class SqlServer2000 extends Dialect {
 	public boolean requiresSessionSettingForExplicitIdentityValues() {
 		return true;
 	}
+
+	@Override
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return constraint instanceof dev.sqlapp.data.schemas.CheckConstraint || constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint;
+	}
+
+	@Override
+	public boolean supportsUnvalidatedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return this instanceof SqlServer2005 && (constraint instanceof dev.sqlapp.data.schemas.CheckConstraint || constraint instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint);
+	}
+
+	@Override
+	public boolean validatesOnEnablingConstraint(dev.sqlapp.data.schemas.Constraint original,
+			dev.sqlapp.data.schemas.Constraint requested) {
+		return false;
+	}
 }

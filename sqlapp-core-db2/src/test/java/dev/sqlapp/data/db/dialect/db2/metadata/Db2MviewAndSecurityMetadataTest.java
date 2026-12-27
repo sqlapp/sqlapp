@@ -161,9 +161,9 @@ class Db2MviewAndSecurityMetadataTest {
 		var enforced = constraints.stream().filter(c -> c.getName().equals("UK_T")).findFirst().orElseThrow();
 		assertEquals("IX_DIFFERENT", enforced.getIndex().getName());
 		assertEquals("OTHER", enforced.getIndex().getSpecifics().get("INDEX_SCHEMA"));
-		assertTrue(enforced.isEnabled());
+		assertTrue(enforced.getEnforced());
 		var informational = constraints.stream().filter(c -> c.getName().equals("UK_INFO")).findFirst().orElseThrow();
-		assertFalse(informational.isEnabled());
+		assertFalse(informational.getEnforced());
 		assertEquals("VALUE", informational.getColumns().getFirst().getName());
 	}
 }

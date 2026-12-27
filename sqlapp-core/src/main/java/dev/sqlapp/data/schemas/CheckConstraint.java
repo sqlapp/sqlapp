@@ -34,11 +34,17 @@ import dev.sqlapp.util.ToStringBuilder;
  * @author satoh
  * 
  */
-public class CheckConstraint extends Constraint implements ExpressionProperty<CheckConstraint> {
+public class CheckConstraint extends Constraint implements ExpressionProperty<CheckConstraint>, dev.sqlapp.data.schemas.properties.NoInheritProperty<CheckConstraint> {
 	/** 制約式 */
 	private String expression = null;
 
 	private Column column = null;
+	private boolean noInherit;
+
+	@Override
+	public boolean isNoInherit() { return noInherit; }
+	@Override
+	public CheckConstraint setNoInherit(boolean value) { noInherit = value; return this; }
 
 	/**
 	 * コンストラクタ
@@ -92,7 +98,7 @@ public class CheckConstraint extends Constraint implements ExpressionProperty<Ch
 			return false;
 		}
 		CheckConstraint val = (CheckConstraint) obj;
-		if (!equals(SchemaProperties.EXPRESSION, val, equalsHandler)) {
+		if (!equals(SchemaProperties.NO_INHERIT, val, equalsHandler) || !equals(SchemaProperties.EXPRESSION, val, equalsHandler)) {
 			return false;
 		}
 		return equalsHandler.equalsResult(this, obj);
@@ -117,12 +123,14 @@ public class CheckConstraint extends Constraint implements ExpressionProperty<Ch
 	protected void toStringDetail(ToStringBuilder builder) {
 		super.toStringDetail(builder);
 		builder.add(SchemaProperties.EXPRESSION, this.expression);
+		builder.add(SchemaProperties.NO_INHERIT, noInherit);
 	}
 
 	@Override
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.EXPRESSION, this);
+		if (noInherit) stax.writeAttribute(SchemaProperties.NO_INHERIT, this);
 	}
 
 	@Override
@@ -181,8 +189,14 @@ public class CheckConstraint extends Constraint implements ExpressionProperty<Ch
 	}
 
 	@Override
-	public CheckConstraint setEnabled(boolean bool) {
-		super.setEnabled(bool);
+	public CheckConstraint setValidated(Boolean value) {
+		super.setValidated(value);
+		return this;
+	}
+
+	@Override
+	public CheckConstraint setEnforced(Boolean bool) {
+		super.setEnforced(bool);
 		return instance();
 	}
 

@@ -72,7 +72,7 @@ final class SqlServerMetadataAuditAssertions {
 				assertThrows(java.sql.SQLException.class,
 						() -> sql.execute("INSERT INTO dbo." + child + " VALUES (3,4,-1,1)"));
 				Table trusted = after.clone();
-				trusted.getConstraints().get(prefix + "_UN").getSpecifics().put("is_not_trusted", "false");
+				trusted.getConstraints().get(prefix + "_UN").setValidated(true);
 				dev.sqlapp.data.db.sql.SqlFactory<Table> alter = registry.getSqlFactory(trusted, SqlType.ALTER);
 				for (var operation : alter.createDiffSql(after.diff(trusted)))
 					sql.execute(operation.getSqlText());
@@ -80,15 +80,15 @@ final class SqlServerMetadataAuditAssertions {
 				assertEquals("false",
 						verified.getConstraints().get(prefix + "_UN").getSpecifics().get("is_not_trusted"));
 				Table disabled = verified.clone();
-				disabled.getConstraints().get(prefix + "_UN").setEnabled(false);
-				disabled.getConstraints().get(prefix + "_UN").getSpecifics().put("is_not_trusted", "true");
+				disabled.getConstraints().get(prefix + "_UN").setEnforced(false);
+				disabled.getConstraints().get(prefix + "_UN").setValidated(false);
 				for (var operation : alter.createDiffSql(verified.diff(disabled)))
 					sql.execute(operation.getSqlText());
 				assertFalse(reader.getAllFull(connection).get(0).getConstraints().get(prefix + "_UN").isEnabled());
 				sql.execute("INSERT INTO dbo." + child + " VALUES (1,2,-1,-1)");
 				Table invalidTrusted = disabled.clone();
-				invalidTrusted.getConstraints().get(prefix + "_UN").setEnabled(true);
-				invalidTrusted.getConstraints().get(prefix + "_UN").getSpecifics().put("is_not_trusted", "false");
+				invalidTrusted.getConstraints().get(prefix + "_UN").setEnforced(true);
+				invalidTrusted.getConstraints().get(prefix + "_UN").setValidated(true);
 				var validate = alter.createDiffSql(disabled.diff(invalidTrusted));
 				assertThrows(java.sql.SQLException.class, () -> {
 					for (var operation : validate)

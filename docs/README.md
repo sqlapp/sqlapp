@@ -170,6 +170,7 @@ transaction boundaries, and restart behavior before production use.
 - [Building and testing](development/build-and-test.md) gives the Java 25 setup, focused
   Gradle commands, integration-test boundaries, and dependency diagnostics.
 - [Roadmap](development/roadmap.md) records current feature direction and known work areas.
+- [Constraint lifecycle](development/constraint-lifecycle-state-spec.md) defines shared constraint states and their migration.
 - [CONTRIBUTING](../CONTRIBUTING.md) contains repository contribution and
   validation rules.
 

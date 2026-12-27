@@ -53,7 +53,7 @@ public class H2CreateDomainFactory extends AbstractCreateDomainFactory<H2SqlBuil
 		}
 		if (!obj.getChecks().isEmpty()) {
 			for (var check : obj.getChecks()) {
-				if (check.getExpression() == null || check.getExpression().isBlank() || !check.isEnabled()
+				if (check.getExpression() == null || check.getExpression().isBlank() || Boolean.FALSE.equals(check.getEnforced())
 						|| check.getDeferrability() != null)
 					throw new IllegalArgumentException("H2 domain checks require an enabled, nondeferred expression");
 				if (check.getName() != null)

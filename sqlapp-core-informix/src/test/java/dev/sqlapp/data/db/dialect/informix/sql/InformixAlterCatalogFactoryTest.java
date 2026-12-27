@@ -181,7 +181,7 @@ class InformixAlterCatalogFactoryTest {
 		int create = index(operations, "ADD CONSTRAINT CHECK (id > 1)");
 		assertTrue(drop >= 0 && drop < modify && modify < create, operations.toString());
 		assertTrue(sql(after, before).stream().anyMatch(s -> s.contains("ADD CONSTRAINT CHECK (id > 0)")));
-		parent(after).getConstraints().get("ck_parent").setEnabled(false);
+		parent(after).getConstraints().get("ck_parent").setEnforced(false);
 		assertTrue(sql(before, after).stream().anyMatch(s -> s.contains("CHECK (id > 1)") && s.endsWith("DISABLED")));
 	}
 
@@ -199,7 +199,7 @@ class InformixAlterCatalogFactoryTest {
 		assertTrue(operations.get(0).contains("DROP CONSTRAINT \"parent_owner\".\"ck_parent\""));
 		assertTrue(operations.get(1).contains("CHECK (id > 0)") && operations.get(1).endsWith("FILTERING WITH ERROR"));
 		assertTrue(sql(after, before).stream().anyMatch(s -> s.contains("CHECK (id > 0)") && !s.contains("FILTERING")));
-		check.setEnabled(false);
+		check.setEnforced(false);
 		assertThrows(IllegalArgumentException.class, () -> sql(before, after));
 	}
 

@@ -15,10 +15,10 @@ public class InformixCreateNotNullConstraintFactory
 		if (constraint.getTable() == null || constraint.getColumn() == null)
 			throw new IllegalArgumentException(
 					"Informix NOT NULL requires its table and complete column: " + constraint.getName());
-		if (constraint.isNoInherit() || !constraint.isValidated())
+		if (constraint.isNoInherit() || !!Boolean.FALSE.equals(constraint.getValidated()))
 			throw new IllegalArgumentException("Unsupported Informix NOT NULL options: " + constraint.getName());
 		final var column = constraint.getColumn().clone();
-		column.setNotNull(constraint.isEnabled());
+		column.setNotNull(!Boolean.FALSE.equals(constraint.getEnforced()));
 		column.getSpecifics().remove(InformixConstraintModes.NOT_NULL_NAME);
 		column.getSpecifics().remove(InformixConstraintModes.NOT_NULL_OWNER);
 		column.getSpecifics().remove(InformixConstraintModes.NOT_NULL_MODE);

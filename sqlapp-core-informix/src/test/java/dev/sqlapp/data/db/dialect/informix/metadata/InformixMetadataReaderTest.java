@@ -384,7 +384,7 @@ class InformixMetadataReaderTest {
 		assertEquals(1, reader.queries);
 		assertEquals("actual_owner",
 				constraint.getSpecifics().get(dev.sqlapp.data.db.dialect.informix.Informix.OBJECT_OWNER));
-		assertFalse(constraint.isEnabled());
+		assertFalse(constraint.getEnforced());
 	}
 
 	@Test

@@ -62,6 +62,13 @@ public abstract class AbstractCreateDomainFactory<S extends AbstractSqlBuilder<?
 				throw new IllegalArgumentException("Use either check or checks for domain: " + domain.getName());
 			}
 			for (var check : domain.getChecks()) {
+				for (String key : List.of("notValid", "VALIDATED", "is_not_trusted"))
+					if (check.getSpecifics().containsKey(key))
+						throw new IllegalArgumentException("Migrate domain check specifics[" + key + "] to validated");
+				if (Boolean.FALSE.equals(check.getEnforced()) && !supportsNonEnforcedDomainChecks())
+					throw new IllegalArgumentException("Non-enforced domain checks are unsupported: " + check.getName());
+				if (Boolean.FALSE.equals(check.getValidated()) && !supportsUnvalidatedDomainChecks())
+					throw new IllegalArgumentException("Unvalidated domain checks are unsupported: " + check.getName());
 				if (check.getExpression() == null || check.getExpression().isBlank()) {
 					throw new IllegalArgumentException(
 							"Domain check requires an expression: " + domain.getName() + "." + check.getName());
@@ -72,6 +79,14 @@ public abstract class AbstractCreateDomainFactory<S extends AbstractSqlBuilder<?
 	}
 
 	protected boolean supportsDomainChecks() {
+		return false;
+	}
+
+	protected boolean supportsNonEnforcedDomainChecks() {
+		return false;
+	}
+
+	protected boolean supportsUnvalidatedDomainChecks() {
 		return false;
 	}
 

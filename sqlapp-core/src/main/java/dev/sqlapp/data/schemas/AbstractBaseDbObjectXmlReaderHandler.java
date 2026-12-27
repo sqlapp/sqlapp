@@ -43,6 +43,10 @@ abstract class AbstractBaseDbObjectXmlReaderHandler<T extends AbstractBaseDbObje
 	protected void initializeSetValue() {
 		super.initializeSetValue();
 		Object obj = this.createNewInstance();
+		if (obj instanceof Constraint || obj instanceof DomainCheckConstraint) {
+			register("enabled", RenamedSchemaXmlNames.<T>rejectAttribute("enabled", "enforced"));
+			register("enable", RenamedSchemaXmlNames.<T>rejectAttribute("enable", "enforced"));
+		}
 		Set<SchemaModelProperty> properties = SchemaUtils.getAllSchemaProperties(obj.getClass());
 		for (SchemaModelProperty prop : properties) {
 			if (!isAutoRegistProp(prop)) {

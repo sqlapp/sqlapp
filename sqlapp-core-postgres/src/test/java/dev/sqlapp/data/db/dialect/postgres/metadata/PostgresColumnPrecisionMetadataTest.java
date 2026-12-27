@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.schemas.Column;
 
@@ -53,6 +54,42 @@ class PostgresColumnPrecisionMetadataTest {
 			var interval = values("interval", 2);
 			interval.put("interval_scale", precision);
 			assertEquals((long) precision, read(interval).getLength());
+		}
+	}
+
+	/** The proxy has no statement, so a query for the type of a column would fail. */
+	@Test
+	void readsNamedTypesFromTheColumnQueryOnly() throws Exception {
+		for (int dimension : new int[] { 0, 1 }) {
+			for (String kind : new String[] { "e", "d", "c", "r", "m" }) {
+				var values = values("Mood", dimension);
+				values.put("atttypid", 16400L);
+				values.put("typtype", dimension == 0 ? kind : "b");
+				values.put("type_name", "\"Sales\".\"Mood\"");
+				Column column = read(values);
+				assertEquals("\"Sales\".\"Mood\"", column.getDataTypeName(), kind);
+				assertEquals(DataType.OTHER, column.getDataType(), kind);
+				assertEquals(dimension, column.getArrayDimension(), kind);
+			}
+		}
+	}
+
+	@Test
+	void reportsAColumnQueryWithoutTheTypeName() {
+		var values = values("mood", 0);
+		values.put("atttypid", 16400L);
+		values.put("typtype", "e");
+		var exception = assertThrows(IllegalArgumentException.class, () -> read(values));
+		assertTrue(exception.getMessage().contains("value"), exception.getMessage());
+	}
+
+	@Test
+	void everyColumnQueryNamesTheType() throws Exception {
+		for (String name : new String[] { "columns.sql", "columns100.sql", "columns120.sql", "columns180.sql" }) {
+			try (var input = PostgresUtils.class.getResourceAsStream(name)) {
+				String sql = new String(input.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+				assertTrue(sql.contains("AS type_name"), name);
+			}
 		}
 	}
 

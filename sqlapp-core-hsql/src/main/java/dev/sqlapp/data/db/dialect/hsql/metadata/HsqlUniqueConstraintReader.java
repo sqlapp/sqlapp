@@ -65,6 +65,7 @@ public class HsqlUniqueConstraintReader extends UniqueConstraintReader {
 				UniqueConstraint c = map.get(catalogName, schemaName, tableName, constraint_name);
 				if (c == null) {
 					c = new UniqueConstraint(constraint_name, primary);
+					c.setEnforced(true).setValidated(true);
 					c.setCatalogName(catalogName);
 					c.setSchemaName(schemaName);
 					c.setTableName(tableName);

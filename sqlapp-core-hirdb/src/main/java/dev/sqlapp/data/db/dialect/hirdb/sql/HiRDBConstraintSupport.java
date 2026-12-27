@@ -32,7 +32,7 @@ final class HiRDBConstraintSupport {
 	}
 
 	static void validate(Constraint constraint) {
-		if (!constraint.isEnabled() || Boolean.FALSE.equals(constraint.getEnforced())
+		if (Boolean.FALSE.equals(constraint.getEnforced()) || Boolean.FALSE.equals(constraint.getEnforced())
 				|| constraint.getDeferrability() != null)
 			throw new UnsupportedOperationException(
 					"HiRDB disabled, non-enforced or deferrable constraint is not supported: " + constraint.getName());

@@ -69,7 +69,13 @@ public class PostgresDomainReader extends DomainReader {
 				Domain domain = existing == null ? obj : existing;
 				String expression = getString(rs, "consrc");
 				if (!CommonUtils.isEmpty(expression)) {
-					domain.getChecks().add(new DomainCheckConstraint(getString(rs, "constraint_name"), expression));
+					DomainCheckConstraint check = new DomainCheckConstraint(getString(rs, "constraint_name"), expression).setEnforced(true);
+					if (getDialect() instanceof dev.sqlapp.data.db.dialect.postgres.Postgres92) {
+						boolean validated = rs.getBoolean("constraint_validated");
+						check.setValidated(rs.wasNull() ? null : validated);
+					}
+					else check.setValidated(true);
+					domain.getChecks().add(check);
 				}
 			}
 		});
@@ -77,7 +83,7 @@ public class PostgresDomainReader extends DomainReader {
 	}
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {
-		return getSqlNodeCache().getString("domains.sql");
+		return getSqlNodeCache().getString(getDialect() instanceof dev.sqlapp.data.db.dialect.postgres.Postgres92 ? "domains92.sql" : "domains.sql");
 	}
 
 	protected Domain createDomain(ExResultSet rs) throws SQLException {

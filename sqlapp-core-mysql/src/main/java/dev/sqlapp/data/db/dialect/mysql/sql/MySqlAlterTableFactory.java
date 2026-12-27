@@ -656,4 +656,22 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 			builder.collate().space()._add(MySqlCreateSchemaFactory.option(collationTarget, "collation"));
 		}
 	}
+
+	@Override
+	protected boolean addAlterConstraintStateDefinition(dev.sqlapp.data.schemas.Table originalTable,
+			dev.sqlapp.data.schemas.Table table, dev.sqlapp.data.schemas.Constraint original,
+			dev.sqlapp.data.schemas.Constraint target, dev.sqlapp.data.schemas.DbObjectDifference diff,
+			java.util.List<dev.sqlapp.data.db.sql.SqlOperation> result) {
+		if (!hasConstraintLifecycleChange(original, target)) return true;
+		validateConstraintEnforcement(target);
+		if (!(target instanceof dev.sqlapp.data.schemas.CheckConstraint && getDialect().supportsNonEnforcedConstraint(target))) return false;
+		if (target.getEnforced() == null || java.util.Objects.equals(original.getEnforced(), target.getEnforced()))
+			return false;
+		var builder = createSqlBuilder();
+		builder.alter().table().name(table, getOptions().isDecorateSchemaName()).space()
+				._add("ALTER CHECK ").name(target, false).space()
+				._add(target.getEnforced() ? "ENFORCED" : "NOT ENFORCED");
+		result.add(createOperation(builder.toString(), dev.sqlapp.data.db.sql.SqlType.ALTER, original, target));
+		return true;
+	}
 }

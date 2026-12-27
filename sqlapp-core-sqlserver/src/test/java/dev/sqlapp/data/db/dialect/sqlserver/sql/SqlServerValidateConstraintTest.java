@@ -18,7 +18,7 @@ class SqlServerValidateConstraintTest {
 			fk.setName("FK Name");
 			table.getConstraints().add(check);
 			table.getConstraints().add(fk);
-			check.getSpecifics().put("is_not_trusted", "true");
+			check.setValidated(false);
 			String before = table.asXml();
 			for (var constraint : table.getConstraints()) {
 				var sql = registry.createSqlRequired(constraint, SqlType.VALIDATE_CONSTRAINT).getFirst();
@@ -45,10 +45,10 @@ class SqlServerValidateConstraintTest {
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));
 		var table = new Table("t");
 		table.getConstraints().add(check);
-		check.setEnabled(false);
+		check.setEnforced(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));
-		check.setEnabled(true);
+		check.setEnforced(true);
 		check.setEnforced(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> registry.createSqlRequired(check, SqlType.VALIDATE_CONSTRAINT));

@@ -21,6 +21,6 @@ public class VerticaCreateCheckConstraintFactory extends AbstractCreateCheckCons
 
 	@Override
 	protected void addCheckConstraintAfter(CheckConstraint constraint, VerticaSqlBuilder builder) {
-		builder.space()._add(constraint.isEnabled() ? "ENABLED" : "DISABLED");
+		builder.space()._add(!Boolean.FALSE.equals(constraint.getEnforced()) ? "ENABLED" : "DISABLED");
 	}
 }

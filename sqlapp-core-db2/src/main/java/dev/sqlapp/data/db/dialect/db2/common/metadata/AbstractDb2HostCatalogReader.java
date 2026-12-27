@@ -490,7 +490,7 @@ public abstract class AbstractDb2HostCatalogReader extends JdbcCatalogReader {
 								constraint = new ForeignKeyConstraint(name);
 								constraint.setSchemaName(schema);
 								constraint.setTableName(table);
-								constraint.setEnabled("Y".equals(rs.getString("ENFORCED")));
+								constraint.setEnforced("Y".equals(rs.getString("ENFORCED")));
 								constraint.setDeleteRule(rule(rs.getString("DELETE_RULE")));
 								constraint.setUpdateRule(rule(rs.getString("UPDATE_RULE")));
 								result.put(key, constraint);
