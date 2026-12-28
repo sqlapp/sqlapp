@@ -89,7 +89,8 @@ tasks.register('convertData', dev.sqlapp.gradle.plugins.ConvertDataTask) {
 	}
 
 	private void runTwiceWithConfigCache(String taskPath, boolean isolatedProjects = true, Closure verifyOutput = null) {
-		List<String> args = [taskPath, '--configuration-cache', '--offline', '--stacktrace']
+		// Reuse configuration while still executing the real action on both runs.
+		List<String> args = [taskPath, '--configuration-cache', '--rerun-tasks', '--offline', '--stacktrace']
 		if (isolatedProjects) {
 			args.add('-Dorg.gradle.unsafe.isolated-projects=true')
 		}
@@ -100,7 +101,7 @@ tasks.register('convertData', dev.sqlapp.gradle.plugins.ConvertDataTask) {
 		assertTrue(first.output.contains('Configuration cache entry stored'), first.output)
 		verifyOutput?.call()
 		def second = runner.build()
-		assertTrue(second.task(taskPath).outcome in [TaskOutcome.SUCCESS, TaskOutcome.UP_TO_DATE], second.output)
+		assertEquals(TaskOutcome.SUCCESS, second.task(taskPath).outcome, second.output)
 		assertTrue(second.output.contains('Reusing configuration cache'), second.output)
 		verifyOutput?.call()
 	}
