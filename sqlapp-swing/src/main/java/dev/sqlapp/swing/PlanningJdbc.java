@@ -71,7 +71,8 @@ final class PlanningJdbc {
 		if (added == null && (spec.driverClass() == null || spec.driverClass().isBlank()))
 			MissingJdbcDriver.check(spec.jdbcUrl());
 		if (added != null)
-			configuration.setDataSource(new AddedDriverDataSource(added, spec, password));
+			configuration.setDataSource(new AddedDriverDataSource(added, spec, password,
+					configuration.getDataSourceProperties()));
 		else
 			configuration.setJdbcUrl(spec.jdbcUrl());
 		if (spec.username() != null && !spec.username().isBlank()) {

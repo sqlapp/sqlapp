@@ -998,7 +998,11 @@ data source settings files that Gradle tasks load with
 `dataSource { properties ... }` (`.yaml`, `.yml`, `.properties`, `.json`, `.xml`;
 for example `src/main/config/local/dataSource.properties`). Save writes the JDBC
 URL, username and optional driver class as YAML (default `dataSource.yaml`) and
-keeps other settings already in that file. Load fills those three fields. When
+keeps other settings already in that file. If the form still matches a loaded
+settings file, Save carries that file's other settings to the selected YAML,
+including when saving under a new name or replacing another file. Password text
+is removed on save; password environment-variable references are retained.
+Load fills those three fields. When
 the file provides a password, directly or through `passwordEnv`, it is placed in
 the password field for this session only; otherwise the field is cleared and the
 status asks for it. When a form still matches a loaded or saved settings file,
@@ -1035,7 +1039,8 @@ references with `properties "src/main/config/<name>/dataSource.properties"`.
   the default.
 - While a form still matches its settings file, connections opened by the GUI
   also apply the file's other settings, such as `schema`, `catalog` and
-  `dataSource.*` driver properties. The form's URL, username, driver class and
+  `dataSource.*` driver properties, including with drivers added through the
+  JDBC drivers screen. The form's URL, username, driver class and
   password, and the GUI's own read-only, pool-size and timeout limits, take
   precedence over the file. Loading never opens a DB
 connection, runs migration SQL or changes SQL/YAML paths and execution policies.

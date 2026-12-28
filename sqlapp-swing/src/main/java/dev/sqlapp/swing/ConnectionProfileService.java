@@ -87,13 +87,16 @@ final class ConnectionProfileService {
 		}
 	}
 
-	private static void writeSettings(final Profile profile, final Path file) throws IOException {
+	private static void writeSettings(final Profile profile, final Path file, final Path sourceSettings) throws IOException {
 		if ((profile.jdbcUrl() + profile.username() + profile.driverClass())
 				.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES)
 			throw new IllegalArgumentException("Connection profile exceeds 64 KiB.");
 		final var settings = new LinkedHashMap<String, Object>();
-		if (Files.exists(file))
+		if (sourceSettings != null)
+			settings.putAll(DataSourceConfigFiles.read(sourceSettings));
+		else if (Files.exists(file))
 			settings.putAll(DataSourceConfigFiles.read(file));
+		set(settings, DataSourceConfigFiles.PASSWORD, null);
 		set(settings, DataSourceConfigFiles.JDBC_URL, profile.jdbcUrl());
 		set(settings, DataSourceConfigFiles.USERNAME, profile.username());
 		set(settings, DataSourceConfigFiles.DRIVER_CLASS_NAME, profile.driverClass());
@@ -199,10 +202,14 @@ final class ConnectionProfileService {
 	}
 
 	void write(final Profile profile, final Path file) throws IOException {
+		write(profile, file, null);
+	}
+
+	void write(final Profile profile, final Path file, final Path sourceSettings) throws IOException {
 		final String name = file == null || file.getFileName() == null ? ""
 				: file.getFileName().toString().toLowerCase(Locale.ROOT);
 		if (name.endsWith(".yaml") || name.endsWith(".yml")) {
-			writeSettings(java.util.Objects.requireNonNull(profile, "profile"), file);
+			writeSettings(java.util.Objects.requireNonNull(profile, "profile"), file, sourceSettings);
 			return;
 		}
 		if (!name.endsWith(".json")) {
