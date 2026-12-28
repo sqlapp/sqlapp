@@ -110,6 +110,12 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 		if (!isDbObject(this.getOriginal(), this.getTarget())) {
 			return;
 		}
+		if (getOriginal() instanceof SchemaCollection original && getTarget() instanceof SchemaCollection target) {
+			// Schema order has no database meaning. An LCS would turn an existing
+			// schema moved in the list into a destructive DROP/CREATE pair.
+			diffSchemas(original, target);
+			return;
+		}
 		// Routine signatures replace named parameters rather than migrating stored
 		// column data. Do not infer column renames or apply column ambiguity guards.
 		if (this.getOriginal() instanceof NamedArgumentCollection<?>
@@ -122,6 +128,21 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 			return;
 		}
 		diffObjects();
+	}
+
+	private void diffSchemas(SchemaCollection original, SchemaCollection target) {
+		final Set<Schema> matched = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+		for (Schema before : original) {
+			final Schema after = target.find(before);
+			if (after != null) matched.add(after);
+			if (!excluded(before, after)) addDbObjectDifference(new DbObjectDifference(before, after, getEqualsHandler()));
+		}
+		for (Schema after : target) {
+			if (!matched.contains(after) && !excluded(null, after)) {
+				addDbObjectDifference(new DbObjectDifference(null, after, getEqualsHandler()));
+			}
+		}
+		setState(getState(list));
 	}
 
 	@SuppressWarnings("unchecked")

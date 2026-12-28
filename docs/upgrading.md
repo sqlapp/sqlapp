@@ -8,6 +8,12 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Schema collection differences
+
+Schema collections now match by name instead of list order. Regenerate reviewed
+diffs: reordering existing schemas no longer generates DROP/CREATE, while genuine
+schema additions/deletions and changes inside a matched schema remain changes.
+
 ## HiRDB temporal constants and generated keys
 
 HiRDB now emits quoted character constants for `DATE`, `TIME` and `TIMESTAMP`,
