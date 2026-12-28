@@ -18,7 +18,10 @@ class DirectTransferGradleGuideTest {
 				.text(new TransferJobConfigurationIO.Snapshot(path, "not copied into guide", hash, config));
 		assertTrue(text.contains(path.toAbsolutePath().normalize().toString().replace('\\', '/').replace("'", "\\'")));
 		assertTrue(text.contains("customer\\'s $archive"));
-		assertTrue(text.contains("-PconfigurationFingerprint=" + hash));
+		for (final String gradle : List.of(".\\gradlew.bat", "./gradlew")) {
+			assertTrue(text.contains(gradle + " transferDatabase\n"));
+			assertTrue(text.contains(gradle + " transferDatabase -Pexecute=true -PconfigurationFingerprint=" + hash));
+		}
 		assertTrue(text.contains(".orElse(false)"));
 		assertTrue(text.contains("providers.environmentVariable('SOURCE_JDBC_PASSWORD')"));
 		assertTrue(text.contains("providers.environmentVariable('TARGET_JDBC_URL')"));

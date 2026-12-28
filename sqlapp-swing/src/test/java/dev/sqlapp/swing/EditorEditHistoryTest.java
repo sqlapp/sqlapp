@@ -45,6 +45,29 @@ class EditorEditHistoryTest {
 	}
 
 	@Test
+	void controlAndMacShortcutsUndoAndRedo() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			for (final var text : java.util.List.of(new JTextArea(),
+					CodeEditors.create(org.fife.ui.rsyntaxtextarea.SyntaxConstants.SYNTAX_STYLE_SQL, true))) {
+				final var history = new EditorEditHistory(text);
+				for (final String modifier : new String[] { "control ", "meta " }) {
+					for (final String redo : new String[] { "Y", "shift Z" }) {
+						history.resetWith(() -> text.setText(""));
+						text.append("one");
+						EditorFileShortcutsTest.invoke(text, modifier + "Z");
+						assertEquals("", text.getText(), modifier);
+						EditorFileShortcutsTest.invoke(text, modifier + redo);
+						assertEquals("one", text.getText(), modifier + redo);
+					}
+				}
+				history.setBusy(true);
+				EditorFileShortcutsTest.invoke(text, "meta Z");
+				assertEquals("one", text.getText());
+			}
+		});
+	}
+
+	@Test
 	void undoToSavedContentClearsDirtyFlagButRequiresSyntaxRecheckForHandoff() throws Exception {
 		final String yaml = "schemaFile: schema.xml\ntasks: []\n";
 		final Path file = Files.writeString(directory.resolve("job.yaml"), yaml);

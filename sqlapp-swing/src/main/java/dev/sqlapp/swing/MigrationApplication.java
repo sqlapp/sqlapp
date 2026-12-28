@@ -6,6 +6,7 @@ import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -17,19 +18,23 @@ import javax.swing.SwingUtilities;
 
 /** Desktop entry point for migration comparison, planning and review. */
 public final class MigrationApplication {
+	static final String NAME = "sqlapp Desktop";
+
 	private MigrationApplication() {
 	}
 
 	public static void main(final String[] args) {
+		// Name in the macOS application menu; it is read when AWT starts.
+		System.setProperty("apple.awt.application.name", NAME);
 		if (GraphicsEnvironment.isHeadless()) {
-			throw new IllegalStateException("sqlapp Swing requires a graphical desktop.");
+			throw new IllegalStateException(NAME + " requires a graphical desktop.");
 		}
 		SwingUtilities.invokeLater(MigrationApplication::show);
 	}
 
 	private static void show() {
 		DesktopAppearance.install();
-		final var frame = new JFrame("sqlapp — RDB transfer");
+		final var frame = new JFrame(NAME);
 		// One row: wrapped rows reorder themselves on selection, which moves tabs under
 		// the pointer.
 		final var tabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
@@ -121,18 +126,17 @@ public final class MigrationApplication {
 				sqlEditor, MigrationStartPanel.Destination.JOB_EDITOR, jobEditor,
 				MigrationStartPanel.Destination.DRIVERS, drivers));
 		frame.setContentPane(tabs);
-		// Closing is always decided here: running work blocks it, unsaved editors may
-		// veto it.
+		final var close = new ApplicationClose(activity,
+				() -> JOptionPane.showMessageDialog(frame,
+						"An operation is running. Wait for its result before closing.", "Operation running",
+						JOptionPane.INFORMATION_MESSAGE),
+				List.of(sqlEditor::canDiscardChanges, jobEditor::canDiscardChanges));
+		close.installQuitHandler();
 		frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 		frame.addWindowListener(new WindowAdapter() {
 			@Override
 			public void windowClosing(final WindowEvent event) {
-				if (activity.getAsBoolean()) {
-					JOptionPane.showMessageDialog(frame, "An operation is running. Wait for its result before closing.",
-							"Operation running", JOptionPane.INFORMATION_MESSAGE);
-					return;
-				}
-				if (!sqlEditor.canDiscardChanges() || !jobEditor.canDiscardChanges() || activity.getAsBoolean())
+				if (!close.request())
 					return;
 				frame.dispose();
 				System.exit(0);

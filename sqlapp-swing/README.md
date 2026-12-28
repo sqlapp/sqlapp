@@ -1,6 +1,6 @@
-# sqlapp Swing RDB transfer
+# sqlapp Desktop
 
-`sqlapp-swing` is a desktop GUI for database migration, data transfer, and
+sqlapp Desktop (module `sqlapp-swing`) is a desktop GUI for database migration, data transfer, and
 schema comparison built on the shared sqlapp Schema model. Use it when you want
 to inspect connections, preview plans, and run transfers visually—without
 writing Gradle scripts or YAML job files first.
@@ -887,8 +887,9 @@ Messages omit the configuration text and parser exception cause.
 
 The editor's search row performs literal forward/backward search with optional
 **Match case**. Searches wrap at either end and report when they wrapped or found
-no match. **Ctrl+F** focuses the search field, **F3** finds the next match and
-**Shift+F3** finds the previous match. Search selects text without changing it.
+no match. On macOS, **Cmd** can be used in place of **Ctrl** for the shortcuts in this
+section, except for replacement. **Ctrl+F** focuses the search field, **F3** finds
+the next match and **Shift+F3** finds the previous match. Search selects text without changing it.
 **Count matches** counts non-overlapping matches in the source buffer using the
 same literal and case rules as Replace all. Counting preserves the caret,
 selection and current SQL preview tab. Search-result messages have their own
@@ -905,7 +906,8 @@ It is a source-editor display option, not formatting or migration validation,
 and is disabled while the editor is busy.
 
 Search and replacement are literal; `$1`, backslashes and other replacement text
-are not interpreted as regex syntax. **Ctrl+H** focuses the replacement field.
+are not interpreted as regex syntax. **Ctrl+H** focuses the replacement field
+(**Cmd+Option+F** on macOS, where Cmd+H hides the application).
 **Replace selected** changes only a selected match using the current case option.
 If no matching selection exists, it selects a match first and requires another
 click to change it. **Replace all** scans the original buffer for non-overlapping

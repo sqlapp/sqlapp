@@ -38,11 +38,13 @@ final class DirectTransferGradleGuide {
 						    expectedConfigurationFingerprint.set(providers.gradleProperty('configurationFingerprint'))
 						%s%s}
 
-						// Run from that Gradle project (PowerShell; use ./gradlew on Unix).
+						// Run from that Gradle project.
 						// Review only: reads source/target metadata, creates no tables or rows.
-						// .\\gradlew.bat transferDatabase
+						// PowerShell: .\\gradlew.bat transferDatabase
+						// Unix: ./gradlew transferDatabase
 						// Inspect the new Gradle review, then explicitly execute:
-						// .\\gradlew.bat transferDatabase -Pexecute=true -PconfigurationFingerprint=%s
+						// PowerShell: .\\gradlew.bat transferDatabase -Pexecute=true -PconfigurationFingerprint=%s
+						// Unix: ./gradlew transferDatabase -Pexecute=true -PconfigurationFingerprint=%s
 
 						// Execution prepares a fresh live plan; the fingerprint pins YAML bytes,
 						// not this GUI's reviewed database state. Check endpoint environment values.
@@ -51,7 +53,8 @@ final class DirectTransferGradleGuide {
 						// Gradle reports: build/sqlapp-transfer/direct (unique child per run).
 						""".formatted(connectionNote(sourceSettings, targetSettings), pathLiteral(job.file()),
 						connection("sourceDataSource", "SOURCE", sourceSettings),
-						connection("dataSource", "TARGET", targetSettings), job.fingerprint());
+						connection("dataSource", "TARGET", targetSettings), job.fingerprint(),
+						job.fingerprint());
 	}
 
 	private static String connectionNote(java.nio.file.Path source, java.nio.file.Path target) {

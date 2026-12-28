@@ -2,13 +2,13 @@
 
 [Development index](README.md) · [Schema designer](schema-designer-spec.md) · [Swing guide](../../sqlapp-swing/README.md)
 
-Status: proposed; not implemented. Updated: 2026-12-28.
+Status: stage 1 implemented; stages 2 to 4 proposed. Updated: 2026-12-28.
 
 The maintainer wants the desktop application to be usable outside Windows and has
 chosen the name "sqlapp Desktop". macOS is supported on ARM64 only; Intel Macs are not
 a target. No Mac is available for manual checks. The other rules on this page are proposals.
 
-## Current state
+## State before stage 1
 
 Checked in the source on 2026-12-28. Nothing was run on macOS or a Linux desktop.
 
@@ -85,8 +85,8 @@ credentials come from the build environment and never from the repository.
 1. Install a macOS quit handler that uses the same checks as closing the window. Move
    that decision out of the window listener into one method. This comes first, because
    unsaved work can be lost.
-2. Use the menu shortcut key of the system for editor shortcuts, and keep Ctrl on
-   Windows and Linux. Shortcuts used by macOS itself, such as Cmd+H, need another key.
+2. Accept Cmd as well as Ctrl for editor shortcuts, as the file shortcuts already did.
+   Replace uses Cmd+Option+F, because macOS hides the application with Cmd+H.
 3. Show both `./gradlew` and `gradlew.bat` in the direct transfer instructions, as the
    file transfer instructions do.
 4. Check fonts for Japanese text, high-DPI scaling, file dialogs and drag and drop on

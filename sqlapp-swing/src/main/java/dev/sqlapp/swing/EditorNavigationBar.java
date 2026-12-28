@@ -2,6 +2,7 @@
 package dev.sqlapp.swing;
 
 import java.awt.FlowLayout;
+import java.util.List;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -114,22 +115,23 @@ final class EditorNavigationBar extends JPanel {
 		go.addActionListener(event -> goToLine());
 		line.addActionListener(event -> goToLine());
 		column.addActionListener(event -> goToLine());
-		bind("control F", "find", () -> {
+		bind(MenuShortcuts.of("F"), "find", () -> {
 			if (isEnabled()) {
 				query.requestFocusInWindow();
 				query.selectAll();
 			}
 		});
-		bind("F3", "next", () -> find(true));
-		bind("shift F3", "previous", () -> find(false));
+		bind(List.of(KeyStroke.getKeyStroke("F3")), "next", () -> find(true));
+		bind(List.of(KeyStroke.getKeyStroke("shift F3")), "previous", () -> find(false));
 		if (allowEditing)
-			bind("control H", "replace", () -> {
+			// macOS hides the application with Cmd+H.
+			bind(List.of(KeyStroke.getKeyStroke("control H"), KeyStroke.getKeyStroke("meta alt F")), "replace", () -> {
 				if (isEnabled()) {
 					replacement.requestFocusInWindow();
 					replacement.selectAll();
 				}
 			});
-		bind("control L", "line", () -> {
+		bind(MenuShortcuts.of("L"), "line", () -> {
 			if (isEnabled()) {
 				line.requestFocusInWindow();
 				line.selectAll();
@@ -345,16 +347,18 @@ final class EditorNavigationBar extends JPanel {
 		status.setText("Enter column 1–" + maximum + " (blank uses 1)");
 	}
 
-	private void bind(final String keys, final String name, final Runnable action) {
+	private void bind(final List<KeyStroke> strokes, final String name, final Runnable action) {
 		final String id = "job-editor-" + name;
-		editor.getInputMap().put(KeyStroke.getKeyStroke(keys), id);
 		final var binding = new javax.swing.AbstractAction() {
 			public void actionPerformed(final java.awt.event.ActionEvent event) {
 				action.run();
 			}
 		};
 		editor.getActionMap().put(id, binding);
-		getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(KeyStroke.getKeyStroke(keys), id);
+		for (final KeyStroke stroke : strokes) {
+			editor.getInputMap().put(stroke, id);
+			getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(stroke, id);
+		}
 		getActionMap().put(id, binding);
 	}
 }
