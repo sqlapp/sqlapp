@@ -8,13 +8,22 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Export table metadata selection
+
+`exportSchemaXml` now honors `includeTables` and `excludeTables` for table
+metadata and rows; previous versions silently ignored these task properties.
+They combine with schema/object filters and do not select or remove views,
+materialized views or sequences. Existing configurations can therefore export
+fewer tables as originally requested. Review exported snapshots before replacing
+reviewed migration inputs. No property names or XML formats changed.
+
 ## Migration replay XML root and schema identity
 
 `replayMigrations` and `ReplayMigrationsCommand` now default to `target = 'schema'`.
 Explicitly set `target = 'catalog'` for multiple output schemas and filter the
 target XML as shown in the [replay guide](gradle-plugin/migration-replay.md).
-Use `excludeObjects` for export history filtering; the export command does not
-apply `excludeTables`. A missing selected schema after replay is now an error.
+Use `excludeObjects` for cross-object export filtering, or `excludeTables` for
+table-only history filtering. A missing selected schema after replay is now an error.
 Replay and rehearsal reject case-only mismatches with reported schema names
 before mutation.
 

@@ -5,12 +5,20 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 表メタデータのエクスポート選択 {#export-table-metadata-selection}
+
+`exportSchemaXml` は表のメタデータと行の出力に `includeTables` と `excludeTables` を適用するように
+なりました。以前のバージョンはこれらのタスク設定を黙って無視していました。
+スキーマ・オブジェクトのフィルターと組み合わせて適用し、ビュー・マテリアライズドビュー・
+シーケンスを選択・除外することはありません。既存設定でも、元の指定どおり表の出力数が減る場合があります。
+レビュー済みの移行入力を置き換える前に出力内容を確認してください。プロパティ名と XML 形式の変更はありません。
+
 ## 再生 XML のルートとスキーマ識別 {#migration-replay-xml-root-and-schema-identity}
 
 `replayMigrations` と `ReplayMigrationsCommand` の既定値は `target = 'schema'` になりました。
 複数の出力スキーマには `target = 'catalog'` を明示し、[再生ガイド](gradle-plugin/migration-replay.md)に従って
-target XML を絞り込んでください。履歴の除外には `excludeObjects` を使います。エクスポートのコマンドは
-`excludeTables` を適用しません。選択したスキーマが再生後に存在しない場合はエラーになります。
+target XML を絞り込んでください。オブジェクト全般の除外には `excludeObjects`、表だけの履歴除外には
+`excludeTables` を使います。選択したスキーマが再生後に存在しない場合はエラーになります。
 再生とリハーサルは、DB が報告するスキーマ名との大小だけの違いを変更前に拒否します。
 
 ## スキーマコレクションの差分 {#schema-collection-differences}

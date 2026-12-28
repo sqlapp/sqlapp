@@ -42,10 +42,6 @@ moved to [Migration TODO history](TODO-history.md).
   remain pending. See the [replay guide](../gradle-plugin/migration-replay.md).
   PostgreSQL verification must check that temporary schemas such as `pg_temp_*`
   are not mistaken for newly created application schemas.
-- [ ] Make `exportSchemaXml` apply `excludeTables`, which the task currently
-  accepts but does not pass to its command. Cover the documented examples in
-  [Schema, SQL and HTML](../gradle-plugin/schema-sql-and-html.md) with execution
-  tests. Until fixed, use `excludeObjects` for migration-history exclusion.
 
 ## Partition maintenance
 

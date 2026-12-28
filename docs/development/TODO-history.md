@@ -7,6 +7,21 @@ Completed items, verification records and decided-not-to-do notes moved from
 Each entry describes the state when it was recorded; later entries or the main
 guides can supersede it.
 
+## Export table selection
+
+- [x] Implemented on 2026-12-28: `exportSchemaXml` now maps `includeTables` and
+  `excludeTables` to the command and combines table-only filtering with existing
+  schema/object selection. Views, materialized views and sequences are preserved.
+  Case-sensitive, schema-qualified and wildcard table selectors use the shared
+  filter. Exclusions win and empty include lists do not restrict export.
+  Verified with `:sqlapp-command:test --tests '*ExportSchemaXmlTableFilterTest'
+  --tests '*ReplayMigrationsDiffIntegrationTest'` and
+  `:sqlapp-gradle-plugin:test --tests '*ExportSchemaXmlTaskTest'`: 9 tests passed
+  on in-memory HSQLDB. No external database was used for this fix. The first
+  focused run exposed a test expectation about schema ownership in a table-only
+  XML root; the test now distinguishes the selected table by its columns.
+  See [table selection](../gradle-plugin/schema-sql-and-html.md#export-database-metadata).
+
 ## Schema XML input sources
 
 - [x] Decided and implemented on 2026-12-28: `SchemaUtils.readXml(String)`

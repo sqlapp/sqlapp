@@ -44,6 +44,12 @@ tasks.named('exportSchemaXml') {
 | `dumpRows` | `Property<Boolean>` | Command default `true`; use `false` to export metadata only |
 | `includeRowDumpTables`, `excludeRowDumpTables` | `ListProperty<String>` | Additional selection for row dumping, separate from metadata selection |
 
+Table metadata selections use `includeTables` and `excludeTables`, combined with
+schema and object filters. They apply only to tables, including table roots;
+views, materialized views and sequences are unaffected. Exclusions win over
+inclusions, and empty inclusion lists impose no restriction. These filters also
+determine which tables can have rows exported.
+
 Row-dump selections accept case-sensitive table names (`CUSTOMER`) or
 schema-qualified names (`PUBLIC.CUSTOMER`). Use `*` to match any sequence of
 characters, for example `CUSTOMER*`, `PUBLIC.*`, or `APP*.CUSTOMER*`.

@@ -37,6 +37,11 @@ tasks.named('exportSchemaXml') {
  | `dumpRows` | `Property<Boolean>` | コマンドのデフォルトは `true`。 `false` を使用してメタデータのみをエクスポートします | 
  | `includeRowDumpTables`, `excludeRowDumpTables` | `ListProperty<String>` | メタデータの選択とは別に、行ダンプのための追加の選択 | 
 
+表のメタデータ選択には `includeTables` と `excludeTables` を使い、スキーマとオブジェクトの
+フィルターも組み合わせて適用します。表ルートを含む表だけが対象で、ビュー・マテリアライズドビュー・
+シーケンスには影響しません。除外が包含より優先され、包含リストが空なら制限しません。
+これらのフィルターは、行を出力できる表の範囲も決めます。
+
 行ダンプの選択には、大文字・小文字を区別するテーブル名 (`CUSTOMER`) または
 スキーマ修飾名 (`PUBLIC.CUSTOMER`) を指定できます。`*` は任意の文字列に一致し、
 `CUSTOMER*`、`PUBLIC.*`、`APP*.CUSTOMER*` のように指定できます。
