@@ -17,6 +17,9 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | SQLファーストな永続化の再利用と、実装済みの実験的APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
 | EntityのJSON自動変換、Map対応、未知プロパティ制御を確認する | [Entity JSONプロパティマッピング](sqlapp-jdbc-json-mapping-spec.md) |
 | SchemaからJava実行時Entityを生成する提案を確認する | [Entity生成仕様](sqlapp-jdbc-entity-generation-spec.md) |
+| Schema XMLをER図で編集する機能の提案を確認する | [Schema designer仕様](schema-designer-spec.md) |
+| 表の改名宣言の提案を確認する | [表の改名宣言](table-renames-spec.md) |
+| Windows、macOS、Linux向けデスクトップ配布の提案を確認する | [デスクトップ配布](desktop-distribution-spec.md) |
 | sqlapp-jdbcによるCSV・TSVファイル取り込みの設計を確認する | [sqlapp-jdbcのファイル取り込み](sqlapp-jdbc-file-import.md) |
 | 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |
 | Beanの構造宣言、監査アノテーション、CREATE/ALTER連携を確認する | [Bean宣言と監査値](sqlapp-jdbc-bean-declarations.md) |
