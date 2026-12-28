@@ -14,8 +14,6 @@ moved to [Migration TODO history](TODO-history.md).
 - [ ] Mutable static state: `MvelUtils`, `CommandDefaultUtils` and
   `HtmlUtils.setLocale` (only change together with a cross-cutting
   configuration mechanism, same as `Converters.getDefault()`).
-- [ ] Design a Jackson-free form of `TextMapIterable` (its public constructors
-  currently take a Jackson `ObjectReader`).
 - [ ] Confirm the boolean property naming rule with the maintainer: `Boolean getX`
   for nullable tri-state values (`getReadOnly`, `getStable`) vs. `boolean isX`
   for two-state values (`isCompression`, `isUnlogged`).

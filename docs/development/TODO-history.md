@@ -7,6 +7,21 @@ Completed items, verification records and decided-not-to-do notes moved from
 Each entry describes the state when it was recorded; later entries or the main
 guides can supersede it.
 
+## Text map iteration public API
+
+- [x] Implemented on 2026-12-29: removed public `TextMapIterable` and its Jackson
+  `ObjectReader` constructors/getter. The implementation is package-private
+  `JacksonMapIterable`; the existing `DataFormat.createMapIterable` overloads
+  remain the public entry point. Parser behavior is unchanged and custom
+  `ObjectReader` injection is no longer supported. See [upgrading](../upgrading.md#text-map-iteration-without-jackson-in-the-public-api).
+  Verified on Java 25 with the Gradle Wrapper: focused `DataFormatMapIterableTest`
+  and `DataFormatPublicApiTest` (9 tests), then `:sqlapp-core:test`
+  (3057 tests, 1 skipped, no failures). A temporary init script redirected build
+  output to `build/text-map-verification` to avoid concurrent build output locks.
+  No external database was used. English/Japanese upgrading code and identifiers
+  match; the strict translation check reports 9 stale/invalid pages outside this
+  change and 27 optional untranslated module pages.
+
 ## Export table selection
 
 - [x] Implemented on 2026-12-28: `exportSchemaXml` now maps `includeTables` and

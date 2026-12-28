@@ -17,7 +17,7 @@
  * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
  */
 
-package dev.sqlapp.iterable;
+package dev.sqlapp.data.schemas.rowiterator;
 
 import java.io.File;
 import java.io.InputStream;
@@ -26,53 +26,50 @@ import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.Map;
 
+import dev.sqlapp.iterable.AbstractMapIterable;
 import tools.jackson.databind.ObjectReader;
 
-public class TextMapIterable extends AbstractMapIterable {
+final class JacksonMapIterable extends AbstractMapIterable {
 
 	private final ObjectReader objectReader;
 
-	public TextMapIterable(File file, ObjectReader objectReader) {
+	JacksonMapIterable(File file, ObjectReader objectReader) {
 		super(file);
 		this.objectReader = objectReader;
 	}
 
-	public TextMapIterable(Path path, ObjectReader objectReader) {
+	JacksonMapIterable(Path path, ObjectReader objectReader) {
 		super(path);
 		this.objectReader = objectReader;
 	}
 
-	public TextMapIterable(InputStream inputStream, ObjectReader objectReader) {
+	JacksonMapIterable(InputStream inputStream, ObjectReader objectReader) {
 		super(inputStream);
 		this.objectReader = objectReader;
 	}
 
-	public TextMapIterable(Reader reader, ObjectReader objectReader) {
+	JacksonMapIterable(Reader reader, ObjectReader objectReader) {
 		super(reader);
 		this.objectReader = objectReader;
 	}
 
-	public ObjectReader getObjectReader() {
-		return objectReader;
-	}
-
 	@Override
 	protected Iterator<Map<String, Object>> iterator(File file) {
-		return getObjectReader().readValues(file);
+		return objectReader.readValues(file);
 	}
 
 	@Override
 	protected Iterator<Map<String, Object>> iterator(Path path) {
-		return getObjectReader().readValues(path);
+		return objectReader.readValues(path);
 	}
 
 	@Override
 	protected Iterator<Map<String, Object>> iterator(InputStream inputStream) {
-		return getObjectReader().readValues(inputStream);
+		return objectReader.readValues(inputStream);
 	}
 
 	@Override
 	protected Iterator<Map<String, Object>> iterator(Reader reader) {
-		return getObjectReader().readValues(reader);
+		return objectReader.readValues(reader);
 	}
 }

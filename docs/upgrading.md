@@ -8,6 +8,22 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Text map iteration without Jackson in the public API
+
+`dev.sqlapp.iterable.TextMapIterable`, its four constructors accepting Jackson
+`ObjectReader`, and `getObjectReader()` have been removed from the public API.
+Use `DataFormat.CSV.createMapIterable(source)` (or `TSV`, `SSV`, `JSONL`, `YAML`)
+with a `File`, `Path`, `InputStream` or `Reader` instead. For example:
+
+```java
+var rows = DataFormat.CSV.createMapIterable(path);
+```
+
+The Jackson-backed iterator is now an internal implementation. Reading behavior
+is unchanged; this path still uses Jackson internally.
+Passing a custom `ObjectReader` is no longer supported. Close the returned
+`AutoCloseable` iterator when stopping before exhaustion.
+
 ## Read-only ROWVERSION entity properties
 
 In sqlapp-jdbc, Schema columns of DataType.ROWVERSION are now non-writable,

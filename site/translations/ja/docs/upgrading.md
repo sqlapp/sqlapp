@@ -5,6 +5,21 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## テキストの Map 反復処理から Jackson 型の公開を廃止 {#text-map-iteration-without-jackson-in-the-public-api}
+
+`dev.sqlapp.iterable.TextMapIterable`、Jackson の `ObjectReader` を受け取る4種類の
+コンストラクター、`getObjectReader()` を公開 API から削除しました。
+代わりに `DataFormat.CSV.createMapIterable(source)`（または `TSV`、`SSV`、`JSONL`、`YAML`）
+へ `File`、`Path`、`InputStream`、`Reader` を渡してください。使用例：
+
+```java
+var rows = DataFormat.CSV.createMapIterable(path);
+```
+
+Jackson を使用する Iterator は内部実装になりました。読み取り動作は変わらず、
+内部では引き続き Jackson を使用します。独自の `ObjectReader` を渡すことはできません。
+最後まで読み取る前に終了する場合は、返された `AutoCloseable` Iterator を閉じてください。
+
 ## 読み取り専用の ROWVERSION Entity プロパティ {#read-only-rowversion-entity-properties}
 
 sqlapp-jdbc では、Schema の DataType.ROWVERSION 列は手書き Entity へのマッピングも含めて
