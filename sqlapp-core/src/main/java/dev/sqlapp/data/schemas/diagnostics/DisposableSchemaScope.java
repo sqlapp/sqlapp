@@ -59,6 +59,9 @@ public final class DisposableSchemaScope {
 
 	public Schema read(String name) throws SQLException {
 		final SchemaReader reader = dialect.getCatalogReader().getSchemaReader();
+		if (reader.isSystemSchema(name)) {
+			throw new DiagnosticConfigurationException("System schema cannot be used as a disposable application scope: " + name);
+		}
 		reader.setCatalogName(catalogName);
 		reader.setSchemaName(name);
 		final List<Schema> schemas = reader.getAllFull(connection);

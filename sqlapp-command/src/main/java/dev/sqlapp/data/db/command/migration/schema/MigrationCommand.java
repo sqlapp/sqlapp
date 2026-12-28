@@ -563,6 +563,16 @@ public class MigrationCommand extends AbstractSqlCommand implements NoTransactio
 				return;
 			}
 		} else {
+			// Some products expose the NOT NULL implied by a history primary key
+			// as a named constraint. Keep that representation when the target
+			// column already requires NOT NULL; never try to drop it from the PK.
+			for (final var constraint : currentTable.getConstraints().getNotNullConstraints()) {
+				final var column = table.getColumns().get(constraint.getColumnName());
+				if (column != null && column.isNotNull() && !Boolean.FALSE.equals(constraint.getEnforced())
+						&& !table.getConstraints().contains(constraint.getName())) {
+					table.getConstraints().add(constraint.clone());
+				}
+			}
 			// Disabling validation must not discard previously recorded checksums.
 			if (!table.getColumns().contains(DbVersionHandler.CHECKSUM_COLUMN)
 					&& currentTable.getColumns().contains(DbVersionHandler.CHECKSUM_COLUMN)) {

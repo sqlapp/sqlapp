@@ -17,6 +17,18 @@ documentation change. Rows for Db2 for i, Db2 for z/OS, Dr.Sum, HiRDB,
 CockroachDB and AlloyDB were added on 2026-12-11 from their module READMEs;
 no tests were rerun for that update.
 
+## Migration replay verification
+
+On 2026-12-28, disposable-container replay tests passed on PostgreSQL 18.4,
+MySQL 8.4.13 (lower-case-table-names 0 and 1) and MariaDB 11.4.14. Coverage
+includes current-schema resolution, identifier case refusal, unrelated-schema
+preservation, success/failure cleanup, unchanged XML on failure, repeatables and
+zero schema-export differences in both directions. PostgreSQL also preserves
+another session's temporary table and excludes its own temporary namespaces.
+These runs use administrative container users. Restricted-role combinations,
+older releases and derived products are not verified by these tests. See the
+[replay guide](gradle-plugin/migration-replay.md#verified-database-scenarios).
+
 ## Java and Gradle
 
 | Component | Current baseline | Compatibility statement |

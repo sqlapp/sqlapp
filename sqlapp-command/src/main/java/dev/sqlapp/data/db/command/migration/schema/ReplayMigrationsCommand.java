@@ -83,13 +83,14 @@ public class ReplayMigrationsCommand extends AbstractSqlCommand {
 	private void replay(Connection connection) throws Exception {
 		connection.setAutoCommit(true);
 		final Dialect dialect = getDialect(connection);
+		final String catalogName = dialect.getCatalogReader().getCurrentCatalogName(connection);
 		final String current = dialect.getCatalogReader().getSchemaReader().getCurrentSchemaName(connection);
 		if (current == null || current.isBlank()) throw new CommandException("The replay connection has no current schema; configure one for replay history.");
 		final Set<String> selected = new LinkedHashSet<>(includeSchemas.isEmpty() ? List.of(current) : includeSchemas);
 		if ("schema".equals(target) && selected.size() != 1) throw new CommandException("Multiple output schemas require target = catalog.");
 		final Set<String> checked = new LinkedHashSet<>(selected);
 		checked.add(current);
-		final DisposableSchemaScope scope = new DisposableSchemaScope(connection, dialect, connection.getCatalog());
+		final DisposableSchemaScope scope = new DisposableSchemaScope(connection, dialect, catalogName);
 		final Set<String> initial = schemaNames(connection, dialect);
 		// Validation is outside the cleanup region: existing objects must never be dropped on refusal.
 		scope.checkEmpty(checked);
@@ -113,7 +114,7 @@ public class ReplayMigrationsCommand extends AbstractSqlCommand {
 			discoverCreated(connection, dialect, initial, created);
 			selected.addAll(created);
 			if ("schema".equals(target) && selected.size() != 1) throw new CommandException("Replay produced multiple schemas; use target = catalog.");
-			final Catalog catalog = new Catalog(connection.getCatalog());
+			final Catalog catalog = new Catalog(catalogName);
 			final var product = dialect.getRecordedProductVersionInfo(new dev.sqlapp.data.schemas.ProductVersionInfo()
 					.setName(connection.getMetaData().getDatabaseProductName())
 					.setMajorVersion(connection.getMetaData().getDatabaseMajorVersion())
@@ -206,9 +207,11 @@ public class ReplayMigrationsCommand extends AbstractSqlCommand {
 
 	private Set<String> schemaNames(Connection connection, Dialect dialect) throws SQLException {
 		final SchemaReader reader = dialect.getCatalogReader().getSchemaReader();
-		reader.setCatalogName(connection.getCatalog());
+		reader.setCatalogName(dialect.getCatalogReader().getCurrentCatalogName(connection));
 		final Set<String> names = new LinkedHashSet<>();
-		for (Schema schema : reader.getAll(connection)) names.add(schema.getName());
+		for (Schema schema : reader.getAll(connection)) {
+			if (!reader.isSystemSchema(schema.getName())) names.add(schema.getName());
+		}
 		return names;
 	}
 

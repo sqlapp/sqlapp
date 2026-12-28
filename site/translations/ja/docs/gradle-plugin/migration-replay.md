@@ -2,7 +2,7 @@
 
 [ドキュメント索引](../README.md) · [タスクリファレンス](task-reference.md)
 
-`replayMigrations` は空の使い捨て DB でマイグレーション SQL を実行し、変更前の Schema XML を作ります。出力を `generateDiffSql` に渡します。既存の XML だけのワークフローは引き続き DB 不要です。実装済みなのは空 DB からの再生のみで、baseline XML 対応と外部 DB の検証は未実施です。
+`replayMigrations` は空の使い捨て DB でマイグレーション SQL を実行し、変更前の Schema XML を作ります。出力を `generateDiffSql` に渡します。既存の XML だけのワークフローは引き続き DB 不要です。実装済みなのは空 DB からの再生のみで、baseline XML 対応は未実装です。使い捨てサーバーの検証結果は後述します。
 
 ## 設定 {#configuration}
 
@@ -25,7 +25,7 @@ tasks.named('generateDiffSql') {
 }
 ```
 
-[はじめに](getting-started.md)に従い、タスクの実行時クラスパスに JDBC ドライバーと方言を用意してください。実行を有効にする前に SQL ファイルを確認します。再生用の接続はタスクに設定する必要があり、migration 拡張の接続先は継承しません。DB はこの実行専用の使い捨て環境にしてください。この機能の外部 DB 検証は未実施です。[組み込み DB の実行例](../../examples/gradle/README.md#migration-replay)も参照してください。
+[はじめに](getting-started.md)に従い、タスクの実行時クラスパスに JDBC ドライバーと方言を用意してください。実行を有効にする前に SQL ファイルを確認します。再生用の接続はタスクに設定する必要があり、migration 拡張の接続先は継承しません。DB はこの実行専用の使い捨て環境にしてください。検証済みのサーバー版は後述します。[組み込み DB の実行例](../../examples/gradle/README.md#migration-replay)も参照してください。
 
 ## 設定項目と実行 {#settings-and-execution}
 
@@ -96,3 +96,12 @@ tasks.named('exportSchemaXml') {
 再生またはメタデータ読取に失敗すると、既存 XML を保持してタスクを失敗させ、後続の差分生成を停止します。明示的に作成物を保持する場合を除き、成功時も失敗時も後片付けを試みます。検査した既存スキーマ自体は残し、新規スキーマは削除します。後片付けの失敗は警告とし、読取に成功した XML は出力できます。再実行前に残存物を調査して削除してください。コマンドの結果 getter から対象範囲・警告・後片付けの失敗・保持状態・migration の詳細を参照できます。
 
 Java では `ReplayMigrationsCommand` に明示的な接続先、SQL ディレクトリ、出力ファイル、実行許可を設定し、`run()` を呼んで `getResult()` を確認します。
+
+## 検証済みの DB シナリオ {#verified-database-scenarios}
+
+使い捨て Docker テストは PostgreSQL 18.4、lower-case-table-names が0と1の MySQL 8.4.13、MariaDB 11.4.14 で成功しました。方言による現在スキーマの取得、大小だけが違う名前の拒否、対象外の既存スキーマの保持、成功・失敗時の後片付け、既存 XML の保護、repeatable、除外設定したスキーマエクスポートとの双方向の SQL 差分ゼロを確認しています。MySQL では Connector/J の既定の database term を使い、JDBC のスキーマ取得は null を返します。
+
+PostgreSQL のカタログ・toast・一時名前空間は再生時の一覧から除外し、使い捨て対象への明示指定も拒否します。再生が自身の一時表を作成している間も、別セッションの一時表は保持します。通常のエクスポート時のメタデータ探索は変更しません。PostgreSQL 18 が履歴表の主キー列に返す名前付き NOT NULL 制約は、履歴表の正規化で保持します。
+
+これらのテストはコンテナの管理ユーザーを使います。制限権限の組み合わせ、
+ほかのサーバー版、PostgreSQL 派生製品は未検証です。

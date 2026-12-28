@@ -8,6 +8,16 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Disposable database metadata safety
+
+Replay and rehearsal now use the dialect's catalog identity for metadata lookup;
+this fixes MySQL's default JDBC database term. The additive
+`SchemaReader.isSystemSchema` hook protects PostgreSQL system and temporary
+namespaces in disposable scopes without filtering normal metadata discovery.
+History definitions explicitly mark primary-key columns NOT NULL and preserve
+server-reported named NOT NULL constraints, fixing PostgreSQL 18 history
+normalization. No XML format or existing property names change.
+
 ## Export table metadata selection
 
 `exportSchemaXml` now honors `includeTables` and `excludeTables` for table

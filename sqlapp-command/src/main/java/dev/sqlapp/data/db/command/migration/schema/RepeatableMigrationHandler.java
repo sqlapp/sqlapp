@@ -30,7 +30,7 @@ public final class RepeatableMigrationHandler {
 		if (parts.length > 1) {
 			table.setSchemaName(parts[parts.length - 2]);
 		}
-		final Column executionId = new Column(EXECUTION_ID_COLUMN).setDataType(DataType.BIGINT);
+		final Column executionId = new Column(EXECUTION_ID_COLUMN).setDataType(DataType.BIGINT).setNotNull(true);
 		table.getColumns().add(executionId);
 		table.getColumns().add(new Column(NAME_COLUMN).setDataType(DataType.NVARCHAR).setLength(255));
 		table.getColumns().add(new Column(CHECKSUM_COLUMN).setDataType(DataType.NVARCHAR).setLength(71));

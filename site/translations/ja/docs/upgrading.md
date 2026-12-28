@@ -5,6 +5,15 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 使い捨て DB のメタデータの安全性 {#disposable-database-metadata-safety}
+
+再生とリハーサルは、メタデータ取得に方言のカタログ識別情報を使うようになり、
+MySQL の既定の JDBC database term に対応しました。追加の
+`SchemaReader.isSystemSchema` フックは通常のメタデータ探索を絞らずに、
+使い捨て対象で PostgreSQL のシステム・一時名前空間を保護します。
+履歴定義の主キー列は NOT NULL を明示し、サーバーが返す名前付き NOT NULL 制約を
+保持することで PostgreSQL 18 の履歴正規化に対応しました。XML 形式と既存のプロパティ名は変わりません。
+
 ## 表メタデータのエクスポート選択 {#export-table-metadata-selection}
 
 `exportSchemaXml` は表のメタデータと行の出力に `includeTables` と `excludeTables` を適用するように

@@ -5,7 +5,7 @@
 `replayMigrations` creates the before Schema XML from migration SQL on an empty,
 disposable database. Pass its output to `generateDiffSql`; the existing XML-only
 workflow still needs no database. Only empty-database replay is implemented.
-Baseline XML support and external-database verification are pending.
+Baseline XML support is pending. Verified disposable-server scenarios are listed below.
 
 ## Configuration
 
@@ -32,7 +32,7 @@ Provide the JDBC driver and dialect on the task runtime classpath as described
 in [Getting started](getting-started.md). Review the SQL files before enabling
 execution. The replay connection must be configured on the task: the migration
 extension's connection is never inherited. The database must be exclusive to
-this run and disposable. No external database has been verified for this feature.
+this run and disposable. Verified server scenarios are listed below.
 See the [embedded example](../../examples/gradle/README.md#migration-replay).
 
 ## Settings and execution
@@ -153,3 +153,22 @@ cleanup failure, retention and migration details through its result getter.
 
 For Java callers use `ReplayMigrationsCommand`, configure an explicit data source,
 SQL directory, output file and opt-in, then call `run()` and inspect `getResult()`.
+
+## Verified database scenarios
+
+Disposable Docker tests passed on PostgreSQL 18.4, MySQL 8.4.13 with both
+lower-case-table-names modes 0 and 1, and MariaDB 11.4.14. They cover the dialect's
+current-schema lookup, case-only mismatch refusal, unrelated-schema preservation,
+success/failure cleanup, XML preservation, repeatables and zero SQL differences
+against filtered schema export in both directions. MySQL uses Connector/J's
+default database term, where the JDBC schema accessor returns null.
+
+PostgreSQL catalog, toast and temporary namespaces are excluded from replay
+inventory and rejected as explicit disposable targets. A separate session's
+temporary table is preserved while replay creates its own temporary table.
+Normal export metadata discovery is unchanged. PostgreSQL 18's named NOT NULL
+constraints on history primary-key columns are retained during history-table
+normalization.
+
+These tests use container administrative users. Restricted-role combinations,
+other server versions and PostgreSQL-derived products have not been verified.

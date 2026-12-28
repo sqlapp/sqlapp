@@ -229,7 +229,7 @@ public final class DdlRehearsal {
 				}
 			}
 			catalogName = before instanceof Catalog catalog && catalog.getName() != null ? catalog.getName()
-					: connection.getCatalog();
+					: dialect.getCatalogReader().getCurrentCatalogName(connection);
 			for (final DbCommonObject<?> model : List.of(before, after)) {
 				for (final Schema schema : schemasOf(model)) {
 					final String name = schema.getName() != null ? schema.getName() : connection.getSchema();
