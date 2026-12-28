@@ -133,6 +133,8 @@ final class ImportValues {
 
 	/** Applies the requested normalization. */
 	Object normalize(final Object value) {
+		if (value instanceof EvaluatingImportReader.Value evaluated)
+			return new EvaluatingImportReader.Value(normalize(evaluated.value()), evaluated.original());
 		if (value instanceof ExcelReader.Cell cell) {
 			return normalize(cell.value(column.getDataType()));
 		}
@@ -165,6 +167,8 @@ final class ImportValues {
 
 	/** Whether the database stores the normalized value as NULL. */
 	boolean isNull(final Object value) {
+		if (value instanceof EvaluatingImportReader.Value evaluated)
+			return isNull(evaluated.value());
 		return value == null || emptyStringIsNull && "".equals(value) && isText();
 	}
 
@@ -177,6 +181,10 @@ final class ImportValues {
 	 * value.
 	 */
 	Object putJava(final Row row, Object value) throws InvalidException {
+		if (value instanceof EvaluatingImportReader.Failure failure)
+			throw new InvalidException(ImportError.Code.INVALID_VALUE, failure.detail());
+		if (value instanceof EvaluatingImportReader.Value)
+			return put(row, value);
 		final DataType type = column.getDataType();
 		if (value != null && type != null) {
 			if (type.isBinary()) {
@@ -224,6 +232,9 @@ final class ImportValues {
 	 * row value.
 	 */
 	Object put(final Row row, final Object value) throws InvalidException {
+		if (value instanceof EvaluatingImportReader.Value evaluated)
+			return evaluated.value() == null || evaluated.value() instanceof String
+					? put(row, evaluated.value()) : putJava(row, evaluated.value());
 		if (value == null) {
 			row.put(column.getName(), null);
 			return null;
@@ -269,6 +280,8 @@ final class ImportValues {
 	}
 
 	private Object convertValue(final Object value) throws InvalidException {
+		if (value instanceof EvaluatingImportReader.Failure failure)
+			throw new InvalidException(ImportError.Code.INVALID_VALUE, failure.detail());
 		if (value instanceof String text)
 			return convert(text);
 		if (value instanceof BigDecimal decimal && column.getDataType() != null && column.getDataType().isNumeric()

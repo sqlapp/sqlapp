@@ -108,7 +108,8 @@ final class ObjectImportRows implements RowInput {
 				operation)) {
 			for (final FileImport.ResolvedFile resolved : files) {
 				final String label = resolved.label();
-				try (var reader = new ObjectFileReader(resolved.path(), settings, format)) {
+				try (var reader = settings.evaluate(new ObjectFileReader(resolved.path(), settings, format),
+						binding, operation, true)) {
 					boolean eof = false;
 					while (errors.size() < settings.maxErrors()) {
 						final ImportReader.Line line = reader.read();
@@ -179,7 +180,8 @@ final class ObjectImportRows implements RowInput {
 			for (int i = 0; i < files.size(); i++) {
 				final FileImport.ResolvedFile resolved = files.get(i);
 				currentFile = resolved.label();
-				try (var reader = new ObjectFileReader(resolved.path(), settings, format)) {
+				try (var reader = settings.evaluate(new ObjectFileReader(resolved.path(), settings, format),
+						binding, operation, true)) {
 					ImportReader.Line line;
 					while ((line = reader.read()) != null) {
 						final List<ImportError> errors = new ArrayList<>();

@@ -1520,6 +1520,61 @@ ImportResult result = jdbc.importFile(Path.of("products.csv"))
         .merge();
 ```
 
+### External binary files and MVEL expressions
+
+For a column containing file paths rather than Base64, enable binary file input:
+
+```java
+jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .binaryFiles(Path.of("attachments"), "image")
+        .insert();
+```
+
+Column settings accept DB column names or mapped property names; header aliases
+configured with `mapColumn` are resolved before choosing the file columns. A field
+such as `photo.png` reads that file under the configured directory. NULL remains
+NULL, an empty path is an error, and an empty file becomes an empty byte array.
+Files must be regular. Resolved paths, including symbolic links, must remain under
+that directory unless `allowOutsideFileDirectory()` is explicitly enabled.
+`maxFileBytes(n)` changes the default 16 MiB limit per materialized binary value.
+The column's binary length is also checked. This is byte-array input, not streaming
+LOB input; database and bulk route support still apply. External database BLOB
+routes are not verified by this feature's tests. Export support is unchanged.
+
+For trusted input, opt into the whole-cell MVEL syntax used by Import commands:
+
+```java
+jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .expressions(Path.of("attachments"))
+        .expressionVariables(Map.of("imageName", "photo.png"))
+        .insert();
+```
+
+Cells can contain `${readFileAsBytes(imageName)}` or `${new File(imageName)}`.
+Expressions are disabled by default and are never evaluated in headers or ignored
+columns. Results are evaluated once per cell per pass, without recursive evaluation.
+File results become byte arrays. Evaluation/file reading precedes the existing
+normalization, type conversion and validation. Both settings share one file
+directory; the last directory supplied applies to both. If combined, a binary column
+can contain an expression returning bytes or an ordinary file path.
+
+MVEL is **not a sandbox**: it can run arbitrary Java, read outside the directory,
+and perform side effects. The directory restriction applies only to the plain path
+reader. Use trusted data and repeatable, side-effect-free expressions. MVEL file
+helpers and File results allocate their contents before `maxFileBytes(n)` checks
+the returned array; the limit does not bound arbitrary Java allocations or execution
+time.
+
+Validation and loading reread files and reevaluate expressions. Scalar results,
+including referenced binary bytes, participate in the content fingerprint. A changed
+result fails the import and rolls back target writes (or fails before applying
+staged rows). This does not undo expression side effects or make standalone
+validation a snapshot. Missing/unreadable files, invalid expressions and size-limit
+failures are located Import errors; the original input remains available through
+the error's value accessor.
+
 ### Multiple files and directories
 
 `importFiles(...)` and `importDirectory(...)` load multiple files into the same

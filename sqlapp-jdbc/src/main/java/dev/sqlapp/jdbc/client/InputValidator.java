@@ -139,7 +139,9 @@ final class InputValidator {
 				continue;
 			final Object read = line.values().get(i);
 			final Object value = field.values().normalize(read);
-			final String rawValue = javaValues || read == null ? null : read.toString();
+			final String rawValue = read instanceof EvaluatingImportReader.Value evaluated ? evaluated.original()
+					: read instanceof EvaluatingImportReader.Failure failure ? failure.original()
+							: javaValues || read == null ? null : read.toString();
 			ImportError.Code code = null;
 			String detail = null;
 			Object step4Value = null;
