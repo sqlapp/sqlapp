@@ -163,3 +163,15 @@ This example uses only a private in-memory HSQLDB database. Follow the setup abo
 ```
 
 The example uses dedicated replay SQL. See the [replay guide](../../docs/gradle-plugin/migration-replay.md).
+
+To start from the included version-5 baseline instead, run:
+
+```shell
+./gradlew -p examples/gradle replayMigrations -PuseLocalSqlapp=true -PreplayBaseline=true
+```
+
+This applies `replay-baseline.gradle` after the regular replay configuration.
+It marks the deliberately invalid covered version 1 without executing it, then
+executes version 10 and the repeatable view. The output is
+`build/schema/replay-baseline-before.xml`. Both examples use private in-memory
+databases; neither reads the migration extension's connection.

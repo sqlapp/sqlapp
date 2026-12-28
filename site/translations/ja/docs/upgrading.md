@@ -5,6 +5,21 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 再生の baseline {#replay-baseline}
+
+`replayMigrations` に、組で指定する入力 `baselineSchemaFile` と `baselineVersion` を追加しました。
+`baselineHistoryTableName` の既定値は本来の migration 履歴名、未設定なら
+`changelog` で、baseline の履歴除外だけに使います。実行は引き続き専用の履歴と
+タスクに明示した接続先を使います。baseline がある場合、空の
+`includeSchemas` は現在スキーマの代わりに baseline のスキーマを選びます。
+[baseline ガイド](gradle-plugin/migration-replay.md#starting-from-a-baseline)を参照してください。
+
+エクスポートした baseline のカタログ名は使い捨て DB と異なっていても構いません。
+両方の名前を警告に示し、接続先のカタログにオブジェクトを作成します。
+製品の確認、スキーマ名の完全一致、変更前の空確認は引き続き必要です。
+PostgreSQL のスキーマ・カタログ出力と MySQL/MariaDB の baseline は、
+使い捨てコンテナで全 SQL の再生結果との差分ゼロをテストしています。
+
 ## 使い捨て DB のメタデータの安全性 {#disposable-database-metadata-safety}
 
 再生とリハーサルは、メタデータ取得に方言のカタログ識別情報を使うようになり、

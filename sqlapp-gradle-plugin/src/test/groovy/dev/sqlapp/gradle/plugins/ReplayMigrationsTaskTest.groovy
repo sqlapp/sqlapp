@@ -9,6 +9,42 @@ import dev.sqlapp.data.schemas.SchemaUtils
 class ReplayMigrationsTaskTest extends AbstractTaskTest {
 
     @Test
+    void mapsBaselineSettingsAndOnlyInheritsItsHistoryNameForStripping() {
+        def project = createProject(testProjectDir)
+        project.plugins.apply(DbPlugin)
+        def sql = new File(testProjectDir, 'sql'); sql.mkdirs()
+        new File(sql, '1_old.sql').text = 'INVALID COVERED SQL;'
+        new File(sql, '10_new.sql').text = 'ALTER TABLE REPLAY_CUSTOMER ADD EMAIL VARCHAR(200);'
+        def baseline = new File(testProjectDir, 'baseline.xml')
+        baseline.bytes = new File('../examples/gradle/src/replay/baseline.xml').bytes
+        def migration = project.extensions.getByName('migration')
+        migration.sqlDirectory.set(sql)
+        migration.dataSource.jdbcUrl.set('jdbc:must-never-be-opened:production')
+        migration.changeTable.name.set('PUBLIC.original_history')
+        def task = project.tasks.named('replayMigrations', ReplayMigrationsTask).get()
+        assertEquals('PUBLIC.original_history', task.baselineHistoryTableName.get())
+        task.baselineHistoryTableName.set('PUBLIC.changelog')
+        task.baselineSchemaFile.set(baseline)
+        task.baselineVersion.set(5L)
+        task.replayEnabled.set(true)
+        task.outputFile.set(new File(testProjectDir, 'before.xml'))
+        task.dataSource {
+            driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+            jdbcUrl = 'jdbc:hsqldb:mem:baselineTask' + UUID.randomUUID().toString().replace('-', '')
+            username = 'SA'
+            password = ''
+        }
+        task.exec()
+        def command = task.internalCommand()
+        assertEquals(baseline, command.baselineSchemaFile)
+        assertEquals(5L, command.baselineVersion)
+        assertEquals('PUBLIC.changelog', command.baselineHistoryTableName)
+        assertEquals([1L], command.baselineAppliedVersions)
+        assertEquals([10L], command.result.migration().committedVersions())
+        assertNotNull(SchemaUtils.readXml(task.outputFile.get().asFile).tables.get('REPLAY_CUSTOMER').columns.get('EMAIL'))
+    }
+
+    @Test
     void neverInheritsMigrationConnectionOrOperationalSettings() {
         def project = createProject(testProjectDir)
         project.plugins.apply(DbPlugin)

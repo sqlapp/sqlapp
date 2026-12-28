@@ -70,7 +70,7 @@
   "docs/schema/html-documentation.md": "778d7244049cf2672c6f0908a9874f52eac654b87a7f026f05f45b5911cb3afc",
   "docs/schema/jdbc-metadata.md": "d241857ca196a0d1bcb9e945d8565bba1c423cb52726744dbdaaddb92d8d6005",
   "docs/schema/projections.md": "60f45fe3891887299f41e59f8bedb2914e5dde56977d96378de02c8c8ba466b5",
-  "docs/upgrading.md": "4badcaed4c33316ef74b7970c35d0362cb7ab7bb0b710ebadfc26d9a3b9d490c",
+  "docs/upgrading.md": "24626a50aa1edf929a30fc12d5e096001149ea2513288a159b11260e9009d24e",
   "docs/gradle-plugin/partition-maintenance.md": "ed21ccf6c1d0197516f01151d71daeb526067eb231939da565123327a3f4b5fa",
   "docs/development/ai-guide.md": "5a6ef440a0423c9824472db561318d103a8b6d4a9e4cd3a99c5a196e3bf238e4",
   "docs/development/design-principles.md": "644e67c884ef1929a3440054609f49b7108ef06b57e7611b5a6328d7ea2895ab",
@@ -105,5 +105,5 @@
   "docs/gradle-plugin/slow-query-report.md": "81a784d695c964d7ec0f5700755c988fbfbb746c8d3b8c85e63b63cdf85dd6cd",
   "docs/data/generator-reference.md": "e0ef2785ac3e27f21668e04a350f39bcddcb27ac7cc20a729090d211a3f2532b",
   "docs/development/dialect-feature-matrix.md": "3bd8a98fe14276db4b2cc8dfba22f3ffbebe57782bae2c1118023d8a445e4014",
-  "docs/gradle-plugin/migration-replay.md": "fe81b665d4a48a7f4cb9b9c6eb415ce57cb5f6fb22d01bf54b5214ab9a3429eb"
+  "docs/gradle-plugin/migration-replay.md": "b3f0cccf00e51a13987dbcd0550da4503592c8cce5e82efeda8b34df9f3698c3"
 }

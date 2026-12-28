@@ -1,0 +1,7 @@
+// Apply after replay.gradle; run with -PreplayBaseline=true in this example.
+tasks.named('replayMigrations') {
+    baselineSchemaFile = layout.projectDirectory.file('src/replay/baseline.xml')
+    baselineVersion = 5L
+    sqlDirectory = layout.projectDirectory.dir('src/replay/baseline-sql')
+    outputFile = layout.buildDirectory.file('schema/replay-baseline-before.xml')
+}

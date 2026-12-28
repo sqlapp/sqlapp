@@ -23,11 +23,16 @@ class ConfigurationCacheTest {
 	@TempDir
 	File testProjectDir
 
-    @Test
-    void replayMigrationsReusesConfigurationCacheAndAlwaysRuns() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    void replayMigrationsReusesConfigurationCacheAndAlwaysRuns(boolean baseline) {
         new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-replay'\n"
         def sql = new File(testProjectDir, 'sql'); sql.mkdirs()
         new File(sql, '1_create.sql').text = 'CREATE TABLE T(ID INT);'
+        if (baseline) {
+            new File(sql, '1_create.sql').text = 'INVALID COVERED SQL;'
+            new File(testProjectDir, 'baseline.xml').text = '<schema name="PUBLIC"><tables><table name="T"><columns><column name="ID" dataType="INT"/></columns></table></tables></schema>'
+        }
         def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
         def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
         new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
@@ -38,6 +43,7 @@ migration {
     dataSource { jdbcUrl = 'jdbc:must-never-be-opened:production' }
 }
 replayMigrations {
+    ${baseline ? "baselineSchemaFile = layout.projectDirectory.file('baseline.xml'); baselineVersion = 1L" : ''}
     runtimeClasspath.from(files(${hsqlDriver}, ${hsqlDialect}))
     replayEnabled = true
     outputFile = layout.buildDirectory.file('schema/before.xml')
@@ -61,19 +67,27 @@ replayMigrations {
         assertTrue(new File(testProjectDir, 'build/schema/before.xml').text.contains('name="T"'))
     }
 
-    @Test
-    void runnableReplayExampleExecutesWithTheLocalPlugin() {
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    void runnableReplayExampleExecutesWithTheLocalPlugin(boolean baseline) {
         new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'replay-example'\n"
         def example = new File('../examples/gradle').canonicalFile
         new File(testProjectDir, 'replay.gradle').bytes = new File(example, 'replay.gradle').bytes
+        new File(testProjectDir, 'replay-baseline.gradle').bytes = new File(example, 'replay-baseline.gradle').bytes
         def sql = new File(testProjectDir, 'src/replay/sql'); sql.mkdirs()
         new File(example, 'src/replay/sql').listFiles().each { source ->
             new File(sql, source.name).bytes = source.bytes
         }
+        def baselineSql = new File(testProjectDir, 'src/replay/baseline-sql'); baselineSql.mkdirs()
+        new File(example, 'src/replay/baseline-sql').listFiles().each { source ->
+            new File(baselineSql, source.name).bytes = source.bytes
+        }
+        new File(testProjectDir, 'src/replay/baseline.xml').bytes = new File(example, 'src/replay/baseline.xml').bytes
         def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
         def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
         new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
 apply from: 'replay.gradle'
+${baseline ? "apply from: 'replay-baseline.gradle'" : ''}
 tasks.named('replayMigrations') {
     runtimeClasspath.from(files(${hsqlDriver}, ${hsqlDialect}))
 }
@@ -81,7 +95,7 @@ tasks.named('replayMigrations') {
         def result = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
                 .withArguments(':replayMigrations', '--offline', '--stacktrace').build()
         assertEquals(TaskOutcome.SUCCESS, result.task(':replayMigrations').outcome)
-        def xml = new File(testProjectDir, 'build/schema/replay-before.xml').text
+        def xml = new File(testProjectDir, baseline ? 'build/schema/replay-baseline-before.xml' : 'build/schema/replay-before.xml').text
         assertTrue(xml.contains('REPLAY_CUSTOMER_VIEW'), xml)
         assertTrue(xml.contains('EMAIL'), xml)
         assertTrue(!xml.contains('__sqlapp_replay_history'), xml)

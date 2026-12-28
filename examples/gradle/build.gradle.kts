@@ -382,3 +382,6 @@ tasks
 
 // Embedded replay example, with a connection independent of migration.
 apply(from = "replay.gradle")
+if (providers.gradleProperty("replayBaseline").isPresent) {
+    apply(from = "replay-baseline.gradle")
+}

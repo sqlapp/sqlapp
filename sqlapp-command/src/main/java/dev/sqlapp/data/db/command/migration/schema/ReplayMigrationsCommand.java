@@ -49,6 +49,9 @@ public class ReplayMigrationsCommand extends AbstractSqlCommand {
 	private List<String> includeSchemas = List.of();
 	private String target = "schema";
 	private File outputFile;
+	private File baselineSchemaFile;
+	private Long baselineVersion;
+	private String baselineHistoryTableName = "changelog";
 
 	public record Result(List<String> schemas, List<String> warnings, String cleanupFailure,
 			boolean objectsKept, MigrationExecutionReport migration) {
@@ -60,12 +63,21 @@ public class ReplayMigrationsCommand extends AbstractSqlCommand {
 
 	@Setter(lombok.AccessLevel.NONE)
 	private Result result;
+	@Setter(lombok.AccessLevel.NONE)
+	private List<Long> baselineAppliedVersions = List.of();
 
 	@Override
 	protected void doRun() {
 		result = null;
+		baselineAppliedVersions = List.of();
 		validateConfiguration();
-		executeNoTranAndClose(getDataSource(), connection -> replay(connection));
+		final ReplayBaseline baseline;
+		try {
+			baseline = baselineSchemaFile == null ? null : new ReplayBaseline(baselineSchemaFile, baselineHistoryTableName);
+		} catch (Exception e) {
+			throw new CommandException("Invalid baselineSchemaFile: " + e.getMessage(), e);
+		}
+		executeNoTranAndClose(getDataSource(), connection -> replay(connection, baseline));
 	}
 
 	private void validateConfiguration() {
@@ -78,15 +90,20 @@ public class ReplayMigrationsCommand extends AbstractSqlCommand {
 		if (outputFile == null) throw new CommandException("Set outputFile for the before Schema XML.");
 		if (!"catalog".equals(target) && !"schema".equals(target)) throw new CommandException("target must be catalog or schema.");
 		if (includeSchemas == null || includeSchemas.stream().anyMatch(s -> s == null || s.isBlank())) throw new CommandException("includeSchemas must contain explicit schema names.");
+		if ((baselineSchemaFile == null) != (baselineVersion == null)) throw new CommandException("Set baselineSchemaFile and baselineVersion together.");
+		if (baselineSchemaFile != null && !baselineSchemaFile.isFile()) throw new CommandException("baselineSchemaFile must name an existing Schema XML file.");
 	}
 
-	private void replay(Connection connection) throws Exception {
+	private void replay(Connection connection, ReplayBaseline baseline) throws Exception {
 		connection.setAutoCommit(true);
 		final Dialect dialect = getDialect(connection);
 		final String catalogName = dialect.getCatalogReader().getCurrentCatalogName(connection);
 		final String current = dialect.getCatalogReader().getSchemaReader().getCurrentSchemaName(connection);
 		if (current == null || current.isBlank()) throw new CommandException("The replay connection has no current schema; configure one for replay history.");
-		final Set<String> selected = new LinkedHashSet<>(includeSchemas.isEmpty() ? List.of(current) : includeSchemas);
+		if (baseline != null) baseline.validate(connection, catalogName);
+		final Set<String> selected = new LinkedHashSet<>(includeSchemas.isEmpty()
+				? baseline == null ? List.of(current) : baseline.schemas() : includeSchemas);
+		if (baseline != null && !selected.containsAll(baseline.schemas())) throw new CommandException("includeSchemas must include every baseline schema: " + baseline.schemas());
 		if ("schema".equals(target) && selected.size() != 1) throw new CommandException("Multiple output schemas require target = catalog.");
 		final Set<String> checked = new LinkedHashSet<>(selected);
 		checked.add(current);
@@ -95,12 +112,21 @@ public class ReplayMigrationsCommand extends AbstractSqlCommand {
 		// Validation is outside the cleanup region: existing objects must never be dropped on refusal.
 		scope.checkEmpty(checked);
 		final List<String> warnings = new ArrayList<>();
+		if (baseline != null) {
+			warnings.addAll(baseline.warnings());
+			baseline.warnings().forEach(this::warn);
+		}
 		final DbVersionFileHandler discovery = new DbVersionFileHandler();
 		discovery.setUpSqlDirectory(sqlDirectory);
 		discovery.setRecursive(recursive);
 		discovery.setEncoding(getEncoding());
 		discovery.setSqlSplitter(dialect.createSqlSplitter());
-		if (discovery.read().isEmpty() && (!repeatableMigrations || RepeatableMigrationFile.read(sqlDirectory,
+		final var files = discovery.read();
+		if (baseline != null && !files.isEmpty() && baselineVersion > files.getLast().getVersionNumber()) {
+			warnings.add("baselineVersion " + baselineVersion + " exceeds the highest available SQL version " + files.getLast().getVersionNumber() + ". Check the declared baseline boundary.");
+			warn(warnings.getLast());
+		}
+		if (baseline == null && files.isEmpty() && (!repeatableMigrations || RepeatableMigrationFile.read(sqlDirectory,
 				recursive, getEncoding(), dialect.createSqlSplitter()).isEmpty())) {
 			warnings.add("sqlDirectory contains neither versioned SQL nor an enabled repeatable; the before schema may be empty.");
 			warn(warnings.getLast());
@@ -110,6 +136,15 @@ public class ReplayMigrationsCommand extends AbstractSqlCommand {
 		final List<String> created = new ArrayList<>();
 		Path temporary = null;
 		try {
+			if (baseline != null) {
+				baseline.create(connection, dialect, catalogName, initial);
+				final MigrationInsertCommand mark = new MigrationInsertCommand();
+				configureMigration(mark);
+				mark.setRepeatableMigrations(false);
+				mark.setLastChangeToApply(baselineVersion);
+				mark.run();
+				baselineAppliedVersions = List.copyOf(mark.getExecutionReport().committedVersions());
+			}
 			migration.run();
 			discoverCreated(connection, dialect, initial, created);
 			selected.addAll(created);

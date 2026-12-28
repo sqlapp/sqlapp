@@ -19,6 +19,12 @@
 双方向の差分ゼロを確認しました。PostgreSQL では別セッションの一時表を保持し、
 再生自身の一時名前空間を除外することも確認しました。管理ユーザーでの検証です。
 制限権限の組み合わせ、旧版、派生製品はこのテストでは未検証です。
+baseline の再生では追加で PostgreSQL の proddb から出力したスキーマ・カタログの XML を
+未編集で replaydb に再生し、MySQL と MariaDB でも出力済みの baseline を確認しています。
+外部キー・索引・ビューは全 SQL の再生結果と双方向の差分がありません。
+baseline のカタログ名が異なる場合は警告し、再生先のカタログを使います。
+製品の互換性、スキーマ名の完全一致、対象が空であることは引き続き必要です。
+設定と失敗時のケースはインメモリ HSQLDB でもテストしています。
 [再生ガイド](gradle-plugin/migration-replay.md#verified-database-scenarios)を参照してください。
 
 ## Java および Gradle {#java-and-gradle}

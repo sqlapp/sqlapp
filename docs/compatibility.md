@@ -26,7 +26,13 @@ preservation, success/failure cleanup, unchanged XML on failure, repeatables and
 zero schema-export differences in both directions. PostgreSQL also preserves
 another session's temporary table and excludes its own temporary namespaces.
 These runs use administrative container users. Restricted-role combinations,
-older releases and derived products are not verified by these tests. See the
+older releases and derived products are not verified by these tests. Baseline
+replay additionally covers PostgreSQL schema and catalog exports from proddb
+replayed unchanged in replaydb, and exported baselines on MySQL and MariaDB.
+Foreign keys, indexes and views match full SQL replay in both diff directions.
+A different baseline catalog name warns and uses the replay catalog; product
+compatibility, exact schema identities and empty-target checks remain required.
+Configuration and failure cases are also tested with in-memory HSQLDB. See the
 [replay guide](gradle-plugin/migration-replay.md#verified-database-scenarios).
 
 ## Java and Gradle

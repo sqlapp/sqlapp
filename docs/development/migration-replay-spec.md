@@ -2,12 +2,13 @@
 
 [Development index](README.md) · [Migration TODO](TODO.md) · [DDL rehearsal](../gradle-plugin/ddl-rehearsal.md)
 
-Status: stage 1 implemented; stages 2 and 3 pending. Updated: 2026-12-28.
+Status: stages 1 and 2 implemented; stage 3 verified on the server versions below. Updated: 2026-12-28.
 
 The independent task and the scope below are agreed. Empty-database replay is
 implemented as `ReplayMigrationsCommand` and `replayMigrations`; see the
-[user guide](../gradle-plugin/migration-replay.md). Baseline settings below remain
-planned API, and external-database verification remains pending.
+[user guide](../gradle-plugin/migration-replay.md). Baseline replay is implemented;
+disposable-container verification covers PostgreSQL 18.4, MySQL 8.4.13 and
+MariaDB 11.4.14. Other versions and restricted-role combinations remain unverified.
 
 ## Purpose and entry point
 
@@ -21,7 +22,7 @@ replayMigrations {
     replayEnabled = true
     outputFile = layout.buildDirectory.file('schema/before.xml')
     // Optional: includeSchemas, keepObjects, target ('schema' by default; 'catalog' for multiple schemas)
-    // Stage 2: baselineSchemaFile together with baselineVersion
+    // Optional: baselineSchemaFile together with baselineVersion
 }
 tasks.named('generateDiffSql') {
     originalFile = tasks.named('replayMigrations').flatMap { it.outputFile }
@@ -98,7 +99,8 @@ Do not remove application tables by a substring or suffix match.
 The target XML must also omit real migration history: document configuring
 `exportSchemaXml.excludeObjects` for the versioned and repeatable history tables.
 Otherwise a history table present only in target would generate CREATE SQL.
-The table-only filter is not mapped to the export command. For catalog output,
+The subsequent export-filter fix also maps table-only selection to the command.
+For catalog output,
 also filter target roles, users, memberships, privileges, settings and system
 schemas; the [guide's tested catalog example](../gradle-plugin/migration-replay.md)
 uses explicit schema inclusion and a converter for catalog-level collections.
@@ -115,6 +117,27 @@ a separate decision, outside replay implementation.
 Require `baselineSchemaFile` and `baselineVersion` together. The version explicitly
 states the last change already represented by the XML; do not infer it from XML
 content or the first SQL filename.
+
+When no schemas are explicitly selected, select all named baseline schemas.
+Explicit `includeSchemas` must cover every baseline schema. These schemas and
+the current history schema enter the empty-target check before any mutation.
+Multiple baseline schemas require catalog output.
+
+The additive `baselineHistoryTableName` selects only the original history pair
+to strip: inherit the migration change-table name for this purpose, otherwise
+use `changelog`. It never configures replay's execution history or connection.
+The standalone command uses the same default. Accept table or schema.table;
+require qualification when an unqualified name matches multiple baseline
+schemas. Remove history before checking for row data. Reject remaining
+application rows with an instruction to export without rows and use setup SQL.
+Require Schema or Catalog roots with named schemas and a compatible product.
+When both baseline and dialect expose different catalog names, emit a warning
+naming both and create baseline objects in the connected replay catalog.
+Production exports may therefore be used in a differently named disposable DB.
+Product compatibility, exact schema names and pre-mutation empty checks remain
+unchanged; catalog-name differences are not grounds for refusal.
+Catalog server collections and settings are omitted with a warning; required
+server objects remain explicit environment prerequisites.
 
 1. Read the baseline, remove real history objects, and create its objects using
    the connected dialect's Schema SQL factories in the checked scope.
@@ -235,6 +258,155 @@ and executed version 10; history configured as `APP.changelog` failed before V1
 could create `APP`. These reported checks have not been independently rerun here
 and do not verify the replay task or external databases. Implementation checks
 are recorded separately below.
+
+## Subsequent baseline and container implementation
+
+The historical stage-1 notes below describe the checks at that point; this
+section supersedes their pending-baseline and pending-server statements.
+
+The table-filter fix maps export table include/exclude properties to the shared
+table selector while retaining schema/object filters and non-table objects.
+Command and Gradle task tests exercise actual XML and row output.
+
+Container verification found two problems that embedded tests could not expose.
+MySQL's JDBC current catalog is the database, but its metadata catalog filter
+uses a different identity; replay and rehearsal now obtain the catalog through
+the dialect reader. PostgreSQL 18 exposes history primary-key NOT NULL as named
+constraints. History definitions now state NOT NULL explicitly and retain the
+server's corresponding enforced constraints during normalization.
+
+The additive SchemaReader system-schema classifier defaults to false. PostgreSQL
+classifies information_schema and its reserved pg_ namespaces, including temp and
+toast. Disposable scope reads reject these targets, and replay excludes them from
+its inventories. Normal export discovery is unchanged. PostgreSQL-family readers
+in Aurora PostgreSQL, AlloyDB, EDB Oracle, YugabyteDB and openGauss intentionally
+inherit this safety classification; a cross-dialect unit test records it. This is
+not real-server replay verification of those products.
+
+Baseline creation lives in the command module and composes Schema SQL factories,
+history-only marking and normal migration. No dependency or XML format change is
+needed. Public additions are the three baseline properties and the command's
+baseline-applied-versions getter. Existing no-baseline behavior is retained.
+Additional documented constraints are paired inputs, schema-only application
+content, named schema roots, unambiguous history selection and explicit coverage
+of baseline schemas. A missing SQL directory still fails even with a baseline.
+
+HSQLDB tests cover covered SQL that must not execute, disabled repeatables during
+marking, pruned and empty histories, boundaries above available files, hook order,
+original history stripping with rows, ambiguous history names, server-object
+warnings, multi-schema selection, refusal without cleanup, partial baseline
+creation failure and old-XML protection. Gradle tests cover property mapping,
+safe connection isolation, Configuration Cache reuse and both executable examples.
+
+Disposable Docker cases passed on PostgreSQL 18.4, MySQL 8.4.13 with
+lower-case-table-names 0 and 1, and MariaDB 11.4.14. Five cases cover empty replay,
+cleanup after SQL failure, old XML preservation, unrelated schemas, identifier
+case refusal, repeatables and zero export differences in both directions.
+PostgreSQL's separate temporary-session case preserves another session's table.
+These tests own their containers, do not reuse them, and accept no external URL.
+Baseline execution, restricted roles, older server releases and derived products
+are not covered by these Docker cases. No existing external or production DB was
+accessed.
+
+### Whole-suite verification
+
+The isolated build-directory init script shown in the historical verification
+section was retained to avoid sharing default outputs with concurrent builds.
+The repository wrapper ran the following command (the machine-local Gradle cache
+location override is omitted):
+
+```powershell
+$replayInitPath = Join-Path $env:TEMP 'sqlapp-replay-review.init.gradle'
+.\gradlew.bat --init-script $replayInitPath :sqlapp-core:test :sqlapp-core-hsql:test :sqlapp-command:test :sqlapp-gradle-plugin:test :sqlapp-core-postgres:test --tests '*PostgresSystemSchemaTest' :sqlapp-core-dialect-test:test --tests '*DerivedProductSchemaScopeTest' --tests '*DerivedProductHealthCheckTest' :sqlapp-core-dialect-test:dockerTest --tests '*MigrationReplayDockerTest' --console=plain
+```
+
+Result: BUILD SUCCESSFUL in 8m 42s. Full suites: core 3049 cases (one skipped),
+HSQLDB 244, command 1660 (38 skipped), Gradle plugin 218. Focused PostgreSQL
+namespace test: one case; cross-dialect inheritance/health tests: four cases;
+Docker replay: five cases. Total: 5181 cases, 5142 passed, 39 skipped, zero
+failures/errors. The final explicit baseline catalog-identity guard and its
+additional test were added after this whole-suite run and validated by the
+focused command below rather than claiming a second whole-suite execution.
+
+```powershell
+.\gradlew.bat --init-script $replayInitPath :sqlapp-command:test --tests '*ReplayMigrationsBaselineTest' :sqlapp-gradle-plugin:test --tests '*ReplayMigrationsTaskTest' --tests '*ConfigurationCacheTest.replayMigrationsReusesConfigurationCacheAndAlwaysRuns' --tests '*ConfigurationCacheTest.runnableReplayExampleExecutesWithTheLocalPlugin' --tests '*SkillExamplesTest' --console=plain
+```
+
+Final focused result: BUILD SUCCESSFUL in 1m 48s; 13 baseline command cases
+and 13 Gradle cases (three task, four Configuration Cache/example and six public
+skill examples) passed, zero skipped/failures/errors. This includes the extra
+catalog-identity test not present in the whole-suite count above.
+
+Site script tests passed all seven cases. Changed-file whitespace checks passed
+with CRLF-aware Git settings. The documentation checker retains the existing
+unreachable configuration-cache audit page. Translation checking has no missing
+required pages and retains five pre-existing stale/identifier-drift findings:
+compatibility, development roadmap, command API, plugin index and task reference.
+Only the replay guide, table-export guide and upgrade-guide manifest entries
+were accepted; additions to the two already-drifting pages were translated
+without accepting their unrelated drift. No tracked generated files were
+intentionally changed. A final Docker inventory showed no running containers.
+Unrelated classpath, desktop-distribution and Swing work was preserved.
+
+## Baseline catalog portability review follow-up
+
+The previous whole-suite record includes an exact catalog-identity guard that
+the subsequent review found unnecessarily restrictive for production exports.
+The implemented policy now warns with both names and creates baseline objects
+in the connected replay catalog. Product mismatch remains an error; exact
+schema-name checks, empty-target refusal, cleanup and output protection remain
+unchanged. This supersedes the guard described in the historical verification.
+
+The warning-only HSQLDB test verifies both the warning and successful creation
+in the replay catalog. The new `MigrationReplayBaselineDockerTest` exports an
+actual version-1 database, retaining its original catalog identity and history
+tables without editing the XML. Two PostgreSQL 18.4 cases use schema and catalog
+exports from proddb and replay them in replaydb; full SQL replay uses a third
+database in the same disposable container. One case each covers MySQL 8.4 and
+MariaDB 11.4. Foreign keys, named indexes and views must match the full SQL
+replay in both diff directions. The exported PostgreSQL source rows remain
+untouched. All four cases and the 13 baseline command cases passed.
+
+The first Docker run found a related reference-binding problem: cloned foreign
+key columns could retain their source-model owners. After changing catalog name,
+the SQL factory then treated the relationship as external and generated the
+child before its parent. Baseline creation now resolves internal target columns
+against its own Schema model before changing catalog identity, then rebinds
+those references. This keeps shared SQL dependency ordering intact without
+changing the core Schema model or rebinding genuine external catalog targets.
+
+The reviewer separately reported 6579 cases across seven modules, zero
+failures and 83 skipped, and baseline round trips on PostgreSQL, MySQL and
+MariaDB. Those are reviewer-provided results; they are not counted as tests run
+by this implementation agent.
+
+The final regression command uses the same isolated build-directory init script
+as above and only disposable Docker containers:
+
+```powershell
+.\gradlew.bat --init-script $replayInitPath :sqlapp-command:test :sqlapp-gradle-plugin:test --tests '*ReplayMigrationsTaskTest' --tests '*ExportSchemaXmlTaskTest' --tests '*ConfigurationCacheTest.replayMigrationsReusesConfigurationCacheAndAlwaysRuns' --tests '*ConfigurationCacheTest.runnableReplayExampleExecutesWithTheLocalPlugin' --tests '*ConfigurationCacheTest.replayGuideExportsAndBothDiffTasksProduceNoSql' --tests '*SkillExamplesTest' :sqlapp-core-dialect-test:dockerTest --tests '*MigrationReplayDockerTest' --tests '*MigrationReplayBaselineDockerTest' --console=plain
+```
+
+Final result: BUILD SUCCESSFUL in 10m 36s. Command: 1661 cases, 38 skipped;
+selected Gradle tests: 18 passed; Docker: nine passed. Total: 1688 cases,
+1650 passed, 38 skipped, zero failures/errors. The first focused run corrected
+a test assumption that a schema-root replay XML serializes its parent catalog;
+the catalog-root assertion and an actual table query now verify the destination.
+The first new Docker run then exposed the reference-binding issue described
+above; all four cases passed after correction. During the final combined run,
+the Rancher Desktop backend entered ERROR and its Docker named pipe disappeared.
+Starting the backend again without resetting data restored the API; Testcontainers
+retried the interrupted container and the combined build completed successfully.
+
+The site script suite passed all seven cases. The documentation checker still
+reports the pre-existing unreachable configuration-cache audit page. Translation
+checks retain existing drift/staleness outside the reviewed changes. Only this
+task's manifest entries and partial upgrade-guide notes belong to these commits;
+concurrent Desktop/README notes and their manifest changes remain separate.
+Older engines, restricted-role combinations, derived-product servers, the full
+seven-module suite, publication and the complete standalone example build were
+not rerun for this review correction. Actual example tasks and Configuration
+Cache were exercised by TestKit. No existing external or production DB was used.
 
 ## Stage 1 implementation and verification
 

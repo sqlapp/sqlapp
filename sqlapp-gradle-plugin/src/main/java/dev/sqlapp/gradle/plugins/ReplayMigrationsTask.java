@@ -8,6 +8,7 @@ import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputDirectory;
+import org.gradle.api.tasks.InputFile;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.OutputFile;
 import org.gradle.api.tasks.PathSensitive;
@@ -34,10 +35,12 @@ public abstract class ReplayMigrationsTask extends AbstractDbTask<ReplayMigratio
 		getKeepObjects().convention(false);
 		getTarget().convention("schema");
 		getIncludeSchemas().convention(java.util.List.of());
+		getBaselineHistoryTableName().convention("changelog");
 		// Providers are wired at configuration time; the extension and its
 		// connection never become task execution state.
 		final MigrationExtension migration = getProject().getExtensions().findByType(MigrationExtension.class);
 		if (migration != null) {
+			getBaselineHistoryTableName().convention(migration.getChangeTable().getName().orElse("changelog"));
 			getSqlDirectory().convention(migration.getSqlDirectory());
 			getSetupSqlDirectory().convention(migration.getSetupSqlDirectory());
 			getFinalizeSqlDirectory().convention(migration.getFinalizeSqlDirectory());
@@ -71,6 +74,10 @@ public abstract class ReplayMigrationsTask extends AbstractDbTask<ReplayMigratio
 	@InputDirectory @Optional @PathSensitive(PathSensitivity.RELATIVE)
 	public abstract DirectoryProperty getFinalizeSqlDirectory();
 	@OutputFile public abstract RegularFileProperty getOutputFile();
+	@InputFile @Optional @PathSensitive(PathSensitivity.RELATIVE)
+	public abstract RegularFileProperty getBaselineSchemaFile();
+	@Input @Optional public abstract Property<Long> getBaselineVersion();
+	@Input public abstract Property<String> getBaselineHistoryTableName();
 
 	@Option(option = "replay-enabled", description = "Confirm use of an empty, disposable database")
 	public void replayEnabled(boolean enabled) { getReplayEnabled().set(enabled); }
@@ -99,5 +106,8 @@ public abstract class ReplayMigrationsTask extends AbstractDbTask<ReplayMigratio
 		command.setRejectNonTransactional(getRejectNonTransactional().getOrElse(false));
 		command.setLockTimeoutSeconds(getLockTimeoutSeconds().getOrNull());
 		command.setOutputFile(getOutputFile().get().getAsFile());
+		command.setBaselineSchemaFile(getBaselineSchemaFile().isPresent() ? getBaselineSchemaFile().get().getAsFile() : null);
+		command.setBaselineVersion(getBaselineVersion().getOrNull());
+		command.setBaselineHistoryTableName(getBaselineHistoryTableName().get());
 	}
 }

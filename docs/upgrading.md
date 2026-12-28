@@ -8,6 +8,21 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Replay baseline
+
+`replayMigrations` adds paired `baselineSchemaFile` and `baselineVersion` inputs.
+`baselineHistoryTableName` defaults to the original migration history name, or
+`changelog`, solely for stripping baseline history. Execution still uses private
+history and an explicit task-local connection. With a baseline, an empty
+`includeSchemas` selects its schemas instead of the current schema. See the
+[baseline guide](gradle-plugin/migration-replay.md#starting-from-a-baseline).
+
+An exported baseline's catalog name can differ from the disposable database.
+Replay warns with both names and creates objects in the connected catalog;
+the product check, exact schema names and pre-mutation empty checks still apply.
+PostgreSQL schema and catalog exports, plus MySQL/MariaDB baselines, are covered
+by disposable-container tests with zero differences from full SQL replay.
+
 ## Disposable database metadata safety
 
 Replay and rehearsal now use the dialect's catalog identity for metadata lookup;

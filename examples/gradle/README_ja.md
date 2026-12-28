@@ -122,3 +122,15 @@ tableOptions {
 ```
 
 この例は専用の再生用 SQL を使います。[再生ガイド](../../docs/gradle-plugin/migration-replay.md)を参照してください。
+
+同梱の版5の baseline から開始する場合は、次を実行します。
+
+```shell
+./gradlew -p examples/gradle replayMigrations -PuseLocalSqlapp=true -PreplayBaseline=true
+```
+
+通常の再生設定の後に `replay-baseline.gradle` を適用します。
+意図的に無効にした、baseline に含まれる版1を実行せず適用済みとして登録し、
+版10と repeatable のビューを実行します。出力は
+`build/schema/replay-baseline-before.xml` です。どちらも専用のインメモリ
+DB を使い、migration 拡張の接続先は参照しません。

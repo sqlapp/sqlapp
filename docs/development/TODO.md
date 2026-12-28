@@ -27,21 +27,10 @@ moved to [Migration TODO history](TODO-history.md).
 
 ## Schema migrations
 
-- [ ] Create the "before" Schema XML by replaying migration SQL on an empty,
-  disposable database, so that `generateDiffSql` no longer depends on a manually
-  kept XML that may be outdated. Apply the files of `sqlDirectory` in migration
-  order, then export the Schema XML without the migration history tables. Reuse the
-  migration execution, the `rehearseDdl` safety checks (explicit opt-in, empty
-  database, cleanup) and the `exportSchemaXml` readers. Decide how to handle a
-  history that does not start from an empty database (a baseline Schema XML),
-  repeatable, setup and finalize SQL, and SQL that needs existing rows or server
-  objects. Keep the XML-only workflow, which needs no database. See the
-  [approved migration replay direction](migration-replay-spec.md) for scope,
-  safety, baseline handling and staged implementation. Stage 1 (empty-database
-  replay) is implemented; baseline support and external-database verification
-  remain pending. See the [replay guide](../gradle-plugin/migration-replay.md).
-  PostgreSQL verification must check that temporary schemas such as `pg_temp_*`
-  are not mistaken for newly created application schemas.
+Migration replay, baseline support and the initial disposable-server checks are
+complete. See the [verification record](TODO-history.md#migration-replay) and
+[specification](migration-replay-spec.md). Broader server-version and restricted-
+role coverage remain outside the verified scope.
 
 ## Partition maintenance
 

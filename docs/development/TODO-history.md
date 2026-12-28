@@ -22,6 +22,27 @@ guides can supersede it.
   XML root; the test now distinguishes the selected table by its columns.
   See [table selection](../gradle-plugin/schema-sql-and-html.md#export-database-metadata).
 
+## Migration replay
+
+- [x] Create before Schema XML from current migration SQL, optionally starting
+  from baseline XML and an explicit version. Preserve the XML-only diff workflow,
+  explicit disposable connection, empty-scope checks, cleanup warnings and atomic
+  output replacement. The task never copies the migration connection or approval
+  settings. Baseline marking reuses the history-only migration command with
+  repeatables disabled; actual migration retains normal hook ordering.
+  See the [specification and verification](migration-replay-spec.md) and
+  [guide](../gradle-plugin/migration-replay.md).
+- [x] Initial disposable Docker verification on PostgreSQL 18.4, MySQL 8.4.13
+  (lower-case-table-names 0 and 1), and MariaDB 11.4.14: five cases passed.
+  PostgreSQL session temporary namespaces are excluded without disturbing
+  another session's temporary table. Fixed dialect catalog lookup on MySQL and
+  PostgreSQL 18 named NOT NULL constraints on history primary-key columns.
+  Other versions, derived products and restricted-role combinations remain
+  unverified. Baseline execution is also covered on these three engines, including
+  PostgreSQL schema and catalog exports from proddb replayed unchanged in replaydb;
+  both diff directions match a full SQL replay with foreign keys, indexes and
+  views. Catalog-name mismatches warn and use the connected replay catalog.
+
 ## Schema XML input sources
 
 - [x] Decided and implemented on 2026-12-28: `SchemaUtils.readXml(String)`
