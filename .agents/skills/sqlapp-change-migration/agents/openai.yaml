@@ -1,0 +1,4 @@
+interface:
+  display_name: "sqlapp Migration Changes"
+  short_description: "Migration, verification and recovery changes"
+  default_prompt: "Use $sqlapp-change-migration to implement the requested migration change and verify failure and restart outcomes."
