@@ -102,86 +102,43 @@ public class SchemaUtils {
 	}
 
 	/**
-	 * 指定したファイルのXMLの内容を自動判定してDBオブジェクトを返します。内容の読み込みは行いません。
-	 * 
-	 * @param path
-	 * @throws FileNotFoundException
-	 */
-	private static <V extends DbCommonObject<?>> V getByXml(final Class<?> clazz, final String path)
-			throws FileNotFoundException {
-		final InputStream fis = FileUtils.getInputStream(clazz, path);
-		if (fis == null) {
-			throw new FileNotFoundException(path);
-		}
-		return getByXml(fis);
-	}
-
-	/**
-	 * 指定したStreamのXMLの内容を自動判定してDBオブジェクトを返します。内容の読み込みは行いません。
-	 * 
-	 * @param is InputStream
-	 */
-	private static <V extends DbCommonObject<?>> V getByXml(final InputStream is) {
-		BufferedInputStream bis = null;
-		try {
-			bis = new BufferedInputStream(is);
-			@SuppressWarnings("resource")
-			final StaxReader staxReader = new StaxReader(bis, "UTF-8");
-			staxReader.nextFirstStartElement();
-			if (!staxReader.isStartElement()) {
-				return null;
-			}
-			final String name = staxReader.getName().getLocalPart();
-			return createInstance(name);
-		} catch (final XMLStreamException e) {
-			throw new RuntimeException(e);
-		} finally {
-			FileUtils.close(bis);
-			FileUtils.close(is);
-		}
-	}
-
-	/**
-	 * 指定したファイルのXMLの内容を自動判定してDBオブジェクトを返します。内容の読み込みは行いません。
-	 * 
-	 * @param path
-	 * @throws FileNotFoundException
-	 */
-	private static <V extends DbCommonObject<?>> V getByXml(final String path)
-			throws FileNotFoundException, XMLStreamException {
-		return getByXml(SchemaUtils.class, path);
-	}
-
-	/**
-	 * 指定したファイルのXMLの内容を自動判定してDBオブジェクトを返します。
-	 * 
-	 * @param clazz
-	 * @param path
-	 * @throws IOException
+	 * Reads Schema XML from a class path resource, using {@link Class#getResourceAsStream(String)}.
+	 * Relative names use the class package; names starting with {@code /} use the
+	 * class path root. Never falls back to files or URLs. Closes the opened stream.
+	 *
+	 * @param clazz the class used to resolve the resource
+	 * @param path the resource name
+	 * @return the object selected by the XML root element
+	 * @throws IOException when the resource is missing or cannot be read
 	 */
 	public static <V extends DbCommonObject<?>> V readXml(final Class<?> clazz, final String path) throws IOException {
-		return readXml(FileUtils.getInputStream(clazz, path));
+		final InputStream stream = clazz.getResourceAsStream(path);
+		if (stream == null) {
+			throw new FileNotFoundException("Class path resource not found: " + path + " (relative to " + clazz.getName() + ")");
+		}
+		return readXml(stream);
 	}
 
 	/**
-	 * 指定したファイルのXMLの内容を自動判定してDBオブジェクトを返します。
-	 * 
-	 * @param path
-	 * @throws FileNotFoundException
+	 * Reads Schema XML from a class path root resource with the thread context
+	 * class loader (or this class's loader when the context loader is absent).
+	 * An optional leading {@code /} is ignored. Never falls back to files or URLs.
+	 * Use {@link #readXml(java.nio.file.Path)} for files, or explicitly open a URL
+	 * and pass its stream to {@link #readXml(InputStream)}. Closes the opened stream.
+	 *
+	 * @param path the resource name, not a file path, URL or XML text
+	 * @return the object selected by the XML root element
+	 * @throws IOException when the resource is missing or cannot be read
 	 */
-	public static <V extends DbCommonObject<?>> V readXml(final String path)
-			throws FileNotFoundException, XMLStreamException {
-		final V obj = getByXml(path);
-		final InputStream stream = FileUtils.getInputStream(path);
+	public static <V extends DbCommonObject<?>> V readXml(final String path) throws IOException {
+		final String name = path.startsWith("/") ? path.substring(1) : path;
+		final ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+		final ClassLoader loader = contextLoader == null ? SchemaUtils.class.getClassLoader() : contextLoader;
+		final InputStream stream = loader.getResourceAsStream(name);
 		if (stream == null) {
-			throw new FileNotFoundException(path);
+			throw new FileNotFoundException("Class path resource not found: " + path);
 		}
-		try (InputStream is = new java.io.BufferedInputStream(stream)) {
-			obj.loadXml(is);
-		} catch (final IOException e) {
-			throw new java.io.UncheckedIOException(e);
-		}
-		return obj;
+		return readXml(stream);
 	}
 
 	/**

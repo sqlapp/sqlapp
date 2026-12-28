@@ -16,8 +16,6 @@ moved to [Migration TODO history](TODO-history.md).
   configuration mechanism, same as `Converters.getDefault()`).
 - [ ] Design a Jackson-free form of `TextMapIterable` (its public constructors
   currently take a Jackson `ObjectReader`).
-- [ ] Decide what to do with `SchemaUtils.readXml(String)` (class path resource,
-  file or URL; about 800 test calls).
 - [ ] Confirm the boolean property naming rule with the maintainer: `Boolean getX`
   for nullable tri-state values (`getReadOnly`, `getStable`) vs. `boolean isX`
   for two-state values (`isCompression`, `isUnlogged`).

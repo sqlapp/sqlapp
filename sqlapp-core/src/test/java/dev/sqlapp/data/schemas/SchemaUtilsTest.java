@@ -22,6 +22,7 @@ package dev.sqlapp.data.schemas;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;
@@ -38,6 +39,67 @@ import dev.sqlapp.util.FileUtils;
 import dev.sqlapp.util.SeparatedStringBuilder;
 
 public class SchemaUtilsTest {
+	@Test
+	public void readsOnlyClassPathResources() throws Exception {
+		Column relative = SchemaUtils.readXml(SchemaUtilsTest.class, "column.xml");
+		String resource = "dev/sqlapp/data/schemas/column.xml";
+		assertEquals(relative, SchemaUtils.readXml(SchemaUtilsTest.class, "/" + resource));
+		assertEquals(relative, SchemaUtils.readXml(resource));
+		assertEquals(relative, SchemaUtils.readXml("/" + resource));
+		assertThrows(FileNotFoundException.class, () -> SchemaUtils.readXml("missing-schema.xml"));
+		assertThrows(FileNotFoundException.class,
+				() -> SchemaUtils.readXml(SchemaUtilsTest.class, "missing-schema.xml"));
+	}
+
+	@Test
+	public void doesNotFallBackToFilesOrUrls(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory)
+			throws Exception {
+		Table table = new Table("日本語 table");
+		java.nio.file.Path file = directory.resolve("schema.xml");
+		table.writeXml(file.toFile());
+		assertEquals(table, SchemaUtils.readXml(file));
+		assertEquals(table, SchemaUtils.readXml(file.toFile()));
+		for (String name : new String[] { file.toString(), file.toUri().toString() }) {
+			assertThrows(FileNotFoundException.class, () -> SchemaUtils.readXml(name));
+			assertThrows(FileNotFoundException.class, () -> SchemaUtils.readXml(SchemaUtilsTest.class, name));
+		}
+		try (InputStream stream = file.toUri().toURL().openStream()) {
+			assertEquals(table, SchemaUtils.readXml(stream));
+		}
+	}
+
+	@Test
+	public void opensContextResourceOnceAndClosesIt() throws Exception {
+		Table table = new Table("context resource");
+		byte[] xml = table.asXml().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+		int[] opens = { 0 };
+		boolean[] closed = { false };
+		ClassLoader original = Thread.currentThread().getContextClassLoader();
+		try {
+			Thread.currentThread().setContextClassLoader(new ClassLoader(null) {
+				@Override
+				public InputStream getResourceAsStream(String name) {
+					assertEquals("schema.xml", name);
+					opens[0]++;
+					return new java.io.ByteArrayInputStream(xml) {
+						@Override
+						public void close() throws IOException {
+							closed[0] = true;
+							super.close();
+						}
+					};
+				}
+			});
+			assertEquals(table, SchemaUtils.readXml("schema.xml"));
+			assertEquals(1, opens[0]);
+			assertTrue(closed[0]);
+			Thread.currentThread().setContextClassLoader(null);
+			assertTrue(SchemaUtils.readXml("dev/sqlapp/data/schemas/column.xml") instanceof Column);
+		} finally {
+			Thread.currentThread().setContextClassLoader(original);
+		}
+	}
+
 	@Test
 	public void readsXmlFromReaderWithoutConsumingTheUnderlyingInput() throws Exception {
 		Table table = new Table("日本語 table");

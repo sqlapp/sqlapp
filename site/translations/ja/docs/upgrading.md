@@ -5,6 +5,17 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## Schema XML の入力元 {#schema-xml-input-sources}
+
+`SchemaUtils.readXml(String)` はスレッドのコンテキストクラスローダーを使い、
+クラスパスのルートからだけ読み込みます。SchemaUtils のパッケージ、ファイル、URL
+への探索は廃止しました。`SchemaUtils.readXml(Class<?>, String)` も指定クラスの
+リソース探索だけを使います。見つからない場合は `FileNotFoundException` を送出します。
+String 版の宣言例外は `FileNotFoundException` と `XMLStreamException` から
+`IOException` に変わるため、例外処理を更新してください。ファイルには `readXml(Path)`
+または `readXml(File)` を、URL には明示的に開いたストリームと `readXml(InputStream)` を
+使います。XML テキストは `StringReader` に渡します。Schema XML 形式と方言の動作は変わりません。
+
 ## tree読取のJSONテキスト {#json-text-in-tree-reads}
 
 JSON/JSONB列のtree/session読取では、Schema Rowへ渡す前にJDBCのテキスト変換を

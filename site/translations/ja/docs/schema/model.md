@@ -216,7 +216,7 @@ Schema publicSchema = catalog.getSchemas().get("public");
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.SchemaUtils;
 
-DbCommonObject<?> root = SchemaUtils.readXml("schema.xml");
+DbCommonObject<?> root = SchemaUtils.readXml(java.nio.file.Path.of("schema.xml"));
 for (Table table : SchemaUtils.toTables(root)) {
     System.out.println(table.getName());
 }
@@ -224,6 +224,13 @@ for (Table table : SchemaUtils.toTables(root)) {
 
 `SchemaUtils.toTables`は`Catalog`、`SchemaCollection`、`Schema`、`TableCollection`、`Table`を扱います。
 他のルート型からは空のリストを返します。
+
+`SchemaUtils.readXml(String)` はスレッドのコンテキストクラスローダーを使い、
+クラスパスのルートからだけ読み込みます。`readXml(Class<?>, String)` は指定クラスからの
+相対名を解決し、名前が `/` で始まる場合はクラスパスのルートから読み込みます。
+どちらもファイルや URL へのフォールバックは行いません。ファイルには `Path` または
+`File` を使います。URL は明示的にストリームを開いて `readXml(InputStream)` に渡します。
+リーダーはストリームを閉じます。XML テキストには `StringReader` と `readXml(Reader)` を使います。
 
 ## XMLの往復変換 {#xml-round-trips}
 

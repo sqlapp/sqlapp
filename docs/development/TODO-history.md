@@ -7,6 +7,19 @@ Completed items, verification records and decided-not-to-do notes moved from
 Each entry describes the state when it was recorded; later entries or the main
 guides can supersede it.
 
+## Schema XML input sources
+
+- [x] Decided and implemented on 2026-12-28: `SchemaUtils.readXml(String)`
+  reads class path root resources only; the class overload uses only class-relative
+  resource lookup. Files use `Path` / `File`; URLs require an explicitly opened
+  stream. Removed the ambiguous fallback and double open. Existing class-resource
+  callers retain their concise form. See [upgrading](../upgrading.md#schema-xml-input-sources).
+  Verified with Java 25 and the Gradle Wrapper: focused `SchemaUtilsTest`, then
+  `:sqlapp-core:test :sqlapp-command:test :sqlapp-core-h2:test` passed.
+  No external database was used. Site script tests passed; translation checks
+  retain five stale/invalid documents outside this change and optional untranslated
+  module guides. The changed English/Japanese guides pass translation checks.
+
 ## Explicit Gradle converter customization
 
 - [x] Replaced Gradle format-converter objects with

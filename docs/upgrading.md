@@ -8,6 +8,18 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Schema XML input sources
+
+`SchemaUtils.readXml(String)` now reads only class path root resources using
+the thread context class loader. It no longer probes the SchemaUtils package,
+files or URLs. `SchemaUtils.readXml(Class<?>, String)` now uses only the specified
+class resource lookup. Missing resources throw `FileNotFoundException`.
+The String overload now declares `IOException` instead of `FileNotFoundException`
+and `XMLStreamException`; update exception handling. Use `readXml(Path)` or
+`readXml(File)` for files, and explicitly open URL streams for
+`readXml(InputStream)`. XML text belongs in a `StringReader`.
+Schema XML format and dialect behavior are unchanged.
+
 ## JSON text in tree reads
 
 JSON/JSONB columns read by tree/session operations now use JDBC text conversion

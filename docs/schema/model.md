@@ -236,7 +236,7 @@ For code that accepts several XML root types, normalize them to a table list:
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.SchemaUtils;
 
-DbCommonObject<?> root = SchemaUtils.readXml("schema.xml");
+DbCommonObject<?> root = SchemaUtils.readXml(java.nio.file.Path.of("schema.xml"));
 for (Table table : SchemaUtils.toTables(root)) {
     System.out.println(table.getName());
 }
@@ -244,6 +244,13 @@ for (Table table : SchemaUtils.toTables(root)) {
 
 `SchemaUtils.toTables` handles `Catalog`, `SchemaCollection`, `Schema`,
 `TableCollection`, and `Table`. Other root types produce an empty list.
+
+`SchemaUtils.readXml(String)` reads only class path root resources with the
+thread context class loader. `readXml(Class<?>, String)` resolves names relative
+to that class, or from the class path root when the name starts with `/`.
+Neither overload falls back to files or URLs. Use `Path` or `File` for files.
+For URLs, explicitly open a stream and pass it to `readXml(InputStream)`;
+the reader closes the stream. Use `readXml(Reader)` with a `StringReader` for XML text.
 
 ## XML round trips
 
