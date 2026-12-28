@@ -83,7 +83,7 @@ class ReplayMigrationsBaselineTest {
 		assertClean();
 	}
 
-	@Test void baselineAboveHighestVersionWarnsAndStillRunsHooksWithNothingPending() throws Exception {
+	@Test void baselineAboveHighestVersionWarnsAndSkipsHooksWithNothingPending() throws Exception {
 		Files.writeString(sql.resolve("1_old.sql"), "INVALID COVERED SQL;");
 		Path setup = Files.createDirectory(dir.resolve("setup")), finish = Files.createDirectory(dir.resolve("finish"));
 		Files.writeString(setup.resolve("1.sql"), "ALTER TABLE ITEM ADD SETUP_COL INT;");
@@ -91,7 +91,7 @@ class ReplayMigrationsBaselineTest {
 		var command = command(); command.setSetupSqlDirectory(setup.toFile()); command.setFinalizeSqlDirectory(finish.toFile());
 		command.run();
 		assertTrue(command.getResult().warnings().stream().anyMatch(w -> w.contains("exceeds")));
-		assertEquals(3, output().getTables().get("ITEM").getColumns().size());
+		assertEquals(1, output().getTables().get("ITEM").getColumns().size());
 		assertClean();
 	}
 

@@ -14,6 +14,14 @@ macOS と Linux のパッケージも作成する `desktopPortable` に置き換
 `~/.sqlapp` の設定は変わりません。
 [デスクトップガイド](../sqlapp-swing/README.md#packages-with-java-included)を参照してください。
 
+## 適用対象がないときの setup と finalize の SQL {#setup-and-finalize-sql-without-pending-migrations}
+
+`migration` と `replayMigrations` は、未適用の版付き migration も repeatable もない場合、
+`setupSqlDirectory` と `finalizeSqlDirectory` を実行しなくなりました。
+以前は毎回実行していました。この場合、`migrationPlan` は両方のステートメント数を 0 と報告します。
+統計更新など毎回必要な SQL は、`migration` の外で実行してください。
+適用対象がないのに setup または finalize のステートメントを含むレビュー済みの計画は、作り直してください。
+
 ## 再生の baseline {#replay-baseline}
 
 `replayMigrations` に、組で指定する入力 `baselineSchemaFile` と `baselineVersion` を追加しました。

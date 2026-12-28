@@ -53,7 +53,7 @@
   "docs/gradle-plugin/snapshot.md": "e4e70a5932ef4509d1dbe103dfb71d4d168a223a43e7caeb1d05a3df41b66135",
   "docs/gradle-plugin/task-reference.md": "92715c000fef4ce693731e73967115377b7cb1ace0dbc00b42c0252b1021a080",
   "docs/gradle-plugin/troubleshooting.md": "70e964b7bef310822b9f5eca693cc92490e0d27506bd868f451f52c17bd6aeb7",
-  "docs/gradle-plugin/versioned-migrations.md": "c5f63b5524ace62d480b1e271a344c1b2093c8cb04b61e56f02ae6b69b8ee05e",
+  "docs/gradle-plugin/versioned-migrations.md": "ace05a0dc6304d44316e196a9f24eb0702eed0e9ab1812b552196be9e4804fb7",
   "docs/logging-and-diagnostics.md": "f1f1e10664d0eae4a7202a57383a91ae8efa781047933da1723cf1e84c35041f",
   "docs/migration/access-initial-load.md": "519ed9ffd7c75c268dca8ca21fb848fd8cb788769da59b578a8741628ee03485",
   "docs/migration/assessment-mapping.md": "8fcbc6defba59a40c89968aa27c45ce038007919be61a9172972a8057260e673",
@@ -70,7 +70,7 @@
   "docs/schema/html-documentation.md": "778d7244049cf2672c6f0908a9874f52eac654b87a7f026f05f45b5911cb3afc",
   "docs/schema/jdbc-metadata.md": "d241857ca196a0d1bcb9e945d8565bba1c423cb52726744dbdaaddb92d8d6005",
   "docs/schema/projections.md": "60f45fe3891887299f41e59f8bedb2914e5dde56977d96378de02c8c8ba466b5",
-  "docs/upgrading.md": "a7a7b810b45abefc8a1e228535af7d175ae470fd03712388e804f03435654345",
+  "docs/upgrading.md": "546b306e124e76f4e1ae39a6ff79064cccdd340abcf5fa587149e766128ef3c9",
   "docs/gradle-plugin/partition-maintenance.md": "ed21ccf6c1d0197516f01151d71daeb526067eb231939da565123327a3f4b5fa",
   "docs/development/ai-guide.md": "5a6ef440a0423c9824472db561318d103a8b6d4a9e4cd3a99c5a196e3bf238e4",
   "docs/development/design-principles.md": "644e67c884ef1929a3440054609f49b7108ef06b57e7611b5a6328d7ea2895ab",
@@ -105,5 +105,5 @@
   "docs/gradle-plugin/slow-query-report.md": "81a784d695c964d7ec0f5700755c988fbfbb746c8d3b8c85e63b63cdf85dd6cd",
   "docs/data/generator-reference.md": "e0ef2785ac3e27f21668e04a350f39bcddcb27ac7cc20a729090d211a3f2532b",
   "docs/development/dialect-feature-matrix.md": "3bd8a98fe14276db4b2cc8dfba22f3ffbebe57782bae2c1118023d8a445e4014",
-  "docs/gradle-plugin/migration-replay.md": "b3f0cccf00e51a13987dbcd0550da4503592c8cce5e82efeda8b34df9f3698c3"
+  "docs/gradle-plugin/migration-replay.md": "735597f2327fc9e55381222d3039a963c660c0afb4341f6c29b0235dd74c3889"
 }

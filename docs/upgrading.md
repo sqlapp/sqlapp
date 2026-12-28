@@ -17,6 +17,15 @@ packaged folder, launcher and files are named `sqlapp-desktop` instead of
 settings in `~/.sqlapp` are unchanged. See the
 [desktop guide](../sqlapp-swing/README.md#packages-with-java-included).
 
+## Setup and finalize SQL without pending migrations
+
+`migration` and `replayMigrations` now skip `setupSqlDirectory` and
+`finalizeSqlDirectory` when no versioned or repeatable migration is pending.
+Previously both ran on every invocation. `migrationPlan` reports zero statements
+for them in that case. Run SQL that must execute every time, such as statistics
+updates, outside `migration`. Regenerate a reviewed plan that has nothing pending
+but contains setup or finalize statements.
+
 ## Replay baseline
 
 `replayMigrations` adds paired `baselineSchemaFile` and `baselineVersion` inputs.

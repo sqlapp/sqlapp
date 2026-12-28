@@ -48,6 +48,10 @@ changes using the configured database and migration history.
 | `changeTable` | Nested configuration | Migration history table settings |
 | `dataSource` | Nested configuration | Target database connection |
 
+Setup and finalize SQL run only when at least one versioned or repeatable
+migration is pending. A run with nothing to apply does not execute them, and
+`migrationPlan` then reports zero statements for both.
+
 Only configure optional directories that exist and are part of your workflow.
 The rollback directory is named `downSqlDirectory`, not `sqlDownDirectory`.
 The migration extension's `lastChangeNumber` is a string; the SQL generation

@@ -105,12 +105,10 @@ also filter target roles, users, memberships, privileges, settings and system
 schemas; the [guide's tested catalog example](../gradle-plugin/migration-replay.md)
 uses explicit schema inclusion and a converter for catalog-level collections.
 
-Keep ordinary migration behavior: configured setup and finalize run even when no
-versioned SQL or repeatable needs applying. History loading adds a placeholder
-row that can be selected as pending; an absence of pending SQL files does not
-mean the execution-phase gate is closed. Finalize is a normal migration phase,
-not failure cleanup. Whether ordinary migration should change this behavior is
-a separate decision, outside replay implementation.
+Keep ordinary migration behavior: configured setup and finalize run only when a
+versioned SQL file or repeatable needs applying. The placeholder row that history
+loading adds is not pending work. Finalize is a normal migration phase, not
+failure cleanup.
 
 ## Baseline (stage 2)
 
@@ -221,7 +219,7 @@ in dialects. No dependency additions or XML format changes are planned.
    HSQLDB tests for current/explicit/new schema
    scope, non-empty refusal, system/unrelated schema preservation, dedicated
    history before V1 creates an application schema, both history exclusions,
-   migration order, repeatables, setup/finalize execution with no pending SQL,
+   migration order, repeatables, skipped setup/finalize with no pending SQL,
    row-free output, cleanup warnings,
    partial failures, `keepObjects` and protection of existing XML. Test explicit
    connection requirements and safe extension-setting inheritance at task level,
@@ -230,7 +228,7 @@ in dialects. No dependency additions or XML format changes are planned.
    available baseline-covered files with repeatables disabled, pruned histories
    (baseline 5 with only version 10), a baseline above the last file version
    producing a warning, an empty versioned directory, subsequent execution and
-   setup/finalize execution when the baseline leaves no pending SQL.
+   skipped setup/finalize when the baseline leaves no pending SQL.
 3. Stage 3: explicitly authorized PostgreSQL, MySQL and MariaDB integration tests
    for readers, identifiers, schema/database naming, privileges and
    non-transactional DDL cleanup. HSQLDB success is not verification of these DBs.
@@ -253,7 +251,7 @@ unchanged; new public task and command properties must match their documentation
 During specification drafting, the implementation references were inspected
 without running tests or connecting to a database. The supplied Claude review reported separate
 in-memory HSQLDB checks: finalize executed on a second migration run with no
-pending SQL; baseline version 5 with only version 10 marked no applied versions
+pending SQL (behavior at that time; ordinary migration now skips it); baseline version 5 with only version 10 marked no applied versions
 and executed version 10; history configured as `APP.changelog` failed before V1
 could create `APP`. These reported checks have not been independently rerun here
 and do not verify the replay task or external databases. Implementation checks

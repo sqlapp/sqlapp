@@ -154,7 +154,7 @@ class ReplayMigrationsCommandTest {
 		assertEquals(1, output().getSchemas().get("PUBLIC").getTables().size());
 	}
 
-	@Test void noPendingSqlStillExecutesSetupAndFinalizeAndWarns() throws Exception {
+	@Test void noPendingSqlSkipsSetupAndFinalizeAndWarns() throws Exception {
 		var setup = Files.createDirectory(dir.resolve("setup"));
 		var finalize = Files.createDirectory(dir.resolve("finalize"));
 		Files.writeString(setup.resolve("1.sql"), "CREATE TABLE HOOKS(ID INT);");
@@ -163,7 +163,7 @@ class ReplayMigrationsCommandTest {
 		command.setSetupSqlDirectory(setup.toFile());
 		command.setFinalizeSqlDirectory(finalize.toFile());
 		command.run();
-		assertEquals(2, output().getSchemas().get("PUBLIC").getTables().get("HOOKS").getColumns().size());
+		assertEquals(0, output().getSchemas().get("PUBLIC").getTables().size());
 		assertFalse(command.getResult().warnings().isEmpty());
 	}
 

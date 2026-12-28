@@ -54,8 +54,8 @@ See the [embedded example](../../examples/gradle/README.md#migration-replay).
 | `baselineHistoryTableName` | Original history name for baseline stripping only; inherited from migration's change-table name, otherwise `changelog` |
 
 Replay applies versioned UP files in migration order, enabled repeatables, and
-the normal setup/finalize phases. Configured hooks run even when no SQL files
-are pending. Execution uses the normal migration executor and transaction rules,
+the normal setup/finalize phases. As in `migration`, setup and
+finalize are skipped when no SQL files are pending. Execution uses the normal migration executor and transaction rules,
 including nontransactional files. It always runs through the last file version.
 It does not inherit execution history-table settings, version limits, history-only modes,
 plan approval, drift inputs or execution-report destinations. Every invocation
@@ -191,8 +191,8 @@ names. This name never changes the dedicated execution history or connection.
 After creating baseline objects through the connected dialect's SQL factories,
 replay marks available files up to the baseline version as applied, without
 executing their SQL, hooks or repeatables. It then runs normal migration: setup,
-remaining versioned files, enabled repeatables and finalize. Hooks still run
-when no later version is pending. Old SQL may be absent: baseline version 5 with
+remaining versioned files, enabled repeatables and finalize. Setup and
+finalize are skipped when nothing is pending after the baseline. Old SQL may be absent: baseline version 5 with
 only version 10 executes just version 10. An empty SQL directory is valid with a
 baseline. A boundary above the highest available file version warns; it does not
 fail. The command exposes the versions marked by this step through

@@ -45,7 +45,7 @@ tasks.named('generateDiffSql') {
 | `baselineSchemaFile`, `baselineVersion` | 任意の組：構造のみの開始 XML と、それが表す最後の版 |
 | `baselineHistoryTableName` | baseline からの履歴除外専用。migration の履歴表名を継承し、未設定なら `changelog` |
 
-版付き UP ファイル、設定で有効な repeatable、通常の setup/finalize フェーズを migration と同じ順序で実行します。適用対象の SQL ファイルがなくても設定されたフックを実行します。通常の実行系とトランザクション規則を使用し、非トランザクションファイルも同じ規則で扱います。常に最後のファイル版まで実行します。履歴表設定、版上限、履歴のみのモード、計画の承認、ドリフトの入力、実行レポートの出力先は継承しません。毎回再生し、Gradle の up-to-date 判定とビルドキャッシュの再利用は無効です。
+版付き UP ファイル、設定で有効な repeatable、通常の setup/finalize フェーズを migration と同じ順序で実行します。`migration` と同じく、適用対象の SQL ファイルがなければ setup と finalize は実行しません。通常の実行系とトランザクション規則を使用し、非トランザクションファイルも同じ規則で扱います。常に最後のファイル版まで実行します。履歴表設定、版上限、履歴のみのモード、計画の承認、ドリフトの入力、実行レポートの出力先は継承しません。毎回再生し、Gradle の up-to-date 判定とビルドキャッシュの再利用は無効です。
 
 SQL ディレクトリの未設定・不存在は変更前にエラーになります。実在していても baseline、版付き SQL、有効な repeatable がいずれもなければ警告します。必要な行はタスク専用の setup ディレクトリで準備できます。ロール・表領域などのサーバーオブジェクトは使い捨て環境に準備してください。SQL 失敗はエラーであり、スキップしません。現在のファイルから過去の repeatable の内容やデプロイ時の実行タイミングは復元できません。
 
@@ -116,7 +116,7 @@ tasks.named('replayMigrations') {
 
 作成前に本来の履歴表と repeatable 用の表を除外します。baseline の履歴名は table または schema.table で指定します。スキーマを省略した名前の候補は最大一つでなければならず、曖昧な場合はスキーマ名を付けます。この名前は専用の実行履歴や接続先には影響しません。
 
-接続先の方言の SQL ファクトリで baseline の構造を作成した後、baseline の版以下で存在するファイルを適用済みとして登録します。その SQL・フック・repeatable は実行しません。その後、通常の migration として setup、残りの版付きファイル、有効な repeatable、finalize を実行します。後続の版がなくてもフックは実行します。古い SQL は削除されていても構いません。baseline が版5で版10だけがある場合は、版10だけを実行します。baseline があれば空の SQL ディレクトリも有効です。指定した境界が最後のファイル版より大きい場合は警告し、失敗にはしません。コマンドの `getBaselineAppliedVersions()` で、この段階で登録した版を最後の migration レポートと分けて参照できます。
+接続先の方言の SQL ファクトリで baseline の構造を作成した後、baseline の版以下で存在するファイルを適用済みとして登録します。その SQL・フック・repeatable は実行しません。その後、通常の migration として setup、残りの版付きファイル、有効な repeatable、finalize を実行します。baseline の後に適用対象がなければ、setup と finalize は実行しません。古い SQL は削除されていても構いません。baseline が版5で版10だけがある場合は、版10だけを実行します。baseline があれば空の SQL ディレクトリも有効です。指定した境界が最後のファイル版より大きい場合は警告し、失敗にはしません。コマンドの `getBaselineAppliedVersions()` で、この段階で登録した版を最後の migration レポートと分けて参照できます。
 
 [baseline の実行例](../../examples/gradle/README.md#migration-replay)は専用のインメモリ HSQLDB を使い、baseline に含まれる意図的に無効な SQL ファイルも用意しています。
 
