@@ -214,7 +214,7 @@ final class ImportColumns {
 		}
 		for (final Column column : table.getColumns()) {
 			final String name = column.getName();
-			if (written.contains(name) || column.isHidden() || column.getFormula() != null) {
+			if (written.contains(name) || column.isHidden() || EntityBinding.isReadOnlyColumn(column)) {
 				continue;
 			}
 			missing.add(name);
@@ -245,8 +245,8 @@ final class ImportColumns {
 
 	private String refusal(final Column column) {
 		final String name = column.getName();
-		if (column.isHidden() || column.getFormula() != null) {
-			return "The database computes the column; ignore it";
+		if (column.isHidden() || EntityBinding.isReadOnlyColumn(column)) {
+			return "The database supplies this read-only column; ignore it";
 		}
 		final PropertyBinding property = binding.propertyForColumn(name);
 		if (property != null && property.audit() != null) {

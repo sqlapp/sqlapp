@@ -45,7 +45,8 @@ public record ImportError(String file, long line, String header, String column, 
 		DUPLICATE_COLUMN,
 		/** A column the operation needs is not in the file. */
 		MISSING_COLUMN,
-		/** A generated or key column that the operation must not write. */
+		/** A read-only column (including computed/ROWVERSION), generated or key column
+		 * that the operation must not write. */
 		READ_ONLY_COLUMN,
 		/** A record has more or fewer fields than the header. */
 		FIELD_COUNT,

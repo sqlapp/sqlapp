@@ -8,6 +8,26 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Read-only ROWVERSION entity properties
+
+In sqlapp-jdbc, Schema columns of DataType.ROWVERSION are now non-writable,
+including mappings to handwritten entities. Like computed columns, they are
+omitted from insert, update, merge and tree writes, and from FileExport CSV
+output. Explicitly selecting such a column for export is rejected. This is an
+incompatible behavior change for applications that previously supplied these
+values or exported them. SELECT still reads the property. Do not add DbGenerated
+for ROWVERSION: insert/update do not refresh it; select again to read the current
+value. Identity generated-key write-back remains available. This change does not
+add ROWVERSION optimistic locking or change public API signatures.
+
+File imports also treat ROWVERSION as read-only, even without a mapped property.
+Omit it from CSV/JSONL input: a NOT NULL ROWVERSION needs no input value and is
+excluded from missing-column reports and default-only inserts. Including it
+produces READ_ONLY_COLUMN; remove or explicitly ignore the field. BulkInput
+omits it during automatic column selection and rejects explicit selection.
+FileExport CSV can be imported unchanged when its exported columns provide the
+required keys/values; identity handling still requires its existing options.
+
 ## Desktop application name and packages
 
 The Swing application is now named sqlapp Desktop. The Gradle task `desktopZip` is

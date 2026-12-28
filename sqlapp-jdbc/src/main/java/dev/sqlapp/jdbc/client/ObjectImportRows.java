@@ -153,7 +153,7 @@ final class ObjectImportRows implements RowInput {
 		state.writtenColumns = inSchemaOrder(written);
 		state.insertOnlyColumns = inSchemaOrder(insertOnly);
 		state.missingColumns = binding.table().getColumns().stream()
-				.filter(c -> !c.isHidden() && c.getFormula() == null && !written.contains(c.getName()))
+				.filter(c -> !c.isHidden() && !EntityBinding.isReadOnlyColumn(c) && !written.contains(c.getName()))
 				.map(Column::getName).toList();
 		return new ImportReport(reportFile, fileLabels, operation,
 				errors.subList(0, Math.min(errors.size(), settings.maxErrors())), count, complete);

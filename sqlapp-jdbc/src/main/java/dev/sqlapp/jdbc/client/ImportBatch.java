@@ -88,7 +88,7 @@ final class ImportBatch implements AutoCloseable {
 			// Express a default-only row through the shared generator, without copying
 			// default expressions.
 			final List<Column> writable = table.getColumns().stream()
-					.filter(c -> !c.isHidden() && c.getFormula() == null).toList();
+					.filter(c -> !c.isHidden() && !EntityBinding.isReadOnlyColumn(c)).toList();
 			final Column column = writable.stream().filter(c -> !c.isIdentity()).findFirst()
 					.orElseGet(() -> writable.stream().findFirst().orElseThrow(
 							() -> ImportColumns.unsupported("No column can represent a default-only insert")));

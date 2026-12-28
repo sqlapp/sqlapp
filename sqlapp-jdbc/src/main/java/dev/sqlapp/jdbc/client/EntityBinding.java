@@ -34,6 +34,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
@@ -42,6 +43,11 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
  * Compiled, immutable persistence binding of one Java type to one Schema table.
  */
 final class EntityBinding {
+
+	/** Schema-defined read-only columns, whether or not mapped to a property. */
+	static boolean isReadOnlyColumn(final Column column) {
+		return column.getFormula() != null || column.getDataType() == DataType.ROWVERSION;
+	}
 
 	private final Class<?> type;
 	private final Table table;
@@ -446,7 +452,7 @@ final class EntityBinding {
 			}
 			final boolean generated = column.isIdentity() || column.getSequenceName() != null
 					|| candidate.isGenerated(mapping);
-			final boolean writable = column.getFormula() == null;
+			final boolean writable = !isReadOnlyColumn(column);
 			final JsonPropertyCodec json = JsonPropertyCodec.of(type, candidate.name(), candidate.element(),
 					mapping.jsonProperties().get(candidate.name()));
 			if (json != null) {

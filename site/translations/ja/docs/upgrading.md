@@ -5,6 +5,24 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 読み取り専用の ROWVERSION Entity プロパティ {#read-only-rowversion-entity-properties}
+
+sqlapp-jdbc では、Schema の DataType.ROWVERSION 列は手書き Entity へのマッピングも含めて
+書込不可になりました。計算列と同様に insert、update、merge、ツリー書込と FileExport の
+CSV 出力から除外されます。エクスポート列に明示的に指定した場合は拒否されます。
+これらの値を指定または出力していたアプリケーションにとって非互換の動作変更です。
+SELECT でのプロパティの読み取りは維持されます。ROWVERSION に DbGenerated を付けないで
+ください。insert/update では値を再取得しないため、現在値は再度 select して読み取ります。
+identity の生成キーの書き戻しは引き続き利用できます。ROWVERSION による楽観ロックの
+追加や公開 API の署名変更はありません。
+
+ファイル取込でも、プロパティへのマップの有無にかかわらず ROWVERSION は読み取り専用です。
+CSV/JSONL 入力から省いてください。NOT NULL の ROWVERSION にも入力値は不要で、
+欠落列の報告や既定値だけの insert からも除外されます。含めると READ_ONLY_COLUMN に
+なるため、そのフィールドを削除するか、明示的に無視してください。BulkInput の自動列選択でも
+除外され、明示指定は拒否されます。FileExport の CSV に必要なキーと値が含まれていれば、
+そのまま再取込できます。identity の扱いには引き続き既存のオプションが必要です。
+
 ## デスクトップアプリケーションの名前とパッケージ {#desktop-application-name-and-packages}
 
 Swing アプリケーションの名前が sqlapp Desktop になりました。Gradle タスク `desktopZip` は、
