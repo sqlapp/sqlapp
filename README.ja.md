@@ -144,7 +144,7 @@ Windows PowerShellでは次のコマンドです。
 - [Java API](docs/getting-started/java-api.md)：Schema、XML、SQL生成。
 - [sqlapp-jdbc（実験的）](docs/data/sqlapp-jdbc.md)：2-way SQL、Schema連携UPSERT、親子ツリー操作。
 - [成果物と依存関係](docs/artifacts.md)：ライブラリの選択と配布形式。
-- [Swingデスクトップアプリ](sqlapp-swing/README.md)：GUI機能とWindows配布物の作成手順。
+- [Swingデスクトップアプリ](sqlapp-swing/README.md)：GUI機能とWindows・macOS・Linux向け配布物の作成手順。
 - [開発・テスト](docs/development/build-and-test.md)：Java 25とリポジトリのWrapperで`./gradlew build`を実行します。
 - [サイトのメンテナンス](site/README.md)：Node.js、翻訳、デモ、Pages公開。
 - [CONTRIBUTING](CONTRIBUTING.md)：貢献と検証のルール。

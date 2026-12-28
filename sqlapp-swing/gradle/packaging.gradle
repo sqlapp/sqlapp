@@ -109,18 +109,38 @@ tasks.register('generateJavaNotices') {
     }
 }
 def packageVersion = providers.gradleProperty('desktopVersion').orElse(project.version.toString())
-def runtimeDirectory = layout.buildDirectory.dir('desktop/runtime')
-def imageDirectory = layout.buildDirectory.dir('desktop/image')
-def applicationImage = imageDirectory.map { it.dir('sqlapp-swing') }
-def installerDirectory = layout.buildDirectory.dir('desktop/installer')
-def inputDirectory = layout.buildDirectory.dir('desktop/input')
-def windows = System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows')
+def packageName = 'sqlapp-desktop'
+def displayName = 'sqlapp Desktop'
 
-def requireWindows = {
-    if (!windows) {
-        throw new GradleException('Windows desktop packages must be built on Windows with a Java 25 JDK.')
+// Every difference between the systems. Paths are relative to the application image.
+def operatingSystem = System.getProperty('os.name').toLowerCase(Locale.ROOT)
+def desktopSystem = operatingSystem.contains('windows') ? [
+        id: 'windows', image: packageName, app: 'app', runtime: 'runtime', java: 'bin/java.exe',
+        launcher: "${packageName}.exe", toolSuffix: '.exe', icon: 'ico', archive: 'zip', options: []
+] : operatingSystem.contains('mac') ? [
+        id: 'macos', image: "${packageName}.app", app: 'Contents/app', runtime: 'Contents/runtime/Contents/Home',
+        java: 'bin/java', launcher: "Contents/MacOS/${packageName}", toolSuffix: '', icon: 'icns',
+        packagedIcon: "Contents/Resources/${packageName}.icns", archive: 'zip',
+        options: ['--mac-package-name', displayName, '--mac-package-identifier', 'dev.sqlapp.desktop']
+] : operatingSystem.contains('linux') ? [
+        id: 'linux', image: packageName, app: 'lib/app', runtime: 'lib/runtime', java: 'bin/java',
+        launcher: "bin/${packageName}", toolSuffix: '', icon: 'png',
+        packagedIcon: "lib/${packageName}.png", archive: 'tar.gz', options: []
+] : null
+def requireDesktopSystem = {
+    if (desktopSystem == null) {
+        throw new GradleException("Desktop packages are not available for ${System.getProperty('os.name')}. "
+                + 'Use :sqlapp-swing:installDist, which needs Java 25 on the target computer.')
     }
 }
+
+def runtimeDirectory = layout.buildDirectory.dir('desktop/runtime')
+def imageDirectory = layout.buildDirectory.dir('desktop/image')
+def applicationImage = imageDirectory.map { it.dir(desktopSystem?.image ?: packageName) }
+def installerDirectory = layout.buildDirectory.dir('desktop/installer')
+def inputDirectory = layout.buildDirectory.dir('desktop/input')
+def packageIcon = file("gradle/icons/${packageName}.${desktopSystem?.icon ?: 'png'}")
+
 def jdkTool = { String name ->
     def release = new Properties()
     packagingJdk.get().metadata.installationPath.file('release').asFile.withInputStream { release.load(it) }
@@ -131,7 +151,7 @@ def jdkTool = { String name ->
     if (normalizeArch(release.getProperty('OS_ARCH', 'unknown')) != normalizeArch(System.getProperty('os.arch'))) {
         throw new GradleException('Use the same architecture for the build JVM and Java 25 toolchain.')
     }
-    def tool = packagingJdk.get().metadata.installationPath.file("bin/${name}.exe").asFile
+    def tool = packagingJdk.get().metadata.installationPath.file("bin/${name}${desktopSystem.toolSuffix}").asFile
     if (!tool.isFile()) {
         throw new GradleException("Java 25 JDK tool is missing: ${tool}")
     }
@@ -146,7 +166,11 @@ tasks.register('desktopRuntime', Exec) {
     inputs.dir(packagingJdk.map { it.metadata.installationPath.dir('legal') })
     outputs.dir(runtimeDirectory)
     doFirst {
-        requireWindows()
+        requireDesktopSystem()
+        if (!packagingJdk.get().metadata.installationPath.file('jmods/java.base.jmod').asFile.isFile()) {
+            throw new GradleException('The selected Java 25 JDK has no jmods folder: '
+                    + "${packagingJdk.get().metadata.installationPath}. Use a JDK that includes it, such as Amazon Corretto.")
+        }
         delete(runtimeDirectory)
         commandLine(jdkTool('jlink'), '--module-path',
                 packagingJdk.get().metadata.installationPath.dir('jmods').asFile.absolutePath,
@@ -178,32 +202,38 @@ tasks.register('desktopInput', Sync) {
 
 tasks.register('desktopImage', Exec) {
     group = 'distribution'
-    description = 'Creates a Windows application folder including its Java runtime.'
+    description = 'Creates the application for the current system including its Java runtime.'
     dependsOn tasks.named('desktopInput'), tasks.named('desktopRuntime')
     inputs.dir(inputDirectory)
     inputs.dir(runtimeDirectory)
+    inputs.file(packageIcon)
     inputs.property('version', packageVersion)
     inputs.property('mainClass', application.mainClass)
     inputs.property('jvmArgs', provider { application.applicationDefaultJvmArgs })
     outputs.dir(imageDirectory)
     doFirst {
-        requireWindows()
+        requireDesktopSystem()
         def version = packageVersion.get()
         if (!(version ==~ /\d+\.\d+\.\d+/)) {
-            throw new GradleException('Set -PdesktopVersion=major.minor.patch (numeric Windows package version).')
+            throw new GradleException('Set -PdesktopVersion=major.minor.patch (numeric package version).')
         }
         def parts = version.tokenize('.').collect { new BigInteger(it) }
-        if (parts[0] > 255 || parts[1] > 255 || parts[2] > 65535) {
+        if (desktopSystem.id == 'windows' && (parts[0] > 255 || parts[1] > 255 || parts[2] > 65535)) {
             throw new GradleException('Windows package version limits: major/minor <= 255, patch <= 65535.')
         }
+        // macOS bundle versions must not start with zero. Adding one always keeps them increasing.
+        def imageVersion = desktopSystem.id == 'macos' ? "${parts[0] + 1}.${parts[1]}.${parts[2]}".toString() : version
         delete(imageDirectory)
-        def args = [jdkTool('jpackage'), '--type', 'app-image', '--name', 'sqlapp-swing',
-                '--app-version', version, '--vendor', 'sqlapp',
+        def args = [jdkTool('jpackage'), '--type', 'app-image', '--name', packageName,
+                '--app-version', imageVersion, '--vendor', 'sqlapp',
+                '--description', displayName, '--copyright', "sqlapp ${version}".toString(),
+                '--icon', packageIcon.absolutePath,
                 '--input', inputDirectory.get().asFile.absolutePath,
                 '--main-jar', tasks.named('jar', Jar).get().archiveFileName.get(),
                 '--main-class', application.mainClass.get(),
                 '--runtime-image', runtimeDirectory.get().asFile.absolutePath,
                 '--dest', imageDirectory.get().asFile.absolutePath]
+        args.addAll(desktopSystem.options)
         application.applicationDefaultJvmArgs.each { args.addAll(['--java-options', it]) }
         commandLine(args)
     }
@@ -215,16 +245,23 @@ tasks.register('verifyDesktopImage') {
     dependsOn tasks.named('desktopImage')
     doLast {
         def image = applicationImage.get().asFile
-        def app = new File(image, 'app')
+        def app = new File(image, desktopSystem.app)
+        def runtime = new File(image, desktopSystem.runtime)
         verifySqlappLicenses(app)
         licenseBundle.verify(new File(app, 'legal/third-party'), thirdPartyNotices())
         licenseBundle.verify(new File(app, 'legal/java'), javaNotices())
-        licenseBundle.verify(new File(image, 'runtime'), javaNotices().findAll { path, content -> path.startsWith('legal/') })
-        def config = new File(app, 'sqlapp-swing.cfg').getText('UTF-8')
-        if (!new File(image, 'sqlapp-swing.exe').isFile()
+        licenseBundle.verify(runtime, javaNotices().findAll { path, content -> path.startsWith('legal/') })
+        def config = new File(app, "${packageName}.cfg").getText('UTF-8')
+        if (!new File(image, desktopSystem.launcher).canExecute()
                 || !config.contains(application.mainClass.get())
                 || !config.contains('--enable-native-access=ALL-UNNAMED')) {
             throw new GradleException('The packaged launcher or its JVM configuration is incomplete.')
+        }
+        if (desktopSystem.packagedIcon) {
+            def icon = new File(image, desktopSystem.packagedIcon)
+            if (!icon.isFile() || java.nio.file.Files.mismatch(packageIcon.toPath(), icon.toPath()) != -1L) {
+                throw new GradleException("Missing or changed packaged icon: ${desktopSystem.packagedIcon}")
+            }
         }
         inputDirectory.get().asFile.listFiles().findAll { it.name.endsWith('.jar') }.each { original ->
             def packaged = new File(app, original.name)
@@ -234,7 +271,7 @@ tasks.register('verifyDesktopImage') {
             }
         }
         def result = providers.exec {
-            commandLine(new File(image, 'runtime/bin/java.exe').absolutePath,
+            commandLine(new File(runtime, desktopSystem.java).absolutePath,
                     '--enable-native-access=ALL-UNNAMED', '-Djava.awt.headless=true',
                     '--class-path', new File(app, '*').absolutePath,
                     file('gradle/DesktopDistributionSmoke.java').absolutePath)
@@ -244,15 +281,38 @@ tasks.register('verifyDesktopImage') {
     }
 }
 
-tasks.register('desktopZip', Zip) {
-    group = 'distribution'
-    description = 'Creates a portable Windows ZIP; users do not need to install Java.'
-    dependsOn tasks.named('verifyDesktopImage')
-    archiveBaseName = 'sqlapp-swing'
-    archiveVersion = packageVersion
-    archiveClassifier = "windows-${System.getProperty('os.arch')}-portable"
-    destinationDirectory = layout.buildDirectory.dir('distributions')
-    from(applicationImage) { into 'sqlapp-swing' }
+def portableDescription = 'Creates a portable package for the current system; users do not need to install Java.'
+def portableName = packageVersion.map {
+    "${packageName}-${it}-${desktopSystem?.id}-${System.getProperty('os.arch')}-portable.${desktopSystem?.archive}".toString()
+}
+if (desktopSystem?.id == 'windows') {
+    tasks.register('desktopPortable', Zip) {
+        group = 'distribution'
+        description = portableDescription
+        dependsOn tasks.named('verifyDesktopImage')
+        archiveFileName = portableName
+        destinationDirectory = layout.buildDirectory.dir('distributions')
+        from(applicationImage) { into packageName }
+    }
+} else {
+    // The system tools keep executable files, links and the macOS code signature.
+    tasks.register('desktopPortable', Exec) {
+        group = 'distribution'
+        description = portableDescription
+        dependsOn tasks.named('verifyDesktopImage')
+        def archive = layout.buildDirectory.file(portableName.map { "distributions/${it}".toString() })
+        inputs.dir(applicationImage)
+        outputs.file(archive)
+        doFirst {
+            requireDesktopSystem()
+            delete(archive)
+            def target = archive.get().asFile
+            target.parentFile.mkdirs()
+            commandLine(desktopSystem.id == 'macos'
+                    ? ['ditto', '-c', '-k', '--keepParent', applicationImage.get().asFile.absolutePath, target.absolutePath]
+                    : ['tar', '-czf', target.absolutePath, '-C', imageDirectory.get().asFile.absolutePath, desktopSystem.image])
+        }
+    }
 }
 
 tasks.register('desktopInstaller', Exec) {
@@ -263,10 +323,14 @@ tasks.register('desktopInstaller', Exec) {
     inputs.property('version', packageVersion)
     outputs.dir(installerDirectory)
     doFirst {
-        requireWindows()
+        if (desktopSystem.id != 'windows') {
+            throw new GradleException('An installer is available for Windows only. Use :sqlapp-swing:desktopPortable.')
+        }
         delete(installerDirectory)
-        commandLine(jdkTool('jpackage'), '--type', 'exe', '--name', 'sqlapp-swing',
+        // Keep the upgrade UUID: it replaces installations under the former name sqlapp-swing.
+        commandLine(jdkTool('jpackage'), '--type', 'exe', '--name', packageName,
                 '--app-version', packageVersion.get(), '--vendor', 'sqlapp',
+                '--description', displayName, '--icon', packageIcon.absolutePath,
                 '--app-image', applicationImage.get().asFile.absolutePath,
                 '--dest', installerDirectory.get().asFile.absolutePath,
                 '--win-per-user-install', '--win-menu', '--win-shortcut',

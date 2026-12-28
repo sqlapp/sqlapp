@@ -1,0 +1,76 @@
+name: Desktop application
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - 'sqlapp-swing/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'sqlapp-swing/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.system }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - system: windows
+            runner: windows-latest
+          - system: macos
+            runner: macos-15 # ARM64
+          - system: linux
+            runner: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      # Corretto includes the jmods folder that desktopRuntime needs.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: corretto
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install a virtual display
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes xvfb libxtst6 libxi6 libxrender1 fontconfig fonts-dejavu-core
+          Xvfb :99 -screen 0 1280x1024x24 &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+      - name: Test
+        run: bash ./gradlew :sqlapp-swing:test --console=plain
+      - name: Build and verify the portable package
+        run: bash ./gradlew :sqlapp-swing:desktopPortable --console=plain
+      - name: Extract the package and start the application
+        run: bash scripts/check_desktop_package.sh sqlapp-swing/build/distributions/sqlapp-desktop-*-portable.*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sqlapp-desktop-${{ matrix.system }}
+          path: sqlapp-swing/build/distributions/sqlapp-desktop-*-portable.*
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports-${{ matrix.system }}
+          path: sqlapp-swing/build/reports/tests/test
+          retention-days: 14

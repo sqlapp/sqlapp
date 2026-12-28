@@ -5,6 +5,15 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## デスクトップアプリケーションの名前とパッケージ {#desktop-application-name-and-packages}
+
+Swing アプリケーションの名前が sqlapp Desktop になりました。Gradle タスク `desktopZip` は、
+macOS と Linux のパッケージも作成する `desktopPortable` に置き換わりました。パッケージ内の
+フォルダー、ランチャー、ファイルの名前は `sqlapp-desktop` になり、以前の
+`sqlapp-swing` ではありません。ショートカットとスクリプトを更新してください。モジュール名、`installDist`、
+`~/.sqlapp` の設定は変わりません。
+[デスクトップガイド](../sqlapp-swing/README.md#packages-with-java-included)を参照してください。
+
 ## 再生の baseline {#replay-baseline}
 
 `replayMigrations` に、組で指定する入力 `baselineSchemaFile` と `baselineVersion` を追加しました。

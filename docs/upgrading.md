@@ -8,6 +8,15 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Desktop application name and packages
+
+The Swing application is now named sqlapp Desktop. The Gradle task `desktopZip` is
+replaced by `desktopPortable`, which also creates macOS and Linux packages. The
+packaged folder, launcher and files are named `sqlapp-desktop` instead of
+`sqlapp-swing`; update shortcuts and scripts. The module name, `installDist` and the
+settings in `~/.sqlapp` are unchanged. See the
+[desktop guide](../sqlapp-swing/README.md#packages-with-java-included).
+
 ## Replay baseline
 
 `replayMigrations` adds paired `baselineSchemaFile` and `baselineVersion` inputs.

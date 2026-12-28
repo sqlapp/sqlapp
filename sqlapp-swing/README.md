@@ -34,34 +34,58 @@ Run on a Java 25 graphical desktop from the repository root:
 .\gradlew.bat :sqlapp-swing:run
 ```
 
-On macOS/Linux, use `./gradlew :sqlapp-swing:run`. To package a standalone
-Windows portable ZIP (with Java bundled) or installer for machines without
-Java/Gradle, see [Windows distribution (Java included)](#windows-distribution-java-included)
-below.
+On macOS/Linux, use `./gradlew :sqlapp-swing:run`. To package the application with
+Java for computers without Java/Gradle, see
+[Packages with Java included](#packages-with-java-included) below.
 
-## Windows distribution (Java included)
+## Packages with Java included
 
-Build a portable ZIP on Windows with a Java 25 JDK, from the repository root:
+Build a portable package from the repository root with a Java 25 JDK. The task creates
+the package for the system it runs on; it cannot build for another system.
 
 ```powershell
-.\gradlew.bat :sqlapp-swing:desktopZip
+# Windows
+.\gradlew.bat :sqlapp-swing:desktopPortable
 ```
 
-The ZIP is written to `sqlapp-swing/build/distributions/` as
-`sqlapp-swing-<version>-windows-<architecture>-portable.zip`.
-Extract the entire ZIP and open `sqlapp-swing/sqlapp-swing.exe`.
-No system Java installation or Gradle is needed on the recipient's computer.
-Keep the `app` and `runtime` folders beside the EXE. This is a portable folder,
-not a standalone executable. Build and run on the same Windows architecture;
-the Java 25 toolchain must match the build JVM architecture.
+```shell
+# macOS and Linux
+./gradlew :sqlapp-swing:desktopPortable
+```
 
-Both ZIP and installer tasks first run `verifyDesktopImage`: it compares the
+The package is written to `sqlapp-swing/build/distributions/` as
+`sqlapp-desktop-<version>-<system>-<architecture>-portable`:
+
+| System | File | Start after extracting | Status |
+|---|---|---|---|
+| Windows x64 | `.zip` | `sqlapp-desktop/sqlapp-desktop.exe` | Started on Windows 11, 2026-12-28 |
+| Linux x64 | `.tar.gz` | `sqlapp-desktop/bin/sqlapp-desktop` | Started in an Amazon Linux 2023 container with a virtual display, 2026-12-28; not verified on a real desktop |
+| macOS ARM64 | `.zip` | `sqlapp-desktop.app` | Not verified on a real desktop |
+
+No system Java installation or Gradle is needed on the recipient's computer.
+Extract the entire package and keep its folders together; the launcher alone does not
+work. The Java 25 toolchain must match the build JVM architecture, and the JDK must
+include its `jmods` folder. Amazon Corretto does; some other distributions do not.
+
+Packages are unsigned. On macOS, Gatekeeper blocks a downloaded copy: after trying to
+open it once, allow it in **System Settings > Privacy & Security**. macOS does not accept
+a bundle version that starts with zero, so Finder shows the version with one added to
+the first number (1.96.0 for 0.96.0); the file name has the real version.
+
+The task first runs `verifyDesktopImage`: it compares the
 packaged JARs and license notices with their inputs, checks launcher settings, and uses the bundled
 Java to check JDBC service discovery, SQLite native loading with an in-memory
 query, HSQLDB and UI-library initialization. Run it separately with
-`./gradlew.bat :sqlapp-swing:verifyDesktopImage`. These headless checks do not
+`./gradlew :sqlapp-swing:verifyDesktopImage`. These headless checks do not
 replace a graphical launch check on a clean recipient machine or testing each
 external database/driver combination.
+
+[`scripts/check_desktop_package.sh`](../scripts/check_desktop_package.sh) extracts a
+package, starts the application and checks that it keeps running. The
+`Desktop application` workflow does all of this on the three systems and keeps the
+packages as workflow results for 14 days.
+
+### Windows installer
 
 For a per-user EXE installer with Start Menu and desktop shortcuts:
 
@@ -70,27 +94,30 @@ For a per-user EXE installer with Start Menu and desktop shortcuts:
 ```
 
 Install a WiX version supported by the selected JDK's `jpackage` and expose its
-tools on `PATH` first. WiX is not needed for the portable ZIP. The installer is
+tools on `PATH` first. WiX is not needed for the portable package. The installer is
 written to `sqlapp-swing/build/desktop/installer/`. Its upgrade UUID remains
 stable between releases. Use increasing numeric `major.minor.patch` versions;
 the default is the project version. For snapshot builds, supply for example
 `-PdesktopVersion=0.80.1`. Windows Installer version limits apply (major/minor
-0–255, patch 0–65535). Packages are unsigned; signing and automatic updates are
-not configured by these tasks.
+0–255, patch 0–65535). The installer is unsigned; signing and automatic updates are
+not configured by these tasks. There is no installer for macOS or Linux yet.
+
+### Contents
 
 `desktopImage` creates the unpacked application in
-`sqlapp-swing/build/desktop/image/sqlapp-swing/`. `desktopRuntime` uses `jlink`
+`sqlapp-swing/build/desktop/image/`. `desktopRuntime` uses `jlink`
 with all modules and service bindings from the Java 25 JDK, deliberately keeping
 optional JDBC-driver functionality instead of inferring a minimal runtime from
 the bundled drivers. Native access uses the same JVM options as Gradle `run`.
 Dependency JARs, their service descriptors, native libraries and embedded license
 notices remain intact. sqlapp's copyright/license notice (`LICENSE.txt`) and the
 complete GPL/LGPL texts (`COPYING`, `COPYING.LESSER`) are included under
-`app/legal/sqlapp` and verified by `verifyDesktopImage`;
+`legal/sqlapp` in the application folder (`app` on Windows, `lib/app` on Linux,
+`Contents/app` on macOS) and verified by `verifyDesktopImage`;
 the runtime retains its own legal notices. Third-party notices and supplemental
-license texts are included under `app/legal/third-party`, with an offline index
+license texts are included there under `legal/third-party`, with an offline index
 in `THIRD-PARTY-NOTICES.txt`. The selected JDK's root license/exception files and
-module notices are also preserved under `app/legal/java`. Before publishing,
+module notices are also preserved under `legal/java`. Before publishing,
 provide any required corresponding source and build material alongside the
 release. Rebuild packages when the bundled Java needs updating.
 

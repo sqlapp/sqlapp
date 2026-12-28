@@ -2,7 +2,9 @@
 
 [Development index](README.md) · [Schema designer](schema-designer-spec.md) · [Swing guide](../../sqlapp-swing/README.md)
 
-Status: stage 1 implemented; stages 2 to 4 proposed. Updated: 2026-12-28.
+Status: stages 1 and 2 implemented; stages 3 and 4 proposed. Updated: 2026-12-28.
+Stage 2 was checked on Windows and in a Linux container with a virtual display. The macOS
+package has not been built yet.
 
 The maintainer wants the desktop application to be usable outside Windows and has
 chosen the name "sqlapp Desktop". macOS is supported on ARM64 only; Intel Macs are not
@@ -40,8 +42,10 @@ details.
 - `jpackage` does not build packages for another system. Each package is built on its
   own system.
 - Keep one set of tasks: `desktopRuntime`, `desktopImage`, `verifyDesktopImage` and
-  `desktopInstaller` select the format from the current system. Replace `desktopZip`
-  by a name that also fits `tar.gz`, for example `desktopPortable`.
+  `desktopInstaller` select the format from the current system. `desktopPortable`
+  replaces `desktopZip`, because it also creates `tar.gz`.
+- Create the macOS and Linux archives with the system tools `ditto` and `tar`. They keep
+  executable files, links and the macOS code signature.
 - Isolate the differences between systems in one small description: tool suffix, paths
   inside the image, archive type, installer type and options. Do not repeat system
   checks in every task.
@@ -60,9 +64,16 @@ details.
 ### Version on macOS
 
 The project version is 0.96.0. `jpackage` on macOS has rejected versions that start
-with zero; whether Java 25 still does was not confirmed. If it does, use a separate
-bundle version that starts with 1 and only increases, and show the real version in the
-application and file names. Do not change the version for other systems.
+with zero; whether Java 25 still does was not confirmed. The bundle version therefore
+always has one added to its first number: 1.96.0 for 0.96.0 and 2.0.0 for 1.0.0. It only
+increases, also when the project reaches 1.0. The file name and the copyright text of the
+bundle have the real version. Other systems use the project version.
+
+### Icon
+
+The icon is the database and tables symbol of the logo. `design/logo/GenerateIcons.java`
+draws it and writes the window icons and the `ico`, `icns` and `png` package icons, so
+that no image editor is needed. Up to 32 pixels it draws a simpler symbol.
 
 ### Signing
 
@@ -94,12 +105,14 @@ credentials come from the build environment and never from the repository.
 
 ## Verification
 
-Add a workflow that runs on Windows, macOS and Linux for changes to the desktop
-application or its packaging, and on request:
+The workflow `.github/workflows/desktop.yml` runs on Windows, macOS and Linux for
+changes to the desktop application or its packaging, and on request:
 
 - the `sqlapp-swing` tests; on Linux with a virtual display where a test needs one;
 - the portable package and `verifyDesktopImage`, which runs JDBC, SQLite and user
   interface library checks with the bundled Java;
+- `scripts/check_desktop_package.sh`, which extracts the package, starts the application
+  and checks that it keeps running;
 - upload of the packages as workflow results. Publishing them in a release stays a
   separate, manual decision.
 
@@ -107,9 +120,9 @@ This does not replace starting the application on a real desktop. The compatibil
 statement in the README lists only systems on which that was done, with the date.
 
 macOS packages are therefore marked "not verified on a real desktop" in the README and
-the release notes. They have only the automated checks of the workflow. The macOS quit
-handling and shortcuts are covered by unit tests of the shared close decision and key
-selection. Remove the mark only after a check on a Mac, for example by a user.
+the release notes. They have only the automated checks of the workflow, which has not
+run yet. The macOS quit handling and shortcuts are covered by unit tests of the shared
+close decision and key selection. Remove the mark only after a check on a Mac, for example by a user.
 
 ## Delivery
 
