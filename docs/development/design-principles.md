@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: living record of maintainer decisions. Updated: 2026-12-26.
+Status: living record of maintainer decisions. Updated: 2026-12-29.
 
 This page records cross-cutting rules and decisions that are not obvious from the
 code. Humans and AI agents should read it before changing behavior. Where a rule
@@ -109,6 +109,23 @@ is to convert whenever a reasonable value exists rather than reject input.
   skipping missing objects must be explicit. They preserve request order and
   repeated names. Ordinary name searches respect collection case sensitivity;
   ignoring case must be explicit. (2026-12)
+
+## Boolean property naming
+
+- Ordinary boolean property getters use `Boolean getX()` with `setX(Boolean)`
+  when the value has three states, and `boolean isX()` with `setX(boolean)`
+  when it has two states. Examples are `getReadOnly` and `getStable` versus
+  `isCompression` and `isUnlogged`. Choose the type from the property's meaning;
+  do not discard a third state merely to make getter names uniform. (2026-12)
+- Document the meaning of `null` for each nullable property. In a user-authored
+  Schema it can mean unspecified, while in metadata it can mean unknown;
+  neither is automatically equivalent to `false`.
+- Avoid implicit unboxing of nullable values. Use `Boolean.TRUE.equals(value)`
+  to test for explicit true, and distinguish false from unspecified where the
+  operation requires it.
+- This is the default naming rule for ordinary property getters, not a blanket
+  rename of existing APIs. The existing `boolean getHasErrors()` is an exception;
+  any rename requires a separate review of the property name and its callers.
 
 ## Constraint lifecycle state
 

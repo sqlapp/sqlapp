@@ -7,6 +7,16 @@ Completed items, verification records and decided-not-to-do notes moved from
 Each entry describes the state when it was recorded; later entries or the main
 guides can supersede it.
 
+## Boolean property naming
+
+- [x] Confirmed with the maintainer on 2026-12-29: nullable three-state
+  properties use `Boolean getX()` and `setX(Boolean)`; two-state properties use
+  `boolean isX()` and `setX(boolean)`. Types follow semantics, and nullable
+  values retain their unspecified/unknown state. The existing
+  `boolean getHasErrors()` remains an exception pending separate review.
+  Recorded in [design principles](design-principles.md#boolean-property-naming)
+  and its Japanese translation. No API or Schema XML changes.
+
 ## Text map iteration public API
 
 - [x] Implemented on 2026-12-29: removed public `TextMapIterable` and its Jackson

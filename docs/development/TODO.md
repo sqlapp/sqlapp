@@ -1,6 +1,6 @@
 # Migration TODO
 
-Updated: 2026-12-28.
+Updated: 2026-12-29.
 
 Completed items, verification records and decided-not-to-do notes have been
 moved to [Migration TODO history](TODO-history.md).
@@ -14,9 +14,6 @@ moved to [Migration TODO history](TODO-history.md).
 - [ ] Mutable static state: `MvelUtils`, `CommandDefaultUtils` and
   `HtmlUtils.setLocale` (only change together with a cross-cutting
   configuration mechanism, same as `Converters.getDefault()`).
-- [ ] Confirm the boolean property naming rule with the maintainer: `Boolean getX`
-  for nullable tri-state values (`getReadOnly`, `getStable`) vs. `boolean isX`
-  for two-state values (`isCompression`, `isUnlogged`).
 - [ ] Support Gradle Configuration Cache with `converters.put(...)` customization.
   Verified on Gradle 9.9.3: serializing `java.util.Locale` fails;
   `--no-configuration-cache` succeeds. Format-converter objects have been
