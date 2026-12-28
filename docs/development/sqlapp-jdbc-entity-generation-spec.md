@@ -90,18 +90,28 @@ in sqlapp-core; Java binding policy stays in sqlapp-jdbc.
 
 Proposed names below are new APIs, not currently available entry points:
 
-- In-memory entry point: EntityGenerator.generate with a Schema input and
-  EntityGenerationOptions; returns EntityGenerationResult.
+- In-memory entry point: EntityGenerator.generate accepts DbCommonObject<?> and
+  EntityGenerationOptions and returns EntityGenerationResult only on success.
+  Supported inputs are Catalog, Schema and SchemaCollection. Reject null and
+  other input kinds with an error listing these accepted types. Do not modify
+  the input Schema model.
 - Command: GenerateJavaEntitiesCommand.
 - Gradle task: generateJavaEntities, distinct from generateJavaSchema.
 
 The result retains resolved catalog/schema/table/column identities, Java names
 and types, source paths/text, diagnostics and a deterministic plan fingerprint.
 Collect independent validation errors across all selected tables/columns before
-failing; do not stop at the first unsupported column. Validation failure returns
-no successful source set and retains all diagnostics through the failure result/
-exception. Warnings, including unresolved custom types, do not prevent generation.
-No filesystem work occurs in this API.
+failing; do not stop at the first unsupported column. Validation failure throws
+EntityGenerationException, extending SqlappJdbcException like the sibling
+SchemaDeclarationException. The exception retains every error and all collected
+warnings using the same typed diagnostics (code, target and message) as successful
+results. Its message identifies every error's table/column and corrective action.
+EntityGenerationResult has no success flag and is returned only on success.
+Selecting zero tables is also an error, preventing a later publication step from
+mistaking a failed or empty selection for permission to delete all managed files.
+Warnings, including unresolved custom types, do not prevent generation.
+No generated-source filesystem work occurs in this API; optional validationClasspath
+entries are used only to resolve compiled types without initializing them.
 
 The command requires schemaFile, packageName and outputDirectory. These are command/
 task properties, not keys of configFile. configFile is an optional overrides-only
@@ -253,6 +263,12 @@ array type has no automatic fallback. Require an explicit Java type or exclusion
 otherwise fail with table, column, SQL type and suggested override location.
 javaType overrides accept qualified class names and array forms, not arbitrary
 source fragments; generic expressions are out of scope. Box primitive types.
+An explicit Java type that is the same as the column's usable generator default
+(after boxing primitive scalars and resolving canonical class names) does not
+produce UNVERIFIED_TYPE. This comparison uses the generator's java.time defaults,
+not the legacy temporal DataType.getDefaultClass values. A type with no supported
+automatic default remains unverified when explicitly supplied.
+
 An optional validationClasspath lets the generator resolve custom types without
 initializing them and check known binding/converter restrictions. Do not require
 the consuming source set to have compiled. Unresolved syntactically valid custom
@@ -271,6 +287,14 @@ ordinary default expressions, trigger text or names. Retrieval still depends on
 the dialect; report existing write/tree limitations rather than promise support.
 Never infer DbVersion or audit roles from metadata names.
 
+For a mapped writable column whose DataType.isAutoIncrementable() is true but
+which has neither identity nor sequence metadata, emit
+AUTO_INCREMENT_TYPE_WITHOUT_GENERATION when generated is unspecified. Explain
+that an unassigned mapped value writes explicit SQL NULL on insert: the SQL type
+alone does not establish database generation. Do not infer DbGenerated or modify
+the Schema. An explicit generated choice (true or false) suppresses this specific
+warning; the existing generated-value warnings still apply when appropriate.
+
 ## Defaults, computed columns and write limitations
 
 A mapped null is explicit SQL NULL, not a request for the database default. Emit a
@@ -280,6 +304,17 @@ useDatabaseDefault(property) in the result and guide. Do not automatically apply
 either policy, initialize Java values from SQL expressions, or mark ordinary
 defaulted columns generated: that would also change update behavior. Excluding
 a column lets the existing unmapped-column insert/update semantics apply.
+
+Hidden columns (Column.isHidden()) are omitted by default and reported with
+HIDDEN_COLUMN_EXCLUDED. The unmapped-column insert/update semantics apply, letting
+database defaults and constraints decide the result. Do not validate Java names
+or types for omitted columns, including hidden columns with unsupported types.
+A per-column override other than exclude includes a hidden column, even when the
+override has no other choices. Type-wide mappings and table class-name overrides
+do not opt hidden columns in. Primary-key columns are retained even when hidden;
+explicitly excluding a primary-key column remains an error. Every mapped hidden
+column produces HIDDEN_COLUMN_INCLUDED: SELECT * does not return it, so reading
+that entity requires an explicit projection containing the mapped column.
 
 Computed columns identified by Schema formula metadata remain readable properties;
 the existing binding marks them non-writable. Do not mark them generated merely
@@ -404,6 +439,16 @@ runtime bindings must not be treated as complete desired DDL.
    identity and omits ROWVERSION from the SQL. Verify that update, merge and tree
    writes also omit it, for generated and handwritten entities, and that generated:
    true beside an identity column produces the diagnostic.
+   Verify H2 INVISIBLE columns: default omission permits insert and SELECT *;
+   a column override retains the column and warns that SELECT * cannot populate
+   it, while an explicit projection works. A hidden primary key is retained with
+   the same warning. Cover skipped hidden columns with invalid derived Java names
+   and unsupported SQL types, and explicit exclusion. Redundant explicit default
+   Java types (including modern temporal defaults, primitive boxing and type-wide
+   mappings) must not produce UNVERIFIED_TYPE. Cover auto-incrementable SQL types
+   without identity/sequence metadata: the NULL-on-insert warning is emitted,
+   generation is not inferred, and identity/sequence metadata or an explicit
+   generated choice suppresses this warning.
 2. Add the command and filesystem tests: selection/viewpoints, concise defaults,
    invalid YAML/options, byte-identical reruns, changed/removed tables, handwritten
    edits, unrelated versus conflicting untracked files, missing files, corrupt
