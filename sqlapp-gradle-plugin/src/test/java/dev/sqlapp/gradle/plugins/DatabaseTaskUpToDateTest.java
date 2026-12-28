@@ -26,7 +26,7 @@ class DatabaseTaskUpToDateTest {
 		project.getPluginManager().apply(DbPlugin.class);
 		for (final String name : new String[] { "exportSchemaXml", "validateBulkMigrationTarget",
 				"executeBulkMigrationJob", "executeBulkMigrationJobRepair", "migration", "migrationPlan",
-				"migrationValidate" }) {
+				"migrationValidate", "replayMigrations" }) {
 			assertFalse(isUpToDateAllowed(project.getTasks().getByName(name)), name);
 		}
 		// Not registered by the plugin; users register it themselves.

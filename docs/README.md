@@ -39,6 +39,7 @@ references at the documentation root.
 | Find sequences that run out and unusable indexes in a live database | [Database health check](gradle-plugin/database-health.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Find duplicate, redundant and unused indexes in a live database | [Index usage report](gradle-plugin/index-usage.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Try a schema change on an empty, disposable database first | [DDL rehearsal](gradle-plugin/ddl-rehearsal.md) | [Task reference](gradle-plugin/task-reference.md) |
+| Create before Schema XML from SQL history | [Migration replay](gradle-plugin/migration-replay.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Show diagnostics findings on pull requests in CI | [SARIF reports for CI](gradle-plugin/ci-sarif.md) | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) |
 | Keep date partitions created ahead of time | [Partition maintenance](gradle-plugin/partition-maintenance.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Run the companion example | [Runnable Gradle example map](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |

@@ -112,3 +112,13 @@ tableOptions {
     optimisticLockColumn { column -> column.name == "lock_version" || column.name == "version_no" }
 }
 ```
+
+## マイグレーション再生 {#migration-replay}
+
+ローカルの組み込み HSQLDB だけを使います。上記の準備に従い、この変更を含むプラグインをローカルに公開してからリポジトリのルートで実行してください。
+
+```shell
+./gradlew -p examples/gradle replayMigrations -PuseLocalSqlapp=true
+```
+
+この例は専用の再生用 SQL を使います。[再生ガイド](../../docs/gradle-plugin/migration-replay.md)を参照してください。

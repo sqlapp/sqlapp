@@ -5,6 +5,14 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 再生 XML のルートとスキーマ識別 {#migration-replay-xml-root-and-schema-identity}
+
+`replayMigrations` と `ReplayMigrationsCommand` の既定値は `target = 'schema'` になりました。
+複数の出力スキーマには `target = 'catalog'` を明示し、[再生ガイド](gradle-plugin/migration-replay.md)に従って
+target XML を絞り込んでください。履歴の除外には `excludeObjects` を使います。エクスポートのコマンドは
+`excludeTables` を適用しません。選択したスキーマが再生後に存在しない場合はエラーになります。
+再生とリハーサルは、DB が報告するスキーマ名との大小だけの違いを変更前に拒否します。
+
 ## スキーマコレクションの差分 {#schema-collection-differences}
 
 スキーマコレクションはリスト上の順序ではなく名前で照合します。レビュー済みの差分は再生成してください。

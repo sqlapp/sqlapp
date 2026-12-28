@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 
 import dev.sqlapp.util.JsonConverter
 
@@ -21,6 +22,160 @@ import dev.sqlapp.util.JsonConverter
 class ConfigurationCacheTest {
 	@TempDir
 	File testProjectDir
+
+    @Test
+    void replayMigrationsReusesConfigurationCacheAndAlwaysRuns() {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-replay'\n"
+        def sql = new File(testProjectDir, 'sql'); sql.mkdirs()
+        new File(sql, '1_create.sql').text = 'CREATE TABLE T(ID INT);'
+        def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
+        def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+migration {
+    sqlDirectory = file('sql')
+    lastChangeNumber = '0'
+    showVersionOnly = true
+    dataSource { jdbcUrl = 'jdbc:must-never-be-opened:production' }
+}
+replayMigrations {
+    runtimeClasspath.from(files(${hsqlDriver}, ${hsqlDialect}))
+    replayEnabled = true
+    outputFile = layout.buildDirectory.file('schema/before.xml')
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:ccreplay'
+        username = 'SA'
+        password = ''
+    }
+}
+"""
+        def runner = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
+                .withArguments(':replayMigrations', '--configuration-cache', '--offline',
+                        '-Dorg.gradle.unsafe.isolated-projects=true', '--stacktrace')
+        def first = runner.build()
+        assertEquals(TaskOutcome.SUCCESS, first.task(':replayMigrations').outcome)
+        assertTrue(first.output.contains('Configuration cache entry stored'), first.output)
+        def second = runner.build()
+        assertEquals(TaskOutcome.SUCCESS, second.task(':replayMigrations').outcome)
+        assertTrue(second.output.contains('Reusing configuration cache'), second.output)
+        assertTrue(new File(testProjectDir, 'build/schema/before.xml').text.contains('name="T"'))
+    }
+
+    @Test
+    void runnableReplayExampleExecutesWithTheLocalPlugin() {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'replay-example'\n"
+        def example = new File('../examples/gradle').canonicalFile
+        new File(testProjectDir, 'replay.gradle').bytes = new File(example, 'replay.gradle').bytes
+        def sql = new File(testProjectDir, 'src/replay/sql'); sql.mkdirs()
+        new File(example, 'src/replay/sql').listFiles().each { source ->
+            new File(sql, source.name).bytes = source.bytes
+        }
+        def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
+        def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+apply from: 'replay.gradle'
+tasks.named('replayMigrations') {
+    runtimeClasspath.from(files(${hsqlDriver}, ${hsqlDialect}))
+}
+"""
+        def result = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
+                .withArguments(':replayMigrations', '--offline', '--stacktrace').build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(':replayMigrations').outcome)
+        def xml = new File(testProjectDir, 'build/schema/replay-before.xml').text
+        assertTrue(xml.contains('REPLAY_CUSTOMER_VIEW'), xml)
+        assertTrue(xml.contains('EMAIL'), xml)
+        assertTrue(!xml.contains('__sqlapp_replay_history'), xml)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    void replayGuideExportsAndBothDiffTasksProduceNoSql(boolean multipleSchemas) {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'catalog-replay-example'\n"
+        def example = new File('../examples/gradle').canonicalFile
+        new File(testProjectDir, 'replay-catalog.gradle').bytes = new File(example, 'replay-catalog.gradle').bytes
+        def script = new File(example, 'replay-catalog.gradle').getText('UTF-8').replace('\r\n', '\n')
+        def guide = new File('../docs/gradle-plugin/migration-replay.md').getText('UTF-8').replace('\r\n', '\n')
+        assertTrue(guide.contains('```groovy\n' + script + '```'), 'Execute the exact catalog example from the guide')
+        def sql = new File(testProjectDir, 'sql'); sql.mkdirs()
+        new File(sql, '1_public.sql').text = 'CREATE TABLE PUBLIC.CUSTOMER(ID INT NOT NULL, CONSTRAINT CUSTOMER_PK PRIMARY KEY(ID));'
+        if (multipleSchemas) new File(sql, '2_app.sql').text = 'CREATE SCHEMA APP AUTHORIZATION DBA; CREATE TABLE APP.EVENT(ID INT NOT NULL, CONSTRAINT EVENT_PK PRIMARY KEY(ID));'
+        def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
+        def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+def runtime = files(${hsqlDriver}, ${hsqlDialect})
+migration {
+    sqlDirectory = file('sql')
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:catalog_target'
+        username = 'SA'
+        password = ''
+    }
+}
+tasks.named('migration') { runtimeClasspath.from(runtime) }
+replayMigrations {
+    runtimeClasspath.from(runtime)
+    replayEnabled = true
+    outputFile = layout.buildDirectory.file('schema/before.xml')
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:catalog_replay'
+        username = 'SA'
+        password = ''
+    }
+}
+exportSchemaXml {
+    dependsOn tasks.named('migration')
+    runtimeClasspath.from(runtime)
+    target = 'schema'
+    includeSchemas.add('PUBLIC')
+    excludeObjects.addAll('changelog', 'changelog_repeatable')
+    dumpRows = false
+    outputDirectory = layout.buildDirectory.dir('schema')
+    outputFileName = 'target.xml'
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:catalog_target'
+        username = 'SA'
+        password = ''
+    }
+}
+${multipleSchemas ? "apply from: 'replay-catalog.gradle'" : ''}
+generateDiffSql {
+    dependsOn tasks.named('exportSchemaXml')
+    originalFile = tasks.named('replayMigrations').flatMap { it.outputFile }
+    targetFile = layout.buildDirectory.file('schema/target.xml')
+    outputDirectory = layout.buildDirectory.dir('forward')
+}
+tasks.register('reverseDiff', dev.sqlapp.gradle.plugins.GenerateDiffSqlTask) {
+    dependsOn tasks.named('exportSchemaXml')
+    originalFile = layout.buildDirectory.file('schema/target.xml')
+    targetFile = tasks.named('replayMigrations').flatMap { it.outputFile }
+    outputDirectory = layout.buildDirectory.dir('reverse')
+}
+"""
+        def result = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
+                .withArguments(':generateDiffSql', ':reverseDiff', '--offline', '--stacktrace').build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(':generateDiffSql').outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(':reverseDiff').outcome)
+        ['forward', 'reverse'].each { name ->
+            def directory = new File(testProjectDir, 'build/' + name)
+            assertTrue(!directory.exists() || directory.listFiles().length == 0, directory.path)
+        }
+        def before = dev.sqlapp.data.schemas.SchemaUtils.readXml(new File(testProjectDir, 'build/schema/before.xml'))
+        def target = dev.sqlapp.data.schemas.SchemaUtils.readXml(new File(testProjectDir, 'build/schema/target.xml'))
+        if (multipleSchemas) {
+            assertEquals(['APP', 'PUBLIC'], before.schemas.collect { it.name })
+            assertEquals(before.schemas.collect { it.name }, target.schemas.collect { it.name })
+            assertTrue(target.roles.isEmpty())
+            assertTrue(target.users.isEmpty())
+            assertTrue(target.settings.isEmpty())
+            assertTrue(target.objectPrivileges.isEmpty())
+        } else {
+            assertEquals('PUBLIC', before.name)
+            assertEquals('PUBLIC', target.name)
+        }
+    }
 
 	@Test
 	void customScalarConverterRequiresConfigurationCacheDisabled() {

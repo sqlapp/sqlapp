@@ -47,6 +47,7 @@
 | ガイド | 内容 |
 |---|---|
 | [バージョン付きの SQL 移行](versioned-migrations.md) | 移行拡張、計画、同時実行、リカバリ、チェックサム、環境比較 |
+| [マイグレーション再生](migration-replay.md) | 空の使い捨て DB の SQL 履歴から before XML を生成 |
 | [DDL リスク診断](ddl-risk-diagnostics.md) | 適用前にデータ消失や既存行での失敗リスクを検出。ポリシー抑止や実データ検査に対応 |
 | [スキーマドリフトの一致検査](schema-drift.md) | 実 DB またはスナップショットが期待する Schema XML と一致しているか検証 |
 | [データベースの健全性検査](database-health.md) | 稼働中の PostgreSQL / SQL Server / MySQL / MariaDB / Oracle で、枯渇しそうなシーケンス、使えない索引、検証されていない制約、トランザクション ID の周回を読み取りのみで検査 |

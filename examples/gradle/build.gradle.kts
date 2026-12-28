@@ -379,3 +379,6 @@ tasks
             (property("stepClasspath") as ConfigurableFileCollection).from(transform.output)
         }
     }
+
+// Embedded replay example, with a connection independent of migration.
+apply(from = "replay.gradle")

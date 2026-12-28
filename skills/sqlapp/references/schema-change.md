@@ -32,6 +32,12 @@ If the project keeps a reviewed snapshot, use that file instead of overwriting i
 A catalog export also lists settings, roles and privileges and can be long: search
 it for the tables you need instead of reading all of it.
 
+For replayable histories that start from an empty database, use
+`replayMigrations` to generate the before XML instead. Configure its connection
+explicitly; the migration connection is never inherited. See the
+[migration replay guide](https://sqlapp.dev/docs/gradle-plugin/migration-replay.html).
+Baseline replay is not implemented. Keep the XML-only path for reviewed snapshots.
+
 ## 2. Prepare the schema after the change
 
 Copy `before.xml` to `after.xml` and edit only what the user asked for. If the

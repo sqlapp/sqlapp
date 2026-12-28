@@ -8,6 +8,16 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Migration replay XML root and schema identity
+
+`replayMigrations` and `ReplayMigrationsCommand` now default to `target = 'schema'`.
+Explicitly set `target = 'catalog'` for multiple output schemas and filter the
+target XML as shown in the [replay guide](gradle-plugin/migration-replay.md).
+Use `excludeObjects` for export history filtering; the export command does not
+apply `excludeTables`. A missing selected schema after replay is now an error.
+Replay and rehearsal reject case-only mismatches with reported schema names
+before mutation.
+
 ## Schema collection differences
 
 Schema collections now match by name instead of list order. Regenerate reviewed

@@ -35,7 +35,17 @@ moved to [Migration TODO history](TODO-history.md).
   database, cleanup) and the `exportSchemaXml` readers. Decide how to handle a
   history that does not start from an empty database (a baseline Schema XML),
   repeatable, setup and finalize SQL, and SQL that needs existing rows or server
-  objects. Keep the XML-only workflow, which needs no database.
+  objects. Keep the XML-only workflow, which needs no database. See the
+  [approved migration replay direction](migration-replay-spec.md) for scope,
+  safety, baseline handling and staged implementation. Stage 1 (empty-database
+  replay) is implemented; baseline support and external-database verification
+  remain pending. See the [replay guide](../gradle-plugin/migration-replay.md).
+  PostgreSQL verification must check that temporary schemas such as `pg_temp_*`
+  are not mistaken for newly created application schemas.
+- [ ] Make `exportSchemaXml` apply `excludeTables`, which the task currently
+  accepts but does not pass to its command. Cover the documented examples in
+  [Schema, SQL and HTML](../gradle-plugin/schema-sql-and-html.md) with execution
+  tests. Until fixed, use `excludeObjects` for migration-history exclusion.
 
 ## Partition maintenance
 

@@ -153,3 +153,13 @@ The canonical guides live in the sqlapp repository:
 
 When copying this directory outside the repository, use the
 [online guides](https://sqlapp.dev/).
+
+## Migration replay
+
+This example uses only a private in-memory HSQLDB database. Follow the setup above to publish the plugin containing this change locally, then run from the repository root.
+
+```shell
+./gradlew -p examples/gradle replayMigrations -PuseLocalSqlapp=true
+```
+
+The example uses dedicated replay SQL. See the [replay guide](../../docs/gradle-plugin/migration-replay.md).

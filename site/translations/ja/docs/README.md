@@ -37,6 +37,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | 枯渇しそうなシーケンスや使えない索引を稼働中の DB から見つける | [データベースの健全性検査](gradle-plugin/database-health.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 重複、冗長、未使用の索引を稼働中の DB から見つける | [索引の利用状況レポート](gradle-plugin/index-usage.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | スキーマの変更を空の使い捨ての DB で先に試す | [DDL リハーサル](gradle-plugin/ddl-rehearsal.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
+| SQL 履歴から変更前の Schema XML を作る | [マイグレーション再生](gradle-plugin/migration-replay.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 診断の結果を CI でプルリクエストに表示する | [CI 向けの SARIF レポート](gradle-plugin/ci-sarif.md) | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) |
 | 日付パーティションを前もって作成しておく | [パーティションの保守](gradle-plugin/partition-maintenance.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | 関連サンプルを実行する | [実行可能なGradleサンプル対応表](gradle-plugin/example-project.md) | [`sqlapp-gradle-example`](../examples/gradle/README.md) |
