@@ -129,3 +129,11 @@ whole output folder; `clean` deletes it while it is under `build`.
 
 For setup problems see
 [troubleshooting](https://sqlapp.dev/docs/gradle-plugin/troubleshooting.html).
+
+## Scalar formats
+
+For CSV/TSV formatting use the converter settings documented in
+[custom tasks](https://sqlapp.dev/docs/gradle-plugin/custom-tasks-and-migrations.html#scalar-converter-settings).
+Use category settings first, exact type overrides second and converter/factory
+class registration last. Do not retain converter instances in Gradle task state.
+The executable offline example is `examples/gradle/converters.gradle`.

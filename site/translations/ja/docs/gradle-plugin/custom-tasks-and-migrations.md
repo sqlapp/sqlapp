@@ -56,10 +56,66 @@ tasks.register('convertDataToJson', ConvertDataTask) {
 この設定はGradle Configuration Cacheに対応しています。YAMLとTOMLの整形は
 このJSON用の設定とは独立しています。
 
-スカラー変換を独自に登録する`converters.put(...)`は、現在Gradle Configuration Cacheに
-対応していません（Gradle 9.9.3で検証）。保持するオブジェクトの状態に含まれる
-`java.util.Locale`をシリアライズできないためです。この高度な設定を使用するタスクは
-`--no-configuration-cache`を指定して実行してください。
+## スカラー変換の設定 {#scalar-converter-settings}
+
+保存済みデータの変換とエクスポートでは、宣言的な変換設定を指定できます。
+保持するのは設定値と実装クラスのみで、実行時に独立したレジストリを生成するため、
+Configuration Cacheに対応します。
+
+```groovy
+converters {
+    date { outputPattern = 'uuuu/MM/dd' }
+    timestamp { outputPattern = 'uuuu/MM/dd HH:mm:ss' }
+    booleanValues { trueString = 'true'; falseString = 'false' }
+    string { trim = 'BOTH' }
+    number { outputPattern = '#,##0.00'; locale = 'en-US'; roundingMode = 'HALF_UP' }
+    forType(BigDecimal) { outputPattern = '0.000' }
+    // Optional: a public no-argument converter with scalar setter parameters.
+    register(String, dev.sqlapp.data.converter.StringConverter, [useIntern: 'true'])
+}
+```
+
+適用順は既定値、カテゴリ設定、型ごとの上書き、独自登録です。
+独自登録は指定した型の変換器を置き換えます。プリミティブ型も変更する場合は別に登録します。
+型ごとの上書きは標準で登録されている型が対象です。それ以外の型は独自登録を使用します。
+同じ対象型の重複登録はエラーです。数値とBooleanのカテゴリ設定は対応するプリミティブ型にも適用します。
+日付はLocalDateとSQL Date、時刻はLocalTime、OffsetTime、SQL Time、日時はLocalDateTime、
+OffsetDateTime、ZonedDateTime、Instant、Date、Timestamp、Calendarが対象です。
+
+| 設定 | 型 | 既定値と意味 |
+|---|---|---|
+| `outputPattern` | `Property<String>` | 未指定なら既存の日付・時刻または数値の書式を維持 |
+| `inputPatterns` | `ListProperty<String>` | 空なら日時の入力書式を維持。指定すると置き換え |
+| `locale` | `Property<String>` | 未指定なら既存の動作を維持。指定値はBCP 47言語タグ |
+| `zoneId` | `Property<String>` | 未指定なら既存の動作を維持。日時formatterのゾーンを上書き |
+| `roundingMode` | `Property<String>` | 未指定なら既存の数値formatterの丸め方を維持。それ以外はJavaの丸めモード名 |
+| `trueString`, `falseString` | `Property<String>` | 未指定なら既存のBoolean出力（通常1/0）。既知の語を片側だけ設定すると対になる値を推定 |
+| `trim` | `Property<String>` | 未指定なら変更なし。NONE、START、END、BOTHでU+0000からU+0020を除去 |
+| `useIntern` | `Property<Boolean>` | 未指定なら変更なし。文字列の結果を任意でintern |
+| `enumEmptyToNull` | `Property<Boolean>` | 未指定なら変更なし。列挙型の空値変換 |
+
+カテゴリで利用できない設定は、対象型とプロパティを示してエラーにします。
+数値の入力解析と出力は同じ書式を使用します。trim後の空文字は保持し、全角スペースは除去しません。
+Booleanの出力設定で独自の入力語は追加されません。日時書式はJava DateTimeFormatterを使用します。
+入力書式の設定はレジストリによる変換に適用し、ファイル形式の検出やSchemaカラムの入力解析は変更しません。
+
+明示した変換設定は両コマンドのCSV/TSVの値の文字列表現に適用し、カラムformatterより優先します。
+設定がなければ従来のカラム書式を維持します。Excelの文字列セルはレジストリを使用しますが、
+Boolean・数値・日付セルは元の型と既存のExcelスタイルを維持します。
+JSON、JSONL、YAML、XML、Parquetの出力は従来の型付きシリアライズを維持し、
+この文字列書式とは独立しています。JSONの数値やBooleanを文字列には変更しません。
+
+高度な生成処理には`registerFactory(TargetType, FactoryType, parameters)`を使用します。
+ファクトリは`ConverterFactory`を実装し、publicな引数なしコンストラクタを持ちます。
+現在のレジストリと、変更不可の文字列キー・文字列値のパラメータマップを受け取ります。
+既存変換器の組み合わせや独自変換器の生成ができ、null以外の変換器を返す必要があります。
+直接登録では、文字列、プリミティブ型、数値・Boolean・Characterのラッパー、列挙型、
+BigDecimal、BigIntegerを受け取るpublicなsetterを使用します。
+不明なsetterやオーバーロードされたsetterはエラーです。それ以外の型はファクトリを使用してください。
+プラグインが提供する実装はクラスリテラル、タスクの実行時クラスパスにある実装は完全修飾クラス名の文字列で指定します。
+スクリプト内のクラス定義には対応しません。独自実装は実行時依存として配置してください。
+変換器インスタンスや設定クロージャを実行時まで保持しません。
+
 
 ## SQL ファイルを実行する {#execute-sql-files}
 

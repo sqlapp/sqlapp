@@ -205,12 +205,26 @@ removed. Arbitrary format-converter instances, subclasses and mapper customizati
 are no longer accepted by these Gradle tasks; use the command API when those
 customizations are required. YAML/TOML ignore the JSON indentation flag, so their
 former converter properties have no replacement indentation switch. Command and
-core converter APIs remain available. `converters.put(...)` is separate and still
-requires `--no-configuration-cache`.
+core converter APIs remain available. Scalar customization now uses declarative
+settings and registration as described below.
 
 The corresponding `TaskPropertiesEnum.JSON_CONVERTER`,
 `TaskPropertiesEnum.YAML_CONVERTER` and `TaskPropertiesEnum.TOML_CONVERTER`
 constants are replaced by `TaskPropertiesEnum.JSON_INDENT_OUTPUT`.
+
+## Declarative Gradle scalar converters
+
+The Gradle extension removes `put(Class, Converter)`, `put(String, Converter)` and
+`getConverters()`. Replace them with category settings, `forType(...)`,
+`register(TargetType, ConverterType, parameters)` or
+`registerFactory(TargetType, FactoryType, parameters)`. Live converter instances
+are no longer accepted. `enumEmptyToNull` is now `Property<Boolean>`.
+Replace `hasCustomConverters()` with `hasSettings()` and
+`setEnumEmptyToNull(boolean)` with `getEnumEmptyToNull().set(...)` in Java callers.
+Core and command instance-based APIs remain available. Explicit command converters
+now also control CSV/TSV text, overriding column formatters. See
+[scalar settings](gradle-plugin/custom-tasks-and-migrations.md#scalar-converter-settings)
+for defaults, precedence and typed-output limits.
 
 ## Constraint lifecycle state
 

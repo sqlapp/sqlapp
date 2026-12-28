@@ -188,11 +188,25 @@ Configuration Cacheに対応します。
 カスタマイズを渡せなくなります。その用途にはコマンドAPIを使用してください。
 YAML/TOMLはJSON用のインデントフラグを使用しないため、旧コンバータープロパティに
 対応するインデント設定は追加しません。コマンドとcoreのコンバーターAPIは引き続き利用できます。
-`converters.put(...)`は別の機能で、引き続き`--no-configuration-cache`が必要です。
+スカラー変換のカスタマイズは、以下の宣言的な設定と登録方式に変更しました。
 
 対応する`TaskPropertiesEnum.JSON_CONVERTER`、
 `TaskPropertiesEnum.YAML_CONVERTER`、`TaskPropertiesEnum.TOML_CONVERTER`の各定数は、
 `TaskPropertiesEnum.JSON_INDENT_OUTPUT`に置き換えました。
+
+## Gradleスカラー変換の宣言的設定 {#declarative-gradle-scalar-converters}
+
+Gradle拡張から`put(Class, Converter)`、`put(String, Converter)`、
+`getConverters()`を削除しました。カテゴリ設定、`forType(...)`、
+`register(TargetType, ConverterType, parameters)`または
+`registerFactory(TargetType, FactoryType, parameters)`に置き換えてください。
+変換器インスタンスは渡せなくなります。`enumEmptyToNull`は`Property<Boolean>`に変更しました。
+Javaの呼び出し元では`hasCustomConverters()`を`hasSettings()`に、
+`setEnumEmptyToNull(boolean)`を`getEnumEmptyToNull().set(...)`に置き換えてください。
+coreとcommandのインスタンス指定APIは引き続き利用できます。
+コマンドに明示した変換器はCSV/TSVの文字列にも適用され、カラムformatterより優先します。
+既定値、適用順、型付き出力の制約は
+[スカラー設定](gradle-plugin/custom-tasks-and-migrations.md#scalar-converter-settings)を参照してください。
 
 ## 制約のライフサイクル状態 {#constraint-lifecycle-state}
 

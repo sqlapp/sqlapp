@@ -25,6 +25,14 @@ class BooleanConverterTest {
 
 	private final Converters converters = new Converters();
 
+    @Test
+    void explicitOutputPairDoesNotChangeInputVocabulary() {
+        final BooleanConverter converter = new BooleanConverter().setStrings("yes", "0");
+        assertEquals("yes", converter.format(true));
+        assertEquals("0", converter.format(false));
+        assertEquals(Boolean.TRUE, converter.convertObject("true"));
+    }
+
 	@Test
 	void convertsWords() {
 		final BooleanConverter converter = new BooleanConverter();

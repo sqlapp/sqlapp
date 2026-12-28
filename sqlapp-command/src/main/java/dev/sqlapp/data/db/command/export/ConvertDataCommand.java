@@ -110,6 +110,16 @@ public class ConvertDataCommand extends AbstractCommand implements FilesProperty
 
 	private Converters converters = new Converters();
 
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private boolean customConverters;
+
+	/** Explicit converters also control CSV/TSV text output. */
+	public void setConverters(final Converters converters) {
+		this.converters = java.util.Objects.requireNonNull(converters, "converters");
+		this.customConverters = true;
+	}
+
 	private boolean removeOriginalFile = false;
 
 	/**
@@ -322,7 +332,7 @@ public class ConvertDataCommand extends AbstractCommand implements FilesProperty
 				boolean set = false;
 				for (Column column : table.getColumns()) {
 					Object value = row.get(column);
-					String text = column.getFormatter().format(value);
+					String text = (customConverters ? converters.convertString(value) : column.getFormatter().format(value));
 					values[i++] = text;
 					if (!CommonUtils.isEmpty(text)) {
 						set = true;

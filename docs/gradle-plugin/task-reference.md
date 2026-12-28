@@ -271,6 +271,7 @@ Common file-processing properties are:
 | `outputDirectory` | `DirectoryProperty` | Generated-file destination |
 | `encoding` | `Property<String>` | Text encoding; generated SQL commonly falls back to UTF-8 |
 | `csvEncoding` | `Property<String>` | CSV-specific encoding |
+| `converters` | `ConvertersExtension` | Nested settings for ConvertDataTask and ExportDataTask; defaults unchanged, declarative scalar formats and custom registrations support Configuration Cache; see [scalar settings](custom-tasks-and-migrations.md#scalar-converter-settings). No additional database operations. |
 | `jsonIndentOutput` | `Property<Boolean>` | JSON indentation on `ConvertDataTask`, `GenerateHtmlDocsTask` and `UpdateDictionariesTask`; required input with convention `true`, set `false` for compact objects (file conversion retains row separators); applied during execution and compatible with Configuration Cache |
 | `recursive` | `Property<Boolean>` | Whether file conversion scans recursively |
 | `removeOriginalFile` | `Property<Boolean>` | Whether conversion removes its source file |

@@ -191,38 +191,83 @@ tasks.register('reverseDiff', dev.sqlapp.gradle.plugins.GenerateDiffSqlTask) {
         }
     }
 
-	@Test
-	void customScalarConverterRequiresConfigurationCacheDisabled() {
-		new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-custom-converter'\n"
-		new File(testProjectDir, 'input').mkdirs()
-		new File(testProjectDir, 'input/table.xml').bytes = new File('./src/test/resources/convert/table.xml').bytes
-		new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+    @ParameterizedTest
+    @CsvSource(['false, false', 'false, true', 'true, false', 'true, true'])
+    void declarativeConvertersReuseCache(boolean isolated, boolean factory) {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-converters'\n"
+        new File(testProjectDir, 'input').mkdirs()
+        new File(testProjectDir, 'input/items.jsonl').text = '{"NAME":"  item  ","VALUE":12,"FLAG":true}\n'
+        File customClasses = new File(testProjectDir, 'custom-classes'); customClasses.mkdirs()
+        File converterSource = new File(testProjectDir, 'PrefixConverter.java')
+        converterSource.text = '''public class PrefixConverter extends dev.sqlapp.data.converter.StringConverter {
+    private String prefix;
+    public void setPrefix(String prefix) { this.prefix = prefix; }
+    public String format(String value) { return value == null ? null : prefix + value.trim(); }
+}'''
+        File factorySource = new File(testProjectDir, 'PrefixFactory.java')
+        factorySource.text = '''public class PrefixFactory implements dev.sqlapp.gradle.plugins.extension.ConverterFactory {
+    public dev.sqlapp.data.converter.Converter<?> create(dev.sqlapp.data.converter.Converters registry, java.util.Map<String, String> parameters) {
+        PrefixConverter converter = new PrefixConverter();
+        converter.setPrefix(parameters.get("prefix"));
+        return converter;
+    }
+}'''
+        String compileClasspath = [dev.sqlapp.data.converter.StringConverter,
+                dev.sqlapp.gradle.plugins.extension.ConverterFactory].collect {
+                    new File(it.protectionDomain.codeSource.location.toURI()).path
+                }.join(File.pathSeparator)
+        assertEquals(0, javax.tools.ToolProvider.systemJavaCompiler.run(null, null, null,
+                '-classpath', compileClasspath, '-d', customClasses.path, converterSource.path, factorySource.path))
+        String registration = factory
+                ? "registerFactory(String, 'PrefixFactory', [prefix: 'custom:'])"
+                : "register(String, 'PrefixConverter', [prefix: 'custom:'])"
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
 tasks.register('convertData', dev.sqlapp.gradle.plugins.ConvertDataTask) {
     directory = file('input')
-    includes.add('**/*.*')
+    includes.add('**/*.jsonl')
     outputDirectory = layout.buildDirectory.dir('converted')
-    outputFileType = 'json'
-    converters.put(String, new dev.sqlapp.data.converter.StringConverter(useIntern: true))
+    outputFileType = 'csv'
+    runtimeClasspath.from(files('custom-classes'))
+    converters {
+        number { outputPattern = '000.00'; locale = 'en-US' }
+        booleanValues { trueString = 'true' }
+        string { trim = 'BOTH' }
+        forType(Integer) { outputPattern = '0000' }
+        ${registration}
+    }
     doLast { task ->
-        assert task.converters.converters.convertObject(new String('custom-value'), String).is('custom-value'.intern())
+        def registry = task.internalCommand().converters
+        assert registry.convertString(12) == '0012'
+        assert registry.convertString(true) == 'true'
+        assert registry.convertString('  item  ') == 'custom:item'
     }
 }
 """
-		def runner = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
-		for (boolean isolatedProjects : [false, true]) {
-			List<String> args = [':convertData', '--configuration-cache', '--offline']
-			if (isolatedProjects) {
-				args.add('-Dorg.gradle.unsafe.isolated-projects=true')
-			}
-			def failure = runner.withArguments(args).buildAndFail()
-			assertTrue(failure.output.contains("error writing value of type 'java.util.Locale'"), failure.output)
-			assertTrue(failure.output.contains('Configuration cache entry discarded'), failure.output)
-		}
-		// Keep the real customization intact, and verify the documented workaround.
-		def result = runner.withArguments(':convertData', '--no-configuration-cache', '--offline').build()
-		assertEquals(TaskOutcome.SUCCESS, result.task(':convertData').outcome, result.output)
-		assertEquals('[]', new File(testProjectDir, 'build/converted/input/table.json').getText('UTF-8').trim())
-	}
+        runTwiceWithConfigCache(':convertData', isolated, {
+            def csv = new File(testProjectDir, 'build/converted/input/items.csv').getText('UTF-8')
+            assertTrue(csv.contains('custom:item'), csv)
+            assertTrue(csv.contains('true'), csv)
+            assertTrue(csv.contains('012.00'), csv)
+        })
+    }
+
+    @Test
+    void converterExampleExecutesWithCache() {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-converter-example'\n"
+        new File(testProjectDir, 'build.gradle').text = "plugins { id 'dev.sqlapp.db' }\n" +
+                new File('../examples/gradle/converters.gradle').getText('UTF-8')
+        def input = new File(testProjectDir, 'src/converters'); input.mkdirs()
+        new File(input, 'items.jsonl').text = new File('../examples/gradle/src/converters/items.jsonl').getText('UTF-8')
+        runTwiceWithConfigCache(':convertFormattedCsv', true, {
+            def outputs = []
+            new File(testProjectDir, 'build/formatted-csv').eachFileRecurse { if (it.name == 'items.csv') outputs.add(it) }
+            assertEquals(1, outputs.size())
+            String text = outputs[0].getText('UTF-8')
+            assertTrue(text.contains('012.00'), text)
+            assertTrue(text.contains('sample'), text)
+            assertTrue(!text.contains('  sample  '), text)
+        })
+    }
 
 	@ParameterizedTest
 	@CsvSource(['false, false', 'false, true', 'true, false', 'true, true'])

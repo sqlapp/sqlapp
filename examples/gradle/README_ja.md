@@ -134,3 +134,8 @@ tableOptions {
 版10と repeatable のビューを実行します。出力は
 `build/schema/replay-baseline-before.xml` です。どちらも専用のインメモリ
 DB を使い、migration 拡張の接続先は参照しません。
+
+## スカラー書式
+
+ビルドスクリプトに`apply(from = "converters.gradle")`を追加して`./gradlew convertFormattedCsv --configuration-cache`を実行します。
+架空のローカルJSONLを整形したCSVに変換し、データベースは使用しません。

@@ -83,6 +83,45 @@ guides can supersede it.
 
 ## Explicit Gradle converter customization
 
+- [x] Implemented declarative scalar converter settings on 2026-12-29.
+  Gradle retains pattern strings, scalar settings and implementation class names;
+  each execution creates a fresh registry. Date/time, Boolean output, consistent
+  directional trim, number formats, exact type overrides and custom no-argument
+  converter/factory registration are supported. Script-local classes are not
+  supported: custom implementations must be on the task runtime classpath.
+  The old instance-based extension API was removed; see
+  [upgrading](../upgrading.md#declarative-gradle-scalar-converters) and
+  [settings and output limits](../gradle-plugin/custom-tasks-and-migrations.md#scalar-converter-settings).
+  Explicit converters now format CSV/TSV values in ConvertDataCommand and
+  ExportDataCommand. Native Excel cells and typed serializers keep their existing
+  behavior. Core adds consistent trim modes and explicit Boolean output-pair
+  configuration; no module dependencies or versions changed.
+  Java 25 / repository Gradle 9.9.3 offline validation:
+  `:sqlapp-core:test :sqlapp-gradle-plugin:test` passed (3068 core tests, one skipped;
+  226 plugin tests). Focused `ConvertDataCommandTest` and `ExcelUtilsTest` passed
+  (12 tests). The plugin tests cover cache storage/reuse with and without Isolated
+  Projects, packaged custom classes/factories, the executable converter example,
+  CSV export against a private local HSQLDB and unchanged typed JSON export.
+  Historical cache limitations are recorded in the
+  [configuration-cache audit](gradle-configuration-cache-audit.md).
+  Initial attempts encountered an unwritable default Gradle user home, a fixture
+  quoting error, transient missing test output during compilation and unsupported
+  script-class restoration; corrected fixtures and the explicit runtime-classpath
+  API passed the subsequent verification. No external database tests were run.
+  Final focused validation after exact-type isolation refinements also passed:
+  `:sqlapp-core:test --tests '*TrimModeStringConverterTest'`
+  `:sqlapp-command:test --tests '*ConvertDataCommandTest' --tests '*ExcelUtilsTest'`
+  `:sqlapp-gradle-plugin:test --tests '*ConvertersExtensionTest'`
+  `--tests '*ConfigurationCacheTest.declarativeConvertersReuseCache'`
+  `--tests '*ConfigurationCacheTest.converterExampleExecutesWithCache'`
+  `--tests '*ConfigurationCacheExecutionAuditTest'`, all with `--offline`.
+  Core: 1 test; command: 13 tests; plugin: 12 tests, no failures or skips.
+  `python -B scripts/check_documentation.py` passed (1664 local links and
+  142 reachable pages); no generated documentation output was edited.
+  Site unit tests passed (7). The reviewed scalar guide and upgrading translations
+  match their source. Existing drift remains in compatibility, roadmap, command API,
+  the Gradle guide index and task reference; their unrelated hashes were not accepted.
+
 - [x] Replaced Gradle format-converter objects with
   `jsonIndentOutput: Property<Boolean>` (default `true`) on `ConvertDataTask`,
   `GenerateHtmlDocsTask` and `UpdateDictionariesTask` (2026-12-28).

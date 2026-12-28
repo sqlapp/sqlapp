@@ -175,3 +175,8 @@ It marks the deliberately invalid covered version 1 without executing it, then
 executes version 10 and the repeatable view. The output is
 `build/schema/replay-baseline-before.xml`. Both examples use private in-memory
 databases; neither reads the migration extension's connection.
+
+## Scalar formats
+
+Add `apply(from = "converters.gradle")` to the build script, then run `./gradlew convertFormattedCsv --configuration-cache`.
+It converts fictional local JSONL into formatted CSV without a database.

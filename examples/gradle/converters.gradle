@@ -1,0 +1,13 @@
+// In build.gradle.kts: apply(from = "converters.gradle")
+// Fictional local input only; no JDBC connection.
+tasks.register('convertFormattedCsv', dev.sqlapp.gradle.plugins.ConvertDataTask) {
+    directory = layout.projectDirectory.dir('src/converters')
+    includes.add('**/*.jsonl')
+    outputDirectory = layout.buildDirectory.dir('formatted-csv')
+    outputFileType = 'csv'
+    converters {
+        string { trim = 'BOTH' }
+        number { outputPattern = '000.00'; locale = 'en-US' }
+        booleanValues { trueString = 'true' }
+    }
+}

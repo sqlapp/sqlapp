@@ -201,6 +201,13 @@ public class BooleanConverter extends AbstractConverter<Boolean> {
 		}
 	}
 
+	/** Sets both output representations without inferring a partner. Input parsing is unchanged. */
+	public BooleanConverter setStrings(final String trueString, final String falseString) {
+		this.trueString = java.util.Objects.requireNonNull(trueString, "trueString");
+		this.falseString = java.util.Objects.requireNonNull(falseString, "falseString");
+		return this;
+	}
+
 	public String getTrueString() {
 		return trueString;
 	}

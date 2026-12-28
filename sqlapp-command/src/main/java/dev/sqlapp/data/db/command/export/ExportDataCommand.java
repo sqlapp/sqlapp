@@ -92,6 +92,16 @@ public class ExportDataCommand extends AbstractExportCommand implements OutputFi
 
 	private Converters converters = new Converters();
 
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private boolean customConverters;
+
+	/** Explicit converters also control CSV/TSV text output. */
+	public void setConverters(final Converters converters) {
+		this.converters = java.util.Objects.requireNonNull(converters, "converters");
+		this.customConverters = true;
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -211,7 +221,7 @@ public class ExportDataCommand extends AbstractExportCommand implements OutputFi
 				int i = 0;
 				for (final Column column : table.getColumns()) {
 					final Object value = row.get(column);
-					values[i++] = column.getFormatter().format(value);
+					values[i++] = (customConverters ? converters.convertString(value) : column.getFormatter().format(value));
 				}
 				csvWriter.writeRow(values);
 				counter++;

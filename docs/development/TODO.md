@@ -14,11 +14,6 @@ moved to [Migration TODO history](TODO-history.md).
 - [ ] Mutable static state: `MvelUtils`, `CommandDefaultUtils` and
   `HtmlUtils.setLocale` (only change together with a cross-cutting
   configuration mechanism, same as `Converters.getDefault()`).
-- [ ] Support Gradle Configuration Cache with `converters.put(...)` customization.
-  Verified on Gradle 9.9.3: serializing `java.util.Locale` fails;
-  `--no-configuration-cache` succeeds. Format-converter objects have been
-  replaced by `jsonIndentOutput`, which supports cache store/reuse. See the
-  [verification record](TODO-history.md#explicit-gradle-converter-customization).
 
 ## Schema migrations
 

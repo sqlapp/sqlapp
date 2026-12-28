@@ -89,16 +89,29 @@ tasks.register('exportData', dev.sqlapp.gradle.plugins.ExportDataTask) {
     outputFileType = 'json'
     converters { enumEmptyToNull = true }
 }
-tasks.register('queryData', dev.sqlapp.gradle.plugins.SqlQueryTask) {
+tasks.register('exportCsv', dev.sqlapp.gradle.plugins.ExportDataTask) {
     dependsOn 'exportData'
+    ${dataSource}
+    includeSchemas.add('PUBLIC')
+    includeTables.add('ITEM')
+    useSchemaNameDirectory = false
+    outputDirectory = layout.buildDirectory.dir('csv')
+    outputFileType = 'csv'
+    converters { number { outputPattern = '000'; locale = 'en-US' } }
+}
+tasks.register('queryData', dev.sqlapp.gradle.plugins.SqlQueryTask) {
+    dependsOn 'exportCsv'
     ${dataSource}
     sql = 'SELECT COUNT(*) FROM ITEM'
 }
 """
-		runTwice('queryData', ['importData', 'executeSql', 'exportData', 'queryData'], {
+		runTwice('queryData', ['importData', 'executeSql', 'exportData', 'exportCsv', 'queryData'], {
 			File output = new File(testProjectDir, 'build/exported/ITEM.json')
 			List rows = new JsonConverter().fromJsonString(output, List)
 			assertEquals([[ID: 1, NAME: 'one'], [ID: 2, NAME: 'two']], rows.sort { it.ID })
+			String csv = new File(testProjectDir, 'build/csv/ITEM.csv').getText('UTF-8')
+			assertTrue(csv.contains('001'), csv)
+			assertTrue(csv.contains('002'), csv)
 			DriverManager.getConnection(url, 'SA', '').withCloseable { connection ->
 				connection.createStatement().withCloseable { statement ->
 					statement.executeQuery('SELECT COUNT(*) FROM ITEM').withCloseable { result ->

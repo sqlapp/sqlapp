@@ -233,6 +233,7 @@ passwordEnv: SQLSERVER_PASSWORD
  | `outputDirectory` | `DirectoryProperty` | 生成ファイルの保存先 | 
  | `encoding` | `Property<String>` | テキストエンコーディング。生成された SQL は通常、UTF-8 にフォールバックします | 
  | `csvEncoding` | `Property<String>` | CSV 固有のエンコーディング | 
+| `converters` | `ConvertersExtension` | ConvertDataTaskとExportDataTaskのネスト設定。既定値は変更なし。宣言的なスカラー書式と独自登録はConfiguration Cacheに対応。[スカラー設定](custom-tasks-and-migrations.md#scalar-converter-settings)を参照。追加のDB操作なし。 |
 | `jsonIndentOutput` | `Property<Boolean>` | `ConvertDataTask`、`GenerateHtmlDocsTask`、`UpdateDictionariesTask`のJSONインデント。必須の入力で規定値は`true`、コンパクトなオブジェクトには`false`を指定（ファイル変換の行区切りは維持）。実行時に反映し、Configuration Cacheに対応 |
  | `recursive` | `Property<Boolean>` | ファイル変換を再帰的にスキャンするかどうか | 
  | `removeOriginalFile` | `Property<Boolean>` | 変換によりソースファイルが削除されるかどうか | 
