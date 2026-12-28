@@ -923,8 +923,10 @@ added when the database or migration cannot provide it.
 HTML, ER diagrams and test-data tooling consume the resolved Schema. Test data
 must expose existing seed/time/rule inputs; constraints alone cannot encode
 business-valid scenarios. Schema-to-Java source generation needs a separate
-template/naming/overwrite contract and is deferred; metadata export is not
-evidence that Java entity generation already exists.
+template/naming/overwrite contract. The separate
+[entity generation proposal](sqlapp-jdbc-entity-generation-spec.md) defines an
+initial scalar-POJO scope and protected regeneration; it is not implemented.
+Metadata export is not evidence that Java entity generation already exists.
 
 ## Delivery and acceptance
 

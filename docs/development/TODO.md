@@ -71,5 +71,9 @@ See [sqlapp-jdbc-spec.md](sqlapp-jdbc-spec.md) and
 
 - [ ] `TsvParser` drops lines starting with `#` and removes outer spaces of
   values by default. Decide whether to change this for `ImportDataCommand` too.
-- [ ] Deferred features from the specification: Schema-to-Java entity
-  generation, and arbitrary multi-parent object graphs.
+- [ ] Implement Schema-to-Java runtime entity generation after review of the
+  [proposed specification](sqlapp-jdbc-entity-generation-spec.md): scalar mutable
+  POJOs, explicit mappings, deterministic output and protected regeneration.
+- [ ] Deferred pending a concrete use case: arbitrary multi-parent object graph
+  persistence. Evaluate acyclic insert-only graphs before broader support;
+  retain the current rooted-tree restrictions in the meantime.

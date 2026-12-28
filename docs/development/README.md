@@ -16,6 +16,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review shared constraint states and migration | [Constraint lifecycle](constraint-lifecycle-state-spec.md) |
 | Review SQL-first persistence reuse and implemented experimental APIs | [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) |
 | Review entity JSON conversion, Map support and unknown properties | [Entity JSON property mapping](sqlapp-jdbc-json-mapping-spec.md) |
+| Review proposed Schema-to-Java runtime entity generation | [Entity generation specification](sqlapp-jdbc-entity-generation-spec.md) |
 | Review the design for importing CSV and TSV files with sqlapp-jdbc | [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md) |
 | Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
 | Review Bean structure declarations, audit annotations and CREATE/ALTER integration | [Bean declarations and audit values](sqlapp-jdbc-bean-declarations.md) |
