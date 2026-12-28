@@ -539,6 +539,18 @@ public class HiRDB extends Dialect {
 		return true;
 	}
 
+	/** Type4 JDBC 10-00 accepts 0..4096 for Statement and ResultSet hints. */
+	@Override
+	public int getMaxFetchSize() {
+		return 4096;
+	}
+
+	/** The 10-00 Type4 driver rejects RETURN_GENERATED_KEYS. */
+	@Override
+	public boolean supportsGeneratedKeys() {
+		return false;
+	}
+
 	@Override
 	public String getSequenceNextValString(String sequenceName) {
 		throw new UnsupportedOperationException(
@@ -650,6 +662,49 @@ public class HiRDB extends Dialect {
 				if (value instanceof String text
 						&& ("MCHAR".equals(column.getDataTypeName()) || "MVARCHAR".equals(column.getDataTypeName())))
 					return "M" + toStringLiteral(text);
+				if (value != null && column.getDataType() != null) {
+					// Character constants also work in DEFAULT, unlike DATE/TIME/TIMESTAMP calls.
+					// Validate before formatting so neither the server nor a formatter loses digits.
+					switch (column.getDataType()) {
+					case DATE:
+						var date = (java.sql.Date) getDbDataType(column).getConverter().convertObject(value);
+						return date == null ? "NULL" : toStringLiteral(date.toLocalDate().toString());
+					case TIME:
+						var time = (java.time.LocalTime) getDbDataType(column).getConverter().convertObject(value);
+						if (time == null)
+							return "NULL";
+						if (time.getNano() != 0)
+							throw new IllegalArgumentException("HiRDB TIME cannot represent fractional seconds: column="
+									+ column.getName() + ", value=" + value + ", precision=0");
+						return toStringLiteral(time.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss")));
+					case TIMESTAMP:
+						long precision = column.getLength() == null ? 0 : column.getLength();
+						if (precision != 0 && precision != 2 && precision != 4 && precision != 6)
+							throw new IllegalArgumentException("HiRDB TIMESTAMP precision must be 0, 2, 4 or 6: column="
+									+ column.getName() + ", value=" + value + ", precision=" + precision);
+						var converted = (java.sql.Timestamp) getDbDataType(column).getConverter().convertObject(value);
+						if (converted == null)
+							return "NULL";
+						var timestamp = converted.toLocalDateTime();
+						int unit = switch ((int) precision) {
+						case 0 -> 1_000_000_000;
+						case 2 -> 10_000_000;
+						case 4 -> 100_000;
+						default -> 1_000;
+						};
+						if (timestamp.getNano() % unit != 0)
+							throw new IllegalArgumentException("HiRDB TIMESTAMP(" + precision
+									+ ") cannot represent the value without losing fractional seconds: column="
+									+ column.getName() + ", value=" + value + ", precision=" + precision);
+						String text = timestamp.format(java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss"));
+						if (precision != 0)
+							text += "." + String.format(java.util.Locale.ROOT, "%09d", timestamp.getNano())
+									.substring(0, (int) precision);
+						return toStringLiteral(text);
+					default:
+						break;
+					}
+				}
 				return super.getSqlValueDefinition(column, value);
 			}
 		};
@@ -676,8 +731,9 @@ public class HiRDB extends Dialect {
 	}
 
 	/**
-	 * The documented limit of HiRDB Version 9. The limit of Version 10 is assumed to
-	 * be the same.
+	 * HiRDB Version 10 permits 30,000 row value expressions in one IN predicate.
+	 * Verified with literals and binds on server/Type4 JDBC 10-00 (2026-12-28).
+	 * The driver/server also limits a statement to 30,000 parameters.
 	 */
 	@Override
 	public int getMaxInListSize() {

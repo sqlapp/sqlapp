@@ -100,6 +100,35 @@ SAP HANA と Vertica の JDBC ドライバーは生成されたキーを返さ�
 その場合は付けずに、`dmlBatchSize` を 1 にして、後のステートメントに、SAP HANA では
 `CURRENT_IDENTITY_VALUE()`、Vertica では列のシーケンスの `CURRVAL` を書いてください。
 
+HiRDB 10-00 と Type4 JDBC 10-00 は2026-12-28に確認しました。このドライバーは
+`RETURN_GENERATED_KEYS` に対応していません。`generatedKeys=true` は、挿入前に
+生成キー非対応のメッセージで失敗するようになりました。通常の生成は既定のフェッチサイズで動作します。
+JDBCへ渡すヒントを、ドライバーの上限4096までに調整します。`onlyCurrentSchema` は、
+小文字でログインした場合もサーバー上の正しい大文字・小文字のスキーマ名を取得します。
+フェッチサイズやスキーマ選択の追加設定は不要で、サーバー設定の変更も不要です。
+
+同じサーバーから実際にクエリーで値を取得し、CSV・TSV・JSONLと3階層のTree JSONLを
+最後まで生成して確認しました。既定のフェッチサイズと `onlyCurrentSchema` を使い、
+出力を読み戻して親5行・子10行・孫10行の参照関係と、日本語、カンマ、引用符、タブ、改行を
+含む値を照合しました。Tree JSONLは外部キー列を省略する場合と出力する場合の両方を確認しました。
+区切り文字形式の出力では、生成値をSchemaの列コンバーターで変換してから整形します。
+整数列でも `Long` を返す式を使え、範囲外の値は不完全なファイルを公開せずにエラーになります。
+
+HiRDBには、シーケンスの現在値を返す式が文書化されていません。試した
+`CURRENT VALUE FOR`、`PREVIOUS VALUE FOR`、シーケンス名で修飾した `CURRVAL` は拒否されました。
+代わりに `dmlBatchSize` を1にし、一意制約または一意索引で保護したアプリケーションキーで
+挿入した親を検索します。たとえば、親の名前が一意かつ非NULLで、生成する各行で新しい名前を使う場合は次のように書きます。
+
+```sql
+INSERT INTO orders (id, name) VALUES (NEXT VALUE FOR order_seq, /*NAME*/'x');
+INSERT INTO order_lines (order_id, name)
+SELECT id, name FROM orders WHERE name = /*NAME*/'x';
+```
+
+親IDと名前の両方を使う結合で、子5行の参照先が正しいことを確認しました。生成行番号をキーの代わりに
+使っても偶然成功しないよう、事前に親を1行挿入しています。別のセッションが別の親を挿入し得るため、
+一意キーによる検索を最大IDの取得に置き換えないでください。既存の名前との重複は一意制約で失敗させます。
+
 MySQL Connector/J は `startValueSql` のすべての行をメモリに保持します。結果が非常に大きい場合は、
 JDBC URL に `useCursorFetch=true` を追加してください。Vertica と Spanner は、これらの行を開いたまま
 コミットできないため、`batchesPerCommit` を設定しないでください。

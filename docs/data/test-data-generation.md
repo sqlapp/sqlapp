@@ -159,6 +159,41 @@ The JDBC drivers of SAP HANA and Vertica return no generated keys, so `generated
 fails there. Leave it out, set `dmlBatchSize` to 1, and write `CURRENT_IDENTITY_VALUE()` on
 SAP HANA, or `CURRVAL` of the sequence of the column on Vertica, in the later statement.
 
+HiRDB 10-00 with Type4 JDBC 10-00 was verified on 2026-12-28. Its driver rejects
+`RETURN_GENERATED_KEYS`; `generatedKeys=true` now fails with the unsupported-key
+message before inserting. Ordinary generation works with the default fetch size:
+the JDBC hint is capped at the driver's maximum of 4096. `onlyCurrentSchema`
+reads the server's canonical schema name, including after a lowercase login.
+No additional fetch-size or schema-selection settings are required, and no
+server settings need changing.
+
+Complete CSV, TSV and JSONL generation and three-level Tree JSONL generation
+were also verified against that server with live query lookups, using the
+default fetch size and `onlyCurrentSchema`. Each run checked five parents,
+ten children and ten grandchildren, their references, and Japanese text with
+commas, quotes, tabs and newlines after reading the output back. Tree JSONL was
+checked with both omitted and explicit foreign-key columns.
+Delimited output converts generated values with the Schema column converter
+before formatting: integer columns accept expressions returning `Long`, while
+out-of-range values fail without publishing a partial file.
+
+HiRDB has no documented sequence-current-value expression. The tested
+`CURRENT VALUE FOR`, `PREVIOUS VALUE FOR` and sequence-qualified `CURRVAL` forms
+are rejected. Instead, set `dmlBatchSize` to 1 and find the inserted parent by an
+application key protected by a unique constraint or unique index. For example,
+with a unique, non-null parent name and a new name for every generated row:
+
+```sql
+INSERT INTO orders (id, name) VALUES (NEXT VALUE FOR order_seq, /*NAME*/'x');
+INSERT INTO order_lines (order_id, name)
+SELECT id, name FROM orders WHERE name = /*NAME*/'x';
+```
+
+Five children were verified by joining both their parent IDs and names, with a
+pre-existing seed parent so generated row numbers could not stand in for keys.
+Do not replace the unique lookup with a maximum ID: another session may insert
+a different parent. Names already present must fail the unique constraint.
+
 MySQL Connector/J keeps all rows of `startValueSql` in memory. For a very large result,
 add `useCursorFetch=true` to the JDBC URL. Vertica and Spanner cannot keep these rows open
 across a commit, so do not set `batchesPerCommit` there.

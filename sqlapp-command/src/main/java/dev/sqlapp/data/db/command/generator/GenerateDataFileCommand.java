@@ -549,7 +549,9 @@ public class GenerateDataFileCommand extends AbstractTableCommand
 		if (val == null) {
 			return null;
 		}
-		return col.getFormatter().format(val);
+		// Expression and lookup values need not have the column's Java type.
+		final Object converted = col.getConverter().convertObject(val);
+		return converted == null ? null : col.getFormatter().format(converted);
 	}
 
 	private static Map<String, Object> evaluateRow(final TableGeneratorConfig config, final Map<String, Object> input,

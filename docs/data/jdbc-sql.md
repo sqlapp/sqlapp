@@ -75,7 +75,9 @@ has no nested arrays and no `IN` for arrays.
 
 A list becomes one `IN`, except when the dialect has a documented limit for one list:
 1,000 for Oracle before 23ai, 1,499 for Firebird before 5.0, 65,535 for later
-versions of both, and 30,000 for HiRDB. A longer list is written as `(id IN (...) OR id IN (...))`, and
+versions of both, and 30,000 for HiRDB (verified with literals and binds on 10-00 /
+Type4 JDBC 10-00, 2026-12-28). HiRDB also rejects more than 30,000 parameters in one
+statement; splitting a list does not remove that limit. A longer list is written as `(id IN (...) OR id IN (...))`, and
 `NOT IN` with `AND`. This needs a plain column on the left side; for an expression
 such as `UPPER(name)` a longer list is an error. Pass the dialect to the parser or to
 the evaluation: SQL without a dialect is not divided. A statement with more binds than

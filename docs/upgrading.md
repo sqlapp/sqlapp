@@ -8,6 +8,36 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## HiRDB temporal constants and generated keys
+
+HiRDB now emits quoted character constants for `DATE`, `TIME` and `TIMESTAMP`,
+so the same value works in INSERT, equality predicates and DEFAULT clauses.
+Regenerate reviewed SQL files. `TIME` with non-zero fractional seconds and
+`TIMESTAMP` values that cannot fit the declared column precision (0, 2, 4 or 6)
+now throw `IllegalArgumentException` before SQL is executed. Previously, the
+server rejected some forms or silently truncated finer timestamps, which then
+failed equality comparisons. Choose a suitable column or explicitly convert
+the value before rendering it; the renderer does not silently round or truncate.
+
+HiRDB `supportsGeneratedKeys()` now returns false. `generatedKeys=true` in the
+data generator reports unsupported key retrieval before inserts instead of
+calling an unsupported Type4 driver method. Use the unique-parent lookup
+in [test data generation](data/test-data-generation.md).
+
+The new `Dialect.getMaxFetchSize()` defaults to `Integer.MAX_VALUE`; HiRDB
+returns 4096. JDBC query, generation, export and snapshot reads cap fetch-size
+hints without changing configured values or limiting query results. The default
+10000 therefore works on HiRDB without an override. Zero and driver-specific
+negative hints retain their existing behavior. Snapshot fallback execution now
+begins its owned transaction before opening the current-target cursor, avoiding
+cursor invalidation; a caller-owned transaction is still neither committed nor
+reconfigured.
+
+HiRDB `onlyCurrentSchema` now queries the server instead of the unavailable
+JDBC schema accessor. Empty temporal strings converted to null produce `NULL`,
+and precision errors identify the column, original value and declared precision.
+These changes were verified only on HiRDB 10-00 / Type4 JDBC 10-00.
+
 ## Schema XML input sources
 
 `SchemaUtils.readXml(String)` now reads only class path root resources using

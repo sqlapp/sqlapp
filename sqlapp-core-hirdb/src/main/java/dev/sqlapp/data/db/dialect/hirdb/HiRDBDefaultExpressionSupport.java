@@ -133,7 +133,7 @@ public class HiRDBDefaultExpressionSupport extends StandardDefaultExpressionSupp
 
 	@Override
 	public String dateLiteral(String iso) {
-		return "DATE(" + getDialect().toStringLiteral(iso) + ")";
+		return getDialect().toStringLiteral(iso);
 	}
 
 	@Override

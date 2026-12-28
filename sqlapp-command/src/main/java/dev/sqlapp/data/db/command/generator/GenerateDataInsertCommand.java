@@ -878,7 +878,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				+ ", batchSize=" + batchSize);
 		final long[] generatedCount = new long[1];
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
-			setStartRowFetchSize(statement);
+			setStartRowFetchSize(statement, dialect);
 			final long[] readRowCount = new long[1];
 			final long[] updatedRowCount = new long[1];
 			List<Map<String, Object>> resultSetValueMapList = CommonUtils.list();
@@ -998,7 +998,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				+ ", batchSize=" + batchSize);
 		final long[] generatedCount = new long[1];
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
-			setStartRowFetchSize(statement);
+			setStartRowFetchSize(statement, dialect);
 			long[] readRowCount = new long[1];
 			final long[] updatedRowCount = new long[1];
 			final List<Map<String, Object>> valueList = CommonUtils.list();
@@ -1130,7 +1130,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		long startIndex = 0;
 		final List<GeneratorPreviewRow> tableSamples = CommonUtils.list();
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, parameters)) {
-			setStartRowFetchSize(statement);
+			setStartRowFetchSize(statement, dialect);
 			try (final ResultSet results = statement.executeQuery()) {
 				final Table startTable = new Table();
 				DbUtils.readTableMetaData(results, startTable);
@@ -1284,7 +1284,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		final long[] generatedCount = new long[1];
 		final BulkOption option = createBulkOption(dialect, executor, table);
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
-			setStartRowFetchSize(statement);
+			setStartRowFetchSize(statement, dialect);
 			try (final ResultSet resultSet = statement.executeQuery()) {
 				DbUtils.readTableMetaData(resultSet, startTable);
 				final GeneratedRowIterator rows = new GeneratedRowIterator(resultSet, startTable, table, tableConfig,
@@ -1310,9 +1310,9 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	 * during {@link Dialect#setFetchSizeForStream}, so that is only for reads that
 	 * run alone.
 	 */
-	private void setStartRowFetchSize(final PreparedStatement statement) throws SQLException {
+	private void setStartRowFetchSize(final PreparedStatement statement, final Dialect dialect) throws SQLException {
 		if (fetchSize > 0) {
-			statement.setFetchSize(fetchSize);
+			statement.setFetchSize(Math.min(fetchSize, dialect.getMaxFetchSize()));
 		}
 	}
 

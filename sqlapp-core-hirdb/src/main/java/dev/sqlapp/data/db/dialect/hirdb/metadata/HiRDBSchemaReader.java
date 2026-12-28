@@ -69,6 +69,23 @@ public class HiRDBSchemaReader extends SchemaReader {
 		super(dialect);
 	}
 
+	/** Read the server's authorization identifier, preserving its canonical case. */
+	@Override
+	public String getCurrentSchemaName(final Connection connection) throws java.sql.SQLException {
+		// Type4 10-00 lacks Connection.getSchema(); getUserName() preserves login case
+		// rather than server identifier case. This dictionary table always has one row.
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery("SELECT USER FROM MASTER.SQL_TABLES"
+						+ " WHERE TABLE_SCHEMA='MASTER' AND TABLE_NAME='SQL_TABLES'")) {
+			if (!rows.next())
+				throw new java.sql.SQLException("HiRDB current-schema query returned no row");
+			String name = rows.getString(1);
+			if (name == null || name.isBlank() || rows.next())
+				throw new java.sql.SQLException("HiRDB current-schema query must return one non-empty identifier");
+			return name;
+		}
+	}
+
 	@Override
 	protected List<Schema> doGetAll(final Connection connection, final ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {

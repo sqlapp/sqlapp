@@ -1837,8 +1837,19 @@ public class Dialect implements Comparable<Dialect> {
 		return true;
 	}
 
+	/**
+	 * Maximum JDBC fetch-size hint accepted by this dialect's driver. This limits
+	 * a transport hint, not the number of rows returned by a query. Zero and
+	 * driver-specific negative hints retain their existing meaning.
+	 *
+	 * @return maximum fetch size; unrestricted unless the dialect documents a limit
+	 */
+	public int getMaxFetchSize() {
+		return Integer.MAX_VALUE;
+	}
+
 	public void setFetchSizeForStream(PreparedStatement statement, int fetchSize) throws SQLException {
-		statement.setFetchSize(fetchSize);
+		statement.setFetchSize(Math.min(fetchSize, getMaxFetchSize()));
 	}
 
 	/** Native stream COPY support, when supplied by this dialect. */
