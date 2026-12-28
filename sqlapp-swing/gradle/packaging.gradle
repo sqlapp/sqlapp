@@ -93,6 +93,9 @@ def packagingJdk = javaToolchains.launcherFor {
 }
 def javaLegalDirectory = layout.buildDirectory.dir('desktop/java-legal')
 def javaNotices = { licenseBundle.javaRuntime(packagingJdk.get().metadata.installationPath.asFile) }
+// jlink copies the notices of modules, but not files directly in legal, such as async-profiler.md
+// of newer Corretto releases. The complete set is packaged in legal/java.
+def moduleNotices = { javaNotices().findAll { path, content -> path ==~ 'legal/[^/]+/.+' } }
 
 tasks.register('generateJavaNotices') {
     group = 'distribution'
@@ -179,7 +182,7 @@ tasks.register('desktopRuntime', Exec) {
                 '--output', runtimeDirectory.get().asFile.absolutePath)
     }
     doLast {
-        licenseBundle.verify(runtimeDirectory.get().asFile, javaNotices().findAll { path, content -> path.startsWith('legal/') })
+        licenseBundle.verify(runtimeDirectory.get().asFile, moduleNotices())
     }
 }
 
@@ -250,7 +253,7 @@ tasks.register('verifyDesktopImage') {
         verifySqlappLicenses(app)
         licenseBundle.verify(new File(app, 'legal/third-party'), thirdPartyNotices())
         licenseBundle.verify(new File(app, 'legal/java'), javaNotices())
-        licenseBundle.verify(runtime, javaNotices().findAll { path, content -> path.startsWith('legal/') })
+        licenseBundle.verify(runtime, moduleNotices())
         def config = new File(app, "${packageName}.cfg").getText('UTF-8')
         if (!new File(image, desktopSystem.launcher).canExecute()
                 || !config.contains(application.mainClass.get())

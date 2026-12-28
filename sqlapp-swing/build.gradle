@@ -61,6 +61,12 @@ application {
     applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
 }
 
+tasks.named('test', Test) {
+    // The system folder can be a short name (Windows RUNNER~1) or a link (macOS /var). File
+    // dialogs and loaded drivers show the real path, so tests need a folder without either.
+    systemProperty 'java.io.tmpdir', temporaryDir
+}
+
 // Applied scripts have their own classloader; pass the convention helper explicitly.
 ext.licenseBundle = LicenseBundle
 apply from: 'gradle/packaging.gradle'
