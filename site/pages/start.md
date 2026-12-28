@@ -8,12 +8,12 @@ description: Generate clickable ER diagrams and HTML database documentation from
 
 The fastest way to see sqlapp on a real schema is to export metadata once to Schema XML (`dumpRows = false`) and generate the offline HTML reference with clickable SVG ER diagrams and `CREATE` DDL.
 
-In a Gradle project using Java 25, add the `com.sqlapp.db` plugin, your database's `sqlapp-core-{db}` dialect, and its JDBC driver (`build.gradle`):
+In a Gradle project using Java 25, add the `dev.sqlapp.db` plugin, your database's `sqlapp-core-{db}` dialect, and its JDBC driver (`build.gradle`):
 
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -22,7 +22,7 @@ repositories {
 
 dependencies {
     // Example for PostgreSQL; swap the dialect and JDBC driver for your database
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 
@@ -63,7 +63,7 @@ Open `build/docs/database/index.html` for tables, columns, partitions, indexes, 
 Need Kotlin DSL (`build.gradle.kts`), DataSource files, or another database dialect? See the [Gradle setup guide](docs/gradle-plugin/getting-started.md), [Kotlin DSL guide](docs/gradle-plugin/kotlin-dsl.md), and [artifact selection](docs/artifacts.md).
 
 ::: warning Source documentation and published versions
-These guides track the current source checkout, which can be ahead of the latest release on the [Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db). Replace `<sqlapp-version>` with a published version that includes the tasks you use, and check the [database compatibility matrix](docs/compatibility.md) for tested database versions.
+These guides track the current source checkout, which can be ahead of the latest release on the [Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db). Replace `<sqlapp-version>` with a published version that includes the tasks you use, and check the [database compatibility matrix](docs/compatibility.md) for tested database versions.
 :::
 
 ## 2. Try sqlapp without a database server

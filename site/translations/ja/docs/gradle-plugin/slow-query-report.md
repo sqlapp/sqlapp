@@ -1,0 +1,271 @@
+# 遅いクエリのレポート {#slow-query-report}
+
+`reportSlowQueries` は、データベースがすでに集めている文の統計を読み、合計時間、平均時間、論理読み取りの
+順に文を並べた JSON と HTML(片方でも可)のレポートを出力します。以前のレポートと比較し、文が遅くなって
+いたら失敗させることもできます。
+
+`planMaintenance` や `applyMaintenance` とは別の、読み取り専用のタスクです。ポリシーファイル、承認、ロックは
+不要です。サーバー設定の変更、統計のリセット、拡張機能の有効化、`EXPLAIN` の実行は一切行いません。
+
+対応するデータベース:
+
+- **PostgreSQL 10 以降**(`pg_stat_statements`)。AlloyDB、Aurora PostgreSQL、CockroachDB、OpenGauss、
+  YugabyteDB などの派生 Dialect では、自動的には有効になりません。
+- **MySQL 5.7 以降**(パフォーマンススキーマの文ダイジェスト)。Aurora MySQL などの
+  派生 Dialect では、自動的には有効になりません。
+- **MariaDB 10.5 以降**(取得元は同じですが、既定では無効です)。[MariaDB の要件](#mariadb-requirements)を
+  参照してください。
+- **Oracle Database 12c 以降**(共有プール、`V$SQL` と `V$SQLSTATS`)。Diagnostics Pack や Tuning Pack は不要です。
+- **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
+  `sys.dm_exec_query_stats` は使いません。
+
+- **TiDB 7.5 LTS 以降の 7.x/8.x**（選択中のデータベースの、クラスター全体の文サマリー履歴の完了区間）。[TiDB の要件](#tidb-requirements)を参照してください。
+
+設計仕様は[遅いクエリのレポート](../development/slow-query-report.md)にあります。
+
+## 最小の例 {#minimal-example}
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource {
+        jdbcUrl = providers.environmentVariable('SQLAPP_JDBC_URL')
+        username = providers.environmentVariable('SQLAPP_DB_USER')
+        password = providers.environmentVariable('SQLAPP_DB_PASSWORD')
+    }
+    reportFile = layout.buildDirectory.file('reports/slow-queries.json')
+    htmlReportFile = layout.buildDirectory.file('reports/slow-queries.html')
+}
+```
+
+対象は接続先のデータベースだけです。`reportFile` と `htmlReportFile` の少なくとも一方が必要です。
+
+## タスクのプロパティ {#task-properties}
+
+| プロパティ | CLI オプション | 既定値 | 意味 |
+|---|---|---|---|
+| `reportFile` | `--report-file` | なし | 出力する JSON レポート |
+| `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
+| `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle)で設定すると失敗します。 |
+| `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
+| `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
+| `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
+| `schemaFile` | `--schema-file` | なし | 文が使うテーブルを示すための、データベースのスキーマ XML |
+| `baselineReportFile` | `--baseline-report-file` | なし | 比較対象にする以前の JSON レポート |
+| `regressionRatio` | `--regression-ratio` | `1.5` | 平均時間の比率のしきい値(`current / baseline >= regressionRatio`) |
+| `regressionMinExecutions` | `--regression-min-executions` | `10` | ベースラインと現在の両方に必要な最小実行回数 |
+| `regressionMinTotalTime` | `--regression-min-total-time` | `PT1S` | 性能低下と判定するために必要な、現在の合計時間の最小値(ISO-8601) |
+| `failOnRegression` | `--fail-on-regression` | `false` | 性能低下を検出したとき、レポートの出力後にタスクを失敗させる |
+
+## 文が使うテーブル {#tables-of-the-statements}
+
+`exportSchemaXml` が同じデータベースから出力したファイルを `schemaFile` に指定すると、遅い文が使うテーブルの
+大きさと索引を確認できます。
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource { ... }
+    schemaFile = file('schema/catalog.xml')
+    htmlReportFile = layout.buildDirectory.file('reports/slow-queries.html')
+}
+```
+
+- HTML レポートは、文ごとに使うテーブルと行数を示し、順位表の下に各テーブルの主キー、ほかの索引、パーティション
+  キーを示します。JSON レポートでは `tables` に同じ内容があります。
+- ファイルを読むだけで、データベースへの問い合わせは増えません。そのため以前のファイルも使えます。行数はファイルを
+  出力した時点のものです。多くはデータベースの推定値で、データベースに値がなければ示しません。
+- `exportSchemaXml` は、レポートより十分前に実行してください。その問い合わせ自体も統計に入り、Oracle ではほかの文を
+  共有プールから追い出すことがあります。
+- テーブル名は文のテキストから取り出します。システムビューや一時テーブルなど、ファイルにない名前は
+  「見つからない」と示します。複数のスキーマに同じ名前のテーブルがあり、どれを使ったかをデータベースが記録して
+  いないときは、すべてを示します。
+- ビューは、その元のテーブルもあわせて示します。ほかのビューを経由するテーブルも含みます。元のテーブルは、ファイルに
+  あるビューの定義から取り出します。暗号化されたビューなど、ファイルに定義がないビューには、その旨を示します。
+  マテリアライズドビューは、文がそれ自体の行を読むため、そのまま示します。
+- シノニムは、それが指すテーブルを示します。ファイルにないスキーマのテーブルを指すときはその名前を示すので、
+  `exportSchemaXml` の `includeSchemas` にスキーマを追加できます。データベースリンクの先や別のサーバーのテーブルは、
+  ファイルにはありません。
+- データベースが途中で切り詰めたテキストでは、示したもの以外のテーブルも使っていることがあります。
+
+## ベースラインとの比較 {#comparing-against-a-baseline}
+
+`baselineReportFile` を指定すると、データベース製品、統計の取得元、集計方法が同じ以前の JSON レポートと、
+今回の結果を比較します。
+
+```groovy
+tasks.named('reportSlowQueries') {
+    dataSource { ... }
+    baselineReportFile = file('reports/before-release.json')
+    reportFile = layout.buildDirectory.file('reports/after-release.json')
+    htmlReportFile = layout.buildDirectory.file('reports/after-release.html')
+    failOnRegression = true
+}
+```
+
+- 3 つのしきい値のすべてに達した(`>=`)文を `REGRESSION` に分類します。`regressionRatio` には達したものの
+  `regressionMinExecutions` または `regressionMinTotalTime` に届かない文は、`BELOW_MINIMUM` として別に一覧にし、
+  タスクは失敗させません。まれにしか実行しないバッチのクエリには、`regressionMinExecutions` を小さくして
+  ください。
+- `failOnRegression` が `true` のときは、証拠が残るように、JSON と HTML のレポートを出力してからタスクを
+  失敗させます。
+- 累積の統計(PostgreSQL、MySQL、MariaDB、Oracle)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
+  `stats_reset` またはエントリごとの `stats_since`、MySQL と MariaDB では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`)が
+  あった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
+- 区間を持つ統計(SQL Server のクエリストア)で同じデータベースを比較するときは、実行を二重に数えないように、
+  ベースラインの終了時刻以降に始まる最初の区間から自動的に読み取ります。区間が残っていなければ失敗します。
+- `reportFile` と `htmlReportFile` にベースラインのファイルは指定できません。ベースラインを上書きせず、
+  データベースを読む前にタスクが失敗します。
+- PostgreSQL では、レポート用のロールが、サーバーを識別する `pg_control_system()` を実行できる必要があります。
+  既定では許可されています。レポートに識別情報が欠けていて、データベースが異なることをほかの情報からも
+  確認できない場合は、累積値を差し引かずに比較することはせず、比較が失敗します。ロールに
+  `EXECUTE ON FUNCTION pg_catalog.pg_control_system()` を付与してください。ベースラインに識別情報が欠けている
+  場合は、ベースラインも作り直してください。
+
+## 文の識別子 {#statement-identifiers}
+
+JSON と HTML のレポートには、データベースで文を調べるための `identifier` が文ごとにあります。
+
+| データベース | `identifier` |
+|---|---|
+| PostgreSQL | `queryid` |
+| SQL Server | `query_hash` |
+| MySQL、MariaDB | `DIGEST` |
+| Oracle | `FORCE_MATCHING_SIGNATURE`。シグネチャがゼロのときは `SQL_ID` |
+
+Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を解析したスキーマを `schema` として示します。JSON レポートには `textFingerprint` も
+あります。これは sqlapp がマスク済みテキストから計算する値で、識別子を比較できないときに文を対応付けるために
+使います。
+
+## リテラルのマスクと機密情報 {#literal-masking-and-privacy}
+
+文のテキストは、JSON、HTML、コンソールに出力する前に必ずマスクします。
+
+- 文字列、バイナリ、数値のリテラルは `?` に置き換えます。
+- 行コメントとブロックコメントは取り除きます。
+- 識別子とパラメーター名は残します。
+- 字句の境界が確実でない場合(閉じていない引用符やコメント、PostgreSQL の通常の文字列に含まれる
+  バックスラッシュなど)は、テキストを出力せず、`textStatus` を `NOT_MASKABLE` にします。
+
+リテラルをそのまま出力する設定はありません。JDBC URL とユーザー名はレポートに書きません。マスク後の SQL
+にもテーブル名と列名は残るため、レポートはスキーマの文書と同じように取り扱ってください。
+
+## PostgreSQL の要件 {#postgresql-requirements}
+
+- `pg_stat_statements` を `shared_preload_libraries` で読み込み、対象のデータベースにインストールしておく必要が
+  あります(`CREATE EXTENSION pg_stat_statements`)。拡張機能がどのスキーマにあっても自動的に検出します。
+- 読み取る列は、サーバーのバージョンではなく、インストールされている拡張機能のバージョンで決まります。
+- `pg_stat_statements`(PostgreSQL 14 以降では `pg_stat_statements_info` も)に対する `SELECT` と、
+  `pg_read_all_stats` のメンバーシップを付与してください。`pg_read_all_stats` がない場合、ほかのユーザーの行は
+  順位表に混ぜずに `hiddenStatements` へ分け、レポートを不完全と記録します。
+
+## MySQL の要件 {#mysql-requirements}
+
+- パフォーマンススキーマが有効で、コンシューマー `global_instrumentation` と `statements_digest` も有効である
+  必要があります。いずれも既定で有効です。無効のものがあるとタスクは失敗し、有効にする方法を示しますが、
+  実行はしません。
+- `performance_schema.*` に対する `SELECT` を付与してください。
+- JDBC URL でデータベースを指定してください。文は、参照するテーブルのデータベースではなく、実行時に選択して
+  いたデータベースに属します。
+- MySQL は、文とデータベースの組ごとに 1 行を、大きさに上限のあるテーブルに保持します
+  (`performance_schema_digests_size`)。テーブルがいっぱいになると、新しい文は全データベース分をまとめた 1 行に
+  加算されます。その場合、レポートはその回数と時間を不完全の理由として示します。設定値を大きくするか、
+  `performance_schema.events_statements_summary_by_digest` をときどき切り詰めてください。
+- サーバーの再起動、またはテーブルの切り詰めで、値は最初から数え直しになります。比較では、これを文ごとに
+  判別します。
+- ストアドプロシージャの中の文は `CALL` 文に含まれ、個別には表示されません。
+- クライアントがサーバー側でプリペアした文も一覧に載りません。実行があれば、レポートはサーバー全体での回数と
+  時間を不完全の理由として示します。MySQL Connector/J と MariaDB Connector/J は `useServerPrepStmts` を
+  設定しない限りクライアント側でプリペアするため、その文は一覧に載ります。
+- 失敗した実行も数値に含め、その回数を別に示します。CPU 時間は、コンシューマー `events_statements_cpu` が
+  有効なときに表示します。このコンシューマーは 8.0 の新しいリリース以降にあり、既定では無効です。MySQL には
+  論理読み取りがないため、その順位表は出力しません。
+- 統計はサーバーごとです。レポートの対象は接続先のサーバーだけで、レプリカやグループのほかのメンバーは
+  含みません。
+
+## MariaDB の要件 {#mariadb-requirements}
+
+[MySQL の要件](#mysql-requirements)と同じですが、次の点が異なります。
+
+- パフォーマンススキーマは既定で**無効**です。サーバーの設定に `performance_schema=ON` を指定し、サーバーを
+  再起動してください。
+- 引用符のない名前がキーワードでもある場合は大文字で表示され、一部は同義語になります。たとえばテーブル `user` は
+  `SYSTEM_USER` と表示されます。その場合も `schemaFile` でテーブルは見つかります。
+- CPU 時間は取得できません。
+- サーバーは、ホスト名、ポート、`server_id` で識別します。コンテナーを作り直した場合など、いずれかが変わると、
+  比較では別のサーバーのレポートとして扱います。
+
+## Oracle の要件 {#oracle-requirements}
+
+- `SELECT_CATALOG_ROLE`、または `SYS` の `V_$SQL`、`V_$SQLSTATS`、`V_$DATABASE`、`V_$INSTANCE`、`V_$PARAMETER` に
+  対する `SELECT` を付与してください。
+- プラガブルデータベースに接続してください。そのデータベースの文だけを読みます。`SYS` や `SYSTEM` など、Oracle が
+  管理するユーザーが解析した文は除きます。
+- レポートの対象は、その時点で共有プールに残っている文です。`V$SQL` にある文に加えて、そこからは消えたものの
+  `V$SQLSTATS` に統計が残っている文も含みます。どれだけ長く残るかはデータベースによって異なります。調べたい
+  負荷の後、早めにレポートを出力してください。
+- `V$SQLSTATS` だけに残っている文のスキーマは `unknown` です。23ai では、サーバーが記録していれば、最後に実行した
+  ユーザーを示します。スキーマが不明な文には `SYS` の内部の文が混ざることがあります。除くとアプリケーションの
+  遅い文を見落とすため、残しています。
+- DDL や新しいオプティマイザー統計により、関係する文の値は最初から数え直しになります。比較ではこれを判別し、
+  現在の値をそのまま使います。それ以外の差分は推定と記録します。
+- リテラルだけが異なる文は 1 つのエントリにまとめます。ただし、PL/SQL ブロックと `INSERT ... VALUES` には
+  Oracle が共通のシグネチャを付けないため、まとめられません。バインド変数を使ってください。
+- PL/SQL 内の文の時間は、呼び出し元のブロックの時間にも含まれます。そのため、全体に占める割合は表示しません。
+  パラレル実行サーバーの時間は含みますが、`DBMS_SESSION.SLEEP` のようなアイドル待機は含みません。
+- 最大時間と失敗した実行の回数は取得できません。
+- クラスター(RAC)では接続先のインスタンスだけを読み、レポートを不完全と記録します。
+
+## SQL Server の要件 {#sql-server-requirements}
+
+- クエリストアが有効(`READ_WRITE` または `READ_ONLY`)である必要があります。`OFF` のときはタスクが失敗し、
+  `ALTER DATABASE CURRENT SET QUERY_STORE = ON;` を表示しますが、実行はしません。`ERROR` 状態のときはタスクが
+  失敗し、SQL Server 2017 以降の復旧手順を表示します。
+  ```sql
+  ALTER DATABASE CURRENT SET QUERY_STORE = OFF;
+  EXEC sp_query_store_consistency_check;
+  ALTER DATABASE CURRENT SET QUERY_STORE = ON;
+  ALTER DATABASE CURRENT SET QUERY_STORE (OPERATION_MODE = READ_WRITE);
+  ```
+  (SQL Server 2016 では `ALTER DATABASE CURRENT SET QUERY_STORE CLEAR ALL;` です。)
+- 対象のデータベースで `VIEW DATABASE STATE`(SQL Server 2016 から 2019)または
+  `VIEW DATABASE PERFORMANCE STATE`(SQL Server 2022 以降)を付与してください。`sys.objects` でストアド
+  プロシージャと関数の名前を解決できるように、`VIEW DEFINITION` も付与してください。`VIEW DEFINITION` がないと、
+  モジュール名は未解決の `object_id` の値として表示され、レポートは不完全と記録されます。
+- 実行回数、合計時間、平均時間、CPU 時間、論理読み取りは、区間、プラン、実行の種類(中断と失敗を含む)を
+  またいだ加重合計と加重平均として計算します。
+- デプロイで削除して作り直したプロシージャは、新しい `object_id` になります。ベースラインとの比較では、
+  名前で同じプロシージャと判断します。デプロイ前の時間も含む期間でレポートを出すと、以前の実行は未解決の
+  モジュールとして別に表示され、レポートは不完全と記録されます。
+- 数値は、クエリストアが記録したものです。試験では、作成直後のデータベースのクエリストアが一部の実行を
+  記録しないことがありました。そのため、実行回数が呼び出し回数より少ないことがあります。
+
+## TiDB の要件 {#tidb-requirements}
+
+- データベースを選択し、文サマリーの収集を事前に有効にします。
+  `CLUSTER_STATEMENTS_SUMMARY_HISTORY` へのアクセスと、必要な SELECT/PROCESS 権限が必要です。
+  タスクは収集を有効化せず、保存期間も変更しません。
+- `window` に完全に収まる完了区間だけを使います。収集開始直後、短すぎるウィンドウ、履歴の期限切れ、
+  ベースラインより新しい完了区間がない場合は、空のレポートにせず明示的に失敗します。
+- ノード・プラン・リソースグループをダイジェスト単位で集計し、ナノ秒をミリ秒へ変換します。
+  保存期間や退避で実行が欠け得るため、常に `complete: false` です。CPU 時間と論理読み取り数は不明です。
+- JSON のソースは `TIDB_STATEMENTS_SUMMARY` です。正規化済みの `DIGEST_TEXT` だけを読み、さらにマスクします。
+  サンプル SQL やプランは選択しません。エスケープモードが不明な場合やトークンが未完の場合は
+  `NOT_MASKABLE` とします。`statementText=NONE` ではダイジェスト本文も読みません。
+  引用識別子は二重引用符で表示します。
+- 同一クラスターのベースライン絞り込みには、読取り可能なクラスター ID または Dialect オプション
+  `tidb.maintenanceClusterId` が必要です。クラスター内では同じ値を使い、複製には別の値を使ってください。
+  識別子が不完全でも、区間の重複は拒否します。Cloud の一部の構成では履歴を公開していません。
+  Cloud は未検証です。
+
+## 不完全なレポートとエラー {#incomplete-reports-vs-errors}
+
+次の場合、タスクは空のレポートを出力せずに**失敗**します。Dialect またはバージョンが未対応、
+`pg_stat_statements` がないか事前に読み込まれていない、MySQL か MariaDB が文ダイジェストを集めていないか、そこでデータベースが
+選択されていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
+累積の統計に `window` を指定した。
+
+次の場合、タスクは `complete: false` で**成功**し、HTML とコンソールに警告を表示します。`pg_read_all_stats` が
+なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
+読めなかった。MySQL か MariaDB のダイジェストのテーブルがいっぱいである。そこでサーバー側のプリペアド文を実行した。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
+解決できない(削除済み、または `VIEW DEFINITION` がない)。Oracle のデータベースがクラスターである。文のテキストを出力できない(`DISCARDED`、
+`ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。

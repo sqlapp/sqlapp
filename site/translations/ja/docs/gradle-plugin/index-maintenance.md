@@ -1,0 +1,189 @@
+# 索引メンテナンス {#index-maintenance}
+
+索引メンテナンスは、データベースの索引の断片化を測り、しきい値に従って索引ごと(パーティション
+分割された索引ではパーティションごと)に `REORGANIZE` または `REBUILD` を実行します。メンテナンス
+ポリシーファイルの `indexes` セクションで設定し、ほかの種類のメンテナンスと一緒に
+`planMaintenance` と `applyMaintenance` で実行します。すべての種類が共有するタスク、実行記録、
+承認済みの計画については[パーティションメンテナンス](partition-maintenance.md)を参照してください。
+複数の種類を適用するとき、索引は最後に実行するので、行パージの後に、それで必要になった再構築が
+続きます。
+
+既定では、索引メンテナンスがテーブルをブロックすることはありません。再構築はオンラインで、可能なら
+再開可能な方法で実行します。オフラインの再構築は、`allowedOperations` に
+`INDEX_REBUILD_OFFLINE` があるときだけ実行します。索引メンテナンスは索引の定義を変えません。
+`FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
+
+対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
+[PostgreSQL 10 以降](#postgresql)。SQL Server 2000 と、PostgreSQL をもとにした製品を含む
+ほかのデータベースは `UNSUPPORTED` と報告します。設計は
+[データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
+
+## 最小の例 {#minimal-example}
+
+```yaml
+# maintenance.yaml
+indexes:
+  - id: all-tables
+```
+
+```groovy
+tasks.named('planMaintenance') {
+    dataSource { url = 'jdbc:sqlserver://localhost;databaseName=app' }
+    policyFile = file('maintenance.yaml')
+    outputFile = layout.buildDirectory.file('maintenance/plan.json')
+}
+
+tasks.named('applyMaintenance') {
+    dataSource { url = 'jdbc:sqlserver://localhost;databaseName=app' }
+    policyFile = file('maintenance.yaml')
+    maxDuration = 'PT2H'
+}
+```
+
+このポリシーはすべてのユーザーテーブルを対象にします。1000 ページ以上の索引について、断片化が
+10% 未満なら何もせず、10% 以上 30% 未満なら `REORGANIZE`、30% 以上なら `REBUILD` が必要です。
+Standard のようにオンラインの再構築がないエディションでは、必要な再構築は `REORGANIZE` に
+なります。2 時間を過ぎた後は索引の操作を始めず、再開可能な再構築はその時点で一時停止します。
+
+## ポリシーの設定 {#policy-settings}
+
+| 設定 | 既定値 | 意味 |
+|---|---|---|
+| `id` | 必須 | ほかのセクションを含め、ポリシーファイル全体で一意です。 |
+| `tables` | すべてのユーザーテーブル | `table` または `schema.table`。スキーマのない名前は 1 つのテーブルに解決できる必要があります。1 つのテーブルが属せる索引ポリシーは 1 つだけです。 |
+| `excludeTables` | なし | 除く名前。`*` をワイルドカードに使えます: `dbo.staging_*`、`*_archive`。スキーマのないパターンはテーブル名に一致します。何にも一致しないパターンは警告になります。 |
+| `minPageCount` | `1000` | これより小さい索引のパーティションはメンテナンスしません。 |
+| `reorganizeFrom` | `10` | `REORGANIZE` が必要になる断片化のパーセント。 |
+| `rebuildFrom` | `30` | `REBUILD` が必要になる断片化のパーセント。`reorganizeFrom` 以上です。 |
+| `scanMode` | `LIMITED` | `sys.dm_db_index_physical_stats` のモード: `LIMITED`、`SAMPLED`、`DETAILED`。ページ密度を測るのは `SAMPLED` と `DETAILED` だけです。 |
+| `rebuild.online` | `REQUIRED` | `REQUIRED`: オフラインにはしません。オンラインにできないときは `offlineFallback` で決めます。`PREFERRED`: オンラインにできず、`INDEX_REBUILD_OFFLINE` が許可されていればオフライン、そうでなければ `offlineFallback`。`OFF`: 常にオフラインで、`INDEX_REBUILD_OFFLINE` が必要です。 |
+| `rebuild.offlineFallback` | `REORGANIZE` | `REORGANIZE` または `SKIP`。 |
+| `rebuild.resumable` | `PREFERRED` | `PREFERRED`: 可能なら再開可能。`REQUIRED`: 再開可能な方法で再構築できない索引は `UNSUPPORTED`。`OFF`。 |
+| `rebuild.maxDop` | サーバーの設定 | `MAXDOP`、0 から 64。 |
+| `rebuild.sortInTempdb` | `false` | `SORT_IN_TEMPDB = ON`。再開可能な再構築とは組み合わせられません。 |
+| `rebuild.waitAtLowPriority` | 使わない | SQL Server 2014 以降のオンラインの再構築に使う `{ maxDuration: PT5M, abortAfterWait: SELF }`。`maxDuration` は分単位の整数です。`abortAfterWait` は `NONE`(既定)、`SELF`、`BLOCKERS`。 |
+| `statementTimeout` | `PT2H` | 1 つの文の最長時間。`PT1S` から `P1D`。 |
+
+しきい値は半開区間です。断片化がちょうど `rebuildFrom` なら再構築です。`resumable: REQUIRED` と
+`sortInTempdb: true`、または `online: OFF` の組み合わせはエラーです。どのエラーも
+`indexes[0].rebuildFrom` のようにその場所を示し、ファイル全体を拒否します。
+
+次の索引はメンテナンスせず、それぞれ理由を付けて報告します: ヒープ、無効化された索引と仮想の索引、
+メモリ最適化テーブル、列ストア、XML、空間などの特殊な索引。`ALLOW_PAGE_LOCKS = OFF` の索引は
+再編成できません。`REORGANIZE` が必要なときは、可能ならオンラインで再構築し、できなければ
+スキップします。
+
+## SQL Server の各バージョンでできること {#what-each-sql-server-version-can-do}
+
+| 機能 | 使えるようになったバージョン |
+|---|---|
+| `REORGANIZE`、`REBUILD`、1 つのパーティション | 2005 |
+| オンラインの再構築 | Enterprise、Developer、Evaluation エディション、Azure SQL |
+| `(max)` または `xml` のデータを持つ索引のオンラインの再構築 | 2012(`text`、`ntext`、`image` は不可) |
+| 1 つのパーティションのオンラインの再構築、`waitAtLowPriority` | 2014 |
+| 再開可能な再構築 | 2017。計算列や `timestamp` のキー列、LOB の付加列を持つ索引は不可 |
+
+sqlapp は実行時にエディションとバージョンを読みます。機能が使えないときは、計画の各項目がその理由を
+示します。
+
+## PostgreSQL {#postgresql}
+
+PostgreSQL でもポリシー、計画、適用は同じです。違いは次のとおりです。
+
+- データベースに `pgstattuple` 拡張(`CREATE EXTENSION pgstattuple`)が、ユーザーに
+  `pgstatindex` を実行する権限が必要です。権限は、たとえばロール `pg_stat_scan_tables` で
+  与えます。足りないとき、計画は `VALIDATION_FAILED`、適用は `NOT_APPLIED` になります。
+- 断片化は `pgstatindex` の `leaf_fragmentation`、ページ密度は `avg_leaf_density`、ページ数は
+  索引全体の大きさです。`pgstatindex` は常に索引全体を読むので、`scanMode` を変えても結果は
+  同じです。判定に使うのは断片化だけです。順序は整っていてもページの中身が少ない索引は、計画の
+  ページ密度が低くなりますが、再構築されません。
+- 再構築は PostgreSQL 12 以降で `REINDEX INDEX CONCURRENTLY` です。PostgreSQL 10 と 11 には
+  ブロックする `REINDEX INDEX` しかなく、`INDEX_REBUILD_OFFLINE` を許可したうえで
+  `online: PREFERRED` または `OFF` のときに実行します。
+- `REORGANIZE` はありません。断片化が `reorganizeFrom` 以上 `rebuildFrom` 未満の索引は、理由を付けて
+  `SKIPPED` にします。再開可能な再構築もありません。`maxDop`、`sortInTempdb`、
+  `waitAtLowPriority` を設定したポリシーはエラーです。
+- パーティション表は、そのすべてのパーティションを表します。`tables` にはパーティション表の名前を
+  書きます。計画には、各パーティションの索引がそれぞれの名前で並びます。
+- 保守するのは有効な B-tree 索引だけです。ほかの索引方式、排他制約の索引、無効な索引は
+  `EXCLUDED` と報告します。
+- ユーザーは表の所有者であるか、PostgreSQL 17 以降では表の `MAINTAIN` 権限を持つ必要があります。
+
+`REINDEX INDEX CONCURRENTLY` は、先に始まったトランザクションを待ちます。`statementTimeout` やロックの
+タイムアウトなどで失敗すると、PostgreSQL は元の索引を残し、末尾が `_ccnew` または `_ccold` の
+無効な索引も残します。sqlapp は次の計画でそれを `EXCLUDED` と報告し、削除はしません。
+`DROP INDEX CONCURRENTLY` で削除してください。
+
+## 計画 {#planning}
+
+`planMaintenance` は計画の `indexes` セクションを書きます。ポリシーごとに状態、テーブル、問題を、
+索引のパーティションごとに測った断片化、ページ数、ページ密度、操作(`NONE`、`REORGANIZE`、
+`REBUILD`、`EXCLUDED`、`SKIPPED`、`UNSUPPORTED`、`INVALID`)、再構築がオンラインか、再開可能か、
+代わりの操作、一致した規則と理由を書きます。計画は、スキャンモードごとにすべてのテーブルを
+1 つの文で測ります。
+
+| 計画の状態 | 意味 |
+|---|---|
+| `CHANGES` | 操作の必要な索引が少なくとも 1 つあります。 |
+| `NO_CHANGE` | 操作の必要な索引はありません。 |
+| `UNSUPPORTED` | データベースに索引メンテナンスがありません。 |
+| `VALIDATION_FAILED` | テーブルが見つからないかあいまい、テーブルが 2 つの索引ポリシーに入っている、設定が矛盾している、ユーザーに `VIEW DATABASE STATE`(2022 以降では `VIEW DATABASE PERFORMANCE STATE` でも可)がない、または測定結果が索引のパーティションごとに 1 行ではありません。 |
+
+ポリシーが `UNSUPPORTED` または `VALIDATION_FAILED` のとき、タスクは計画を書いた後に失敗します。
+`failOnProblems = false` のときは失敗しません。
+
+## 適用 {#applying}
+
+`applyMaintenance` はテーブルごとに次を行います。
+
+1. パーティションメンテナンスと行パージが共有する、テーブルの実行ロックを取ります。ほかの実行が
+   ロックしているテーブルは `DEFERRED_CONCURRENT` です。
+2. テーブルの `ALTER` 権限を確かめてから、索引を測り直して判定し直します。
+3. `approvedPlanFile` があれば、承認より重い操作(`REORGANIZE` が承認された索引の `REBUILD`、
+   または計画になかった索引)を `NOT_APPROVED` として拒否します。軽い操作は実行します。
+4. 開始を記録し、各操作をポリシーの `statementTimeout` で、それぞれ別の文で実行します。
+
+`maxDuration` は適用全体を制限します。それを過ぎた後は索引の操作を始めません。再開可能な再構築の
+`MAX_DURATION` は、残り時間と `statementTimeout` の小さい方を分単位にしたものです。そこに達した
+再構築はロールバックではなく一時停止して `DEFERRED_BUDGET` になり、後の実行が再開します。
+
+以前の sqlapp の実行が記録した一時停止中の再開可能な再構築は、索引にまだ再構築が必要なら再開し、
+不要なら中止します。sqlapp が始めたものではない一時停止中の再構築は `EXCLUDED` と報告し、
+手を付けません。一時停止を記録する前に実行がクラッシュした再構築もこれに含まれます。そのような
+再構築は自分で再開または中止してください。
+
+| 状態 | タスクを失敗にするか | 意味 |
+|---|---|---|
+| `APPLIED` | いいえ | 操作を実行しました。 |
+| `NO_CHANGE` | いいえ | 索引に操作は不要か、操作をスキップしました。 |
+| `EXCLUDED` | いいえ | メンテナンスしない索引です。理由を参照してください。 |
+| `NOT_ALLOWED` | いいえ | 再構築がオフラインで、`INDEX_REBUILD_OFFLINE` が許可されておらず、代わりの操作もありません。 |
+| `NOT_APPROVED` | いいえ | ポリシーまたは操作が承認済みの計画にありません。 |
+| `DEFERRED_CONCURRENT` | いいえ | ほかの実行がテーブルのロックを持っています。 |
+| `DEFERRED_BUDGET` | いいえ | `maxDuration` を使い切ったか、再開可能な再構築が一時停止しました。 |
+| `UNSUPPORTED` | いいえ | データベースまたは索引が、ポリシーが求めることをできません。 |
+| `VALIDATION_FAILED` | はい | ポリシーにエラーがあります。 |
+| `NOT_APPLIED` | はい | 確認に失敗しました: 読み取り専用のデータベース、権限、または承認済みの計画とは別のデータベース。 |
+| `FAILED` | はい | 文が失敗しました。ほかの索引とテーブルは引き続き実行します。 |
+
+## 実行記録 {#run-records}
+
+索引メンテナンスは、ほかの種類の記録と並べて、適用の実行ディレクトリに書きます。
+
+```text
+maintenance/runs/20261225T030000Z-<run id>/
+  run.json                   # the run; its indexes section has every result
+  indexes-<object id>.json   # one table: STARTED with the decisions, then the results
+```
+
+記録には、測定結果付きの判定、実行した文、それぞれにかかった時間、失敗したときの SQLSTATE が
+入ります。一時停止した再構築については、サーバーが付けた開始時刻も入ります。
+
+## Java とコマンドの API {#java-and-command-apis}
+
+`PlanMaintenanceCommand` と `ApplyMaintenanceCommand` が `indexes` セクションを実行します。
+詳しい結果は `getIndexResults()` と `getIndexResult()` が返します。コマンドの下では、
+`IndexMaintenance.plan` が接続上でポリシーを計画し、`IndexPlanner.decide` がデータベースに
+アクセスせずに 1 つの測定済みの索引について判定し、`IndexApplier.apply` が適用します。必要なら
+独自の `IndexRunRecorder` を渡せます。Dialect は `Dialect.createIndexMaintenanceSupport()` を
+提供します。

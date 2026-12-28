@@ -101,11 +101,11 @@ capabilities or a commitment to implement every option.
   require shared configuration and execution support first.
 
 Implementation evidence:
-[direct preparation](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/transfer/TransferJobPreparationService.java),
-[CSV export](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/transfer/TransferFileExportService.java),
-[CSV import](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/transfer/TransferFileImportService.java),
-[bulk resolver](../../sqlapp-command/src/main/java/com/sqlapp/data/db/command/migration/bulk/BulkMigrationJobConfigurationResolver.java),
-[GUI settings](../../sqlapp-swing/src/main/java/com/sqlapp/swing/TransferJobSettingsPanel.java).
+[direct preparation](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/transfer/TransferJobPreparationService.java),
+[CSV export](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/transfer/TransferFileExportService.java),
+[CSV import](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/transfer/TransferFileImportService.java),
+[bulk resolver](../../sqlapp-command/src/main/java/dev/sqlapp/data/db/command/migration/bulk/BulkMigrationJobConfigurationResolver.java),
+[GUI settings](../../sqlapp-swing/src/main/java/dev/sqlapp/swing/TransferJobSettingsPanel.java).
 
 ## Proposed sqlapp direction
 

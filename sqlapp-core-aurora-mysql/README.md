@@ -88,6 +88,27 @@ resolution is separately checked to retain its own provider. Positive/negative
 writer-status checks are also covered by mock JDBC tests. AWS Aurora Transform
 qualification remains outstanding.
 
+### Execution control, structural rebuild and tree steps (assumed MySQL behavior)
+
+`AuroraMySqlMigrationModelExecutor` enables execution control (`AUTO`/`DELETE`
+replacement, whole-second `lockTimeout` with default 3s, run-level `GET_LOCK`
+advisory locks and session `innodb_lock_wait_timeout`/`lock_wait_timeout`
+bounds), structural rebuild (`rebuildStructure` / `reviewModels`, Delivery 1b)
+and tree steps (`supportsTreeSteps() = true`, Delivery 2, per-step InnoDB DML
+transactions) on the **assumption** that Aurora MySQL behaves as MySQL 8.0 / 8.4
+for these features (adopted 2026-12-26). They have been exercised on upstream
+MySQL 8.4 containers with the Aurora identity wrapper, not on a real AWS Aurora
+cluster.
+
+Note the same Aurora-specific caveats:
+- `GET_LOCK` is instance-local on the writer; a failover releases locks held on
+  the previous writer and does not preserve run-level exclusion across instances.
+- Because DDL commits implicitly, a failure after `DROP` during
+  `rebuildStructure` cannot roll back and is reported as
+  `AuroraMySqlModelPublicationException` (`COMMIT_UNCERTAIN`).
+- Tree steps publish each step atomically inside one InnoDB DML transaction,
+  while earlier published models or steps remain committed on a later failure.
+
 ### Executed Transform upstream validation (2026-12-12)
 
 Java 25 / repository Gradle Wrapper; the dedicated build output was isolated
@@ -121,9 +142,17 @@ rollback未確認時は接続を破棄し、出力・所有権・lineage・レ�
 選択して実行します。AWS Auroraそのものを再現するテストではなく、サービス固有の権限・
 storage・failover・Serverlessの確認は含みません。AWS実機でのTransform検証は未実施です。
 
+また、実行制御（`AUTO`/`DELETE`置換・整数秒`lockTimeout`・`GET_LOCK`・
+`innodb_lock_wait_timeout`/`lock_wait_timeout`）、構造リビルド（`rebuildStructure`/
+`reviewModels`）、およびTree steps（ステップ単位のInnoDB DMLトランザクション公開）も、
+**MySQL 8.0／8.4互換の仮定（2026-12-26）**のもとで有効化しています。upstream MySQL 8.4
+コンテナ上でAurora識別ラッパー越しに検証していますが、AWS Aurora実機では未検証です。
+`GET_LOCK`はwriterインスタンス単位でありfailoverを跨いで引き継がれない点、`rebuildStructure`
+のDROP後失敗はロールバックできず`COMMIT_UNCERTAIN`となる点に注意してください。
+
 ## Use
 
-Add `com.sqlapp:sqlapp-core-aurora-mysql` at the same version as other sqlapp artifacts.
+Add `dev.sqlapp:sqlapp-core-aurora-mysql` at the same version as other sqlapp artifacts.
 The dependency on `sqlapp-core-mysql` reuses its Schema model, metadata readers,
 SQL factories and bulk executors without a new driver requirement.
 
@@ -149,6 +178,44 @@ MySQL syntax inheritance does not establish permission to replay privileged
 objects, users, grants, plugins or storage options on Aurora.
 AWS resource management, IAM authentication, failover/retry, Serverless behavior,
 and cluster/parameter provisioning are outside this dialect's scope.
+
+## Partition maintenance and row purge (assumed MySQL behavior)
+
+Partition maintenance (`MySqlPartitionDdlFactory`, `MySqlPartitionInspector`,
+`MySqlPartitionApplySupport`), its session operations
+(`MySqlRowPurgeSessionSupport`) and row purge (`MySqlRowPurgeSupport`) are
+inherited from MySQL 8.0 / 8.4 unchanged. They are enabled on the
+**assumption** that Aurora MySQL behaves as MySQL for them; that assumption
+was adopted on 2026-12-26 and has not been checked on Aurora. Earlier versions
+returned `null` and reported these operations as unsupported.
+
+The assumption covers, without verification:
+
+- the InnoDB partition catalog (`information_schema.PARTITIONS`,
+  `INNODB_TABLES`) and atomic DDL for `ADD`, `REORGANIZE`, `EXCHANGE` and
+  `DROP PARTITION`;
+- `GET_LOCK` / `RELEASE_LOCK` as the run lock, and the session variables
+  `lock_wait_timeout`, `max_execution_time` and `innodb_lock_wait_timeout`;
+- `DELETE ... LIMIT` batches and the binary log check of row purge
+  (`log_bin`, `sql_log_bin`, `binlog_format`; Aurora has the binary log off
+  unless the cluster parameter group turns it on);
+- the privileges the MySQL checks expect, such as `PROCESS` for expiry.
+
+Points that are known to differ from a single MySQL server and are not
+handled specially:
+
+- The database identity is `@@server_uuid`, which belongs to the instance.
+  After a failover the writer can report a different identity, so run records
+  and approved plans of the old writer may no longer match.
+- `GET_LOCK` is held by the instance that the session is connected to.
+  Connect through the cluster (writer) endpoint; reader instances cannot
+  write.
+- Aurora replicas share storage and do not replay the binary log, so the
+  `binlog_format` safeguard only concerns binary log replicas outside the
+  cluster.
+
+Before production use, run the MySQL partition maintenance and row purge
+docker tests against an Aurora cluster, or confirm the points above.
 
 ## Validation
 
@@ -207,7 +274,8 @@ No external database is used by unit tests. Actual Aurora qualification remains
 required for Aurora-specific catalog differences, permissions, privileged objects,
 grants and service restrictions. Positive Aurora identification is covered by
 mock JDBC unit tests; upstream containers cannot verify the AWS variable itself.
-No real-service compatibility is claimed.
+No real-service compatibility is claimed. Partition maintenance and row purge
+are enabled on an unverified assumption of MySQL behavior; see above.
 
 AWS version reference:
 https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/AuroraMySQL.Updates.Versions.html

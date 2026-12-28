@@ -10,7 +10,7 @@ or database connection is required.
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-sqlserver:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-sqlserver:<sqlapp-version>'
 }
 
 tasks.named('assessDatabaseMigration') {
@@ -26,7 +26,7 @@ tasks.named('assessDatabaseMigration') {
 ```
 
 Run `gradlew.bat assessDatabaseMigration` on Windows, using Java 25 and a build
-applying `java` and `com.sqlapp.db`. For standalone Java, use
+applying `java` and `dev.sqlapp.db`. For standalone Java, use
 `AssessDatabaseMigrationCommand` with the same properties and include both MDB
 and SQL Server modules at runtime. The SQL Server module's existing JDBC driver
 dependency is unchanged; the assessment does not use it to connect.

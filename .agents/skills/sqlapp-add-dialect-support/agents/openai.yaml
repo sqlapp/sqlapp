@@ -1,0 +1,4 @@
+interface:
+  display_name: "sqlapp Dialect Support"
+  short_description: "既存機能を別のDB・バージョンに対応させる"
+  default_prompt: "Use $sqlapp-add-dialect-support to extend the specified sqlapp feature to the specified database, including the version gate, derived products, tests and documents."

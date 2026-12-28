@@ -1,6 +1,6 @@
 # 物理的なプロジェクション {#physical-projections}
 
-`Projection` は、スキーマが所有するソーステーブルの物理表現です。 `Table`、`View`、`Mview`、`Index` から独立しています。論理的な派生関係やユーザー行データは記述されません。 `Schema.getProjections()` を高レベルのエントリ ポイントとして使用します。
+`Projection` は、スキーマが所有するソーステーブルの物理表現です。 `Table`、`View`、`MaterializedView`、`Index` から独立しています。論理的な派生関係やユーザー行データは記述されません。 `Schema.getProjections()` を高レベルのエントリ ポイントとして使用します。
 
 ```java
 Projection projection = new Projection("events_by_day");

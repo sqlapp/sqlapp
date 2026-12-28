@@ -20,7 +20,7 @@ register these tasks in `build.gradle`. The properties file must describe your
 disposable development/test database using the documented DataSource format.
 
 ```groovy
-tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -30,7 +30,7 @@ tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfi
     onlyCurrentSchema = true
 }
 
-tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -137,6 +137,32 @@ The bulk insert is not used for a customized `insertSql`, for tables with an
 identity column, or for tables whose default INSERT skips existing rows (unique
 keys). It writes a table in one pass, so `batchesPerCommit` does not apply.
 
+One `insertSql` can insert a parent and its children. `/*%statement generatedKeys=true*/`
+passes the generated key of a statement to the later ones, under its column name:
+
+```sql
+/*%statement generatedKeys=true*/
+INSERT INTO orders (name) VALUES (/*NAME*/'x');
+INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
+```
+
+Separate the statements as scripts of the database do: with `GO` for SQL Server and SAP
+ASE. The run fails if no later statement can use the keys, or if the database does not
+return one key for each row. Such rows are inserted one by one for databases that do not
+return the keys of a JDBC batch.
+
+This is tested on PostgreSQL 18, MySQL 8.4, MariaDB 11.8, SQL Server 2022, Oracle 23,
+Db2 12.1, Firebird 5, Informix 14.10, SAP ASE, TiDB 8.5, OceanBase 4.3, openGauss 7.0,
+CockroachDB 25.4, YugabyteDB 2026.1, AlloyDB Omni 16 and the Spanner emulator.
+
+The JDBC drivers of SAP HANA and Vertica return no generated keys, so `generatedKeys=true`
+fails there. Leave it out, set `dmlBatchSize` to 1, and write `CURRENT_IDENTITY_VALUE()` on
+SAP HANA, or `CURRVAL` of the sequence of the column on Vertica, in the later statement.
+
+MySQL Connector/J keeps all rows of `startValueSql` in memory. For a very large result,
+add `useCursorFetch=true` to the JDBC URL. Vertica and Spanner cannot keep these rows open
+across a commit, so do not set `batchesPerCommit` there.
+
 Lookup query/file results are cached in memory, so JDBC batching does not imply
 constant total memory use. Keep lookup datasets appropriately sized and measure
 heap use as well as insertion time when increasing the generated volume.
@@ -157,3 +183,5 @@ when exact repeatability is required.
 For existing row transfers with resumability and verification, use
 [bulk migration](../migration/README.md). For importing already prepared data
 files, use the [data import/export tasks](../gradle-plugin/custom-tasks-and-migrations.md).
+For YAML fields, MVEL context variables and built-in helper functions, see the
+[generator YAML and MVEL reference](generator-reference.md).

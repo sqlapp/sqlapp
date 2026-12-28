@@ -103,7 +103,7 @@ Reviewed versioned SQL -> migration plan -> execution and history
 共通の Java エントリ ポイントは、UPSERT を実行してから検証を実行します。
 
 ```java
-import com.sqlapp.data.db.command.migration.bulk.BulkMigration;
+import dev.sqlapp.data.db.command.migration.bulk.BulkMigration;
 
 // Supply configured data sources and the Schema model for your migration.
 BulkMigration migration = BulkMigration.of(sourceDataSource, targetDataSource, schema);
@@ -126,7 +126,7 @@ BulkMigration.Execution execution = migration.run();
 
 `JdbcTreeDataSession` を使用すると、アプリケーション コードが通常のループで親と子をトラバースできます。セッションは、テーブルおよび操作によって書き込みがマークされたルートおよびグループのバッチに対して選択された子孫をロードします。生成された親キーは子に伝播できます。挿入は親からの順序に従い、明示的にマークされた削除は子からの順序に従います。
 
-リポジトリの [H2 の注文処理例](../../sqlapp-core-h2/src/test/java/com/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java) には、完全なフィクスチャと成功/ロールバック アサーションが含まれています。文書化された成功の成果は次のとおりです。
+リポジトリの [H2 の注文処理例](../../sqlapp-core-h2/src/test/java/dev/sqlapp/data/db/dialect/h2/examples/JdbcTreeDataSessionOrderExampleTest.java) には、完全なフィクスチャと成功/ロールバック アサーションが含まれています。文書化された成功の成果は次のとおりです。
 
  | 選択した順序 | 事業運営 | 試合で期待される結果 | 
 |---|---|---|

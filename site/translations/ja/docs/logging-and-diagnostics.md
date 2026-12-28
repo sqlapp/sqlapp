@@ -12,8 +12,8 @@ Gradle は、それらのチャネルの周りに独自のライフサイクル 
 `AbstractCommand` のデフォルトは `INFO` です。サポートされるレベルは、コマンド出力の最小値から最大値の順に、`ERROR`、`INFO`、および `DEBUG` です。
 
 ```java
-import com.sqlapp.data.db.command.ConsoleOutputLevel;
-import com.sqlapp.data.db.command.ExportSchemaXmlCommand;
+import dev.sqlapp.data.db.command.ConsoleOutputLevel;
+import dev.sqlapp.data.db.command.ExportSchemaXmlCommand;
 
 ExportSchemaXmlCommand command = new ExportSchemaXmlCommand();
 command.setConsoleOutputLevel(ConsoleOutputLevel.DEBUG);
@@ -62,7 +62,11 @@ Gradle オプションを個別に使用します。
 
 ## Log4j 2 構成 {#log4j-2-configuration}
 
-sqlapp クラスは Log4j 2 API を使用します。アプリケーションは、Log4j 構成を通じてアペンダー、形式、宛先、保持、およびロガー レベルを制御します。最小限の `src/main/resources/log4j2.xml` は次のとおりです。
+sqlapp クラスは Log4j 2 API を使用します。アプリケーションは、Log4j 構成を通じてアペンダー、形式、宛先、保持、およびロガー レベルを制御します。
+
+sqlapp のライブラリは `log4j-api` にだけ依存し、ログの出力先（バックエンド）は含みません。アプリケーションに追加してください。たとえば Log4j Core なら `runtimeOnly("org.apache.logging.log4j:log4j-core:2.26.1")`、SLF4J と Logback に送るなら `log4j-to-slf4j` です。バックエンドがないと、Log4j API は警告を出し、エラーだけをコンソールに書きます。sqlapp の Gradle プラグインとデスクトップアプリケーションには log4j-core が含まれています。
+
+最小限の `src/main/resources/log4j2.xml` は次のとおりです。
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -73,7 +77,7 @@ sqlapp クラスは Log4j 2 API を使用します。アプリケーションは
     </Console>
   </Appenders>
   <Loggers>
-    <Logger name="com.sqlapp" level="info"/>
+    <Logger name="dev.sqlapp" level="info"/>
     <Root level="warn">
       <AppenderRef ref="Console"/>
     </Root>
@@ -81,7 +85,7 @@ sqlapp クラスは Log4j 2 API を使用します。アプリケーションは
 </Configuration>
 ```
 
-Dialect解決、メタデータ選択、ファイル処理、または SQL 生成を診断するときに、一時的に `com.sqlapp` を `debug` に上げます。診断後、より低いレベルに戻します。冗長 JDBC および SQL ログは大きくなる可能性があり、スキーマ名、SQL リテラル、またはデータ値が含まれる場合があります。
+Dialect解決、メタデータ選択、ファイル処理、または SQL 生成を診断するときに、一時的に `dev.sqlapp` を `debug` に上げます。診断後、より低いレベルに戻します。冗長 JDBC および SQL ログは大きくなる可能性があり、スキーマ名、SQL リテラル、またはデータ値が含まれる場合があります。
 
 ライブラリの利用者は、アプリケーション内に 1 つの一貫した Log4j 構成を保持する必要があります。 sqlapp を冗長にするためだけに、2 番目のデフォルト構成を再利用可能なライブラリにパッケージ化しないでください。
 

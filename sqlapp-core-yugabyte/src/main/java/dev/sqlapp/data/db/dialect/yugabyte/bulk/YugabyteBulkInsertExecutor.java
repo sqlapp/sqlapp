@@ -1,0 +1,33 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.yugabyte.bulk;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.bulk.PostgresBulkInsertExecutor;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.bulk.BulkOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertTransaction;
+
+/**
+ * Reuses PostgreSQL COPY while preventing YSQL auto-commit COPY batch commits.
+ */
+public class YugabyteBulkInsertExecutor extends PostgresBulkInsertExecutor {
+	public YugabyteBulkInsertExecutor(Dialect dialect) {
+		super(dialect);
+	}
+
+	@Override
+	public long execute(Connection connection, Table table, BulkOption options) throws SQLException {
+		try (var transaction = BulkUpsertTransaction.begin(connection, true)) {
+			try {
+				long affected = super.execute(connection, table, options);
+				transaction.commit();
+				return affected;
+			} catch (SQLException | RuntimeException | Error e) {
+				transaction.rollback(e);
+				throw e;
+			}
+		}
+	}
+}

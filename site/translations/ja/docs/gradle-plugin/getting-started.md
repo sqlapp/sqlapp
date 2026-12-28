@@ -4,7 +4,7 @@
 
 これらのワークフローを含むビルド全体は、[`sqlapp-gradle-example`プロジェクト](../../examples/gradle/README.md)と[プロジェクト対応表](example-project.md)を参照してください。
 
-`com.sqlapp.db`プラグインはsqlappのコマンドをGradleタスクとして提供します。
+`dev.sqlapp.db`プラグインはsqlappのコマンドをGradleタスクとして提供します。
 一般的な流れは、一度読み取ったDBメタデータをSchema XMLに保存し、そのファイルからHTMLやSQLを生成する方法です。
 以下はGroovy DSLとJava 25を使用した例です。
 
@@ -15,7 +15,7 @@ Gradle Wrapperのあるプロジェクトで`build.gradle`を作成します。
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -23,7 +23,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -52,15 +52,15 @@ defaultEncoding=UTF-8
 ```groovy
 configurations { sqlappRuntime }
 dependencies {
-    sqlappRuntime 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    sqlappRuntime 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     sqlappRuntime 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
-tasks.withType(com.sqlapp.gradle.plugins.AbstractTask).configureEach {
+tasks.withType(dev.sqlapp.gradle.plugins.AbstractTask).configureEach {
     runtimeClasspath.from(configurations.sqlappRuntime)
 }
 ```
 
-ランタイムの設定はどちらかを選びます。`com.sqlapp.db`の適用だけでは、汎用JDBC依存関係の構成は作成されません。
+ランタイムの設定はどちらかを選びます。`dev.sqlapp.db`の適用だけでは、汎用JDBC依存関係の構成は作成されません。
 
 ## 2. メタデータを出力する {#2-export-metadata}
 
@@ -167,7 +167,8 @@ sqlappは接続先DBからDialectを選択します。
 | オプション | 値 | 意味 |
 |---|---|---|
 | `oracle.maxStringSize` | `STANDARD`, `EXTENDED` | Oracleの`MAX_STRING_SIZE`。VARCHAR2/NVARCHAR2の最大長は4000または32767バイト、RAWは2000または32767バイト。Oracle 12c以降では`EXTENDED`を指定可能 |
-| `mysql.tinyInt1Mapping` | `BOOLEAN`（既定）, `NUMERIC` | MySQL/MariaDB/Aurora MySQLの符号付きTINYINT(1)の解釈。数値の元データを保つには`NUMERIC`。[TINYINT(1)の値](../data/mysql-tinyint.md)参照 |
+| `mysql.tinyInt1Mapping` | `BOOLEAN`（既定）, `NUMERIC` | MySQL/MariaDB/Aurora MySQLの符号付きTINYINT(1)の解釈。数値の元データを保つには`NUMERIC`。[TINYINT(1)の値](../../sqlapp-core-mysql/docs/tinyint.md)参照 |
+| `opengauss.sqlCompatibility` | `PG`（接続なしの既定）, `A` | openGaussのデータベースモード。接続時は`SHOW sql_compatibility`で読み取り、異なるオプションはエラー。`A`では`DATE`を`pg_catalog.date`として出力。[openGauss](../../sqlapp-core-opengauss/README.md)参照 |
 
 オプションがなければ、Oracle 12c以降では追加権限が不要な`SELECT CAST(NULL AS VARCHAR2(32767)) FROM DUAL`で
 `MAX_STRING_SIZE`を検出します。結果はJVM（Gradleデーモン）の存続期間中、JDBC URLごとにキャッシュされます。

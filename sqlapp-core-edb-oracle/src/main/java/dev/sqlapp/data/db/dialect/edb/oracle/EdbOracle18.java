@@ -1,0 +1,75 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.edb.oracle;
+
+import dev.sqlapp.data.db.dialect.postgres.Postgres180;
+
+/** EDB Postgres Advanced Server 18; PostgreSQL-compatible baseline. */
+public class EdbOracle18 extends Postgres180 implements EdbOracle {
+	private static final long serialVersionUID = 1L;
+
+	public EdbOracle18() {
+		super(() -> null);
+	}
+
+	@Override
+	public String getProductName() {
+		return "EDB Postgres Advanced Server";
+	}
+
+	@Override
+	public String getSimpleName() {
+		return "edb-oracle";
+	}
+
+	@Override
+	protected void registerDataType() {
+		super.registerDataType();
+		EdbOracleTypes.register(this);
+	}
+
+	@Override
+	public dev.sqlapp.data.db.metadata.CatalogReader getCatalogReader() {
+		return new dev.sqlapp.data.db.dialect.edb.oracle.metadata.EdbOracle18CatalogReader(this);
+	}
+
+	@Override
+	public dev.sqlapp.data.db.sql.SqlFactoryRegistry createSqlFactoryRegistry() {
+		var registry = super.createSqlFactoryRegistry();
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Package.class, dev.sqlapp.data.db.sql.SqlType.CREATE,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleCreatePackageFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.PackageBody.class, dev.sqlapp.data.db.sql.SqlType.CREATE,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleCreatePackageBodyFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Package.class, dev.sqlapp.data.db.sql.SqlType.DROP,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleDropPackageFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.PackageBody.class, dev.sqlapp.data.db.sql.SqlType.DROP,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleDropPackageBodyFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Synonym.class, dev.sqlapp.data.db.sql.SqlType.CREATE,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleCreateSynonymFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Synonym.class, dev.sqlapp.data.db.sql.SqlType.DROP,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleDropSynonymFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.PublicSynonym.class, dev.sqlapp.data.db.sql.SqlType.CREATE,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleCreatePublicSynonymFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.PublicSynonym.class, dev.sqlapp.data.db.sql.SqlType.DROP,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleDropPublicSynonymFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.DbLink.class, dev.sqlapp.data.db.sql.SqlType.CREATE,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleCreateDbLinkFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.DbLink.class, dev.sqlapp.data.db.sql.SqlType.DROP,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleDropDbLinkFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.PublicDbLink.class, dev.sqlapp.data.db.sql.SqlType.CREATE,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleCreatePublicDbLinkFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.PublicDbLink.class, dev.sqlapp.data.db.sql.SqlType.DROP,
+				dev.sqlapp.data.db.dialect.edb.oracle.sql.EdbOracleDropPublicDbLinkFactory.class);
+		return registry;
+	}
+
+	/**
+	 * Experimental partition maintenance support reusing PostgreSQL 18 native
+	 * declarative partitioning behavior. Real EPAS execution and EDB partition
+	 * extensions remain unverified.
+	 */
+	@Override
+	protected boolean supportsPartitionMaintenance() {
+		return true;
+	}
+
+}

@@ -45,7 +45,7 @@ viewpoints:
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -53,7 +53,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 
@@ -109,7 +109,7 @@ tasks.named('generateHtmlDocs') {
 編集済みのルールが上書きされないよう、テンプレート生成（`GenerateDataConfigTask`）とデータ投入（`GenerateDataTask`）を別タスクとして登録します。
 
 ```groovy
-tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
     dataSource {
         properties file('config/test-datasource.properties')
     }
@@ -120,7 +120,7 @@ tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfi
     onlyCurrentSchema = true
 }
 
-tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties file('config/test-datasource.properties')
     }
@@ -162,7 +162,7 @@ tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
 ### 選択肢B：Javaから検証付き複数テーブル移行を実行する（`BulkMigration`） {#option-b-verified-multi-table-migration-in-java-bulkmigration}
 
 ```java
-import com.sqlapp.data.db.command.migration.bulk.BulkMigration;
+import dev.sqlapp.data.db.command.migration.bulk.BulkMigration;
 
 BulkMigration migration = BulkMigration.of(sourceDataSource, targetDataSource, schema);
 BulkMigration.Execution execution = migration.run();
@@ -176,7 +176,7 @@ BulkMigration.Execution execution = migration.run();
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-duckdb:<sqlapp-version>'
     runtimeOnly 'org.duckdb:duckdb_jdbc:<duckdb-version>'
 }
 

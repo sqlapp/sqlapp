@@ -1,0 +1,31 @@
+/*
+ * Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-phoenix.
+ */
+package dev.sqlapp.data.db.dialect.phoenix.sql;
+
+import static dev.sqlapp.util.CommonUtils.list;
+
+import java.util.List;
+
+import dev.sqlapp.data.db.dialect.phoenix.util.PhoenixSqlBuilder;
+import dev.sqlapp.data.db.sql.SimpleSqlFactory;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Sequence;
+
+/** Reserves a block of Phoenix sequence values in one statement. */
+public class PhoenixSequenceNextValuesFactory extends SimpleSqlFactory<Sequence, PhoenixSqlBuilder> {
+
+	@Override
+	public List<SqlOperation> createSql(final Sequence obj) {
+		PhoenixCreateSequenceFactory.requireName(obj);
+		final PhoenixSqlBuilder builder = createSqlBuilder();
+		builder.select().next().space()._add(getColumnParameterExpression(CONTEXT, "1"));
+		builder.values().for_().name(obj, getOptions().isDecorateSchemaName());
+		final List<SqlOperation> sqlList = list();
+		addSql(sqlList, builder, SqlType.SEQUENCE_NEXT_VALUES, obj);
+		return sqlList;
+	}
+}

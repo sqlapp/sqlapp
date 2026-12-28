@@ -6,7 +6,7 @@ Use `outputFileType = 'PARQUET'` for export/conversion. Import recognizes
 `.parquet` files automatically. Each file contains one flat table.
 
 ```groovy
-import com.sqlapp.gradle.plugins.ConvertDataTask
+import dev.sqlapp.gradle.plugins.ConvertDataTask
 
 tasks.register('toParquet', ConvertDataTask) {
     directory = layout.projectDirectory.dir('data/input')
@@ -79,25 +79,20 @@ happens only after successful replacement.
 
 ## Dependencies and scope
 
-The code is in `sqlapp-core`, but its libraries are optional. The `sqlapp-parquet`
-artifact has no code; it brings Parquet Java 1.17.0, the compression codecs, and
-Hadoop common and MapReduce client core 3.4.3 for referenced runtime classes. The
-dependencies of Hadoop itself, such as Netty and ZooKeeper, are not included. `sqlapp-command` and the Gradle plugin include it.
-With only `sqlapp-core` or `sqlapp-jdbc`, add it to read or write Parquet:
+Parquet support is included in `sqlapp-core`, using [Hardwood](https://hardwood.dev/)
+1.1.0.CR2 with Snappy, ZSTD and LZ4 codecs. `sqlapp-jdbc`, `sqlapp-command` and the
+Gradle plugin inherit these dependencies; no extra artifact is needed.
+Apache Parquet Java and Hadoop are absent from both production and test
+dependencies. Hardwood's writer API is experimental in this release.
 
-```groovy
-dependencies {
-    implementation 'com.sqlapp:sqlapp-parquet:<sqlapp-version>'
-}
-```
+Local reads use positional file-channel reads so closing the reader releases
+the file immediately, including before replacement on Windows. Row groups are
+decoded by Hardwood. Adding Parquet does not replace the application's XML
+parser or logging binding.
 
-Without it, Parquet calls fail with a message that names the artifact; other
-formats are not affected.
-Local reads/writes use `PlainParquetConfiguration`. Adding Parquet does not
-replace the application's XML parser or logging binding.
-
-Files compressed with SNAPPY, GZIP, ZSTD or LZ4_RAW can be read, as well as
-uncompressed ones. Other compressions fail with a message that names them.
+Files compressed with SNAPPY, GZIP, ZSTD, LZ4_RAW or legacy LZ4 can be read, as
+well as uncompressed ones. Missing optional codecs (such as Brotli) name the
+dependency to add in the error message. Unsupported codecs fail explicitly.
 No Avro model is introduced. Public method
 signatures expose sqlapp/JDK types rather than Parquet/Hadoop types. Existing
 formats, defaults and Schema XML remain unchanged.
@@ -118,6 +113,7 @@ Run the core tests first, then the directly related command and Gradle tests:
 ```
 
 The command tests use an embedded HSQLDB database. They do not require an
-external database. Standard logical encoding fixtures use Parquet Java's test
-example writer without sqlapp-specific metadata; Spark/PyArrow interoperability
-and large-file performance require separate validation.
+external database. Standard logical encoding fixtures use Hardwood directly
+without sqlapp-specific metadata. Command tests read DuckDB-written compressed
+files and verify sqlapp output with DuckDB. Spark/PyArrow interoperability and
+large-file performance require separate validation.

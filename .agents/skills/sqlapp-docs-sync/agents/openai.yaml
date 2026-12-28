@@ -1,0 +1,4 @@
+interface:
+  display_name: "sqlapp Docs Sync"
+  short_description: "ドキュメントと日本語訳・manifestを同期する"
+  default_prompt: "Use $sqlapp-docs-sync to bring the Japanese translations and the manifest in step with the changed English pages, without accepting the changes of others."

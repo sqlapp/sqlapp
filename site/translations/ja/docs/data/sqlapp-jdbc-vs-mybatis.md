@@ -18,7 +18,9 @@ MyBatisは実績のあるSQLファーストなライブラリですが、高ス�
 | 4. XML vs Java 15+ テキストブロック | 動的SQL（`<if>`、`<where>`、`<foreach>`）は `.xml` マッパーかアノテーション内の `<script>` XML文字列になり、`&lt;` / `&amp;` のエスケープかCDATAが必要 | Javaのテキストブロック（`jdbc.sql(""" ... """)`）や `.sql` リソースファイルをそのまま利用可能。XML・`<script>`・実体参照エスケープは不要 |
 | 5. SQLクライアントでの直接実行 | `#{param}`、`${var}`、`<if>` タグは正しいSQLではないため、DBeaver / psql / SQL*Plusで実行する前に手動で書き換える必要がある | **2-way SQLコメントテンプレート**（`/*if ...*/`、`/*param*/0`）により、サンプル値付きのまま任意のSQLエディターで直接実行できる |
 | 6. ページング件数・ストリーミング・事前確認 | 検索SQLとは別に `COUNT` 用SQLを二重管理しがち（PageHelperなどのプラグインを追加しない限り）。ストリーミングもドライバー固有の設定が別途必要 | 1つの `SqlQuery` から `list()`、`count()`、`stream()`（ドライバー前提条件チェック付き）、`prepare()` をすべて利用できる |
-| 7. マッピング検証と失敗時の証跡 | 既定では未マッピング列が無視され、項目が静かに `null` のままになる | 書き込み用マッピングは `build()` 時にSchemaと照合。検索結果に列が足りなければ `null` を返さず失敗。書き込み失敗時はトランザクション結果を含む `WriteResult` / `TreeWriteResult` を例外に添付 |
+| 7. マッピング検証と失敗時の証跡 | 既定では未マッピング列が無視され、項目が静かに `null` のままになる | 書き込み用マッピングは `build()` 時にSchemaと照合。検索結果に列が足りなければ、既定では `null` を返さず失敗。書き込み失敗時はトランザクション結果を含む `WriteResult` / `TreeWriteResult` を例外に添付 |
+| 8. 大量データの入出力 | ファイル解析、検証、型変換、ステージング、UPSERT用SQLを、他のライブラリとアプリケーションコードで組み立てる | [`importFile()`、`bulkInto()`、`exportTable()`](#bulk-data-input-and-output-from-the-shared-schema) が、登録済みSchemaに基づいて検証・変換・`INSERT` / `UPDATE` / `MERGE` を行う |
+| 9. 楽観的ロック | バージョンの条件・加算・更新件数の確認を文ごとに書く（MyBatis-Plusなどの拡張を追加しない限り） | [`@DbVersion`](#optimistic-locking-without-hand-written-version-checks) により、1件の書き込み・バッチ・ツリーセッションでバージョンを照合・加算し、競合を `VERSION_CONFLICT` で通知 |
 
 ---
 
@@ -342,7 +344,157 @@ flowchart LR
 ## 6. 5点に加えたその他の優位点 {#6-additional-advantages-beyond-the-five-points}
 
 - **1つのクエリから `list()`、`count()`、`stream()`、`prepare()` をそのまま利用：** MyBatisでは一覧画面のページング用に別立ての `countBy...` SQLを書き、`WHERE` 条件の変更時に検索SQLと乖離しがちです（避けるにはPageHelperなどのプラグインを追加します）。`sqlapp-jdbc` では `query.count()` が元のクエリから件数SQLを自動導出し（CTEやヒントがある場合は `countSql(...)` で同一パラメーターのまま上書き可能）、`query.stream()` は実行前にドライバーのストリーミング前提条件を検査し、`query.prepare()` によりSQLを実行せずに評価後SQLとバインド値を単体テストできます。`Builder.dialect(...)` を指定すれば、データベース接続も不要です。
-- **事前マッピング検証と構造化された失敗証跡：** MyBatisの既定では、未マッピングのフィールドは実行時に `null` のままになり、検出するには `autoMappingUnknownColumnBehavior` を `WARNING` か `FAILING` に設定する必要があります。`sqlapp-jdbc` は、書き込み用のエンティティとSchemaの対応を `build()` 時に検証します。クエリの実行時には、`record` の全コンポーネントと書き込み可能な全プロパティに一致する結果列を要求し、足りなければ失敗します。書き込み失敗時は、`WriteException` / `TreeWriteException` にトランザクション結果（`ROLLED_BACK`、`PENDING`、`UNKNOWN`）を含む `WriteResult` / `TreeWriteResult` を添付します。`SqlappJdbcSpring` では、`SQLException` に起因する失敗はSpringの `DataAccessException` に変換され、結果を持つ元の例外はsuppressed例外として添付されます。
+- **事前マッピング検証と構造化された失敗証跡：** MyBatisの既定では、未マッピングのフィールドは実行時に `null` のままになり、検出するには `autoMappingUnknownColumnBehavior` を `WARNING` か `FAILING` に設定する必要があります。`sqlapp-jdbc` は、書き込み用のエンティティとSchemaの対応を `build()` 時に検証します。クエリの実行時には、既定で `record` の全コンポーネントと書き込み可能な全プロパティに一致する結果列を要求し、足りなければ失敗します。一部のプロパティだけを取得するbeanのクエリでは、[`ignoreMissingProperties(true)`](sqlapp-jdbc.md#partial-bean-results) で明示的に緩和できます。recordでは常に全コンポーネントが必要です。書き込み失敗時は、`WriteException` / `TreeWriteException` にトランザクション結果（`ROLLED_BACK`、`PENDING`、`UNKNOWN`）を含む `WriteResult` / `TreeWriteResult` を添付します。`SqlappJdbcSpring` では、`SQLException` に起因する失敗はSpringの `DataAccessException` に変換され、結果を持つ元の例外はsuppressed例外として添付されます。
+- **その他のDB処理も同じクライアントで実行：** MyBatisも、マップドステートメントとセッションまたはSpringを通じて、ストアドプロシージャーとトランザクションに対応しています。`sqlapp-jdbc` では、これらをマッパーなしで扱えます。[SQLバッチ](sqlapp-jdbc.md#sql-batches)は自分で書いたSQLをパラメーターMapのリストに対して実行し、[`call()`](sqlapp-jdbc.md#calling-stored-procedures) はプロシージャーとファンクションを呼び出し、[`inTransaction()`](sqlapp-jdbc.md#transactions) はこれらの呼び出しを1つのトランザクションにまとめます。
+
+---
+
+## Schemaを共有する大量データの入出力 {#bulk-data-input-and-output-from-the-shared-schema}
+
+ファイルや大量のオブジェクトの取り込みは、MyBatisの対象範囲外です。MyBatisの周辺に作り込むことはできますが、ファイルの解析、桁数・精度・必須値・重複キーの検査、行番号付きのエラー報告に加え、マッパーのバッチ呼び出し、またはステージングテーブルとDB固有のロード・UPSERT用SQLを、アプリケーション側で用意することになります。
+
+### `sqlapp-jdbc` での改善 {#how-sqlapp-jdbc-solves-it-5}
+
+CRUDに使うSchemaは、列・型・キーをすでに知っています。そのため、同じ登録内容をデータの入出力にも使えます。
+
+```java
+// A file: validated completely before the first write
+ImportResult loaded = jdbc.importFile(Path.of("products.csv"))
+        .into(Product.class)
+        .matchKey("code")
+        .merge();
+
+// Java objects: an Iterable or a Stream
+ImportResult merged = jdbc.bulkInto(Product.class)
+        .from(productStream)
+        .matchKey("code")
+        .merge();
+
+// The registered table as CSV
+ExportResult exported = jdbc.exportTable(Product.class).to(Path.of("products-out.csv"));
+```
+
+- **ファイル取込**は、coreに含まれる依存を使い、CSV、TSV、XLSX、JSONL、YAML、Parquetを読み込みます。最初にファイル全体を検証し、エラーがあれば何も書き込まずに、位置付きのエラー一覧を返します。対象テーブルの変更は1つのトランザクションで行います。
+- **Javaからのbulk入力**は、実行経路の選択、ステージング、トランザクションの扱いがファイル取込と同じです。行は読み込みながら検証するため、後の行でエラーになった場合は、書き込みを未然に防ぐのではなく、それまでの書き込みをロールバックします。
+- **CSV Export**は、`NULL`、空文字、バイナリを区別する定められた形式で出力するため、`importFile` で読み戻せます。
+
+bulk入力は、通常のバッチメソッドを置き換えるものではありません。必要な結果に応じて選びます。
+
+| | `batchInsert` / `batchUpdate` / `batchMerge` | `bulkInto(...).from(...)` |
+|---|---|---|
+| 用途 | エンティティの業務的な書き込み | 大量データの投入 |
+| 実行方法 | JDBCバッチ。生成キーの都合で必要な場合は入力ごとに1文 | 対応DBではDBのバルクロードまたはステージング、それ以外はJDBCバッチ |
+| 結果 | 入力ごとの更新件数。`batchInsert` は生成値も返す | 集約結果のみ |
+| 入力エンティティ | 生成値や新しいバージョンが反映される場合がある | 変更しない |
+
+> **現在の制約：** JSONLとYAMLでは常にJDBCバッチを使います。Javaからのbulk入力では、DB固有のバルク転送経路を外部データベースで検証していません。CSV Exportの往復を検証済みなのはH2だけです。Exportはすべての列型に対応しているわけではなく、登録済みSchemaと実データベースの照合も行いません。投入前の差分プレビューは未実装です。[Javaからのbulk入力](sqlapp-jdbc.md#bulk-input-from-java)、[ファイルの取り込み](sqlapp-jdbc.md#importing-files)、[CSV Export](sqlapp-jdbc.md#csv-export)を参照してください。
+
+---
+
+## バージョン確認を手書きしない楽観的ロック {#optimistic-locking-without-hand-written-version-checks}
+
+素のMyBatisでは、バージョンを持つ `UPDATE` と `DELETE` のそれぞれに確認処理を書きます。
+
+```xml
+<update id="update">
+  UPDATE customer SET name = #{name}, version = version + 1
+  WHERE id = #{id} AND version = #{version}
+</update>
+```
+
+さらに、呼び出し側で更新件数が1であることを確認する必要があり、確認を忘れると競合が見過ごされます。`ExecutorType.BATCH` では、件数は `flushStatements()` が返す `BatchResult` のリストからしか取得できません。MyBatis-Plusは、サードパーティー拡張としてバージョン用のアノテーションを提供しています。
+
+### `sqlapp-jdbc` での改善 {#how-sqlapp-jdbc-solves-it-6}
+
+アノテーションを1つ付けるだけで、バッチと[ツリーセッション](sqlapp-jdbc.md#tree-session)を含むすべての `update`、`updateColumns`、`delete` で確認が有効になります。
+
+```java
+public class Customer {
+    private Long id;
+    private String name;
+    @DbVersion
+    private Long version;
+    // getters and setters
+}
+
+try {
+    jdbc.update(customer);              // matches id and version, increments version
+} catch (WriteException e) {
+    if (e.getReason() == WriteException.Reason.VERSION_CONFLICT) {
+        // read the row again, then retry or tell the user
+    }
+}
+```
+
+クライアントがトランザクションを所有する場合、バッチ内で1件でも競合すると、バッチ全体がロールバックされます。`getResult()` で更新件数が0のエントリーが、失敗したJDBCバッチ内の競合です。`SqlappJdbcSpring` では、競合は `OptimisticLockingFailureException` になります。
+
+> **現在の制約：** バージョンプロパティを持つ型の `merge` は、バージョンを確認できないため拒否されます。ファイル取込とJavaからのbulk入力では、このような型はINSERTだけが可能です。自分で書くSQLでは、バージョンの確認と加算も自分で行う必要があります。[楽観的ロック](sqlapp-jdbc.md#optimistic-locking)を参照してください。
+
+---
+
+## MyBatisマッパーインターフェースからの移行 {#migrating-a-mybatis-mapper-interface}
+
+MyBatisから移行するチームでは、`@SelectProvider`、`@InsertProvider`、`@UpdateProvider`、`@DeleteProvider`（たとえばMyBatisの `defaultSqlProviderType` でメソッド名から外部SQLテンプレートファイルを解決する構成）のようなマッパーインターフェースのプロキシが `sqlapp-jdbc` にあるかよく質問されます。
+
+```java
+// MyBatis mapper using defaultSqlProviderType (such as TemplateFilePathProvider)
+public interface UserMapper {
+    @SelectProvider
+    Optional<User> findUser(long id);
+
+    @InsertProvider
+    void createUser(User user);
+
+    @UpdateProvider
+    void updateUser(User user);
+
+    @DeleteProvider
+    void deleteUser(User user);
+
+    @SelectProvider
+    List<UserSummary> searchUsers(UserSearchCondition condition);
+}
+```
+
+`sqlapp-jdbc` は意図的にマッパーインターフェースのプロキシを持ちません。このようなマッパーを移行する場合は、次の2つに分けて置き換えます。
+
+1. **定型CRUDのメソッドとSQLファイルを削減する：** `User` を `SqlappJdbcClient` に登録すれば、`find`、`insert`、`update`、`delete`、`merge` は共有Schemaモデルから生成されます。上記5メソッドのうち4つと、それに対応する4つのSQLテンプレートファイルは不要になります。
+2. **業務固有の検索SQLだけを通常のリポジトリクラスに残す：** 独自のSQLだけを通常の `@Repository` クラスに置き、`jdbc.sqlResource(...)`（またはインラインのJavaテキストブロック）で呼び出します。
+
+```java
+@Repository
+class UserRepository {
+    private final SqlappJdbcClient jdbc;
+
+    UserRepository(SqlappJdbcClient jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    Optional<User> findUser(long id) {
+        return jdbc.find(User.class, id);
+    }
+
+    WriteResult<User> createUser(User user) {
+        return jdbc.insert(user);
+    }
+
+    WriteResult<User> updateUser(User user) {
+        return jdbc.update(user);
+    }
+
+    WriteResult<User> deleteUser(User user) {
+        return jdbc.delete(user);
+    }
+
+    SqlQuery<UserSummary> searchUsers(UserSearchCondition condition) {
+        return jdbc.sqlResource("user/search.sql")
+            .param(condition)
+            .query(UserSummary.class);
+    }
+}
+```
+
+呼び出し側が `find`、`insert`、`update`、`delete` の薄いラッパーを必要としないなら、`SqlappJdbcClient` を直接呼び出し、`UserRepository` は業務固有の検索専用にできます。また、`SqlQuery<UserSummary>` を返す形にすると、マッパーメソッドを増やさずに同じSQLファイルから `list()`、`count()`、`stream()`、`prepare()` を呼び出せます。
 
 ---
 

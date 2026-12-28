@@ -9,21 +9,36 @@ function walk(dir) {
 let references = 0;
 const errors = [];
 const ids = new Map();
+// Inspect markup, not displayed/escaped source or raw script/style contents.
+// Quoted attributes may contain >, and comments/CDATA are not elements.
+function* openingTags(text) {
+  const tokens = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<(script|style|textarea|title)\b(?:"[^"]*"|'[^']*'|[^'">])*?>[\s\S]*?<\/\1\s*>|<[A-Za-z][\w:.-]*(?:"[^"]*"|'[^']*'|[^'">])*?>/gi;
+  for (const match of text.matchAll(tokens)) {
+    if (match[0].startsWith('<!')) continue;
+    yield match[0].match(/^<[A-Za-z][\w:.-]*(?:"[^"]*"|'[^']*'|[^'">])*?>/)[0];
+  }
+}
+function attributes(tag) {
+  return [...tag.matchAll(/\s+([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g)]
+    .map(match => [match[1].toLowerCase(), match[2] ?? match[3] ?? match[4]]);
+}
 function anchors(file) {
-  if (!ids.has(file)) ids.set(file, new Set([...fs.readFileSync(file, 'utf8').matchAll(/\bid=["']([^"']+)["']/g)].map(m => m[1])));
+  if (!ids.has(file)) ids.set(file, new Set([...openingTags(fs.readFileSync(file, 'utf8'))]
+    .flatMap(attributes).filter(([name]) => name === 'id').map(([, value]) => value)));
   return ids.get(file);
 }
 for (const file of walk(root).filter(f => /\.(html|svg)$/.test(f))) {
   const text = fs.readFileSync(file, 'utf8');
   if (/[A-Z]:\\Users\\|\/home\/runner\/work\/|jdbc:[^<>"\s]*password=/i.test(text)) errors.push(`Private path/connection in ${file}`);
-  for (const match of text.matchAll(/\b(?:href|src)=["']([^"']+)["']/g)) {
-    const href = match[1].replaceAll('&amp;', '&');
+  const links = [...openingTags(text)].flatMap(attributes)
+    .filter(([name]) => name === 'href' || name === 'src' || name === 'xlink:href');
+  for (const [, value] of links) {
+    const href = value.replaceAll('&amp;', '&');
     if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(href)) continue;
     const pathname = decodeURIComponent(href.split(/[?#]/)[0]);
     let target;
     if (pathname.startsWith('/')) {
-      if (!pathname.startsWith('/sqlapp/')) { errors.push(`${file}: outside base ${href}`); continue; }
-      target = path.join(root, pathname.slice('/sqlapp/'.length));
+      target = path.join(root, pathname.slice(1));
     } else target = pathname ? path.resolve(path.dirname(file), pathname) : file;
     if (pathname.endsWith('/')) target = path.join(target, 'index.html');
     references++;
@@ -35,4 +50,4 @@ for (const file of walk(root).filter(f => /\.(html|svg)$/.test(f))) {
   }
 }
 if (errors.length) { console.error(errors.join('\n')); process.exitCode = 1; }
-else console.log(`PASS: ${references} local HTML/SVG asset and page references under /sqlapp/.`);
+else console.log(`PASS: ${references} local HTML/SVG asset and page references under /.`);

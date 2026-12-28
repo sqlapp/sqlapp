@@ -32,7 +32,7 @@ values. Marker consistency and current-key uniqueness are checked again after
 the set-based or batched DML and before commit. These are scalar or
 bounded-result SQL checks rather than per-row JDBC operations.
 For declarative execution, use the Gradle `executeMigrationSnapshot` task or
-`com.sqlapp.data.db.command.migration.snapshot.ExecuteMigrationSnapshotCommand`
+`dev.sqlapp.data.db.command.migration.snapshot.ExecuteMigrationSnapshotCommand`
 with the same YAML configuration. Snapshot execution is atomic and
 intentionally not split into resumable migration chunks, because per-chunk
 missing-row expiry would be incorrect.

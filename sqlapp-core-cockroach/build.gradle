@@ -1,4 +1,4 @@
-plugins { id('com.sqlapp.maven-deploy') }
+plugins { id('dev.sqlapp.maven-deploy') }
 dependencies {
 	api project(':sqlapp-core')
 	api project(':sqlapp-core-postgres')

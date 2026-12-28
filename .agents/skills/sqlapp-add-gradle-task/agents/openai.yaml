@@ -1,0 +1,4 @@
+interface:
+  display_name: "sqlapp Gradle Task"
+  short_description: "コマンドとGradleタスクを漏れなく追加する"
+  default_prompt: "Use $sqlapp-add-gradle-task to add the specified command or property and expose it as a Gradle task with tests and documents."

@@ -1,7 +1,7 @@
 package transform;
 
-import com.sqlapp.data.schemas.migration.MigrationTreeStep;
-import com.sqlapp.jdbc.sql.JdbcTreeDataSession;
+import dev.sqlapp.data.schemas.migration.MigrationTreeStep;
+import dev.sqlapp.jdbc.sql.JdbcTreeDataSession;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.SQLException;
@@ -55,8 +55,8 @@ public class BuildOrders implements MigrationTreeStep.Work {
 
     private static void writeOrder(
             JdbcTreeDataSession session,
-            com.sqlapp.data.schemas.Table orders,
-            com.sqlapp.data.schemas.Table orderLines,
+            dev.sqlapp.data.schemas.Table orders,
+            dev.sqlapp.data.schemas.Table orderLines,
             List<Line> lines,
             BigDecimal taxRate)
             throws SQLException {

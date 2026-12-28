@@ -115,10 +115,10 @@ order and execute the complete operation lists returned by the factories.
 
 ## Evidence
 
-- [Unit tests](src/test/java/com/sqlapp/data/db/dialect/informix)
-- [Docker integration tests](../sqlapp-core-dialect-test/src/dockerTest/java/com/sqlapp/data/db/dialect/informix/metadata/InformixMetadataDockerTest.java)
-- [Reader implementation](src/main/java/com/sqlapp/data/db/dialect/informix/metadata)
-- [SQL factories](src/main/java/com/sqlapp/data/db/dialect/informix/sql)
+- [Unit tests](src/test/java/dev/sqlapp/data/db/dialect/informix)
+- [Docker integration tests](../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/informix/metadata/InformixMetadataDockerTest.java)
+- [Reader implementation](src/main/java/dev/sqlapp/data/db/dialect/informix/metadata)
+- [SQL factories](src/main/java/dev/sqlapp/data/db/dialect/informix/sql)
 - [Run commands, image selection and detailed limitations](README.md)
 - [IBM CREATE ROW TYPE syntax](https://www.ibm.com/docs/en/informix-servers/12.10.0?topic=statements-create-row-type-statement)
 - [HCL UNIQUE constraint syntax](https://informix.hcldoc.com/12.10/help/topic/com.ibm.sqls.doc/ids_sqs_0516.htm)

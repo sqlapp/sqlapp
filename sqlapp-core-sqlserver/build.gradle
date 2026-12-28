@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 dependencies {
@@ -7,7 +7,7 @@ dependencies {
 	testImplementation project(':sqlapp-core-test')
 
 	// Source: https://mvnrepository.com/artifact/com.microsoft.sqlserver/mssql-jdbc
-	implementation("com.microsoft.sqlserver:mssql-jdbc:13.5.0.jre11-preview")
+	implementation("com.microsoft.sqlserver:mssql-jdbc:14.1.1.jre11-preview")
 }
 
 javadoc {

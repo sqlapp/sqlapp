@@ -126,6 +126,3 @@ DbObjectDifference difference = before.diff(after, handler);
 `ColumnRenameDeclarationException` for an error. The diff itself also rejects a
 declaration that contradicts a table. `ColumnRenamesFile.read(file)` in
 `sqlapp-command` reads the YAML file.
-
-The decisions behind this feature are in the
-[column rename declaration design](../development/column-rename-declaration-design.md).

@@ -1,0 +1,27 @@
+<td @{renderOptions.tableBodyColAttr("SubPartition")}>@{subPartition.name}</td>
+@if{_sub.lowValueCount>0}
+<td @{renderOptions.tableBodyColAttr("LowValue")}>@{coalesce(subPartition.lowValue, "")}</td>
+<td @{renderOptions.tableBodyColAttr("LowValue Inclusive")}>@{renderOptions.checkIcon(subPartition.lowValueInclusive)}</td>
+@end{}
+@if{_sub.highValueCount>0}
+<td @{renderOptions.tableBodyColAttr("HighValue")}>@{coalesce(subPartition.highValue, "")}</td>
+@end{}
+@if{_sub.highValueInclusiveCount>0}
+<td @{renderOptions.tableBodyColAttr("HighValueInclusive")}>@{renderOptions.checkIcon(subPartition.highValueInclusive)}</td>
+@end{}
+@if{_sub.compressionCount>0}
+<td @{renderOptions.tableBodyColAttr("Compression")}>@{renderOptions.checkIcon(subPartition.compression)}</td>
+@end{}
+@if{_sub.tableSpaceCount>0}
+<td @{renderOptions.tableBodyColAttr("TableSpace")}><a href="../tablespaces/@{objectFullPath(subPartition.tableSpaceName)}.html">@{subPartition.tableSpaceName}</a></td>
+@end{}
+@if{_sub.lobTableSpaceCount>0}
+<td @{renderOptions.tableBodyColAttr("LobTableSpace")}><a href="../tablespaces/@{objectFullPath(subPartition.lobTableSpaceName)}.html">@{subPartition.lobTableSpaceName}</a></td>
+@end{}
+@if{_sub.indexTableSpaceCount>0}
+<td @{renderOptions.tableBodyColAttr("IndexTableSpace")}><a href="../tablespaces/@{objectFullPath(subPartition.indexTableSpaceName)}.html">@{subPartition.indexTableSpaceName}</a></td>
+@end{}
+<!-- include(incTableBody.html).replace("_prefix", "_sub").replace("obj.", "subPartition.") -->
+
+
+

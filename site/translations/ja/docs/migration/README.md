@@ -16,7 +16,7 @@ JavaとGradleの入口は、共通の移行検証・実行コンポーネント�
 | 複数テーブルを調整する | [移行ジョブ](jobs.md) | [Gradleタスク](../gradle-plugin/bulk-migration.md) |
 | SCD2スナップショットを適用する | [スナップショット実行](snapshot.md) | [Gradleタスク](../gradle-plugin/snapshot.md) |
 | Accessの移行を評価する | [アセスメント](../gradle-plugin/database-migration-assessment.md) | [マッピング](assessment-mapping.md)と[初期ロード](access-initial-load.md) |
-| Oracleの移行を評価する | [Oracleアセスメント](../gradle-plugin/oracle-migration-assessment.md) | [Data Pumpと文字セット](oracle-data-pump-assessment.md)、[ソース検証](../development/oracle-assessment-verification.md) |
+| Oracleの移行を評価する | [Oracleアセスメント](../gradle-plugin/oracle-migration-assessment.md) | [Data Pumpと文字セット](oracle-data-pump-assessment.md)、[ソース検証](../../sqlapp-core-oracle/docs/assessment-verification.md) |
 | バージョン管理されたSQL移行を適用する | [バージョン管理](../gradle-plugin/versioned-migrations.md#versioned-migrations) | Gradleのmigration拡張 |
 | レガシーデータを正規化・ロードする | [レガシー移行](../gradle-plugin/normalization-and-legacy-migration.md) | 抽出契約と階層ロード |
 | 進捗確認・再試行・一時停止・キャンセル | [ジョブの進捗と制御](job-progress.md) | 共通リスナーAPI |

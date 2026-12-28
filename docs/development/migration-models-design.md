@@ -23,7 +23,7 @@ part was the model itself.
 | Reference resolution | A lexical pass before the template parser that skips comments, string literals, quoted identifiers and dollar-quoted strings | No change to the shared, compatibility-sensitive template parser; commented-out references are not dependencies |
 | Dialect SQL | `MigrationModelExecutor` SPI in `sqlapp-core`, implemented per dialect | CREATE/REPLACE semantics and file readers differ by product and belong to the dialect module |
 | State selection | Reuses `MigrationNodeManifest` and `MigrationNodeStateSelector` | Same artifact and semantics as bulk migration tasks |
-| Unit tests | Resolved to `MigrationTransformationTest` and run by the existing runner | One comparison rule for all transformation tests |
+| Unit tests | Resolved to `MigrationTransformationTestDefinition` and run by the existing runner | One comparison rule for all transformation tests |
 | Transactions | One commit per model; downstream of a failure is skipped | A full-refresh table is independent of the others; partial progress stays inspectable |
 | dbt compatibility | None: no Jinja, no dbt project files, no packages | Cost is high and the Schema-model-centred design differs |
 
@@ -31,8 +31,8 @@ part was the model itself.
 
 | Layer | Types |
 |---|---|
-| `sqlapp-core`, `com.sqlapp.data.schemas.migration` | `MigrationModel`, `MigrationModelSource`, `MigrationModelReferences`, `MigrationModelPlan`, `MigrationModelUnitTest` |
-| `sqlapp-core`, `com.sqlapp.jdbc.bulk` | `MigrationModelExecutor`, `AbstractMigrationModelExecutor`, `MigrationModelExecutorProvider`, `MigrationModelExecutorResolver` |
+| `sqlapp-core`, `dev.sqlapp.data.schemas.migration` | `MigrationModel`, `MigrationModelSource`, `MigrationModelReferences`, `MigrationModelPlan`, `MigrationModelUnitTestDefinition` |
+| `sqlapp-core`, `dev.sqlapp.jdbc.transform` | `MigrationModelExecutor`, `AbstractMigrationModelExecutor`, `MigrationModelExecutorProvider`, `MigrationModelExecutorResolver` |
 | `sqlapp-core-duckdb` | `DuckDbMigrationModelExecutor` and its provider |
 | `sqlapp-command`, `...command.migration.model` | `MigrationModelConfiguration`, `MigrationModelConfigurationResolver`, `MigrationModelRunner`, `ExecuteMigrationModelsCommand` |
 | `sqlapp-command`, `...command.migration.pipeline` | `MigrationPipelineConfiguration`, `MigrationPipelineReport`, `RunMigrationPipelineCommand` |
@@ -195,7 +195,7 @@ file in `sqlapp-command`. No external database is involved.
 2. **Types.** Declared columns cover the target types of table models. Still
    open: byte-length targets (lengths are checked in characters), CHAR padding,
    time zones, and declared columns for views.
-3. **Tests in configuration.** Expose the existing `MigrationDataTest`
+3. **Tests in configuration.** Expose the existing `MigrationDataTestDefinition`
    (not-null, unique, relationships, accepted values, custom SQL) and
    `MigrationFreshnessCheck` in model YAML and run them after a build.
 4. **Incremental materialization.** Produce the delta in DuckDB and apply it

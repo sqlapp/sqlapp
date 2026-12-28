@@ -19,6 +19,7 @@ change review, verified data migration, and hierarchical business processing.
 | See transfer and mismatch detection without a DB server | [In-memory migration demo](offline-migration.md) |
 | Generate relational test data with Excel templates | [Test-data generator](../data/test-data-generation.md) |
 | Add tasks to a Gradle build | [Gradle plugin getting started](../gradle-plugin/getting-started.md) |
+| Let an AI coding agent run sqlapp tasks | [Use sqlapp with an AI coding agent](ai-agents.md) |
 | Build Schema models and generate SQL in Java | [Java API](java-api.md) |
 | Declare dependencies in Maven | [Maven setup](maven.md) |
 | Embed commands in a Java application | [Command API](command-api.md) |

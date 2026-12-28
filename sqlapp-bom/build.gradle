@@ -1,0 +1,24 @@
+plugins {
+	id('java-platform')
+	id('dev.sqlapp.maven-publish-conventions')
+}
+
+group = rootProject.group
+version = rootProject.version
+description = 'sqlapp Bill of Materials for aligned module versions'
+
+dependencies {
+	constraints {
+		rootProject.mavenPublishedModules.findAll { it != project.path }.each { modulePath ->
+			api(project(modulePath))
+		}
+	}
+}
+
+publishing {
+	publications {
+		mavenBom(MavenPublication) {
+			from components.javaPlatform
+		}
+	}
+}

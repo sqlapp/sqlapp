@@ -3,10 +3,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import com.sqlapp.data.db.command.GenerateDiffSqlCommand;
-import com.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
-import com.sqlapp.data.schemas.Catalog;
-import com.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.db.command.GenerateDiffSqlCommand;
+import dev.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.SchemaUtils;
 
 /** Produces review artifacts; no connection is opened and no SQL is executed. */
 public class GenerateSchemaChangeDemo {

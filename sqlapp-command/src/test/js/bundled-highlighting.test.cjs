@@ -4,7 +4,7 @@ const { readFileSync } = require('node:fs');
 const { resolve } = require('node:path');
 const { createHash } = require('node:crypto');
 const { runInNewContext } = require('node:vm');
-const root = resolve(__dirname, '../../main/resources/com/sqlapp/data/db/command/html/assets');
+const root = resolve(__dirname, '../../main/resources/dev/sqlapp/data/db/command/html/assets');
 
 test('bundled asset bytes match recorded checksums and include both full licenses', () => {
     const checksums = readFileSync(resolve(root, 'SOURCES.sha256'), 'utf8');

@@ -1,0 +1,195 @@
+package dev.sqlapp.jdbc.sql.node;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.data.schemas.Row;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.BindParameter;
+import dev.sqlapp.jdbc.sql.SqlEvaluationOptions;
+import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlParser;
+import dev.sqlapp.util.CommonUtils;
+import dev.sqlapp.util.eval.CachedEvaluator;
+
+/**
+ * Regression tests for the node package review fixes.
+ */
+class NodeReviewFixTest {
+	private final Dialect dialect = DialectResolver.getInstance().getDefaultDialect();
+
+	private Node parse(String sql) {
+		return SqlParser.getInstance().parse(dialect, sql);
+	}
+
+	private Table table(int count) {
+		Table table = new Table("t");
+		table.getColumns().add(column -> column.setName("colA").setDataType(DataType.INT));
+		for (int i = 0; i < count; i++) {
+			Row row = table.newRow();
+			row.put("colA", i);
+			table.getRows().add(row);
+		}
+		return table;
+	}
+
+	private List<Object> values(SqlParameterCollection parameters) {
+		return parameters.getBindParameters().stream().flatMap(holder -> holder.stream()).map(BindParameter::getValue)
+				.toList();
+	}
+
+	// equals / hashCode
+
+	@Test
+	void commentNodeEqualsIsReflexive() {
+		Node root = parse("SELECT * FROM t WHERE a = /*a*/1");
+		Node node = root.getChildNodes().stream().filter(n -> n instanceof CommentNode).findFirst().get();
+		assertEquals(node, node);
+		assertEquals(node.hashCode(), node.hashCode());
+	}
+
+	@Test
+	void separatelyParsedNodesAreDistinctKeys() {
+		Node first = parse("SELECT * FROM t WHERE a = /*a*/1");
+		Node second = parse("SELECT * FROM t WHERE a = /*a*/1");
+		assertNotEquals(first, second);
+		Set<Node> nodes = new HashSet<>();
+		nodes.add(first.getChildNodes().get(1));
+		nodes.add(second.getChildNodes().get(1));
+		assertEquals(2, nodes.size());
+	}
+
+	// immutable bind nodes produce independent BindParameter instances per evaluation
+
+	@Test
+	void bindVariableNodeCreatesFreshBindParameterPerEvaluation() {
+		Node root = parse("SELECT * FROM t WHERE a = /*a*/1");
+		SqlParameterCollection first = root.eval(Map.of("a", 1));
+		SqlParameterCollection second = root.eval(Map.of("a", 2));
+		assertNotSame(first.getBindParameters().get(0).getBindParameter(),
+				second.getBindParameters().get(0).getBindParameter());
+		assertEquals(1, first.getBindParameters().get(0).getBindParameter().getValue());
+		assertEquals(2, second.getBindParameters().get(0).getBindParameter().getValue());
+	}
+
+	@Test
+	void bindVariableArrayNodeIsImmutableAcrossEvaluations() {
+		Node root = parse("SELECT * FROM t WHERE colA IN /*a*/(1)");
+		Map<String, Object> context = CommonUtils.map();
+		context.put("a", List.of(1, 2));
+		assertEquals(List.of(1, 2), values(root.eval(context)));
+		context.put("a", List.of(3, 4, 5));
+		assertEquals(List.of(3, 4, 5), values(root.eval(context)));
+	}
+
+	// BindVariableArrayNode reads each Row element
+
+	@Test
+	void arrayOfRowsReadsEachElementRow() {
+		Node root = parse("SELECT * FROM t WHERE colA IN /*colA*/(1)");
+		Map<String, Object> context = CommonUtils.map();
+		context.put("colA", table(3).getRows());
+		SqlParameterCollection parameters = root.eval(context);
+		assertEquals(List.of(0, 1, 2), values(parameters));
+		assertTrue(parameters.getSql().contains("(?,?,?)"), parameters.getSql());
+	}
+
+	@Test
+	void arrayOfRowsFromParametersContextReadsEachElementRow() {
+		Node root = parse("SELECT * FROM t WHERE colA IN /*colA*/(1)");
+		ParametersContext context = new ParametersContext();
+		context.put("colA", table(2).getRows());
+		assertEquals(List.of(0, 1), values(root.eval(context)));
+	}
+
+	@Test
+	void arrayOfRowsWithoutMatchingColumnIsRejected() {
+		Node root = parse("SELECT * FROM t WHERE colA IN /*rows*/(1)");
+		Map<String, Object> context = CommonUtils.map();
+		context.put("rows", table(2).getRows());
+		assertThrows(IllegalArgumentException.class, () -> root.eval(context));
+	}
+
+	// VALUES
+
+	@Test
+	void valuesWithoutRowsIsRejectedWithMessage() {
+		Node root = parse("/*%values*/VALUES(/*colA*/0)/*END*/");
+		Map<String, Object> context = CommonUtils.map();
+		IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> root.eval(context));
+		assertTrue(e.getMessage().contains("VALUES"), e.getMessage());
+	}
+
+	@Test
+	void valuesRowTemplateIsEvaluatedOncePerRow() {
+		Node root = parse("/*%values*/VALUES(/*colA*2*/0)/*END*/");
+		AtomicInteger count = new AtomicInteger();
+		SqlParameterCollection parameters = root.eval(table(3),
+				SqlEvaluationOptions.of(dialect, null, new CountingEvaluator(count)));
+		assertEquals(3, count.get());
+		assertEquals(3, parameters.getParameterSize());
+	}
+
+	private static final class CountingEvaluator implements CachedEvaluator {
+		private final AtomicInteger count;
+
+		CountingEvaluator(AtomicInteger count) {
+			this.count = count;
+		}
+
+		@SuppressWarnings("unchecked")
+		private <T> T next() {
+			return (T) Integer.valueOf(count.incrementAndGet());
+		}
+
+		@Override
+		public <T> T eval(String expression, ParametersContext context) {
+			return next();
+		}
+
+		@Override
+		public <T> T eval(String expression, ParametersContext context, Class<T> clazz) {
+			return next();
+		}
+
+		@Override
+		public <T> T eval(String expression, Object context) {
+			return next();
+		}
+
+		@Override
+		public boolean evalBoolean(String expression, Object context) {
+			return true;
+		}
+
+		@Override
+		public <T> T eval(String expression, Map<?, ?> context) {
+			return next();
+		}
+
+		@Override
+		public boolean evalBoolean(String expression, Map<?, ?> context) {
+			return true;
+		}
+
+		@Override
+		public boolean evalBoolean(String expression, ParametersContext context) {
+			return true;
+		}
+	}
+}

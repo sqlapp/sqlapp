@@ -1,0 +1,221 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sqlapp.dev/schemas/table-generator-config.schema.json",
+  "title": "sqlapp TableGeneratorConfig",
+  "description": "Configuration schema for sqlapp-command test-data generation (YAML, JSON, or TOML).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schemaName": {
+      "type": ["string", "null"],
+      "description": "Target database schema name. Optional only when table name resolves uniquely."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Literal target table name (dots are not split into schema qualifiers)."
+    },
+    "randomSeed": {
+      "type": ["integer", "null"],
+      "description": "Optional deterministic seed for lookups, built-in random helpers, nullRate, and valueWeights."
+    },
+    "baseTime": {
+      "type": ["string", "null"],
+      "description": "Optional ISO-8601 LocalDateTime string (e.g. '2026-01-02T03:04:00') exposed as _baseTime."
+    },
+    "startCountSql": {
+      "type": ["string", "null"],
+      "description": "Optional diagnostic SQL executed before generation (skipped in preview)."
+    },
+    "dataSourceExpression": {
+      "type": ["string", "null"],
+      "description": "MVEL expression returning an Iterable (e.g. 'iterator(100)'). Evaluated per startValueSql row."
+    },
+    "columnMappingExpression": {
+      "type": ["string", "null"],
+      "description": "Optional MVEL expression returning a Map or null, merged onto generated row values."
+    },
+    "startValueSql": {
+      "type": ["string", "null"],
+      "description": "Optional SQL producing initial/parent rows (skipped in offline Schema XML preview)."
+    },
+    "initializeSql": {
+      "type": ["string", "null"],
+      "description": "Optional setup SQL executed before INSERT (skipped in preview; disallowed when allowCustomSqlHooks=false)."
+    },
+    "insertSql": {
+      "type": ["string", "null"],
+      "description": "Optional custom INSERT SQL. Omit to use schema-generated INSERT and keep bulk insert eligible."
+    },
+    "finalizeSql": {
+      "type": ["string", "null"],
+      "description": "Optional cleanup SQL executed after INSERT (skipped in preview; disallowed when allowCustomSqlHooks=false)."
+    },
+    "finishCountSql": {
+      "type": ["string", "null"],
+      "description": "Optional diagnostic SQL executed after generation (skipped in preview)."
+    },
+    "columns": {
+      "type": "object",
+      "description": "Per-column generation rules keyed by column name (matched case-insensitively).",
+      "additionalProperties": {
+        "$ref": "#/$defs/ColumnGeneratorConfig"
+      }
+    },
+    "queries": {
+      "type": "object",
+      "description": "SQL lookup groups keyed by group name.",
+      "additionalProperties": {
+        "$ref": "#/$defs/QueryGeneratorConfig"
+      }
+    },
+    "files": {
+      "type": "object",
+      "description": "File or inline-iterable lookup groups keyed by group name.",
+      "additionalProperties": {
+        "$ref": "#/$defs/FileGeneratorConfig"
+      }
+    }
+  },
+  "required": ["name"],
+  "$defs": {
+    "ValueSelectStrategy": {
+      "type": ["string", "null"],
+      "enum": ["NEXT_VALUE", "RANDOM", null],
+      "description": "Selection strategy: NEXT_VALUE (cyclic) or RANDOM."
+    },
+    "ColumnGeneratorConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": ["string", "null"],
+          "description": "Column name (inferred from map key when omitted)."
+        },
+        "dataType": {
+          "type": ["string", "null"],
+          "description": "Canonical sqlapp DataType name (e.g. INT, VARCHAR, DECIMAL, DATE, TIMESTAMP, UUID)."
+        },
+        "lookupGroup": {
+          "type": ["string", "null"],
+          "description": "References exactly one group key in queries or files."
+        },
+        "minValue": {
+          "type": ["string", "null"],
+          "description": "MVEL expression for initial/lower bound."
+        },
+        "maxValue": {
+          "type": ["string", "null"],
+          "description": "MVEL expression for exclusive upper bound (min <= x < max); reaching maxValue wraps around."
+        },
+        "nextValue": {
+          "type": ["string", "null"],
+          "description": "MVEL expression evaluated for each row."
+        },
+        "formatExpression": {
+          "type": ["string", "null"],
+          "description": "MVEL post-processing expression receiving _value."
+        },
+        "values": {
+          "type": ["array", "null"],
+          "description": "Candidate values list."
+        },
+        "nullRate": {
+          "type": ["number", "null"],
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Probability (0.0 to 1.0) of emitting null (skips formatExpression)."
+        },
+        "valueSelectionStrategy": {
+          "$ref": "#/$defs/ValueSelectStrategy"
+        },
+        "valueWeights": {
+          "type": ["array", "null"],
+          "items": {
+            "type": ["number", "null"],
+            "minimum": 0
+          },
+          "description": "Non-negative weights matching values for weighted random selection."
+        }
+      }
+    },
+    "QueryGeneratorConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "generationGroup": {
+          "type": ["string", "null"],
+          "description": "Group name (inferred from map key when omitted)."
+        },
+        "lookupGroup": {
+          "type": ["string", "null"],
+          "description": "Alias for generationGroup."
+        },
+        "selectSql": {
+          "type": "string",
+          "minLength": 1,
+          "description": "SELECT SQL loading lookup rows (use ORDER BY for repeatable RANDOM selection)."
+        },
+        "columnMappingExpression": {
+          "type": ["string", "null"],
+          "description": "Optional MVEL Map expression renaming lookup columns."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 2147483647
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "selectionStrategy": {
+          "$ref": "#/$defs/ValueSelectStrategy"
+        },
+        "selectionStrategyWeightExpression": {
+          "type": ["string", "null"],
+          "description": "Optional MVEL expression returning a non-negative weight per lookup row."
+        }
+      },
+      "required": ["selectSql"]
+    },
+    "FileGeneratorConfig": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lookupGroup": {
+          "type": ["string", "null"],
+          "description": "Group name (inferred from map key when omitted)."
+        },
+        "dataSourceExpression": {
+          "type": "string",
+          "minLength": 1,
+          "description": "MVEL expression returning an Iterable<Map<String, Object>> (e.g. fileIterator(...) or inline list)."
+        },
+        "columnMappingExpression": {
+          "type": ["string", "null"],
+          "description": "Optional MVEL Map expression renaming lookup columns."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 2147483647
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        },
+        "selectionStrategy": {
+          "$ref": "#/$defs/ValueSelectStrategy"
+        },
+        "selectionStrategyWeightExpression": {
+          "type": ["string", "null"],
+          "description": "Optional MVEL expression returning a non-negative weight per lookup row."
+        }
+      },
+      "required": ["dataSourceExpression"]
+    }
+  }
+}

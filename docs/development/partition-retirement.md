@@ -33,7 +33,8 @@ expiry:
 ```
 
 `archive` and `drop` are optional and independent. The apply must also allow
-them: `allowedExpiryOperations` takes `ARCHIVE` and `DROP`. A configured
+them: `allowedOperations` takes `DETACHED_TABLE_ARCHIVE` and
+`DETACHED_TABLE_DROP`. A configured
 operation that the apply does not allow is `NOT_ALLOWED` and fails the run.
 
 ## Eligible tables
@@ -123,8 +124,8 @@ is `VERIFIED_APPLIED` only when the OID is gone after those steps, and
 
 ## Plan and approval
 
-`planPartitionMaintenance` reads the same records directory (default
-`partition-maintenance/runs`, next to the policy file for the command and in
+`planMaintenance` reads the same records directory (default
+`maintenance/runs`, next to the policy file for the command and in
 the project directory for the Gradle task, as for the apply) and lists
 `ARCHIVE_TABLE` and `DROP_TABLE` operations after the detaches, with the table
 OID, its current schema and name, and the recorded bounds. With an approved

@@ -1,0 +1,144 @@
+/**
+ * Copyright (C) 2007-2017 Tatsuo Satoh &lt;multisqllib@gmail.com&gt;
+ *
+ * This file is part of sqlapp-command.
+ *
+ * sqlapp-command is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-command is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-command.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
+ */
+
+package dev.sqlapp.data.db.command;
+
+import java.util.List;
+
+import dev.sqlapp.data.db.command.properties.CommitPerSqlTypeProperty;
+import dev.sqlapp.data.db.command.properties.CommitPerTableProperty;
+import dev.sqlapp.data.db.command.properties.SqlTypesProperty;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.JdbcHandler;
+import dev.sqlapp.jdbc.sql.SqlConverter;
+import dev.sqlapp.jdbc.sql.node.SqlNode;
+
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class TableSqlExecuteCommand extends AbstractTableCommand
+		implements CommitPerTableProperty, CommitPerSqlTypeProperty, SqlTypesProperty {
+
+	/** SQL Type */
+	private SqlType[] sqlTypes = null;
+
+	private SqlConverter sqlConverter = new SqlConverter();
+
+	private IterationMethod iterationMethod = IterationMethod.TABLE;
+
+	public TableSqlExecuteCommand() {
+	}
+
+	@Override
+	protected void doRun() {
+		execute(getDataSource(), connection -> {
+			final Dialect dialect = this.getDialect(connection);
+			final List<Table> tables = getTables(connection, dialect);
+			final SqlFactoryRegistry sqlFactoryRegistry = dialect.createSqlFactoryRegistry();
+			sqlFactoryRegistry.setTableOptions(this.getTableOptions());
+			connection.setAutoCommit(false);
+			if (getIterationMethod().isTable()) {
+				for (final Table table : tables) {
+					for (final SqlType sqlType : this.getSqlTypes()) {
+						final List<SqlOperation> sqlOperations = sqlFactoryRegistry.createSql(table, sqlType);
+						final ParametersContext context = new ParametersContext();
+						context.putAll(this.getContext());
+						for (final SqlOperation operation : sqlOperations) {
+							final SqlNode sqlNode = sqlConverter.parseSql(dialect, context, operation.getSqlText());
+							final JdbcHandler jdbcHandler = new JdbcHandler(sqlNode);
+							jdbcHandler.execute(connection, context);
+						}
+						if (this.getTableOptions().getCommitPerSqlType().test(sqlType)) {
+							commit(connection);
+						}
+					}
+					if (this.getTableOptions().getCommitPerTable().test(table)) {
+						commit(connection);
+					}
+				}
+			} else {
+				for (final SqlType sqlType : this.getSqlTypes()) {
+					List<Table> sortedTables;
+					if (sqlType.getTableOrder() != null) {
+						sortedTables = sqlType.getTableOrder().sort(tables);
+					} else {
+						sortedTables = tables;
+					}
+					for (final Table table : sortedTables) {
+						final List<SqlOperation> sqlOperations = sqlFactoryRegistry.createSql(table, sqlType);
+						final ParametersContext context = new ParametersContext();
+						context.putAll(this.getContext());
+						for (final SqlOperation operation : sqlOperations) {
+							final SqlNode sqlNode = sqlConverter.parseSql(dialect, context, operation.getSqlText());
+							final JdbcHandler jdbcHandler = new JdbcHandler(sqlNode);
+							jdbcHandler.execute(connection, context);
+						}
+						if (this.getTableOptions().getCommitPerTable().test(table)) {
+							commit(connection);
+						}
+					}
+					if (this.getTableOptions().getCommitPerSqlType().test(sqlType)) {
+						commit(connection);
+					}
+				}
+			}
+			commit(connection);
+		});
+	}
+
+	public static enum IterationMethod {
+		TABLE() {
+			@Override
+			public boolean isTable() {
+				return true;
+			}
+		},
+		SQL_TYPE;
+
+		public boolean isTable() {
+			return false;
+		}
+	}
+
+	/**
+	 * @param sqlTypes the sqlType to set
+	 */
+	@Override
+	public void setSqlTypes(final SqlType... sqlTypes) {
+		this.sqlTypes = sqlTypes;
+	}
+
+	@Override
+	public void setCommitPerTable(final boolean bool) {
+		this.getTableOptions().setCommitPerTable(bool);
+	}
+
+	@Override
+	public void setCommitPerSqlType(boolean bool) {
+		this.getTableOptions().setCommitPerSqlType(bool);
+	}
+
+}

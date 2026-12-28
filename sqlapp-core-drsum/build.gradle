@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 // The Dr.Sum JDBC driver (dwodsjd4.jar) is distributed only with the Dr.Sum

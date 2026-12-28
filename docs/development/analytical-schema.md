@@ -10,7 +10,7 @@ Older sqlapp versions are not guaranteed to understand the new attributes.
 
 `Constraint.getEnforced()` returns a nullable `Boolean`: `true` means the database
 enforces the constraint, `false` means it is informational, and `null` means
-unknown or unspecified. This is independent of `enable` and `deferrability`.
+unknown or unspecified. This is independent of `enabled` and `deferrability`.
 It does not claim that existing data has been validated or that an optimizer may
 trust the constraint. Do not infer enforcement from a key declaration alone.
 

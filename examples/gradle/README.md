@@ -44,7 +44,7 @@ an explicitly configured MySQL connection.
 `after.xml` without a database connection and writes
 `build/reports/ddl-risk/ddl-risk.json` and `ddl-risk.md`. `policy.yaml` accepts
 the two intended drops with a reason; the other findings are warnings and do not
-fail the build. The task is available from sqlapp 0.94.0; with an older
+fail the build. The task is available from sqlapp 0.95.0; with an older
 `sqlappVersion` the configuration block does nothing.
 
 ```shell
@@ -75,16 +75,22 @@ in the YAML when its logic changes.
 The task uses its own PostgreSQL runtime, so it does not depend on `db`. The
 step classes compile against `sqlapp-core` with `compileOnly`: sqlapp provides
 its classes at run time, and `stepClasspath` must not contain them. Tree steps
-from YAML need sqlapp 0.94.0 or later; with an older `sqlappVersion` the
+from YAML need sqlapp 0.95.0 or later; with an older `sqlappVersion` the
 configuration block does nothing.
 
 ## Develop against local artifacts
 
-Publish the required sqlapp plugin, its marker and runtime dependencies to your
-local Maven repository first. Then run:
+From the root of the sqlapp checkout, publish the plugin, its marker and the
+modules that this example uses to your local Maven repository, unsigned:
 
 ```shell
-./gradlew -PuseLocalSqlapp=true -PsqlappVersion=0.90.0 tasks --all
+./gradlew --init-script examples/gradle/gradle/publish-local.init.gradle publishForExample
+```
+
+Then run the example with the `version` in the `gradle.properties` of the checkout:
+
+```shell
+./gradlew -PuseLocalSqlapp=true -PsqlappVersion=0.96.0 tasks --all
 ```
 
 This opt-in adds `mavenLocal()` ahead of remote repositories for both plugin and
@@ -146,4 +152,4 @@ The canonical guides live in the sqlapp repository:
 - [Getting started](../../docs/gradle-plugin/getting-started.md)
 
 When copying this directory outside the repository, use the
-[online guides](https://sqlapp.github.io/sqlapp/).
+[online guides](https://sqlapp.dev/).

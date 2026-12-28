@@ -1,0 +1,71 @@
+package dev.sqlapp.data.db.maintenance.index;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.Collection;
+import java.util.List;
+
+import dev.sqlapp.data.db.maintenance.TableIdentity;
+
+/**
+ * Dialect operations of index maintenance. All catalog reads are set-based: one
+ * statement measures every index of the requested tables. The session lock and
+ * timeouts come from
+ * {@link dev.sqlapp.data.db.dialect.Dialect#createMaintenanceSessionSupport()}.
+ */
+public interface IndexMaintenanceSupport {
+
+	/**
+	 * @return what the connected database can do
+	 */
+	IndexEnvironment environment(Connection connection) throws SQLException;
+
+	/**
+	 * @return every user table of the connected database
+	 */
+	List<TableIdentity> tables(Connection connection) throws SQLException;
+
+	/**
+	 * Measures every index partition of the tables, normalized to the leaf level of
+	 * the in-row data. An index that is not measured (disabled, heap, columnstore
+	 * and so on) is returned with {@code measured == false}, so that its exclusion
+	 * is reported.
+	 *
+	 * @param tableIds object IDs of the tables
+	 * @param mode     scan mode
+	 */
+	List<IndexMeasurement> measure(Connection connection, Collection<Long> tableIds, IndexPolicy.ScanMode mode)
+			throws SQLException;
+
+	/**
+	 * @return why the user cannot measure indexes, or {@code null}
+	 */
+	String readPermissionProblem(Connection connection) throws SQLException;
+
+	/**
+	 * @return why the user cannot alter the indexes of the table, or {@code null}
+	 */
+	String alterPermissionProblem(Connection connection, TableIdentity table) throws SQLException;
+
+	/** @return {@code ALTER INDEX ... REORGANIZE} of the index partition */
+	String reorganize(IndexMeasurement measurement);
+
+	/**
+	 * @param item               a {@code REBUILD} item
+	 * @param settings           the rebuild settings of the policy
+	 * @param maxDurationMinutes {@code MAX_DURATION} of a resumable rebuild, from 1
+	 * @return {@code ALTER INDEX ... REBUILD} of the index partition
+	 */
+	String rebuild(IndexPlanItem item, IndexPolicy.Rebuild settings, long maxDurationMinutes);
+
+	/** @return the statement that resumes the paused rebuild of the index */
+	String resume(IndexMeasurement measurement, long maxDurationMinutes);
+
+	/** @return the statement that aborts the paused rebuild of the index */
+	String abort(IndexMeasurement measurement);
+
+	/**
+	 * @return the paused resumable rebuild of the index, or {@code null}
+	 */
+	IndexMeasurement.PausedRebuild paused(Connection connection, IndexMeasurement measurement) throws SQLException;
+}

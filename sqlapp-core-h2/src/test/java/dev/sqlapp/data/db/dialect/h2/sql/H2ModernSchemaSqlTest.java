@@ -1,0 +1,36 @@
+/*
+ * Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-h2.
+ */
+package dev.sqlapp.data.db.dialect.h2.sql;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Table;
+
+class H2ModernSchemaSqlTest extends AbstractH2SqlFactoryTest {
+	@Test
+	void explicitDomainReferenceIsGenerated() {
+		Table table = new Table("T");
+		table.getColumns()
+				.add(new Column("C").setDataType(DataType.INT).setDomain(new dev.sqlapp.data.schemas.Domain("D")));
+		assertTrue(sqlFactoryRegistry.createSql(table, SqlType.CREATE).get(0).getSqlText().contains("C D"));
+	}
+
+	@Test
+	void testCreateTableIfNotExists() {
+		final Table table = new Table("EVENTS");
+		table.setDialect(dialect);
+		table.getColumns().add(new Column("PAYLOAD").setDataType(DataType.JSON));
+		final String sql = sqlFactoryRegistry.createSql(table, SqlType.CREATE).get(0).getSqlText().replaceAll("\\s+",
+				" ");
+		assertTrue(sql.contains("CREATE TABLE IF NOT EXISTS EVENTS"), sql);
+		assertTrue(sql.contains("PAYLOAD JSON"), sql);
+	}
+}

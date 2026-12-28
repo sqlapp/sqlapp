@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Section index](README.md)
 
-Maven applications use sqlapp as Java libraries. The `com.sqlapp.db` plugin is
+Maven applications use sqlapp as Java libraries. The `dev.sqlapp.db` plugin is
 a Gradle plugin and does not register Maven goals. In a Maven build, call the
 Schema, SQL, or command APIs from application code or from a project-specific
 Java entry point.
@@ -35,13 +35,13 @@ application-selected JDBC driver:
 
   <dependencies>
     <dependency>
-      <groupId>com.sqlapp</groupId>
+      <groupId>dev.sqlapp</groupId>
       <artifactId>sqlapp-core</artifactId>
       <version>${sqlapp.version}</version>
     </dependency>
 
     <dependency>
-      <groupId>com.sqlapp</groupId>
+      <groupId>dev.sqlapp</groupId>
       <artifactId>sqlapp-core-postgres</artifactId>
       <version>${sqlapp.version}</version>
       <scope>runtime</scope>
@@ -64,7 +64,7 @@ connection. Both are needed for a live JDBC workflow.
 Maven Central is searched by Maven's default repository configuration. When a
 release is stored in another repository, configure that repository in the
 organization's Maven settings or project according to its repository policy;
-the sqlapp coordinates remain `com.sqlapp:<artifact>:<version>`.
+the sqlapp coordinates remain `dev.sqlapp:<artifact>:<version>`.
 
 ## Choose the API artifact
 
@@ -84,7 +84,7 @@ command classes:
 
 ```xml
 <dependency>
-  <groupId>com.sqlapp</groupId>
+  <groupId>dev.sqlapp</groupId>
   <artifactId>sqlapp-command</artifactId>
   <version>${sqlapp.version}</version>
 </dependency>
@@ -123,7 +123,7 @@ for complete examples of:
 - generating database-specific SQL; and
 - managing Connection and DataSource ownership.
 
-A source file that imports only `com.sqlapp.data.schemas.*` and shared API
+A source file that imports only `dev.sqlapp.data.schemas.*` and shared API
 packages compiles against `sqlapp-core`. Dialect discovery occurs at runtime,
 so test the packaged application as well as Maven compilation.
 
@@ -132,7 +132,7 @@ so test the packaged application as well as Maven compilation.
 Display sqlapp and JDBC dependencies:
 
 ```shell
-./mvnw dependency:tree "-Dincludes=com.sqlapp:*,org.postgresql:postgresql"
+./mvnw dependency:tree "-Dincludes=dev.sqlapp:*,org.postgresql:postgresql"
 ```
 
 Use `mvnw.cmd` on Windows when the project has a Maven Wrapper. Without a
@@ -141,7 +141,7 @@ environment.
 
 Check that:
 
-1. every `com.sqlapp` artifact has the intended version;
+1. every `dev.sqlapp` artifact has the intended version;
 2. exactly the required database dialects are present;
 3. the selected JDBC driver version wins conflict resolution; and
 4. test-only utilities and drivers do not leak into the application runtime.

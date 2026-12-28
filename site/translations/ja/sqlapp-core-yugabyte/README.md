@@ -1,6 +1,6 @@
 # YugabyteDB YSQL {#yugabytedb-ysql}
 
-`com.sqlapp:sqlapp-core-yugabyte`は、PostgreSQL **11／15のYSQLエンジン**における通常のリレーショナルスキーマのメタデータ取得、SQLによる再作成、バルク移行に対応します。
+`dev.sqlapp:sqlapp-core-yugabyte`は、PostgreSQL **11／15のYSQLエンジン**における通常のリレーショナルスキーマのメタデータ取得、SQLによる再作成、バルク移行に対応します。
 `sqlapp-core`と`sqlapp-core-postgres`を再利用します。PostgreSQL互換のJDBCドライバーは別途用意してください。YCQLは対象外です。
 
 ## はじめに {#getting-started}
@@ -11,13 +11,13 @@
 import java.sql.Connection;
 import java.sql.SQLException;
 
-import com.sqlapp.data.db.dialect.DialectResolver;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.Table;
-import com.sqlapp.jdbc.bulk.BulkInsertResolver;
-import com.sqlapp.jdbc.bulk.BulkOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertOption;
-import com.sqlapp.jdbc.bulk.BulkUpsertResolver;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
+import dev.sqlapp.jdbc.bulk.BulkOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertOption;
+import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
 
 class YsqlUsage {
     static Schema readSchema(Connection connection, String schemaName) throws SQLException {
@@ -39,7 +39,7 @@ class YsqlUsage {
 }
 ```
 
-メタデータの読み取りでは行データを読み込みません。たとえば、明示的に選んだ移行元クエリの結果を`table.readData(resultSet)`へ渡すなどして、`table.getRows()`を設定してください。
+メタデータの読み取りでは行データを読み込みません。たとえば、明示的に選んだ移行元クエリの結果を`DbUtils.readTableData(resultSet, table)`へ渡すなどして、`table.getRows()`を設定してください。
 移行先表はあらかじめ存在し、指定したSchemaモデルに一致している必要があります。
 UPSERTには、モデル化された主キーまたは一意な競合キーが必要です。詳細オプションでキー、重複の扱い、INSERT／UPDATEの動作を選べます。
 チェックポイント／再開、検証、修復には、例のメソッドの周囲に独自実装を追加せず、共通の[バルク移行ワークフロー](../docs/migration/README.md)を使ってください。
@@ -136,6 +136,33 @@ colocatedリレーションには分割句を指定できません。分割設�
 Colocationは移行先データベース・tablegroupの動作を継承し、個別の独自tablegroupは再構成しません。分散実行の性能や複数ノードの配置は検証していません。
 
 [配置の実装と検証](../docs/compatibility-history.md#ysql-placement-metadata-and-create-ddl)を参照してください。
+
+## 行パージ {#row-purge}
+
+YSQL 15（`Yugabyte15`）は、`planMaintenance`と`applyMaintenance`の`rowPurge`セクションである行パージに対応しています。
+YSQL 11は対応していません。2026.1.2.0で確認した、PostgreSQLとの違いは次のとおりです。
+
+- YSQLには`ctid`がありません（`system column "ctid" is not supported yet`）。そのため`YugabyteRowPurgeSupport`は、
+  主キー、またはNOT NULL列だけからなる遅延不可の一意キーでバッチを削除します。文は
+  `DELETE ... AS d WHERE (d.k...) IN (SELECT c.k... ... LIMIT ? FOR UPDATE OF c
+  [SKIP LOCKED]) AND <predicate on d>`です。外側の削除はキーの索引を読みます。
+  パーティション表の主キーはパーティションキーを含み、全パーティションで一意なので、同じ文を使えます。
+- 継承の子を持つ表は`UNSUPPORTED`で拒否します。
+- 期限の列の範囲索引とみなすのは、`HASH`列（`pg_index.indoption`のビット4）を含まない`lsm`索引だけです。
+  単一列のYSQL索引は既定で`HASH`になるため、`ASC`または`DESC`を指定して作成してください。
+- 待機キュー（既定）では、ロックされた行を待つバッチは、相手のトランザクションが終わるか
+  `statementTimeout`で取り消されるまで待ちます。`lock_timeout`ではこの待機は終わりません。
+- 実行ロック、タイムアウト、時計、クラスターの識別は、パーティション保守と同じです
+  （`YugabyteMaintenanceSessionSupport`）。行パージはDDLを実行しないため、`yb_ddl_transaction_block_enabled`は不要です。
+
+`sqlapp-core-dialect-test`の`YugabyteRowPurgeTest`は、単一ノードの2026.1.2.0コンテナでこれらを検証します。
+16件のテストで、通常の表とパーティション表、承認、`SKIP LOCKED`、キーのない表、継承を使う表、`HASH`索引の表、
+外部キー、同時更新と同時実行、文のタイムアウト、トリガーを対象にしています。
+YugabyteDB 2025.2と複数ノードのクラスターでの行パージは検証していません。
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*YugabyteRowPurgeTest'
+```
 
 ## 検証 {#verification}
 

@@ -13,7 +13,7 @@ them with `set`, `add`, or `addAll` instead of Groovy assignment.
 ```kotlin
 plugins {
     java
-    id("com.sqlapp.db") version "<sqlapp-version>"
+    id("dev.sqlapp.db") version "<sqlapp-version>"
 }
 
 repositories {
@@ -21,7 +21,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly("com.sqlapp:sqlapp-core-postgres:<sqlapp-version>")
+    runtimeOnly("dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>")
     runtimeOnly("org.postgresql:postgresql:<jdbc-driver-version>")
 }
 ```
@@ -35,7 +35,7 @@ dialect versions aligned, and choose the JDBC driver version explicitly.
 Import the task type and configure the existing registered task:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ExportSchemaXmlTask
+import dev.sqlapp.gradle.plugins.ExportSchemaXmlTask
 
 tasks.named<ExportSchemaXmlTask>("exportSchemaXml") {
     dataSource {
@@ -94,8 +94,8 @@ for the complete behavior.
 Keep the task provider returned by `tasks.named` and use it as the dependency:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ExportSchemaXmlTask
-import com.sqlapp.gradle.plugins.GenerateHtmlDocsTask
+import dev.sqlapp.gradle.plugins.ExportSchemaXmlTask
+import dev.sqlapp.gradle.plugins.GenerateHtmlDocsTask
 
 val exportSchemaXml = tasks.named<ExportSchemaXmlTask>("exportSchemaXml")
 
@@ -117,7 +117,7 @@ The minimum Kotlin DSL configuration for generated Access migration phases
 sets only the directory:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.VerifyDatabaseMigrationDdlPhasesTask
+import dev.sqlapp.gradle.plugins.VerifyDatabaseMigrationDdlPhasesTask
 
 tasks.named<VerifyDatabaseMigrationDdlPhasesTask>("verifyDatabaseMigrationDdlPhases") {
     directory.set(layout.buildDirectory.dir("reports/access-target-phases"))
@@ -147,7 +147,7 @@ steps.
 The initial-load job generator also has a concise Kotlin DSL entry point:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.GenerateAccessBulkMigrationJobConfigurationTask
+import dev.sqlapp.gradle.plugins.GenerateAccessBulkMigrationJobConfigurationTask
 
 tasks.named<GenerateAccessBulkMigrationJobConfigurationTask>(
     "generateAccessBulkMigrationJobConfiguration"
@@ -166,7 +166,7 @@ simple workflow.
 Validate the generated job against the live target before executing it:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ValidateBulkMigrationTargetTask
+import dev.sqlapp.gradle.plugins.ValidateBulkMigrationTargetTask
 
 tasks.named<ValidateBulkMigrationTargetTask>("validateBulkMigrationTarget") {
     configurationFile.set(layout.buildDirectory.file("reports/access-load.yaml"))
@@ -195,7 +195,7 @@ atomic JSON report are optional for the simple workflow.
 An approval-controlled execution can require that fresh report:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ExecuteBulkMigrationJobTask
+import dev.sqlapp.gradle.plugins.ExecuteBulkMigrationJobTask
 
 tasks.named<ExecuteBulkMigrationJobTask>("executeBulkMigrationJob") {
     configurationFile.set(layout.buildDirectory.file("reports/access-load.yaml"))
@@ -218,8 +218,8 @@ The post-load audit and its later offline revalidation are also available from
 typed Kotlin DSL tasks:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.VerifyBulkMigrationEvidenceReportTask
-import com.sqlapp.gradle.plugins.VerifyBulkMigrationEvidenceTask
+import dev.sqlapp.gradle.plugins.VerifyBulkMigrationEvidenceReportTask
+import dev.sqlapp.gradle.plugins.VerifyBulkMigrationEvidenceTask
 
 tasks.named<VerifyBulkMigrationEvidenceTask>("verifyBulkMigrationEvidence") {
     operationalReportFile.set(layout.buildDirectory.file("reports/access-load-operations.json"))
@@ -266,7 +266,7 @@ Some public task classes are not registered automatically. Register them with
 their concrete type. For example:
 
 ```kotlin
-import com.sqlapp.gradle.plugins.ConvertDataTask
+import dev.sqlapp.gradle.plugins.ConvertDataTask
 
 tasks.register<ConvertDataTask>("convertReferenceData") {
     directory.set(layout.projectDirectory.dir("src/main/data"))

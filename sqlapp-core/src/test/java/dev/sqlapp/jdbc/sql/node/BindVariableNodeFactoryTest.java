@@ -1,0 +1,143 @@
+/**
+ * Copyright (C) 2007-2017 Tatsuo Satoh &lt;multisqllib@gmail.com&gt;
+ *
+ * This file is part of sqlapp-core.
+ *
+ * sqlapp-core is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-core is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-core.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
+ */
+
+package dev.sqlapp.jdbc.sql.node;
+
+import static dev.sqlapp.util.CommonUtils.list;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.jdbc.sql.SqlParameterCollection;
+import dev.sqlapp.jdbc.sql.SqlParser;
+
+public class BindVariableNodeFactoryTest {
+
+	private static List<BindVariableNode> parseNodes(final String sql) {
+		return SqlParser.getInstance().parse(null, sql).getChildNodes().stream()
+				.filter(BindVariableNode.class::isInstance)
+				.map(BindVariableNode.class::cast)
+				.toList();
+	}
+
+	@Test
+	public void testDate() {
+		String sql = " aaa= /*aaa*/time '10:20' and bbb= /*bbb*/date '2011' and ccc= /*ccc*/datetime '20110101' and ddd= /*ddd*/timestamp '20110101'";
+		List<BindVariableNode> list = parseNodes(sql);
+		int i = 0;
+		BindVariableNode node = list.get(i++);
+		assertEquals("/*aaa*/time '10:20'", node.getMatchText());
+		assertEquals("aaa", node.getExpression());
+		assertEquals("/*aaa*/time '10:20'", node.getSql());
+		node = list.get(i++);
+		assertEquals("/*bbb*/date '2011'", node.getMatchText());
+		assertEquals("bbb", node.getExpression());
+		assertEquals("/*bbb*/date '2011'", node.getSql());
+		node = list.get(i++);
+		assertEquals("/*ccc*/datetime '20110101'", node.getMatchText());
+		assertEquals("ccc", node.getExpression());
+		assertEquals("/*ccc*/datetime '20110101'", node.getSql());
+		node = list.get(i++);
+		assertEquals("/*ddd*/timestamp '20110101'", node.getMatchText());
+		assertEquals("ddd", node.getExpression());
+		assertEquals("/*ddd*/timestamp '20110101'", node.getSql());
+	}
+
+	@Test
+	public void testInterval() {
+		String sql = "aaa= /*aaa*/interval '2-1' and bbb= /*bbb*/interval '2011' year to month and ";
+		List<BindVariableNode> list = parseNodes(sql);
+		int i = 0;
+		BindVariableNode node = list.get(i++);
+		assertEquals("/*aaa*/interval '2-1'", node.getMatchText());
+		assertEquals("aaa", node.getExpression());
+		node = list.get(i++);
+		assertEquals("/*bbb*/interval '2011' year to month", node.getMatchText());
+		assertEquals("bbb", node.getExpression());
+	}
+
+	@Test
+	public void testComma() {
+		String sql = " aaa like /*aaa*/111,  ";
+		List<BindVariableNode> list = parseNodes(sql);
+		int i = 0;
+		BindVariableNode node = list.get(i++);
+		assertEquals("/*aaa*/111", node.getMatchText());
+		assertEquals("aaa", node.getExpression());
+	}
+
+	@Test
+	public void testEval() {
+		String sql = " aaa like /*aaa*/111 ";
+		List<BindVariableNode> list = parseNodes(sql);
+		int i = 0;
+		BindVariableNode node = list.get(i++);
+		ParametersContext context = new ParametersContext();
+		context.put("aval", 1);
+		SqlParameterCollection sqlParameterCollection = node.eval(context);
+		assertEquals(10, node.getIndex());
+		assertEquals("aaa", node.getExpression());
+		assertEquals("/*aaa*/111", node.getMatchText());
+		assertEquals("?", sqlParameterCollection.getSql());
+	}
+
+	@Test
+	public void testEval2() {
+		String sql = "(/*aaa*/111, /*bbb*/111)";
+		List<BindVariableNode> list = parseNodes(sql);
+		int i = 0;
+		BindVariableNode node = list.get(i++);
+		ParametersContext context = new ParametersContext();
+		context.put("aaa", 1);
+		SqlParameterCollection sqlParameterCollection = node.eval(context);
+		assertEquals(1, node.getIndex());
+		assertEquals("aaa", node.getExpression());
+		assertEquals("/*aaa*/111", node.getMatchText());
+		assertEquals("?", sqlParameterCollection.getSql());
+		//
+		node = list.get(i++);
+		context = new ParametersContext();
+		context.put("bbb", 1);
+		sqlParameterCollection = node.eval(context);
+		assertEquals(13, node.getIndex());
+		assertEquals("bbb", node.getExpression());
+		assertEquals("/*bbb*/111", node.getMatchText());
+		assertEquals("?", sqlParameterCollection.getSql());
+	}
+
+	@Test
+	public void testEval3() {
+		String sql = " AND si.table_cat LIKE /*catalogName;type=NVARCHAR*/'%' )";
+		List<BindVariableNode> list = parseNodes(sql);
+		int i = 0;
+		BindVariableNode node = list.get(i++);
+		ParametersContext context = new ParametersContext();
+		context.put("aaa", 1);
+		SqlParameterCollection sqlParameterCollection = node.eval(context);
+		assertEquals(23, node.getIndex());
+		assertEquals("catalogName", node.getExpression());
+		assertEquals("/*catalogName;type=NVARCHAR*/'%'", node.getMatchText());
+		assertEquals("?", sqlParameterCollection.getSql());
+		assertEquals(DataType.NVARCHAR, node.getDataType());
+	}
+}

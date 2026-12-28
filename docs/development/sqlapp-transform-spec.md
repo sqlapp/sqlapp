@@ -320,8 +320,14 @@ refuses before the first change. An incompatible VIEW replacement and a changed
 result of a TABLE without declared columns are found when the model is built;
 they are planned and checked at that point, before their first change, and any
 refusal rolls the run back. `buildNote` adds the actual rebuild and losses to the
-model result. Only `PostgresMigrationModelExecutor` itself enables the option;
-products built on it reject it until verified.
+model result. `PostgresMigrationModelExecutor` itself and
+`AlloyDBMigrationModelExecutor`, verified on AlloyDB Omni 15, 16 and 17, enable
+the option; other products built on it reject it until verified.
+`SqliteMigrationModelExecutor` and `DuckDbMigrationModelExecutor` support it too.
+Their catalogs record no view dependencies, so `MigrationModelViewReferences`
+finds views and triggers that may depend on an output by name. Being found does
+not refuse the rebuild: SQLite compiles the view or trigger after the last model
+and rolls back only when the rebuild broke it, and DuckDB reports it.
 
 #### Restart after an uncertain commit
 
@@ -475,15 +481,18 @@ coordinator is added.
   step's downstream models and steps are selected too, and a step is never
   selected implicitly upstream.
 
-**Engines.** Only an executor that supports transactions accepts tree steps.
+**Engines.** Transactional executors run tree steps inside the run transaction.
 On PostgreSQL, `beginRun` takes the transaction advisory locks for the union of
 the model outputs and the tables written by steps, with the same key rule
 (resolved schema and relation name) and in the same sorted order, before any
 change. A step never takes a lock later, so two runs cannot lock in opposite
-orders. Each step runs inside a savepoint, like a model. Other engines that report
-transaction support are enabled only after a test on that engine; YugabyteDB,
-CockroachDB, Aurora PostgreSQL, AlloyDB, HSQLDB, H2, ClickHouse and the MySQL
-family reject tree steps until then.
+orders. Each step runs inside a savepoint, like a model. Non-transactional DDL
+engines that explicitly opt in to `supportsTreeSteps()` (such as MySQL 8.0.19+,
+verified on MySQL 8.4) take run-level advisory locks over the union of model
+outputs and step tables and publish each step's `DELETE` and writes in one
+per-step DML transaction: a failure inside a step rolls back that step's writes
+atomically, while earlier published models or steps remain committed. Other
+engines reject tree steps until verified.
 
 **Results.** Each step adds a result to the run with its status, elapsed time
 and the tree execution evidence (operations, root batches, affected counts),
@@ -493,8 +502,11 @@ without row values. A failure is redacted like a model failure.
 the steps and the mixed order;
 `MigrationModelRunner.run(connection, MigrationTransformPlan, ...)` builds the
 nodes; the executor SPI gained
-`beginRun(..., steps, ...)` and `buildTreeStep`, which only
-`PostgresMigrationModelExecutor` itself implements. Beyond the review items,
+`beginRun(..., steps, ...)` and `buildTreeStep`, which
+`PostgresMigrationModelExecutor` implements, enabled for PostgreSQL and AlloyDB,
+and `SqlServerMigrationModelExecutor` implements for SQL Server.
+`SqliteMigrationModelExecutor` and `DuckDbMigrationModelExecutor` implement it
+for the embedded engines. Beyond the review items,
 `REPLACE` also refuses row security and inheritance children on the written
 tables, since a delete would then not empty them, and the plan rejects an
 incremental model downstream of a step, because its lineage cannot cover the
@@ -522,7 +534,9 @@ existing approvals and state files stay valid. The guide is
 Scope: tree steps become usable from the model YAML, from `executeMigrationModels`
 and from `runMigrationPipeline`, and they can have data tests. The business logic stays
 Java: the YAML only names it and declares what it reads and writes. Tree steps
-stay PostgreSQL only, as in delivery 2.
+stay on the engines that support them in delivery 2: PostgreSQL, and AlloyDB
+and SQL Server since they were verified on AlloyDB Omni and SQL Server 2022, and
+later SQLite and DuckDB.
 
 **YAML form.** A new top-level `steps` list sits beside `models` and `sources`:
 
@@ -596,7 +610,7 @@ command rejects an entry that does not exist.
 
 - The classes are loaded by a child class loader whose parent is sqlapp's own,
   so the work and sqlapp share the sqlapp types.
-- An entry that contains sqlapp classes (`com/sqlapp/`) is rejected, because a
+- An entry that contains sqlapp classes (`dev/sqlapp/`) is rejected, because a
   second copy of the API could not be used safely.
 - Each class is loaded without initialization (`Class.forName(name, false,
   loader)`) and checked before any connection, also in pipeline review mode:

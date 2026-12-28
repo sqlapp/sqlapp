@@ -127,7 +127,7 @@ The independent library build/release process does not depend on that check.
 - VitePress build after clean installation: passed, including 47,688 emitted
   local HTML/SVG page, anchor and asset references. The same build/check passed
   again after refreshing the corrected template and demo outputs.
-- `:sqlapp-command:test --tests com.sqlapp.data.db.command.html.GenerateHtmlDocsCommandTest`:
+- `:sqlapp-command:test --tests dev.sqlapp.data.db.command.html.GenerateHtmlDocsCommandTest`:
   9 passed, zero failures/errors/skips; `demoSqlapp` rerun passed afterward.
 - Existing Python documentation checker: 893 links and 109 current pages passed.
 - Existing Python documentation/HTML checker tests: 6 passed.
@@ -159,7 +159,7 @@ After checks pass, commit only reviewed site/docs changes and merge them into
 `main` through the repository's normal process. In repository Settings → Pages,
 select GitHub Actions. Run Actions → Documentation if necessary, inspect build,
 translation and deployment jobs, and verify the actual published URL:
-https://satotatsu.github.io/sqlapp/ (expected, **not published by this task**).
+https://sqlapp.dev/ (expected, **not published by this task**).
 Then set About/Website to that URL and review relevant database/migration topics.
 Authenticated repository access is required for settings and publication.
 

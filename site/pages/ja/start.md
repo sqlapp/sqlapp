@@ -8,12 +8,12 @@ description: 自分のデータベースから2つのGradleタスクでHTMLリ�
 
 sqlappの効果を最も早く体感できるのは、既存DBのメタデータを一度だけSchema XMLに書き出し（`dumpRows = false`）、クリック可能なSVG ER図と`CREATE` DDLを含むオフラインHTMLを生成する手順です。
 
-Java 25のGradleプロジェクトで、`com.sqlapp.db`プラグイン、利用するDBの`sqlapp-core-{db}` Dialect、JDBCドライバーを設定します（`build.gradle`）：
+Java 25のGradleプロジェクトで、`dev.sqlapp.db`プラグイン、利用するDBの`sqlapp-core-{db}` Dialect、JDBCドライバーを設定します（`build.gradle`）：
 
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -22,7 +22,7 @@ repositories {
 
 dependencies {
     // PostgreSQLの例。対象DBに合わせてDialectとJDBCドライバーを置き換えます
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 
@@ -63,7 +63,7 @@ Windows PowerShellの場合：
 Kotlin DSL（`build.gradle.kts`）、DataSource設定ファイル、他DBのDialect名は[Gradle設定ガイド](docs/gradle-plugin/getting-started.md)、[Kotlin DSLガイド](docs/gradle-plugin/kotlin-dsl.md)、[成果物と依存関係](docs/artifacts.md)を参照してください。
 
 ::: warning ソースのドキュメントと公開版
-このガイドは現在のソースを基準にしているため、[Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db)の最新リリースより新しい場合があります。`<sqlapp-version>` は利用したいタスクを含む公開バージョンに置換し、DBごとの検証状況は[対応状況と検証根拠](docs/compatibility.md)で確認してください。
+このガイドは現在のソースを基準にしているため、[Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db)の最新リリースより新しい場合があります。`<sqlapp-version>` は利用したいタスクを含む公開バージョンに置換し、DBごとの検証状況は[対応状況と検証根拠](docs/compatibility.md)で確認してください。
 :::
 
 ## 2. DBサーバーなしで今すぐ試す

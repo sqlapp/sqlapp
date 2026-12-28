@@ -1426,8 +1426,17 @@ Existing staging tables are never reused. Stages are dropped after
 a successful commit and are retained for inspection after a failed run.
 Newly created empty target tables can remain after rollback.
 
-Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode, and
-DuckDB. This mode requires privileges to create and drop staging tables, lock the
+TiDB also supports `STAGED_REPLACE` when target connections explicitly set
+`tidb.assumeWritesStopped=true`. This requires every other target writer and
+external DDL source to be stopped, with active write transactions drained,
+before planning/staging until verification, cleanup and recovery finish.
+Use `JDBC_BATCH`, pessimistic transactions and enabled foreign-key checks.
+The target row changes are transactional, but sqlapp does not enforce external
+quiescence or atomically replace table structure. The reviewed SQL records the
+assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
+
+Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
+DuckDB, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1530,7 +1539,7 @@ tasks.named('compareTransferStaging') {
         password.set(providers.environmentVariable('TRANSFER_TARGET_PASSWORD'))
     }
     // Optional: fail the build when target data differs or retained staging has changed.
-    failOnDifference.set(true)
+    failOnDifferences.set(true)
 }
 ```
 
@@ -1538,7 +1547,7 @@ Run `./gradlew compareTransferStaging`. Each comparison writes a separate
 `staging-comparison.json` under `build/sqlapp-transfer/compare` by default.
 The report records the input result fingerprint, target identity and per-table
 counts and comparisons. A difference is reported without failing the task by
-default. With `failOnDifference: true` the task writes the comparison report
+default. With `failOnDifferences: true` the task writes the comparison report
 before failing. The saved transfer result remains `COMMIT_UNCERTAIN`.
 
 In the GUI's **Migration reports** tab, select or drop `staging-comparison.json`

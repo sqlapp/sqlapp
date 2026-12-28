@@ -1,0 +1,2 @@
+# Preserve vendored bytes so source checksums remain valid across platforms.
+sqlapp-command/src/main/resources/dev/sqlapp/data/db/command/html/assets/** -text

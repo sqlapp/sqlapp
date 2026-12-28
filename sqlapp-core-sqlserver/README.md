@@ -30,6 +30,16 @@ views are dropped deepest first and recreated later in model order. Unselected,
 unmanaged, schema-bound or encrypted views and other dependent objects refuse
 the rebuild. Existing unsupported table features still refuse the run.
 
+Tree steps run in the same transaction. The tables that steps write join the
+schema application locks and the `TABLOCKX` locks of the outputs, in one order,
+and are checked under them before any change: an existing user table, not a
+model output, not memory-optimized. `REPLACE` deletes children first and refuses
+incoming foreign keys from unwritten tables, triggers, security policies,
+system versioning, FileTables, ledger tables and foreign-key cycles. There is no
+per-step savepoint: `XACT_ABORT` ends the transaction on an engine error and the
+runner rolls back the run. Verified on SQL Server 2022 by
+`SqlServerTransformTreeStepTest` in `sqlapp-core-dialect-test`.
+
 The command review and model result report dependent views and losses: additional
 indexes, check constraints, statistics, permissions, extended properties/comments,
 explicit owners and custom storage/compression options. Only the requested columns,
@@ -142,7 +152,7 @@ generated table plans should likewise create explicit history tables first.
 The metadata readers obtain period column names and history identity with joins
 in the existing table query, without per-table queries. Hidden flags are read
 from the column query. A period retained with versioning disabled remains in the
-model with `enable=false`; a history table is read as a regular table, with
+model with `enabled=false`; a history table is read as a regular table, with
 `temporal_type=HISTORY_TABLE` retained as supplemental metadata.
 
 Table DROP disables versioning before dropping the current table, and retains
@@ -150,7 +160,7 @@ history unless its deletion is explicitly requested. For a DROP table collection
 all versioning disable operations precede the table drops. Generation does not
 execute SQL or start a transaction.
 
-Temporal ALTER supports toggling `SystemVersioning.enable` on an existing
+Temporal ALTER supports toggling `SystemVersioning.enabled` on an existing
 SYSTEM_TIME period and toggling `Column.hidden` for its start/end columns. Hidden
 changes use `ALTER COLUMN ... ADD/DROP HIDDEN` without interrupting versioning.
 Re-enabling requires an explicit history schema and table name. If the disabled
@@ -344,7 +354,7 @@ Use the existing Schema model and CREATE/ALTER table factories. No additional
 configuration wrapper is required. Both CHECK and foreign key constraints use:
 
 ```java
-constraint.setEnable(false); // omit for an enabled constraint
+constraint.setEnabled(false); // omit for an enabled constraint
 constraint.getSpecifics().put("is_not_trusted", "true");
 constraint.getSpecifics().put("is_not_for_replication", "true");
 ```

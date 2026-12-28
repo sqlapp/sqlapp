@@ -4,7 +4,7 @@ pluginManagement {
         gradlePluginPortal()
     }
     plugins {
-        id("com.sqlapp.db") version providers.gradleProperty("sqlappVersion").get()
+        id("dev.sqlapp.db") version providers.gradleProperty("sqlappVersion").get()
     }
 }
 

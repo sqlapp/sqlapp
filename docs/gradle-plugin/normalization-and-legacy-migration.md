@@ -1,7 +1,7 @@
 # Normalization and legacy-migration Gradle tasks
 
 This page is the property reference for the normalization and legacy-migration
-tasks registered by `com.sqlapp.db`. The sqlapp Schema XML model is the
+tasks registered by `dev.sqlapp.db`. The sqlapp Schema XML model is the
 canonical representation passed between the tasks.
 
 ## Recommended workflow

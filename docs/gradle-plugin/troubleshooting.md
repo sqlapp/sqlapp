@@ -30,7 +30,7 @@ Inspect every task, including tasks outside the usual groups:
 ./gradlew tasks --all
 ```
 
-Check that `com.sqlapp.db` is applied to the project in which the command is
+Check that `dev.sqlapp.db` is applied to the project in which the command is
 being run. In a multi-project build, qualify the project and task, for example
 `./gradlew :database:exportSchemaXml`.
 

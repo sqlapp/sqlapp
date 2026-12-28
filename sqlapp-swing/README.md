@@ -300,7 +300,7 @@ Use the unchanged job with [Gradle transferDatabase](../docs/gradle-plugin/direc
 After a successful review, the read-only **Gradle** tab provides a Groovy task
 configuration with the absolute job path, environment-based connection bindings,
 and review/execute commands using that job's configuration fingerprint. Select
-and copy the text into a project that applies `com.sqlapp.db`; configure both
+and copy the text into a project that applies `dev.sqlapp.db`; configure both
 drivers and dialects there. Connection URLs and passwords are not copied from
 the GUI. Run review first and inspect Gradle's own report: execution makes a fresh
 live plan, and the fingerprint pins YAML bytes rather than approving the GUI plan.
@@ -499,7 +499,7 @@ and target-only import settings for the completed package, including its absolut
 manifest path and fingerprint. A new export produces a different package; review
 it and update import settings before execution. After an import review, the tab
 contains only the target settings and import command, so the source is unnecessary.
-Copy the settings into a project applying `com.sqlapp.db`, add driver/dialect
+Copy the settings into a project applying `dev.sqlapp.db`, add driver/dialect
 runtime dependencies, and supply connection values through environment variables.
 GUI URLs and passwords are not included. Move the entire package and update the
 manifest path when transferring to another machine. `allowImport=true` explicitly
@@ -1267,7 +1267,7 @@ Alternatively, after `:sqlapp-swing:installDist`, launch on Windows with a local
 Oracle driver on the runtime classpath:
 
 ```powershell
-java -cp "sqlapp-swing/build/install/sqlapp-swing/lib/*;C:/drivers/ojdbc11.jar" com.sqlapp.swing.MigrationApplication
+java -cp "sqlapp-swing/build/install/sqlapp-swing/lib/*;C:/drivers/ojdbc11.jar" dev.sqlapp.swing.MigrationApplication
 ```
 
 For an entirely local trial, put the following in a directory as

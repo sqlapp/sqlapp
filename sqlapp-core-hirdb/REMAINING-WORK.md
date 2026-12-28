@@ -73,14 +73,14 @@ CREATE/ALTER is not promised by this metadata reader.
 
 ## Confirmed boundaries and remaining design work
 
-**sqlapp Transform initial TABLE executor — implemented, limited scope.** A
+**sqlapp Transform executor — TABLE, VIEW and INCREMENTAL implemented.** A
 HiRDB-specific provider is registered for the HiRDB dialect. It supports
-non-incremental TABLE models in the current schema, stages one query result in a
+TABLE and INCREMENTAL models in one output schema, stages one query result in a
 global temporary table with ON COMMIT DELETE ROWS, validates declared columns,
 and publishes each model's DELETE/INSERT in its own DML transaction. Existing
 outputs require the stable sqlapp ownership comment and matching type, ordered
 columns, length/scale when declared, nullability and primary key. It rejects
-unmanaged outputs, views, incremental models, tree steps, structural changes,
+unmanaged outputs, tree steps, table structural changes and view/table kind changes,
 unsupported types/storage, triggers, foreign keys, partitions, generated columns
 and WITHOUT ROLLBACK outputs. Stage identifiers honor HiRDB's 30-character
 limit; cleanup failures and uncertain publication outcomes identify the stage.
@@ -88,8 +88,15 @@ limit; cleanup failures and uncertain publication outcomes identify the stage.
 The Runner continues to later nodes as skipped after a model failure. Successful
 earlier models remain published; the executor does not claim whole-run atomicity.
 DDL setup and first output creation can commit separately from row publication.
-The target tested is HiRDB 10-00 with Type 4 JDBC 10-00. Views, incremental
-models, Tree Steps, structural rebuild, native load and automatic uncertain-
+VIEW replacement validates a probe definition and refuses changed views with
+dependent views or explicit grants; a failed recreation restores the old
+definition where possible. INCREMENTAL publication merges on the primary key and
+records lineage in SQLAPP_TRANSFORM_STATE in the same DML transaction. See the
+[current Transform contract](README.md#transform) for the supported settings and
+the non-atomic VIEW replacement limitations.
+
+The target tested is HiRDB 10-00 with Type 4 JDBC 10-00. Tree Steps,
+structural rebuild, native load and automatic uncertain-
 commit recovery need separate HiRDB contracts and verification. SQL_TABLES,
 SQL_COLUMNS and JDBC column metadata are read in batches, not one query per
 output column.

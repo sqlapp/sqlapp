@@ -1,7 +1,7 @@
 # Physical projections
 
 `Projection` is a schema-owned physical representation of a source table. It is
-independent of `Table`, `View`, `Mview` and `Index`; it does not describe a logical
+independent of `Table`, `View`, `MaterializedView` and `Index`; it does not describe a logical
 derived relation or user row data. Use `Schema.getProjections()` as its high-level
 entry point.
 

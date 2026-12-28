@@ -1,6 +1,6 @@
 # 正規化およびレガシー移行タスク Gradle タスク {#normalization-and-legacy-migration-gradle-tasks}
 
-このページは、`com.sqlapp.db` によって登録された正規化タスクとレガシー移行タスクのプロパティ リファレンスです。 sqlapp Schema XML モデルは、タスク間で渡される正規表現です。
+このページは、`dev.sqlapp.db` によって登録された正規化タスクとレガシー移行タスクのプロパティ リファレンスです。 sqlapp Schema XML モデルは、タスク間で渡される正規表現です。
 
 ## 推奨されるワークフロー {#recommended-workflow}
 

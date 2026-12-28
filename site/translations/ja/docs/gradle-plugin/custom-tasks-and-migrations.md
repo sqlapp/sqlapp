@@ -4,7 +4,7 @@
 
 このガイドでは、カスタム タスクの登録、データ エクスポート、ファイル変換、SQL の実行について説明します。移行の拡張、計画、チェックサム、障害回復、および環境の比較には、[バージョン付きの SQL 移行](versioned-migrations.md) を使用します。
 
-プラグインは、タスク ガイドにリストされている名前を登録します。他のパブリック タスク クラスは、プロジェクト固有の名前で登録できます。以下のすべてのタスク タイプは `com.sqlapp.gradle.plugins` にあります。プラグインを適用すると、それらのクラスが Groovy ビルド スクリプトで使用できるようになります。
+プラグインは、タスク ガイドにリストされている名前を登録します。他のパブリック タスク クラスは、プロジェクト固有の名前で登録できます。以下のすべてのタスク タイプは `dev.sqlapp.gradle.plugins` にあります。プラグインを適用すると、それらのクラスが Groovy ビルド スクリプトで使用できるようになります。
 
 コンパニオンの例では、`exportData`、`importData`、`toExcel`、`toJson`、`toYaml`、`toCsv`、`generateDataConfig`、`generateData`、およびいくつかのクエリ タスクを登録します。ソースの場所と対応するドキュメントについては、[プロジェクトマップの例](example-project.md) を参照してください。
 
@@ -13,7 +13,7 @@ Excel 生成テンプレート、柔軟な値ルール、大規模なテスト �
 ## テーブルデータのエクスポート {#export-table-data}
 
 ```groovy
-import com.sqlapp.gradle.plugins.ExportDataTask
+import dev.sqlapp.gradle.plugins.ExportDataTask
 
 tasks.register('exportCustomerData', ExportDataTask) {
     dataSource {
@@ -36,12 +36,13 @@ tasks.register('exportCustomerData', ExportDataTask) {
 型指定された Parquet のエクスポート/インポートおよび変換の場合は、`outputFileType = 'PARQUET'` を使用します。サポートされている型、精度チェック、依存関係の影響については、[Parquet データ ファイル](../data/parquet.md) を参照してください。
 
 ```groovy
-import com.sqlapp.gradle.plugins.ConvertDataTask
+import dev.sqlapp.gradle.plugins.ConvertDataTask
 
 tasks.register('convertDataToJson', ConvertDataTask) {
     directory = layout.projectDirectory.dir('data/input')
     outputDirectory = layout.buildDirectory.dir('data/json')
     outputFileType = 'json'
+    jsonIndentOutput = false
     recursive = false
     removeOriginalFile = false
 }
@@ -49,10 +50,21 @@ tasks.register('convertDataToJson', ConvertDataTask) {
 
 `./gradlew convertDataToJson` を実行します。 `directory` は入力ディレクトリを識別します。 `outputDirectory` は宛先を識別します。 `includes` および `excludes` は、ディレクトリ タスクの基本クラスから継承された入力ファイル パターンのリストです。このタスクは、JDBC 接続を使用せずに、サポートされているデータ ファイルを変換します。この例では、ソース ファイルを明示的に保持します。
 
+`jsonIndentOutput`のデフォルトは`true`です。JSONオブジェクトをコンパクトにするには`false`を指定します。
+保存済みデータの変換では、どちらの設定でも配列の行区切りに改行を使用します。
+`GenerateHtmlDocsTask`と`UpdateDictionariesTask`でも設定できます。
+この設定はGradle Configuration Cacheに対応しています。YAMLとTOMLの整形は
+このJSON用の設定とは独立しています。
+
+スカラー変換を独自に登録する`converters.put(...)`は、現在Gradle Configuration Cacheに
+対応していません（Gradle 9.9.3で検証）。保持するオブジェクトの状態に含まれる
+`java.util.Locale`をシリアライズできないためです。この高度な設定を使用するタスクは
+`--no-configuration-cache`を指定して実行してください。
+
 ## SQL ファイルを実行する {#execute-sql-files}
 
 ```groovy
-import com.sqlapp.gradle.plugins.SqlExecuteTask
+import dev.sqlapp.gradle.plugins.SqlExecuteTask
 
 tasks.register('applyReviewedSql', SqlExecuteTask) {
     directory = layout.projectDirectory.dir('sql/reviewed')
@@ -117,8 +129,8 @@ tasks.register('applyReviewedSql', SqlExecuteTask) {
 
 ## 実装とテストのリファレンス {#implementation-and-test-references}
 
-- [DbPluginタスク登録](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/DbPlugin.java)
-- [ExportDataTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/ExportDataTaskTest.groovy)
-- [ConvertDataTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/ConvertDataTaskTest.groovy)
-- [SqlExecuteTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/SqlExecuteTaskTest.groovy)
-- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/com/sqlapp/gradle/plugins/extension/MigrationExtension.java) および [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/com/sqlapp/gradle/plugins/MigrationTaskTest.groovy)
+- [DbPluginタスク登録](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/DbPlugin.java)
+- [ExportDataTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/ExportDataTaskTest.groovy)
+- [ConvertDataTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/ConvertDataTaskTest.groovy)
+- [SqlExecuteTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/SqlExecuteTaskTest.groovy)
+- [MigrationExtension](../../sqlapp-gradle-plugin/src/main/java/dev/sqlapp/gradle/plugins/extension/MigrationExtension.java) および [MigrationTaskTest](../../sqlapp-gradle-plugin/src/test/groovy/dev/sqlapp/gradle/plugins/MigrationTaskTest.groovy)

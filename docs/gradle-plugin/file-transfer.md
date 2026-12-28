@@ -270,9 +270,9 @@ checkpoint state before another run; there is no automatic recovery or resume.
 Java callers can use `TransferFileImportService.review(...)` and
 `execute(review, targetBindings, workspace)` separately, with confirmation between
 them. `ImportTransferFileCommand` composes these actions after explicit headless
-authorization. Commands own/close their supplied DataSource by default, consistent
-with other commands; set `closeDataSource=false` for a caller-owned connection
-pool. Services never close caller-owned DataSources. Existing driver/command
+authorization. Like other commands, it leaves the supplied DataSource open by default,
+so the caller closes it; set `closeDataSource=true` to let the command close it.
+Services never close caller-owned DataSources. Existing driver/command
 logging remains subject to its own logging configuration.
 
 For headless use, `allowExecution=true` authorizes both the job's requested DDL

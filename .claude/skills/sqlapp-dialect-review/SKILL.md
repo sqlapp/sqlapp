@@ -1,6 +1,8 @@
 ---
 name: sqlapp-dialect-review
 description: Systematically review a sqlapp database Dialect for functional defects, silent data loss, metadata/DDL round-trip errors, SQL generation, JDBC/bulk conversion, version compatibility, and regressions. Use for requests such as "mysqlのDialectをレビューして", "<DB> Dialect audit", or "網羅的にレビューして". A plain review request defaults to a broad evidence-based review, not a quick scan. Do not trigger for implementation-only requests unless review is requested.
+metadata:
+  internal: true
 ---
 
 # sqlapp Dialect review

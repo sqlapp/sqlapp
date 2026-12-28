@@ -1,6 +1,6 @@
 # CockroachDB Dialect {#cockroachdb-dialect}
 
-他のsqlappアーティファクトと同じバージョンの`com.sqlapp:sqlapp-core-cockroach`を追加してください。
+他のsqlappアーティファクトと同じバージョンの`dev.sqlapp:sqlapp-core-cockroach`を追加してください。
 `sqlapp-core-postgres`とそのPostgreSQL JDBCドライバーを再利用します。Cockroach専用ドライバーや共通Schema XMLの変更は不要です。
 
 標準の高レベルAPIを使います。
@@ -10,7 +10,8 @@ Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 ```
 
 ResolverはCockroachDBのリリースバナーを認識します。PostgreSQLドライバーが製品名をPostgreSQLとして返す接続も対象です。
-必要な場合は、読み取り専用の`SELECT version()`を使います。認識できないCockroachDBバージョンは、明確なエラーになります。
+PostgreSQL JDBCドライバーでは、CockroachDBがセッション開始時に通知する`crdb_version`パラメーターからバナーを読むため、問い合わせは実行しません。通常のPostgreSQLへの接続にも問い合わせは発生しません。
+それ以外のドライバーでは、読み取り専用の`SELECT version()`を使います。認識できないCockroachDBバージョンは、明確なエラーになります。
 明示的な解決では、通信プロトコルのPostgreSQLバージョンではなくCockroachのリリース番号を使います。
 
 ```java
@@ -20,8 +21,10 @@ Dialect dialect = DialectResolver.getInstance()
 
 ## 検証済みの範囲 {#verified-scope}
 
-最小リリースは24.3です。使い捨ての単一ノード検証マトリクスでは**v24.3.0**と**v25.4.0**を使い、各イメージで31件の実DBテストを実行しています。
+最小リリースは24.3です。使い捨ての単一ノード検証マトリクスでは**v24.3.39**と**v25.4.24**を使い、各イメージで40件の実DBテストを実行しています。
 それ以降のリリースも同じ基準実装に解決しますが、別途検証が必要です。
+
+PostgreSQL JDBC 42.7.15以降では、最新のパッチリリースを使ってください。このドライバーはCVE-2026-134844を修正するため、カタログ問い合わせの演算子を`OPERATOR(pg_catalog.~)`のように修飾します。v24.3.0とv25.4.0はこの構文を受け付けないため、`DatabaseMetaData.getTables`と`getColumns`が失敗します。v24.3.39、v25.4.24、v26.2.15、v26.4.3は受け付けます。古いドライバーはこの構文を使いませんが、42.7.15で修正された脆弱性を抱えています。
 
 現在のデータベースのユーザースキーマ、表、列、主キー／一意／CHECK／外部キー制約、索引、ビュー、シーケンス、enum型、SQL／PLpgSQL関数に対応しています。
 関数のオーバーロードは引数のシグネチャで識別し、再作成後も安定した識別情報として使います。
@@ -70,7 +73,7 @@ ALTERは、現在値をリセットせず、増分、範囲、開始値、キャ
 [CockroachDBのALTER SEQUENCEリファレンス](https://www.cockroachlabs.com/docs/v24.3/alter-sequence)
 
 キャッシュだけの変更では、クローンしたシーケンスの`Sequence.cacheSize`を変更します。
-生成SQLは、元の定義に明示されたPER SESSIONまたはPER NODE句を保持します。キャッシュを無効にするには1を使います。範囲の変更には明示的なSQLが必要です。
+生成SQLは、元の定義に明示されたPER SESSIONまたはPER NODE句を保持します。キャッシュを無効にするには0を使います。0はCACHE 1として出力され、リーダーもCACHE 1を0として返します。範囲の変更には明示的なSQLが必要です。
 列による所有は、シーケンス定義の個別の差分で設定・解除できます。同じCREATE SEQUENCE本体を保ち、末尾の`OWNED BY schema.table.column`句だけを編集してください。
 解除には`OWNED BY NONE`を使います。レジストリはモデル化されたシーケンスを対象に1つのALTER文を生成します。
 所有先の参照では、大文字小文字が混在する識別子や特殊な識別子を引用してください。所有先の表を作成した後に使います。
@@ -180,6 +183,33 @@ Schema差分は名前で照合するため、同じ表IDを持つ削除・追加
 クエリ数の回帰テストでは、オブジェクト数の増加を確認します。
 [メタデータ監査の修正](../docs/compatibility-history.md#postgresql-family-metadata-audit-fixes-2026-10-11)を参照してください。
 
+## 行パージ {#row-purge}
+
+CockroachDBは、`planMaintenance`と`applyMaintenance`の`rowPurge`セクションである行パージに対応しています。
+`CockroachRowPurgeSupport`と`CockroachMaintenanceSessionSupport`を使います。パーティション保守は引き続き無効です。
+24.3.39と25.4.24で確認した、PostgreSQLとの違いは次のとおりです。
+
+- `ctid`はありません。1バッチは`DELETE FROM s.t WHERE <predicate> LIMIT ?`で、キーは不要です
+  （主キーのない表には隠し列`rowid`があります）。`skipLocked`は`UNSUPPORTED_OPTION`で拒否します。
+  行ロックを待つバッチは、コミット後の行を見て、条件に合わなくなっていればその行を残します。
+- `pg_index.indisready`はすべての索引でfalseになるため、確認しません。ハッシュシャード索引は、先頭のキー列が
+  隠し列`crdb_internal_<column>_shard_<n>`なので、範囲索引とはみなしません。転置索引も同様です。
+- `pg_try_advisory_lock(bigint)`はどのセッションでもtrueを返し、何も排他しません。そのため実行ロックはJVM内で保持し、
+  計画では`IN_JVM_RUN_LOCK`を警告します。別プロセスからの実行は排他しません。
+- `set_config(name, value, true)`ではトランザクションの設定が変わらないため、バッチのタイムアウトには
+  `SET LOCAL lock_timeout`と`SET LOCAL statement_timeout`を使います。どちらも待機中のバッチを終了させ、
+  エラーはそれぞれ`55P03`と`57014`です。
+- クラスターは`crdb_internal.cluster_id()`で、表は記述子IDで識別します。
+
+`sqlapp-core-dialect-test`の`CockroachRowPurgeTest`（25.4）と`Cockroach24RowPurgeTest`（24.3）は、単一ノードの
+コンテナでそれぞれ12件を実行します。対象は、キーの有無それぞれでの承認済みバッチ、フィルター、`skipLocked`、
+ハッシュシャード索引、外部キー、同時更新と同時実行、文のタイムアウトです。
+複数ノードのクラスター、READ COMMITTED分離レベル、トリガーでの行パージは検証していません。
+
+```shell
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*CockroachRowPurgeTest' --tests '*Cockroach24RowPurgeTest'
+```
+
 ## マテリアライズドビュー {#materialized-views}
 
 基準となる24.3では、`COMMENT ON TABLE`によるマテリアライズドビューへのコメントに対応していません。
@@ -187,7 +217,7 @@ CREATEは、ビューまたは列の`remarks`が設定されたモデルを拒�
 サーバー側のResolverは`IsTable()`を必要とし、ビューを除外します。
 [コメントのPlanner](https://github.com/cockroachdb/cockroach/blob/v24.3.0/pkg/sql/comment_on_table.go)と[記述子の型検査](https://github.com/cockroachdb/cockroach/blob/v24.3.0/pkg/sql/catalog/descpb/structured.go)を参照してください。
 
-CockroachDB 24.3以降では、マテリアライズドビューを通常の表・ビューと分けて`Schema.mviews`へ読み取ります。
+CockroachDB 24.3以降では、マテリアライズドビューを通常の表・ビューと分けて`Schema.materializedViews`へ読み取ります。
 Readerはクエリを`statement`に保持し、列をまとめて取得します。CREATEは可視列の名前を順番どおりに使い、元の列リストの別名を保持します。
 明示的に指定した完全なCREATE定義を優先します。マテリアライズドビューの定義取得クエリはスキーマ・オブジェクト名のフィルターをバインドし、要求した集合を1回のSELECTで取得します。
 
@@ -201,14 +231,14 @@ Schema差分は、通常ビューより後にマテリアライズドビュー�
 2つの独立したモデルの差分をレジストリへ渡すと、元のオブジェクトをスキーマ修飾した`ALTER MATERIALIZED VIEW … SET SCHEMA`を生成します。
 
 ```java
-var original = schema.getMviews().get("totals").clone();
+var original = schema.getMaterializedViews().get("totals").clone();
 var target = original.clone().setSchemaName("archive");
 var operations = registry.createSql(original.diff(target));
 ```
 
 所有者の明示的な変更には`dialect.createMaterializedViewOwnerChangeSql(view, "Reporting Owners")`を使います。
 既存のロール名と、スキーマを設定したビューを渡してください。メソッドは、呼び出し側が実行するSQLを返します。
-Readerは現在のロールを、共通の`Mview.ownerName`プロパティへ記録し、XMLでは任意の`ownerName`属性としてシリアライズします。
+Readerは現在のロールを、共通の`MaterializedView.ownerName`プロパティへ記録し、XMLでは任意の`ownerName`属性としてシリアライズします。
 CREATEはビューとその索引の作成後に指定された所有者を復元し、所有者だけの差分は`ALTER MATERIALIZED VIEW … OWNER TO`を生成します。ロールはあらかじめ存在している必要があります。
 古いXMLの`specifics["COCKROACH_OWNER"]`は、`ownerName`がない場合にCockroachDBのCREATE Factoryが受け付けます。
 明示的な`ownerName`があればそちらを優先し、新しいメタデータは共通プロパティを使います。

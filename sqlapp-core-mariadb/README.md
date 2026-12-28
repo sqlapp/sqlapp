@@ -75,6 +75,23 @@ unconfirmed rollback, automatic cleanup and auto-commit restoration are skipped;
 discard the connection and inspect outputs, ownership, lineage and reports
 before retrying. Coordinate output writers and schema changes externally.
 
+`MariadbMigrationModelExecutor` supports `MigrationModelExecutionSettings` for
+`AUTO`/`DELETE` row replacement (`TRUNCATE` is rejected because it commits
+implicitly), whole-second `lockTimeout` (1..31536000s, default 3s),
+`rebuildStructure` (`reviewModels` / `buildNote`, Delivery 1b) and tree steps
+(`supportsTreeSteps() = true`, Delivery 2). During `beginRun`/`endRun`, it
+saves and bounds session `innodb_lock_wait_timeout` and `lock_wait_timeout`,
+acquires deterministic `GET_LOCK` advisory locks in sorted order over model
+outputs and tree-step tables, rechecks catalog metadata under those locks, and
+releases/restores them on `endRun`. Because MariaDB lacks
+`INFORMATION_SCHEMA.VIEW_TABLE_USAGE`, structural rebuilds resolve dependent
+views conservatively from `INFORMATION_SCHEMA.VIEWS` definitions via
+`MigrationModelViewReferences`. A failure after `DROP` during `rebuildStructure`
+cannot roll back and is reported as `MariadbModelPublicationException`
+(`COMMIT_UNCERTAIN`). Tree steps publish each step's `DELETE` (children first
+for `REPLACE`) and `JdbcTreeDataSession` writes inside one per-step InnoDB DML
+transaction while preserving earlier published models or steps on later failure.
+
 ```shell
 ./gradlew :sqlapp-core-mariadb:test
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*Mariadb*TransformIntegrationTest'
@@ -112,6 +129,18 @@ DDLは個別commitし、全体rollbackは保証しません。各モデルの行
 行いません。接続を破棄し、出力・所有権・lineage・レポートを確認してから再実行してください。
 使い捨てDBテストの実行方法と検証対象版は上記のとおりです。12.xの実DB検証は未実施です。
 
+`MariadbMigrationModelExecutor` は `AUTO`/`DELETE` 置換（`TRUNCATE` は暗黙コミットするため拒否）、
+整数秒の `lockTimeout`（1..31536000秒、既定3秒）、構造リビルド（`rebuildStructure` /
+`reviewModels` / `buildNote`、Delivery 1b）、および Tree steps（`supportsTreeSteps() = true`、
+Delivery 2）に対応します。`beginRun`/`endRun` でセッションの `innodb_lock_wait_timeout` と
+`lock_wait_timeout` を保存・設定し、モデル出力とステップ書込テーブルに対する決定論的な
+`GET_LOCK` をソート順で取得してロック配下で再検証し、終了時に解放・復元します。MariaDB には
+`INFORMATION_SCHEMA.VIEW_TABLE_USAGE` がないため、構造リビルドの依存ビューは
+`INFORMATION_SCHEMA.VIEWS` 定義から `MigrationModelViewReferences` で保守的に解決します。
+`DROP` 後の失敗はロールバックできず `MariadbModelPublicationException`（`COMMIT_UNCERTAIN`）で
+報告します。Tree steps は各ステップの `DELETE`（`REPLACE` 時は子から親の順）と書き込みを
+ステップ単位の 1 つの InnoDB DML トランザクションで公開します。
+
 ## Existing dialect verification
 
 Real-server tests live in `sqlapp-core-dialect-test` and use Testcontainers.
@@ -139,9 +168,9 @@ as proof of MariaDB behavior.
   fractional values fail rather than being silently truncated.
 - CREATE SEQUENCE honors the existing createIfNotExists option instead of
   always emitting IF NOT EXISTS.
-- CREATE SEQUENCE emits NOCACHE for cache=false or cacheSize=0. An unspecified
-  enabled cache keeps server defaults; negative sizes and cache=false with a
-  positive size fail explicitly. XML and version tests cover 10.3 through 12.1.
+- CREATE SEQUENCE emits NOCACHE for cacheSize=0. An unspecified cache size
+  keeps server defaults; negative sizes fail explicitly. XML and version tests
+  cover 10.3 through 12.1.
 - CREATE_OPTIONS strips only standalone, unquoted partitioned catalog flags;
   quoted option strings, embedded commas/quotes and replacement characters
   retain their original text through XML and CREATE TABLE.

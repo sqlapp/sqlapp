@@ -1,0 +1,11 @@
+Copyright and license headers retained from https://repo.maven.apache.org/maven2/dev/hardwood/hardwood-core/1.1.0.CR2/hardwood-core-1.1.0.CR2-sources.jar
+
+Source: dev/hardwood/AbstractOutputFile.java
+/*
+ *  SPDX-License-Identifier: Apache-2.0
+ *
+ *  Copyright The original authors
+ *
+ *  Licensed under the Apache Software License version 2.0, available at http://www.apache.org/licenses/LICENSE-2.0
+ */
+

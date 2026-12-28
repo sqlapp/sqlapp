@@ -7,7 +7,7 @@ not claim complete Oracle compatibility.
 
 ## Use
 
-Add `com.sqlapp:sqlapp-core-edb-oracle` at the same version as your other sqlapp
+Add `dev.sqlapp:sqlapp-core-edb-oracle` at the same version as your other sqlapp
 artifacts. Its dependency on `sqlapp-core-postgres` shares metadata readers, SQL
 factories and bulk execution without introducing a new JDBC driver/version.
 
@@ -21,7 +21,7 @@ Dialect explicit = DialectResolver.getInstance()
 Aliases are `EDB Postgres Advanced Server`, `EnterpriseDB`,
 `EnterpriseDB Advanced Server`, `EPAS` and `edb-oracle`. Supply the EPAS/PostgreSQL
 engine major (14–18); unsupported majors fail clearly. The Java package is
-`com.sqlapp.data.db.dialect.edb.oracle`.
+`dev.sqlapp.data.db.dialect.edb.oracle`.
 
 Automatic identification uses the JDBC product name or Advanced Server version
 banner. A numerically reported PostgreSQL version requires one read-only
@@ -33,8 +33,15 @@ that a database was initialized in Oracle compatibility mode.
 
 ## Implemented behavior
 
-- Experimental partition maintenance (`planPartitionMaintenance` and
-  `applyPartitionMaintenance`) for EPAS 14–18, reusing PostgreSQL 14+ native
+- Experimental sqlapp Transform (`executeMigrationModels`, `runMigrationPipeline`)
+  for VIEW, TABLE and INCREMENTAL models on EPAS 14–18, reusing the PostgreSQL
+  executor with its own ownership marker (`sqlapp-edb-oracle-transform:1`). It
+  requires the PostgreSQL JDBC driver and `edb_stmt_level_tx = off`, and rejects
+  declared DATE columns while `edb_redwood_date = on`. Structural rebuilds and tree
+  steps are not enabled. See
+  [EDB Postgres Advanced Server models](../docs/gradle-plugin/migration-models.md#edb-postgres-advanced-server-models).
+- Experimental partition maintenance (`planMaintenance` and
+  `applyMaintenance`) for EPAS 14–18, reusing PostgreSQL 14+ native
   declarative partitioning (creation, default-partition row move, `DETACH` /
   `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real EPAS
   execution and EDB-specific partition extensions remain unverified.

@@ -28,15 +28,15 @@ function renderSource(text, relative) {
     if (fenced) return line;
     return line.replace(/<([\w-]+(?:-version|\.\.\.)|sqlapp-version|jdbc-driver-version)>/g, '&lt;$1&gt;')
       .replace(/(!?\[[^\]]*\]\()([^\s)]+)(\))/g, (all, start, href, end) => {
-        const staticLink = url => start.startsWith('!') ? `${start}${url.replace(/^\/sqlapp\//, '/')}${end}` : `<a href="${url.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}" target="_blank" rel="noopener">${start.slice(1, -2)}</a>`;
-        if (href.startsWith('/sqlapp/')) return staticLink(href);
+        const staticLink = url => start.startsWith('!') ? `${start}${url}${end}` : `<a href="${url.replaceAll('&', '&amp;').replaceAll('"', '&quot;')}" target="_blank" rel="noopener">${start.slice(1, -2)}</a>`;
+        if (href.startsWith('/demos/') || href.startsWith('/docs/examples/')) return staticLink(href);
         if (/^(?:[a-z]+:|\/|#)/i.test(href)) return all;
         const [pathname, hash] = href.split('#');
         const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(relative), pathname));
         const repositoryPath = resolved.replace(/^ja\//, '');
         const target = path.join(repo, repositoryPath);
         if (repositoryPath.startsWith('docs/examples/') && !pathname.endsWith('.md')) {
-          return staticLink(`/sqlapp/${repositoryPath}${hash ? '#' + hash : ''}`);
+          return staticLink(`/${repositoryPath}${hash ? '#' + hash : ''}`);
         }
         if (!pathname.endsWith('.md') || !fs.existsSync(target) || !published.has(repositoryPath) || repositoryPath.startsWith('site/') || repositoryPath.startsWith('examples/')) {
           const url = `https://github.com/sqlapp/sqlapp/blob/main/${repositoryPath}${hash ? '#' + hash : ''}`;
@@ -80,6 +80,7 @@ for (const name of ['customer-sales.csv', 'models.yaml', 'result.json']) {
   fs.mkdirSync(path.dirname(destination), { recursive: true });
   fs.copyFileSync(source, destination);
 }
-fs.writeFileSync(path.join(publicDir, 'robots.txt'), 'User-agent: *\nAllow: /sqlapp/\nSitemap: https://sqlapp.github.io/sqlapp/sitemap.xml\n');
+fs.writeFileSync(path.join(publicDir, 'robots.txt'), 'User-agent: *\nAllow: /\nSitemap: https://sqlapp.dev/sitemap.xml\n');
 fs.writeFileSync(path.join(publicDir, '.nojekyll'), '');
+fs.writeFileSync(path.join(publicDir, 'CNAME'), 'sqlapp.dev\n');
 console.log(`Prepared ${sources.length} source documents, Japanese routes and actual demo artifacts.`);

@@ -19,7 +19,7 @@ transaction-isolation boundaries.
 
 ## Use
 
-Add `com.sqlapp:sqlapp-core-hirdb:<sqlapp-version>` alongside sqlapp-core and
+Add `dev.sqlapp:sqlapp-core-hirdb:<sqlapp-version>` alongside sqlapp-core and
 supply the JDBC driver from your licensed HiRDB installation at runtime.
 This module adds only the existing sqlapp-core dependency; it neither bundles
 nor downloads the proprietary driver. The command and Gradle plugin can discover
@@ -43,23 +43,67 @@ var schemas = schemaReader.getAllFull(connection);
 ```
 
 Explicit offline access is available as
-`com.sqlapp.data.db.dialect.hirdb.DialectHolder.defaultDialect`.
+`dev.sqlapp.data.db.dialect.hirdb.DialectHolder.defaultDialect`.
 No existing public API or configuration format is changed.
 
 ### Transform
 
-HiRDB registers a `MigrationModelExecutor` for non-incremental `TABLE` models.
+HiRDB registers a `MigrationModelExecutor` for `VIEW`, `TABLE` and `INCREMENTAL` models.
 The shared model plan and dependency order are reused, while each model publishes
 its rows in a separate DML transaction. A later failure leaves earlier successful
 models published. New output tables and stage tables use HiRDB DDL, which can
 commit independently of row publication.
 
-This initial executor requires an auto-commit connection and outputs in the
-connection user's schema. It rejects views, incremental models, tree steps,
-structural changes, unsupported output types, and existing outputs without a
+TABLE and INCREMENTAL models accept comment-template parameters from `MigrationModel.parameters`.
+The same values evaluate the query for metadata description and are bound through
+JDBC when the staging query runs. Bind parameters use JDBC placeholders.
+Use explicit SQL casts where the driver needs parameter type information, for
+example `CAST(/*minimumId*/0 AS INTEGER)`. Parameter evaluation, binding (including
+null), and rollback on staging failure have local JDBC regression coverage.
+Live verification on 2026-12-26 passed on HiRDB 10-00 / Type4 JDBC 10-00 with
+Java 25: integer and decimal values, text containing an apostrophe, nulls,
+conditional SQL, repeated replacement, and preservation of published rows after
+an invalid parameter conversion. Generated table and column identifiers are
+always quoted, including reserved names such as `AMOUNT`.
+VIEW, TABLE and INCREMENTAL regression tests passed as part of all 56 ordinary
+integration tests and 225 unit tests, with no failures or skips. The final catalog
+matched the pre-test state: no test stages or newly created test objects remained;
+the pre-existing protected attributes table was retained. Other HiRDB revisions
+and native utilities were not tested in this run.
+
+The executor requires an auto-commit connection and one output schema per run.
+It rejects tree steps, table structural changes, view/table kind changes,
+unsupported output types, and existing outputs without a
 matching sqlapp ownership comment. It also rejects output tables with triggers,
 foreign keys, partitions, generated columns or WITHOUT ROLLBACK storage. See
 [Transform scope and verification](REMAINING-WORK.md#confirmed-boundaries-and-remaining-design-work).
+
+VIEW models require parameter-free SQL. HiRDB has no in-place view replacement:
+sqlapp validates the new definition with a disposable probe view, then drops and
+recreates the owned view. A changed view with dependent views (including other
+schemas) or explicit grants is refused before DROP because HiRDB would remove
+them. An exactly unchanged definition is retained. Stored routines and triggers
+are protected by native DROP without WITH PROGRAM. If recreation fails, sqlapp
+restores the original definition and ownership comment. This DDL is not atomic;
+an unsuccessful restoration requires reconciliation before retrying.
+
+INCREMENTAL models require declared columns and a primary key. sqlapp stages the
+query once, deletes target rows matching the staged keys and inserts the staged
+rows in one DML transaction; rows absent from the stage remain. Composite keys,
+key-only models and the `isIncremental` template parameter are supported. Duplicate
+or null keys fail through the target constraints and roll back the publication.
+`SQLAPP_TRANSFORM_STATE` is reserved in the output schema and created automatically
+when an incremental run first begins. It records the lineage fingerprint against
+the table's unique ownership token, in the same transaction as the rows. Missing
+or changed lineage requires `fullRefresh`; ordinary TABLE publication clears its
+previous incremental lineage. Existing legacy ownership comments remain accepted.
+
+Use AUTO or DELETE replacement. TRUNCATE, `lockTimeout` and `rebuildStructure` are
+rejected. Callers coordinate concurrent runs, output writers, grants and view
+dependencies. New output tables and the lineage table can remain after a failed
+first publication because their DDL commits separately. Uncertain publication
+outcomes retain output and stage identifiers in reports without exposing driver
+row values; inspect output and lineage before retrying.
 
 ### Common temporary-table and locking APIs
 
@@ -1795,6 +1839,22 @@ var plan = ((HiRDB) dialect).planTableRebuild(original, target,
 ```
 
 The common overload omits the expression map when column types are unchanged.
+
+Generated staging index and constraint names fit HiRDB's 30-byte identifier
+limit, including their ordinal suffixes. Long or non-ASCII staging names use
+deterministic ASCII object names. Review the actual names in `prepareSql` and
+verify that they are unused in a fresh catalog before executing the plan.
+
+Live regression on 2026-12-26 used HiRDB 10-00, its Type4 JDBC 10-00 driver
+and Java 25. Both focused regressions passed: a two-method CREATE TYPE script
+executed both methods and the following statement, and a 30-byte staging table
+name produced executable indexes and table/column CHECK constraints, with
+duplicate and invalid rows rejected. The ordinary integration suite then passed
+all 50 tests with no failures or skips (including those two regressions). Final
+catalog checks found no new dedicated test tables, types, routines, indexes,
+triggers or sequences. The pre-existing SQLAPP_HIRDB_ATTRIBUTES protected table
+was retained; native utilities and other server revisions were not tested.
+
 The plan rejects unsupported dependency layouts; its counts supplement mandatory
 value verification and dependency checks. HiRDB DDL cutover is not atomic.
 

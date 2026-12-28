@@ -2,7 +2,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-import com.sqlapp.data.db.command.migration.model.ExecuteMigrationModelsCommand;
+import dev.sqlapp.data.db.command.migration.model.ExecuteMigrationModelsCommand;
 import com.zaxxer.hikari.HikariDataSource;
 
 /** Runs real sqlapp SQL models on an isolated embedded DuckDB connection. */

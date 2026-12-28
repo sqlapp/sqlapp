@@ -2,7 +2,7 @@
 
 [Development index](README.md)
 
-Updated: 2026-11-20.
+Updated: 2026-12-27.
 
 ## Current behavior
 
@@ -18,8 +18,11 @@ classes of `DataType.TIME_WITH_TIMEZONE` and `DataType.TIMESTAMP_WITH_TIMEZONE`.
   (DuckDB already uses its own handlers).
 - Text output keeps non-zero fractional digits and the offset, for example
   `2026-11-20 12:34:56.1234 +05:30` and `12:34:56.1234 +05:30`. UTC is written
-  as `Z`, following the shared offset converter convention. Text output is
-  also used for SQL literals.
+  as `+00:00`. Text output is also used for SQL literals; HSQLDB and DuckDB do not accept the space before the
+  offset, so their types leave it out (`setCompactOffset()`).
+- A value with an offset in a column without a zone, such as `OffsetDateTime` in a
+  MySQL `DATETIME`, becomes local in the JVM default time zone, both as a bind value
+  and as a literal. Spanner `TIMESTAMP` is an instant, so its literal is in UTC.
 - A value without zone information, such as `java.sql.Timestamp`,
   `LocalDateTime` or text without an offset, receives the JVM default time
   zone. UTC is not fixed so that the zone can be changed through the JVM
@@ -50,6 +53,14 @@ Revisit `ZonedDateTime` when a later JDBC specification or the target drivers
 - Real-engine round-trip tests for region values
 
 ## Remaining verification
+
+SQL literals were executed on 2026-12-27 and 2026-12-28 by `TemporalLiteralDockerTest`,
+`TemporalLiteralTest`, `H2TemporalLiteralTest`, `OpenGaussValueTest`,
+`OceanBaseValueTest` and `DownloadedServersValueDockerTest`: PostgreSQL 10 and 18, MySQL 5.7 and 8.4, MariaDB 10.5 and 11.8,
+SQL Server 2022, Oracle 23, Db2 12.1, Firebird 5, Informix 14.10, SAP ASE, TiDB 8.5,
+OceanBase 4.3, openGauss 7.0, CockroachDB 25.4, YugabyteDB 2026.1, AlloyDB Omni 16,
+Vertica 25.1, SAP HANA 2.0 SPS 08, the Spanner emulator, HSQLDB, H2 and DuckDB. The
+literals of the other dialects were checked only as text.
 
 Real-engine round trips through each driver's `getObject(int, Class)` have not
 been run for Firebird, PostgreSQL, Oracle, SQL Server and H2. Whether each

@@ -12,7 +12,7 @@ Schema モデルおよび XML 操作の場合のみ、`sqlapp-core` を追加し
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
 }
 ```
 
@@ -20,8 +20,8 @@ dependencies {
 
 ```groovy
 dependencies {
-    implementation 'com.sqlapp:sqlapp-core:<sqlapp-version>'
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-core:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 ```
@@ -35,10 +35,10 @@ Dialectモジュールと JDBC ドライバーは異なる目的を果たしま�
 カタログ、関係、制約、インデックス、ルックアップ、およびモデルの変更ルールについては、[Schema モデルガイド](../schema/model.md) を参照してください。
 
 ```java
-import com.sqlapp.data.schemas.Column;
-import com.sqlapp.data.db.datatype.DataType;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
 
 Schema schema = new Schema("public");
 
@@ -61,8 +61,8 @@ schema.getTables().add(customer);
 ```java
 import java.io.File;
 
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaUtils;
 
 File schemaFile = new File("schema.xml");
 schema.writeXml(schemaFile);
@@ -81,8 +81,8 @@ System.out.println(loaded.getTables().get("customer").getColumns().size());
 import java.sql.Connection;
 import javax.sql.DataSource;
 
-import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.DialectResolver;
 
 DataSource dataSource = createApplicationDataSource();
 
@@ -104,10 +104,10 @@ try-with-resources の例のように、呼び出し元は `Connection` を所�
 import java.sql.Connection;
 import java.util.List;
 
-import com.sqlapp.data.db.dialect.Dialect;
-import com.sqlapp.data.db.dialect.DialectResolver;
-import com.sqlapp.data.db.sql.SqlOperation;
-import com.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
 
 List<SqlOperation> operations;
 try (Connection connection = dataSource.getConnection()) {
@@ -125,7 +125,7 @@ SQL を生成しても実行されません。 DDL または DML をデータベ
 
 ## コマンドAPIを使用する {#use-command-apis}
 
-Java からエクスポート、ドキュメント、変換、生成、または移行コマンドを呼び出す場合は、`com.sqlapp:sqlapp-command:<sqlapp-version>` を追加します。コマンド オブジェクトは、`setDataSource(...)` などの型付きセッターやファイル/出力設定を公開し、Gradle プラグインで使用されるのと同じコマンド実装を実行します。
+Java からエクスポート、ドキュメント、変換、生成、または移行コマンドを呼び出す場合は、`dev.sqlapp:sqlapp-command:<sqlapp-version>` を追加します。コマンド オブジェクトは、`setDataSource(...)` などの型付きセッターやファイル/出力設定を公開し、Gradle プラグインで使用されるのと同じコマンド実装を実行します。
 
 コマンドの構成はワークフローによって大きく異なります。 [Gradle プラグイン タスク リファレンス](../gradle-plugin/task-reference.md) を使用して対応するコマンドとプロパティを特定し、そのコマンドの Java API を調べます。通常のビルドでは、Gradle プラグインが短いエントリ ポイントのままです。
 

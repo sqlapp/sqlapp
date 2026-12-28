@@ -13,7 +13,7 @@ The new shared `COPY_FROM` / `COPY_TO` stream executor is currently implemented
 by PostgreSQL. DuckDB's existing Appender/bulk APIs are unchanged, and
 `getCopyExecutor()` explicitly reports unsupported stream transfer.
 
-`com.sqlapp:sqlapp-core-duckdb` adds a DuckDB dialect: schema metadata reading,
+`dev.sqlapp:sqlapp-core-duckdb` adds a DuckDB dialect: schema metadata reading,
 DDL recreation and SQL generation for **DuckDB 1.1 or later** (1.1, 1.2–1.3,
 1.4–1.5 and 2.0+). DuckDB 2.0 has a separate capability subclass. Supply the
 DuckDB JDBC driver
@@ -25,8 +25,8 @@ DuckDB JDBC driver
 import java.sql.Connection;
 import java.sql.DriverManager;
 
-import com.sqlapp.data.db.dialect.DialectResolver;
-import com.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.schemas.Schema;
 
 class DuckDbUsage {
     static Schema readSchema(String url, String schemaName) throws Exception {
@@ -211,6 +211,22 @@ These follow from DuckDB itself; unsupported requests fail with
   catalogs). `FORCE CHECKPOINT` and `VACUUM` are not generated (`VACUUM` does
   not reclaim space in DuckDB; `FORCE CHECKPOINT` aborts running transactions).
 - `COMMENT ON SCHEMA` is not supported by DuckDB.
+
+## Row purge
+
+DuckDB supports row purge (`rowPurge` of `planMaintenance` and
+`applyMaintenance`) through `DuckDbRowPurgeSupport` and
+`DuckDbMaintenanceSessionSupport`. A batch deletes by `rowid` through a
+subquery with `LIMIT ?`, so no key is needed. DuckDB scans a range with zone
+maps and never with an index, so a policy needs `requireIndex: false`. DuckDB
+does not wait for a lock: a write that conflicts with another transaction
+fails at once and is retried as a lock timeout. DuckDB finds that conflict only
+for a change to an indexed column, so an uncommitted change to another column
+is lost with the row; each plan warns with `CONCURRENT_UPDATE_UNDETECTED`.
+`statementTimeout` is the JDBC query timeout. The run lock is kept in the JVM. `DuckDbRowPurgeTest` in
+`sqlapp-core-dialect-test` passed with duckdb_jdbc 2.0.0.1 on a database file;
+older engines were not run. See the
+[row purge guide](../docs/gradle-plugin/row-purge.md).
 
 ## Tests
 

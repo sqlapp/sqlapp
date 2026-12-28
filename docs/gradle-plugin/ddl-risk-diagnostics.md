@@ -73,6 +73,8 @@ pull requests.
 | `DDL009` | Existing table becomes a partition (only when partitions are compared) | WARNING | Every row is checked against the bound and the attach fails on a row outside it; the partitioned table is locked, and on some products a default partition is scanned |
 | `DDL010` | Partition becomes a table of its own (only when partitions are compared) | WARNING | Its rows are kept but no longer read or written through the partitioned table; the partitioned table is locked |
 | `DDL011` | Table is placed on a partition function already used by another table | WARNING | Maintaining the shared partition function (`SPLIT` / `MERGE RANGE`) modifies every table on it, and concurrent updates cause deadlocks |
+| `DDL012` | Oracle constraint becomes `DISABLE VALIDATE` | WARNING | INSERT, UPDATE and DELETE are rejected (ORA-25128); omitted axes remain preserved |
+| `DDL013` | Requested constraint lifecycle state cannot be guaranteed | WARNING | No lifecycle SQL is applied for the unknown axis; the request remains `INDETERMINATE` and is reported on every diff until confirmed |
 
 Rule IDs never change or get reused. Each rule evaluation of an in-scope change
 has one of three outcomes:
@@ -190,7 +192,7 @@ warning. A missing table or column and any SQL error other than a timeout are
 
 ## Configuration file
 
-Instead of the task properties, set only `configFile`. Relative paths are resolved
+Instead of the task properties, set only `configurationFile`. Relative paths are resolved
 against the file's directory; unknown keys are errors.
 
 ```yaml

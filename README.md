@@ -6,18 +6,18 @@ move data with proof—all from one Schema model.**
 sqlapp reads a database once into a shared Schema model and reuses it for every
 job: offline HTML documentation with clickable ER diagrams and RDB-specific
 objects, relational test-data generation, verified data migration, change SQL,
-and pre-deploy schema risk review. It runs as the `com.sqlapp.db` Gradle plugin,
+and pre-deploy schema risk review. It runs as the `dev.sqlapp.db` Gradle plugin,
 as Java libraries (including the experimental `sqlapp-jdbc` SQL client), or in
 the [Swing desktop app](sqlapp-swing/README.md), across 30 database dialects.
 
-[Official documentation](https://sqlapp.github.io/sqlapp/) ·
+[Official documentation](https://sqlapp.dev/) ·
 [日本語](README.ja.md) ·
-[Live demos](https://sqlapp.github.io/sqlapp/demos.html) ·
+[Live demos](https://sqlapp.dev/demos.html) ·
 [Why sqlapp](docs/getting-started/why-sqlapp.md) ·
 [Supported databases and evidence](docs/compatibility.md)
 
-This documentation follows the current source (`0.94.0`), which can be ahead of
-the latest release on the [Plugin Portal](https://plugins.gradle.org/plugin/com.sqlapp.db).
+This documentation follows the current source (`0.96.0`), which can be ahead of
+the latest release on the [Plugin Portal](https://plugins.gradle.org/plugin/dev.sqlapp.db).
 Check the Portal for published versions; newer APIs may be missing from older releases.
 
 ## Why sqlapp
@@ -174,7 +174,7 @@ Replace the JDBC driver version and connection values for your environment.
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 repositories {
@@ -182,7 +182,7 @@ repositories {
 }
 
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
     runtimeOnly 'org.postgresql:postgresql:<jdbc-driver-version>'
 }
 
@@ -235,7 +235,7 @@ configuration is available in
   and SQL behavior
 - Gradle, preferably through a Gradle Wrapper, when using the Gradle plugin
 
-Modules are published under the `com.sqlapp` group; keep their versions aligned.
+Modules are published under the `dev.sqlapp` group; keep their versions aligned.
 See [Published artifacts and dependency selection](docs/artifacts.md) for Gradle
 and Maven declarations of the Java libraries, dialect artifact names and current
 JDBC dependency behavior, and [Java API getting started](docs/getting-started/java-api.md)
@@ -264,6 +264,7 @@ cloud and experimental module.
 - [Relational test-data generation](docs/data/test-data-generation.md): Excel rule templates, lookups, and batch/bulk loading.
 - [Data movement and migration](docs/migration/README.md): assessment, loading, verification, and recovery.
 - [Gradle plugin](docs/gradle-plugin/README.md): setup, tasks, and workflows.
+- [Use sqlapp with an AI coding agent](docs/getting-started/ai-agents.md): install the skill for Claude Code, Codex and others.
 - [Java API getting started](docs/getting-started/java-api.md): Schema model, SQL APIs, and [sqlapp-jdbc](docs/data/sqlapp-jdbc.md).
 - [Compatibility](docs/compatibility.md): version boundaries and verification evidence.
 

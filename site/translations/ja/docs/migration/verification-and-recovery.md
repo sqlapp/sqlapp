@@ -19,7 +19,7 @@
 一般的な Java ワークフローの場合、`sqlapp-command` は `BulkMigration` ファサードを提供します。ソース/ターゲット接続の有効期間を所有し、ジョブ タスク、キーセット ソース、依存関係の並べ替え、チェックポイント ストア、検証タスク、および修復プランナーの配線を非表示にします。
 
 ```java
-import com.sqlapp.data.db.command.migration.bulk.BulkMigration;
+import dev.sqlapp.data.db.command.migration.bulk.BulkMigration;
 
 BulkMigration migration = BulkMigration.of(sourceDataSource, targetDataSource, schema);
 BulkMigration.Execution execution = migration.run();

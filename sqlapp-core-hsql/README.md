@@ -19,6 +19,17 @@ execute it inside work that must remain rollbackable. It can wait for other
 sessions to commit or roll back. A disposable file-database test verifies the
 commit behavior with HSQLDB 2.7.4.
 
+## Row purge
+
+HSQLDB 2.4 and later support row purge (`rowPurge` of `planMaintenance` and
+`applyMaintenance`) through `HsqlRowPurgeSupport` and
+`HsqlMaintenanceSessionSupport`: `DELETE ... LIMIT ?`, without a key and
+without `skipLocked`. The run lock is kept in the JVM. HSQLDB has no lock wait
+timeout, and its JDBC query timeout does not end a statement that waits for a
+lock, so a batch waits until the other transaction ends. `HsqlRowPurgeTest`
+passed on 2.7.4 in memory. See the
+[row purge guide](../docs/gradle-plugin/row-purge.md).
+
 ## sqlapp Transform
 
 HSQLDB **2.7 and later** supports VIEW, TABLE and INCREMENTAL models through

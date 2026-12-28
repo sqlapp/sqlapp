@@ -103,6 +103,41 @@ preflight uses seven set-based queries for the complete selected set, not one
 query per existing object. Ownership is management evidence, not authentication
 against someone who can change the metadata or stored definition.
 
+### Execution control and structural rebuild
+
+`MySqlMigrationModelExecutor` supports `MigrationModelExecutionSettings` for
+`AUTO`/`DELETE` row replacement (`TRUNCATE` is rejected because it commits
+implicitly in MySQL and cannot publish rows with lineage atomically), whole-second
+`lockTimeout` (1..31536000s, default 3s) and `rebuildStructure`. During a run
+(`beginRun`/`endRun`), the executor saves and bounds session
+`innodb_lock_wait_timeout` and `lock_wait_timeout`, acquires deterministic
+per-output `GET_LOCK` advisory locks in sorted order, rechecks catalog metadata
+under those locks, and releases the locks and restores session timeouts on
+`endRun`. Derived MySQL-family dialects remain opted out until verified.
+
+With `rebuildStructure = true`, `reviewModels` inspects `INFORMATION_SCHEMA`
+(`VIEW_TABLE_USAGE`, indexes, constraints, column comments, privileges and
+incoming foreign keys) without executing DDL and reports dependent views to
+recreate and objects that dropping would lose. Column/PK changes (including
+inferred-column tables after staging succeeds), TABLE/VIEW kind changes and
+incompatible VIEW replacements drop dependent managed views in reverse dependency
+order and recreate outputs in plan order; unselected, external or out-of-order
+views and incoming foreign keys are refused before dropping. Incremental schema
+changes still require `fullRefresh`. Because MySQL DDL commits implicitly, a
+failure after `DROP` cannot roll back and is reported as
+`MySqlModelPublicationException` (`COMMIT_UNCERTAIN`).
+
+`MySqlMigrationModelExecutor` also supports Transform tree steps (`supportsTreeSteps() = true`,
+Delivery 2). All written tables must be existing InnoDB tables; their `GET_LOCK`
+locks join the model outputs in sorted order during `beginRun`. For `REPLACE`,
+incoming foreign keys from tables outside `writes`, triggers on written tables
+and foreign key cycles among written tables are refused before any change, and
+rows are deleted children-first. Each step runs its optional `DELETE` and
+`JdbcTreeDataSession` writes inside one per-step InnoDB DML transaction: a
+failure inside the step rolls back that step's rows atomically, while earlier
+published models or steps remain committed (matching MySQL's `transactional() = false`
+contract).
+
 ### Transactions and recovery
 
 MySQL DDL commits independently. `transactional()` is false: a later model or
@@ -124,7 +159,7 @@ lineage and reports before a reviewed retry/resume. No automatic recovery is add
 ### Verification
 
 Publication outcomes now use the shared
-`com.sqlapp.jdbc.bulk.MigrationModelPublicationException.Outcome` enum.
+`dev.sqlapp.jdbc.transform.MigrationModelPublicationException.Outcome` enum.
 `MySqlModelPublicationException` remains the MySQL-specific exception subtype,
 and `outcome()`/`target()` retain their meaning. Recompile clients using the old
 nested enum binary name together with the updated modules.
@@ -133,11 +168,11 @@ Opt-in tests create and remove disposable MySQL containers; they never read
 external connection environment variables:
 
 ```shell
-./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'com.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
+./gradlew :sqlapp-core-dialect-test:dockerTest --tests 'dev.sqlapp.data.db.dialect.test.mysql.*TransformIntegrationTest'
 ```
 
 The ordinary module tests require no database. Real-engine verification uses
-MySQL 8.0.46 and 8.4.11; 8.0.19 itself and MySQL 9.x have not been executed.
+MySQL 8.0.46 and 8.4.13; 8.0.19 itself and MySQL 9.x have not been executed.
 
 ### 日本語
 
@@ -175,6 +210,31 @@ VIEWは定義内の定数条件に所有権を保存し、余計な出力列を�
 手動algorithm変更の維持は保証しません。無管理出力を自動取得・DROPせず、非InnoDB・追加制約／
 索引・デフォルト・生成列／不可視列・トリガー・partition・参照FKがある表を拒否します。
 既存出力のカタログ検査は選択全体に対する7クエリで行います。
+
+`MySqlMigrationModelExecutor` は `AUTO`/`DELETE` 置換（`TRUNCATE` は暗黙コミットし
+lineage と原子的に公開できないため拒否）、整数秒の `lockTimeout`（1..31536000秒、
+既定3秒）、および `rebuildStructure` に対応します。`beginRun`/`endRun` ではセッションの
+`innodb_lock_wait_timeout` と `lock_wait_timeout` を保存・設定し、出力単位の決定論的な
+`GET_LOCK` をソート順で取得してロック配下でカタログを再検証したうえで、終了時に解放・
+復元します。MySQL 派生方言は検証までオプトアウトを維持します。
+
+`rebuildStructure = true` を指定すると、`reviewModels` が `INFORMATION_SCHEMA`
+（`VIEW_TABLE_USAGE`・索引・制約・列コメント・権限・参照FK）を DDL 実行なしで検査し、
+再作成される依存VIEWと失われるオブジェクトを報告します。列／PK変更（ステージ検証後の
+未宣言列テーブルを含む）、TABLE／VIEW種別変更、非互換VIEW置換では依存する管理VIEWを
+逆順で DROP し計画順で再作成します。未選択・無管理・順序不正のVIEWや参照FKは DROP 前に
+拒否し、INCREMENTAL の構造変更には `fullRefresh` を要求します。DDL が暗黙コミットする
+ため、DROP 後に失敗した場合はロールバックできず `MySqlModelPublicationException`
+（`COMMIT_UNCERTAIN`）として報告します。
+
+`MySqlMigrationModelExecutor` は Transform の Tree steps（`supportsTreeSteps() = true`、
+Delivery 2）にも対応します。書き込み対象はすべて既存の InnoDB テーブルである必要があり、
+`beginRun` でモデル出力と合わせてソート順に `GET_LOCK` を取得します。`REPLACE` では
+`writes` 外からの参照FK・書き込みテーブル上のトリガー・`writes` 内のFK循環を変更前に
+拒否し、子から親の順で `DELETE` します。各ステップは `DELETE` と `JdbcTreeDataSession`
+の書き込みをステップ単位の 1 つの InnoDB DML トランザクションで公開します。ステップ内で
+失敗した場合はそのステップの行を原子的にロールバックしますが、先行して公開済みのモデルや
+ステップは維持されます（MySQL の `transactional() = false` 契約と同一）。
 
 DDLは個別commitするため全体rollbackは保証しません。各TABLE／INCREMENTALの行とlineageは
 1つの内部DMLトランザクションで公開しますが、後続モデル・データテストの失敗で先行公開を

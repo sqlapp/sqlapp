@@ -488,7 +488,7 @@ M1 (Trigger inventory and request export) is implemented. M2 and later (importin
 
 ### Entry points
 
-- command: `com.sqlapp.data.db.command.migration.logic.GenerateLogicMigrationRequestCommand`
+- command: `dev.sqlapp.data.db.command.migration.logic.GenerateLogicMigrationRequestCommand`
 - Gradle: `generateLogicMigrationRequest` (`sourceSchemaFile`, `targetSchemaFile`, `workDir`)
 
 It takes saved source Schema XML (Oracle) and target Schema XML (PostgreSQL) as input and publishes the set atomically to a `workDir` that does not exist yet. It does not connect to databases or AI, and does not change the input files. A product pair other than Oracle → PostgreSQL, XML without a recorded product or major version, and an existing `workDir` are errors. Versions other than 19c → 16 can export a request, but with `verificationProfile` set to null and a warning.
@@ -530,7 +530,7 @@ M2 (importing returns, PostgreSQL CREATE identification, importing into the mode
 
 ### Entry points
 
-- command: `com.sqlapp.data.db.command.migration.logic.ImportLogicMigrationResponseCommand`
+- command: `dev.sqlapp.data.db.command.migration.logic.ImportLogicMigrationResponseCommand`
 - Gradle: `importLogicMigrationResponse` (`workDir`)
 
 Run it after the converter has placed `response.json` and the SQL files in `response/` of the `workDir` created by M1. It does not connect to databases or AI, and does not change `request/` or `response/`.

@@ -1,5 +1,5 @@
 plugins {
-	id ('com.sqlapp.maven-deploy')
+	id ('dev.sqlapp.maven-deploy')
 }
 
 dependencies {
@@ -10,15 +10,21 @@ dependencies {
 	testImplementation project(':sqlapp-core-h2')
 	testImplementation('com.h2database:h2:2.3.232')
 	testImplementation('org.springframework.boot:spring-boot-test:4.2.1')
-	testImplementation('org.assertj:assertj-core:3.27.7')
+	testImplementation('org.assertj:assertj-core:4.0.0-M1')
 }
 
 jar {
 	manifest {
-		attributes "Automatic-Module-Name": "com.sqlapp.jdbc.spring.boot"
+		attributes "Automatic-Module-Name": "dev.sqlapp.jdbc.spring.boot"
 	}
 }
 
 javadoc {
 	include '**/jdbc/spring/boot/*'
+}
+
+// The skill examples test reads these files, so a change of them must run it again.
+tasks.named('test') {
+	inputs.dir(rootProject.file('skills/sqlapp-jdbc')).withPropertyName('skill')
+			.withPathSensitivity(PathSensitivity.RELATIVE)
 }

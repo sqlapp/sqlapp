@@ -8,7 +8,7 @@ stay together.
 ## Repeatable lookup selection
 
 ```groovy
-tasks.register('generateRepeatableData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateRepeatableData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -182,7 +182,7 @@ countRowsBeforeInsert.set(false)
 For example:
 
 ```groovy
-tasks.register('generateLargeData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateLargeData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -262,7 +262,7 @@ remains the default. Gradle displays each sample's table, zero-based start/Itera
 positions, final table-column values and runtime Java types.
 
 ```groovy
-tasks.register('previewData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('previewData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     // Configure dataSource and directory as for the existing generateData task.
     preview.set(true)
     previewLimit.set(10)

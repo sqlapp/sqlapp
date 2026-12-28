@@ -15,8 +15,8 @@ once.
 and `DEBUG`, ordered from least to most command output.
 
 ```java
-import com.sqlapp.data.db.command.ConsoleOutputLevel;
-import com.sqlapp.data.db.command.ExportSchemaXmlCommand;
+import dev.sqlapp.data.db.command.ConsoleOutputLevel;
+import dev.sqlapp.data.db.command.ExportSchemaXmlCommand;
 
 ExportSchemaXmlCommand command = new ExportSchemaXmlCommand();
 command.setConsoleOutputLevel(ConsoleOutputLevel.DEBUG);
@@ -75,6 +75,14 @@ or production data.
 
 sqlapp classes use the Log4j 2 API. An application controls appenders, formats,
 destinations, retention, and logger levels through its Log4j configuration.
+
+The sqlapp libraries depend only on `log4j-api`; they do not bring a logging
+backend. Add one to the application, for example
+`runtimeOnly("org.apache.logging.log4j:log4j-core:2.26.1")` for Log4j Core, or
+`log4j-to-slf4j` to send the events to SLF4J and Logback. Without a backend the
+Log4j API prints a warning and writes only errors to the console. The sqlapp
+Gradle plugin and the desktop application already include log4j-core.
+
 A minimal `src/main/resources/log4j2.xml` is:
 
 ```xml
@@ -86,7 +94,7 @@ A minimal `src/main/resources/log4j2.xml` is:
     </Console>
   </Appenders>
   <Loggers>
-    <Logger name="com.sqlapp" level="info"/>
+    <Logger name="dev.sqlapp" level="info"/>
     <Root level="warn">
       <AppenderRef ref="Console"/>
     </Root>
@@ -94,7 +102,7 @@ A minimal `src/main/resources/log4j2.xml` is:
 </Configuration>
 ```
 
-Raise `com.sqlapp` to `debug` temporarily when diagnosing dialect resolution,
+Raise `dev.sqlapp` to `debug` temporarily when diagnosing dialect resolution,
 metadata selection, file handling, or SQL generation. Restore a lower level
 after diagnosis; verbose JDBC and SQL logging can be large and may contain
 schema names, SQL literals, or data values.

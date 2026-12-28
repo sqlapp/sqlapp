@@ -1,0 +1,46 @@
+import org.gradle.api.publish.maven.MavenPublication
+
+// Publication metadata and signing shared by Java libraries, plugins and the BOM.
+plugins {
+	id('maven-publish')
+	id('signing')
+	id('com.gradleup.nmcp')
+}
+
+publishing {
+	publications {
+		withType(MavenPublication).configureEach {
+			pom {
+				name = project.name
+				url = project.url
+				description = project.description
+				inceptionYear = project.inceptionYear
+				licenses {
+					license {
+						name = 'GNU Lesser General Public License v3.0 or later (LGPL-3.0-or-later)'
+						url = 'https://spdx.org/licenses/LGPL-3.0-or-later.html'
+						distribution = 'repo'
+					}
+				}
+				scm {
+					url = project.scmUrl
+					connection = project.scmConnection
+					developerConnection = project.scmDeveloperConnection
+				}
+				developers {
+					developer {
+						id = project.developerId
+						name = project.developerName
+						email = project.developerEmail
+						url = project.developerUrl
+					}
+				}
+			}
+		}
+	}
+}
+
+signing {
+	required = true
+	sign publishing.publications
+}

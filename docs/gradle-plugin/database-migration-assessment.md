@@ -25,11 +25,11 @@ a matching assessment provider is installed.
 
 ## Access to Oracle
 
-In a build applying `java` and `com.sqlapp.db`, using Java 25:
+In a build applying `java` and `dev.sqlapp.db`, using Java 25:
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-oracle:<sqlapp-version>'
 }
 
 tasks.named('assessDatabaseMigration') {
@@ -51,7 +51,7 @@ For SQL Server, use the same task with its runtime provider:
 
 ```groovy
 dependencies {
-    runtimeOnly 'com.sqlapp:sqlapp-core-sqlserver:<sqlapp-version>'
+    runtimeOnly 'dev.sqlapp:sqlapp-core-sqlserver:<sqlapp-version>'
 }
 
 tasks.named('assessDatabaseMigration') {
@@ -256,7 +256,7 @@ command.run();
 var report = command.getReport();
 ```
 
-Import the command from `com.sqlapp.data.db.command.migration.assessment` and
+Import the command from `dev.sqlapp.data.db.command.migration.assessment` and
 `java.io.File`. Standalone Java applications must include `sqlapp-core-mdb` and
 the selected target module (`sqlapp-core-oracle` or `sqlapp-core-sqlserver`) at runtime.
 `sqlapp-command` has no runtime dependency on these dialects. `getReport()` is cleared at the start of each run and becomes
@@ -270,7 +270,7 @@ Use the generic entry point to select another target. The existing
 ## Adding diagnostic support
 
 Common contracts live in `sqlapp-core` under
-`com.sqlapp.data.schemas.migration.assessment`:
+`dev.sqlapp.data.schemas.migration.assessment`:
 
 - `MigrationAssessmentSourceProvider` recognizes a file and returns a
   `MigrationAssessmentSource`: canonical Schemas, collection evidence and

@@ -1,6 +1,6 @@
 import java.io.File;
 
-import com.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
+import dev.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
 
 /** Generates documentation from the fictional model without opening a database. */
 public class GenerateDemo {

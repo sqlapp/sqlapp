@@ -7,7 +7,7 @@ readers, XML files, SQL factories, documentation generation, normalization,
 and migration features. Build or modify this model when an operation should be
 portable across database dialects.
 
-The model is provided by `com.sqlapp:sqlapp-core`. See
+The model is provided by `dev.sqlapp:sqlapp-core`. See
 [Java API getting started](../getting-started/java-api.md) for dependency setup
 and [Published artifacts](../artifacts.md) when live JDBC or database-specific SQL
 also requires a dialect module.
@@ -53,9 +53,9 @@ parent relationship used for qualified names, constraint resolution, XML, and
 SQL generation.
 
 ```java
-import com.sqlapp.data.schemas.Catalog;
-import com.sqlapp.data.schemas.Schema;
-import com.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
 
 Catalog catalog = new Catalog("application");
 Schema schema = new Schema("public");
@@ -79,9 +79,9 @@ represent across dialects. Length, precision, scale, nullability, identity,
 default, remarks, and dialect-specific details are separate properties.
 
 ```java
-import com.sqlapp.data.db.datatype.DataType;
-import com.sqlapp.data.schemas.Column;
-import com.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Table;
 
 Table orders = new Table("orders");
 
@@ -113,6 +113,25 @@ for (Column column : orders.getColumns()) {
     System.out.println(column.getName());
 }
 ```
+
+Named object collections use the following lookup rules:
+
+- `get(name)` returns one object, or null when missing. It looks up a specific
+  name first and then an ordinary name.
+- `getAll(...)` resolves every requested name using the same lookup rules,
+  preserving request order and repeated names. All array, list and collection
+  overloads throw `IllegalArgumentException` identifying the first missing name.
+- `getAllPresent(...)` explicitly skips missing names, preserving request order
+  and repeated names. Bulk lookups reject null inputs and null name elements.
+- `find(name)` returns all ordinary-name matches in collection order and respects
+  `caseSensitive`, as do single and bulk lookups. `findIgnoreCase(name)` explicitly
+  ignores case regardless of that setting. These searches do not match specific
+  names; use them to enumerate routine overloads sharing an ordinary name.
+
+Single and bulk lookups retain their existing specific-name-first selection;
+when selecting a routine overload, pass its specific name rather than relying
+on an ordinary name shared by multiple routines. `Row.getAll(...)` also rejects
+missing column names, while retaining null values of existing columns.
 
 Identifier case and quoting rules differ between databases. Preserve the names
 reported by metadata when round-tripping an existing database, and let the
@@ -186,7 +205,7 @@ that information is available.
 Add an index with references to columns already owned by the table:
 
 ```java
-import com.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.Index;
 
 orders.getIndexes().add(new Index(
         "idx_orders_customer",
@@ -214,8 +233,8 @@ table.
 For code that accepts several XML root types, normalize them to a table list:
 
 ```java
-import com.sqlapp.data.schemas.DbCommonObject;
-import com.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.data.schemas.SchemaUtils;
 
 DbCommonObject<?> root = SchemaUtils.readXml("schema.xml");
 for (Table table : SchemaUtils.toTables(root)) {
@@ -242,6 +261,12 @@ Catalog loaded = SchemaUtils.readXml(file);
 The reader detects the XML root object type. Assign it to the expected type
 when the file contract is known, or read it as `DbCommonObject<?>` and inspect
 the type when a tool accepts several roots.
+
+The root element carries the format version, `formatVersion="1"`. The reader
+rejects any other version with an error instead of reading it with a different
+meaning, and reads a file without the attribute, such as one written by an
+earlier release, as the current version. The constants are in
+`SchemaXmlFormat`.
 
 XML is the interchange boundary used by many Gradle tasks. Keep a reviewed XML
 snapshot when documentation or SQL generation must be reproducible without a

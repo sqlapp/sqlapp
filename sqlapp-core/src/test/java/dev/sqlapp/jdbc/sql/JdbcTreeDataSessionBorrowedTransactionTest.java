@@ -1,0 +1,227 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.jdbc.sql;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.jdbc.sql.JdbcTreeDataExecutionResult.TransactionOutcome;
+
+class JdbcTreeDataSessionBorrowedTransactionTest {
+
+	@Test
+	void writesAreFlushedButNeverCommittedOrRolledBack() throws Exception {
+		try (var raw = database()) {
+			List<String> calls = new ArrayList<>();
+			var connection = recording(raw, calls);
+			var table = table(raw);
+			JdbcTreeDataExecutionResult result;
+			try (var session = new JdbcTreeDataSession(connection, table)) {
+				session.setRootBatchSize(2);
+				result = session.executeInTransaction(active -> {
+					for (int i = 1; i <= 5; i++) {
+						var row = active.newRow(table);
+						row.put("ID", i);
+						row.put("V", i * 10);
+						row.insert();
+					}
+				});
+			}
+			assertTrue(result.successful());
+			assertEquals(TransactionOutcome.PENDING, result.remainingTransaction());
+			assertEquals(0, result.commits());
+			assertFalse(calls.contains("commit"), calls.toString());
+			assertFalse(calls.stream().anyMatch(c -> c.startsWith("rollback")), calls.toString());
+			assertFalse(calls.stream().anyMatch(c -> c.startsWith("setAutoCommit") || c.equals("close")),
+					calls.toString());
+			// Flushed into the open transaction; the caller decides.
+			assertEquals(5, count(raw));
+			raw.rollback();
+			assertEquals(0, count(raw));
+		}
+	}
+
+	@Test
+	void failureLeavesTheRollbackToTheCaller() throws Exception {
+		try (var raw = database()) {
+			List<String> calls = new ArrayList<>();
+			var connection = recording(raw, calls);
+			var table = table(raw);
+			try (var session = new JdbcTreeDataSession(connection, table)) {
+				var failure = assertThrows(IllegalStateException.class, () -> session.executeInTransaction(active -> {
+					var row = active.newRow(table);
+					row.put("ID", 1);
+					row.insert();
+					throw new IllegalStateException("business failure");
+				}));
+				var evidence = JdbcTreeDataExecutionFailure.result(failure).orElseThrow();
+				assertEquals(TransactionOutcome.PENDING, evidence.remainingTransaction());
+			}
+			assertFalse(calls.stream().anyMatch(c -> c.startsWith("rollback") || c.equals("commit")), calls.toString());
+			raw.rollback();
+		}
+	}
+
+	@Test
+	void settingsThatCommitAreRejectedBeforeAnySql() throws Exception {
+		try (var raw = database()) {
+			var table = table(raw);
+			try (var session = new JdbcTreeDataSession(raw, table)) {
+				session.setCommitEveryRootBatches(1);
+				assertThrows(IllegalStateException.class, () -> session.executeInTransaction(active -> {
+					fail("work must not run");
+				}));
+			}
+			try (var session = new JdbcTreeDataSession(raw, table)) {
+				session.setRestart(JdbcTreeDataRestart.selfExcluding());
+				assertThrows(IllegalStateException.class, () -> session.executeInTransaction(active -> {
+					fail("work must not run");
+				}));
+			}
+			// Set from the work: the setter fails before the setting can reach SQL.
+			List<String> calls = new ArrayList<>();
+			var recorded = recording(raw, calls);
+			for (var restart : List.of(JdbcTreeDataRestart.selfExcluding(),
+					JdbcTreeDataRestart.checkpoint("job", List.of("ID"), untouchedStore()))) {
+				try (var session = new JdbcTreeDataSession(recorded, table)) {
+					var failure = assertThrows(IllegalStateException.class,
+							() -> session.executeInTransaction(active -> {
+								active.setRestart(restart);
+								fail("setRestart must fail");
+							}));
+					assertTrue(failure.getMessage().contains("restart"), failure.getMessage());
+					assertEquals(JdbcTreeDataRestart.none(), session.getRestart());
+				}
+			}
+			try (var session = new JdbcTreeDataSession(recorded, table)) {
+				session.setRootBatchSize(1);
+				var failure = assertThrows(IllegalStateException.class, () -> session.executeInTransaction(active -> {
+					var row = active.newRow(table);
+					row.put("ID", 1);
+					row.insert();
+					active.setCommitEveryRootBatches(1);
+					fail("setCommitEveryRootBatches must fail");
+				}));
+				assertTrue(failure.getMessage().contains("periodically"), failure.getMessage());
+				assertEquals(Long.MAX_VALUE, session.getCommitEveryRootBatches());
+			}
+			assertFalse(calls.stream().anyMatch(c -> c.equals("commit") || c.startsWith("rollback")), calls.toString());
+			raw.rollback();
+			raw.setAutoCommit(true);
+			try (var session = new JdbcTreeDataSession(raw, table)) {
+				assertThrows(IllegalStateException.class, () -> session.executeInTransaction(active -> {
+				}));
+			}
+		}
+	}
+
+	@Test
+	void versionColumnsAreCheckedAndIncremented() throws Exception {
+		try (var raw = database()) {
+			try (var statement = raw.createStatement()) {
+				statement.execute("INSERT INTO CHILD_TABLE VALUES(1, 5)");
+				statement.execute("INSERT INTO CHILD_TABLE VALUES(2, 5)");
+			}
+			var table = table(raw);
+			table.getColumns().add(new Column("NAME").setDataType(DataType.VARCHAR).setLength(10));
+			try (var statement = raw.createStatement()) {
+				statement.execute("ALTER TABLE CHILD_TABLE ADD NAME VARCHAR(10)");
+			}
+			try (var session = new JdbcTreeDataSession(raw, table)) {
+				session.setVersionColumn(t -> t.getColumns().get("V"));
+				session.executeInTransaction(active -> {
+					version(active, table, 1, 5).update();
+					version(active, table, 2, 5).delete();
+					version(active, table, 3, 8).insert();
+				});
+				assertEquals(14, sum(raw), "1 incremented to 6, 2 deleted, 3 inserted with 8");
+				for (Integer stale : java.util.Arrays.asList(5, null)) {
+					var conflict = assertThrows(OptimisticLockException.class,
+							() -> session.executeInTransaction(active -> version(active, table, 1, stale).update()));
+					assertEquals(1, conflict.getRows().size());
+				}
+				assertThrows(SQLException.class,
+						() -> session.executeInTransaction(active -> version(active, table, 1, 6).merge()));
+			}
+			raw.rollback();
+		}
+	}
+
+	private static dev.sqlapp.data.schemas.Row version(JdbcTreeDataSession session, Table table, int id,
+			Integer version) throws SQLException {
+		var row = session.newRow(table);
+		row.put("ID", id);
+		row.put("V", version);
+		row.put("NAME", "n" + id);
+		return row;
+	}
+
+	private static long sum(Connection connection) throws SQLException {
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery("SELECT SUM(V) FROM CHILD_TABLE")) {
+			rows.next();
+			return rows.getLong(1);
+		}
+	}
+
+	/** A checkpoint store that fails if the session ever uses it. */
+	private static dev.sqlapp.jdbc.bulk.migration.TransactionalBulkMigrationCheckpointStore untouchedStore() {
+		return (dev.sqlapp.jdbc.bulk.migration.TransactionalBulkMigrationCheckpointStore) Proxy.newProxyInstance(
+				JdbcTreeDataSessionBorrowedTransactionTest.class.getClassLoader(),
+				new Class<?>[] { dev.sqlapp.jdbc.bulk.migration.TransactionalBulkMigrationCheckpointStore.class },
+				(proxy, method, args) -> {
+					throw new AssertionError("checkpoint store used: " + method.getName());
+				});
+	}
+
+	private static Connection recording(Connection real, List<String> calls) {
+		return (Connection) Proxy.newProxyInstance(JdbcTreeDataSessionBorrowedTransactionTest.class.getClassLoader(),
+				new Class<?>[] { Connection.class }, (proxy, method, args) -> {
+					calls.add(method.getName());
+					try {
+						return method.invoke(real, args);
+					} catch (InvocationTargetException e) {
+						throw e.getCause();
+					}
+				});
+	}
+
+	private static Table table(Connection connection) throws SQLException {
+		var table = new Table("CHILD_TABLE").setSchemaName("PUBLIC");
+		table.setDialect(DialectResolver.getInstance().getDialect(connection));
+		table.getColumns().add(new Column("ID").setDataType(DataType.INT).setNotNull(true));
+		table.getColumns().add(new Column("V").setDataType(DataType.INT));
+		table.setPrimaryKey((String) null, table.getColumns().get("ID"));
+		return table;
+	}
+
+	private static Connection database() throws SQLException {
+		var connection = DriverManager.getConnection("jdbc:hsqldb:mem:" + UUID.randomUUID(), "sa", "");
+		try (var statement = connection.createStatement()) {
+			statement.execute("CREATE TABLE CHILD_TABLE(ID INT PRIMARY KEY, V INT)");
+		}
+		connection.setAutoCommit(false);
+		return connection;
+	}
+
+	private static long count(Connection connection) throws SQLException {
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery("SELECT COUNT(*) FROM CHILD_TABLE")) {
+			rows.next();
+			return rows.getLong(1);
+		}
+	}
+}

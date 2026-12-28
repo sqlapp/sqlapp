@@ -1,0 +1,204 @@
+# Index maintenance
+
+Index maintenance measures the fragmentation of the indexes of a database and
+runs `REORGANIZE` or `REBUILD` on each index, or each partition of a
+partitioned index, by thresholds. It is the `indexes` section of the
+maintenance policy file and runs with the other kinds of maintenance in
+`planMaintenance` and `applyMaintenance`. See
+[partition maintenance](partition-maintenance.md) for the tasks, run records
+and approved plans that all kinds share. An apply of several kinds runs indexes
+last, so a row purge is followed by the rebuild it calls for.
+
+By default index maintenance never blocks a table: a rebuild runs online and,
+where it can, resumable. An offline rebuild runs only when `allowedOperations`
+contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
+It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
+
+Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
+Managed Instance, and [PostgreSQL 10 and later](#postgresql). Every other
+database, including SQL Server 2000 and the products built on PostgreSQL, is
+reported as `UNSUPPORTED`. The design is in
+[database maintenance](../development/maintenance.md#index-maintenance).
+
+## Minimal example
+
+```yaml
+# maintenance.yaml
+indexes:
+  - id: all-tables
+```
+
+```groovy
+tasks.named('planMaintenance') {
+    dataSource { url = 'jdbc:sqlserver://localhost;databaseName=app' }
+    policyFile = file('maintenance.yaml')
+    outputFile = layout.buildDirectory.file('maintenance/plan.json')
+}
+
+tasks.named('applyMaintenance') {
+    dataSource { url = 'jdbc:sqlserver://localhost;databaseName=app' }
+    policyFile = file('maintenance.yaml')
+    maxDuration = 'PT2H'
+}
+```
+
+The policy covers every user table. For each index with at least 1000 pages,
+fragmentation below 10% needs nothing, 10% up to but not including 30% needs
+`REORGANIZE`, and 30% or more needs `REBUILD`. On an edition without online
+rebuilds, such as Standard, a needed rebuild becomes `REORGANIZE`. No index
+operation starts after two hours, and a resumable rebuild pauses at that point.
+
+## Policy settings
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `id` | required | Unique in the whole policy file, including the other sections. |
+| `tables` | every user table | `table` or `schema.table`. An unqualified name must resolve to one table. A table may belong to one index policy only. |
+| `excludeTables` | none | Names to leave out, with `*` as a wildcard: `dbo.staging_*`, `*_archive`. A pattern without a schema matches the table name. A pattern that matches nothing gives a warning. |
+| `minPageCount` | `1000` | Smaller index partitions are never maintained. |
+| `reorganizeFrom` | `10` | Percent fragmentation from which `REORGANIZE` is needed. |
+| `rebuildFrom` | `30` | Percent fragmentation from which `REBUILD` is needed. Not lower than `reorganizeFrom`. |
+| `scanMode` | `LIMITED` | Mode of `sys.dm_db_index_physical_stats`: `LIMITED`, `SAMPLED` or `DETAILED`. Only `SAMPLED` and `DETAILED` measure page density. |
+| `rebuild.online` | `REQUIRED` | `REQUIRED`: never offline; `offlineFallback` decides when online is not possible. `PREFERRED`: offline when online is not possible and `INDEX_REBUILD_OFFLINE` is allowed, otherwise `offlineFallback`. `OFF`: always offline, which needs `INDEX_REBUILD_OFFLINE`. |
+| `rebuild.offlineFallback` | `REORGANIZE` | `REORGANIZE` or `SKIP`. |
+| `rebuild.resumable` | `PREFERRED` | `PREFERRED`: resumable where possible. `REQUIRED`: an index that cannot be rebuilt resumably is `UNSUPPORTED`. `OFF`. |
+| `rebuild.maxDop` | server setting | `MAXDOP`, 0 to 64. |
+| `rebuild.sortInTempdb` | `false` | `SORT_IN_TEMPDB = ON`; cannot be combined with resumable rebuilds. |
+| `rebuild.waitAtLowPriority` | not used | `{ maxDuration: PT5M, abortAfterWait: SELF }` for online rebuilds from SQL Server 2014. `maxDuration` is in whole minutes; `abortAfterWait` is `NONE` (default), `SELF` or `BLOCKERS`. |
+| `statementTimeout` | `PT2H` | Longest time of one statement, `PT1S` to `P1D`. |
+
+Thresholds are half-open: fragmentation of exactly `rebuildFrom` is a rebuild.
+`resumable: REQUIRED` with `sortInTempdb: true` or with `online: OFF` is an
+error. Every error names its place, such as `indexes[0].rebuildFrom`, and the
+file is refused as a whole.
+
+These indexes are not maintained, and each one is reported with the reason:
+heaps, disabled and hypothetical indexes, memory-optimized tables, and
+columnstore, XML, spatial and other special indexes. An index with
+`ALLOW_PAGE_LOCKS = OFF` cannot be reorganized. When it needs a `REORGANIZE`,
+it is rebuilt online instead when that is possible, and skipped otherwise.
+
+## What each SQL Server version can do
+
+| Feature | Available |
+|---|---|
+| `REORGANIZE`, `REBUILD`, one partition | 2005 |
+| Online rebuild | Enterprise, Developer and Evaluation editions; Azure SQL |
+| Online rebuild of an index with `(max)` or `xml` data | 2012 (`text`, `ntext` and `image` never) |
+| Online rebuild of one partition, `waitAtLowPriority` | 2014 |
+| Resumable rebuild | 2017; not for an index with a computed or `timestamp` key column or with LOB included columns |
+
+sqlapp reads the edition and version when it runs. Each plan item gives the
+reason when a feature is not available.
+
+## PostgreSQL
+
+PostgreSQL uses the same policy, plan and apply, with these differences:
+
+- The database needs the `pgstattuple` extension (`CREATE EXTENSION pgstattuple`)
+  and the user the right to run `pgstatindex`, for example through the role
+  `pg_stat_scan_tables`. Without them the plan is `VALIDATION_FAILED` and an
+  apply is `NOT_APPLIED`.
+- Fragmentation is `leaf_fragmentation` of `pgstatindex`, page density is
+  `avg_leaf_density`, and the page count is the size of the whole index.
+  `pgstatindex` always reads the whole index, so `scanMode` changes nothing.
+  Only fragmentation decides: an index with few but well-ordered entries on its
+  pages has a low page density in the plan and is not rebuilt.
+- A rebuild is `REINDEX INDEX CONCURRENTLY` from PostgreSQL 12. PostgreSQL 10 and
+  11 have only the blocking `REINDEX INDEX`, which runs with `online: PREFERRED`
+  or `OFF` when `INDEX_REBUILD_OFFLINE` is allowed.
+- There is no `REORGANIZE`: an index from `reorganizeFrom` up to `rebuildFrom` is
+  `SKIPPED` with the reason. There is no resumable rebuild. A policy that sets
+  `maxDop`, `sortInTempdb` or `waitAtLowPriority` is an error.
+- A partitioned table stands for all its partitions. Name the partitioned table in
+  `tables`; the plan lists the index of each partition under its own name.
+- Only valid B-tree indexes are maintained. Other index methods, indexes of
+  exclusion constraints and invalid indexes are reported as `EXCLUDED`.
+- The user must own the tables, or have `MAINTAIN` on them from PostgreSQL 17.
+
+`REINDEX INDEX CONCURRENTLY` waits for older transactions. When it fails, for example
+at `statementTimeout` or the lock timeout, PostgreSQL keeps the old index and leaves an
+invalid one with the suffix `_ccnew` or `_ccold`. sqlapp reports it as `EXCLUDED` in
+the next plan and does not drop it; drop it yourself with `DROP INDEX CONCURRENTLY`.
+
+## Planning
+
+`planMaintenance` writes the `indexes` section of the plan: for each policy the
+status, the tables and the issues, and for each index partition the measured
+fragmentation, page count and page density, the action (`NONE`, `REORGANIZE`,
+`REBUILD`, `EXCLUDED`, `SKIPPED`, `UNSUPPORTED` or `INVALID`), whether a rebuild
+is online and resumable, the fallback, the rule that matched and the reasons.
+The plan measures every table in one statement for each scan mode.
+
+| Plan status | Meaning |
+|---|---|
+| `CHANGES` | At least one index needs an operation. |
+| `NO_CHANGE` | No index needs an operation. |
+| `UNSUPPORTED` | The database has no index maintenance. |
+| `VALIDATION_FAILED` | A table is not found or is ambiguous, a table is in two index policies, the settings conflict, the user lacks `VIEW DATABASE STATE` (or `VIEW DATABASE PERFORMANCE STATE` on 2022 and later), or a measurement is not one row per index partition. |
+
+The task fails after writing the plan when a policy is `UNSUPPORTED` or
+`VALIDATION_FAILED`, unless `failOnProblems = false`.
+
+## Applying
+
+For each table, `applyMaintenance`:
+
+1. takes the run lock of the table, which partition maintenance and row purge
+   share; a table locked by another run is `DEFERRED_CONCURRENT`;
+2. checks `ALTER` permission on the table, then measures its indexes again and
+   decides again;
+3. with `approvedPlanFile`, refuses an operation heavier than the approved one
+   (`REBUILD` where `REORGANIZE` was approved, or an index that was not in the
+   plan) as `NOT_APPROVED`; a lighter operation runs;
+4. records the start, then runs each operation in its own statement with the
+   `statementTimeout` of the policy.
+
+`maxDuration` limits the whole apply. No index operation starts after it. A
+resumable rebuild gets `MAX_DURATION` from the smaller of the time left and
+`statementTimeout`, in whole minutes. A rebuild that reaches it is paused, not
+rolled back, and is `DEFERRED_BUDGET`; a later run resumes it.
+
+A paused resumable rebuild that an earlier run of sqlapp recorded is resumed
+when the index still needs a rebuild, and aborted otherwise. A paused rebuild
+that sqlapp did not start is reported as `EXCLUDED` and left alone. This
+includes a rebuild whose run crashed before it recorded the pause. Resume or
+abort such a rebuild yourself.
+
+| Status | Fails the task | Meaning |
+|---|---|---|
+| `APPLIED` | No | The operation ran. |
+| `NO_CHANGE` | No | The index needs nothing, or the operation was skipped. |
+| `EXCLUDED` | No | The index is not maintained; see the reason. |
+| `NOT_ALLOWED` | No | The rebuild is offline and `INDEX_REBUILD_OFFLINE` is not allowed, and there is no fallback. |
+| `NOT_APPROVED` | No | The policy or the operation is not in the approved plan. |
+| `DEFERRED_CONCURRENT` | No | Another run holds the lock of the table. |
+| `DEFERRED_BUDGET` | No | `maxDuration` is used up, or a resumable rebuild was paused. |
+| `UNSUPPORTED` | No | The database or the index cannot do what the policy requires. |
+| `VALIDATION_FAILED` | Yes | The policy has errors. |
+| `NOT_APPLIED` | Yes | A check failed: read-only database, permissions or another database than the approved plan's. |
+| `FAILED` | Yes | The statement failed. The other indexes and tables still run. |
+
+## Run records
+
+Index maintenance writes into the run directory of the apply, next to the
+records of the other kinds:
+
+```text
+maintenance/runs/20261225T030000Z-<run id>/
+  run.json                   # the run; its indexes section has every result
+  indexes-<object id>.json   # one table: STARTED with the decisions, then the results
+```
+
+A record holds the decisions with their measurements, the statements run,
+the time each took and the SQLSTATE of a failure. For a paused rebuild it also
+holds the start time the server gave it.
+
+## Java and command APIs
+
+`PlanMaintenanceCommand` and `ApplyMaintenanceCommand` run the `indexes`
+section; their `getIndexResults()` and `getIndexResult()` return the detailed
+results. Below the commands, `IndexMaintenance.plan` plans policies on a
+connection, `IndexPlanner.decide` decides for one measured index without
+database access, and `IndexApplier.apply` applies, with an `IndexRunRecorder`
+of your own if needed. A dialect provides `Dialect.createIndexMaintenanceSupport()`.

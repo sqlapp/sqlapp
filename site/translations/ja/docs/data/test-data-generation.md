@@ -11,7 +11,7 @@ sqlapp を使用して、反復可能な開発、統合テスト、および負�
 プラグインを適用し、[Gradle クイック スタート](../gradle-plugin/getting-started.md) で説明されているように JDBC ドライバーと一致するDialectを宣言した後、これらのタスクを `build.gradle` に登録します。プロパティ ファイルには、文書化された DataSource 形式を使用して、使い捨て開発/テスト データベースを記述する必要があります。
 
 ```groovy
-tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -21,7 +21,7 @@ tasks.register('generateDataConfig', com.sqlapp.gradle.plugins.GenerateDataConfi
     onlyCurrentSchema = true
 }
 
-tasks.register('generateData', com.sqlapp.gradle.plugins.GenerateDataTask) {
+tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     dataSource {
         properties 'test-datasource.properties'
     }
@@ -79,6 +79,31 @@ INSERT パスは、JDBC `addBatch` および `executeBatch` と構成された `
 
 `insertMethod` は行の書き込み方法を選びます。`JDBC_BATCH`（既定）は `insertSql` を使う JDBC バッチです。`AUTO` は通常の INSERT と同じ行を書ける場合にデータベースのバルク挿入（PostgreSQL COPY、MySQL LOAD DATA、SQL Server bulk copy）を使い、それ以外は JDBC バッチに戻ります。`NATIVE` はバルク挿入を必須にします。カスタマイズされた `insertSql`、identity 列を持つテーブル、既存行をスキップする既定の INSERT（一意キー）には使いません。テーブルを1回で書くため `batchesPerCommit` は適用されません。
 
+1つの `insertSql` で、親と子の行を挿入できます。`/*%statement generatedKeys=true*/` を付けると、
+そのステートメントで生成されたキーが、列名と同じ名前で後のステートメントに渡ります。
+
+```sql
+/*%statement generatedKeys=true*/
+INSERT INTO orders (name) VALUES (/*NAME*/'x');
+INSERT INTO order_lines (order_id) VALUES (/*ID*/0);
+```
+
+ステートメントは、そのデータベースのスクリプトと同じ方法で区切ります。SQL Server と SAP ASE では `GO` です。
+キーを使える後のステートメントがない場合と、データベースが各行に1つのキーを返さない場合、実行は失敗します。
+JDBC バッチのキーを返さないデータベースでは、このような行を1行ずつ挿入します。
+
+PostgreSQL 18、MySQL 8.4、MariaDB 11.8、SQL Server 2022、Oracle 23、Db2 12.1、Firebird 5、Informix 14.10、
+SAP ASE、TiDB 8.5、OceanBase 4.3、openGauss 7.0、CockroachDB 25.4、YugabyteDB 2026.1、AlloyDB Omni 16、
+Spanner エミュレーターでテストしています。
+
+SAP HANA と Vertica の JDBC ドライバーは生成されたキーを返さないため、`generatedKeys=true` は失敗します。
+その場合は付けずに、`dmlBatchSize` を 1 にして、後のステートメントに、SAP HANA では
+`CURRENT_IDENTITY_VALUE()`、Vertica では列のシーケンスの `CURRVAL` を書いてください。
+
+MySQL Connector/J は `startValueSql` のすべての行をメモリに保持します。結果が非常に大きい場合は、
+JDBC URL に `useCursorFetch=true` を追加してください。Vertica と Spanner は、これらの行を開いたまま
+コミットできないため、`batchesPerCommit` を設定しないでください。
+
 ルックアップ クエリ/ファイルの結果はメモリにキャッシュされるため、JDBC バッチ処理は一定の総メモリ使用量を意味しません。ルックアップ データセットのサイズを適切に保ち、生成されるボリュームを増やすときにヒープの使用量と挿入時間を測定します。
 
 ## スケールアップする前に結果を確認する {#check-the-result-before-scaling-up}
@@ -91,3 +116,4 @@ INSERT パスは、JDBC `addBatch` および `executeBatch` と構成された `
 レビューした生成ルールをテスト シナリオとともに保存します。ランダム選択とカスタム関数により、実行間で正確な値が変更される可能性があります。正確な再現性が必要な場合は、決定論的なルールを使用します。
 
 再開可能性と検証を備えた既存の行転送の場合は、[バルク移行](../migration/README.md) を使用します。すでに用意されているデータファイルをインポートするには、[データのインポート/エクスポートタスク](../gradle-plugin/custom-tasks-and-migrations.md)を使用します。
+YAMLのフィールド、MVELコンテキスト変数、組み込みヘルパー関数の一覧は、[テストデータ生成 YAML・MVEL リファレンス](generator-reference.md)を参照してください。

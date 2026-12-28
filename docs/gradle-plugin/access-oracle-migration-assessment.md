@@ -109,7 +109,7 @@ command.run();
 var report = command.getReport();
 ```
 
-Import the command from `com.sqlapp.data.db.command.migration.assessment`.
+Import the command from `dev.sqlapp.data.db.command.migration.assessment`.
 `getReport()` is reset at the start of each run and is populated only after a
 report is written. It remains available if the blocker gate subsequently fails.
 

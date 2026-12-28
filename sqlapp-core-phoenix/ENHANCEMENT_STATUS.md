@@ -285,7 +285,7 @@ On 2026-11-26 the Phoenix 5.3.2 isolated sequence-cache probe created
 START WITH 100 INCREMENT BY 1 CACHE 10. After returning 100, the
 SYSTEM.SEQUENCE CURRENT_VALUE was 110 while the next client value was
 101. Catalog CURRENT_VALUE is therefore not used to populate the
-model's lastValue or infer an exact next value for migration.
+model's nextValue or infer an exact next value for migration.
 
 An isolated Phoenix 5.3.2 / HBase 2.5.14 / Omid 1.1.3 probe verified that
 DELETE and UPSERT can be rolled back together on a transactional table.

@@ -1,0 +1,30 @@
+// Run from the sqlapp checkout, not from this example: publishes the plugin, the dialects
+// that the example uses and the sqlapp modules that they need to the local Maven repository.
+// Unsigned and without Javadoc, so only for local use and CI.
+gradle.projectsEvaluated {
+    def root = gradle.rootProject
+    // Init scripts also run for included builds such as build-logic.
+    if (root.findProject(':sqlapp-gradle-plugin') == null) {
+        return
+    }
+    def modules = [] as LinkedHashSet
+    def pending = [':sqlapp-gradle-plugin', ':sqlapp-core-hsql', ':sqlapp-core-postgres']
+    while (!pending.empty) {
+        def path = pending.remove(0)
+        if (modules.add(path)) {
+            root.project(path).configurations.runtimeClasspath.allDependencies
+                    .withType(ProjectDependency).each { pending << it.path }
+        }
+    }
+    modules.each { path ->
+        def module = root.project(path)
+        module.signing.required = false
+        module.tasks.withType(Sign).configureEach { enabled = false }
+        module.tasks.withType(Javadoc).configureEach { enabled = false }
+    }
+    root.tasks.register('publishForExample') {
+        group = 'publishing'
+        description = 'Publishes the modules that examples/gradle uses to the local Maven repository.'
+        dependsOn modules.collect { "${it}:publishToMavenLocal" }
+    }
+}

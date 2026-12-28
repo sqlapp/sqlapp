@@ -37,16 +37,127 @@ column a `scale` with its fractional seconds digits, because the default differs
 between databases. All problems are reported together. Use `@DbIndex` for
 indexes, and `typeName` for a database type such as `jsonb`.
 
+### Indexes
+
+`@DbIndex` takes property names for the keys. `where` makes a partial or filtered
+index, and `includes` adds non-key columns:
+
+```java
+@DbIndex(name = "ux_employee_active_email", properties = "email",
+    unique = true, where = "deleted_at IS NULL")
+@DbIndex(name = "ix_employee_department", properties = "departmentId",
+    includes = {"name", "email"})
+```
+
+`where` is SQL as written after WHERE, without the keyword, using the database
+column names; property names are not replaced. `includes` takes property names,
+which must not be keys; their order means nothing, and sqlapp writes them ordered
+by column name. A unique partial index is unique only among the rows that satisfy
+the predicate: it is no key for merges or foreign keys.
+
+A predicate or included columns that Java does not state keep their baseline
+value, also when the keys or uniqueness change. `noWhere = true` and
+`noIncludes = true` remove them. A changed predicate follows the rule of CHECK
+conditions: a different text against an exported baseline fails, and the
+previous reviewed candidate with `baselineReportFile` allows the change. Changing
+a predicate or the included columns recreates the index.
+
+The task fails when the database cannot create the feature instead of leaving it
+out. sqlapp writes predicates for PostgreSQL, SQL Server 2008 and later, SQLite,
+Firebird 5 and later, Spanner and Db2 for i, and included columns for PostgreSQL
+11 and later, SQL Server 2005 and later, Cockroach, Spanner, Phoenix and unique
+indexes of Db2 for z/OS, each with its own restrictions. On SQL Server an index with
+included columns and no stated kind is a nonclustered rowstore index.
+
+### CHECK constraints
+
+`@DbCheck` declares a table CHECK constraint. Write the condition without the
+`CHECK` keyword, in SQL that uses the final column names:
+
+```java
+@DbTable("EMP")
+@DbCheck(name = "CK_EMP_SALARY", expression = "SALARY >= 0")
+public class Employee { ... }
+```
+
+The text is used as written. `nameCase`, Java property names and
+`columnRenamesFile` do not change it, and it is not translated between
+databases. Unquoted names follow the case folding of the database: when the
+generated DDL quotes a column, as H2 does for lower-case names, quote it the same
+way in the condition (`"salary" >= 0`). The report notes every declared condition
+(`EXPRESSION_AS_WRITTEN`) and every table whose renamed columns may still appear
+in a condition (`EXPRESSION_ON_RENAMED_TABLE`).
+
+When the baseline already has a CHECK constraint of that name, a text that is
+equal after ignoring whitespace and enclosing parentheses keeps the baseline text
+and generates no SQL. Any other difference fails the task, because the database
+may have rewritten the same condition, for example to `([SALARY]>=(0))`. Declare
+the baseline text when both mean the same.
+
+To change a condition on purpose, use the reviewed `candidate-schema.xml` of the
+previous run as `baselineFile` and its `java-schema-report.json` as
+`baselineReportFile`. The task checks that the report records that candidate,
+ignoring CRLF line ends, and then replaces a CHECK constraint of the previous
+`managedScopeFile` whose condition changed. The report notes it as
+`EXPRESSION_REPLACED`; adding the new constraint checks every existing row.
+With an exported baseline, declare the new condition under a new name and drop
+the old constraint in `dropsFile`.
+
+### Sequences
+
+`@DbSequence` declares a schema-level sequence. It uses the schema of the
+declaring table unless it names one. Several classes may declare the same
+sequence when they state the same values; different values are an error.
+
+```java
+@DbTable("ORDERS")
+@DbSequence(name = "ORDER_NO_SEQ", start = 1000, startSpecified = true)
+public record Order(@DbId int id,
+        @DbColumn(defaultValue = "NEXT VALUE FOR ORDER_NO_SEQ") Long no) { }
+```
+
+Set `startSpecified` or `incrementSpecified` to state a value, so that `0` and
+negative values can be stated too. A value without its flag and an increment of
+`0` are errors. An unstated value of a new sequence is left to the database's
+default, and the report notes it as `SEQUENCE_DATABASE_DEFAULTS`. Bounds, cache
+and cycle settings go in a supplement file, which must agree with the stated
+values. The task fails when sqlapp cannot create sequences for the database.
+
+The start applies when the sequence is created. When the baseline already has
+the sequence, the baseline start is kept and the report notes
+`SEQUENCE_START_KEPT`, because changing it would restart a live sequence.
+Restart one with a reviewed migration. A changed increment is changed.
+
+`@DbGenerated(sequence = "ORDER_NO_SEQ")` makes the column take its values from
+a sequence that is declared, or in the baseline or a supplement. Write
+`SCHEMA.NAME` for a sequence of another schema; an unqualified name is looked up
+in the table's schema first, and an ambiguous or unknown name is an error, as is
+a sequence on an identity column. Where sqlapp can fetch sequence values before
+an INSERT, as on H2, PostgreSQL, Oracle or SQL Server 2012 and later, it fills
+the property. On other databases the task fails unless the CREATE TABLE uses the
+sequence, for example through a `defaultValue` such as
+`NEXT VALUE FOR ORDER_NO_SEQ`. State such a default also when other programs
+insert rows.
+
+A declared sequence is recorded in `managed-scope.yaml`. A sequence that a
+column only uses is not managed. A sequence that is no longer declared is kept,
+until it is dropped with `kind: SEQUENCE` in `dropsFile` or with
+`completeScope = true`. A drop fails while a column or a view, trigger or routine
+of the Schema still uses the sequence. It also fails when the same run stops
+those uses: some databases' SQL would drop the sequence first. Remove the uses
+in one migration, and drop the sequence in the next. SQL outside the Schema,
+such as application queries, is not checked.
+
 ## Run the task
 
 ```groovy
 plugins {
     id 'java'
-    id 'com.sqlapp.db' version '<sqlapp-version>'
+    id 'dev.sqlapp.db' version '<sqlapp-version>'
 }
 
 dependencies {
-    implementation 'com.sqlapp:sqlapp-jdbc:<sqlapp-version>'
+    implementation 'dev.sqlapp:sqlapp-jdbc:<sqlapp-version>'
 }
 
 generateJavaSchema {
@@ -73,9 +184,24 @@ generateJavaSchema {
 | `candidate-schema.xml` | The desired schema, usable by `generateHtmlDocs`, `diagnoseDdlRisk` and the other Schema XML tasks |
 | `schema-changes.sql` | SQL from the baseline to the candidate; empty without differences |
 | `managed-scope.yaml` | The objects that Java manages; commit it after the review and pass it to the next run |
-| `java-schema-report.json` | Fingerprints, resolved table and column names, and notes |
+| `java-schema-report.json` | `status`, fingerprints, resolved table and column names, and notes |
 
 Equal inputs produce the same bytes. The task never overwrites its inputs.
+
+When the declarations cannot be compiled or their SQL cannot be generated, the
+task fails and the directory holds only `java-schema-report.json` with
+`"status": "FAILED"`, `"executablePlan": false`, the failing `stage` and all
+errors, and, when the compiler got that far, `partial-candidate-schema.xml` for
+diagnosis. The candidate, SQL and scope of an earlier run are removed, so a
+stale `schema-changes.sql` is never taken for this run's output. The partial
+candidate is incomplete: do not use it as a baseline. A failed report is also
+rejected as `baselineReportFile`. Configuration errors, such as an unknown
+database or a missing input file, still leave the directory unchanged.
+
+`structuralFingerprint` in `inputs` covers only what shapes the Schema: tables,
+columns and their annotations, mapping settings, supplements, drops, renames and
+settings. `@DbVersion`, `@DbChildren` and other runtime-only metadata do not
+change it. `fingerprintVersion` records the algorithm.
 
 ## What changes and what does not
 
@@ -90,18 +216,22 @@ Equal inputs produce the same bytes. The task never overwrites its inputs.
   [column rename declarations](column-renames.md) as for `generateDiffSql`.
 
 ```yaml
-formatVersion: 1
+formatVersion: 2
 drops:
-  - kind: COLUMN      # TABLE, COLUMN, CONSTRAINT or INDEX
-    schema: public    # optional when the table name is unique
-    table: emp
+  - kind: COLUMN      # TABLE, COLUMN, CONSTRAINT, INDEX or SEQUENCE
+    schema: public    # optional when the table or sequence name is unique
+    table: emp        # not for SEQUENCE
     name: status      # not for TABLE
 ```
+
+`formatVersion: 1` files are still read, without `SEQUENCE`. The task writes
+`managed-scope.yaml` with `formatVersion: 2`, which adds `sequences`; a version 1
+scope is read as having no managed sequences.
 
 ## Add what Java cannot state
 
 `supplementFiles` takes Schema XML files with check constraints, partitions,
-sequences, views, or further column details. A value that the supplement and Java
+sequences, views, expression or vendor-specific indexes, or further column details. A value that the supplement and Java
 state differently is an error.
 
 ## Optional settings
@@ -111,6 +241,7 @@ state differently is an error.
 | `defaultSchema` | Schema of tables that name none. Not needed when the baseline has one schema. Without a baseline it is taken as existing, while other schemas are created |
 | `nameCase` | `LOWER` (default) or `UPPER`, for new names that follow the naming convention |
 | `databaseProduct`, `databaseVersion` | The target, when the baseline does not name it |
+| `baselineReportFile` | The report of the run whose candidate is `baselineFile`; allows intended changes of declared CHECK conditions. The report records `baselineProvenance` as `NONE`, `EXPORTED_OR_UNKNOWN` or `DECLARATION_CANDIDATE` |
 | `runtimeClasspath` | Where the classes are read from; the `main` source set output is included |
 | `outputDirectory` | `build/java-schema` by default |
 

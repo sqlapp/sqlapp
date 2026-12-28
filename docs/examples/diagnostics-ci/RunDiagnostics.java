@@ -1,7 +1,7 @@
 import java.io.File;
 
-import com.sqlapp.data.db.command.diagnostics.CheckSchemaDriftCommand;
-import com.sqlapp.data.db.command.diagnostics.DiagnoseDdlRiskCommand;
+import dev.sqlapp.data.db.command.diagnostics.CheckSchemaDriftCommand;
+import dev.sqlapp.data.db.command.diagnostics.DiagnoseDdlRiskCommand;
 
 /**
  * Runs the DDL risk diagnostics and the schema drift match check on the

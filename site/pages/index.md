@@ -57,7 +57,7 @@ erDiagram
 
 In the generated HTML site, clicking a table heading in the SVG diagram opens its full definition, partitioning/tablespace details, constraints, and dialect-specific `CREATE` DDL—and browser Back restores your zoom, pan, search, and selection.
 
-- **Try the live generated output right now**: [Clickable ER diagram](/sqlapp/demos/offline-demo/relationships.html) · [20-table business database reference](/sqlapp/docs/examples/gradle-html/index.html) · [All live demos](/demos)
+- **Try the live generated output right now**: [Clickable ER diagram](/demos/offline-demo/relationships.html) · [20-table business database reference](/docs/examples/gradle-html/index.html) · [All live demos](/demos)
 - **Add to Gradle in 2 tasks**: [Copy-paste PostgreSQL / MySQL / Oracle quick start](/start) · [Practical recipes (Cookbook)](/docs/getting-started/cookbook)
 
 ## Pick your starting point

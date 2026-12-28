@@ -17,7 +17,7 @@ var sql = dialect.createSqlFactoryRegistry().createSql(table, SqlType.MERGE);
 | PostgreSQL 15以降 | `MERGE` | PostgreSQL 15、17、18 |
 | PostgreSQL 9.5～14 | `INSERT ... ON CONFLICT` | PostgreSQL 9.6、14 |
 | CockroachDB、YugabyteDB | `INSERT ... ON CONFLICT`、使える場合は `MERGE` | CockroachDB、YugabyteDBの11互換と15互換 |
-| MySQL、MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE`（[詳細](mysql-merge.md)） | MySQL 8.4、MariaDB 10.5、11.8 |
+| MySQL、MariaDB | `INSERT ... ON DUPLICATE KEY UPDATE`（[詳細](../../sqlapp-core-mysql/docs/merge.md)） | MySQL 8.4、MariaDB 10.5、11.8 |
 | Db2 | `MERGE` | Db2 11.5、12.1（LUW） |
 | Firebird 2.1以降 | `MERGE` | Firebird 2.5、3.0、5.0 |
 | Informix | `MERGE` | Informix 12.10、14.10、15.0 |

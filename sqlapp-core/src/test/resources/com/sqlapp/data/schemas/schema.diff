@@ -1,3 +1,0 @@
-
-C:schema[name=SchemaA, 
-	C:table[name=TableA, tableSpaceName=(tableSpaceA -> tableSpaceB)]]

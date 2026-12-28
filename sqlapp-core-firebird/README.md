@@ -43,6 +43,19 @@ No module dependencies, existing Java method signatures, resolver version
 boundaries or metadata queries changed. Existing explicit numeric declarations
 remain unchanged; old incorrectly classified FLOAT models are not rewritten.
 
+## Row purge
+
+Firebird 4.0 and later support row purge (`rowPurge` of `planMaintenance` and
+`applyMaintenance`) through `FirebirdRowPurgeSupport` and
+`FirebirdMaintenanceSessionSupport`: `DELETE ... ROWS ?` on persistent tables,
+without a key and without `skipLocked`. `lockTimeout` is the
+`isc_tpb_lock_timeout` of the connection's transactions over the run, and
+`statementTimeout` the JDBC query timeout. The run lock is kept in the JVM.
+Firebird 3.0 is not supported: its `CURRENT_TIMESTAMP` has no time zone for the
+clock check, and it has no statement timeout. `FirebirdRowPurgeTest` and
+`Firebird40RowPurgeTest` passed on 5.0 and 4.0. See the
+[row purge guide](../docs/gradle-plugin/row-purge.md).
+
 ## Tests
 
 Run with Java 25 and the repository Gradle Wrapper:
