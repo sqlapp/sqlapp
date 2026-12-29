@@ -8,6 +8,13 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Logical names of tables in Schema XML
+
+Schema XML now stores the logical name of tables, views and other schema objects as
+`displayName`. Earlier versions wrote it only for columns and other child objects and lost
+it for tables. The attribute appears only when a logical name is set. Schema comparisons
+still ignore it.
+
 ## Enum label order in schema comparisons
 
 Column and Domain equality and schema differences now compare the declaration

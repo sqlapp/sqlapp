@@ -279,6 +279,28 @@ public final class Row implements DbObject<Row>, Comparable<Row>, HasParent<RowC
 		return this;
 	}
 
+	/** Moves the values after {@code count} columns inserted at {@code index}. */
+	void columnsInserted(final int index, final int count, final int size) {
+		this.values = moved(this.values, new Object[size], index, count);
+		if (this.remarks != null) {
+			this.remarks = moved(this.remarks, new String[size], index, count);
+		}
+		if (this.options != null) {
+			this.options = moved(this.options, new String[size], index, count);
+		}
+	}
+
+	private static <V> V[] moved(final V[] from, final V[] to, final int index, final int count) {
+		if (from != null) {
+			System.arraycopy(from, 0, to, 0, Math.min(index, from.length));
+			final int length = Math.min(from.length, to.length - count) - index;
+			if (length > 0) {
+				System.arraycopy(from, index, to, index + count, length);
+			}
+		}
+		return to;
+	}
+
 	/**
 	 * カラムを追加します
 	 * 

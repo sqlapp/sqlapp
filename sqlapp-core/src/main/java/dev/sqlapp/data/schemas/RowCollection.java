@@ -305,6 +305,14 @@ public final class RowCollection
 		this.parent = parent;
 	}
 
+	/** Moves the values after {@code count} columns inserted at {@code index}. */
+	void columnsInserted(int index, int count) {
+		int size = getParent().getColumns().size();
+		for (int i = 0; i < inner.size(); i++) {
+			inner.get(i).columnsInserted(index, count, size);
+		}
+	}
+
 	/**
 	 * カラムの追加
 	 * 
