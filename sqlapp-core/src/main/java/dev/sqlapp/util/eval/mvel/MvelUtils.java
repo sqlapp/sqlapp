@@ -524,7 +524,7 @@ public final class MvelUtils {
 
 	private static final ThreadLocal<String> basePath = new ThreadLocal<>();
 
-	private static String encoding = "UTF8";
+	private static final String DEFAULT_ENCODING = "UTF8";
 
 	public static void setBasePath(String basePath) {
 		if (basePath == null) {
@@ -538,17 +538,13 @@ public final class MvelUtils {
 		return basePath.get();
 	}
 
-	public static void setDefaultEncoding(String encoding) {
-		MvelUtils.encoding = encoding;
-	}
-
 	/**
 	 * ファイルをテキストとして読み込みます。
 	 * 
 	 * @param filePath
 	 */
 	public static String readFileAsText(String filePath) {
-		return readFileAsText(filePath, encoding);
+		return readFileAsText(filePath, DEFAULT_ENCODING);
 	}
 
 	/**
@@ -849,7 +845,7 @@ public final class MvelUtils {
 	 * @throws UnsupportedEncodingException
 	 */
 	public static Reader getReader(String filePath) throws FileNotFoundException, UnsupportedEncodingException {
-		return getReader(filePath, encoding);
+		return getReader(filePath, DEFAULT_ENCODING);
 	}
 
 	private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();

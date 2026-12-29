@@ -24,8 +24,8 @@ import java.sql.SQLException;
 
 import javax.sql.DataSource;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.jdbc.function.ExceptionConsumer;
-import dev.sqlapp.jdbc.function.SQLFunction;
 
 /**
  * データソースからコネクションの取得、開放を行うクラス
@@ -49,21 +49,13 @@ public final class DataSourceConnectionUtils {
 		return DEFAULT_INSTANCE;
 	}
 
-	private static SQLFunction<DataSource, Connection> getConnectionHandler = ds -> ds.getConnection();
-
-	private static ReleaseConnectionHandler releaseConnectionAndCloseDataSourceHandler = new ReleaseConnectionAndCloseDataSourceHandler();
-
-	private static ReleaseConnectionHandler releaseConnectionHandler = new ReleaseConnectionOnlyHandler();
-
-	private static ConnectionExceptionHandler exceptionHandler = new RollbackExceptionHandler();
-
 	public static Connection get(final DataSource dataSource) throws SQLException {
-		return getConnectionHandler.apply(dataSource);
+		return SqlappConfig.getDefault().getGetConnectionHandler().apply(dataSource);
 	}
 
 	public static void releaseConnectionAndCloseDataSource(final DataSource dataSource, final Connection connection) {
 		try {
-			releaseConnectionAndCloseDataSourceHandler.accept(dataSource, connection);
+			SqlappConfig.getDefault().getReleaseConnectionAndCloseDataSourceHandler().accept(dataSource, connection);
 		} catch (SQLException e) {
 			throw new RuntimeException("Failed to release JDBC connection", e);
 		}
@@ -74,38 +66,10 @@ public final class DataSourceConnectionUtils {
 			return;
 		}
 		try {
-			releaseConnectionHandler.accept(dataSource, connection);
+			SqlappConfig.getDefault().getReleaseConnectionHandler().accept(dataSource, connection);
 		} catch (SQLException e) {
 			throw new RuntimeException("Failed to release JDBC connection", e);
 		}
-	}
-
-	public static void setGetConnectionHandler(final SQLFunction<DataSource, Connection> getConnectionHandler) {
-		DataSourceConnectionUtils.getConnectionHandler = getConnectionHandler;
-	}
-
-	/**
-	 * @param releaseConnectionAndCloseDataSourceHandler the
-	 *                                                   releaseConnectionAndCloseDataSourceHandler
-	 *                                                   to set
-	 */
-	public static void setReleaseConnectionAndCloseDataSourceHandler(
-			ReleaseConnectionHandler releaseConnectionAndCloseDataSourceHandler) {
-		DataSourceConnectionUtils.releaseConnectionAndCloseDataSourceHandler = releaseConnectionAndCloseDataSourceHandler;
-	}
-
-	/**
-	 * @param releaseConnectionHandler the releaseConnectionHandler to set
-	 */
-	public static void setReleaseConnectionHandler(ReleaseConnectionHandler releaseConnectionHandler) {
-		DataSourceConnectionUtils.releaseConnectionHandler = releaseConnectionHandler;
-	}
-
-	/**
-	 * @param exceptionHandler the exceptionHandler to set
-	 */
-	public static void setExceptionHandler(ConnectionExceptionHandler exceptionHandler) {
-		DataSourceConnectionUtils.exceptionHandler = exceptionHandler;
 	}
 
 	/**
@@ -167,7 +131,7 @@ public final class DataSourceConnectionUtils {
 					connection.commit();
 				}
 			} catch (Exception e) {
-				exceptionHandler.accept(e, connection);
+				SqlappConfig.getDefault().getConnectionExceptionHandler().accept(e, connection);
 			}
 		} catch (RuntimeException | Error e) {
 			failure = e;

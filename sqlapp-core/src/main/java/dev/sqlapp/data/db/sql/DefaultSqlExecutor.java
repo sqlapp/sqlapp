@@ -20,28 +20,41 @@
 package dev.sqlapp.data.db.sql;
 
 import java.io.IOException;
+import java.util.Collection;
+
+import dev.sqlapp.config.SqlappConfig;
 
 /**
- * SqlExecutor for Standard out
- * 
+ * Temporary delegation wrapper to {@link SqlappConfig#getSqlExecutor()} until
+ * Phase 2 migrates {@code AbstractFile2DataSourceCommand}.
+ *
  * @author tatsuo satoh
- * 
  */
 public class DefaultSqlExecutor extends AbstractSqlExecutor {
 
-	private static AbstractSqlExecutor sqlExecutor = new StandardOutSqlExecutor();
-
-	public static AbstractSqlExecutor getInstance() {
-		return sqlExecutor;
+	public static SqlExecutor getInstance() {
+		return SqlappConfig.getDefault().getSqlExecutor();
 	}
 
-	public static void setInstance(final AbstractSqlExecutor sqlExecutor) {
-		DefaultSqlExecutor.sqlExecutor = sqlExecutor;
+	@Override
+	public void execute(final SqlOperation... operations) throws Exception {
+		SqlappConfig.getDefault().getSqlExecutor().execute(operations);
+	}
+
+	@Override
+	public void execute(final Collection<SqlOperation> operations) throws Exception {
+		SqlappConfig.getDefault().getSqlExecutor().execute(operations);
 	}
 
 	@Override
 	protected void write(final String value) throws IOException {
-		sqlExecutor.write(value);
+		final SqlExecutor executor = SqlappConfig.getDefault().getSqlExecutor();
+		if (executor instanceof AbstractSqlExecutor abstractExecutor) {
+			abstractExecutor.write(value);
+			return;
+		}
+		throw new UnsupportedOperationException(
+				"Configured SqlExecutor does not extend AbstractSqlExecutor: " + executor.getClass().getName());
 	}
 
 }
