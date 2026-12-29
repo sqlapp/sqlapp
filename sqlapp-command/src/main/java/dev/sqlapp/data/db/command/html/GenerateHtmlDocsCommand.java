@@ -42,6 +42,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.db.command.export.TableFileReader;
 import dev.sqlapp.data.db.command.export.TableFileReader.TableFilesPair;
 import dev.sqlapp.data.db.command.properties.DictionaryFileDirectoryProperty;
@@ -128,7 +129,10 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 	/** Virtual foreign Key definitions */
 	private File foreignKeyDefinitionDirectory = null;
 
-	private Function<ForeignKeyConstraint, String> virtualForeignKeyLabel = fk -> getMessage("Virtual");
+	private Locale locale;
+
+	private Function<ForeignKeyConstraint, String> virtualForeignKeyLabel = fk -> getMessage(resolveEffectiveLocale(),
+			"Virtual");
 
 	private int cpu;
 
@@ -148,9 +152,15 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		return resourceBundle;
 	}
 
+	private Locale resolveEffectiveLocale() {
+		return locale != null ? locale : SqlappConfig.getDefault().getEffectiveLocale();
+	}
+
 	public static String getMessage(String key) {
-		String value = getResourceBundle(Locale.getDefault()).getString(key);
-		return value;
+		final Locale activeLocale = HtmlUtils.ACTIVE_LOCALE.isBound()
+				? HtmlUtils.ACTIVE_LOCALE.get()
+				: SqlappConfig.getDefault().getEffectiveLocale();
+		return getMessage(activeLocale, key);
 	}
 
 	public static String getMessage(Locale locale, String key) {
@@ -194,10 +204,27 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 
 	@Override
 	protected void create(Catalog sourceCatalog) throws Exception {
-		Catalog catalog = sourceCatalog;
-		if (this.isMultiThread() && executorService == null) {
+		final Locale effectiveLocale = resolveEffectiveLocale();
+		final boolean ownsExecutor = this.isMultiThread() && executorService == null;
+		if (ownsExecutor) {
 			executorService = Executors.newFixedThreadPool(cpu);
 		}
+		try {
+			ScopedValue.where(HtmlUtils.ACTIVE_LOCALE, effectiveLocale).call(() -> {
+				createWithActiveLocale(sourceCatalog);
+				return null;
+			});
+		} finally {
+			if (ownsExecutor) {
+				final ExecutorService owned = executorService;
+				executorService = null;
+				owned.shutdown();
+			}
+		}
+	}
+
+	private void createWithActiveLocale(Catalog sourceCatalog) throws Exception {
+		Catalog catalog = sourceCatalog;
 		TableFileReader tableFileReader = createTableFileReader();
 		List<TableFilesPair> tfs = tableFileReader.getTableFilesPairs(catalog);
 		tableFileReader.setTableFilesPairs(tfs);
@@ -287,22 +314,26 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 	private void outputMenuAndDetailWithBodys(Catalog catalog, ParametersContext context, Menu rootMenu,
 			MenuDefinition menuDefinition, List<Future<?>> futures) throws InterruptedException, ExecutionException {
 		List<Object> list = getList(catalog, menuDefinition);
-		ParametersContext cloneContext = context.clone();
+		ParametersContext menuContext = context.clone();
+		ParametersContext detailContext = context.clone();
+		Menu detailMenu = rootMenu.clone();
 		execute(() -> {
-			outputMenu(catalog, cloneContext, rootMenu, menuDefinition, list);
+			outputMenu(catalog, menuContext, rootMenu, menuDefinition, list);
 		}, futures);
-		outputMenuDetailWithBodys(catalog, cloneContext.clone(), rootMenu.clone(), menuDefinition, list, futures);
+		outputMenuDetailWithBodys(catalog, detailContext, detailMenu, menuDefinition, list, futures);
 	}
 
 	private void outputMenuAndDetail(Catalog catalog, ParametersContext context, Menu rootMenu,
 			MenuDefinition menuDefinition, List<Future<?>> futures) throws InterruptedException, ExecutionException {
 		List<Object> list = getList(catalog, menuDefinition);
-		ParametersContext cloneContext = context.clone();
+		ParametersContext menuContext = context.clone();
+		ParametersContext detailContext = menuDefinition.hasDetails() ? context.clone() : null;
+		Menu detailMenu = menuDefinition.hasDetails() ? rootMenu.clone() : null;
 		execute(() -> {
-			outputMenu(catalog, cloneContext, rootMenu, menuDefinition, list);
+			outputMenu(catalog, menuContext, rootMenu, menuDefinition, list);
 		}, futures);
 		if (menuDefinition.hasDetails()) {
-			outputMenuDetails(catalog, cloneContext.clone(), rootMenu.clone(), menuDefinition, list, futures);
+			outputMenuDetails(catalog, detailContext, detailMenu, menuDefinition, list, futures);
 		}
 	}
 
@@ -443,12 +474,14 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		}
 	}
 
-	private Future<?> submit(Runnable ｒunnable) {
+	private Future<?> submit(Runnable runnable) {
+		final Locale activeLocale = resolveEffectiveLocale();
+		final Runnable wrapped = () -> ScopedValue.where(HtmlUtils.ACTIVE_LOCALE, activeLocale).run(runnable);
 		if (this.isMultiThread() && cpu > 1) {
-			Future<?> future = this.executorService.submit(ｒunnable);
+			Future<?> future = this.executorService.submit(wrapped);
 			return future;
 		} else {
-			ｒunnable.run();
+			wrapped.run();
 			Future<?> future = new Future<Object>() {
 				@Override
 				public boolean cancel(boolean mayInterruptIfRunning) {
@@ -580,11 +613,13 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 	protected void writeSchemas(Catalog catalog, ParametersContext context, Menu rootMenu, List<Future<?>> futures)
 			throws InterruptedException, ExecutionException {
 		List<Schema> list = getList(catalog, MenuDefinition.Schemas);
+		ParametersContext detailContext = context.clone();
+		Menu detailMenu = rootMenu.clone();
 		execute(() -> {
 			outputMenu(catalog, context, rootMenu, MenuDefinition.Schemas, list);
 		}, futures);
 		//
-		outputMenuDetails(catalog, context.clone(), rootMenu.clone(), MenuDefinition.Schemas, list, (con, obj) -> {
+		outputMenuDetails(catalog, detailContext, detailMenu, MenuDefinition.Schemas, list, (con, obj) -> {
 			Schema val = (Schema) obj;
 			RelationImageHolder holder = createSchemaRelation(val, false);
 			if (holder != null) {
@@ -616,11 +651,13 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		for (Table table : list) {
 			tableDdl.put(table, createTableDdl(table, ddlRegistries));
 		}
+		ParametersContext detailContext = context.clone();
+		Menu detailMenu = rootMenu.clone();
 		execute(() -> {
 			outputMenu(catalog, context, rootMenu, MenuDefinition.Tables, list);
 		}, futures);
 		//
-		outputMenuDetails(catalog, context.clone(), rootMenu.clone(), MenuDefinition.Tables, list, (con, obj) -> {
+		outputMenuDetails(catalog, detailContext, detailMenu, MenuDefinition.Tables, list, (con, obj) -> {
 			Table val = (Table) obj;
 			con.put("ddl", tableDdl.get(val));
 			RelationImageHolder holder = createTableRelationImage(val, catalog, false, "../tables/");
@@ -653,14 +690,16 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		HtmlRenderer htmlRenderer = createHtmlDetailRenderer();
 		String name = SchemaUtils.getSingularName(menuDefinition.toString()).toLowerCase();
 		htmlRenderer.setTemplateResource(name + ".html");
+		htmlRenderer.compile();
 		File path = new File(getOutputDirectory(), name + "s");
 		File bodyPath = new File(getOutputDirectory(), name + "bodies");
 		HtmlRenderer detailHtmlRenderer = new HtmlDetailRenderer();
 		detailHtmlRenderer.setTemplateResource(name + "body.html");
+		detailHtmlRenderer.compile();
 		for (Object obj : list) {
+			ParametersContext con = context.clone();
+			Menu menu = rootMenu.clone();
 			execute(() -> {
-				ParametersContext con = context.clone();
-				Menu menu = rootMenu.clone();
 				@SuppressWarnings("unchecked")
 				AbstractDbObject<?> body = ((dev.sqlapp.data.schemas.Body<AbstractDbObject<?>>) obj).getBody();
 				String detailName = HtmlUtils.objectFullPath(obj);
@@ -696,11 +735,12 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		HtmlRenderer htmlRenderer = createHtmlDetailRenderer();
 		String name = SchemaUtils.getSingularName(menuDefinition.toString()).toLowerCase();
 		htmlRenderer.setTemplateResource(name + ".html");
+		htmlRenderer.compile();
 		File path = new File(getOutputDirectory(), menuDefinition.toString().toLowerCase());
 		for (Object obj : list) {
+			Menu menu = rootMenu.clone();
+			ParametersContext con = context.clone();
 			execute(() -> {
-				Menu menu = rootMenu.clone();
-				ParametersContext con = context.clone();
 				if (consumer != null) {
 					consumer.accept(con, obj);
 				}

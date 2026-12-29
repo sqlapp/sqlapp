@@ -36,7 +36,7 @@ import dev.sqlapp.util.eval.mvel.CachedMvelEvaluator;
 
 public class Renderer implements Cloneable {
 
-	private CompiledTemplate compiledTemplate = null;
+	private volatile CompiledTemplate compiledTemplate = null;
 
 	private String template;
 

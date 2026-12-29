@@ -1,0 +1,144 @@
+/**
+ * Copyright (C) 2007-2026 Tatsuo Satoh &lt;multisqllib@gmail.com&gt;
+ *
+ * This file is part of sqlapp-command.
+ *
+ * sqlapp-command is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-command is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-command.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
+ */
+
+package dev.sqlapp.data.db.command.html;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Locale;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import dev.sqlapp.config.SqlappConfig;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
+
+class GenerateHtmlDocsLocaleConcurrencyTest {
+
+	@AfterEach
+	void tearDown() {
+		SqlappConfig.resetDefault();
+	}
+
+	private static Catalog sampleCatalog() {
+		final Catalog catalog = new Catalog("demo");
+		final Schema schema = new Schema("public");
+		final Table table = new Table("orders");
+		table.getColumns().add(new Column("id").setDataType(DataType.INT));
+		table.getColumns().add(new Column("amount").setDataType(DataType.DECIMAL));
+		schema.getTables().add(table);
+		catalog.getSchemas().add(schema);
+		return catalog;
+	}
+
+	@Test
+	void concurrentMultiThreadedRunsIsolateLocalesAndShutdownOwnedExecutors(@TempDir final Path tempDir)
+			throws Exception {
+		final Path schemaXml = tempDir.resolve("catalog.xml");
+		sampleCatalog().writeXml(schemaXml.toFile());
+		// Pre-warm classpath scan cache before launching concurrent HTML runs
+		dev.sqlapp.data.schemas.SchemaUtils.getDroppableClasses();
+
+		final Path enDir = Files.createDirectories(tempDir.resolve("en"));
+		final Path jaDir = Files.createDirectories(tempDir.resolve("ja"));
+
+		final GenerateHtmlDocsCommand enCmd = new GenerateHtmlDocsCommand();
+		enCmd.setTargetFile(schemaXml.toFile());
+		enCmd.setOutputDirectory(enDir.toFile());
+		enCmd.setMultiThread(true);
+		enCmd.setLocale(Locale.ENGLISH);
+
+		final GenerateHtmlDocsCommand jaCmd = new GenerateHtmlDocsCommand();
+		jaCmd.setTargetFile(schemaXml.toFile());
+		jaCmd.setOutputDirectory(jaDir.toFile());
+		jaCmd.setMultiThread(true);
+		jaCmd.setLocale(Locale.JAPANESE);
+
+		final ExecutorService runner = Executors.newFixedThreadPool(2);
+		final CyclicBarrier barrier = new CyclicBarrier(2);
+		try {
+			final Future<?> f1 = runner.submit(() -> {
+				barrier.await();
+				enCmd.run();
+				return null;
+			});
+			final Future<?> f2 = runner.submit(() -> {
+				barrier.await();
+				jaCmd.run();
+				return null;
+			});
+			f1.get();
+			f2.get();
+		} finally {
+			runner.shutdownNow();
+		}
+
+		assertNull(enCmd.getExecutorService());
+		assertNull(jaCmd.getExecutorService());
+
+		final String enTablesHtml = Files.readString(enDir.resolve("tables.html"), StandardCharsets.UTF_8);
+		final String jaTablesHtml = Files.readString(jaDir.resolve("tables.html"), StandardCharsets.UTF_8);
+		assertTrue(enTablesHtml.contains("Tables"), enTablesHtml);
+		assertFalse(enTablesHtml.contains("テーブル"), enTablesHtml);
+		assertTrue(jaTablesHtml.contains("テーブル"), jaTablesHtml);
+
+		final String enDetailHtml = Files.readString(enDir.resolve("tables/public_orders.html"), StandardCharsets.UTF_8);
+		final String jaDetailHtml = Files.readString(jaDir.resolve("tables/public_orders.html"), StandardCharsets.UTF_8);
+		assertTrue(enDetailHtml.contains("Columns"), enDetailHtml);
+		assertFalse(enDetailHtml.contains("同梱ライブラリのライセンス"), enDetailHtml);
+		assertTrue(jaDetailHtml.contains("同梱ライブラリのライセンス"), jaDetailHtml);
+	}
+
+	@Test
+	void callerSuppliedExecutorServiceIsNotShutDown(@TempDir final Path tempDir) throws Exception {
+		final Path schemaXml = tempDir.resolve("catalog.xml");
+		sampleCatalog().writeXml(schemaXml.toFile());
+		// Pre-warm classpath scan cache before launching concurrent HTML runs
+		dev.sqlapp.data.schemas.SchemaUtils.getDroppableClasses();
+		final Path outDir = Files.createDirectories(tempDir.resolve("out"));
+
+		final ExecutorService callerPool = Executors.newFixedThreadPool(2);
+		try {
+			final GenerateHtmlDocsCommand cmd = new GenerateHtmlDocsCommand();
+			cmd.setTargetFile(schemaXml.toFile());
+			cmd.setOutputDirectory(outDir.toFile());
+			cmd.setMultiThread(true);
+			cmd.setExecutorService(callerPool);
+			cmd.setLocale(Locale.ENGLISH);
+			cmd.run();
+			assertFalse(callerPool.isShutdown());
+		} finally {
+			callerPool.shutdownNow();
+		}
+	}
+}

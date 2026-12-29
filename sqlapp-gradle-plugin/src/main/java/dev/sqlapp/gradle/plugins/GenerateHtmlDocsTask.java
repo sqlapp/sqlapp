@@ -19,6 +19,7 @@
 
 package dev.sqlapp.gradle.plugins;
 
+import java.util.Locale;
 import java.util.function.Function;
 
 import org.gradle.api.file.DirectoryProperty;
@@ -55,10 +56,17 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 		DictionaryFileTypeTaskProperty, TargetFileTaskProperty, ForeignKeyDefinitionDirectoryTaskProperty,
 		JsonIndentOutputTaskProperty {
 
+	public GenerateHtmlDocsTask() {
+		getLocale().convention(Locale.getDefault().toLanguageTag());
+	}
+
 	@Override
 	protected GenerateHtmlDocsCommand createCommand() {
 		return new GenerateHtmlDocsCommand();
 	}
+
+	@Input
+	public abstract Property<String> getLocale();
 
 	@Nested
 	@Optional
@@ -116,5 +124,6 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 		if (getViewpointId().isPresent()) {
 			command.setViewpointId(getViewpointId().get());
 		}
+		command.setLocale(new Locale.Builder().setLanguageTag(getLocale().get()).build());
 	}
 }
