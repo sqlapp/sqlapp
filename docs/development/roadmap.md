@@ -18,9 +18,10 @@ objects. This is a recommendation pending design agreement, not a new approval
 or a release schedule. Destructive-copy verification and advanced Oracle work
 are separate workstreams; neither is a prerequisite for that shared-model work.
 
-The first workstream is detailed in the approved (A/B, not implemented)
+The first workstream is implemented for Phases A and B per the
 [named-type references specification](named-type-references-spec.md), covering
-Type/Domain identity, explicit rename behavior and DDL dependencies.
+Type/Domain identity, explicit rename behavior and DDL dependencies; nested
+types and cross-schema moves remain deferred.
 
 ## Collation schema objects
 

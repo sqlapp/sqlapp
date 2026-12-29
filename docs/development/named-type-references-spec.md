@@ -3,14 +3,16 @@
 [Development index](README.md) · [Roadmap](roadmap.md) ·
 [Shared design](less-covered-dialects-shared-design.md#named-type-references)
 
-Status: approved for A and B; not implemented. Updated: 2026-12-29.
+Status: implemented for A and B (PostgreSQL 18.4, Db2 LUW 12.1 and Oracle 23ai
+Docker round-trip verified). Updated: 2026-12-29.
 
 This specification extracts the named-type work from the broader shared-design
 proposal. It specifies a whole column's Type or Domain identity, resolution,
 rename behavior and DDL dependencies. It also covers the existing outer
 arrayDimension wrapper, without introducing nested TYPE nodes. It does not
 approve the other phases.
-Java names and XML additions marked proposed below are not available APIs.
+Phases A and B are implemented in `sqlapp-core`, `sqlapp-core-postgres`,
+`sqlapp-core-db2`, `sqlapp-core-oracle` and `sqlapp-command`.
 
 ## Goal and ordinary use
 

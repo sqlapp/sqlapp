@@ -5,6 +5,15 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 名前付き型参照と SQL コメント実行 {#named-type-references-and-sql-comment-execution}
+
+- **`SqlType.COMMENT` 操作を JDBC へ送信しないように変更しました。**
+  `ConnectionSqlExecutor` と `DataSourceSqlExecutor` は、`SqlType.COMMENT` 操作（DDL ファクトリーが出力する `-- WARNING:` コメントなど）を `Statement.execute(...)` に渡さず、ログ出力してスキップします。
+- **PostgreSQL と Db2 LUW のメタデータリーダーが確定した名前付き型を束縛するようになりました。**
+  カタログメタデータで対象種別が確定できる場合、テーブル列および複合型／ROW 型属性に構造化された `TypeStructure.Kind.TYPE` または `Domain`（`DomainReferenceSemantics.TYPE_NAME`）参照を設定します。PostgreSQL 10+ では完全に構造化できた複合型（属性の明示 `COLLATE` を含む）の `Type.definition` をクリアし、構造化属性から DDL を再生成してリネームに追従します。Oracle 23ai は引き続き `DomainReferenceSemantics.ASSOCIATION` で物理型とサイズを保持します。
+- **バッチ DDL 順序制御と厳格な前提検証を追加しました。**
+  `GenerateSimpleSqlCommand`、`GenerateDiffSqlCommand`、`SynchronizeSchemaCommand` は複数オブジェクトの DDL 選択を `DdlGenerationScope` 付きで `SqlFactoryRegistry.createDdlSql(...)` / `createDdlDiffSql(...)` 経由に統一しました。未解決の前提を `-- WARNING:` コメントではなくエラーにしたい場合は、`Options.setRequireResolvedNamedTypeReferences(true)`（外部型は `Options.getExternalNamedTypePrerequisites()` で宣言）を有効にしてください。
+
 ## 横断的な設定機構と不変デフォルト {#cross-cutting-configuration-and-immutable-defaults}
 
 可変な静的既定値を、不変の `Converters.standard()` とプロセス全体の `dev.sqlapp.config.SqlappConfig` に置き換えました。

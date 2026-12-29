@@ -66,6 +66,15 @@ schema.getTables().add(customer);
 同じ可変の子インスタンスを複数の親コレクションで共有しないでください。
 2つのワークフローで別々の所有権が必要な場合は、独立したモデルを作成するか複製します。
 
+## 名前付き型参照 {#named-type-references}
+
+`Column`と`TypeColumn`は、外側の`arrayDimension`とあわせて名前付き`Type`および`Domain`への構造化参照を保持できます。
+
+- **名前付き`Type`参照**には`TypeStructure.namedType(...)`（`TypeStructure.Kind.TYPE`）を使用します。
+- **名前付き`Domain`参照**には`domainName`、`domainSchemaName`、`domainColumnName`、および`domainReferenceSemantics`を使用します（PostgreSQLのドメイン／enumやDb2 LUWの特殊型／配列型のようにドメイン名が列の型そのものになる場合は`DomainReferenceSemantics.TYPE_NAME`、Oracle 23aiのデータユースケースドメインのように列が物理型とサイズを保持する場合は`DomainReferenceSemantics.ASSOCIATION`）。
+
+解決状態と構造化診断を確認するには、列の`inspectNamedTypeReference()`またはスキーマツリー全体の`SchemaUtils.inspectNamedTypeReferences(...)`を呼び出します。`Type`、`Domain`、`DomainColumn`、`Schema`の名前を変更すると、モデル内の参照が自動で追従します。バッチDDL生成（`SqlFactoryRegistry.createDdlSql`、`createDdlDiffSql`、`DdlGenerationScope`）は依存関係に沿って`CREATE`、`ALTER`、`DROP`を並べ替え、未解決の外部前提に対して実行対象外の`-- WARNING:`コメントを出力します（`Options.setRequireResolvedNamedTypeReferences(true)`を有効にし、`Options.getExternalNamedTypePrerequisites()`で宣言していない場合は例外を送出します）。実データベース往復テストはPostgreSQL 18.4、Db2 LUW 12.1、Oracle 23aiで確認済みです。`TypeStructure`内のネストした`TYPE`ノードとスキーマをまたぐオブジェクト移動は引き続き保留です。
+
 ## テーブルと列 {#tables-and-columns}
 
 物理プロジェクションには独自のSchemaコレクション、XML、参照の意味付けがあります。[物理プロジェクション](projections.md)を参照してください。

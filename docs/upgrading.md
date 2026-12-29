@@ -8,6 +8,28 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Named-type references and SQL comment execution
+
+- **`SqlType.COMMENT` operations are no longer executed against JDBC.**
+  `ConnectionSqlExecutor` and `DataSourceSqlExecutor` now log and skip
+  `SqlType.COMMENT` operations (such as `-- WARNING:` comments emitted by DDL
+  factories) instead of passing them to `Statement.execute(...)`.
+- **PostgreSQL and Db2 LUW metadata readers bind proved named types.**
+  Table columns and composite/row type attributes now populate structured
+  `TypeStructure.Kind.TYPE` or `Domain` (`DomainReferenceSemantics.TYPE_NAME`)
+  references when catalog metadata proves the target kind. On PostgreSQL 10+,
+  completely structured composite types (including explicit attribute `COLLATE`)
+  clear `Type.definition` so DDL regenerates from structured attributes and
+  tracks renames. Oracle 23ai continues to retain physical column types and
+  sizes with `DomainReferenceSemantics.ASSOCIATION`.
+- **Batch DDL ordering and strict prerequisite validation.**
+  `GenerateSimpleSqlCommand`, `GenerateDiffSqlCommand`, and
+  `SynchronizeSchemaCommand` route multi-object DDL selections through
+  `SqlFactoryRegistry.createDdlSql(...)` / `createDdlDiffSql(...)` with
+  `DdlGenerationScope`. Enable `Options.setRequireResolvedNamedTypeReferences(true)`
+  (with `Options.getExternalNamedTypePrerequisites()` for external types) when
+  unresolved prerequisites should fail instead of emitting `-- WARNING:` comments.
+
 ## Cross-cutting configuration and immutable defaults
 
 Mutable static defaults have been replaced with immutable `Converters.standard()`
