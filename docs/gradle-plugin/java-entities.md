@@ -110,7 +110,8 @@ tables:
 
 Each table selector can instead be a mapping with catalog, schema and name. An
 override must resolve to exactly one selected table. Column choices are
-`propertyName`, `javaType`, `generated` and `exclude`; exclusion cannot be
+`propertyName`, `javaType`, `generated`, `exclude`, `json` and
+`ignoreUnknownProperties`; exclusion cannot be
 combined with other choices and cannot remove a primary-key column.
 
 Naming converts `EMPLOYEE_NAME` to `EmployeeName` / `employeeName`, and leading
@@ -121,6 +122,49 @@ with `auto`; `always` and `never` are available for explicit environment policie
 Invalid names and collisions require an override; the generator does not silently
 rename them. Java temporal defaults use java.time, including legacy SQL datetime
 types. Existing DataType default-class behavior is unchanged.
+
+## JSON values
+
+JSON/JSONB columns still generate raw String properties by default. To generate
+structured values and their JSON mapping together, opt in per column:
+
+```yaml
+tables:
+  - table: DOCUMENT
+    columns:
+      ATTRIBUTES:
+        javaType: java.util.Map<java.lang.String, java.lang.Object>
+        json: true
+      BODY:
+        javaType: com.example.DocumentBody
+        json: true
+        ignoreUnknownProperties: true
+```
+
+`json: true` emits `@DbJson`. `ignoreUnknownProperties` defaults to false and may
+only be supplied with `json: true`; true emits
+`@DbJson(ignoreUnknownProperties = true)`. Unknown Bean members are then ignored
+recursively and lost on a full-column write; Map keys remain data and are retained.
+The Bean class itself must be supplied by the application.
+
+A JSON `javaType` accepts fully qualified Bean classes, scalar value types,
+`java.util.Map<java.lang.String, T>`, `java.util.List<T>` and arrays, including
+nested combinations. Generic arguments are allowed on Map/List, not on Bean classes.
+Raw collections, wildcards, non-String Map keys, concrete
+collection classes and arbitrary Java source expressions are rejected. Generic
+syntax is supported only for per-column JSON mappings; global type mappings
+retain their qualified-class/array syntax. The same runtime JSON validator checks
+available Bean member types. Unresolved types produce `UNVERIFIED_TYPE`; generate
+and compile them together, or supply `validationClasspath` to validate them first.
+
+JSON mapping requires JSON/JSONB or textual storage and cannot be combined with
+primary-key or generated roles, or exclusion. Existing hidden-column rules apply.
+Without `javaType`, the usual default type is kept: opting a String into JSON
+makes it a JSON string value, rather than raw JSON text. JSON settings are not
+inferred from a type override. Generated annotations work on registration and
+CRUD without an additional programmatic JSON mapping. See
+[JSON properties](../data/sqlapp-jdbc.md#json-properties) for NULL, strict parsing
+and unknown-member behavior. No Bean classes or JSON schemas are generated.
 
 ## Custom types and diagnostics
 

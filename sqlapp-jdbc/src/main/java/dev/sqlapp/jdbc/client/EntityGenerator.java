@@ -309,9 +309,15 @@ public final class EntityGenerator {
 				writeWarnings(table, column, choice, property, generated);
 				final String explicit = choice != null && choice.javaType() != null ? choice.javaType()
 						: types.get(column.getDataType());
-				final String javaType = javaType(table, column, explicit);
+				final boolean json = choice != null && Boolean.TRUE.equals(choice.json());
+				final boolean ignoreUnknown = choice != null && Boolean.TRUE.equals(choice.ignoreUnknownProperties());
+				if (!json && choice != null && choice.ignoreUnknownProperties() != null) {
+					error(INVALID_OVERRIDE, table, column.getName(), "ignoreUnknownProperties requires json=true");
+				}
+				final String javaType = json ? jsonType(table, column, explicit, key, generated, ignoreUnknown)
+						: javaType(table, column, explicit);
 				properties.add(new Property(column.getName(), property, javaType, key < 0 ? null : key, generated,
-						!EntityBinding.isReadOnlyColumn(column), !column.isNotNull()));
+						!EntityBinding.isReadOnlyColumn(column), !column.isNotNull(), json, ignoreUnknown));
 			}
 			if (properties.isEmpty()) {
 				error(NO_MAPPED_COLUMNS, table, null, "Retain at least one mapped column");
@@ -325,7 +331,8 @@ public final class EntityGenerator {
 					error(INVALID_OVERRIDE, table, column.getName(),
 							"Cannot exclude a primary-key column; retain the whole primary key");
 				}
-				if (choice.propertyName() != null || choice.javaType() != null || choice.generated() != null) {
+				if (choice.propertyName() != null || choice.javaType() != null || choice.generated() != null
+						|| choice.json() != null || choice.ignoreUnknownProperties() != null) {
 					error(INVALID_OVERRIDE, table, column.getName(),
 							"exclude=true cannot be combined with other column overrides");
 				}
@@ -442,8 +449,13 @@ public final class EntityGenerator {
 				final List<Property> properties) {
 			final Set<String> roots = new HashSet<>(List.of("dev", "java"));
 			for (final Property property : properties) {
-				if (property.javaType() != null && property.javaType().contains(".")) {
-					roots.add(property.javaType().substring(0, property.javaType().indexOf('.')));
+				if (property.javaType() != null) {
+					for (final String type : property.javaType().split("[<>,\\s]+")) {
+						final int dot = type.indexOf('.');
+						if (dot >= 0) {
+							roots.add(type.substring(0, dot));
+						}
+					}
 				}
 			}
 			if (roots.contains(name)) {
@@ -490,6 +502,29 @@ public final class EntityGenerator {
 			case TIMESTAMP_WITH_TIMEZONE -> "java.time.OffsetDateTime";
 			default -> type.getDefaultClass() == null ? null : type.getDefaultClass().getCanonicalName();
 			};
+		}
+
+		private String jsonType(final Table table, final Column column, final String explicit, final int key,
+				final boolean generated, final boolean ignoreUnknown) {
+			try {
+				if (key >= 0 || generated) {
+					throw new IllegalArgumentException("JSON properties cannot be primary keys or generated values");
+				}
+				JsonPropertyCodec.checkColumn(column, identity(table) + "." + column.getName());
+				final String type = explicit == null ? defaultJavaType(column) : explicit;
+				final var resolved = EntityGenerationJsonType.parse(type, this::resolveType, this::accessible);
+				if (resolved.type() == null) {
+					warning(UNVERIFIED_TYPE, table, column.getName(), "JSON type " + resolved.source()
+							+ " is unresolved; compile with the custom type and verify JSON binding, or supply validationClasspath");
+				} else {
+					JsonPropertyCodec.validateGeneratedType(resolved.type(), ignoreUnknown);
+				}
+				return resolved.source();
+			} catch (final IllegalArgumentException | MappingException e) {
+				error(INCOMPATIBLE_TYPE, table, column.getName(), e.getMessage()
+						+ "; correct json/javaType or retain ordinary scalar mapping");
+				return null;
+			}
 		}
 
 		private String javaType(final Table table, final Column column, final String explicit) {
@@ -663,6 +698,13 @@ public final class EntityGenerator {
 						.append(")\n");
 				if (p.idOrder() != null)
 					b.append("    @dev.sqlapp.jdbc.client.DbId(order = ").append(p.idOrder()).append(")\n");
+				if (p.json()) {
+					b.append("    @dev.sqlapp.jdbc.client.DbJson");
+					if (p.ignoreUnknownProperties()) {
+						b.append("(ignoreUnknownProperties = true)");
+					}
+					b.append('\n');
+				}
 				if (p.generated())
 					b.append("    @dev.sqlapp.jdbc.client.DbGenerated\n");
 				b.append("    private ").append(p.javaType()).append(' ').append(p.name()).append(";\n\n");

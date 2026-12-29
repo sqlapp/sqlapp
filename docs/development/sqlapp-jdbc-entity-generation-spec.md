@@ -170,7 +170,7 @@ take precedence over built-in defaults. qualification.catalog and
 qualification.schema accept auto, always or never, defaulting to auto.
 
 Table overrides specify className and columns; each column supports propertyName,
-javaType, generated and exclude. Exclude defaults to false and removes the field
+javaType, generated, exclude, json and ignoreUnknownProperties. Exclude defaults to false and removes the field
 and its accessors/annotations. Primary-key columns cannot be excluded. Report
 every exclusion and its effect on inserts/updates; an excluded required column
 without a database default may make inserts invalid, but is not a generation
@@ -293,7 +293,9 @@ An unknown, generic Object, driver-owned JDBC resource, or unsupported structure
 array type has no automatic fallback. Require an explicit Java type or exclusion,
 otherwise fail with table, column, SQL type and suggested override location.
 javaType overrides accept qualified class names and array forms, not arbitrary
-source fragments; generic expressions are out of scope. Box primitive types.
+source fragments. Generic expressions are supported only for explicit per-column
+json=true mappings; other overrides and global typeMappings retain their scalar/array
+syntax. Box primitive types.
 An explicit Java type that is the same as the column's usable generator default
 (after boxing primitive scalars and resolving canonical class names) does not
 produce UNVERIFIED_TYPE. This comparison uses the generator's java.time defaults,
@@ -325,6 +327,38 @@ that an unassigned mapped value writes explicit SQL NULL on insert: the SQL type
 alone does not establish database generation. Do not infer DbGenerated or modify
 the Schema. An explicit generated choice (true or false) suppresses this specific
 warning; the existing generated-value warnings still apply when appropriate.
+
+## Generated JSON property mappings
+
+ColumnOverride adds nullable json and ignoreUnknownProperties choices; the original
+four-argument constructor remains available. EntityGenerationResult.Property also
+exposes json and ignoreUnknownProperties, retaining its original constructor.
+json=true emits DbJson; ignoreUnknownProperties may only be supplied with json=true
+and defaults to false. json=false or unset preserves the existing scalar source.
+JSON/JSONB column defaults remain String; no JSON inference follows a Java type override.
+A String explicitly mapped as JSON represents a JSON string value, not raw JSON text.
+
+JSON javaType accepts fully qualified scalar/Bean classes, Map<String,T>, List<T>,
+arrays and their concrete nested combinations. Only Map/List accept generic
+arguments; parameterized Bean classes are outside this generation grammar. Arguments must be explicit,
+Map keys must be String, collections must use the Map/List interfaces, and wildcards,
+raw generic types and arbitrary source expressions are rejected. Generated annotations
+are sufficient for runtime registration without extra programmatic JSON configuration.
+Reuse JsonPropertyCodec for resolved type/member validation and storage validation.
+Generation validation must not eagerly construct application JSON deserializers;
+runtime decoding retains the existing deserializer behavior.
+Unresolved custom types produce UNVERIFIED_TYPE and remain compilable with same-project
+Beans. Supplying validationClasspath checks available classes without requiring the
+consuming source set to have compiled. Do not generate Bean classes themselves.
+JSON mappings require JSON/JSONB or textual storage and cannot be primary-key,
+generated or excluded properties. Existing hidden-column rules remain in effect.
+
+Acceptance: compile typed Map/List/array and Bean properties with Java 25; verify
+CRUD on H2 native JSON and HSQLDB textual JSON, with explicit Schema registration
+and metadata discovery. Cover ignoreUnknownProperties, unchanged scalar defaults,
+unresolved and available Beans, invalid member types, generic syntax, SQL storage,
+role conflicts, aggregated errors/warnings, YAML validation, safe regeneration and
+same-project Beans through Gradle with configuration-cache reuse. No external DB.
 
 ## Defaults, computed columns and write limitations
 

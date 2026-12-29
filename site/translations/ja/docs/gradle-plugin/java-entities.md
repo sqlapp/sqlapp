@@ -107,7 +107,8 @@ tables:
 
 表のセレクタは、catalog、schema、nameのマッピングでも指定できます。
 上書きは選択された表のちょうど1件に解決する必要があります。列の選択肢は
-`propertyName`、`javaType`、`generated`、`exclude` です。除外と他の指定は
+`propertyName`、`javaType`、`generated`、`exclude`、`json`、
+`ignoreUnknownProperties` です。除外と他の指定は
 組み合わせられず、主キー列は除外できません。
 
 命名は `EMPLOYEE_NAME` を `EmployeeName` / `employeeName` に変換し、
@@ -117,6 +118,48 @@ tables:
 明示指定には `always` と `never` が使えます。不正な名前や衝突は上書きで解消する必要が
 あり、生成処理が黙って改名することはありません。Javaの日時型の既定値は、旧来のSQL
 datetime型も含めjava.timeを使います。既存のDataTypeの既定クラスの動作は変えません。
+
+## JSON値 {#json-values}
+
+JSON/JSONB列は、既定では引き続き生のJSONテキストを持つStringプロパティを生成します。
+構造化した値とJSONマッピングを一緒に生成するには、列ごとに明示します。
+
+```yaml
+tables:
+  - table: DOCUMENT
+    columns:
+      ATTRIBUTES:
+        javaType: java.util.Map<java.lang.String, java.lang.Object>
+        json: true
+      BODY:
+        javaType: com.example.DocumentBody
+        json: true
+        ignoreUnknownProperties: true
+```
+
+`json: true` は `@DbJson` を出力します。`ignoreUnknownProperties` は既定でfalseで、
+`json: true` と併用する場合だけ指定できます。trueなら
+`@DbJson(ignoreUnknownProperties = true)` を出力します。Beanの未知のメンバーは
+再帰的に無視され、列全体を書き戻すと失われます。Mapのキーはデータとして保持します。
+Beanクラス自体はアプリケーション側で用意してください。
+
+JSONの `javaType` には、完全修飾したBeanクラス、スカラー値の型、
+`java.util.Map<java.lang.String, T>`、`java.util.List<T>`、配列とそれらの入れ子を
+指定できます。型引数はMap/Listに指定でき、Beanクラス自体への指定は対象外です。
+rawコレクション、ワイルドカード、String以外のMapキー、具象コレクション
+クラス、任意のJavaソース式は拒否します。ジェネリクス構文は列単位のJSONマッピングだけに
+対応し、型全体のマッピングは従来の完全修飾クラス名・配列構文を維持します。
+解決できるBeanのメンバー型は実行時と同じJSON検証で確認します。未解決の型は
+`UNVERIFIED_TYPE` 警告となり、一緒に生成・コンパイルするか、`validationClasspath`
+を指定して先に検証できます。
+
+JSONマッピングにはJSON/JSONBまたはテキストの格納列が必要で、主キー、生成列、除外とは
+併用できません。既存のhidden列の規則も適用します。`javaType` を省略すると通常の
+既定型を保持します。StringをJSONに明示すると、生のJSONテキストではなくJSONの文字列値
+として扱います。型の上書きからJSON設定を推測しません。生成アノテーションだけで登録と
+CRUDを行え、追加のプログラム側JSONマッピングは不要です。NULL、厳密な解析、未知の
+メンバーの動作は[JSONプロパティ](../data/sqlapp-jdbc.md#json-properties)を参照してください。
+BeanクラスやJSONスキーマは生成しません。
 
 ## 独自型と診断 {#custom-types-and-diagnostics}
 

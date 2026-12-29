@@ -8,6 +8,18 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Entity generation JSON options
+
+Entity generation column overrides now accept `json` and `ignoreUnknownProperties`.
+With `json: true`, typed Map/List/Bean properties emit JSON annotations; defaults
+remain raw Strings. See [JSON generation](gradle-plugin/java-entities.md#json-values).
+
+`EntityGenerationOptions.ColumnOverride` adds two nullable record components, and
+`EntityGenerationResult.Property` adds the two resolved boolean components.
+Their previous four- and seven-argument constructors remain available. Update
+record patterns to include the new components when recompiling, or use accessors
+instead. Existing scalar generation and the source manifest format are unchanged.
+
 ## PostgreSQL-derived routine reader extensions
 
 Routine metadata no longer performs a SELECT for each argument or return type.

@@ -5,6 +5,19 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## Entity生成のJSON設定 {#entity-generation-json-options}
+
+Entity生成の列上書きに `json` と `ignoreUnknownProperties` を追加しました。
+`json: true` では型付きMap/List/BeanプロパティにJSONアノテーションを出力します。
+既定値は生のJSONテキストを持つStringのままです。[JSON生成](gradle-plugin/java-entities.md#json-values)
+を参照してください。
+
+`EntityGenerationOptions.ColumnOverride` にnull許容のrecordコンポーネントを2つ、
+`EntityGenerationResult.Property` に解決済みのbooleanコンポーネントを2つ追加しました。
+従来の4引数・7引数コンストラクターは引き続き利用できます。再コンパイル時にはrecord
+パターンに新しいコンポーネントを加えるか、アクセサーを使ってください。
+既存のスカラー生成とソースマニフェスト形式は変わりません。
+
 ## PostgreSQL 派生製品のルーチン reader 拡張 {#postgresql-derived-routine-reader-extensions}
 
 ルーチンメタデータは引数や戻り値の型ごとに SELECT を実行しなくなりました。

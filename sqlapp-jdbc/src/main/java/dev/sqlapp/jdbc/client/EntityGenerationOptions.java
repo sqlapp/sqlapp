@@ -39,13 +39,21 @@ public final class EntityGenerationOptions {
 	 * 
 	 * @param propertyName optional explicit property name
 	 * @param javaType     qualified class name or array form, without
-	 *                     generic/source expressions
+	 *                     source expressions; JSON mappings also allow concrete generic types
 	 * @param generated    optional generated marker; false cannot negate
 	 *                     identity/sequence, and ROWVERSION rejects either value
 	 * @param exclude      omit the column; cannot be combined with any other choice
 	 *                     or exclude a primary-key column
+	 * @param json         emit DbJson when true; false or null keeps scalar conversion
+	 * @param ignoreUnknownProperties optional DbJson policy; requires json=true
 	 */
-	public record ColumnOverride(String propertyName, String javaType, Boolean generated, boolean exclude) {
+	public record ColumnOverride(String propertyName, String javaType, Boolean generated, boolean exclude,
+			Boolean json, Boolean ignoreUnknownProperties) {
+		public ColumnOverride(final String propertyName, final String javaType, final Boolean generated,
+				final boolean exclude) {
+			this(propertyName, javaType, generated, exclude, null, null);
+		}
+
 		public static ColumnOverride excludeColumn() {
 			return new ColumnOverride(null, null, null, true);
 		}

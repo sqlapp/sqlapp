@@ -65,7 +65,7 @@ Gradle Wrapper (`./gradlew <task>`, in PowerShell `.\gradlew.bat <task>`).
 | The user wants to | Start with | Effect on the database | Read |
 |---|---|---|---|
 | Create before Schema XML from migration history or a baseline | `replayMigrations` | Disposable DB only; explicit replay connection and opt-in; paired baseline file/version when needed | [references/schema-change.md](references/schema-change.md) |
-| Generate Java runtime entities from Schema XML | `generateJavaEntities` | None; review sources, warnings and manifest | [Guide](https://sqlapp.dev/docs/gradle-plugin/java-entities.html) |
+| Generate Java runtime entities from Schema XML (including typed JSON Map/Bean overrides) | `generateJavaEntities` | None; review sources, warnings and manifest | [Guide](https://sqlapp.dev/docs/gradle-plugin/java-entities.html) |
 | Change a schema: generate, check and apply SQL | `generateDiffSql` | None until `migration` | [references/schema-change.md](references/schema-change.md) |
 | Move tables or data to another database | `transferDatabase` | Review only by default | [references/cross-database-transfer.md](references/cross-database-transfer.md) |
 | Assess Access before moving to Oracle or SQL Server | `assessDatabaseMigration` | None | [Guide](https://sqlapp.dev/docs/gradle-plugin/database-migration-assessment.html) |

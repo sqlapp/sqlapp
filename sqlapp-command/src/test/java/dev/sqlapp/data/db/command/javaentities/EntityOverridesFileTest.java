@@ -119,4 +119,27 @@ class EntityOverridesFileTest {
 	void rejectsInvalidYamlWithoutCoercion(final String yaml) {
 		assertThrows(CommandException.class, () -> read(yaml), yaml);
 	}
+	@Test
+	void readsJsonChoicesAndRejectsNonBooleanPolicies() throws Exception {
+		final var options = read("""
+				tables:
+				  - table: DOCUMENT
+				    columns:
+				      BODY:
+				        javaType: java.util.Map<java.lang.String, java.lang.Object>
+				        json: true
+				        ignoreUnknownProperties: false
+				""");
+		final var column = options.overrides().getFirst().columns().get("BODY");
+		assertEquals(true, column.json());
+		assertEquals(false, column.ignoreUnknownProperties());
+		assertEquals("java.util.Map<java.lang.String, java.lang.Object>", column.javaType());
+		assertThrows(CommandException.class, () -> read("""
+				tables:
+				  - table: DOCUMENT
+				    columns:
+				      BODY: {json: 'true', ignoreUnknownProperties: 1}
+				"""));
+	}
+
 }

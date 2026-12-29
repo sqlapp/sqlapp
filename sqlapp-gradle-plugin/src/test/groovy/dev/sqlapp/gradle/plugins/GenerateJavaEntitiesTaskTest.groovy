@@ -210,4 +210,29 @@ sourceSets.main.java.srcDir(tasks.named('generateJavaEntities'))
 		assertTrue(new File(generated(), 'example/entities/Customers.java').isFile())
 	}
 
+	@Test
+	void jsonBeanAndGenericMapCompileWithTheProjectAndReuseConfigurationCache() {
+		fixture("configFile = layout.projectDirectory.file('overrides.yml')")
+		new File(directory, 'overrides.yml').text = """tables:
+  - table: EMPLOYEE
+    columns:
+      STATE:
+        javaType: java.util.Map<java.lang.String, java.util.List<example.Body>>
+        json: true
+        ignoreUnknownProperties: true
+"""
+		File bean = new File(directory, 'src/main/java/example/Body.java')
+		bean.parentFile.mkdirs()
+		bean.text = 'package example; public class Body { public String title; public Body() {} }'
+		new File(directory, 'build.gradle') << "\nsourceSets.main.java.srcDir(tasks.named('generateJavaEntities'))\n"
+		def first = runner('compileJava').build()
+		assertEquals(TaskOutcome.SUCCESS, first.task(':generateJavaEntities').outcome)
+		assertEquals(TaskOutcome.SUCCESS, first.task(':compileJava').outcome)
+		assertTrue(first.output.contains('UNVERIFIED_TYPE'), first.output)
+		assertTrue(new File(generated(), 'example/generated/Employee.java').text.contains('DbJson'))
+		def second = runner('compileJava').build()
+		assertTrue(second.output.contains('Reusing configuration cache.'), second.output)
+		assertEquals(TaskOutcome.UP_TO_DATE, second.task(':generateJavaEntities').outcome)
+	}
+
 }
