@@ -54,7 +54,7 @@ class FileDropScreensTest {
 		final Path yaml = Files.writeString(directory.resolve("job.yml"), "{}");
 		final Path json = Files.writeString(directory.resolve("report.json"), "{}");
 		SwingUtilities.invokeAndWait(() -> {
-			final var comparison = new SchemaComparisonPanel((a, b) -> {
+			final var comparison = new SchemaComparisonPanel(request -> {
 				fail("No comparison on drop");
 				return null;
 			}, (a, b, c) -> fail("No writes"));

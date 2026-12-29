@@ -59,6 +59,9 @@ interface DesignerPrompts {
 	/** @return whether to save */
 	boolean review(SaveReview review);
 
+	/** @return entries of the rename file to remove */
+	List<DesignerRenames.Entry> renames(List<String> current, List<DesignerRenames.Entry> entries);
+
 	/** @return the settings, or null */
 	ForeignKeyPanel.Choice foreignKey(SchemaEditor editor, Table child, Table parent, ForeignKeyConstraint existing);
 
@@ -206,6 +209,32 @@ interface DesignerPrompts {
 			final Object[] choices = { "Save", "Cancel" };
 			return JOptionPane.showOptionDialog(owner, panel, "Review before the first save",
 					JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE, null, choices, choices[0]) == 0;
+		}
+
+		@Override
+		public List<DesignerRenames.Entry> renames(final List<String> current,
+				final List<DesignerRenames.Entry> entries) {
+			final var panel = new JPanel(new BorderLayout(0, 8));
+			panel.add(text(current, 10), BorderLayout.CENTER);
+			if (entries.isEmpty()) {
+				JOptionPane.showMessageDialog(owner, panel, "Renames since the baseline",
+						JOptionPane.INFORMATION_MESSAGE);
+				return List.of();
+			}
+			final var list = new javax.swing.JList<>(entries.toArray(DesignerRenames.Entry[]::new));
+			list.setVisibleRowCount(6);
+			for (int i = 0; i < entries.size(); i++)
+				if (entries.get(i).finished())
+					list.addSelectionInterval(i, i);
+			final var kept = new JPanel(new BorderLayout(0, 4));
+			kept.add(new JLabel("Other entries of the rename file. Select the entries to remove:"),
+					BorderLayout.NORTH);
+			kept.add(new JScrollPane(list), BorderLayout.CENTER);
+			panel.add(kept, BorderLayout.SOUTH);
+			final Object[] choices = { "Remove selected", "Close" };
+			return JOptionPane.showOptionDialog(owner, panel, "Renames since the baseline", JOptionPane.DEFAULT_OPTION,
+					JOptionPane.PLAIN_MESSAGE, null, choices, choices[1]) == 0 ? list.getSelectedValuesList()
+							: List.of();
 		}
 
 		@Override

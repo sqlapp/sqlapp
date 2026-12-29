@@ -2,7 +2,9 @@
 
 [Development index](README.md) · [Design principles](design-principles.md) · [Schema viewpoints](../schema/viewpoints.md)
 
-Status: stages 1 (view) and 2 (edit) are implemented; stages 3 and 4 are not. Updated: 2026-12-29.
+Status: stages 1 (view) and 2 (edit) are implemented. Of stage 3, the rename file and the
+comparison inputs are implemented; the hand-over to the migration plan follows after
+[named type references](named-type-references-spec.md). Stage 4 is open. Updated: 2026-12-29.
 
 Agreed with the maintainer on 2026-12-28:
 
@@ -279,14 +281,12 @@ let the user correct them; do not discard them.
   A column declaration uses the table name of the baseline.
 - For a dialect that cannot rename a table, say so before the declaration is written.
 
-The existing screens are not ready for this step. Stage 3 must first:
+The schema comparison supports this step:
 
-- add `EXPLICIT` rename detection with a declaration file to the schema comparison, which
-  has no such setting. The migration plan works on the SQL files that result from it;
-- let the schema comparison read a Catalog. Today it accepts only a file with a single
-  Schema as its root, and the files of the example project are Catalogs;
-- say before the hand-over that the comparison rejects Schema XML with row data, and
-  offer to compare without the rows.
+- it takes a declaration file and then uses `EXPLICIT` rename detection. The migration plan
+  works on the SQL files that result from it;
+- it reads two Catalogs or two single Schemas;
+- it says when the files have row data, and offers to compare without the rows.
 
 ## Delivery
 

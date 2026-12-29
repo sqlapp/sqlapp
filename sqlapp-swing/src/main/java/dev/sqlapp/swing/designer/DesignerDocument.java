@@ -2,20 +2,28 @@
 package dev.sqlapp.swing.designer;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
+import dev.sqlapp.data.db.command.RenamesFile;
 import dev.sqlapp.data.db.command.viewpoint.SchemaViewpointsIO;
 import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
 import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.data.schemas.RenameDeclarationException;
+import dev.sqlapp.data.schemas.RenameDeclarations;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TableRenameDeclarations;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoint;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpointResolver;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoints;
@@ -24,6 +32,9 @@ import dev.sqlapp.swing.designer.LayoutFile.Position;
 
 /** The Schema that is open in the designer, with its files. */
 final class DesignerDocument {
+	private static final RenameDeclarations NO_RENAMES = new RenameDeclarations(TableRenameDeclarations.EMPTY,
+			ColumnRenameDeclarations.EMPTY);
+
 	private final DbCommonObject<?> root;
 	private final DiagramModel diagram;
 	private final SchemaEditor editor;
@@ -39,6 +50,13 @@ final class DesignerDocument {
 	private boolean layoutUnreadable;
 	private boolean reviewed;
 	private Map<TableKey, Position> savedPositions;
+	/** {@code null} when there is nothing to compare names with. */
+	private DesignerRenames renames;
+	/** Content of the rename file, or {@code null} without a file. */
+	private RenameDeclarations savedRenames;
+	private String renamesFingerprint;
+	private boolean renamesUnreadable;
+	private boolean renameEntriesRemoved;
 
 	private DesignerDocument(final DbCommonObject<?> root, final DiagramModel diagram) {
 		this.root = root;
@@ -88,7 +106,48 @@ final class DesignerDocument {
 		document.problems.addAll(problems);
 		document.savedPositions = document.diagram.positions();
 		document.readViewpoints();
+		document.readRenames();
 		return document;
+	}
+
+	/** {@code catalog.xml} has the rename file {@code catalog.renames.yaml}. */
+	static Path renamesFile(final Path schemaXml) {
+		return DesignerFiles.companion(schemaXml, ".renames.yaml");
+	}
+
+	private void readRenames() throws IOException {
+		final var kind = DesignerProject.kind(file);
+		if (kind == DesignerProject.Kind.BASELINE || kind == DesignerProject.Kind.LATEST)
+			return;
+		final Path renamesFile = renamesFile(file);
+		renamesFingerprint = DesignerFiles.fingerprint(renamesFile);
+		if (renamesFingerprint != null) {
+			try {
+				savedRenames = RenamesFile.read(renamesFile.toFile());
+			} catch (final RenameDeclarationException | UncheckedIOException e) {
+				renamesUnreadable = true;
+				problems.add(e.getMessage() + " Renames are not recorded.");
+				return;
+			}
+		}
+		final Path baseline = DesignerProject.baselineFile(file);
+		List<Table> before = null;
+		if (baseline != null && Files.exists(baseline)) {
+			try {
+				before = DiagramModel.tables(SchemaXmlInput.read(baseline).root());
+			} catch (final IOException | RuntimeException e) {
+				problems.add("Renames are not recorded, because the baseline cannot be read: " + e.getMessage());
+				return;
+			}
+		} else if (baseline != null && savedRenames == null) {
+			// Nothing was created in a database from this design yet.
+			return;
+		}
+		renames = new DesignerRenames(editor.tables(), before, savedRenames == null ? NO_RENAMES : savedRenames);
+		final var entries = renames.entries();
+		if (!entries.isEmpty())
+			problems.add(entries.size() + " entries of " + renamesFile.getFileName()
+					+ " are finished or do not fit. Use Renames to remove them.");
 	}
 
 	private void readViewpoints() {
@@ -195,7 +254,7 @@ final class DesignerDocument {
 	}
 
 	boolean isModified() {
-		return editor.isModified() || isPositionsModified();
+		return editor.isModified() || isPositionsModified() || renameEntriesRemoved;
 	}
 
 	/** @return whether another program changed the Schema XML since it was read */
@@ -220,6 +279,9 @@ final class DesignerDocument {
 			layoutFingerprint = DesignerFiles.fingerprint(LayoutFile.of(file));
 			layoutUnreadable = false;
 			savedPositions = null;
+			savedRenames = null;
+			renamesUnreadable = false;
+			renamesFingerprint = DesignerFiles.fingerprint(renamesFile(file));
 		}
 		reviewed = true;
 		editor.saved();
@@ -229,6 +291,48 @@ final class DesignerDocument {
 		layoutFingerprint = LayoutFile.write(LayoutFile.of(file), diagram.storedPositions());
 		layoutUnreadable = false;
 		savedPositions = diagram.positions();
+	}
+
+	/** @return the renames, or {@code null} when they are not recorded */
+	DesignerRenames.State renames() {
+		return renames == null ? null : renames.state(editor.tables());
+	}
+
+	List<DesignerRenames.Entry> renameEntries() {
+		return renames == null ? List.of() : renames.entries();
+	}
+
+	void removeRenameEntries(final Collection<DesignerRenames.Entry> entries) {
+		renames.remove(entries);
+		renameEntriesRemoved = !entries.isEmpty();
+	}
+
+	/** @return whether the rename file has to be written for these renames */
+	boolean isRenamesFileOutdated(final RenameDeclarations current) {
+		if (renamesUnreadable)
+			return false;
+		if (renamesFingerprint == null)
+			return !current.equals(NO_RENAMES);
+		return savedRenames == null
+				|| !Set.copyOf(current.tables().declarations()).equals(Set.copyOf(savedRenames.tables().declarations()))
+				|| !Set.copyOf(current.columns().declarations())
+						.equals(Set.copyOf(savedRenames.columns().declarations()));
+	}
+
+	boolean supportsTableRename() {
+		return editor.tables().stream().findFirst()
+				.map(table -> table.getDialect() != null && table.getDialect().supportsTableRename()).orElse(true);
+	}
+
+	boolean isRenamesFileChangedOnDisk() throws IOException {
+		return !java.util.Objects.equals(renamesFingerprint, DesignerFiles.fingerprint(renamesFile(file)));
+	}
+
+	void saveRenames(final RenameDeclarations current) throws IOException {
+		renamesFingerprint = DesignerFiles.write(renamesFile(file),
+				RenamesFile.toYaml(current).getBytes(StandardCharsets.UTF_8));
+		savedRenames = current;
+		renameEntriesRemoved = false;
 	}
 
 	/**

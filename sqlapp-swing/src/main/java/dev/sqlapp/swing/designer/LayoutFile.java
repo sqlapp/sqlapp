@@ -40,9 +40,7 @@ final class LayoutFile {
 
 	/** {@code catalog.xml} has the layout file {@code catalog.layout.yaml}. */
 	static Path of(final Path schemaXml) {
-		final String name = schemaXml.getFileName().toString();
-		final int dot = name.lastIndexOf('.');
-		return schemaXml.resolveSibling((dot > 0 ? name.substring(0, dot) : name) + ".layout.yaml");
+		return DesignerFiles.companion(schemaXml, ".layout.yaml");
 	}
 
 	static Content read(final Path file) throws IOException {

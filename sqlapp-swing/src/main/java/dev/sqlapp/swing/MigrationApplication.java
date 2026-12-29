@@ -140,7 +140,14 @@ public final class MigrationApplication {
 				sqlEditor, MigrationStartPanel.Destination.JOB_EDITOR, jobEditor,
 				MigrationStartPanel.Destination.DRIVERS, drivers));
 		frame.setContentPane(tabs);
-		final var designer = new SchemaDesigner();
+		final var designer = new SchemaDesigner((before, after, renames) -> {
+			if (!comparison.selectFiles(before, after, renames))
+				return false;
+			NestedTabs.select(tabs, comparison);
+			frame.setExtendedState(frame.getExtendedState() & ~JFrame.ICONIFIED);
+			frame.toFront();
+			return true;
+		});
 		start.designer.addActionListener(event -> designer.open());
 		openDesigner.addActionListener(event -> designer.open());
 		final var close = new ApplicationClose(activity,

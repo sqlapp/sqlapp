@@ -13,13 +13,32 @@ import dev.sqlapp.swing.ApplicationIcon;
 public final class SchemaDesigner {
 	private static final String NAME = "Schema designer";
 
+	/** Shows the comparison screen with these files. */
+	@FunctionalInterface
+	public interface Comparison {
+		/**
+		 * @param before  baseline, or {@code null} to let the user choose
+		 * @param after   the design
+		 * @param renames rename declarations, or {@code null}
+		 * @return false when the screen is busy
+		 */
+		boolean open(Path before, Path after, Path renames);
+	}
+
+	private final Comparison comparison;
 	private JFrame frame;
 	private DesignerPanel panel;
+
+	/** @param comparison opens the comparison screen */
+	public SchemaDesigner(final Comparison comparison) {
+		this.comparison = comparison;
+	}
 
 	/** Shows the window; an open diagram stays as it is. */
 	public void open() {
 		if (frame == null) {
 			panel = new DesignerPanel();
+			panel.comparison = comparison;
 			frame = new JFrame(NAME);
 			ApplicationIcon.install(frame);
 			panel.title = text -> frame.setTitle(text == null ? NAME : text + " - " + NAME);

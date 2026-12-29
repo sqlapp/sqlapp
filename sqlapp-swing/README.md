@@ -1228,8 +1228,21 @@ what is lost. **Save as** writes another file and proposes `schemas/design` in a
 Saving in `schemas/baseline` or `schemas/latest` needs a confirmation. After a table was
 renamed, the designer offers to change the viewpoint file of the project.
 
-The schema comparison treats a rename as DROP and ADD unless it is declared. The
-designer does not write [declarations](../docs/gradle-plugin/column-renames.md) yet.
+A comparison treats a rename as DROP and ADD unless it is
+[declared](../docs/gradle-plugin/column-renames.md). When tables or columns were renamed,
+**Save** therefore offers to record it beside the Schema XML, for example in
+`catalog.renames.yaml` for `catalog.xml`. Commit this file too.
+
+- In a project the names are compared with `schemas/baseline/<level>.xml`; a design
+  without a baseline has no renames. For another file they are compared with the names at
+  opening. An existing rename file is continued, so a design can take several sessions.
+- **Renames** shows the renames, and the entries of the file that are finished, because
+  the baseline already has the new name, or that do not fit. You choose what to remove;
+  the designer never drops an entry by itself.
+- A name that is used before and after the change, such as two swapped columns, cannot be
+  declared. The designer names it; rename through a temporary name in a separate change.
+- **Compare…** opens [Schema comparison](#schema-comparison) with the baseline, the saved
+  design and the rename file.
 
 The positions are stored beside the Schema XML, for example
 `catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the
@@ -1266,7 +1279,14 @@ XML file without selecting it, and the status gives its path.
 Select **Before Schema XML** (current structure) and **After Schema XML**
 (desired structure), then click **Compare**. The target Schema's database
 product/version selects the existing sqlapp SQL factory. Both files must have
-a single `schema` root, use the same database product, and contain no row data.
+the same root, a `catalog` or a single `schema`, and use the same database product. Row data
+is not compared: when a file has rows, the screen offers to compare without them.
+
+**Renames (optional)** takes a file with
+[rename declarations](../docs/gradle-plugin/column-renames.md). Without it a renamed table
+or column is a DROP and an ADD, which loses its data. Declarations that are unused or
+already applied are listed at the top of the review and the draft. A table rename is an
+error for a database for which sqlapp does not generate it.
 The runtime includes all 29 production dialect modules: HSQLDB, PostgreSQL,
 MySQL, Oracle, SQL Server, SQLite, DuckDB, ClickHouse, Access (MDB), Db2,
 Db2 for z/OS, Db2 for i, Dr.Sum, Firebird, H2, Informix, MariaDB,
@@ -1288,7 +1308,7 @@ The **SQL draft** tab renders the shared factory's SQL using the target
 dialect's delimiter policy, including delimiter changes and resets when supplied. **Save SQL draft…** writes that exact UTF-8
 snapshot to a `.sql` file, including SHA-256 fingerprints of the input XML bytes.
 Later file edits do not regenerate the displayed draft during saving. Both
-export actions protect the input XML files, including existing hard-link aliases.
+export actions protect the input files, including existing hard-link aliases.
 SQL export is disabled when there are no SQL statements. This is a draft requiring
 review of vendor delimiters, destructive changes, transactions and rollback;
 it is not automatically registered or executed as a migration. Changing either

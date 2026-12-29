@@ -28,7 +28,9 @@ Schemaデザイナーで**Open project**を選び、このディレクトリを�
 `schemas/design/catalog.xml` にコピーされるので、それを編集します。
 `./gradlew generateDesignDiffSql` で、DBに接続せずにベースラインから設計への差分SQLを
 `src/main/sql/generated` に出力します。テーブルや列の名前変更は、宣言しない限り
-DROPとADDになります。
+DROPとADDになります。デザイナーは名前変更を `schemas/design/catalog.renames.yaml` に
+記録しますが、このタスクは自動ではそのファイルを読みません。
+[名前変更の宣言](../../docs/gradle-plugin/column-renames.md)を参照してください。
 
 スキーマ変更のリスク診断は `diagnoseDdlRisk` で試せます。DBに接続せず、架空の
 `src/main/ddl-risk/before.xml` と `after.xml` を比較し、

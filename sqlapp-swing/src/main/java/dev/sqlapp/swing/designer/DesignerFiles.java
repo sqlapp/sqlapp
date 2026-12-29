@@ -14,6 +14,13 @@ final class DesignerFiles {
 	private DesignerFiles() {
 	}
 
+	/** @return the file beside a Schema XML file with another ending */
+	static Path companion(final Path schemaXml, final String ending) {
+		final String name = schemaXml.getFileName().toString();
+		final int dot = name.lastIndexOf('.');
+		return schemaXml.resolveSibling((dot > 0 ? name.substring(0, dot) : name) + ending);
+	}
+
 	/** @return the hash of the current file, or {@code null} when there is none */
 	static String fingerprint(final Path file) throws IOException {
 		return Files.exists(file) ? SchemaXmlInput.fingerprint(Files.readAllBytes(file)) : null;

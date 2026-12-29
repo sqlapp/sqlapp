@@ -60,6 +60,8 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 	final JButton deleteTable = new JButton("Delete table");
 	final JToggleButton connect = new JToggleButton("Connect");
 	final JButton check = new JButton("Check");
+	final JButton renames = new JButton("Renames");
+	final JButton compare = new JButton("Compare\u2026");
 	final JButton undo = new JButton("Undo");
 	final JButton redo = new JButton("Redo");
 	final JButton arrange = new JButton("Arrange all");
@@ -83,6 +85,10 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 	private transient Path folder;
 	private int searchIndex = -1;
 	private boolean updating;
+	/** Opens the comparison with the baseline; {@code null} when it is not available. */
+	transient SchemaDesigner.Comparison comparison;
+	private boolean renamesDeclined;
+	private transient List<String> shownRenameProblems = List.of();
 	/** Receives the title when another file is opened or its state changes. */
 	transient Consumer<String> title = text -> {
 	};
@@ -90,7 +96,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 	DesignerPanel() {
 		super(new BorderLayout());
 		final var files = bar(openProject, openFile, newSchema, save, saveAs, null, undo, redo, null, addTable,
-				deleteTable, connect, check);
+				deleteTable, connect, check, null, renames, compare);
 		final var view = bar(viewpoint, names, columns, null, new JLabel("Search "), search, null, arrange, zoomOut,
 				zoomIn, fit, zoom);
 		final var bars = new JPanel(new BorderLayout());
@@ -144,6 +150,10 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		deleteTable.addActionListener(event -> deleteTables());
 		connect.addActionListener(event -> canvas.setConnecting(connect.isSelected()));
 		check.addActionListener(event -> check());
+		renames.addActionListener(event -> showRenames());
+		compare.addActionListener(event -> compareWithBaseline());
+		renames.setToolTipText("Tables and columns renamed since the baseline");
+		compare.setToolTipText("Compare the baseline with this Schema and see the SQL");
 		arrange.addActionListener(event -> arrangeAll());
 		cancel.addActionListener(event -> cancelTask());
 		zoomOut.addActionListener(event -> canvas.zoom(1 / 1.25));
@@ -359,6 +369,8 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		document = opened;
 		opened.editor().changed = this::changed;
 		canvas.setConnecting(false);
+		renamesDeclined = false;
+		shownRenameProblems = List.of();
 		searchIndex = -1;
 		updating = true;
 		viewpoint.removeAllItems();
@@ -621,7 +633,9 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 			return;
 		}
 		if (!document.editor().isModified()) {
-			saveLayout();
+			if (saveLayout())
+				saveRenames();
+			update();
 			return;
 		}
 		final Path file = document.file();
@@ -688,8 +702,84 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 			layoutSaved = saveLayout();
 		if (layoutSaved)
 			status.setText("Saved " + document.file());
+		saveRenames();
 		updateViewpoints();
 		update();
+	}
+
+	/** Stores what was renamed since the baseline, for the comparison and generateDiffSql. */
+	private void saveRenames() {
+		final var state = document.renames();
+		if (state == null)
+			return;
+		if (!state.problems().isEmpty() && !state.problems().equals(shownRenameProblems))
+			prompts.show("Renames that cannot be declared", state.problems());
+		shownRenameProblems = state.problems();
+		if (!state.storable() || renamesDeclined || !document.isRenamesFileOutdated(state.declarations()))
+			return;
+		final Path file = DesignerDocument.renamesFile(document.file());
+		try {
+			if (!Files.exists(file)) {
+				final String unsupported = state.declarations().tables().isEmpty() || document.supportsTableRename() ? ""
+						: "\n\nsqlapp cannot generate table renames for this database. The comparison stops with an"
+								+ " error instead of dropping the table; rename it with your own SQL.";
+				if (!prompts.confirm("Record the renames in " + file.getFileName()
+						+ "?\nWithout it, a comparison shows a renamed table or column as DROP and ADD." + unsupported,
+						"Record renames")) {
+					renamesDeclined = true;
+					return;
+				}
+			} else if (document.isRenamesFileChangedOnDisk() && !prompts.confirm(
+					file.getFileName() + " was changed on disk since it was opened. Replace it?",
+					"Rename file changed"))
+				return;
+			document.saveRenames(state.declarations());
+			status.setText(status.getText() + ", and the renames in " + file.getFileName());
+		} catch (final IOException e) {
+			fail("The Schema was saved, but the renames were not", e);
+		}
+	}
+
+	private void showRenames() {
+		if (!properties.commit())
+			return;
+		final var state = document.renames();
+		if (state == null) {
+			status.setText(document.problems().stream().filter(problem -> problem.contains("not recorded")).findFirst()
+					.orElse("There is nothing to compare names with. Renames are recorded for a design with a baseline."));
+			return;
+		}
+		final var entries = document.renameEntries();
+		final List<String> current = new java.util.ArrayList<>();
+		state.declarations().tables().declarations().stream()
+				.filter(declaration -> entries.stream().noneMatch(entry -> entry.declaration().equals(declaration)))
+				.forEach(declaration -> current.add("Table " + declaration));
+		state.declarations().columns().declarations().stream()
+				.filter(declaration -> entries.stream().noneMatch(entry -> entry.declaration().equals(declaration)))
+				.forEach(declaration -> current.add("Column " + declaration));
+		current.addAll(state.problems());
+		if (current.isEmpty())
+			current.add("No renames.");
+		final var removed = prompts.renames(current, entries);
+		if (!removed.isEmpty()) {
+			document.removeRenameEntries(removed);
+			status.setText("Removed " + removed.size() + " entries. Save to change the rename file.");
+			update();
+		}
+	}
+
+	private void compareWithBaseline() {
+		if (!properties.commit())
+			return;
+		if (document.file() == null || document.isModified()) {
+			status.setText("Save the Schema first; the comparison reads the files.");
+			return;
+		}
+		final Path baseline = DesignerProject.baselineFile(document.file());
+		final Path renamesFile = DesignerDocument.renamesFile(document.file());
+		if (!comparison.open(baseline != null && Files.exists(baseline) ? baseline : null, document.file(),
+				Files.exists(renamesFile) ? renamesFile : null))
+			status.setText("The comparison is busy. Try again after it finishes.");
 	}
 
 	private void updateViewpoints() {
@@ -789,8 +879,9 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		openProject.setEnabled(!isBusy());
 		openFile.setEnabled(!isBusy());
 		newSchema.setEnabled(!isBusy());
-		for (final var component : List.of(save, saveAs, addTable, connect, check, properties))
+		for (final var component : List.of(save, saveAs, addTable, connect, check, renames, properties))
 			component.setEnabled(ready);
+		compare.setEnabled(ready && comparison != null);
 		deleteTable.setEnabled(ready && !canvas.selection().isEmpty());
 		arrange.setEnabled(ready && document.diagram().size() > 0);
 		undo.setEnabled(ready && document.editor().canUndo());

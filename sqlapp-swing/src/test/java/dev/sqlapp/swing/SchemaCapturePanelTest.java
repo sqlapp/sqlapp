@@ -121,9 +121,9 @@ class SchemaCapturePanelTest {
 		final var panel = new AtomicReference<SchemaComparisonPanel>();
 		final var done = new CountDownLatch(1);
 		SwingUtilities.invokeAndWait(() -> {
-			final var view = new SchemaComparisonPanel((before, after) -> {
+			final var view = new SchemaComparisonPanel(request -> {
 				count.incrementAndGet();
-				return new SchemaComparisonService.Result(before, after, "Previous review", "SQL", 1);
+				return new SchemaComparisonService.Result(request.original(), request.target(), "Previous review", "SQL", 1);
 			}, (result, path, sql) -> {
 			});
 			panel.set(view);

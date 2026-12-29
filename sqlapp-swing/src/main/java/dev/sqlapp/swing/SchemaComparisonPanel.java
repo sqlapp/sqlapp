@@ -26,6 +26,7 @@ final class SchemaComparisonPanel extends JPanel {
 	private static final long serialVersionUID = 1L;
 	final JTextField original = new JTextField();
 	final JTextField target = new JTextField();
+	final JTextField renames = new JTextField();
 	final JButton compare = new JButton("Compare");
 	final JButton save = new JButton("Save review…");
 	final RSyntaxTextArea preview = CodeEditors.create(SyntaxConstants.SYNTAX_STYLE_SQL, false);
@@ -47,7 +48,7 @@ final class SchemaComparisonPanel extends JPanel {
 
 	@FunctionalInterface
 	interface Comparer {
-		SchemaComparisonService.Result inspect(Path original, Path target) throws Exception;
+		SchemaComparisonService.Result inspect(SchemaComparisonService.Request request) throws Exception;
 	}
 
 	@FunctionalInterface
@@ -62,6 +63,11 @@ final class SchemaComparisonPanel extends JPanel {
 	private final EditorFileChooser outputDialogs = new EditorFileChooser();
 	private final JButton beforeBrowse = new JButton("Browse…");
 	private final JButton afterBrowse = new JButton("Browse…");
+	private final JButton renamesBrowse = new JButton("Browse…");
+	/** Asks whether to compare files with row data without the rows. */
+	java.util.function.Predicate<String> withoutRows = message -> JOptionPane.showConfirmDialog(this,
+			message + "\nCompare without the row data?", "Row data", JOptionPane.YES_NO_OPTION,
+			JOptionPane.QUESTION_MESSAGE) == JOptionPane.YES_OPTION;
 	final JButton beforeDatabase = new JButton("Read DB…");
 	final JButton afterDatabase = new JButton("Read DB…");
 	private final EditorFileChooser captureDialogs = new EditorFileChooser();
@@ -75,13 +81,14 @@ final class SchemaComparisonPanel extends JPanel {
 		this.comparer = java.util.Objects.requireNonNull(comparer, "comparer");
 		this.saver = java.util.Objects.requireNonNull(saver, "saver");
 		setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-		final var inputs = new JPanel(new GridLayout(2, 1, 4, 4));
+		final var inputs = new JPanel(new GridLayout(3, 1, 4, 4));
 		inputs.add(fileRow("Before Schema XML",
 				FieldHints.placeholder(original, "Schema XML of the current state; or use Read DB… to capture it"),
 				beforeBrowse, beforeDatabase));
 		inputs.add(fileRow("After Schema XML",
 				FieldHints.placeholder(target, "Schema XML of the desired state; or use Read DB… to capture it"),
 				afterBrowse, afterDatabase));
+		inputs.add(renamesRow());
 		add(inputs, BorderLayout.NORTH);
 		preview.setEditable(false);
 		sqlPreview.setEditable(false);
@@ -127,9 +134,48 @@ final class SchemaComparisonPanel extends JPanel {
 		};
 		original.getDocument().addDocumentListener(changed);
 		target.getDocument().addDocumentListener(changed);
-		compare.addActionListener(event -> compare());
+		renames.getDocument().addDocumentListener(changed);
+		compare.addActionListener(event -> compare(false));
 		save.addActionListener(event -> chooseSave(false));
 		saveSql.addActionListener(event -> chooseSave(true));
+	}
+
+	private JPanel renamesRow() {
+		FileDropHandler.path(renames, false, java.util.List.of("yaml", "yml"), () -> !busy,
+				FileDropHandler.errors(status, statusPanel));
+		final var row = new JPanel(new BorderLayout(8, 0));
+		row.add(new JLabel("Renames (optional)"), BorderLayout.WEST);
+		row.add(FieldHints.placeholder(renames,
+				"YAML with renamed tables and columns; without it a rename is a DROP and ADD"), BorderLayout.CENTER);
+		final var actions = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+		actions.add(renamesBrowse);
+		row.add(actions, BorderLayout.EAST);
+		renamesBrowse.addActionListener(event -> {
+			final var chooser = inputDialogs.forFile(
+					new javax.swing.filechooser.FileNameExtensionFilter("Rename declarations", "yaml", "yml"),
+					renames.getText().isBlank() ? target.getText() : renames.getText());
+			if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION)
+				renames.setText(chooser.getSelectedFile().getAbsolutePath());
+		});
+		return row;
+	}
+
+	/**
+	 * Fills the inputs, for example from the designer.
+	 *
+	 * @param before  {@code null} to keep the field empty for the user
+	 * @param renames {@code null} for none
+	 * @return false while an operation is running
+	 */
+	boolean selectFiles(final Path before, final Path after, final Path renames) {
+		if (busy)
+			return false;
+		original.setText(before == null ? "" : before.toString());
+		target.setText(after.toString());
+		this.renames.setText(renames == null ? "" : renames.toString());
+		status.setText(before == null ? "Choose the Schema XML of the current state, then Compare."
+				: "Files selected. Choose Compare to see the SQL.");
+		return true;
 	}
 
 	private JPanel fileRow(final String label, final JTextField field, final JButton browse, final JButton database) {
@@ -246,6 +292,8 @@ final class SchemaComparisonPanel extends JPanel {
 		sqlCode.navigation.setBusy(busy);
 		original.setEnabled(!busy);
 		target.setEnabled(!busy);
+		renames.setEnabled(!busy);
+		renamesBrowse.setEnabled(!busy);
 		beforeBrowse.setEnabled(!busy);
 		afterBrowse.setEnabled(!busy);
 		beforeDatabase.setEnabled(!busy);
@@ -257,9 +305,10 @@ final class SchemaComparisonPanel extends JPanel {
 		editSql.setEnabled(!busy && savedSql != null && result != null && sqlEditor != null);
 	}
 
-	private void compare() {
+	private void compare(final boolean leaveOutRows) {
 		final String before = original.getText().trim();
 		final String after = target.getText().trim();
+		final String renamed = renames.getText().trim();
 		invalidatePreview();
 		final long requestedRevision = revision;
 		busy(true);
@@ -269,10 +318,12 @@ final class SchemaComparisonPanel extends JPanel {
 				if (before.isEmpty() || after.isEmpty()) {
 					throw new IllegalArgumentException("Select both before and after Schema XML files.");
 				}
-				return comparer.inspect(Path.of(before), Path.of(after));
+				return comparer.inspect(new SchemaComparisonService.Request(Path.of(before), Path.of(after),
+						renamed.isEmpty() ? null : Path.of(renamed), leaveOutRows));
 			}
 
 			protected void done() {
+				boolean again = false;
 				try {
 					if (revision != requestedRevision)
 						return;
@@ -288,9 +339,13 @@ final class SchemaComparisonPanel extends JPanel {
 					failure(exception);
 				} catch (final ExecutionException exception) {
 					failure(exception.getCause());
+					again = exception.getCause() instanceof SchemaComparisonService.RowDataException rows
+							&& withoutRows.test(rows.getMessage());
 				} finally {
 					busy(false);
 				}
+				if (again)
+					compare(true);
 			}
 		}.execute();
 	}

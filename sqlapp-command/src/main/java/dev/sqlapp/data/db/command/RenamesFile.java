@@ -8,8 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
@@ -26,7 +28,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
- * Reads a rename declaration file and applies it to an equals handler.
+ * Reads and writes a rename declaration file and applies it to an equals handler.
  *
  * <pre>
  * formatVersion: 1
@@ -127,6 +129,45 @@ public final class RenamesFile {
 		}
 		throw new RenameDeclarationException("Rename file has errors: " + file + System.lineSeparator()
 				+ "  " + String.join(System.lineSeparator() + "  ", errors));
+	}
+
+	/**
+	 * @param renames declarations
+	 * @return the text of a declaration file that {@link #read(File)} accepts
+	 */
+	public static String toYaml(final RenameDeclarations renames) {
+		final Map<String, Object> root = new LinkedHashMap<>();
+		root.put("formatVersion", 1);
+		root.put("tables", renames.tables().declarations().stream().map(declaration -> {
+			final Map<String, Object> table = new LinkedHashMap<>();
+			put(table, "catalog", declaration.catalogName());
+			put(table, "schema", declaration.schemaName());
+			return names(table, declaration.from(), declaration.to(), declaration.note());
+		}).toList());
+		root.put("columns", renames.columns().declarations().stream().map(declaration -> {
+			final Map<String, Object> table = new LinkedHashMap<>();
+			put(table, "catalog", declaration.catalogName());
+			put(table, "schema", declaration.schemaName());
+			table.put("name", declaration.tableName());
+			final Map<String, Object> column = new LinkedHashMap<>();
+			column.put("table", table);
+			return names(column, declaration.from(), declaration.to(), declaration.note());
+		}).toList());
+		return MAPPER.writeValueAsString(root).replace("\r\n", "\n");
+	}
+
+	private static Map<String, Object> names(final Map<String, Object> entry, final String from, final String to,
+			final String note) {
+		entry.put("from", from);
+		entry.put("to", to);
+		put(entry, "note", note);
+		return entry;
+	}
+
+	private static void put(final Map<String, Object> entry, final String key, final String value) {
+		if (value != null) {
+			entry.put(key, value);
+		}
 	}
 
 	private static TableRenameDeclaration table(final JsonNode node, final String path, final List<String> errors) {

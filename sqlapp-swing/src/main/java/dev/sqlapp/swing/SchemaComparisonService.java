@@ -7,6 +7,8 @@ import java.nio.file.Path;
 
 import dev.sqlapp.data.db.command.GenerateDiffSqlCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.DbCommonObject;
@@ -16,10 +18,31 @@ import dev.sqlapp.data.schemas.DbCommonObject;
  */
 final class SchemaComparisonService {
 
-	record Result(Path original, Path target, String review, String sqlDraft, int statements) {
+	/**
+	 * @param renames     rename declarations, or {@code null} for none
+	 * @param withoutRows whether row data in the files is left out
+	 */
+	record Request(Path original, Path target, Path renames, boolean withoutRows) {
 	}
 
-	private record Input(Path file, Schema schema, String fingerprint) {
+	/** @param renames protected as an input file, or {@code null} */
+	record Result(Path original, Path target, Path renames, String review, String sqlDraft, int statements) {
+		Result(final Path original, final Path target, final String review, final String sqlDraft,
+				final int statements) {
+			this(original, target, null, review, sqlDraft, statements);
+		}
+	}
+
+	/** The files have row data, which the comparison does not cover. */
+	static final class RowDataException extends IllegalArgumentException {
+		private static final long serialVersionUID = 1L;
+
+		RowDataException(final Path file) {
+			super("Use Schema XML without row data: " + file);
+		}
+	}
+
+	private record Input(Path file, DbCommonObject<?> root, String fingerprint) {
 	}
 
 	String compare(final Path original, final Path target) throws IOException {
@@ -27,23 +50,47 @@ final class SchemaComparisonService {
 	}
 
 	Result inspect(final Path original, final Path target) throws IOException {
-		final var beforeInput = read(original);
-		final var afterInput = read(target);
-		final Schema before = beforeInput.schema();
-		final Schema after = afterInput.schema();
-		final Dialect dialect = SchemaUtils.getDialect((DbCommonObject<?>) after);
-		if (after.getProductName() == null || dialect == null || dialect.getClass() == Dialect.class) {
+		return inspect(new Request(original, target, null, false));
+	}
+
+	Result inspect(final Request request) throws IOException {
+		final var beforeInput = read(request.original(), request.withoutRows());
+		final var afterInput = read(request.target(), request.withoutRows());
+		final DbCommonObject<?> before = beforeInput.root();
+		final DbCommonObject<?> after = afterInput.root();
+		if (before.getClass() != after.getClass())
+			throw new IllegalArgumentException(
+					"One file has a Catalog and the other a single Schema. Use files with the same root.");
+		final Dialect dialect = SchemaUtils.getDialect(after);
+		if (productName(after) == null || dialect == null || dialect.getClass() == Dialect.class) {
 			throw new IllegalArgumentException("Target Schema must identify a supported database product and version.");
 		}
-		if (!java.util.Objects.equals(before.getProductName(), after.getProductName())) {
+		if (!java.util.Objects.equals(productName(before), productName(after))) {
 			throw new IllegalArgumentException("Use Schemas from the same database product for a Schema comparison.");
 		}
 		final var command = new GenerateDiffSqlCommand();
 		command.setOriginal(before);
 		command.setTarget(after);
+		String renamesFingerprint = null;
+		if (request.renames() != null) {
+			if (!Files.isRegularFile(request.renames()) || !Files.isReadable(request.renames()))
+				throw new IllegalArgumentException("Select a readable rename file: " + request.renames());
+			renamesFingerprint = SchemaXmlInput.fingerprint(Files.readAllBytes(request.renames()));
+			command.setRenameDetection(RenameDetection.EXPLICIT);
+			command.setRenamesFile(request.renames().toFile());
+		}
 		command.run();
+		final var notes = new StringBuilder();
+		command.getTableRenames().warnings()
+				.forEach(warning -> notes.append(comment(warning.code() + ": " + warning.message())));
+		command.getColumnRenameCheck().warnings()
+				.forEach(warning -> notes.append(comment(warning.code() + ": " + warning.message())));
+		if (request.withoutRows())
+			notes.append("-- Row data in the files was left out.\n");
+		if (!notes.isEmpty())
+			notes.append('\n');
 		final var text = new StringBuilder("-- sqlapp Schema comparison: review only\n"
-				+ "-- Statement delimiters and execution policies must be reviewed before use.\n\n");
+				+ "-- Statement delimiters and execution policies must be reviewed before use.\n\n" + notes);
 		for (final var operation : command.getSqlOperations()) {
 			if (operation.getSqlText() != null && !operation.getSqlText().isBlank()) {
 				text.append(operation.getSqlText()).append("\n\n");
@@ -55,7 +102,8 @@ final class SchemaComparisonService {
 		final var writer = new java.io.StringWriter();
 		writer.write("-- sqlapp Schema migration SQL draft\n"
 				+ "-- Review destructive changes, delimiters, transactions and rollback before use.\n" + "-- Before: "
-				+ beforeInput.fingerprint() + "\n-- After: " + afterInput.fingerprint() + "\n\n");
+				+ beforeInput.fingerprint() + "\n-- After: " + afterInput.fingerprint()
+				+ (renamesFingerprint == null ? "" : "\n-- Renames: " + renamesFingerprint) + "\n\n" + notes);
 		final var operations = command.getSqlOperations().stream().filter(operation -> operation.getSqlText() != null)
 				.toList();
 		for (final var operation : operations) {
@@ -83,7 +131,7 @@ final class SchemaComparisonService {
 				&& (operation.getSqlType() == null || operation.getSqlType().isSql())).count();
 		if (statements == 0)
 			writer.write("-- No Schema changes.\n");
-		return new Result(beforeInput.file(), afterInput.file(), text.toString(), writer.toString(), statements);
+		return new Result(beforeInput.file(), afterInput.file(), request.renames(), text.toString(), writer.toString(), statements);
 	}
 
 	void save(final Result result, final Path destination, final boolean sqlDraft) throws IOException {
@@ -95,8 +143,10 @@ final class SchemaComparisonService {
 		if (sqlDraft && result.statements() == 0) {
 			throw new IllegalArgumentException("No SQL statements are available to save.");
 		}
-		new ReviewFileWriter().write(destination, sqlDraft ? result.sqlDraft() : result.review(), result.original(),
-				result.target());
+		final var inputs = new java.util.ArrayList<>(java.util.List.of(result.original(), result.target()));
+		if (result.renames() != null)
+			inputs.add(result.renames());
+		new ReviewFileWriter().write(destination, sqlDraft ? result.sqlDraft() : result.review(), inputs);
 	}
 
 	static String defaultSqlDraftName() {
@@ -133,14 +183,32 @@ final class SchemaComparisonService {
 		return file.getParent();
 	}
 
-	private Input read(final Path file) throws IOException {
+	private static String productName(final DbCommonObject<?> root) {
+		return root instanceof Catalog catalog ? catalog.getProductName() : ((Schema) root).getProductName();
+	}
+
+	private static String comment(final String text) {
+		return "-- " + text.replaceAll("\\R", " ") + "\n";
+	}
+
+	private Input read(final Path file, final boolean withoutRows) throws IOException {
 		final var input = SchemaXmlInput.read(file);
-		if (!(input.root() instanceof Schema schema)) {
-			throw new IllegalArgumentException("Select XML with a single Schema root: " + file);
+		final java.util.List<Schema> schemas;
+		if (input.root() instanceof Catalog catalog)
+			schemas = catalog.getSchemas();
+		else if (input.root() instanceof Schema schema)
+			schemas = java.util.List.of(schema);
+		else
+			throw new IllegalArgumentException("Select XML with a Catalog or Schema root: " + file);
+		for (final Schema schema : schemas) {
+			for (final var table : schema.getTables()) {
+				if (table.getRows().isEmpty())
+					continue;
+				if (!withoutRows)
+					throw new RowDataException(file);
+				table.getRows().clear();
+			}
 		}
-		if (schema.getTables().stream().anyMatch(table -> !table.getRows().isEmpty())) {
-			throw new IllegalArgumentException("Use Schema XML without row data: " + file);
-		}
-		return new Input(input.file(), schema, input.fingerprint());
+		return new Input(input.file(), input.root(), input.fingerprint());
 	}
 }

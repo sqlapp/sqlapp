@@ -103,6 +103,13 @@ record DesignerProject(Path folder) {
 		return null;
 	}
 
+	/** @return the baseline of a design, or {@code null} for another file */
+	static Path baselineFile(final Path file) {
+		return kind(file) != Kind.DESIGN ? null
+				: containing(file).folder.resolve("schemas").resolve(Kind.BASELINE.directory)
+						.resolve(file.getFileName());
+	}
+
 	Path designFolder() {
 		return folder.resolve("schemas").resolve(Kind.DESIGN.directory);
 	}

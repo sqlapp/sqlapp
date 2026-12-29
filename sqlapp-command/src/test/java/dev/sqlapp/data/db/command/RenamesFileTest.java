@@ -66,6 +66,19 @@ class RenamesFileTest {
 	}
 
 	@Test
+	void writtenDeclarationsAreReadUnchanged() throws Exception {
+		final RenameDeclarations renames = new RenameDeclarations(
+				dev.sqlapp.data.schemas.TableRenameDeclarations
+						.of(List.of(new TableRenameDeclaration(null, "PUBLIC", "no", " 1: x", "複数形 # not a comment"),
+								new TableRenameDeclaration("C", null, "null", "~", null))),
+				dev.sqlapp.data.schemas.ColumnRenameDeclarations
+						.of(List.of(new ColumnRenameDeclaration("C", "S", "a.b", "1", "'q\"", "two\nlines"))));
+		assertEquals(renames, RenamesFile.read(write(RenamesFile.toYaml(renames))));
+		final RenameDeclarations none = RenamesFile.read(write("formatVersion: 1"));
+		assertEquals(none, RenamesFile.read(write(RenamesFile.toYaml(none))));
+	}
+
+	@Test
 	void invalidFilesAreRejectedWithEveryError() throws Exception {
 		final RenameDeclarationException e = assertThrows(RenameDeclarationException.class,
 				() -> RenamesFile.read(write("""

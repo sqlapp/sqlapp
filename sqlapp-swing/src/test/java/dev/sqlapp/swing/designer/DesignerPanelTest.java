@@ -51,6 +51,8 @@ class DesignerPanelTest {
 
 	private static final class Answers implements DesignerPrompts {
 		boolean confirm = true;
+		/** Title of a question to answer with no. */
+		String declined;
 		int questions;
 		final List<String> messages = new ArrayList<>();
 		Boolean create = Boolean.TRUE;
@@ -69,7 +71,7 @@ class DesignerPanelTest {
 		public boolean confirm(final String message, final String title) {
 			questions++;
 			messages.add(message);
-			return confirm;
+			return confirm && !title.equals(declined);
 		}
 
 		@Override
@@ -124,6 +126,13 @@ class DesignerPanelTest {
 			review = shown;
 			reviews++;
 			return confirm;
+		}
+
+		@Override
+		public List<DesignerRenames.Entry> renames(final List<String> current,
+				final List<DesignerRenames.Entry> entries) {
+			messages.addAll(current);
+			return entries;
 		}
 
 		@Override
@@ -520,6 +529,74 @@ class DesignerPanelTest {
 		assertTrue(Files.readString(viewpoints).contains("S.SALES"), Files.readString(viewpoints));
 		final var again = opened(file);
 		assertTrue(swing(() -> again.document().problems()).isEmpty());
+	}
+
+	@Test
+	void savingRecordsTheRenamesForTheComparison() throws Exception {
+		final Path baseline = DesignerFixture.write(DesignerFixture.schema(),
+				directory.resolve("schemas/baseline/app.xml"));
+		final Path file = DesignerFixture.write(DesignerFixture.schema(), directory.resolve("schemas/design/app.xml"));
+		final Path renames = file.resolveSibling("app.renames.yaml");
+		final var panel = opened(file);
+		final List<Path> compared = new ArrayList<>();
+		swing(() -> {
+			panel.comparison = (before, after, declared) -> {
+				compared.addAll(java.util.Arrays.asList(before, after, declared));
+				return true;
+			};
+			select(panel, "ORDERS");
+			panel.properties.name.setText("SALES");
+			panel.properties.name.postActionEvent();
+			panel.compare.doClick(0);
+			assertTrue(compared.isEmpty(), "only saved files are compared");
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
+		assertTrue(Files.readString(renames).contains("to: \"SALES\""), Files.readString(renames));
+		assertTrue(answers.messages.stream().anyMatch(message -> message.contains("app.renames.yaml")));
+		swing(() -> {
+			panel.compare.doClick(0);
+			return null;
+		});
+		assertEquals(List.of(baseline, file, renames), compared);
+
+		// The baseline catches up; the finished entry is offered for removal.
+		Files.copy(file, baseline, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		final var again = opened(file);
+		assertTrue(swing(() -> again.document().problems()).getFirst().contains("finished"));
+		swing(() -> {
+			again.renames.doClick(0);
+			assertTrue(again.isDirty());
+			again.save.doClick(0);
+			return null;
+		});
+		await(again);
+		assertFalse(swing(again::isDirty));
+		assertFalse(Files.readString(renames).contains("SALES"));
+	}
+
+	@Test
+	void decliningTheRenameFileSavesTheSchemaOnlyAndAsksOnce() throws Exception {
+		final Path file = file();
+		final var panel = opened(file);
+		swing(() -> {
+			select(panel, "ORDERS");
+			panel.properties.name.setText("SALES");
+			panel.properties.name.postActionEvent();
+			answers.declined = "Record renames";
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
+		swing(() -> {
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
+		assertEquals(1, answers.messages.stream().filter(message -> message.startsWith("Record the renames")).count());
+		assertTrue(Files.readString(file).contains("SALES"));
+		assertFalse(Files.exists(file.resolveSibling("s.renames.yaml")));
 	}
 
 	@Test
