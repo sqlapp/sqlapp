@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Design principles](design-principles.md) · [Schema viewpoints](../schema/viewpoints.md)
 
-Status: proposed; not implemented. Updated: 2026-12-28.
+Status: stage 1 (view) is implemented; stages 2 to 4 are not. Updated: 2026-12-29.
 
 Agreed with the maintainer on 2026-12-28:
 
@@ -67,12 +67,15 @@ lightweight designer without the migration features is to be distributed.
 | Automatic layout | `sqlapp-elk-svg` | Table sizes and positions from ELK, shared with SVG output |
 | Model, XML and SQL | `sqlapp-core` | Existing behavior; fix defects here, not in the designer |
 
-- `sqlapp-swing` gets a direct dependency on `sqlapp-elk-svg`. Today it reaches that
-  module only at run time through `sqlapp-command`.
+- `sqlapp-swing` has a direct dependency on `sqlapp-elk-svg`. Before stage 1 it reached
+  that module only at run time through `sqlapp-command`.
 - The canvas does not display the generated SVG. `TableSvgCreator` writes tables as
   HTML inside `foreignObject`, which is intended for browsers.
-- Separate layout calculation from SVG writing in `TableSvgCreator` without changing
-  the SVG output.
+- `TableSvgCreator.layout` and `measure` return sizes and positions without SVG. The
+  SVG output does not change.
+- The layout for the designer does not reserve space for the routes of the relations,
+  because the designer draws them itself. A column of tables that is far higher than a
+  screen is divided into several.
 - Some helpers of `sqlapp-swing` are package-private. Widen only those that the
   designer uses.
 
@@ -173,9 +176,9 @@ Rules:
 - **Undo and redo** cover model changes and table moves. A rename and every reference
   it changes are one step.
 
-Start undo with model copies made by `clone()` and a bounded history. Measure memory
-with a large Schema, including one with row data, before settling on this. Replace it
-with recorded operations if the copies are too large.
+Record operations for undo. Copies of the whole model made by `clone()` were the first
+idea, but [the measurement](#measurements-of-stage-1) shows that they are too slow and
+too large. A step keeps copies of only the tables that it changes.
 
 ## Large schemas
 
@@ -286,7 +289,35 @@ The existing screens are not ready for this step. Stage 3 must first:
 | 4. Extend | Indexes, unique and check constraints, viewpoint editing | Decided after use of stage 2 |
 
 Stage 1 is useful alone and measures the two main unknowns: drawing speed and the
-memory needed for undo. Do not start stage 2 before recording those results here.
+memory needed for undo.
+
+Moved from stage 1 to stage 2, because they have no use without editing: creating a new
+Schema from **Open project**, remembering other file locations for a project, and the
+`design` folder of the example project.
+
+### Measurements of stage 1
+
+Measured on 2026-12-29 on one Windows 11 computer with Java 25 and generated Schemas:
+20 columns for each table, up to two foreign keys, 5% of the tables referenced by most
+others. Drawing is the best of 15 runs into an image of 1600 x 1000 pixels. These are
+single measurements for orientation, not limits.
+
+| Tables | Automatic layout | Drawing, whole diagram | Drawing, 45% to 100% zoom | `clone()` of the Schema |
+|---|---|---|---|---|
+| 200 | 0.4 s | 23 ms | 3 ms | 0.4 s, 8 MB |
+| 500 | 1.3 s | 63 ms | 8 ms | 0.9 s, 17 MB |
+| 1,000 | 3.2 s | 123 ms | 8 ms | 2.5 s, 41 MB |
+
+- Several hundred tables are usable. At 1,000 tables, moving the view of the whole
+  diagram is noticeably slower; a viewpoint or a higher zoom avoids it.
+- Drawing at 45% to 100% and `clone()` were measured before the layout became more
+  compact. More tables are visible at the same zoom since then.
+- With the spacing of the SVG output, 500 tables needed an area of about
+  180,000 x 146,000 pixels, 0.2% of it covered by tables. With the layout for the designer
+  it is about 14,000 x 7,000 pixels, 62% covered.
+- One `clone()` for each edit would block the window for about a second with 500 tables,
+  and a history of 100 steps would need more than 1 GB. The time for a Schema with 20,000
+  rows was 0.6 s; its memory was not measured reliably.
 
 ## Tests
 

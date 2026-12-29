@@ -18,6 +18,8 @@ writing Gradle scripts or YAML job files first.
 - **Compare schemas and review/apply migration plans**: diff Schema XML or live
   databases, preview SQL statement boundaries, and apply reviewed migration
   plans ([Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan)).
+- **View a Schema as an ER diagram**: open Schema XML, arrange the tables and
+  store their positions beside the file ([Schema designer](#schema-designer)).
 - **Manage JDBC drivers and reusable profiles**: download JDBC drivers from
   Maven (saved under `~/.sqlapp/drivers`) or load local JARs, and reuse named
   connection profiles ([Download JDBC drivers](#download-jdbc-drivers-from-maven),
@@ -1162,6 +1164,43 @@ Adding a JAR supplies a JDBC driver, not a new sqlapp database dialect.
 Loading runs off the UI thread and disables duplicate loads. Wait for existing
 operations to finish before loading. The application also blocks closing while
 a load is running. A failed load leaves the previously loaded libraries available.
+
+## Schema designer
+
+The designer shows Schema XML as an ER diagram in its own window. Open it from
+**Start** or **Tools > Schema designer**, or give the file on the command line:
+
+```shell
+./gradlew :sqlapp-swing:run --args="/path/to/catalog.xml"
+```
+
+This version displays a Schema and arranges its tables. It does not change the
+Schema XML and does not connect to a database.
+
+- **Open project** takes a Gradle project folder and offers the files in
+  `schemas/design`, `schemas/baseline` and `schemas/latest`. For a baseline or an
+  export without a design, it offers to copy the file to `schemas/design`. Gradle is
+  not started.
+- **Open file** opens one Schema XML file with a Catalog or Schema root, in any folder.
+- Drag the background, or use the wheel or the arrow keys, to move the view. Hold Ctrl
+  (Cmd on macOS) with the wheel to zoom. **Fit** shows the whole diagram.
+- Click a table to highlight its relations. Hold Ctrl, Cmd or Shift to select several
+  tables, and drag them to move them. **Arrange all** calculates a new layout for the
+  shown tables. **Undo** and **Redo** cover both.
+- **Search** finds physical and logical names of tables and columns. Press Enter for the
+  next match.
+- For a file in one of the project folders above, the viewpoint list shows the
+  [viewpoints](../docs/schema/viewpoints.md) of `src/main/viewpoint/viewpoint.yaml`. A
+  number such as `+2` below a table counts its relations to tables that are not shown.
+- Logical foreign keys are dashed. Lines can cross tables. When zoomed out, only the
+  table names are drawn.
+
+**Save layout** writes the positions beside the Schema XML, for example
+`catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the
+arrangement. Tables without a stored position are placed near a related table, and
+positions of tables that are not in the file are kept. The designer asks before it
+replaces a layout file that was changed on disk or could not be read, and before it
+discards positions that are not saved.
 
 ## Schema comparison
 

@@ -28,6 +28,8 @@ final class MigrationStartPanel extends JPanel {
 	}
 
 	final Map<Destination, JButton> buttons = new EnumMap<>(Destination.class);
+	/** Opens a window of its own; the application adds the action. */
+	final JButton designer = new JButton("Open Schema designer");
 	final JToggleButton more = new JToggleButton("More tools");
 	final JPanel tools = new JPanel(new GridLayout(0, 2, 8, 4));
 
@@ -43,7 +45,7 @@ final class MigrationStartPanel extends JPanel {
 		heading.add(new JLabel("Choose direct JDBC or a file package. Review the target before importing."),
 				BorderLayout.SOUTH);
 		content.add(heading, BorderLayout.NORTH);
-		final var cards = new JPanel(new GridLayout(4, 1, 0, 12));
+		final var cards = new JPanel(new GridLayout(5, 1, 0, 12));
 		cards.add(card("Direct JDBC transfer",
 				"Create one job for GUI and Gradle from connections and selected tables, then review the plan.\n"
 						+ "No YAML preparation is needed. Choose schema only to create missing tables without copying rows.",
@@ -56,6 +58,10 @@ final class MigrationStartPanel extends JPanel {
 				"Select or drop an MDB / ACCDB file, then choose tables and a target database.\n"
 						+ "No source JDBC URL is needed. Transfer schema and data, or schema only, using a shared GUI / Gradle job.",
 				button(Destination.MDB, "Open Access migration", navigate)));
+		cards.add(card("View a Schema as a diagram",
+				"Open Schema XML as an ER diagram, arrange the tables and save their positions.\n"
+						+ "The designer opens in its own window. It does not connect to a database.",
+				designer));
 		cards.add(card("Review saved results",
 				"Open saved migration or verification reports to inspect results.\n"
 						+ "Saved reports do not check the current database state.",

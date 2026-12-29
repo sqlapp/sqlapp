@@ -24,13 +24,19 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.TreeMap;
+import java.util.Comparator;
+import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
 import org.eclipse.elk.alg.layered.options.LayeredOptions;
+import org.eclipse.elk.alg.layered.options.NodePlacementStrategy;
 import org.eclipse.elk.core.IGraphLayoutEngine;
 import org.eclipse.elk.core.RecursiveGraphLayoutEngine;
 import org.eclipse.elk.core.options.CoreOptions;
@@ -39,6 +45,8 @@ import org.eclipse.elk.core.options.EdgeRouting;
 import org.eclipse.elk.core.options.PortConstraints;
 import org.eclipse.elk.core.options.PortSide;
 import org.eclipse.elk.core.util.BasicProgressMonitor;
+import org.eclipse.elk.core.util.IElkProgressMonitor;
+import org.eclipse.elk.core.util.NullElkProgressMonitor;
 import org.eclipse.elk.graph.ElkBendPoint;
 import org.eclipse.elk.graph.ElkEdge;
 import org.eclipse.elk.graph.ElkEdgeSection;
@@ -66,6 +74,9 @@ import lombok.Getter;
 public class TableSvgCreator {
 
 	public static final double HEADER_HEIGHT = 32.0;
+	/** Space between tables for a caller that draws the relations itself. */
+	private static final double COLUMN_GAP = 80;
+	private static final double ROW_GAP = 20;
 	public static final double ROW_HEIGHT = 24.0;
 	public static final double ROW_BORDER_BOTTOM = 1.0;
 
@@ -260,16 +271,128 @@ public class TableSvgCreator {
 		return rootNode;
 	}
 
-	public SVGResult generateSvg(Collection<Table> tables) {
+	/**
+	 * Calculates sizes and positions for callers that draw the diagram and its
+	 * relations themselves. The tables are closer together than in
+	 * {@link #generateSvg}, which needs space for the routes of the relations, and a
+	 * very high column is divided into several.
+	 *
+	 * @param tables    the tables
+	 * @param cancelled asked between the layout steps
+	 * @return one box for each table
+	 * @throws CancellationException when {@code cancelled} returned true
+	 */
+	public List<TableBox> layout(Collection<Table> tables, BooleanSupplier cancelled) {
 		resetRelationRenderingState();
 		ElkNode rootNode = createRootNodeForTable();
+		rootNode.setProperty(CoreOptions.SPACING_EDGE_NODE, 0.0);
+		rootNode.setProperty(CoreOptions.SPACING_EDGE_EDGE, 0.0);
+		rootNode.setProperty(LayeredOptions.SPACING_EDGE_NODE_BETWEEN_LAYERS, 0.0);
+		rootNode.setProperty(LayeredOptions.SPACING_EDGE_EDGE_BETWEEN_LAYERS, 0.0);
+		rootNode.setProperty(LayeredOptions.SPACING_NODE_NODE_BETWEEN_LAYERS, COLUMN_GAP);
+		rootNode.setProperty(LayeredOptions.NODE_PLACEMENT_STRATEGY, NodePlacementStrategy.LINEAR_SEGMENTS);
+		rootNode.setProperty(LayeredOptions.GENERATE_POSITION_AND_LAYER_IDS, true);
+		List<TableNode> nodes = layoutTables(rootNode, tables, new NullElkProgressMonitor() {
+			@Override
+			public boolean isCanceled() {
+				return cancelled.getAsBoolean();
+			}
+
+			@Override
+			public IElkProgressMonitor subTask(float work) {
+				return this;
+			}
+		});
+		if (cancelled.getAsBoolean()) {
+			throw new CancellationException("The layout was cancelled");
+		}
+		divideHighColumns(nodes.stream().map(TableNode::getNode).toList());
+		return nodes.stream().map(TableSvgCreator::toBox).toList();
+	}
+
+	/**
+	 * Tables that refer to a few common tables all get the same layer, which with
+	 * hundreds of tables is far higher than a screen can show. Keeps the order of the
+	 * layers and of the tables in them.
+	 */
+	private static void divideHighColumns(List<ElkNode> nodes) {
+		double area = 0;
+		double tallest = 0;
+		double top = Double.MAX_VALUE;
+		double bottom = 0;
+		for (ElkNode node : nodes) {
+			area += (node.getWidth() + COLUMN_GAP) * (node.getHeight() + ROW_GAP);
+			tallest = Math.max(tallest, node.getHeight());
+			top = Math.min(top, node.getY());
+			bottom = Math.max(bottom, node.getY() + node.getHeight());
+		}
+		// The height of a diagram with the shape of a screen.
+		double height = Math.max(tallest, Math.sqrt(area / 1.6));
+		if (bottom - top <= 2 * height) {
+			return;
+		}
+		Map<Integer, List<ElkNode>> layers = new TreeMap<>();
+		for (ElkNode node : nodes) {
+			boolean related = node.getPorts().stream()
+					.anyMatch(port -> !port.getIncomingEdges().isEmpty() || !port.getOutgoingEdges().isEmpty())
+					|| !node.getIncomingEdges().isEmpty() || !node.getOutgoingEdges().isEmpty();
+			// Tables without a relation come last.
+			int layer = related ? node.getProperty(LayeredOptions.LAYERING_LAYER_ID) : Integer.MAX_VALUE;
+			layers.computeIfAbsent(layer, key -> new ArrayList<>()).add(node);
+		}
+		double x = 0;
+		for (List<ElkNode> layer : layers.values()) {
+			layer.sort(Comparator.comparingDouble(ElkNode::getY));
+			double y = 0;
+			double width = 0;
+			for (ElkNode node : layer) {
+				if (y > 0 && y + node.getHeight() > height) {
+					x += width + COLUMN_GAP;
+					y = 0;
+					width = 0;
+				}
+				node.setX(x);
+				node.setY(y);
+				y += node.getHeight() + ROW_GAP;
+				width = Math.max(width, node.getWidth());
+			}
+			x += width + COLUMN_GAP;
+		}
+	}
+
+	/**
+	 * Calculates the size of one table without arranging it.
+	 *
+	 * @param table the table
+	 * @return the box at position 0, 0
+	 */
+	public TableBox measure(Table table) {
+		return toBox(createTableNodes(createRootNodeForTable(), List.of(table)).getFirst());
+	}
+
+	private static TableBox toBox(TableNode tableNode) {
+		ElkNode node = tableNode.getNode();
+		List<TableBox.Row> rows = tableNode.getColumns().stream()
+				.map(column -> new TableBox.Row(column, tableNode.getName(column), tableNode.build(column))).toList();
+		return new TableBox(tableNode.getTable(), tableNode.getName(), rows, node.getX(), node.getY(), node.getWidth(),
+				node.getHeight(), tableNode.getTypeWidth());
+	}
+
+	private List<TableNode> layoutTables(ElkNode rootNode, Collection<Table> tables, IElkProgressMonitor monitor) {
 		// 2. ノードの登録
 		List<TableNode> tableNodeList = createTableNodes(rootNode, tables);
 		// 3. ポートとエッジの定義
 		addEdges(tableNodeList);
 		// 4. 配置計算の実行
 		IGraphLayoutEngine engine = new RecursiveGraphLayoutEngine();
-		engine.layout(rootNode, new BasicProgressMonitor());
+		engine.layout(rootNode, monitor);
+		return tableNodeList;
+	}
+
+	public SVGResult generateSvg(Collection<Table> tables) {
+		resetRelationRenderingState();
+		ElkNode rootNode = createRootNodeForTable();
+		List<TableNode> tableNodeList = layoutTables(rootNode, tables, new BasicProgressMonitor());
 		TotalHolder totalHolder = caluculateCanvasSize(tableNodeList);
 		// SVGレンダリング
 		return toSvg(totalHolder, tableNodeList, rootNode, false);

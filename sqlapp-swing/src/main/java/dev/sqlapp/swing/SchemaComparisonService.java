@@ -2,13 +2,8 @@
 package dev.sqlapp.swing;
 
 import java.io.IOException;
-import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
-
-import javax.xml.stream.XMLInputFactory;
-import javax.xml.stream.XMLStreamConstants;
-import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.db.command.GenerateDiffSqlCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -139,41 +134,13 @@ final class SchemaComparisonService {
 	}
 
 	private Input read(final Path file) throws IOException {
-		if (file == null || !Files.isRegularFile(file) || !Files.isReadable(file)) {
-			throw new IllegalArgumentException("Select a readable Schema XML file: " + file);
-		}
-		final byte[] bytes = Files.readAllBytes(file);
-		final String xml = java.nio.charset.StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes))
-				.toString();
-		validateXml(xml);
-		final var model = SchemaUtils.readXml(new StringReader(xml));
-		if (!(model instanceof Schema schema)) {
+		final var input = SchemaXmlInput.read(file);
+		if (!(input.root() instanceof Schema schema)) {
 			throw new IllegalArgumentException("Select XML with a single Schema root: " + file);
 		}
 		if (schema.getTables().stream().anyMatch(table -> !table.getRows().isEmpty())) {
 			throw new IllegalArgumentException("Use Schema XML without row data: " + file);
 		}
-		return new Input(file.toAbsolutePath().normalize(), schema,
-				"sha256:" + dev.sqlapp.util.MessageDigests.SHA256.checksumAsString(bytes));
-	}
-
-	private void validateXml(final String xml) throws IOException {
-		final var factory = XMLInputFactory.newFactory();
-		factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
-		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
-		try {
-			final var reader = factory.createXMLStreamReader(new StringReader(xml));
-			try {
-				while (reader.hasNext()) {
-					if (reader.next() == XMLStreamConstants.DTD) {
-						throw new IllegalArgumentException("Schema XML must not contain a DOCTYPE.");
-					}
-				}
-			} finally {
-				reader.close();
-			}
-		} catch (final XMLStreamException exception) {
-			throw new IOException("Invalid Schema XML: " + exception.getMessage(), exception);
-		}
+		return new Input(input.file(), schema, input.fingerprint());
 	}
 }

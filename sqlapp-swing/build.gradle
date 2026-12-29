@@ -7,6 +7,8 @@ plugins {
 
 dependencies {
     implementation project(':sqlapp-command')
+    // Table sizes and automatic layout of the Schema designer, shared with SVG output.
+    implementation project(':sqlapp-elk-svg')
     // Desktop-only appearance and syntax editing; do not leak into command/core APIs.
     implementation 'com.formdev:flatlaf:3.7.2'
     implementation 'com.fifesoft:rsyntaxtextarea:4.0.1'
