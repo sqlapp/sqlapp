@@ -195,6 +195,15 @@ public class PostgresUtils extends ReaderUtils {
 		setIdentityState(rs, column);
 		column.setArrayDimension(arrayDimension);
 		applyNamedTypeReference(rs, column, ownerSchema, kind, isArray, arrayDimension);
+		final String collationName = optionalString(rs, "collation_name");
+		if (!isEmpty(collationName)) {
+			final String collationSchema = optionalString(rs, "collation_schema");
+			if (!isEmpty(collationSchema) && !"pg_catalog".equals(collationSchema)) {
+				column.setCollation(collationSchema + "." + collationName);
+			} else {
+				column.setCollation(collationName);
+			}
+		}
 		String expression = rs.getString("adsrc");
 		setGeneratedExpression(column, expression, generatedType);
 		column.setRemarks(rs.getString("remarks"));
@@ -206,7 +215,8 @@ public class PostgresUtils extends ReaderUtils {
 		final String declaredSchema = optionalString(rs, "declared_type_schema");
 		final String declaredName = rs.getString("typname");
 		// A declared Domain (including a domain-of-array) is bound directly at arrayDimension 0.
-		if ("d".equals(declaredKind) && !isEmpty(declaredName) && !"pg_catalog".equals(declaredSchema)) {
+		if ("d".equals(declaredKind) && !isEmpty(declaredName) && !isEmpty(declaredSchema)
+				&& !"pg_catalog".equals(declaredSchema)) {
 			bindDomain(column, ownerSchema, declaredSchema, declaredName, 0);
 			return;
 		}
@@ -214,7 +224,7 @@ public class PostgresUtils extends ReaderUtils {
 		final String effSchema = isArray ? optionalString(rs, "element_type_schema") : declaredSchema;
 		final String effName = isArray ? optionalString(rs, "element_type_name") : declaredName;
 		final String effRelkind = optionalString(rs, "element_relkind");
-		if (isEmpty(effName) || "pg_catalog".equals(effSchema)) {
+		if (isEmpty(effName) || isEmpty(effSchema) || "pg_catalog".equals(effSchema)) {
 			return;
 		}
 		if ("d".equals(effKind) || "e".equals(effKind)) {

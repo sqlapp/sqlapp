@@ -115,17 +115,18 @@ public class SynchronizeSchemaCommand extends AbstractSynchronizeCommand {
 	}
 
 	@Override
+	protected void handle(final List<DbObjectDifference> list, final SqlFactoryRegistry operationRegistry,
+			final Connection connection, final Dialect dialect) throws Exception {
+		if (list == null || list.isEmpty()) {
+			return;
+		}
+		final List<SqlOperation> operations = operationRegistry.createDdlDiffSql(list);
+		getSqlExecutor().execute(operations);
+	}
+
+	@Override
 	protected void handle(final DbObjectDifference diff, final SqlFactoryRegistry operationRegistry,
 			final Connection connection, final Dialect dialect) throws Exception {
-		final SqlFactory<?> operation;
-		if (diff.getOriginal() == null) {
-			operation = operationRegistry.getSqlFactory(diff.getTarget(), SqlType.CREATE);
-		} else {
-			operation = operationRegistry.getSqlFactory(diff, SqlType.ALTER);
-		}
-		final Options operationOption = operation.getOptions().clone();
-		operation.setOptions(operationOption);
-		final List<SqlOperation> operations = operation.createDiffSql(diff);
-		getSqlExecutor().execute(operations);
+		handle(List.of(diff), operationRegistry, connection, dialect);
 	}
 }

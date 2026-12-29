@@ -16,9 +16,19 @@ import dev.sqlapp.util.CommonUtils;
 public class PostgresCreateTypeFactory extends AbstractCreateNamedObjectFactory<Type, PostgresSqlBuilder> {
 	@Override
 	public List<SqlOperation> createSql(final Type obj) {
-		final List<SqlOperation> warnings = dev.sqlapp.data.db.sql.NamedTypeDdlValidator
-				.validateAndCollectWarnings(obj, getOptions());
-		return dev.sqlapp.data.db.sql.NamedTypeDdlValidator.appendTrailingWarnings(super.createSql(obj), warnings);
+		return createSql(obj, null);
+	}
+
+	@Override
+	public List<SqlOperation> createSql(final Type obj, final dev.sqlapp.data.db.sql.DdlGenerationScope scope) {
+		final List<SqlOperation> warnings = scope != null
+				? dev.sqlapp.data.db.sql.NamedTypeDdlValidator.validateAndCollectWarnings(obj, scope)
+				: dev.sqlapp.data.db.sql.NamedTypeDdlValidator.validateAndCollectWarnings(obj, getOptions());
+		final List<SqlOperation> sqlList = super.createSql(obj);
+		if (scope != null && scope.isBatchManaged()) {
+			return sqlList;
+		}
+		return dev.sqlapp.data.db.sql.NamedTypeDdlValidator.appendTrailingWarnings(sqlList, warnings);
 	}
 
 	@Override
@@ -32,9 +42,22 @@ public class PostgresCreateTypeFactory extends AbstractCreateNamedObjectFactory<
 		boolean first = true;
 		for (var column : obj.getColumns()) {
 			builder.comma(!first).name(column).space().typeDefinition(column);
+			if (!CommonUtils.isEmpty(column.getCollation())) {
+				builder.space()._add("COLLATE").space();
+				appendCollationName(builder, column.getCollation());
+			}
 			first = false;
 		}
 		builder._add(")");
+	}
+
+	private static void appendCollationName(final PostgresSqlBuilder builder, final String collation) {
+		final int dot = collation.indexOf('.');
+		if (dot > 0 && dot < collation.length() - 1) {
+			builder.name(collation.substring(0, dot))._add(".").name(collation.substring(dot + 1));
+		} else {
+			builder.name(collation);
+		}
 	}
 
 	@Override

@@ -43,6 +43,15 @@ public interface SqlFactory<T> {
 	List<SqlOperation> createSql(T obj);
 
 	/**
+	 * Generates SQL within an explicit {@link DdlGenerationScope}. Factories that
+	 * perform named-type validation or warning emission override this method to
+	 * share in-scope targets and deduplicate warnings across a batch.
+	 */
+	default List<SqlOperation> createSql(T obj, DdlGenerationScope scope) {
+		return createSql(obj);
+	}
+
+	/**
 	 * SQLを取得します
 	 * 
 	 * @param obj
@@ -55,6 +64,13 @@ public interface SqlFactory<T> {
 	 * @param obj
 	 */
 	List<SqlOperation> createDiffSql(DbObjectDifference obj);
+
+	/**
+	 * Generates diff SQL within an explicit {@link DdlGenerationScope}.
+	 */
+	default List<SqlOperation> createDiffSql(DbObjectDifference obj, DdlGenerationScope scope) {
+		return createDiffSql(obj);
+	}
 
 	/**
 	 * SQLを取得します

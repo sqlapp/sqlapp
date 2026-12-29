@@ -263,4 +263,82 @@ class PostgresNamedTypeReferencesTest {
 		assertEquals(1, declaredOps.size());
 		assertEquals(SqlType.CREATE, declaredOps.getFirst().getSqlType());
 	}
+
+	@Test
+	void compositeCollationIsStructuredReadAndRegenerated() {
+		final var dialect = DialectResolver.getInstance().getDialect("postgres", 18, 0);
+		final Schema schema = new Schema("sales");
+		schema.setDialect(dialect);
+
+		final Type composite = new Type("labeled_t");
+		composite.getColumns().add(new TypeColumn("label").setDataType(DataType.VARCHAR).setCollation("C"));
+		composite.getColumns()
+				.add(new TypeColumn("custom_label").setDataType(DataType.VARCHAR).setCollation("sales.my_coll"));
+		schema.getTypes().add(composite);
+
+		final List<SqlOperation> ops = dialect.createSqlFactoryRegistry().createSql(composite, SqlType.CREATE);
+		assertEquals(1, ops.size(), ops.toString());
+		final String sql = ops.getFirst().getSqlText();
+		assertTrue(sql.contains("COLLATE \"C\"") || sql.contains("COLLATE C"), sql);
+		assertTrue(sql.contains("COLLATE sales.my_coll") || sql.contains("COLLATE \"sales\".\"my_coll\""), sql);
+	}
+
+	@Test
+	void compositeDefaultCollateDefinitionIsClearedWhileUnstructuredNonDefaultCollateIsPreserved() throws Exception {
+		final var dialect = DialectResolver.getInstance().getDialect("postgres", 18, 0);
+		final Type withDefault = new Type("default_coll_t");
+		withDefault.setSchemaName("sales");
+		withDefault.setDefinition(
+				List.of("CREATE TYPE sales.default_coll_t AS (label text COLLATE pg_catalog.\"default\")"));
+
+		final Type withNonDefaultUnstructured = new Type("custom_coll_legacy_t");
+		withNonDefaultUnstructured.setSchemaName("sales");
+		withNonDefaultUnstructured
+				.setDefinition(List.of("CREATE TYPE sales.custom_coll_legacy_t AS (label text COLLATE \"C\")"));
+
+		final Type withNonDefaultStructured = new Type("custom_coll_modern_t");
+		withNonDefaultStructured.setSchemaName("sales");
+		withNonDefaultStructured
+				.setDefinition(List.of("CREATE TYPE sales.custom_coll_modern_t AS (label text COLLATE \"C\")"));
+
+		final var reader = new dev.sqlapp.data.db.dialect.postgres.metadata.PostgresTypeReader(dialect) {
+			@Override
+			protected dev.sqlapp.data.db.metadata.TypeColumnReader newColumnFactory() {
+				return new dev.sqlapp.data.db.metadata.TypeColumnReader(dialect) {
+					@Override
+					protected List<TypeColumn> doGetAll(java.sql.Connection connection,
+							dev.sqlapp.data.parameter.ParametersContext context,
+							dev.sqlapp.data.schemas.ProductVersionInfo productVersionInfo) {
+						return List.of();
+					}
+
+					@Override
+					public List<TypeColumn> getAllFull(java.sql.Connection connection) {
+						final TypeColumn c1 = new TypeColumn("label").setDataType(DataType.VARCHAR);
+						c1.setSchemaName("sales");
+						c1.setTypeName("default_coll_t");
+						final TypeColumn c2 = new TypeColumn("label").setDataType(DataType.VARCHAR);
+						c2.setSchemaName("sales");
+						c2.setTypeName("custom_coll_legacy_t");
+						final TypeColumn c3 = new TypeColumn("label").setDataType(DataType.VARCHAR).setCollation("C");
+						c3.setSchemaName("sales");
+						c3.setTypeName("custom_coll_modern_t");
+						return List.of(c1, c2, c3);
+					}
+				};
+			}
+
+			void runDetail(List<Type> types) throws java.sql.SQLException {
+				setMetadataDetail(null, new dev.sqlapp.data.parameter.ParametersContext(), types);
+			}
+		};
+		reader.setReaderOptions(new dev.sqlapp.data.db.metadata.ReaderOptions());
+		reader.runDetail(List.of(withDefault, withNonDefaultUnstructured, withNonDefaultStructured));
+
+		assertTrue(withDefault.getDefinition().isEmpty(), "pg_catalog.default COLLATE should allow structured form");
+		assertFalse(withNonDefaultUnstructured.getDefinition().isEmpty(),
+				"Unstructured non-default COLLATE must preserve definition");
+		assertTrue(withNonDefaultStructured.getDefinition().isEmpty(),
+				"Structured non-default COLLATE on TypeColumn should clear definition");
+	}
 }

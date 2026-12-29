@@ -95,7 +95,9 @@ public class Db2TypeColumnReader extends TypeColumnReader {
 			if (module != null)
 				obj.getSpecifics().put("DB2_TYPE_MODULE", module);
 			if (module == null && schema != null && !"SYSIBM".equals(schema)) {
-				String metatype = rs.contains("type_metatype") ? trim(getString(rs, "type_metatype")) : null;
+				String metatype = (rs.getNativeObject() == null || rs.contains("type_metatype"))
+						? trim(getString(rs, "type_metatype"))
+						: null;
 				String writtenSchema = java.util.Objects.equals(obj.getSchemaName(), schema) ? null : schema;
 				if ("A".equals(metatype) || "L".equals(metatype) || "T".equals(metatype)) {
 					obj.setDomainName(productDataType).setDomainSchemaName(writtenSchema)

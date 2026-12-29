@@ -22,9 +22,15 @@ public class Db2CreateTypeFactory extends SimpleSqlFactory<Type, Db2SqlBuilder> 
 
 	@Override
 	public List<SqlOperation> createSql(Type type) {
+		return createSql(type, null);
+	}
+
+	@Override
+	public List<SqlOperation> createSql(Type type, DdlGenerationScope scope) {
 		validate(type, getDialect());
-		final List<SqlOperation> warnings = dev.sqlapp.data.db.sql.NamedTypeDdlValidator
-				.validateAndCollectWarnings(type, getOptions());
+		final List<SqlOperation> warnings = scope != null
+				? dev.sqlapp.data.db.sql.NamedTypeDdlValidator.validateAndCollectWarnings(type, scope)
+				: dev.sqlapp.data.db.sql.NamedTypeDdlValidator.validateAndCollectWarnings(type, getOptions());
 		List<SqlOperation> result = new ArrayList<>();
 		String name = Db2CreationContext.qualified(type.getSchemaName(), type.getName());
 		if (!type.getDefinition().isEmpty()) {
@@ -79,6 +85,9 @@ public class Db2CreateTypeFactory extends SimpleSqlFactory<Type, Db2SqlBuilder> 
 					createSqlBuilder()
 							._add("COMMENT ON TYPE " + name + " IS '" + type.getRemarks().replace("'", "''") + "'"),
 					SqlType.SET_COMMENT, type);
+		if (scope != null && scope.isBatchManaged()) {
+			return result;
+		}
 		return dev.sqlapp.data.db.sql.NamedTypeDdlValidator.appendTrailingWarnings(result, warnings);
 	}
 

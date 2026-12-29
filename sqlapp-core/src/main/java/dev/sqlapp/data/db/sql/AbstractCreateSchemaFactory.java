@@ -84,6 +84,12 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 
 	@Override
 	public List<SqlOperation> createSql(final Schema schema) {
+		return createSql(schema, null);
+	}
+
+	@Override
+	public List<SqlOperation> createSql(final Schema schema, final DdlGenerationScope outerScope) {
+		final DdlGenerationScope scope = outerScope != null ? outerScope : DdlGenerationScope.of(getOptions(), schema);
 		final List<SqlOperation> sqlList = list();
 		addCreateSchema(schema, sqlList);
 		final Map<String, Object> map = schema.toMap();
@@ -106,8 +112,11 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 				addCreateSchemaObjectCollection(name, sc, sqlList);
 			}
 		}
-		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(schema, getOptions());
-		return NamedTypeDdlValidator.appendTrailingWarnings(sqlList, warnings);
+		NamedTypeDdlValidator.validateAndCollectWarnings(schema, scope);
+		if (outerScope != null && outerScope.isBatchManaged()) {
+			return sqlList;
+		}
+		return NamedTypeDdlValidator.appendTrailingWarnings(sqlList, scope.toWarningOperations());
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })

@@ -48,6 +48,8 @@ class OracleColumnDomainReferenceTest {
 		assertEquals("Address", column.getDomainName());
 		assertEquals("Other Schema", column.getDomainSchemaName());
 		assertEquals("Zip", column.getDomainColumnName());
+		assertEquals(dev.sqlapp.data.schemas.DomainReferenceSemantics.ASSOCIATION,
+				column.getDomainReferenceSemantics());
 		assertEquals("12", column.getSpecifics().get("oracle.domain.associationId"));
 	}
 }

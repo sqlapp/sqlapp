@@ -69,7 +69,7 @@ public class PostgresTypeReader extends TypeReader {
 		super.setMetadataDetail(connection, context, typeList);
 		for (Type type : typeList) {
 			if (isCompletelyStructuredComposite(type)) {
-				type.getDefinition().clear();
+				type.setDefinition(list());
 			}
 		}
 	}
@@ -78,14 +78,10 @@ public class PostgresTypeReader extends TypeReader {
 		if (type.getColumns().isEmpty()) {
 			return false;
 		}
-		for (final String line : type.getDefinition()) {
-			if (line != null && line.toUpperCase(java.util.Locale.ROOT).contains(" COLLATE ")) {
-				return false;
-			}
-		}
+		boolean anyStructuredCollation = false;
 		for (final dev.sqlapp.data.schemas.TypeColumn col : type.getColumns()) {
 			if (!dev.sqlapp.util.CommonUtils.isEmpty(col.getCollation())) {
-				return false;
+				anyStructuredCollation = true;
 			}
 			final var res = col.inspectNamedTypeReference();
 			if (res.status() == dev.sqlapp.data.schemas.NamedTypeReferenceStatus.INVALID) {
@@ -95,7 +91,32 @@ public class PostgresTypeReader extends TypeReader {
 				return false;
 			}
 		}
+		if (!anyStructuredCollation && hasNonDefaultCollateInDefinition(type.getDefinition())) {
+			return false;
+		}
 		return true;
+	}
+
+	private static final java.util.regex.Pattern COLLATE_CLAUSE = java.util.regex.Pattern
+			.compile("\\bCOLLATE\\s+([^,\\)]+)", java.util.regex.Pattern.CASE_INSENSITIVE);
+
+	private static boolean hasNonDefaultCollateInDefinition(final List<String> definition) {
+		if (definition == null || definition.isEmpty()) {
+			return false;
+		}
+		for (final String line : definition) {
+			if (line == null) {
+				continue;
+			}
+			final var matcher = COLLATE_CLAUSE.matcher(line);
+			while (matcher.find()) {
+				final String target = matcher.group(1).trim().replace("\"", "");
+				if (!"pg_catalog.default".equalsIgnoreCase(target) && !"default".equalsIgnoreCase(target)) {
+					return true;
+				}
+			}
+		}
+		return false;
 	}
 
 	@Override

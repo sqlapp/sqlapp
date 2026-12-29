@@ -148,6 +148,10 @@ final class NamedReferenceRenames {
 				if (schemaMatches(owner, effectiveSchema, targetSchemaName)
 						&& nameMatches(state.getDomainName(), originalName, caseSensitive)) {
 					state.rewriteIdentity(writtenSchema, name);
+					if (domain.getColumns().isEmpty() && state.getDomainColumnName() != null
+							&& nameMatches(state.getDomainColumnName(), originalName, caseSensitive)) {
+						state.setDomainColumnName(name);
+					}
 				}
 			});
 		}

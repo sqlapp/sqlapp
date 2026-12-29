@@ -48,8 +48,15 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
+		return createSql(table, null);
+	}
+
+	@Override
+	public List<SqlOperation> createSql(final Table table, final DdlGenerationScope scope) {
 		validateTableDefinition(table);
-		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(table, getOptions());
+		final List<SqlOperation> warnings = scope != null
+				? NamedTypeDdlValidator.validateAndCollectWarnings(table, scope)
+				: NamedTypeDdlValidator.validateAndCollectWarnings(table, getOptions());
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addCreateObject(table, builder);
@@ -71,6 +78,9 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 		addSql(sqlList, builder, SqlType.CREATE, table);
 		addIndexDefinitions(table, sqlList);
 		addOtherDefinitions(table, sqlList);
+		if (scope != null && scope.isBatchManaged()) {
+			return sqlList;
+		}
 		return NamedTypeDdlValidator.appendTrailingWarnings(sqlList, warnings);
 	}
 

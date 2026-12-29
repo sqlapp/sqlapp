@@ -263,6 +263,7 @@ final class NamedTypeReferences {
 					identity.kind(), identity.writtenSchemaName(), null, identity.name(),
 					"Reference has no effective schema because its owner is detached and schema was omitted",
 					List.of()));
+			appendNativeNameMismatchIfNeeded(column, identity, effectiveSemantics, ownerPath, diagnostics);
 			return new NamedTypeReferenceResolution(NamedTypeReferenceStatus.UNRESOLVED, identity, effectiveSemantics,
 					null, null, List.of(), diagnostics);
 		}
@@ -281,6 +282,7 @@ final class NamedTypeReferences {
 			diagnostics.add(new NamedTypeReferenceDiagnostic(Severity.WARNING, Code.UNRESOLVED, ownerPath,
 					identity.kind(), identity.writtenSchemaName(), identity.effectiveSchemaName(), identity.name(),
 					"Target schema '" + identity.effectiveSchemaName() + "' is not present in the model", suggestions));
+			appendNativeNameMismatchIfNeeded(column, identity, effectiveSemantics, ownerPath, diagnostics);
 			return new NamedTypeReferenceResolution(NamedTypeReferenceStatus.UNRESOLVED, identity, effectiveSemantics,
 					null, null, List.of(), diagnostics);
 		}
@@ -308,6 +310,7 @@ final class NamedTypeReferences {
 					identity.kind() + " '" + identity.name() + "' was not found in schema '" + targetSchema.getName()
 							+ "'",
 					suggestions));
+			appendNativeNameMismatchIfNeeded(column, identity, effectiveSemantics, ownerPath, diagnostics);
 			return new NamedTypeReferenceResolution(NamedTypeReferenceStatus.UNRESOLVED, identity, effectiveSemantics,
 					null, null, List.of(), diagnostics);
 		}
@@ -316,29 +319,34 @@ final class NamedTypeReferences {
 		DomainColumn targetComponent = null;
 		if (identity.kind() == NamedTypeReferenceKind.DOMAIN && identity.componentName() != null) {
 			final Domain domain = (Domain) target;
-			final List<DomainColumn> compMatches = domain.getColumns().find(identity.componentName());
-			if (compMatches.isEmpty()) {
-				diagnostics.add(new NamedTypeReferenceDiagnostic(Severity.ERROR, Code.INVALID_DOMAIN_COMPONENT,
-						ownerPath, identity.kind(), identity.writtenSchemaName(), targetSchema.getName(),
-						identity.name(),
-						"Domain component '" + identity.componentName() + "' was not found in Domain '"
-								+ domain.getName() + "'",
-						List.of()));
-				return new NamedTypeReferenceResolution(NamedTypeReferenceStatus.INVALID, identity, effectiveSemantics,
-						target, null, List.of(target), diagnostics);
+			final boolean singleColumnSelfRef = domain.getColumns().isEmpty()
+					&& (identity.componentName().equalsIgnoreCase(domain.getName())
+							|| "VALUE".equalsIgnoreCase(identity.componentName()));
+			if (!singleColumnSelfRef) {
+				final List<DomainColumn> compMatches = domain.getColumns().find(identity.componentName());
+				if (compMatches.isEmpty()) {
+					diagnostics.add(new NamedTypeReferenceDiagnostic(Severity.ERROR, Code.INVALID_DOMAIN_COMPONENT,
+							ownerPath, identity.kind(), identity.writtenSchemaName(), targetSchema.getName(),
+							identity.name(),
+							"Domain component '" + identity.componentName() + "' was not found in Domain '"
+									+ domain.getName() + "'",
+							List.of()));
+					return new NamedTypeReferenceResolution(NamedTypeReferenceStatus.INVALID, identity,
+							effectiveSemantics, target, null, List.of(target), diagnostics);
+				}
+				if (compMatches.size() > 1) {
+					final List<String> names = compMatches.stream().map(DomainColumn::getName).toList();
+					diagnostics.add(new NamedTypeReferenceDiagnostic(Severity.ERROR, Code.AMBIGUOUS_DOMAIN_COMPONENT,
+							ownerPath, identity.kind(), identity.writtenSchemaName(), targetSchema.getName(),
+							identity.name(),
+							"Domain component '" + identity.componentName() + "' is ambiguous in Domain '"
+									+ domain.getName() + "': " + names,
+							names));
+					return new NamedTypeReferenceResolution(NamedTypeReferenceStatus.AMBIGUOUS, identity,
+							effectiveSemantics, target, null, List.of(target), diagnostics);
+				}
+				targetComponent = compMatches.getFirst();
 			}
-			if (compMatches.size() > 1) {
-				final List<String> names = compMatches.stream().map(DomainColumn::getName).toList();
-				diagnostics.add(new NamedTypeReferenceDiagnostic(Severity.ERROR, Code.AMBIGUOUS_DOMAIN_COMPONENT,
-						ownerPath, identity.kind(), identity.writtenSchemaName(), targetSchema.getName(),
-						identity.name(),
-						"Domain component '" + identity.componentName() + "' is ambiguous in Domain '"
-								+ domain.getName() + "': " + names,
-						names));
-				return new NamedTypeReferenceResolution(NamedTypeReferenceStatus.AMBIGUOUS, identity,
-						effectiveSemantics, target, null, List.of(target), diagnostics);
-			}
-			targetComponent = compMatches.getFirst();
 		}
 
 		// Advisory when owning Type retains an authoritative definition alongside
@@ -350,6 +358,7 @@ final class NamedTypeReferences {
 							+ "' retains an authoritative definition; typed attribute changes or renames do not rewrite that definition",
 					List.of()));
 		}
+		appendNativeNameMismatchIfNeeded(column, identity, effectiveSemantics, ownerPath, diagnostics);
 
 		// Check non-canonical properties advisory for TYPE_NAME bindings
 		if (effectiveSemantics == DomainReferenceSemantics.TYPE_NAME) {
@@ -552,5 +561,89 @@ final class NamedTypeReferences {
 			return id.writtenSchemaName();
 		}
 		return ownerSchemaName(col);
+	}
+
+	private static void appendNativeNameMismatchIfNeeded(final AbstractColumn<?> column,
+			final NamedTypeReferenceIdentity identity, final DomainReferenceSemantics effectiveSemantics,
+			final String ownerPath, final List<NamedTypeReferenceDiagnostic> diagnostics) {
+		if (effectiveSemantics != DomainReferenceSemantics.TYPE_NAME) {
+			return;
+		}
+		final String raw = column.getDataTypeName();
+		if (raw == null || raw.isBlank()) {
+			return;
+		}
+		String normalized = raw.trim();
+		while (normalized.endsWith("[]")) {
+			normalized = normalized.substring(0, normalized.length() - 2).trim();
+		}
+		if (normalized.isEmpty()) {
+			return;
+		}
+		final String upper = normalized.toUpperCase(java.util.Locale.ROOT);
+		if ("DOMAIN".equals(upper) || "STRUCT".equals(upper) || "OTHER".equals(upper)
+				|| "USER-DEFINED".equals(upper) || "ENUM".equals(upper)) {
+			return;
+		}
+		final String[] parts = splitQualifiedIdentifier(normalized);
+		final String rawName = stripQuotes(parts[parts.length - 1]);
+		final String rawSchema = parts.length >= 2 ? stripQuotes(parts[parts.length - 2]) : null;
+		final boolean nameMatches = rawName.equalsIgnoreCase(identity.name());
+		boolean schemaMatches = true;
+		if (rawSchema != null) {
+			final String expectedSchema = identity.effectiveSchemaName() != null ? identity.effectiveSchemaName()
+					: identity.writtenSchemaName();
+			schemaMatches = expectedSchema == null || rawSchema.equalsIgnoreCase(expectedSchema);
+		}
+		if (!nameMatches || !schemaMatches) {
+			diagnostics.add(new NamedTypeReferenceDiagnostic(Severity.WARNING, Code.NATIVE_NAME_MISMATCH, ownerPath,
+					identity.kind(), identity.writtenSchemaName(), identity.effectiveSchemaName(), identity.name(),
+					"Column dataTypeName '" + raw + "' does not match bound " + identity.kind() + " '"
+							+ identity.qualifiedName() + "'; typed identity takes precedence",
+					List.of()));
+		}
+	}
+
+	private static String[] splitQualifiedIdentifier(final String text) {
+		final List<String> parts = new ArrayList<>();
+		final StringBuilder current = new StringBuilder();
+		boolean inQuote = false;
+		char quoteChar = 0;
+		for (int i = 0; i < text.length(); i++) {
+			final char ch = text.charAt(i);
+			if (inQuote) {
+				current.append(ch);
+				if (ch == quoteChar) {
+					if (i + 1 < text.length() && text.charAt(i + 1) == quoteChar) {
+						current.append(text.charAt(++i));
+					} else {
+						inQuote = false;
+					}
+				}
+			} else if (ch == '"' || ch == '`') {
+				inQuote = true;
+				quoteChar = ch;
+				current.append(ch);
+			} else if (ch == '.') {
+				parts.add(current.toString().trim());
+				current.setLength(0);
+			} else {
+				current.append(ch);
+			}
+		}
+		parts.add(current.toString().trim());
+		return parts.toArray(String[]::new);
+	}
+
+	private static String stripQuotes(final String identifier) {
+		if (identifier.length() >= 2) {
+			final char first = identifier.charAt(0);
+			final char last = identifier.charAt(identifier.length() - 1);
+			if ((first == '"' && last == '"') || (first == '`' && last == '`')) {
+				final String inner = identifier.substring(1, identifier.length() - 1);
+				return first == '"' ? inner.replace("\"\"", "\"") : inner.replace("``", "`");
+			}
+		}
+		return identifier;
 	}
 }

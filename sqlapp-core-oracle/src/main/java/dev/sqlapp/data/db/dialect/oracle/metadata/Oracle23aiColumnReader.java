@@ -30,6 +30,7 @@ public class Oracle23aiColumnReader extends Oracle12cColumnReader {
 		if (domainName != null) {
 			column.setDomainName(domainName).setDomainSchemaName(getString(rs, "DOMAIN_OWNER"));
 			column.setDomainColumnName(getString(rs, "DOMAIN_COLUMN_NAME"));
+			column.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.ASSOCIATION);
 			String association = getString(rs, "DOMAIN_ASSOCIATION_ID");
 			if (association != null)
 				column.getSpecifics().put("oracle.domain.associationId", association);
