@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Design principles](design-principles.md) · [Migration TODO](TODO.md)
 
-Status: in progress (Phase 1). Updated: 2026-12-29.
+Status: implemented. Updated: 2026-12-29.
 
 ## Purpose
 
@@ -220,7 +220,7 @@ setting does not silently reset the other settings to built-in defaults.
 |---|---|---|---|
 | `converters` | `Converters` (frozen) | `Converters.standard()` | `Converters.getDefault()` (configured sites) |
 | `sqlExecutor` | `SqlExecutor` | `new StandardOutSqlExecutor()` | `DefaultSqlExecutor.getInstance()/setInstance(...)` |
-| `locale` | `Locale` (nullable; `null` resolves to `Locale.getDefault()` at read time) | `null` | `HtmlUtils.setLocale(...)` |
+| `locale` | `Locale` (nullable; `null` resolves to `Locale.getDefault()` at read time; currently applied to HTML documentation only — `GenerateDataConfigCommand`, `ConvertGeneratorConfigCommand` and `GenerateNormalizationPlanCommand` continue to use `Locale.getDefault()`) | `null` | `HtmlUtils.setLocale(...)` |
 | `getConnectionHandler` | `SQLFunction<DataSource, Connection>` | `DataSource::getConnection` | `DataSourceConnectionUtils.setGetConnectionHandler(...)` |
 | `releaseConnectionHandler` | `ReleaseConnectionHandler` | `new ReleaseConnectionOnlyHandler()` | `CommandDefaultUtils` & `DataSourceConnectionUtils` |
 | `releaseConnectionAndCloseDataSourceHandler` | `ReleaseConnectionHandler` | `new ReleaseConnectionAndCloseDataSourceHandler()` | `CommandDefaultUtils` & `DataSourceConnectionUtils` |

@@ -5,16 +5,6 @@ Updated: 2026-12-29.
 Completed items, verification records and decided-not-to-do notes have been
 moved to [Migration TODO history](TODO-history.md).
 
-## Pre-1.0 open items
-
-- [ ] Make `Converters.getDefault()` (175 callers) immutable and replace the
-  static `DefaultSqlExecutor.setInstance`, only together with an explicit
-  cross-cutting configuration mechanism (maintainer intentionally supports
-  cross-cutting customization).
-- [ ] Mutable static state: `MvelUtils`, `CommandDefaultUtils` and
-  `HtmlUtils.setLocale` (only change together with a cross-cutting
-  configuration mechanism, same as `Converters.getDefault()`).
-
 ## Schema migrations
 
 Migration replay, baseline support and the initial disposable-server checks are

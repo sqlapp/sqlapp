@@ -7,6 +7,22 @@ Completed items, verification records and decided-not-to-do notes moved from
 Each entry describes the state when it was recorded; later entries or the main
 guides can supersede it.
 
+## Cross-cutting configuration and immutable defaults
+
+- [x] Implemented on 2026-12-29: replaced `Converters.getDefault()`,
+  `DefaultSqlExecutor`, `CommandDefaultUtils`, `DataSourceConnectionUtils`
+  static setters, `HtmlUtils.setLocale` and `MvelUtils.setDefaultEncoding` with
+  immutable `Converters.standard()`, `dev.sqlapp.config.SqlappConfig` and
+  per-command `GenerateHtmlDocsCommand.locale` / `GenerateHtmlDocsTask.locale`.
+  Also fixed shared cache thread-safety in `SchemaUtils`,
+  `AbstractCreateCatalogFactory`, `CommonUtils`, `StringUtils`, `EnumUtils`,
+  `PropertyUtils`, `IndexType`, `SimpleBeanUtils`, `DbDataTypeCollection`,
+  `AbstractJarHandler` and `GenerateHtmlDocsCommand`/`HtmlRenderer`. See
+  [specification](cross-cutting-configuration-spec.md) and
+  [upgrading](../upgrading.md#cross-cutting-configuration-and-immutable-defaults).
+  Verified on Java 25 across `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-command`,
+  `sqlapp-gradle-plugin` and dialect modules (no external databases used).
+
 ## Boolean property naming
 
 - [x] Confirmed with the maintainer on 2026-12-29: nullable three-state

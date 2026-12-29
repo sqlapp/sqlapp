@@ -27,21 +27,38 @@ Number number = converters.convertObject("12.50", Number.class);
 assert number instanceof BigDecimal;
 ```
 
-`Converters.getDefault()` returns the shared, configurable default registry.
-Apply application-wide settings before starting conversion work, for example
-`Converters.getDefault().toIsoDateFormat()`. Use `new Converters()` for local
-settings. Concurrent reconfiguration during conversion work is not supported.
+`Converters.standard()` returns the immutable built-in registry used for
+internal, metadata, SQL literal, resume-token and hash conversions. For
+application-wide customization of user-data formatting and JDBC value
+conversion, configure `SqlappConfig` once at startup:
 
-Register or replace individual converters with `put(...)`. Use
-`setConverterMap(...)` to replace all registrations; it copies the supplied map
-and clears lookup caches. Registration also invalidates cached inherited-type
-and unsupported-type lookups. Null maps, keys and converters are rejected before
-changing registrations.
+```java
+import dev.sqlapp.config.SqlappConfig;
+import dev.sqlapp.data.converter.Converters;
+
+SqlappConfig.setDefault(SqlappConfig.getDefault().toBuilder()
+        .converters(Converters::toIsoDateFormat)
+        .build());
+```
+
+Use `new Converters()` for local settings, and call `freeze()` to seal a
+registry and its built-in converters before sharing it across threads.
+`SqlappConfig.Builder.converters(Converters)` requires an already frozen
+instance. Custom `Converter` implementations that do not extend
+`AbstractConverter` or `AbstractArrayConverter` are outside the freeze
+guarantee.
+
+Register or replace individual converters on a mutable registry with `put(...)`.
+Use `setConverterMap(...)` to replace all registrations; it copies the supplied
+map and clears lookup caches. Registration also invalidates cached
+inherited-type and unsupported-type lookups while preserving per-enum
+settings. Null maps, keys and converters are rejected before changing
+registrations.
 
 `getConverterMap()` returns an unmodifiable snapshot of registrations, excluding
-cached inherited-type lookups. The converter instances in it remain configurable;
-they are not deep copies. Changing the input map after replacement does not
-change the registry.
+cached inherited-type lookups. The converter instances in it remain configurable
+until frozen; they are not deep copies. Changing the input map after
+replacement does not change the registry.
 
 ## Common conversion behavior
 

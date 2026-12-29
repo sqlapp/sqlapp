@@ -101,6 +101,7 @@ tasks.named('generateHtmlDocs') {
     dictionaryFileDirectory = layout.projectDirectory.dir('dictionaries')
     foreignKeyDefinitionDirectory = layout.projectDirectory.dir('foreign-keys')
     viewpointsFile = layout.projectDirectory.file('viewpoints.yaml')
+    locale = 'en'
 }
 ```
 
@@ -113,6 +114,14 @@ Run:
 Open `index.html` in the configured output directory. The minimum configuration
 needs only `targetFile` and `outputDirectory`; all enrichment inputs are
 optional. Generation reads the saved XML and does not connect to the database.
+
+`locale` selects the BCP 47 language tag used for headings, menu labels and
+virtual foreign-key labels (for example `en`, `ja`, `de`, `fr`, `zh-CN`). In
+Gradle it defaults to the JVM default locale as a task input and rejects
+malformed tags. In Java, set `GenerateHtmlDocsCommand.setLocale(Locale)` per
+command or `SqlappConfig.builder().locale(Locale)` as the process-wide default
+for HTML documentation. Multiple commands can run concurrently with different
+locales.
 
 See [Schema XML, SQL, and HTML tasks](../gradle-plugin/schema-sql-and-html.md) for
 the full Gradle property table and [Command API getting started](../getting-started/command-api.md#generate-html-without-a-database-connection)

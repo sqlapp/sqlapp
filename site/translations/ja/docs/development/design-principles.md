@@ -65,6 +65,7 @@
   できるだけ変換します。
 - `Instant`から`Duration`への変換は現在の動作のままにします。
 - 日付・時刻の値を文字列に出力するとき、ミリ秒は0でない場合だけ出力します。
+- `Converters.standard()` は Schema メタデータ・SQL リテラル・再開トークン・ハッシュ用の不変な組み込みレジストリです。プロセス全体のカスタマイズには不変スナップショット `dev.sqlapp.config.SqlappConfig` を用い、優先順位は3段（`explicit instance > SqlappConfig.getDefault() > built-in`）とします。Gradle タスクは `SqlappConfig` を変更しません。`SqlappConfig.locale` の現在の適用対象は HTML ドキュメントのみです。(2026-12)
 
 ## データ型と値の意味 {#data-type-and-value-semantics}
 

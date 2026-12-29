@@ -8,6 +8,40 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Cross-cutting configuration and immutable defaults
+
+Mutable static defaults have been replaced with immutable `Converters.standard()`
+and process-wide `dev.sqlapp.config.SqlappConfig`:
+
+| Removed API | Replacement |
+|---|---|
+| `Converters.getDefault()` | `Converters.standard()` for built-in/internal conversion, or `SqlappConfig.getDefault().getConverters()` for configured user-data conversion |
+| `DefaultSqlExecutor` (`getInstance()` / `setInstance(...)`) | `SqlappConfig.builder().sqlExecutor(...)` / `SqlappConfig.getDefault().getSqlExecutor()`, or per-command `setSqlExecutor(...)` |
+| `CommandDefaultUtils` | `SqlappConfig.builder()` connection/commit/rollback handlers, or per-command setters on `AbstractDataSourceCommand` |
+| `DataSourceConnectionUtils.set*Handler(...)` | `SqlappConfig.builder()` connection/release/exception handlers |
+| `HtmlUtils.setLocale(Locale)` | `GenerateHtmlDocsCommand.setLocale(Locale)`, Gradle `generateHtmlDocs.locale`, or `SqlappConfig.builder().locale(...)` |
+| `MvelUtils.setDefaultEncoding(String)` | Pass the encoding explicitly to `MvelUtils.readFileAsText(path, encoding)` or `MvelUtils.getReader(path, encoding)` |
+
+`SqlappConfig.locale` currently applies to HTML documentation generation.
+`GenerateDataConfigCommand`, `ConvertGeneratorConfigCommand` and
+`GenerateNormalizationPlanCommand` still use `Locale.getDefault()` unless
+configured directly.
+
+Two behavior changes apply even when `SqlappConfig` is not customized:
+
+- **Passing `null` to command handlers now falls back to `SqlappConfig`.**
+  Previously, calling `setCommitHandler(null)`, `setLastCommitHandler(null)`,
+  `setRollbackHandler(null)`, `setReleaseConnectionHandler(null)` or
+  `setReleaseConnectionAndCloseDataSourceHandler(null)` on
+  `AbstractDataSourceCommand` disabled the action as a no-op. It now falls back
+  to the default handler in `SqlappConfig` (for example, `Connection::commit`).
+  Pass an explicit no-op lambda such as `conn -> {}` to disable a handler.
+- **Display formatting differences in `Dialect.getValueForDisplay`.**
+  ClickHouse columns without a native type name now display booleans as `true`
+  instead of `1` and timestamps with a trailing `.0`. On the `standard` dialect,
+  displaying a `java.sql.Time` for a `TIME WITH TIME ZONE` column or a `byte[]`
+  for a `UUID` column now throws instead of producing a fallback string.
+
 ## Logical names of tables in Schema XML
 
 Schema XML now stores the logical name of tables, views and other schema objects as

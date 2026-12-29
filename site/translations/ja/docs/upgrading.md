@@ -5,6 +5,26 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 横断的な設定機構と不変デフォルト {#cross-cutting-configuration-and-immutable-defaults}
+
+可変な静的既定値を、不変の `Converters.standard()` とプロセス全体の `dev.sqlapp.config.SqlappConfig` に置き換えました。
+
+| 削除した API | 移行先 |
+|---|---|
+| `Converters.getDefault()` | 組み込み・内部変換は `Converters.standard()`、設定されたユーザーデータ変換は `SqlappConfig.getDefault().getConverters()` |
+| `DefaultSqlExecutor`（`getInstance()` / `setInstance(...)`） | `SqlappConfig.builder().sqlExecutor(...)` / `SqlappConfig.getDefault().getSqlExecutor()`、またはコマンド単位の `setSqlExecutor(...)` |
+| `CommandDefaultUtils` | `SqlappConfig.builder()` の接続・コミット・ロールバックハンドラ、または `AbstractDataSourceCommand` のコマンド単位 setter |
+| `DataSourceConnectionUtils.set*Handler(...)` | `SqlappConfig.builder()` の接続・解放・例外ハンドラ |
+| `HtmlUtils.setLocale(Locale)` | `GenerateHtmlDocsCommand.setLocale(Locale)`、Gradle の `generateHtmlDocs.locale`、または `SqlappConfig.builder().locale(...)` |
+| `MvelUtils.setDefaultEncoding(String)` | `MvelUtils.readFileAsText(path, encoding)` または `MvelUtils.getReader(path, encoding)` にエンコーディングを明示指定 |
+
+`SqlappConfig.locale` の現在の適用対象は HTML ドキュメント生成です。`GenerateDataConfigCommand`、`ConvertGeneratorConfigCommand`、`GenerateNormalizationPlanCommand` は、直接設定しない限り引き続き `Locale.getDefault()` を使用します。
+
+`SqlappConfig` を変更していない場合でも、以下の2つの動作変更があります。
+
+- **コマンドのハンドラに `null` を渡すと `SqlappConfig` の既定値に戻るようになりました。** 以前は `AbstractDataSourceCommand` で `setCommitHandler(null)`、`setLastCommitHandler(null)`、`setRollbackHandler(null)`、`setReleaseConnectionHandler(null)`、`setReleaseConnectionAndCloseDataSourceHandler(null)` を呼ぶと何もしない動作になりましたが、現在は `SqlappConfig` の既定ハンドラ（例: `Connection::commit`）へフォールバックします。無効にしたい場合は `conn -> {}` のような明示的な no-op ラムダを渡してください。
+- **`Dialect.getValueForDisplay` の表示形式の変更。** ネイティブ型名を持たない ClickHouse 列は、真偽値が `1` ではなく `true`、日時が末尾 `.0` 付きで表示されるようになりました。また `standard` 方言では、`TIME WITH TIME ZONE` 列への `java.sql.Time` や `UUID` 列への `byte[]` の表示はフォールバック文字列ではなく例外を送出します。
+
 ## Schema XMLへのテーブル論理名の保存 {#logical-names-of-tables-in-schema-xml}
 
 Schema XMLは、テーブルやビューなどのスキーマオブジェクトの論理名を`displayName`として保存するようになりました。

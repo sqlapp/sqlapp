@@ -75,6 +75,12 @@ is to convert whenever a reasonable value exists rather than reject input.
 - `Instant` to `Duration` keeps its current behavior.
 - String output of date and time values includes milliseconds only when they are
   non-zero.
+- `Converters.standard()` is an immutable built-in registry for schema metadata,
+  SQL literals, resume tokens and hashes. Process-wide customization uses the
+  immutable `dev.sqlapp.config.SqlappConfig` snapshot with three-level
+  precedence (`explicit instance > SqlappConfig.getDefault() > built-in`).
+  Gradle tasks never mutate `SqlappConfig`. `SqlappConfig.locale` currently
+  applies to HTML documentation only. (2026-12)
 
 ## Data type and value semantics
 

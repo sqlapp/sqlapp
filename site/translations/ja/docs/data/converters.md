@@ -23,19 +23,26 @@ Number number = converters.convertObject("12.50", Number.class);
 assert number instanceof BigDecimal;
 ```
 
-`Converters.getDefault()` は設定可能な共有デフォルトレジストリを返します。
-アプリケーション全体の設定は変換処理を開始する前に行ってください。
-例えば `Converters.getDefault().toIsoDateFormat()` で書式を一括設定できます。
-局所的な設定には `new Converters()` を使用してください。
-変換処理中の並行した設定変更はサポートしません。
+`Converters.standard()` は、内部処理・メタデータ・SQL リテラル・再開トークン・ハッシュ変換に使う不変の組み込みレジストリを返します。ユーザーデータの書式や JDBC 値変換をアプリケーション全体でカスタマイズするには、起動時に一度だけ `SqlappConfig` を設定してください。
 
-個別のコンバーターの登録・置換には `put(...)` を使用します。
+```java
+import dev.sqlapp.config.SqlappConfig;
+import dev.sqlapp.data.converter.Converters;
+
+SqlappConfig.setDefault(SqlappConfig.getDefault().toBuilder()
+        .converters(Converters::toIsoDateFormat)
+        .build());
+```
+
+局所的な設定には `new Converters()` を使用し、複数スレッド間で共有する前に `freeze()` を呼んでレジストリと組み込みコンバーターを凍結してください。`SqlappConfig.Builder.converters(Converters)` は凍結済みのインスタンスを要求します。`AbstractConverter` または `AbstractArrayConverter` を継承しない独自の `Converter` 実装は凍結保証の対象外です。
+
+可変レジストリへの個別コンバーターの登録・置換には `put(...)` を使用します。
 `setConverterMap(...)` は、渡された Map をコピーして全登録を置換し、検索キャッシュを消去します。
-個別登録でも、継承関係による検索結果と未対応型のキャッシュを無効化します。
+個別登録でも、継承関係による検索結果と未対応型のキャッシュを無効化しつつ、enum ごとの個別設定は維持します。
 Map、キー、コンバーターの null は登録を変更する前に拒否します。
 
 `getConverterMap()` は登録の読み取り専用スナップショットを返し、継承関係による検索キャッシュは含みません。
-含まれるコンバーター自体は引き続き設定可能で、深いコピーではありません。
+含まれるコンバーター自体は凍結前まで設定可能で、深いコピーではありません。
 置換後に入力 Map を変更してもレジストリは変化しません。
 
 ## 一般的な変換動作 {#common-conversion-behavior}
