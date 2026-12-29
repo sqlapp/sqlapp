@@ -65,7 +65,7 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
 | HiRDB(実験的) | `sqlapp-core-hirdb` | HiRDB Version 10のみ。Version 9や今後のメジャーバージョンは選択しない | ローカルの HiRDB 10-00 / Type4 JDBC 10-00。Transform VIEW/TABLE/INCREMENTAL を含む（2026-12-26） | JDBCドライバーはライセンスを持つHiRDB環境から用意する。Transform はモデル単位で公開。VIEW の置換は非原子的で、依存ビューや権限があるビューの変更は拒否する。[対応範囲と制限](../sqlapp-core-hirdb/README.md)を参照。 |
  | インフォミックス | `sqlapp-core-informix` | 汎用 Informix リゾルバー | Informix 開発者データベース 14.10.FC9W1DE イメージ | 古いサーバー バージョンの境界は、個別のDialectクラスとして表現されません。 | 
  | Microsoft Access / MDB | `sqlapp-core-mdb` | UCanAccess 5.3.0 を介した汎用アクセス/MDB リゾルバー | Access 2000/2010 データベースの作成とメタデータのテストが文書化されています。行パージは UCanAccess 5.4.0 を通してローカルの Access 2010 ファイルで実行しました | 提供されたサンプルの日本語インデックス照合は、現在の Jackcess パスでは読み取り専用です。行パージの実行中は、ほかに何もファイルへ書き込まないことが必要です。 |
- | MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5、11.4、および 11.8 テスト イメージ | MariaDB は、互換性のある MySQL の動作を継承し、バージョン固有の違いをオーバーライドします。 | 
+ | MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.1.1, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5、11.4、および 11.8 テスト イメージ | MariaDB は、互換性のある MySQL の動作を継承し、バージョン固有の違いをオーバーライドします。 |
  | MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.0.16, 8.0.19, 8.4, 9.0 | MySQL 5.7、8.0、および 8.4 テスト イメージ | MySQL 9.0 は、現在リストされているコンテナーが実行されていないリゾルバー/モジュール カバレッジです。 | 
  | Oracle データベース | `sqlapp-core-oracle` | 10g, 11g, 11g R2, 12c, 18c, 19c, 21c, 23ai, 26ai | Oracle データベース Free 23ai 画像;オプションの固定された 26ai 画像 | Oracle 26ai は製品バージョン `23.26.x` を報告します。古いブランチはすべてコンテナーでテストされているわけではありません。 Dialect のサポートは、現在のテスト JDBC ドライバーがすべてのサーバー バージョンに対して認定されていることを意味するものではありません。従来のソースのドライバー/JDK/データベースの正確な組み合わせを確認してください。 | 
  | アパッチフェニックス | `sqlapp-core-phoenix` | 汎用リゾルバーと 5.3.1 フィーチャ境界 | モジュール SQL、リゾルバ、およびシーケンス ブロックのテスト | Phoenix 5.3.1 複数行 UPSERT では、依然として実際のクラスターに対する検証が必要です。行パージ(4.7 以降)はドキュメントに基づいて作成し、クラスターでは実行していません。 | 
@@ -102,6 +102,13 @@ MariaDBのFUNCTION／PROCEDURE権限は10.0以降で読み取り・生成に対�
 ロール導入前の境界は単体テストのみです。パッケージ権限は明示エラーにします。
 [ルーチン権限の対応範囲](../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
 
+MariaDBの直接のロール所属の読み取りとGRANT／REVOKEは10.0.5以降、既定ロールのメタデータと
+明示的な復元は10.1.1以降に対応します（オフラインで10.1を解決する場合はパッチ番号を指定）。
+2026-12-30にConnector/J 4.0.0と10.0.38・10.1.48・10.5.29・11.4.14・11.8.10・12.1.2で
+`MariadbRoleMemberDockerTest` が成功しました。ロールの入れ子、admin権限の縮小、
+既定ロールの復元、XML往復、権限の境界を確認しました。導入直後の正確なパッチ番号は
+単体テストのみです。[所属の対応範囲](../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。
@@ -123,7 +130,7 @@ MariaDBのFUNCTION／PROCEDURE権限は10.0以降で読み取り・生成に対�
  | HSQLDB | `org.hsqldb:hsqldb:2.7.4` | 
  | インフォミックス | `com.ibm.informix:jdbc:15.0.1.2` | 
  | Db2 | `com.ibm.db2:jcc:12.1.4.0` | 
- | MariaDB | `org.mariadb.jdbc:mariadb-java-client:3.5.9` | 
+ | MariaDB | `org.mariadb.jdbc:mariadb-java-client:3.5.9` |
  | MySQL | `com.mysql:mysql-connector-j:9.7.0` | 
  | Oracle | `com.oracle.database.jdbc:ojdbc11:23.26.2.0.0` | 
  | Aurora PostgreSQL | `sqlapp-core-aurora-postgres` | PostgreSQL エンジン 14、15、16、17 | アップストリーム PostgreSQL 互換性マトリックス。 Aurora は実行されません | 実験的;実際の Aurora のロール/拡張機能/サービスの動作は未検証のままです。 [範囲とテスト](../sqlapp-core-aurora-postgres/README.md)を参照してください。 | 

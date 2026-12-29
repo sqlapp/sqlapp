@@ -39,7 +39,8 @@ public class DialectHolder {
 	public final static Mariadb10_27 mariadb10_27Dialect = new Mariadb10_27(() -> mariadb10_30Dialect);
 	public final static Mariadb10_25 mariadb10_25Dialect = new Mariadb10_25(() -> mariadb10_27Dialect);
 	public final static Mariadb10_20 mariadb10_20Dialect = new Mariadb10_20(() -> mariadb10_25Dialect);
-	public final static Mariadb10_05 mariadb10_05Dialect = new Mariadb10_05(() -> mariadb10_20Dialect);
+	public final static Mariadb10_11 mariadb10_11Dialect = new Mariadb10_11(() -> mariadb10_20Dialect);
+	public final static Mariadb10_05 mariadb10_05Dialect = new Mariadb10_05(() -> mariadb10_11Dialect);
 	public final static Mariadb10_00 mariadb10_00Dialect = new Mariadb10_00(() -> mariadb10_05Dialect);
 	public final static Mariadb defaultDialect = new Mariadb(() -> mariadb10_00Dialect);
 
@@ -63,8 +64,10 @@ public class DialectHolder {
 			() -> new Mariadb10_25(() -> mariadb10_27DialectNumeric));
 	private static final MySql mariadb10_20DialectNumeric = numeric(
 			() -> new Mariadb10_20(() -> mariadb10_25DialectNumeric));
+	private static final MySql mariadb10_11DialectNumeric = numeric(
+			() -> new Mariadb10_11(() -> mariadb10_20DialectNumeric));
 	private static final MySql mariadb10_05DialectNumeric = numeric(
-			() -> new Mariadb10_05(() -> mariadb10_20DialectNumeric));
+			() -> new Mariadb10_05(() -> mariadb10_11DialectNumeric));
 	private static final MySql mariadb10_00DialectNumeric = numeric(
 			() -> new Mariadb10_00(() -> mariadb10_05DialectNumeric));
 	private static final MySql defaultDialectNumeric = numeric(() -> new Mariadb(() -> mariadb10_00DialectNumeric));
@@ -82,11 +85,11 @@ public class DialectHolder {
 			return current;
 		final List<MySql> original = List.of(mariadb12_10Dialect, mariadb11_80Dialect, mariadb11_50Dialect,
 				mariadb11_40Dialect, mariadb10_70Dialect, mariadb10_50Dialect, mariadb10_30Dialect, mariadb10_27Dialect,
-				mariadb10_25Dialect, mariadb10_20Dialect, mariadb10_05Dialect, mariadb10_00Dialect, defaultDialect);
+				mariadb10_25Dialect, mariadb10_20Dialect, mariadb10_11Dialect, mariadb10_05Dialect, mariadb10_00Dialect, defaultDialect);
 		final List<MySql> numeric = List.of(mariadb12_10DialectNumeric, mariadb11_80DialectNumeric,
 				mariadb11_50DialectNumeric, mariadb11_40DialectNumeric, mariadb10_70DialectNumeric,
 				mariadb10_50DialectNumeric, mariadb10_30DialectNumeric, mariadb10_27DialectNumeric,
-				mariadb10_25DialectNumeric, mariadb10_20DialectNumeric, mariadb10_05DialectNumeric,
+				mariadb10_25DialectNumeric, mariadb10_20DialectNumeric, mariadb10_11DialectNumeric, mariadb10_05DialectNumeric,
 				mariadb10_00DialectNumeric, defaultDialectNumeric);
 		for (int i = 0; i < original.size(); i++) {
 			if (original.get(i).getClass() == current.getClass())

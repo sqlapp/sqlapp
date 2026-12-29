@@ -45,7 +45,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 31 | 4 | 4 | 11 | 0 |
+| MariaDB | 32 | 4 | 3 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
@@ -205,7 +205,7 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
-| MariaDB | Read | TODO | Read | Read | Read | OK | N/A | OK |
+| MariaDB | Read | OK | Read | Read | Read | OK | N/A | OK |
 | TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -228,6 +228,8 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文と `ALTER` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承します。`OK` は製品側で確認したもので、ほかは `Read` のままです。Aurora MySQL のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
 
 2026-12-30 に MariaDB のルーチン権限を `OK` に更新しました。FUNCTION／PROCEDURE の付与を1クエリで読み取り、ユーザーアカウントとホストを持たないロール向けに、付与オプションを保持して生成します。PACKAGE／PACKAGE BODY の付与は省略せず明示エラーにします。[対応範囲と必要なSELECT権限](../../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
+
+2026-12-30 に MariaDB のロール所属を `OK` に更新しました。10.0.5以降で、ユーザー／ロールへの直接の所属とADMIN OPTIONを1クエリで読み取り、生成します。既定ロールは10.1.1以降で、追加のGRANTとは分けて明示的に復元します。ロール作成は引き続き `Read` です。[所属の対応範囲と制限](../../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 

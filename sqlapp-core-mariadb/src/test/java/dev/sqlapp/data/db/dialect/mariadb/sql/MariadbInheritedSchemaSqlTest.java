@@ -156,7 +156,8 @@ class MariadbInheritedSchemaSqlTest {
 	void userAccountRoutineSqlDoesNotEnableMySqlRoleMetadata() {
 		var catalog = dialect.getCatalogReader();
 		assertFalse(catalog.getRoleReader() instanceof dev.sqlapp.data.db.dialect.mysql.metadata.MySqlRole800Reader);
-		assertNull(catalog.getRoleMemberReader());
+		assertInstanceOf(dev.sqlapp.data.db.dialect.mariadb.metadata.MariadbRoleMemberReader.class,
+				catalog.getRoleMemberReader());
 		assertInstanceOf(dev.sqlapp.data.db.dialect.mariadb.metadata.MariadbRoutinePrivilegeReader.class,
 				catalog.getRoutinePrivilegeReader());
 		var privilege = new dev.sqlapp.data.schemas.RoutinePrivilege();

@@ -21,6 +21,7 @@ package dev.sqlapp.data.db.dialect.mariadb.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.RoleReader;
+import dev.sqlapp.data.db.metadata.RoleMemberReader;
 import dev.sqlapp.data.db.metadata.SchemaReader;
 
 public class MariadbCatalog10_05Reader extends MariadbCatalog10_00Reader {
@@ -37,5 +38,10 @@ public class MariadbCatalog10_05Reader extends MariadbCatalog10_00Reader {
 	@Override
 	protected RoleReader newRoleReader() {
 		return new MariadbRole10_05Reader(this.getDialect());
+	}
+
+	@Override
+	protected RoleMemberReader newRoleMemberReader() {
+		return new MariadbRoleMemberReader(getDialect());
 	}
 }

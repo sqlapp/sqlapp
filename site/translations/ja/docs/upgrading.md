@@ -5,6 +5,25 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## MariaDBのロール所属と既定ロール {#mariadb-role-memberships-and-default-roles}
+
+MariaDB 10.0.5以降のCatalog全体の読み取りに、直接のロール所属を追加しました。
+追加のSELECT権限として、`mysql.roles_mapping` のHost・User・Role・Admin_optionと、
+`mysql.user` のHost・User・is_roleが必要です。10.1.1以降ではdefault_roleも必要です。
+権限不足では読み取りを明示的に失敗させます。エクスポートにRoleMemberが追加される場合があり、
+ホストを持たないロールの付与先は `specifics` の `GRANTEE_KIND=ROLE` で保持します。
+共通モデルとXML形式は変わりません。再生先のユーザーとロールは事前に作成してください。
+
+10.1.0とパッチ番号未指定の10.1は、10.0.0ではなく10.0.5のロール機能を持つDialectに解決します。
+10.1.1以降は既定ロール対応の新しいDialectに解決します。オフラインの10.1解決で既定ロールSQLを
+有効にするにはパッチ番号を指定してください。数値TINYINT(1)の派生設定も同じ境界を使います。
+
+通常の所属のGRANT／REVOKEは保存された既定ロールを変更しません。
+付与先ごとの完全なメタデータ復元には `createRestoreSql`、個別変更にはadmin／既定ロールの
+明示操作を使ってください。MariaDBは所属を剥奪しても保存された既定値を残します。
+現在の所属がない休眠状態の既定値はRoleMemberメタデータの対象外です。
+[対応範囲・権限・復元方法](../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
+
 ## MariaDBのルーチン権限メタデータ {#mariadb-routine-privilege-metadata}
 
 MariaDB 10.0以降のCatalog全体の読み取りに、FUNCTION／PROCEDUREの権限を追加しました。

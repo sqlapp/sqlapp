@@ -8,6 +8,27 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## MariaDB role memberships and default roles
+
+MariaDB 10.0.5+ full Catalog reads now include direct role memberships.
+Additional SELECT permission is needed on Host, User, Role and Admin_option in
+`mysql.roles_mapping` and Host, User and is_role in `mysql.user`; from 10.1.1,
+also include default_role. Missing permission fails the read explicitly.
+Exports may contain additional RoleMember entries, with `GRANTEE_KIND=ROLE` in
+`specifics` for hostless role grantees. The shared model and XML format remain
+unchanged. Existing accounts and roles are prerequisites for replay.
+
+10.1.0 and unqualified 10.1 resolution now retain the 10.0.5 role capabilities
+instead of resolving to 10.0.0. 10.1.1+ resolves to the new default-role dialect;
+include the patch version in offline 10.1 resolution to enable default SQL.
+Numeric TINYINT(1) variants use the same version boundary.
+
+Ordinary membership GRANT/REVOKE leaves saved defaults unchanged. Use
+`createRestoreSql` for complete per-recipient metadata restoration, or the
+explicit admin/default operations. MariaDB retains a saved default when its
+edge is revoked; dormant saved defaults are outside RoleMember metadata.
+See [scope, permissions and restoration](../sqlapp-core-mariadb/README.md#role-memberships).
+
 ## MariaDB routine privilege metadata
 
 MariaDB 10.0+ full Catalog reads now include FUNCTION/PROCEDURE privileges.

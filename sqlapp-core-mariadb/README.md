@@ -1,5 +1,76 @@
 # MariaDB dialect enhancement
 
+## Role memberships
+
+MariaDB 10.0.5+ reads direct role memberships, including role-to-role edges and
+WITH ADMIN OPTION, through `dialect.getCatalogReader().getRoleMemberReader()`.
+Full Catalog reads populate `catalog.getRoleMembers()`. The reader uses one
+query joining `mysql.roles_mapping` and `mysql.user`; it does not expand
+inherited/transitive edges or issue queries for individual users or roles.
+User names include the host. Role names are raw, hostless identifiers and keep
+`GRANTEE_KIND=ROLE` in `specifics` through Schema XML round trips.
+
+Use the SQL registry's `SqlType.GRANT` or `SqlType.REVOKE` for ordinary additive
+membership changes. GRANT can add ADMIN OPTION but does not remove an existing
+one. Neither operation changes saved default roles. A member with its default
+flag set emits a SQL warning explaining this separation.
+For metadata restoration, use the explicit native factory:
+
+```java
+var members = dialect.getCatalogReader().getRoleMemberReader().getAll(connection);
+MariadbGrantRoleMemberFactory grants = dialect.createSqlFactoryRegistry()
+    .getSqlFactory(new RoleMember(), SqlType.GRANT);
+var operations = grants.createRestoreSql(members);
+```
+
+Supply ALL direct memberships for each included recipient. This generates
+grants, restores exact ADMIN OPTION flags (including downgrades), then sets one
+default role or NONE for each included user. Omitted recipients are untouched;
+unrelated existing edges are not revoked. Duplicate edges with conflicting
+flags and multiple defaults for one user fail before SQL is returned. Accounts
+and roles must already exist; this feature does not create them. Generated SQL
+is not executed and makes no atomic-publication guarantee.
+
+For individual changes, `createAdminOptionSql(member, false)` removes only the
+admin option and retains the edge. `createDefaultRoleSql(account, roleName)`
+sets a user's default explicitly; pass null for the role name to clear it.
+Default roles and the `mysql.user.default_role` column require 10.1.1+;
+10.0 readers never reference that column. Offline 10.1 resolution needs the
+patch version to enable defaults. A default-role request against an older or
+unqualified 10.1 dialect fails explicitly. The new 10.1.1 dialect and numeric
+TINYINT(1) variant use the same boundary.
+
+The default flag describes only defaults attached to current direct edges.
+MariaDB retains a saved default after its edge is revoked or its role is
+dropped; that dormant setting is outside the RoleMember model. Use the explicit
+default-role operation when such a saved setting must be cleared. Roles cannot
+have a user default role.
+
+To filter, `setGrantee` accepts a quoted user/host account or a raw role name.
+Use `MariadbRoleMemberReader.setGranteeRoleName` for a raw role name beginning
+with a quote character. Setting both filters, malformed accounts and blank
+role filters fail explicitly. Filter values are bound, not concatenated SQL.
+
+The dedicated reader needs SELECT on Host, User, Role and Admin_option in
+`mysql.roles_mapping`, and Host, User and is_role in `mysql.user`; 10.1.1+ also
+needs default_role. Credential fields are not selected. Missing permissions or
+unresolved principal kinds fail rather than returning partial membership data.
+Applying GRANT/REVOKE requires authority to administer the role; changing another
+user's default also needs the server's mysql privilege-table write permission.
+See [role mappings](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-roles_mapping-table),
+[REVOKE](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/revoke)
+and the [10.1.1 default-role introduction](https://mariadb.org/mariadb-10-1-1-default-roles/).
+
+On 2026-12-30, `MariadbRoleMemberDockerTest` passed on disposable MariaDB
+10.0.38, 10.1.48, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0.
+It covers host-specific users, nested roles, quoting, XML round trips,
+GRANT/REVOKE, admin-only downgrades, explicit default restoration/clearing,
+saved defaults after REVOKE, untouched recipients, bound filters, missing
+permissions, column-limited reads and rejection of unauthorized GRANT.
+10.0.5 and 10.1.1 introduction boundaries are unit-tested; those exact early
+patches were not run on a server. MySQL-compatible products retain their
+existing membership providers; only the MariaDB module enables these factories.
+
 ## Routine privileges
 
 MariaDB 10.0+ reads explicit FUNCTION and PROCEDURE privileges through
