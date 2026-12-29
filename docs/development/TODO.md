@@ -44,11 +44,6 @@ See [sqlapp-jdbc-spec.md](sqlapp-jdbc-spec.md) and
 
 - [ ] `TsvParser` drops lines starting with `#` and removes outer spaces of
   values by default. Decide whether to change this for `ImportDataCommand` too.
-- [x] Schema-to-Java runtime entity generation: [specification](sqlapp-jdbc-entity-generation-spec.md)
-  implemented through all four stages, with scalar mutable POJOs, explicit mappings,
-  protected regeneration, Gradle task and bilingual [guide](../gradle-plugin/java-entities.md).
-  Verification is limited to embedded H2/HSQLDB and offline SQL Server SQL/driver tests;
-  wider real-server coverage is not claimed.
 - [ ] Deferred pending a concrete use case: arbitrary multi-parent object graph
   persistence. Evaluate acyclic insert-only graphs before broader support;
   retain the current rooted-tree restrictions in the meantime.
