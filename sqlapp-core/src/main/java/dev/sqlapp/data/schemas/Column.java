@@ -222,10 +222,17 @@ public final class Column extends AbstractColumn<Column>
 		return this.getCheckConstraint().getExpression();
 	}
 
+	private static final DefaultConverter DEFAULT_CONVERTER = new DefaultConverter();
+
 	@Override
 	protected void cloneProperties(final Column clone) {
 		super.cloneProperties(clone);
-		clone.setConverter(this.getConverter());
+		if (this.converter != null) {
+			clone.setConverter(this.converter);
+		}
+		if (this.formatter != null) {
+			clone.setFormatter(this.formatter);
+		}
 		clone.setExtendedProperties(cloneMap(getExtendedProperties()));
 		clone.setCheckConstraint(this.getCheckConstraint() == null ? null : this.getCheckConstraint().clone());
 		clone.domain = getDomain() == null ? null : new Domain(getDomainName()).setSchemaName(getDomainSchemaName());
@@ -234,48 +241,66 @@ public final class Column extends AbstractColumn<Column>
 
 	@SuppressWarnings("rawtypes")
 	public ConvertObject getConverter() {
-		if (converter == null) {
-			if (getDialect() != null) {
-				converter = getDialect().getColumnValueConverter(this);
+		return getConverter(Converters.standard());
+	}
+
+	@SuppressWarnings("rawtypes")
+	public ConvertObject getConverter(final Converters fallback) {
+		if (this.converter != null) {
+			return this.converter;
+		}
+		if (getDialect() != null) {
+			final ConvertObject<?> dialectConverter = getDialect().getColumnValueConverter(this);
+			if (dialectConverter != null) {
+				return dialectConverter;
 			}
 		}
-		if (converter == null) {
-			if (this.getArrayDimension() > 0) {
-				converter = new DefaultConverter();
-			} else if (this.getDataType() != null) {
-				if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
-					converter = new IntervalColumnConverter(this.getDataType());
-				} else {
-					converter = Converters.getDefault().getConverter(this.getDataType().getDefaultClass());
-				}
+		if (this.getArrayDimension() > 0) {
+			return DEFAULT_CONVERTER;
+		}
+		if (this.getDataType() != null) {
+			if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
+				return new IntervalColumnConverter(this.getDataType());
 			}
-			if (converter == null) {
-				converter = new DefaultConverter();
+			final Converters registry = fallback != null ? fallback : Converters.standard();
+			final ConvertObject<?> resolved = registry.getConverter(this.getDataType().getDefaultClass());
+			if (resolved != null) {
+				return resolved;
 			}
 		}
-		return converter;
+		return DEFAULT_CONVERTER;
 	}
 
 	@SuppressWarnings("rawtypes")
 	public Formatter getFormatter() {
-		if (formatter == null) {
-			if (getDialect() != null) {
-				formatter = getDialect().getColumnValueConverter(this);
+		return getFormatter(Converters.standard());
+	}
+
+	@SuppressWarnings("rawtypes")
+	public Formatter getFormatter(final Converters fallback) {
+		if (this.formatter != null) {
+			return this.formatter;
+		}
+		if (getDialect() != null) {
+			final Formatter<?> dialectFormatter = getDialect().getColumnValueConverter(this);
+			if (dialectFormatter != null) {
+				return dialectFormatter;
 			}
 		}
-		if (formatter == null) {
-			if (this.getDataType() != null) {
-				if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
-					formatter = new IntervalColumnConverter(this.getDataType());
-				} else {
-					formatter = Converters.getDefault().getConverter(this.getDataType().getDefaultClass());
-				}
+		final Converters registry = fallback != null ? fallback : Converters.standard();
+		if (this.getArrayDimension() > 0) {
+			return (Formatter<Object>) registry::convertString;
+		}
+		if (this.getDataType() != null) {
+			if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
+				return new IntervalColumnConverter(this.getDataType());
 			}
-			if (formatter == null) {
-				formatter = new DefaultConverter();
+			final Formatter<?> resolved = registry.getConverter(this.getDataType().getDefaultClass());
+			if (resolved != null) {
+				return resolved;
 			}
 		}
-		return formatter;
+		return DEFAULT_CONVERTER;
 	}
 
 	public Column setConverter(final ConvertObject<?> converter) {

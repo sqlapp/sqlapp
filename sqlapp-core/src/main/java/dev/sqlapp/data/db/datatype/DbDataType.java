@@ -408,11 +408,38 @@ public abstract class DbDataType<T extends DbDataType<? super T>> implements Clo
 		return instance();
 	}
 
+	private boolean customConverter = false;
+	private boolean customFormatter = false;
+
+	/**
+	 * @return whether the converter was explicitly overridden for this type or dialect
+	 */
+	public boolean isCustomConverter() {
+		return customConverter;
+	}
+
+	/**
+	 * @return whether the formatter was explicitly overridden for this type or dialect
+	 */
+	public boolean isCustomFormatter() {
+		return customFormatter;
+	}
+
 	/**
 	 * @param converter the converter to set
 	 */
 	public T setConverter(final Converter<?> converter) {
 		this.converter = converter;
+		this.customConverter = converter != null;
+		return instance();
+	}
+
+	/**
+	 * Sets a standard fallback converter without marking it as a dialect-specific override.
+	 */
+	public T setStandardConverter(final Converter<?> converter) {
+		this.converter = converter;
+		this.customConverter = false;
 		return instance();
 	}
 
@@ -428,6 +455,16 @@ public abstract class DbDataType<T extends DbDataType<? super T>> implements Clo
 	 */
 	public T setFormatter(final Formatter<?> formatter) {
 		this.formatter = formatter;
+		this.customFormatter = formatter != null;
+		return instance();
+	}
+
+	/**
+	 * Sets a standard fallback formatter without marking it as a dialect-specific override.
+	 */
+	public T setStandardFormatter(final Formatter<?> formatter) {
+		this.formatter = formatter;
+		this.customFormatter = false;
 		return instance();
 	}
 
@@ -778,10 +815,10 @@ public abstract class DbDataType<T extends DbDataType<? super T>> implements Clo
 			this.setType(dataType.getDefaultClass());
 		}
 		if (this.getConverter() == null) {
-			this.setConverter(Converters.getDefault().getConverter(dataType.getDefaultClass()));
+			this.setStandardConverter(Converters.standard().getConverter(dataType.getDefaultClass()));
 		}
 		if (this.getFormatter() == null) {
-			this.setFormatter(Converters.getDefault().getConverter(dataType.getDefaultClass()));
+			this.setStandardFormatter(Converters.standard().getConverter(dataType.getDefaultClass()));
 		}
 		if (this instanceof LengthProperties) {
 			this.setFixedLength(true);

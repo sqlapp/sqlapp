@@ -40,7 +40,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.ConvertObject;
+import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.converter.Converter;
 import dev.sqlapp.data.converter.Formatter;
 import dev.sqlapp.data.db.datatype.DataType;
@@ -1304,27 +1306,21 @@ public class Dialect implements Comparable<Dialect> {
 		final DbDataType<?> dbDataType = getDbDataType(column);
 		if (value == null) {
 			return "<NULL>";
-		} else {
-			ConvertObject converter = dbDataType.getConverter();
-			if (converter == null) {
-				converter = dbDataType.getConverter();
-			}
-			if (converter == null) {
-				converter = column.getConverter();
-			}
-			Formatter formatter = dbDataType.getFormatter();
-			if (formatter == null) {
-				formatter = dbDataType.getFormatter();
-			}
-			if (formatter == null) {
-				formatter = column.getFormatter();
-			}
-			Object obj = converter.convertObject(value);
-			if (obj == null) {
-				return "<NULL>";
-			}
-			return formatter.format(obj);
 		}
+		final Converters configured = SqlappConfig.getDefault().getConverters();
+		final boolean useDbDataType = column.getArrayDimension() == 0 && dbDataType != null
+				&& (dbDataType.isCustomConverter() || dbDataType.isCustomFormatter());
+		final ConvertObject converter = (useDbDataType && dbDataType.getConverter() != null)
+				? dbDataType.getConverter()
+				: column.getConverter(configured);
+		final Formatter formatter = (useDbDataType && dbDataType.getFormatter() != null)
+				? dbDataType.getFormatter()
+				: column.getFormatter(configured);
+		final Object obj = converter.convertObject(value);
+		if (obj == null) {
+			return "<NULL>";
+		}
+		return formatter.format(obj);
 	}
 
 	/**

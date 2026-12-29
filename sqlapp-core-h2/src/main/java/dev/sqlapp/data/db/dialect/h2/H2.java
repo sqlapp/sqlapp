@@ -180,14 +180,14 @@ public class H2 extends Dialect {
 		// SamllDateTime(TIMESTAMPと同じ)
 		getDbDataTypes().addSmallDateTime(type -> {
 			type.setDefaultValueLiteral(getCurrentTimestampFunction())
-					.setConverter(Converters.getDefault().getConverter(java.sql.Timestamp.class))
-					.setFormatter(Converters.getDefault().getConverter(java.sql.Timestamp.class));
+					.setStandardConverter(Converters.standard().getConverter(java.sql.Timestamp.class))
+					.setStandardFormatter(Converters.standard().getConverter(java.sql.Timestamp.class));
 		});
 		// DateTime(TIMESTAMPと同じ)
 		getDbDataTypes().addDateTime(type -> {
 			type.setDefaultValueLiteral(getCurrentTimestampFunction())
-					.setConverter(Converters.getDefault().getConverter(java.sql.Timestamp.class))
-					.setFormatter(Converters.getDefault().getConverter(java.sql.Timestamp.class));
+					.setStandardConverter(Converters.standard().getConverter(java.sql.Timestamp.class))
+					.setStandardFormatter(Converters.standard().getConverter(java.sql.Timestamp.class));
 		});
 		// Timestamp
 		getDbDataTypes().addTimestamp(type -> {

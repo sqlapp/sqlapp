@@ -159,8 +159,10 @@ Therefore:
     1. Explicit `Column.converter` / `Column.formatter`.
     2. `Dialect.getColumnValueConverter(this)` (such as ClickHouse
        `HexBinaryConverter`).
-    3. `INTERVAL` (`IntervalColumnConverter`) or array (`DefaultConverter`)
-       handling.
+    3. `INTERVAL` (`IntervalColumnConverter`) or array handling
+       (`DefaultConverter` for `getConverter`, and `fallback::convertString` for
+       `getFormatter` so arrays format as `[a, b]` / `[1, 2]` rather than
+       `Object#toString` or element-type `ClassCastException`).
     4. Supplied `fallback` registry (`Converters.standard()` for no-arg
        methods; `SqlappConfig.getDefault().getConverters()` for user-facing
        callers).
@@ -175,7 +177,10 @@ Therefore:
     `DATETIME`) are **not** flagged as overrides, so
     `Dialect.getValueForDisplay` preserves `BinaryType`/`BlobType` hex display
     while honoring `SqlappConfig` consistently across H2, MySQL, and other
-    dialects.
+    dialects. For non-array columns, if either the converter or formatter flag
+    is set on `DbDataType`, `Dialect.getValueForDisplay` takes both converter
+    and formatter as a pair from `DbDataType` (so types such as Oracle `DATE`
+    do not mix a date-only converter with a date-time formatter).
   - For commands with `customConverters == true` (`ConvertDataCommand`,
     `ExportDataCommand`), explicit command `converters` continue to take
     precedence across all columns as today.
