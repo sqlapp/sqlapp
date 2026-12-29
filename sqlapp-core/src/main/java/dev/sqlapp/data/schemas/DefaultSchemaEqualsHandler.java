@@ -92,7 +92,7 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	 * the maintenance created, with their rows.
 	 * <p>
 	 * Left out are, for a partitioned table on both sides, its partitions as tables
-	 * (PostgreSQL {@code PARTITION OF}) and the {@link Partition} and
+	 * (PostgreSQL {@code PARTITION OF}), at every level, and the {@link Partition} and
 	 * {@link SubPartition} elements of its {@link Partitioning}. A new partitioned
 	 * table is still created with its partitions, and the partition key of a table
 	 * is still compared.
@@ -139,8 +139,34 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 		}
 		// a partition as a table: left out while its partitioned table is on both
 		// sides; with a new or dropped partitioned table it goes with that table
-		final PartitionParent parent = !isEmpty(beforeParent) ? beforeParent : afterParent;
-		return hasTable(originals, parent) && hasTable(targets, parent);
+		final boolean fromBefore = !isEmpty(beforeParent);
+		return hasCommonAncestor(originals, targets, fromBefore ? originals : targets,
+				fromBefore ? beforeParent : afterParent);
+	}
+
+	/**
+	 * Follows the partition parents upwards. A partition of a partition has a
+	 * parent that is itself left out and is on one side only, so the direct parent
+	 * alone does not tell that its partitioned table is on both sides.
+	 *
+	 * @param side the tables that the partition belongs to
+	 * @return true when a table above the partition is on both sides
+	 */
+	private static boolean hasCommonAncestor(final DbObjectCollection<?> originals,
+			final DbObjectCollection<?> targets, final DbObjectCollection<?> side, PartitionParent parent) {
+		final java.util.Set<Table> visited = java.util.Collections
+				.newSetFromMap(new java.util.IdentityHashMap<>());
+		while (!isEmpty(parent)) {
+			if (findTable(originals, parent) != null && findTable(targets, parent) != null) {
+				return true;
+			}
+			final Table table = findTable(side, parent);
+			if (table == null || !visited.add(table)) {
+				return false;
+			}
+			parent = table.getPartitionParent();
+		}
+		return false;
 	}
 
 	private static boolean isEmpty(final PartitionParent parent) {
@@ -148,29 +174,27 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	}
 
 	/**
-	 * @return true when the partitioned table of {@code parent} is in the schema of
-	 *         {@code tables} or in another schema of its catalog
+	 * @return the partitioned table of {@code parent} in the schema of
+	 *         {@code tables} or in another schema of its catalog, or {@code null}
 	 */
-	private static boolean hasTable(final DbObjectCollection<?> tables, final PartitionParent parent) {
+	private static Table findTable(final DbObjectCollection<?> tables, final PartitionParent parent) {
 		if (!(tables instanceof TableCollection collection)) {
-			return false;
+			return null;
 		}
 		final Schema schema = collection.getParent();
 		final String schemaName = parent.getSchemaName();
 		if (schema == null || schemaName == null || schemaName.equalsIgnoreCase(schema.getName())) {
-			if (collection.get(parent.getTableName()) != null) {
-				return true;
-			}
-			if (schema == null || schemaName == null) {
-				return false;
+			final Table table = collection.get(parent.getTableName());
+			if (table != null || schema == null || schemaName == null) {
+				return table;
 			}
 		}
 		final Catalog catalog = schema.getCatalog();
 		if (catalog == null) {
-			return false;
+			return null;
 		}
 		final Schema other = catalog.getSchemas().get(schemaName);
-		return other != null && other.getTables().get(parent.getTableName()) != null;
+		return other == null ? null : other.getTables().get(parent.getTableName());
 	}
 
 	/**

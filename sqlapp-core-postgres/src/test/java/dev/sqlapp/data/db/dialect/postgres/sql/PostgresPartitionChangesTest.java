@@ -18,6 +18,8 @@ import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.DbObject;
+import dev.sqlapp.data.schemas.DbObjectDifference;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Schema;
@@ -174,6 +176,83 @@ class PostgresPartitionChangesTest {
 		assertThrows(IllegalArgumentException.class, () -> DIALECT.createSqlFactoryRegistry()
 				.createSql(schema().diff(keyChanged, new DefaultSchemaEqualsHandler())));
 		assertFalse(new DefaultSchemaEqualsHandler().isComparePartitions());
+	}
+
+	/** SQL of a difference that leaves partitions out, as the tasks compute it. */
+	private static List<String> defaultSql(DbObject<?> original, DbObject<?> target) {
+		DbObjectDifference difference = original instanceof Catalog catalog
+				? catalog.diff((Catalog) target, new DefaultSchemaEqualsHandler())
+				: ((Schema) original).diff((Schema) target, new DefaultSchemaEqualsHandler());
+		return DIALECT.createSqlFactoryRegistry().createSql(difference).stream().map(SqlOperation::getSqlText).toList();
+	}
+
+	/**
+	 * Adds a period of events that is itself partitioned, with two leaf partitions
+	 * in the given schema.
+	 */
+	private static void addSubpartitioned(Schema schema, Schema leafSchema) {
+		Table period = partition("events_2024_02", "events", "'2024-02-01 00:00:00+09'", "'2024-03-01 00:00:00+09'");
+		period.toPartitioning();
+		period.getPartitioning().setPartitioningType(PartitioningType.Hash);
+		period.getPartitioning().getPartitioningColumns().add("id");
+		period.getSpecifics().put("postgres.partitionBy", "HASH (id)");
+		schema.getTables().add(period);
+		for (int i = 0; i < 2; i++) {
+			Table leaf = partition("events_2024_02_h" + i, "events_2024_02", null, null);
+			setBound(leaf, "FOR VALUES WITH (modulus 2, remainder " + i + ")");
+			leafSchema.getTables().add(leaf);
+		}
+	}
+
+	@Test
+	void leavesPartitionsOfPartitionsOutByDefault() {
+		Schema original = schema();
+		addSubpartitioned(original, original);
+		// the rows are in the leaves: a fixed schema must never drop them
+		assertEquals(List.of(), defaultSql(original, schema()));
+		assertEquals(List.of(), defaultSql(schema(), original));
+	}
+
+	@Test
+	void leavesPartitionsOfPartitionsInAnotherSchemaOutByDefault() {
+		Catalog original = new Catalog("db");
+		Catalog target = new Catalog("db");
+		for (Catalog catalog : List.of(original, target)) {
+			catalog.getSchemas().add(schema());
+			catalog.getSchemas().add(new Schema("parts"));
+			catalog.setDialect(DIALECT);
+		}
+		addSubpartitioned(original.getSchemas().get("public"), original.getSchemas().get("parts"));
+		assertEquals(List.of(), defaultSql(original, target));
+	}
+
+	@Test
+	void dropsPartitionsOfPartitionsWithTheirPartitionedTable() {
+		Schema original = schema();
+		addSubpartitioned(original, original);
+		Schema target = schema();
+		target.getTables().remove("events");
+		target.getTables().remove("events_2024_01");
+		List<String> texts = defaultSql(original, target);
+		assertTrue(texts.stream().anyMatch(t -> t.contains("events_2024_02_h0")), texts::toString);
+		assertTrue(texts.stream().anyMatch(t -> t.contains("events_2024_02_h1")), texts::toString);
+	}
+
+	@Test
+	void comparesPartitionsOfPartitionsWhenAsked() {
+		Schema original = schema();
+		addSubpartitioned(original, original);
+		List<String> texts = comparedSql(original, schema());
+		assertTrue(texts.stream().anyMatch(t -> t.contains("events_2024_02_h0")), texts::toString);
+	}
+
+	@Test
+	void stopsAtACycleOfPartitionParents() {
+		Schema original = schema();
+		original.getTables().add(partition("loop_a", "loop_b", null, "'A'"));
+		original.getTables().add(partition("loop_b", "loop_a", null, "'B'"));
+		List<String> texts = defaultSql(original, schema());
+		assertTrue(texts.stream().anyMatch(t -> t.contains("loop_a")), texts::toString);
 	}
 
 	@Test
