@@ -70,6 +70,18 @@ public class PostgresTypeColumnReader extends TypeColumnReader {
 	}
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {
+		if (productVersionInfo != null && productVersionInfo.getMajorVersion() != null) {
+			final int major = productVersionInfo.getMajorVersion();
+			if (major >= 18) {
+				return getSqlNodeCache().getString("columns180.sql");
+			}
+			if (major >= 12) {
+				return getSqlNodeCache().getString("columns120.sql");
+			}
+			if (major >= 10) {
+				return getSqlNodeCache().getString("columns100.sql");
+			}
+		}
 		return getSqlNodeCache().getString("columns.sql");
 	}
 

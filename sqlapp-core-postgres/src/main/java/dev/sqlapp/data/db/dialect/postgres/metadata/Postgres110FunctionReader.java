@@ -39,8 +39,8 @@ public class Postgres110FunctionReader extends Postgres84FunctionReader {
 	}
 
 	@Override
-	protected Function createFunction(ExResultSet rs) throws SQLException {
-		Function function = super.createFunction(rs);
+	protected Function createFunction(ExResultSet rs, PostgresTypeLookup types) throws SQLException {
+		Function function = super.createFunction(rs, types);
 		// Procedures have no separate model representation in this reader.
 		if ("p".equals(rs.getString("prokind"))) {
 			function.setDefinition(rs.getString("functiondef"));

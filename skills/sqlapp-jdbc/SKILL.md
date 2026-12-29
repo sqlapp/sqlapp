@@ -127,6 +127,14 @@ works on the user's database.
    `prepare().binds()` must match the bind comments that you expect.
 3. Say which databases you tested. H2 accepting a statement does not show that Oracle does.
 
+## Generated entities
+
+For Schema-first bindings, use [Java entity generation](https://sqlapp.dev/docs/gradle-plugin/java-entities.html).
+Per-column `javaType` plus `json: true` emits typed Map/List/Bean fields with
+`@DbJson`; `ignoreUnknownProperties` controls unknown Bean members. Supply Bean
+classes yourself. Defaults remain raw Strings, and no programmatic JSON override
+is required for generated JSON properties.
+
 ## JSON column properties
 
 Use `@DbJson` on an entity field or record component for JSON conversion on reads

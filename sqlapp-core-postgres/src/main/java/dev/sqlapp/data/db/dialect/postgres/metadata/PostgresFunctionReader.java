@@ -58,10 +58,11 @@ public class PostgresFunctionReader extends FunctionReader {
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		final List<Function> result = list();
+		final PostgresTypeLookup types = new PostgresTypeLookup(connection, getDialect());
 		execute(connection, node, context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
-				Function function = createFunction(rs);
+				Function function = createFunction(rs, types);
 				result.add(function);
 			}
 		});
@@ -73,7 +74,7 @@ public class PostgresFunctionReader extends FunctionReader {
 		return node;
 	}
 
-	protected Function createFunction(ExResultSet rs) throws SQLException {
+	protected Function createFunction(ExResultSet rs, PostgresTypeLookup types) throws SQLException {
 		Function obj = new Function(getString(rs, FUNCTION_NAME));
 		obj.setId(getString(rs, "oid"));
 		obj.setDialect(this.getDialect());
@@ -110,8 +111,7 @@ public class PostgresFunctionReader extends FunctionReader {
 			obj.setStable(true);
 		}
 		String retTypeId = getString(rs, "prorettype");
-		NamedArgument routineArgument = PostgresUtils.getTypeInfoById(rs.getStatement().getConnection(),
-				this.getDialect(), retTypeId);
+		NamedArgument routineArgument = types.get(retTypeId);
 		obj.getReturning().setDataTypeName(routineArgument.getDataTypeName());
 		obj.getReturning().setDataType(routineArgument.getDataType());
 		obj.getReturning().setLength(routineArgument.getLength());
@@ -119,12 +119,12 @@ public class PostgresFunctionReader extends FunctionReader {
 		obj.getReturning().setArrayDimension(routineArgument.getArrayDimension());
 		int argNo = rs.getInt("pronargs");
 		if (argNo > 0) {
-			setArguments(rs, obj);
+			setArguments(rs, obj, types);
 		}
 		return obj;
 	}
 
-	protected void setArguments(ExResultSet rs, Function obj) throws SQLException {
+	protected void setArguments(ExResultSet rs, Function obj, PostgresTypeLookup types) throws SQLException {
 		String allArgTypes = unwrap(rs.getString("proargtypes"), "{", "}");
 		String allArgModes = unwrap(rs.getString("proargmodes"), "{", "}");
 		String allArgNames = unwrap(rs.getString("proargnames"), "{", "}");
@@ -133,8 +133,8 @@ public class PostgresFunctionReader extends FunctionReader {
 		String[] argNameArray = split(allArgNames, "[, ]");
 		if (allArgTypes != null) {
 			SeparatedStringBuilder builder = new SeparatedStringBuilder(",");
-			List<NamedArgument> arguments = PostgresUtils.getTypeInfoById(rs.getStatement().getConnection(),
-					this.getDialect(), argArray, argNameArray, argModeArray);
+			List<NamedArgument> arguments = PostgresUtils.setArgumentProperties(types.get(argArray),
+					argNameArray, argModeArray, null, true);
 			for (NamedArgument argument : arguments) {
 				builder.add(PostgresUtils.typeName(argument));
 			}

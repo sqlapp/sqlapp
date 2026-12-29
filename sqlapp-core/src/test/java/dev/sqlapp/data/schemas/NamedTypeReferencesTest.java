@@ -360,4 +360,24 @@ class NamedTypeReferencesTest {
 		final Column rAssoc = restored.getTables().get("t").getColumns().get("o");
 		assertEquals(99, rAssoc.getConverter().convertObject("99"));
 	}
+
+	@Test
+	void singleColumnDomainSelfComponentResolvesAndFollowsRename() {
+		final Schema schema = new Schema("TEST");
+		final Domain emailDom = new Domain("EMAIL_DOM").setDataType(DataType.VARCHAR).setLength(100);
+		schema.getDomains().add(emailDom);
+
+		final Table customers = new Table("CUSTOMERS");
+		final Column email = new Column("EMAIL").setDataType(DataType.VARCHAR).setLength(100)
+				.setDomainName("EMAIL_DOM").setDomainColumnName("EMAIL_DOM")
+				.setDomainReferenceSemantics(DomainReferenceSemantics.ASSOCIATION);
+		customers.getColumns().add(email);
+		schema.getTables().add(customers);
+
+		assertEquals(NamedTypeReferenceStatus.RESOLVED, email.inspectNamedTypeReference().status());
+		emailDom.setName("EMAIL_DOM_V2");
+		assertEquals("EMAIL_DOM_V2", email.getDomainName());
+		assertEquals("EMAIL_DOM_V2", email.getDomainColumnName());
+		assertEquals(NamedTypeReferenceStatus.RESOLVED, email.inspectNamedTypeReference().status());
+	}
 }

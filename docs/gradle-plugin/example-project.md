@@ -12,6 +12,8 @@ your project. The project lives in `examples/gradle/` and remains an independent
 Both the plugin and dialect use the pinned `sqlappVersion` property.
 See its README for local artifact development and the local sample database.
 
+The offline [Java entity example](../../examples/gradle/README.md#java-entity-generation) uses `java-entities.gradle` and the bundled Schema. See the [generation guide](java-entities.md).
+
 ## Project configuration
 
 [`gradle.properties`](../../examples/gradle/gradle.properties)

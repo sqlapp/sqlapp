@@ -277,4 +277,75 @@ class NamedTypeDependencyAndExecutorTest {
 		final List<AbstractSchemaObject<?>> ordered = NamedTypeDependencyOrder.sortForCreate(List.of(t1, t2));
 		assertEquals(List.of(t2, t1), ordered);
 	}
+
+	@Test
+	void ddlGenerationScopeRecognizesDetachedBatchTargetsAndDeduplicatesWarnings() {
+		final Type detachedType = new Type("addr");
+		detachedType.setSchemaName("sales");
+		detachedType.getColumns().add(new TypeColumn("zip").setDataType(DataType.VARCHAR).setLength(10));
+
+		final Table detachedTable = new Table("orders");
+		detachedTable.setSchemaName("sales");
+		detachedTable.getColumns().add(new Column("shipping").setDataType(DataType.OTHER)
+				.setTypeStructure(TypeStructure.namedType("sales", "addr")));
+
+		final Options strictOptions = new Options();
+		strictOptions.setRequireResolvedNamedTypeReferences(true);
+
+		// Standalone detached table fails strict validation
+		assertThrows(IllegalArgumentException.class,
+				() -> NamedTypeDdlValidator.validateAndCollectWarnings(detachedTable, strictOptions));
+
+		// With DdlGenerationScope containing the detached type, strict validation succeeds
+		final DdlGenerationScope scope = DdlGenerationScope.of(strictOptions, List.of(detachedType, detachedTable));
+		assertTrue(NamedTypeDdlValidator.validateAndCollectWarnings(detachedTable, scope).isEmpty());
+		assertTrue(scope.toWarningOperations().isEmpty());
+
+		// Repeated warnings in the same scope are deduplicated
+		final Table t1 = new Table("a");
+		t1.setSchemaName("sales");
+		t1.getColumns().add(new Column("x").setDataType(DataType.OTHER)
+				.setTypeStructure(TypeStructure.namedType("ext", "missing")));
+		final DdlGenerationScope warnScope = DdlGenerationScope.of(new Options(), List.of(t1));
+		final List<SqlOperation> first = NamedTypeDdlValidator.validateAndCollectWarnings(t1, warnScope);
+		final List<SqlOperation> second = NamedTypeDdlValidator.validateAndCollectWarnings(t1, warnScope);
+		assertEquals(1, first.size());
+		assertTrue(second.isEmpty());
+		assertEquals(1, warnScope.toWarningOperations().size());
+	}
+
+	@Test
+	void nativeNameMismatchEmitsWarningOnlyForStaleTypeNameBindings() {
+		final Schema schema = new Schema("sales");
+		final Domain mood = new Domain("mood_v2").setDataType(DataType.VARCHAR);
+		schema.getDomains().add(mood);
+
+		final Table table = new Table("orders");
+		final Column stale = new Column("state").setDataType(DataType.DOMAIN).setDataTypeName("old_mood")
+				.setDomainName("mood_v2")
+				.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME);
+		final Column matchingArray = new Column("tags").setDataType(DataType.DOMAIN).setDataTypeName("sales.mood_v2[]")
+				.setArrayDimension(1).setDomainName("mood_v2")
+				.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME);
+		final Column association = new Column("assoc").setDataType(DataType.INT).setDataTypeName("NUMBER")
+				.setDomainName("mood_v2")
+				.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.ASSOCIATION);
+		table.getColumns().add(stale);
+		table.getColumns().add(matchingArray);
+		table.getColumns().add(association);
+		schema.getTables().add(table);
+
+		assertTrue(stale.inspectNamedTypeReference().diagnostics().stream()
+				.anyMatch(d -> d.code() == dev.sqlapp.data.schemas.NamedTypeReferenceDiagnostic.Code.NATIVE_NAME_MISMATCH));
+		assertTrue(matchingArray.inspectNamedTypeReference().diagnostics().stream()
+				.noneMatch(d -> d.code() == dev.sqlapp.data.schemas.NamedTypeReferenceDiagnostic.Code.NATIVE_NAME_MISMATCH));
+		assertTrue(association.inspectNamedTypeReference().diagnostics().stream()
+				.noneMatch(d -> d.code() == dev.sqlapp.data.schemas.NamedTypeReferenceDiagnostic.Code.NATIVE_NAME_MISMATCH));
+
+		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(table, new Options());
+		assertEquals(1, warnings.size(), warnings.toString());
+		assertEquals(SqlType.COMMENT, warnings.getFirst().getSqlType());
+		assertTrue(warnings.getFirst().getSqlText().contains("OLD_MOOD")
+				|| warnings.getFirst().getSqlText().contains("old_mood"), warnings.getFirst().getSqlText());
+	}
 }

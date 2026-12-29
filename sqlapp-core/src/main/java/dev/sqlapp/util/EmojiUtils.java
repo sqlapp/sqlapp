@@ -63,7 +63,7 @@ public final class EmojiUtils {
 	}
 
 	public static String getIndexFull() {
-		return getIndexFull() + "Index";
+		return getIndex() + "Index";
 	}
 
 	public static String getCaluculated() {

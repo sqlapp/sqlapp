@@ -4,6 +4,8 @@
 
 本リポジトリ内の [`sqlapp-gradle-example`](../../examples/gradle/README.md) は、このプラグインの実行可能な構成です。その [`build.gradle.kts`](../../examples/gradle/build.gradle.kts) には、`dev.sqlapp.db` によって登録されたタスクとカスタム タスク タイプの登録の両方が含まれています。実用的なカタログとして使用してください。プロジェクトに必要なブロックのみをコピーします。プロジェクトは `examples/gradle/` にあり、独立したビルドです。プラグインとDialectは固定の `sqlappVersion` プロパティを共有します。ローカル開発版やサンプルDBの利用方法はREADMEを参照してください。
 
+オフラインの[Java Entity例](../../examples/gradle/README.md#java-entity-generation)は `java-entities.gradle` と同梱Schemaを使います。[生成ガイド](java-entities.md)を参照してください。
+
 ## プロジェクト構成 {#project-configuration}
 
 [`gradle.properties`](../../examples/gradle/gradle.properties) は、データベース ファミリ、JDBC ドライバー、スキーマ エクスポート レベル、既定のエンコーディング、およびローカル データ ソース プロパティ ファイルへのパスを選択します。

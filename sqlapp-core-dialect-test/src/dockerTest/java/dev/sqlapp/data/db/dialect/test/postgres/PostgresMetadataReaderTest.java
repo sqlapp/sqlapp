@@ -111,7 +111,7 @@ class PostgresMetadataReaderTest {
 			assertNotNull(view);
 			assertEquals(3, view.getColumns().size());
 			assertTrue(String.join("\n", view.getStatement()).toLowerCase(Locale.ROOT).contains("metadata_child"));
-			var materializedView = schema.getMaterializedViews().get("metadata_materializedView");
+			var materializedView = schema.getMaterializedViews().get("metadata_materializedview");
 			assertNotNull(materializedView);
 			assertTrue(String.join("\n", materializedView.getStatement()).toLowerCase(Locale.ROOT).contains("count"));
 			var function = schema.getFunctions().get("metadata_function");

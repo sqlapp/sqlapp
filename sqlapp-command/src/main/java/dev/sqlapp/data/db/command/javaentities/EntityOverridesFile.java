@@ -115,13 +115,15 @@ final class EntityOverridesFile {
 				choices.properties().forEach(entry -> {
 					final JsonNode column = entry.getValue();
 					final String location = path + ".columns." + entry.getKey();
-					object(column, location, Set.of("propertyName", "javaType", "generated", "exclude"));
+					object(column, location, Set.of("propertyName", "javaType", "generated", "exclude",
+							"json", "ignoreUnknownProperties"));
 					final Boolean generated = bool(column.get("generated"), location + ".generated");
 					final Boolean exclude = bool(column.get("exclude"), location + ".exclude");
 					columns.put(entry.getKey(), new ColumnOverride(
 							text(column.get("propertyName"), location + ".propertyName", false),
 							text(column.get("javaType"), location + ".javaType", false), generated,
-							Boolean.TRUE.equals(exclude)));
+							Boolean.TRUE.equals(exclude), bool(column.get("json"), location + ".json"),
+							bool(column.get("ignoreUnknownProperties"), location + ".ignoreUnknownProperties")));
 				});
 			}
 		}

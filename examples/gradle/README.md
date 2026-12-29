@@ -51,7 +51,9 @@ baseline to the design, without a database connection:
 
 Review the files in `src/main/sql/generated`. A renamed table or column appears as DROP
 and ADD unless it is declared. The designer records renames in
-`schemas/design/catalog.renames.yaml`; this task does not read the file by itself, see
+`schemas/design/catalog.renames.yaml`; when that file exists and the selected plugin
+exposes `renameDetection` and `renamesFile`, `generateDesignDiffSql` enables `EXPLICIT`
+rename detection with it automatically. See
 [rename declarations](../../docs/gradle-plugin/column-renames.md).
 
 ## Check a schema change
@@ -196,3 +198,22 @@ databases; neither reads the migration extension's connection.
 
 Add `apply(from = "converters.gradle")` to the build script, then run `./gradlew convertFormattedCsv --configuration-cache`.
 It converts fictional local JSONL into formatted CSV without a database.
+
+## Java entity generation
+
+Use a plugin release containing `generateJavaEntities`. The offline
+`java-entities.gradle` configures the registered task with the bundled fictional
+`schemas/baseline/catalog.xml`, package `example.entities` and the default output
+`build/generated/sources/sqlapp/entities`. No connection settings are read.
+
+```shell
+./gradlew generateJavaEntities --preview
+./gradlew generateJavaEntities
+./gradlew -PcompileEntities=true compileJava
+```
+
+The last command explicitly connects generated sources to compilation; without
+that property, generation and compilation are independent. The example includes
+the matching sqlapp-jdbc dependency. Review warnings and commit the manifest with
+sources if you track them. See the [guide](../../docs/gradle-plugin/java-entities.md)
+for source-of-truth selection, overrides and safe regeneration.

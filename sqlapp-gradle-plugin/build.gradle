@@ -33,7 +33,8 @@ dependencies {
 	implementation project(':sqlapp-core-duckdb')
 	implementation project(':sqlapp-core-clickhouse')
 	
-	testImplementation project(':sqlapp-jdbc')
+	// Public table selectors reuse the command's JDBC generation API (already a runtime dependency).
+	api project(':sqlapp-jdbc')
 	testImplementation('org.hsqldb:hsqldb:2.7.3')
 	testImplementation project(':sqlapp-core-hsql')
 	testImplementation project(':sqlapp-core-duckdb')

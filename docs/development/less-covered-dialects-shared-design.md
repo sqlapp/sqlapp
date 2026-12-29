@@ -504,8 +504,9 @@ was used. "Source" means read in the code only.
 
 ### Enum labels
 
-- A changed label order is reported as unchanged for a Domain and for a Column; an
-  added label is reported as modified (run).
+- The original investigation found that a changed label order was reported as
+  unchanged for a Domain and for a Column. This has since been fixed by
+  EnumLabelOrderTest and the shared model; stored label text remains open.
 - Labels are stored in two forms. H2 and MySQL keep the quoted literal, such as
   `'A'`, while PostgreSQL and DuckDB enum domains keep the plain text. DDL generation
   accepts both, but a comparison between databases sees different labels. Decide one
@@ -542,13 +543,20 @@ sqlapp fails with "Invalid type structure" when it reads the new notation.
   recreated.
 - Fixed: PostgreSQL and openGauss read the type of each column of a named type with a
   separate query. The column query now returns the qualified type name.
-- Open: the PostgreSQL function, function family and routine privilege readers still
-  call `PostgresUtils.getTypeInfoById` for each argument type (source).
-- Open: reading a schema with a composite type fails in an openGauss B database (run on
-  6.0.0 and 7.0.0-RC3). dolphin rejects the query of `PostgresTypeReader` with "attribute
-  number 7 does not exists".
-- Open: a type name in backquotes, as openGauss B databases return it, is stored in upper
-  case (run on 7.0.0-RC3).
+- Fixed on 2026-12-29: PostgreSQL function, function family and routine privilege
+  readers use an invocation-local type catalog snapshot instead of querying each
+  argument. PostgresRoutineQueryCountTest covers growing routine counts, empty
+  results, duplicate arguments, unsigned OIDs and catalog failure propagation.
+- Fixed on 2026-12-29: the openGauss B composite inventory failure was reproduced
+  with enum/domain/array attributes. The B reader now reads the inventory
+  separately and recreates types from batched attributes and collations.
+  OpenGaussRoutineMetadataDockerTest verifies inventory, XML and recreation on
+  6.0.0 and 7.0.0-RC3; see the [Docker record](roadmap-history.md#docker-follow-up).
+- Fixed on 2026-12-29: openGauss B preserves backquoted type-name case, escaping
+  and internal spaces during normalization and type matching. The local
+  OpenGaussMetadataParsingTest reproduces the earlier uppercasing. Shared
+  Schema XML normalization preserves these names before dialect attachment;
+  the Docker follow-up verifies recreation with internal identifier spaces.
 
 ### Not verified
 

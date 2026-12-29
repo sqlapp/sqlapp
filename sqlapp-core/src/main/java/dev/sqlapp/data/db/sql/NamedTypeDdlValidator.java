@@ -40,7 +40,16 @@ public final class NamedTypeDdlValidator {
 		if (root == null) {
 			return List.of();
 		}
-		return validateResolutions(SchemaUtils.inspectNamedTypeReferences(root), options);
+		return validateResolutions(SchemaUtils.inspectNamedTypeReferences(root), options, null);
+	}
+
+	public static List<SqlOperation> validateAndCollectWarnings(final DbCommonObject<?> root,
+			final DdlGenerationScope scope) {
+		if (root == null) {
+			return List.of();
+		}
+		final Options options = scope == null ? null : scope.getOptions();
+		return validateResolutions(SchemaUtils.inspectNamedTypeReferences(root), options, scope);
 	}
 
 	public static List<SqlOperation> validateAndCollectWarnings(final Collection<? extends DbCommonObject<?>> roots,
@@ -52,11 +61,24 @@ public final class NamedTypeDdlValidator {
 		for (final DbCommonObject<?> root : roots) {
 			all.addAll(SchemaUtils.inspectNamedTypeReferences(root));
 		}
-		return validateResolutions(all, options);
+		return validateResolutions(all, options, null);
+	}
+
+	public static List<SqlOperation> validateAndCollectWarnings(final Collection<? extends DbCommonObject<?>> roots,
+			final DdlGenerationScope scope) {
+		if (roots == null || roots.isEmpty()) {
+			return List.of();
+		}
+		final List<NamedTypeReferenceResolution> all = new ArrayList<>();
+		for (final DbCommonObject<?> root : roots) {
+			all.addAll(SchemaUtils.inspectNamedTypeReferences(root));
+		}
+		final Options options = scope == null ? null : scope.getOptions();
+		return validateResolutions(all, options, scope);
 	}
 
 	private static List<SqlOperation> validateResolutions(final List<NamedTypeReferenceResolution> resolutions,
-			final Options options) {
+			final Options options, final DdlGenerationScope scope) {
 		if (resolutions.isEmpty()) {
 			return List.of();
 		}
@@ -92,7 +114,8 @@ public final class NamedTypeDdlValidator {
 					throw new IllegalArgumentException(msg);
 				}
 				final NamedTypeReferenceIdentity id = res.identity();
-				final boolean isDeclared = isDeclaredPrerequisite(id, declared);
+				final boolean inScope = scope != null && scope.containsTarget(id);
+				final boolean isDeclared = inScope || isDeclaredPrerequisite(id, declared);
 				if (strict && !isDeclared) {
 					throw new IllegalArgumentException("Unresolved named-type reference " + id.kind() + " "
 							+ id.qualifiedName() + " (strict mode requires resolution or explicit prerequisite)");
@@ -106,11 +129,16 @@ public final class NamedTypeDdlValidator {
 					warningTexts.add("-- WARNING: Unresolved named-type prerequisite " + id.kind() + " "
 							+ id.qualifiedName() + (ownerPath.isEmpty() ? "" : " (referenced by " + ownerPath + ")"));
 				}
+				for (final NamedTypeReferenceDiagnostic d : res.diagnostics()) {
+					if (d.code() == Code.NATIVE_NAME_MISMATCH) {
+						warningTexts.add("-- WARNING: " + d.ownerPath() + ": " + d.message());
+					}
+				}
 			} else if (res.status() == NamedTypeReferenceStatus.RESOLVED) {
 				// Resolved targets (including out-of-scope) emit no prerequisite warning;
-				// only surface definition-authority advisories when present.
+				// surface definition-authority and stale native-name advisories when present.
 				for (final NamedTypeReferenceDiagnostic d : res.diagnostics()) {
-					if (d.code() == Code.DEFINITION_AUTHORITY) {
+					if (d.code() == Code.DEFINITION_AUTHORITY || d.code() == Code.NATIVE_NAME_MISMATCH) {
 						warningTexts.add("-- WARNING: " + d.ownerPath() + ": " + d.message());
 					}
 				}
@@ -119,7 +147,9 @@ public final class NamedTypeDdlValidator {
 
 		final List<SqlOperation> warnings = new ArrayList<>(warningTexts.size());
 		for (final String text : warningTexts) {
-			warnings.add(new SqlOperation(text, SqlType.COMMENT));
+			if (scope == null || scope.recordWarning(text)) {
+				warnings.add(new SqlOperation(text, SqlType.COMMENT));
+			}
 		}
 		return warnings;
 	}

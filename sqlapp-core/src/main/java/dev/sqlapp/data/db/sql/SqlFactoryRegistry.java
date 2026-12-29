@@ -132,7 +132,8 @@ public interface SqlFactoryRegistry {
 		if (objects == null || objects.isEmpty()) {
 			return Collections.emptyList();
 		}
-		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(objects, getOptions());
+		final DdlGenerationScope scope = DdlGenerationScope.of(getOptions(), objects);
+		NamedTypeDdlValidator.validateAndCollectWarnings(objects, scope);
 		final List<dev.sqlapp.data.schemas.DbObject<?>> ordered = new java.util.ArrayList<>(objects);
 		if (ddlType == SqlType.CREATE || ddlType == SqlType.DROP) {
 			final List<dev.sqlapp.data.schemas.AbstractSchemaObject<?>> schemaObjects = new java.util.ArrayList<>();
@@ -159,10 +160,10 @@ public interface SqlFactoryRegistry {
 		for (final var dbObject : ordered) {
 			final SqlFactory sqlFactory = getSqlFactory(dbObject, ddlType);
 			if (sqlFactory != null) {
-				result.addAll(sqlFactory.createSql(dbObject));
+				result.addAll(sqlFactory.createSql(dbObject, scope));
 			}
 		}
-		return NamedTypeDdlValidator.appendTrailingWarnings(result, warnings);
+		return NamedTypeDdlValidator.appendTrailingWarnings(result, scope.toWarningOperations());
 	}
 
 	/**
@@ -173,33 +174,49 @@ public interface SqlFactoryRegistry {
 		if (differences == null || differences.getList().isEmpty()) {
 			return Collections.emptyList();
 		}
-		List<SqlOperation> result = CommonUtils.list();
+		final List<DbObjectDifference> ordered = new java.util.ArrayList<>(differences.getList().size());
+		ordered.addAll(differences.getList(State.Deleted));
+		ordered.addAll(differences.getList(State.Added, State.Modified));
+		return createDdlDiffSql(ordered);
+	}
+
+	/**
+	 * Batch DDL diff generation for a list of object differences, sharing
+	 * {@link DdlGenerationScope} validation and cross-object dependency ordering.
+	 */
+	default List<SqlOperation> createDdlDiffSql(List<DbObjectDifference> differences) {
+		if (differences == null || differences.isEmpty()) {
+			return Collections.emptyList();
+		}
 		final List<dev.sqlapp.data.schemas.DbCommonObject<?>> targetRoots = new java.util.ArrayList<>();
 		final java.util.Set<dev.sqlapp.data.schemas.Schema> origSchemas = new java.util.LinkedHashSet<>();
 		final java.util.Set<dev.sqlapp.data.schemas.Schema> tgtSchemas = new java.util.LinkedHashSet<>();
-		for (final DbObjectDifference difference : differences.getList(State.Deleted)) {
-			collectSchemaRoot(difference.getOriginal(), origSchemas);
-			final SqlFactory<?> sqlFactory = getSqlFactory(difference);
-			if (sqlFactory != null) {
-				result.addAll(sqlFactory.createDiffSql(difference));
+		for (final DbObjectDifference difference : differences) {
+			if (difference.getOriginal() != null) {
+				collectSchemaRoot(difference.getOriginal(), origSchemas);
+			}
+			if (difference.getTarget() != null) {
+				collectSchemaRoot(difference.getTarget(), tgtSchemas);
+				if (difference.getTarget() instanceof dev.sqlapp.data.schemas.DbCommonObject<?> tgt) {
+					targetRoots.add(tgt);
+				}
 			}
 		}
-		for (final DbObjectDifference difference : differences.getList(State.Added, State.Modified)) {
-			collectSchemaRoot(difference.getOriginal(), origSchemas);
-			collectSchemaRoot(difference.getTarget(), tgtSchemas);
-			if (difference.getTarget() instanceof dev.sqlapp.data.schemas.DbCommonObject<?> tgt) {
-				targetRoots.add(tgt);
-			}
-			final SqlFactory<?> sqlFactory = getSqlFactory(difference);
+		final DdlGenerationScope scope = DdlGenerationScope.of(getOptions(), targetRoots);
+		List<SqlOperation> result = CommonUtils.list();
+		for (final DbObjectDifference difference : differences) {
+			final SqlFactory<?> sqlFactory = difference.getOriginal() == null
+					? getSqlFactory(difference.getTarget(), SqlType.CREATE)
+					: getSqlFactory(difference);
 			if (sqlFactory != null) {
-				result.addAll(sqlFactory.createDiffSql(difference));
+				result.addAll(sqlFactory.createDiffSql(difference, scope));
 			}
 		}
 		if (!origSchemas.isEmpty() || !tgtSchemas.isEmpty()) {
 			result = NamedTypeDependencyOrder.orderDiffOperations(origSchemas, tgtSchemas, result);
 		}
-		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(targetRoots, getOptions());
-		return NamedTypeDdlValidator.appendTrailingWarnings(result, warnings);
+		NamedTypeDdlValidator.validateAndCollectWarnings(targetRoots, scope);
+		return NamedTypeDdlValidator.appendTrailingWarnings(result, scope.toWarningOperations());
 	}
 
 	private static void collectSchemaRoot(final Object obj,

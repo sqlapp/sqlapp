@@ -41,6 +41,11 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 
 	@Override
 	public List<SqlOperation> createDiffSql(final DbObjectDifference difference) {
+		return createDiffSql(difference, null);
+	}
+
+	@Override
+	public List<SqlOperation> createDiffSql(final DbObjectDifference difference, final DdlGenerationScope scope) {
 		final List<SqlOperation> result = CommonUtils.list();
 		final Map<String, Difference<?>> allDiff = difference.toDifference().getChangedProperties(this.getDialect());
 		final Table originalTable = difference.getOriginal(Table.class);
@@ -70,7 +75,9 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 					changedCols.add(tgtCol);
 				}
 			}
-			namedTypeWarnings.addAll(NamedTypeDdlValidator.validateAndCollectWarnings(changedCols, getOptions()));
+			namedTypeWarnings.addAll(scope != null
+					? NamedTypeDdlValidator.validateAndCollectWarnings(changedCols, scope)
+					: NamedTypeDdlValidator.validateAndCollectWarnings(changedCols, getOptions()));
 			addColumnDefinitions(allDiff, originalTable, table, colsDiff, result);
 		}
 		if (consDiff != null) {
@@ -86,6 +93,9 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 			addPartitionDefinition(allDiff, originalTable, table, (DbObjectDifference) tableProp, result);
 		}
 		addOtherDefinitions(allDiff, originalTable, table, result);
+		if (scope != null && scope.isBatchManaged()) {
+			return result;
+		}
 		return NamedTypeDdlValidator.appendTrailingWarnings(result, namedTypeWarnings);
 	}
 

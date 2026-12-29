@@ -1174,8 +1174,9 @@ The designer shows Schema XML as an ER diagram in its own window. Open it from
 ./gradlew :sqlapp-swing:run --args="/path/to/catalog.xml"
 ```
 
-It changes tables, columns, primary keys and foreign keys and saves the Schema XML. It
-does not connect to a database.
+It changes tables, columns, primary keys, foreign keys, indexes, unique and check
+constraints, and project viewpoints, and saves the Schema XML. It does not connect to a
+database.
 
 - **Open project** takes a Gradle project folder and offers the files in
   `schemas/design`, `schemas/baseline` and `schemas/latest`. For a baseline or an
@@ -1193,20 +1194,24 @@ does not connect to a database.
 - **Search** finds physical and logical names of tables and columns. Press Enter for the
   next match.
 - For a file in one of the project folders above, the viewpoint list shows the
-  [viewpoints](../docs/schema/viewpoints.md) of `src/main/viewpoint/viewpoint.yaml`. A
-  number such as `+2` below a table counts its relations to tables that are not shown.
+  [viewpoints](../docs/schema/viewpoints.md) of `src/main/viewpoint/viewpoint.yaml`. Use
+  **Viewpoints…** to add, edit or delete viewpoints in that file. A number such as `+2`
+  below a table counts its relations to tables that are not shown.
 - Logical foreign keys are dashed. Lines can cross tables. When zoomed out, only the
   table names are drawn.
 
 ### Edit a Schema
 
-- Select one table to edit it in the panel on the right: names, remarks, columns and
-  foreign keys. Double-click a table to go to its name.
+- Select one table to edit it in the panel on the right: names, remarks, columns,
+  foreign keys, indexes, unique constraints and check constraints. Double-click a table
+  to go to its name.
 - **Add table** places a table in the middle of the view. The Delete key or **Delete
   table** removes the selected tables. When foreign keys, constraints or indexes use a
   table or column, they are listed and deleted with it after a confirmation.
 - Enter a type with or without its length, such as `VARCHAR(30)`. Other names than the
-  offered ones are accepted.
+  offered ones are accepted. Columns that refer to a named Type or Domain show the
+  referenced name in the table properties and on the diagram; entering a plain type
+  clears the reference and **Undo** restores it.
 - **Connect** adds a foreign key: click the referencing table and then the referenced
   table, or drag between them. The form proposes the primary key and matching columns;
   *(new column)* creates the referencing column. A logical foreign key documents a relation
@@ -1216,8 +1221,7 @@ does not connect to a database.
   foreign key with different types. They can still be saved.
 - Renaming updates keys, indexes and foreign keys, but not SQL text in views, routines
   and check expressions. The designer names the objects to check.
-- Partitions, views, routines, indexes and unique constraints cannot be edited here. They
-  stay in the Schema.
+- Partitions, views and routines cannot be edited here. They stay in the Schema.
 
 ### Save
 
@@ -1242,7 +1246,9 @@ A comparison treats a rename as DROP and ADD unless it is
 - A name that is used before and after the change, such as two swapped columns, cannot be
   declared. The designer names it; rename through a temporary name in a separate change.
 - **Compare…** opens [Schema comparison](#schema-comparison) with the baseline, the saved
-  design and the rename file.
+  design and the rename file. From there, **Save SQL draft…** proposes
+  `src/main/sql/migration/up` when it exists in the project, and **Use saved SQL directory**
+  hands the saved draft straight to **Schema migration plan**.
 
 The positions are stored beside the Schema XML, for example
 `catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the

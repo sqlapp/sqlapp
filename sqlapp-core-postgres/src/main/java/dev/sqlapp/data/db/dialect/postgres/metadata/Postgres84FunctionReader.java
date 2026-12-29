@@ -45,8 +45,8 @@ public class Postgres84FunctionReader extends PostgresFunctionReader {
 	}
 
 	@Override
-	protected Function createFunction(ExResultSet rs) throws SQLException {
-		Function obj = super.createFunction(rs);
+	protected Function createFunction(ExResultSet rs, PostgresTypeLookup types) throws SQLException {
+		Function obj = super.createFunction(rs, types);
 		String sourceDdl = rs.getString("functiondef");
 		if (sourceDdl != null)
 			obj.getSpecifics().put("POSTGRES_ROUTINE_DDL_BASE64", java.util.Base64.getEncoder()
@@ -67,10 +67,10 @@ public class Postgres84FunctionReader extends PostgresFunctionReader {
 			obj.setFunctionType(FunctionType.Table);
 		}
 		if (rs.getInt("pronargs") == 0)
-			setArguments(rs, obj);
+			setArguments(rs, obj, types);
 		String result = rs.getString("function_result");
 		if (result != null && result.startsWith("TABLE("))
-			setReturningRecordType(rs, obj);
+			setReturningRecordType(rs, obj, types);
 		// The model cannot represent local SET clauses or external library bindings.
 		if (rs.getString("proconfig") != null || rs.getString("probin") != null)
 			obj.setDefinition(rs.getString("functiondef"));
@@ -84,7 +84,7 @@ public class Postgres84FunctionReader extends PostgresFunctionReader {
 	}
 
 	@Override
-	protected void setArguments(ExResultSet rs, Function obj) throws SQLException {
+	protected void setArguments(ExResultSet rs, Function obj, PostgresTypeLookup typeLookup) throws SQLException {
 		Object[] types = array(rs, "proallargtypes");
 		if (types == null) {
 			String text = rs.getString("proargtypes");
@@ -97,8 +97,7 @@ public class Postgres84FunctionReader extends PostgresFunctionReader {
 		int inputIndex = 0;
 		SeparatedStringBuilder identity = new SeparatedStringBuilder(",");
 		for (int i = 0; i < types.length; i++) {
-			NamedArgument argument = PostgresUtils.getTypeInfoById(rs.getStatement().getConnection(), getDialect(),
-					types[i].toString());
+			NamedArgument argument = typeLookup.get(types[i].toString());
 			String mode = modes == null ? "i" : modes[i].toString();
 			argument.setName(
 					names == null || names[i] == null || names[i].toString().isEmpty() ? null : names[i].toString());
@@ -121,7 +120,7 @@ public class Postgres84FunctionReader extends PostgresFunctionReader {
 		obj.setSpecificName(obj.getName() + "(" + identity.toString() + ")");
 	}
 
-	protected void setReturningRecordType(ExResultSet rs, Function obj) throws SQLException {
+	protected void setReturningRecordType(ExResultSet rs, Function obj, PostgresTypeLookup typeLookup) throws SQLException {
 		Object[] types = array(rs, "proallargtypes");
 		Object[] names = array(rs, "proargnames");
 		Object[] modes = array(rs, "proargmodes");
@@ -129,8 +128,7 @@ public class Postgres84FunctionReader extends PostgresFunctionReader {
 		for (int i = 0; types != null && i < types.length; i++) {
 			if (!"t".equals(modes[i].toString()))
 				continue;
-			NamedArgument argument = PostgresUtils.getTypeInfoById(rs.getStatement().getConnection(), getDialect(),
-					types[i].toString());
+			NamedArgument argument = typeLookup.get(types[i].toString());
 			obj.getReturning().getTable().getColumns().add(names[i].toString(), column -> {
 				column.setDataType(argument.getDataType()).setDataTypeName(argument.getDataTypeName())
 						.setLength(argument.getLength()).setScale(argument.getScale())

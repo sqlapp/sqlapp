@@ -49,10 +49,11 @@ public class PostgresRoutinePrivilegeReader extends RoutinePrivilegeReader {
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		final List<RoutinePrivilege> result = list();
+		final PostgresTypeLookup types = new PostgresTypeLookup(connection, getDialect());
 		execute(connection, node, context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
-				RoutinePrivilege obj = createPrivilege(connection, rs);
+				RoutinePrivilege obj = createPrivilege(rs, types);
 				result.add(obj);
 			}
 		});
@@ -63,7 +64,7 @@ public class PostgresRoutinePrivilegeReader extends RoutinePrivilegeReader {
 		return getSqlNodeCache().getString("routinePrivileges.sql");
 	}
 
-	protected RoutinePrivilege createPrivilege(Connection connection, ExResultSet rs) throws SQLException {
+	protected RoutinePrivilege createPrivilege(ExResultSet rs, PostgresTypeLookup types) throws SQLException {
 		RoutinePrivilege obj = new RoutinePrivilege();
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, "ROUTINE_SCHEMA"));
@@ -80,7 +81,7 @@ public class PostgresRoutinePrivilegeReader extends RoutinePrivilegeReader {
 			String allArgTypes = unwrap(rs.getString("proargtypes"), "{", "}");
 			if (allArgTypes != null) {
 				String[] argArray = split(allArgTypes, "[, ]");
-				List<NamedArgument> arguments = PostgresUtils.getTypeInfoById(connection, this.getDialect(), argArray);
+				List<NamedArgument> arguments = types.get(argArray);
 				for (NamedArgument argument : arguments) {
 					builder.add(PostgresUtils.typeName(argument));
 				}

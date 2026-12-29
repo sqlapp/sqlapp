@@ -779,6 +779,12 @@ and unexecuted scopes. No external database was used.
 
 ## sqlapp-jdbc
 
+- [x] Schema-to-Java runtime entity generation: [specification](sqlapp-jdbc-entity-generation-spec.md)
+  implemented through all four stages, with scalar mutable POJOs, explicit mappings,
+  protected regeneration, Gradle task and bilingual [guide](../gradle-plugin/java-entities.md).
+  Verification is limited to embedded H2/HSQLDB and offline SQL Server SQL/driver tests;
+  wider real-server coverage is not claimed.
+
 Status on 2026-12-19: stages 1 to 5 of [sqlapp-jdbc-spec.md](sqlapp-jdbc-spec.md)
 are implemented and verified on H2, HSQLDB, SQLite, DuckDB, PostgreSQL 17,
 MySQL 8.4, MariaDB 11.8, CockroachDB 25.4, YugabyteDB, Oracle 23ai,

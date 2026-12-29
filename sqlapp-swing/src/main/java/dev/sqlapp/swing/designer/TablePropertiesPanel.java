@@ -28,6 +28,7 @@ import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
@@ -36,8 +37,10 @@ import javax.swing.SwingConstants;
 import javax.swing.table.AbstractTableModel;
 import javax.swing.text.JTextComponent;
 
+import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
@@ -69,6 +72,18 @@ final class TablePropertiesPanel extends JPanel {
 		void addForeignKey(Table table);
 
 		void editForeignKey(ForeignKeyConstraint key);
+
+		void addIndex(Table table);
+
+		void editIndex(Index index);
+
+		void addUniqueConstraint(Table table);
+
+		void editUniqueConstraint(UniqueConstraint constraint);
+
+		void addCheckConstraint(Table table);
+
+		void editCheckConstraint(CheckConstraint constraint);
 	}
 
 	final JTextField name = new JTextField();
@@ -85,6 +100,22 @@ final class TablePropertiesPanel extends JPanel {
 	final JButton addKey = new JButton("Add\u2026");
 	final JButton editKey = new JButton("Edit\u2026");
 	final JButton deleteKey = new JButton("Delete");
+	final DefaultListModel<Index> indexModel = new DefaultListModel<>();
+	final JList<Index> indexes = new JList<>(indexModel);
+	final JButton addIndex = new JButton("Add\u2026");
+	final JButton editIndex = new JButton("Edit\u2026");
+	final JButton deleteIndex = new JButton("Delete");
+	final DefaultListModel<UniqueConstraint> uniqueModel = new DefaultListModel<>();
+	final JList<UniqueConstraint> uniques = new JList<>(uniqueModel);
+	final JButton addUnique = new JButton("Add\u2026");
+	final JButton editUnique = new JButton("Edit\u2026");
+	final JButton deleteUnique = new JButton("Delete");
+	final DefaultListModel<CheckConstraint> checkModel = new DefaultListModel<>();
+	final JList<CheckConstraint> checks = new JList<>(checkModel);
+	final JButton addCheck = new JButton("Add\u2026");
+	final JButton editCheck = new JButton("Edit\u2026");
+	final JButton deleteCheck = new JButton("Delete");
+	final JTabbedPane details = new JTabbedPane();
 	private final JComboBox<String> types = new JComboBox<>();
 	private final JLabel hint = new JLabel("Select a table.", SwingConstants.CENTER);
 	private final CardLayout cards = new CardLayout();
@@ -104,7 +135,7 @@ final class TablePropertiesPanel extends JPanel {
 		content.setBorder(BorderFactory.createEmptyBorder(6, 6, 6, 6));
 		content.add(tableFields(), BorderLayout.NORTH);
 		content.add(columnGrid(), BorderLayout.CENTER);
-		content.add(foreignKeys(), BorderLayout.SOUTH);
+		content.add(detailTabs(), BorderLayout.SOUTH);
 		add(hint, "hint");
 		add(content, "table");
 		setPreferredSize(new Dimension(520, 700));
@@ -124,6 +155,9 @@ final class TablePropertiesPanel extends JPanel {
 		down.addActionListener(event -> move(1));
 		grid.getSelectionModel().addListSelectionListener(event -> updateButtons());
 		keys.addListSelectionListener(event -> updateButtons());
+		indexes.addListSelectionListener(event -> updateButtons());
+		uniques.addListSelectionListener(event -> updateButtons());
+		checks.addListSelectionListener(event -> updateButtons());
 		addKey.addActionListener(event -> {
 			if (table != null && commit())
 				actions.addForeignKey(table);
@@ -134,11 +168,48 @@ final class TablePropertiesPanel extends JPanel {
 			if (commit() && key != null)
 				edit.test(() -> editor.deleteForeignKey(key));
 		});
-		keys.addMouseListener(new MouseAdapter() {
+		doubleClick(keys, editKey, this::editKey);
+		addIndex.addActionListener(event -> {
+			if (table != null && commit())
+				actions.addIndex(table);
+		});
+		editIndex.addActionListener(event -> editIndex());
+		deleteIndex.addActionListener(event -> {
+			final var index = indexes.getSelectedValue();
+			if (commit() && index != null)
+				edit.test(() -> editor.deleteIndex(index));
+		});
+		doubleClick(indexes, editIndex, this::editIndex);
+		addUnique.addActionListener(event -> {
+			if (table != null && commit())
+				actions.addUniqueConstraint(table);
+		});
+		editUnique.addActionListener(event -> editUnique());
+		deleteUnique.addActionListener(event -> {
+			final var constraint = uniques.getSelectedValue();
+			if (commit() && constraint != null)
+				edit.test(() -> editor.deleteUniqueConstraint(constraint));
+		});
+		doubleClick(uniques, editUnique, this::editUnique);
+		addCheck.addActionListener(event -> {
+			if (table != null && commit())
+				actions.addCheckConstraint(table);
+		});
+		editCheck.addActionListener(event -> editCheck());
+		deleteCheck.addActionListener(event -> {
+			final var constraint = checks.getSelectedValue();
+			if (commit() && constraint != null)
+				edit.test(() -> editor.deleteCheckConstraint(constraint));
+		});
+		doubleClick(checks, editCheck, this::editCheck);
+	}
+
+	private static void doubleClick(final JList<?> list, final JButton button, final Runnable action) {
+		list.addMouseListener(new MouseAdapter() {
 			@Override
 			public void mouseClicked(final MouseEvent event) {
-				if (event.getClickCount() == 2 && editKey.isEnabled())
-					editKey();
+				if (event.getClickCount() == 2 && button.isEnabled())
+					action.run();
 			}
 		});
 	}
@@ -184,21 +255,38 @@ final class TablePropertiesPanel extends JPanel {
 		return section("Columns", new JScrollPane(grid), addColumn, deleteColumn, up, down);
 	}
 
-	private JComponent foreignKeys() {
-		keys.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-		keys.setVisibleRowCount(5);
-		keys.getAccessibleContext().setAccessibleName("Foreign keys");
-		keys.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
+	private JComponent detailTabs() {
+		details.addTab("Foreign keys", foreignKeys());
+		details.addTab("Indexes", listSection("Indexes", indexes, TablePropertiesPanel::describe, addIndex, editIndex,
+				deleteIndex));
+		details.addTab("Unique", listSection("Unique constraints", uniques, TablePropertiesPanel::describe, addUnique,
+				editUnique, deleteUnique));
+		details.addTab("Checks", listSection("Check constraints", checks, TablePropertiesPanel::describe, addCheck,
+				editCheck, deleteCheck));
+		return details;
+	}
+
+	private <T> JComponent listSection(final String title, final JList<T> list,
+			final java.util.function.Function<T, String> formatter, final JButton add, final JButton edit,
+			final JButton delete) {
+		list.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+		list.setVisibleRowCount(5);
+		list.getAccessibleContext().setAccessibleName(title);
+		list.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
 			private static final long serialVersionUID = 1L;
 
 			@Override
-			public Component getListCellRendererComponent(final JList<?> list, final Object value, final int index,
+			@SuppressWarnings("unchecked")
+			public Component getListCellRendererComponent(final JList<?> target, final Object value, final int index,
 					final boolean selected, final boolean focus) {
-				return super.getListCellRendererComponent(list, describe((ForeignKeyConstraint) value), index, selected,
-						focus);
+				return super.getListCellRendererComponent(target, formatter.apply((T) value), index, selected, focus);
 			}
 		});
-		return section("Foreign keys", new JScrollPane(keys), addKey, editKey, deleteKey);
+		return section(title, new JScrollPane(list), add, edit, delete);
+	}
+
+	private JComponent foreignKeys() {
+		return listSection("Foreign keys", keys, TablePropertiesPanel::describe, addKey, editKey, deleteKey);
 	}
 
 	static String describe(final ForeignKeyConstraint key) {
@@ -207,6 +295,22 @@ final class TablePropertiesPanel extends JPanel {
 				+ key.getRelatedTableName() + " ("
 				+ String.join(", ", key.getRelatedColumns().stream().map(ReferenceColumn::getName).toList()) + ")"
 				+ (key.isVirtual() ? ", logical" : "");
+	}
+
+	static String describe(final Index index) {
+		return (index.getName() == null ? "(without a name)" : index.getName()) + ": ("
+				+ String.join(", ", index.getColumns().stream().map(ReferenceColumn::getName).toList()) + ")"
+				+ (index.isUnique() ? ", unique" : "");
+	}
+
+	static String describe(final UniqueConstraint constraint) {
+		return (constraint.getName() == null ? "(without a name)" : constraint.getName()) + ": ("
+				+ String.join(", ", constraint.getColumns().stream().map(ReferenceColumn::getName).toList()) + ")";
+	}
+
+	static String describe(final CheckConstraint constraint) {
+		return (constraint.getName() == null ? "(without a name)" : constraint.getName()) + ": "
+				+ (constraint.getExpression() == null ? "" : constraint.getExpression());
 	}
 
 	private static JComponent section(final String title, final JComponent content, final JButton... buttons) {
@@ -245,6 +349,9 @@ final class TablePropertiesPanel extends JPanel {
 		final boolean same = newTable != null && newTable == table;
 		final List<Column> selection = same ? selectedColumns() : List.of();
 		final var selectedKey = same ? keys.getSelectedValue() : null;
+		final var selectedIndex = same ? indexes.getSelectedValue() : null;
+		final var selectedUnique = same ? uniques.getSelectedValue() : null;
+		final var selectedCheck = same ? checks.getSelectedValue() : null;
 		editor = newEditor;
 		table = newTable;
 		if (table == null) {
@@ -252,6 +359,9 @@ final class TablePropertiesPanel extends JPanel {
 			cards.show(this, "hint");
 			columns.load(List.of());
 			keyModel.clear();
+			indexModel.clear();
+			uniqueModel.clear();
+			checkModel.clear();
 			return;
 		}
 		text(name, table.getName());
@@ -267,6 +377,19 @@ final class TablePropertiesPanel extends JPanel {
 		table.getConstraints().getForeignKeyConstraints().forEach(keyModel::addElement);
 		if (selectedKey != null)
 			keys.setSelectedValue(selectedKey, true);
+		indexModel.clear();
+		table.getIndexes().forEach(indexModel::addElement);
+		if (selectedIndex != null)
+			indexes.setSelectedValue(selectedIndex, true);
+		uniqueModel.clear();
+		table.getConstraints().getUniqueConstraints().stream().filter(constraint -> !constraint.isPrimaryKey())
+				.forEach(uniqueModel::addElement);
+		if (selectedUnique != null)
+			uniques.setSelectedValue(selectedUnique, true);
+		checkModel.clear();
+		table.getConstraints().getCheckConstraints().forEach(checkModel::addElement);
+		if (selectedCheck != null)
+			checks.setSelectedValue(selectedCheck, true);
 		cards.show(this, "table");
 		updateButtons();
 	}
@@ -377,10 +500,29 @@ final class TablePropertiesPanel extends JPanel {
 			actions.editForeignKey(key);
 	}
 
+	private void editIndex() {
+		final var index = indexes.getSelectedValue();
+		if (commit() && index != null)
+			actions.editIndex(index);
+	}
+
+	private void editUnique() {
+		final var constraint = uniques.getSelectedValue();
+		if (commit() && constraint != null)
+			actions.editUniqueConstraint(constraint);
+	}
+
+	private void editCheck() {
+		final var constraint = checks.getSelectedValue();
+		if (commit() && constraint != null)
+			actions.editCheckConstraint(constraint);
+	}
+
 	@Override
 	public void setEnabled(final boolean enabled) {
 		super.setEnabled(enabled);
-		for (final var component : List.of(name, displayName, remarks, grid, keys, addColumn, addKey))
+		for (final var component : List.of(name, displayName, remarks, grid, keys, indexes, uniques, checks, addColumn,
+				addKey, addIndex, addUnique, addCheck))
 			component.setEnabled(enabled);
 		updateButtons();
 	}
@@ -393,6 +535,12 @@ final class TablePropertiesPanel extends JPanel {
 		down.setEnabled(isEnabled() && count == 1 && row < columns.getRowCount() - 1);
 		editKey.setEnabled(isEnabled() && !keys.isSelectionEmpty());
 		deleteKey.setEnabled(isEnabled() && !keys.isSelectionEmpty());
+		editIndex.setEnabled(isEnabled() && !indexes.isSelectionEmpty());
+		deleteIndex.setEnabled(isEnabled() && !indexes.isSelectionEmpty());
+		editUnique.setEnabled(isEnabled() && !uniques.isSelectionEmpty());
+		deleteUnique.setEnabled(isEnabled() && !uniques.isSelectionEmpty());
+		editCheck.setEnabled(isEnabled() && !checks.isSelectionEmpty());
+		deleteCheck.setEnabled(isEnabled() && !checks.isSelectionEmpty());
 	}
 
 	/** The columns of the table; every cell is one change. */

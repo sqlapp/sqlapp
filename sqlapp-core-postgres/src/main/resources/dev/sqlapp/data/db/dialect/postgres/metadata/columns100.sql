@@ -25,6 +25,8 @@ SELECT
 	,et.typtype AS element_typtype
 	,ec.relkind AS element_relkind
 	,CASE WHEN t.typelem <> 0 AND t.typinput = 'pg_catalog.array_in'::regproc THEN 1 ELSE 0 END AS is_array_type
+	,CASE WHEN a.attcollation <> 0 AND a.attcollation <> t.typcollation THEN coll.collname ELSE NULL END AS collation_name
+	,CASE WHEN a.attcollation <> 0 AND a.attcollation <> t.typcollation THEN cn.nspname ELSE NULL END AS collation_schema
 	,seqcls.relname AS sequence_name
 	,seq.seqstart AS identity_start
 	,seq.seqincrement AS identity_increment
@@ -102,6 +104,10 @@ INNER JOIN pg_catalog.pg_namespace tn
   ON (t.typnamespace = tn.oid)
 LEFT OUTER JOIN pg_catalog.pg_class ec
   ON (et.typrelid = ec.oid)
+LEFT OUTER JOIN pg_catalog.pg_collation coll
+  ON (coll.oid = a.attcollation)
+LEFT OUTER JOIN pg_catalog.pg_namespace cn
+  ON (cn.oid = coll.collnamespace)
 LEFT OUTER JOIN pg_catalog.pg_attrdef def
   ON (a.attrelid=def.adrelid AND a.attnum = def.adnum)
 LEFT OUTER JOIN pg_catalog.pg_description dsc

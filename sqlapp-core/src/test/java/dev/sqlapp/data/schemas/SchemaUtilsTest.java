@@ -272,10 +272,12 @@ public class SchemaUtilsTest {
 	@Test
 	public void preservesQuotedQualifiedTypeNamesAndLiteralContents() {
 		for (String name : new String[] { "\"Other.Schema\".\"Type \"\"Name\"\"\"", "public.\"Mixed Case\"[]",
-				"\"Space  Schema\".\"Type  Name\"[][]", "\"O'Brien\".\"Type.Name\"" }) {
+				"\"Space  Schema\".\"Type  Name\"[][]", "\"O'Brien\".\"Type.Name\"", "`Other.Schema`.`State  Type`",
+				"s.`a``b  c`[]", "`State  Type`", "`State  Type`[][]", "`a.b``c`" }) {
 			assertEquals(name, SchemaUtils.normalizeDataType("  " + name + "  "));
 		}
 		assertEquals("ENUM('a.b','\"quoted\"')", SchemaUtils.normalizeDataType("enum('a.b','\"quoted\"')"));
+		assertEquals("ENUM('a`b','x.y')", SchemaUtils.normalizeDataType("enum('a`b','x.y')"));
 		assertEquals("DECIMAL(12,3)", SchemaUtils.normalizeDataType("decimal ( 12, 3 )"));
 	}
 }

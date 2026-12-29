@@ -47,9 +47,15 @@ public record EntityGenerationResult(List<SourceUnit> sources, List<Diagnostic> 
 	 * @param writable  false for computed columns and ROWVERSION
 	 * @param nullable  whether the SQL column permits null (Java values always
 	 *                  remain nullable)
+	 * @param json emit a property-scoped JSON mapping
+	 * @param ignoreUnknownProperties ignore unknown Bean members when json is true
 	 */
 	public record Property(String column, String name, String javaType, Integer idOrder, boolean generated,
-			boolean writable, boolean nullable) {
+			boolean writable, boolean nullable, boolean json, boolean ignoreUnknownProperties) {
+		public Property(final String column, final String name, final String javaType, final Integer idOrder,
+				final boolean generated, final boolean writable, final boolean nullable) {
+			this(column, name, javaType, idOrder, generated, writable, nullable, false, false);
+		}
 	}
 
 	/**

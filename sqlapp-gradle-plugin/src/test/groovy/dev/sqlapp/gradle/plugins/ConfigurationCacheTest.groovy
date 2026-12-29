@@ -23,6 +23,25 @@ class ConfigurationCacheTest {
 	@TempDir
 	File testProjectDir
 
+
+    @Test
+    void javaEntitiesViewpointPreviewReusesConfigurationCacheWithoutOutput() {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-entities'\n"
+        new File(testProjectDir, 'schema.xml').text = '<schema name="APP"><tables><table name="EMPLOYEE"><columns><column name="ID" dataType="BIGINT"/></columns></table></tables></schema>'
+        new File(testProjectDir, 'viewpoints.yaml').text = 'viewpoints:\n  - id: employees\n    tables: [EMPLOYEE]\n'
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+generateJavaEntities {
+    schemaFile = layout.projectDirectory.file('schema.xml')
+    packageName = 'example'
+    viewpointsFile = layout.projectDirectory.file('viewpoints.yaml')
+    viewpointId = 'employees'
+    dryRun = true
+}
+"""
+        runTwiceWithConfigCache(':generateJavaEntities')
+        assertTrue(!new File(testProjectDir, 'build/generated/sources/sqlapp/entities').exists())
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
     void replayMigrationsReusesConfigurationCacheAndAlwaysRuns(boolean baseline) {

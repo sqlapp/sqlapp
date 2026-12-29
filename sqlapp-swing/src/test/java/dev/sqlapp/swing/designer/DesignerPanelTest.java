@@ -35,9 +35,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.CascadeRule;
+import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoint;
 import dev.sqlapp.swing.designer.LayoutFile.Position;
 
 class DesignerPanelTest {
@@ -65,6 +69,14 @@ class DesignerPanelTest {
 		int reviews;
 		/** Changes the proposal of the form; null cancels. */
 		Consumer<ForeignKeyPanel> form = panel -> {
+		};
+		Consumer<TableConstraintPanels.IndexPanel> indexForm = panel -> {
+		};
+		Consumer<TableConstraintPanels.UniqueConstraintPanel> uniqueForm = panel -> {
+		};
+		Consumer<TableConstraintPanels.CheckConstraintPanel> checkForm = panel -> {
+		};
+		Consumer<ViewpointsPanel> viewpointsForm = panel -> {
 		};
 
 		@Override
@@ -142,6 +154,44 @@ class DesignerPanelTest {
 				return null;
 			final var panel = new ForeignKeyPanel(editor, child, parent, existing);
 			form.accept(panel);
+			return panel.value();
+		}
+
+		@Override
+		public SchemaEditor.IndexSpec index(final SchemaEditor editor, final Table table, final Index existing) {
+			if (indexForm == null)
+				return null;
+			final var panel = new TableConstraintPanels.IndexPanel(editor, table, existing);
+			indexForm.accept(panel);
+			return panel.value();
+		}
+
+		@Override
+		public SchemaEditor.UniqueSpec uniqueConstraint(final SchemaEditor editor, final Table table,
+				final UniqueConstraint existing) {
+			if (uniqueForm == null)
+				return null;
+			final var panel = new TableConstraintPanels.UniqueConstraintPanel(editor, table, existing);
+			uniqueForm.accept(panel);
+			return panel.value();
+		}
+
+		@Override
+		public SchemaEditor.CheckSpec checkConstraint(final SchemaEditor editor, final Table table,
+				final CheckConstraint existing) {
+			if (checkForm == null)
+				return null;
+			final var panel = new TableConstraintPanels.CheckConstraintPanel(editor, table, existing);
+			checkForm.accept(panel);
+			return panel.value();
+		}
+
+		@Override
+		public List<SchemaViewpoint> viewpoints(final List<SchemaViewpoint> existing, final List<Table> tables) {
+			if (viewpointsForm == null)
+				return null;
+			final var panel = new ViewpointsPanel(existing, tables);
+			viewpointsForm.accept(panel);
 			return panel.value();
 		}
 	}
@@ -577,6 +627,52 @@ class DesignerPanelTest {
 	}
 
 	@Test
+	void catalogTableAndColumnRenamesAreRecordedAndHandedToComparison() throws Exception {
+		final var catalog = new dev.sqlapp.data.schemas.Catalog();
+		catalog.setProductName("HSQL Database Engine");
+		catalog.setProductMajorVersion(2);
+		catalog.setProductMinorVersion(7);
+		final var schema = new Schema("PUBLIC");
+		final var table = new Table("CUSTOMER");
+		table.getColumns().add(new dev.sqlapp.data.schemas.Column("ID").setDataType(DataType.INT));
+		table.getColumns().add(new dev.sqlapp.data.schemas.Column("FAX_NUMBER").setDataType(DataType.INT));
+		schema.getTables().add(table);
+		catalog.getSchemas().add(schema);
+
+		final Path baseline = directory.resolve("schemas/baseline/catalog.xml");
+		final Path design = directory.resolve("schemas/design/catalog.xml");
+		Files.createDirectories(baseline.getParent());
+		Files.createDirectories(design.getParent());
+		catalog.writeXml(baseline.toFile());
+		catalog.writeXml(design.toFile());
+		final Path renames = design.resolveSibling("catalog.renames.yaml");
+
+		final var panel = opened(design);
+		final List<Path> compared = new ArrayList<>();
+		swing(() -> {
+			panel.comparison = (before, after, declared) -> {
+				compared.addAll(java.util.Arrays.asList(before, after, declared));
+				return true;
+			};
+			select(panel, "CUSTOMER");
+			panel.properties.name.setText("CUSTOMERS");
+			panel.properties.name.postActionEvent();
+			cell(panel, 1, TablePropertiesPanel.NAME, "FAX");
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
+		final String yaml = Files.readString(renames);
+		assertTrue(yaml.contains("from: \"CUSTOMER\"") && yaml.contains("to: \"CUSTOMERS\""), yaml);
+		assertTrue(yaml.contains("from: \"FAX_NUMBER\"") && yaml.contains("to: \"FAX\""), yaml);
+		swing(() -> {
+			panel.compare.doClick(0);
+			return null;
+		});
+		assertEquals(List.of(baseline, design, renames), compared);
+	}
+
+	@Test
 	void decliningTheRenameFileSavesTheSchemaOnlyAndAsksOnce() throws Exception {
 		final Path file = file();
 		final var panel = opened(file);
@@ -738,5 +834,100 @@ class DesignerPanelTest {
 		assertThrows(IllegalArgumentException.class, () -> DesignerPrompts.schema(" ", "", ""));
 		assertThrows(IllegalArgumentException.class, () -> DesignerPrompts.schema("A", "", "8"));
 		assertThrows(IllegalArgumentException.class, () -> DesignerPrompts.schema("A", "MySQL", "eight"));
+	}
+
+	@Test
+	void indexesUniqueAndCheckConstraintsAreEditedInPropertiesPanel() throws Exception {
+		final var panel = opened(file());
+		swing(() -> {
+			select(panel, "ORDERS");
+			answers.indexForm = form -> {
+				form.name.setText("IX_ORDERS_REMARK");
+				form.unique.setSelected(true);
+				form.columns.setColumns(List.of("REMARK"));
+			};
+			panel.properties.addIndex.doClick(0);
+			assertEquals(1, panel.properties.indexModel.size());
+			assertTrue(TablePropertiesPanel.describe(panel.properties.indexModel.get(0)).contains("unique"));
+			panel.properties.indexes.setSelectedIndex(0);
+			answers.indexForm = form -> form.name.setText("IX_ORDERS_NOTE");
+			panel.properties.editIndex.doClick(0);
+			assertEquals("IX_ORDERS_NOTE", table(panel, "ORDERS").getIndexes().getFirst().getName());
+			panel.properties.deleteIndex.doClick(0);
+			assertEquals(0, panel.properties.indexModel.size());
+
+			answers.uniqueForm = form -> {
+				form.name.setText("UQ_ORDERS_REMARK");
+				form.columns.setColumns(List.of("REMARK"));
+			};
+			panel.properties.addUnique.doClick(0);
+			assertEquals(1, panel.properties.uniqueModel.size());
+			panel.properties.uniques.setSelectedIndex(0);
+			panel.properties.deleteUnique.doClick(0);
+			assertEquals(0, panel.properties.uniqueModel.size());
+
+			answers.checkForm = form -> {
+				form.name.setText("CK_ORDERS_ID");
+				form.expression.setText("ID > 0");
+			};
+			panel.properties.addCheck.doClick(0);
+			assertEquals(1, panel.properties.checkModel.size());
+			assertTrue(TablePropertiesPanel.describe(panel.properties.checkModel.get(0)).contains("ID > 0"));
+			panel.properties.checks.setSelectedIndex(0);
+			answers.checkForm = form -> form.expression.setText("ID >= 1");
+			panel.properties.editCheck.doClick(0);
+			assertEquals("ID >= 1",
+					table(panel, "ORDERS").getConstraints().getCheckConstraints().getFirst().getExpression());
+			panel.properties.deleteCheck.doClick(0);
+			assertEquals(0, panel.properties.checkModel.size());
+
+			// Undo restores the deleted check constraint.
+			panel.undo.doClick(0);
+			assertEquals(1, panel.properties.checkModel.size());
+			return null;
+		});
+	}
+
+	@Test
+	void viewpointsCanBeCreatedEditedAndProtectedAgainstDiskChanges() throws Exception {
+		// Outside a project, viewpoint editing is disabled.
+		final var standalone = opened(file());
+		assertFalse(swing(() -> standalone.editViewpoints.isEnabled()));
+
+		final Path design = DesignerFixture.write(DesignerFixture.schema(),
+				directory.resolve("schemas/design/app.xml"));
+		final Path viewpointFile = directory.resolve("src/main/viewpoint/viewpoint.yaml");
+		final var panel = opened(design);
+		swing(() -> {
+			assertTrue(panel.editViewpoints.isEnabled());
+			answers.viewpointsForm = form -> {
+				form.addViewpoint();
+				form.id.setText("sales");
+				form.name.setText("売上");
+				for (int i = 0; i < form.tableModel.getRowCount(); i++) {
+					final String tableName = form.tableModel.getValueAt(i, 1).toString();
+					form.tableModel.setValueAt(tableName.endsWith("CUSTOMERS") || tableName.endsWith("ORDERS"), i, 0);
+				}
+			};
+			panel.editViewpoints.doClick(0);
+			assertEquals(2, panel.viewpoint.getItemCount());
+			panel.viewpoint.setSelectedItem("売上");
+			assertEquals(2, panel.document().diagram().shownNodes().size());
+			return null;
+		});
+		assertTrue(Files.exists(viewpointFile));
+		final String savedYaml = Files.readString(viewpointFile);
+		assertTrue(savedYaml.contains("sales") && savedYaml.contains("売上"), savedYaml);
+
+		// External modification on disk requires confirmation before replacing.
+		final String externallyChanged = savedYaml + "\n# external\n";
+		Files.writeString(viewpointFile, externallyChanged);
+		answers.confirm = false;
+		swing(() -> {
+			answers.viewpointsForm = form -> form.deleteViewpoint();
+			panel.editViewpoints.doClick(0);
+			return null;
+		});
+		assertEquals(externallyChanged, Files.readString(viewpointFile));
 	}
 }

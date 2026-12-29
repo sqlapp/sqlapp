@@ -119,6 +119,15 @@ How sqlapp works with dolphin:
   `getCrossReference` uses a word that dolphin reserves, so sqlapp reads
   `pg_constraint` for them and returns the same columns.
 
+Backquoted native type names retain case, escaped backquotes and internal spaces
+when stored on columns or routine arguments, including Schema XML round trips.
+In B mode, full composite-type reads retain attributes and collations for the
+existing SQL factory instead of asking dolphin to build a complete definition.
+The type inventory, XML and DDL recreation of a composite containing enum,
+domain and array attributes are verified on 6.0.0 and 7.0.0-RC3 with
+OpenGaussRoutineMetadataDockerTest. Its routine tests also verify one type
+catalog query per read of 25 routines in both PG and B modes.
+
 Known limits on 7.0.0-RC3:
 
 - In a session whose `application_name` is not `gsql`, dolphin stores `false`

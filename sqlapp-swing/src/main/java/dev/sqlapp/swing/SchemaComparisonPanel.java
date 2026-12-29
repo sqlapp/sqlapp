@@ -280,10 +280,39 @@ final class SchemaComparisonPanel extends JPanel {
 	}
 
 	JFileChooser outputChooser(final boolean sqlDraft) {
-		return outputDialogs.forOutput(
-				new javax.swing.filechooser.FileNameExtensionFilter(sqlDraft ? "Migration SQL draft" : "Schema review",
-						sqlDraft ? "sql" : "txt"),
-				sqlDraft ? SchemaComparisonService.defaultSqlDraftName() : "schema-review.txt", target.getText());
+		final var filter = new javax.swing.filechooser.FileNameExtensionFilter(
+				sqlDraft ? "Migration SQL draft" : "Schema review", sqlDraft ? "sql" : "txt");
+		final String name = sqlDraft ? SchemaComparisonService.defaultSqlDraftName() : "schema-review.txt";
+		if (sqlDraft) {
+			final Path migrationUp = projectMigrationUpDirectory(target.getText());
+			if (migrationUp != null)
+				return outputDialogs.forOutputDirectory(filter, name, migrationUp.toString());
+		}
+		return outputDialogs.forOutput(filter, name, target.getText());
+	}
+
+	/**
+	 * When the target Schema XML sits in a Gradle project's {@code schemas/<kind>/}
+	 * folder and {@code src/main/sql/migration/up} exists, suggest that directory
+	 * for the SQL draft so it can be handed straight to the migration plan.
+	 */
+	private static Path projectMigrationUpDirectory(final String targetPath) {
+		if (targetPath == null || targetPath.isBlank())
+			return null;
+		try {
+			final Path dir = Path.of(targetPath.trim()).toAbsolutePath().normalize().getParent();
+			if (dir == null || dir.getParent() == null || dir.getParent().getParent() == null
+					|| dir.getFileName() == null || dir.getParent().getFileName() == null
+					|| !"schemas".equals(dir.getParent().getFileName().toString()))
+				return null;
+			final String kind = dir.getFileName().toString();
+			if (!"design".equals(kind) && !"baseline".equals(kind) && !"latest".equals(kind))
+				return null;
+			final Path up = dir.getParent().getParent().resolve("src/main/sql/migration/up");
+			return Files.isDirectory(up) ? up : null;
+		} catch (final java.nio.file.InvalidPathException invalid) {
+			return null;
+		}
 	}
 
 	private void busy(final boolean busy) {
@@ -381,8 +410,10 @@ final class SchemaComparisonPanel extends JPanel {
 					if (sqlDraft && revision == requestedRevision)
 						savedSql = destination.toAbsolutePath().normalize();
 					outputDialogs.remember(destination);
-					status.setText(
-							"Saved " + (sqlDraft ? "SQL draft (review before use): " : "review: ") + destination);
+					status.setText(sqlDraft
+							? "Saved SQL draft (review before use): " + destination
+									+ " — use 'Use saved SQL directory' to open it in Schema migration plan."
+							: "Saved review: " + destination);
 				} catch (final InterruptedException exception) {
 					Thread.currentThread().interrupt();
 					failure(exception);

@@ -101,4 +101,34 @@ class NamedTypeCommandBatchTest {
 		assertTrue(sqls.get(1).contains("sales.consumer") && sqls.get(1).contains("sales.base"),
 				"consumer must qualify base with sales.base: " + sqls);
 	}
+
+	@Test
+	void synchronizeSchemaCommandUsesBatchDiffOrderingAcrossDifferences() throws Exception {
+		final var dialect = DialectResolver.getInstance().getDialect("postgres", 18, 0);
+		final Schema target = new Schema("sales");
+		target.setDialect(dialect);
+		final Type base = new Type("base");
+		base.getColumns().add(new TypeColumn("id").setDataType(DataType.INT));
+		final Type consumer = new Type("consumer");
+		consumer.getColumns().add(new TypeColumn("x").setDataType(DataType.OTHER)
+				.setTypeStructure(TypeStructure.namedType("base")));
+		target.getTypes().add(base);
+		target.getTypes().add(consumer);
+
+		final var equalsHandler = new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler();
+		final var consumerDiff = new dev.sqlapp.data.schemas.DbObjectDifference((dev.sqlapp.data.schemas.DbObject<?>) null,
+				consumer, equalsHandler);
+		final var baseDiff = new dev.sqlapp.data.schemas.DbObjectDifference((dev.sqlapp.data.schemas.DbObject<?>) null,
+				base, equalsHandler);
+
+		final List<SqlOperation> executed = new java.util.ArrayList<>();
+		final SynchronizeSchemaCommand cmd = new SynchronizeSchemaCommand();
+		cmd.setSqlExecutor(ops -> executed.addAll(java.util.Arrays.asList(ops)));
+		cmd.handle(List.of(consumerDiff, baseDiff), dialect.createSqlFactoryRegistry(), null, dialect);
+
+		final List<String> sqls = executed.stream().map(SqlOperation::getSqlText).toList();
+		assertEquals(2, sqls.size(), sqls.toString());
+		assertTrue(sqls.get(0).contains("sales.base"), "base must precede consumer: " + sqls);
+		assertTrue(sqls.get(1).contains("sales.consumer"), "consumer must follow base: " + sqls);
+	}
 }

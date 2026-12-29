@@ -58,15 +58,15 @@ public class Postgres83FunctionFamilyReader extends FunctionFamilyReader {
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		final List<FunctionFamily> result = list();
+		final PostgresTypeLookup types = new PostgresTypeLookup(connection, getDialect());
 		final QuadKeyMap<String, String, String, String, FunctionFamily> map = CommonUtils.quadKeyMap();
 		execute(connection, node, context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
-				FunctionFamily obj = createFunctionFamily(connection, rs);
+				FunctionFamily obj = createFunctionFamily(rs, types);
 				FunctionFamily obj1 = map.get(obj.getFunctionName(), obj.getSchemaName(), obj.getOperatorClassName(),
 						obj.getFunctionName());
 				if (obj1 == null) {
-					obj = createFunctionFamily(connection, rs);
 					map.put(obj.getFunctionName(), obj.getSchemaName(), obj.getOperatorClassName(),
 							obj.getFunctionName(), obj);
 					result.add(obj);
@@ -80,7 +80,7 @@ public class Postgres83FunctionFamilyReader extends FunctionFamilyReader {
 		return getSqlNodeCache().getString("functionFamilies83.sql");
 	}
 
-	protected FunctionFamily createFunctionFamily(final Connection connection, ExResultSet rs) throws SQLException {
+	protected FunctionFamily createFunctionFamily(ExResultSet rs, PostgresTypeLookup types) throws SQLException {
 		FunctionFamily obj = new FunctionFamily();
 		obj.setDialect(this.getDialect());
 		obj.setOperatorClassName(getString(rs, "operator_class_name"));
@@ -94,7 +94,7 @@ public class Postgres83FunctionFamilyReader extends FunctionFamilyReader {
 			if (allArgTypes != null) {
 				String[] argArray = split(allArgTypes, "[, ]");
 				SeparatedStringBuilder builder = new SeparatedStringBuilder(",");
-				List<NamedArgument> arguments = PostgresUtils.getTypeInfoById(connection, this.getDialect(), argArray);
+				List<NamedArgument> arguments = types.get(argArray);
 				for (NamedArgument argument : arguments) {
 					builder.add(PostgresUtils.typeName(argument));
 				}

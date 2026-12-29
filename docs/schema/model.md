@@ -78,6 +78,33 @@ Construct a child, populate it, and add it to one owner. Do not reuse the same
 mutable child instance in multiple parent collections; create or clone an
 independent model when two workflows need separate ownership.
 
+## Named-type references
+
+`Column` and `TypeColumn` can hold structured references to named `Type` and
+`Domain` objects alongside outer `arrayDimension`:
+
+- **Named `Type` references** use `TypeStructure.namedType(...)`
+  (`TypeStructure.Kind.TYPE`).
+- **Named `Domain` references** use `domainName`, `domainSchemaName`,
+  `domainColumnName`, and `domainReferenceSemantics`
+  (`DomainReferenceSemantics.TYPE_NAME` where the domain name is the column type,
+  such as PostgreSQL domains/enums and Db2 LUW distinct/array types;
+  `DomainReferenceSemantics.ASSOCIATION` where the column retains its own
+  physical type and size, such as Oracle 23ai data use case domains).
+
+Call `inspectNamedTypeReference()` on a column or
+`SchemaUtils.inspectNamedTypeReferences(...)` on a schema tree to inspect
+resolution status and structured diagnostics. Renaming a `Type`, `Domain`,
+`DomainColumn`, or `Schema` updates in-model references automatically. Batch DDL
+generation (`SqlFactoryRegistry.createDdlSql`, `createDdlDiffSql`, and
+`DdlGenerationScope`) orders dependent `CREATE`, `ALTER`, and `DROP` operations
+and emits non-executable `-- WARNING:` comments for unresolved external
+prerequisites (or throws when `Options.setRequireResolvedNamedTypeReferences(true)`
+is enabled without declaring them in `Options.getExternalNamedTypePrerequisites()`).
+Live database round-trip tests cover PostgreSQL 18.4, Db2 LUW 12.1, and Oracle
+23ai; nested `TYPE` nodes inside `TypeStructure` and cross-schema object moves
+remain deferred.
+
 ## Tables and columns
 
 Physical projections have their own Schema collection, XML and reference

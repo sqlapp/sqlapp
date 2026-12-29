@@ -8,6 +8,79 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Entity generation JSON options
+
+Entity generation column overrides now accept `json` and `ignoreUnknownProperties`.
+With `json: true`, typed Map/List/Bean properties emit JSON annotations; defaults
+remain raw Strings. See [JSON generation](gradle-plugin/java-entities.md#json-values).
+
+`EntityGenerationOptions.ColumnOverride` adds two nullable record components, and
+`EntityGenerationResult.Property` adds the two resolved boolean components.
+Their previous four- and seven-argument constructors remain available. Update
+record patterns to include the new components when recompiling, or use accessors
+instead. Existing scalar generation and the source manifest format are unchanged.
+
+## PostgreSQL-derived routine reader extensions
+
+Routine metadata no longer performs a SELECT for each argument or return type.
+PostgreSQL-derived function, function-family and routine-privilege readers share
+a lazy type-catalog snapshot within each read. The snapshot includes cross-schema
+types and is discarded after the invocation; no configuration is required.
+The public PostgresUtils bulk type lookup also uses one query and preserves
+request order, duplicates and independent argument state.
+
+Custom metadata-reader subclasses must update these protected hooks to accept
+an invocation-local `PostgresTypeLookup` and pass it to the superclass:
+
+- `createFunction(ExResultSet, PostgresTypeLookup)` and
+  `setArguments(ExResultSet, Function, PostgresTypeLookup)`;
+- `setReturningRecordType(ExResultSet, Function, PostgresTypeLookup)`;
+- `createFunctionFamily(ExResultSet, PostgresTypeLookup)` and
+  `createPrivilege(ExResultSet, PostgresTypeLookup)` replace their former
+  Connection-based signatures.
+
+Built-in openGauss and EDB Oracle overrides are updated together. EDB SPL
+definitions still need no type query. No Schema XML or Gradle configuration
+format changes accompany this refactoring.
+
+In openGauss B, quoted native type names now retain their original case,
+escaping and internal whitespace during normalization and type matching.
+Previously exported names that were uppercased must be re-exported from the
+source; the original spelling cannot be recovered from corrupted XML alone.
+Shared Schema XML normalization also preserves backquoted names before their
+owning dialect is attached, including outer arrays.
+
+openGauss B composite types are now read as structured attributes, including
+collation, instead of a server-generated complete definition that dolphin can
+fail to plan for enum/domain/array attributes. Use full metadata reads
+(`getAllFull`) and the SQL factories for recreation; do not require
+`Type.definition` to be populated for these composites. The XML shape is
+unchanged, but new exports can contain previously missing attribute collations.
+See the [Docker verification record](development/roadmap-history.md#docker-follow-up)
+for the tested versions and boundaries.
+
+## Named-type references and SQL comment execution
+
+- **`SqlType.COMMENT` operations are no longer executed against JDBC.**
+  `ConnectionSqlExecutor` and `DataSourceSqlExecutor` now log and skip
+  `SqlType.COMMENT` operations (such as `-- WARNING:` comments emitted by DDL
+  factories) instead of passing them to `Statement.execute(...)`.
+- **PostgreSQL and Db2 LUW metadata readers bind proved named types.**
+  Table columns and composite/row type attributes now populate structured
+  `TypeStructure.Kind.TYPE` or `Domain` (`DomainReferenceSemantics.TYPE_NAME`)
+  references when catalog metadata proves the target kind. On PostgreSQL 10+,
+  completely structured composite types (including explicit attribute `COLLATE`)
+  clear `Type.definition` so DDL regenerates from structured attributes and
+  tracks renames. Oracle 23ai continues to retain physical column types and
+  sizes with `DomainReferenceSemantics.ASSOCIATION`.
+- **Batch DDL ordering and strict prerequisite validation.**
+  `GenerateSimpleSqlCommand`, `GenerateDiffSqlCommand`, and
+  `SynchronizeSchemaCommand` route multi-object DDL selections through
+  `SqlFactoryRegistry.createDdlSql(...)` / `createDdlDiffSql(...)` with
+  `DdlGenerationScope`. Enable `Options.setRequireResolvedNamedTypeReferences(true)`
+  (with `Options.getExternalNamedTypePrerequisites()` for external types) when
+  unresolved prerequisites should fail instead of emitting `-- WARNING:` comments.
+
 ## Cross-cutting configuration and immutable defaults
 
 Mutable static defaults have been replaced with immutable `Converters.standard()`

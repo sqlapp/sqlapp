@@ -21,9 +21,13 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
+import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoint;
 
 /** Questions of the designer to the user; replaced in tests. */
 interface DesignerPrompts {
@@ -64,6 +68,18 @@ interface DesignerPrompts {
 
 	/** @return the settings, or null */
 	ForeignKeyPanel.Choice foreignKey(SchemaEditor editor, Table child, Table parent, ForeignKeyConstraint existing);
+
+	/** @return index settings, or null */
+	SchemaEditor.IndexSpec index(SchemaEditor editor, Table table, Index existing);
+
+	/** @return unique constraint settings, or null */
+	SchemaEditor.UniqueSpec uniqueConstraint(SchemaEditor editor, Table table, UniqueConstraint existing);
+
+	/** @return check constraint settings, or null */
+	SchemaEditor.CheckSpec checkConstraint(SchemaEditor editor, Table table, CheckConstraint existing);
+
+	/** @return edited viewpoints, or null */
+	List<SchemaViewpoint> viewpoints(List<SchemaViewpoint> existing, List<Table> tables);
 
 	/** Dialogs on the desktop. */
 	final class Dialogs implements DesignerPrompts {
@@ -248,6 +264,67 @@ interface DesignerPrompts {
 					return panel.value();
 				} catch (final IllegalArgumentException e) {
 					JOptionPane.showMessageDialog(owner, e.getMessage(), "Foreign key", JOptionPane.ERROR_MESSAGE);
+				}
+			}
+			return null;
+		}
+
+		@Override
+		public SchemaEditor.IndexSpec index(final SchemaEditor editor, final Table table, final Index existing) {
+			final var panel = new TableConstraintPanels.IndexPanel(editor, table, existing);
+			while (JOptionPane.showConfirmDialog(owner, panel, existing == null ? "Add index" : "Edit index",
+					JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+				try {
+					return panel.value();
+				} catch (final IllegalArgumentException e) {
+					JOptionPane.showMessageDialog(owner, e.getMessage(), "Index", JOptionPane.ERROR_MESSAGE);
+				}
+			}
+			return null;
+		}
+
+		@Override
+		public SchemaEditor.UniqueSpec uniqueConstraint(final SchemaEditor editor, final Table table,
+				final UniqueConstraint existing) {
+			final var panel = new TableConstraintPanels.UniqueConstraintPanel(editor, table, existing);
+			while (JOptionPane.showConfirmDialog(owner, panel,
+					existing == null ? "Add unique constraint" : "Edit unique constraint", JOptionPane.OK_CANCEL_OPTION,
+					JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+				try {
+					return panel.value();
+				} catch (final IllegalArgumentException e) {
+					JOptionPane.showMessageDialog(owner, e.getMessage(), "Unique constraint",
+							JOptionPane.ERROR_MESSAGE);
+				}
+			}
+			return null;
+		}
+
+		@Override
+		public SchemaEditor.CheckSpec checkConstraint(final SchemaEditor editor, final Table table,
+				final CheckConstraint existing) {
+			final var panel = new TableConstraintPanels.CheckConstraintPanel(editor, table, existing);
+			while (JOptionPane.showConfirmDialog(owner, panel,
+					existing == null ? "Add check constraint" : "Edit check constraint", JOptionPane.OK_CANCEL_OPTION,
+					JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+				try {
+					return panel.value();
+				} catch (final IllegalArgumentException e) {
+					JOptionPane.showMessageDialog(owner, e.getMessage(), "Check constraint", JOptionPane.ERROR_MESSAGE);
+				}
+			}
+			return null;
+		}
+
+		@Override
+		public List<SchemaViewpoint> viewpoints(final List<SchemaViewpoint> existing, final List<Table> tables) {
+			final var panel = new ViewpointsPanel(existing, tables);
+			while (JOptionPane.showConfirmDialog(owner, panel, "Edit viewpoints", JOptionPane.OK_CANCEL_OPTION,
+					JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+				try {
+					return panel.value();
+				} catch (final IllegalArgumentException e) {
+					JOptionPane.showMessageDialog(owner, e.getMessage(), "Viewpoints", JOptionPane.ERROR_MESSAGE);
 				}
 			}
 			return null;

@@ -73,6 +73,8 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 関連する[`sqlapp-gradle-example`](../examples/gradle/README.md)には実行可能なKotlin DSL設定があります。
 [サンプル対応表](gradle-plugin/example-project.md)でタスク・ファイルとガイドの関係を確認できます。
 
+- [Java Entity生成](gradle-plugin/java-entities.md)：Schema XMLから実行時バインディングを生成します。
+
 ## Javaライブラリ {#java-libraries}
 
 - [Maven入門](getting-started/maven.md)：Java 25の完全なPOM、依存スコープ、依存ツリー検査、パッケージング。

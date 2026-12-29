@@ -497,4 +497,37 @@ class GenerateJavaEntitiesCommandTest {
 		assertEquals(expected.keySet(), actual.keySet());
 		expected.forEach((name, bytes) -> assertArrayEquals(bytes, actual.get(name), name));
 	}
+	@Test
+	void jsonOverridesRegenerateSourcesAndInvalidTypesPreservePublishedFiles() throws Exception {
+		final Catalog input = catalog("DOCUMENT");
+		input.getSchemas().getFirst().getTables().getFirst().getColumns().get("NAME").setDataType(DataType.JSON);
+		schema(input);
+		final Path yaml = config("""
+				tables:
+				  - table: DOCUMENT
+				    columns:
+				      NAME:
+				        javaType: java.util.Map<java.lang.String, java.lang.Object>
+				        json: true
+				        ignoreUnknownProperties: true
+				""");
+		final var first = command();
+		first.setConfigFile(yaml.toFile());
+		first.run();
+		final String source = Files.readString(output("generated/Document.java"));
+		assertTrue(source.contains("@dev.sqlapp.jdbc.client.DbJson(ignoreUnknownProperties = true)"));
+		assertTrue(source.contains("java.util.Map<java.lang.String, java.lang.Object>"));
+		final var before = snapshot();
+		final var again = command();
+		again.setConfigFile(yaml.toFile());
+		again.run();
+		assertSnapshot(before);
+		Files.writeString(yaml, Files.readString(yaml).replace("java.lang.String, java.lang.Object", "java.lang.Integer, java.lang.Object"));
+		final var invalid = command();
+		invalid.setConfigFile(yaml.toFile());
+		assertThrows(EntityGenerationException.class, invalid::run);
+		assertNull(invalid.getResult());
+		assertSnapshot(before);
+	}
+
 }

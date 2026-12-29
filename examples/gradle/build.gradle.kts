@@ -65,6 +65,7 @@ val transform: SourceSet = sourceSets.create("transform")
 
 dependencies {
     implementation("org.codehaus.janino:janino:3.1.12")
+    implementation("dev.sqlapp:sqlapp-jdbc:$sqlappVersion")
     if (jdbcDriver.isNotEmpty()) implementation(jdbcDriver)
     implementation("dev.sqlapp:sqlapp-core-$db:$sqlappVersion")
     "transformCompileOnly"("dev.sqlapp:sqlapp-core:$sqlappVersion")
@@ -196,6 +197,7 @@ tasks.register<Zip>("zipHtml") {
 val latestSchema = layout.projectDirectory.file("schemas/latest/$schemaLevel.xml")
 val baselineSchema = layout.projectDirectory.file("schemas/baseline/$schemaLevel.xml")
 val designSchema = layout.projectDirectory.file("schemas/design/$schemaLevel.xml")
+val designRenames = layout.projectDirectory.file("schemas/design/$schemaLevel.renames.yaml")
 
 tasks.register("mvSchemaXml") {
     doLast {
@@ -244,6 +246,14 @@ tasks.register<GenerateDiffSqlTask>("generateDesignDiffSql") {
     description = "Generates SQL from the reviewed baseline to the design."
     originalFile.set(baselineSchema)
     targetFile.set(designSchema)
+    if (
+        designRenames.asFile.isFile &&
+            hasProperty("renameDetection") &&
+            hasProperty("renamesFile")
+    ) {
+        @Suppress("UNCHECKED_CAST") (property("renameDetection") as Property<String>).set("EXPLICIT")
+        (property("renamesFile") as RegularFileProperty).set(designRenames)
+    }
     encoding.set("UTF8")
     outputAsMultiFiles.set(false)
     withVersionDown.set(true)
@@ -406,3 +416,6 @@ apply(from = "replay.gradle")
 if (providers.gradleProperty("replayBaseline").isPresent) {
     apply(from = "replay-baseline.gradle")
 }
+
+// Offline Schema-to-Java generation; compilation wiring requires an explicit property.
+apply(from = "java-entities.gradle")

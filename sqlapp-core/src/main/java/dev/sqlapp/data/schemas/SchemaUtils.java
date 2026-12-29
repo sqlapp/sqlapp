@@ -1342,6 +1342,10 @@ public class SchemaUtils {
 		if (value == null)
 			return false;
 		String text = trim(value);
+		// Backquotes always identify a native name, including an outer SQL array.
+		// Preserve it even before an XML reader has attached the owning dialect.
+		if (text.matches("`(?:[^`]|``)*`(?:\\[\\])*"))
+			return true;
 		if (!text.matches("\"(?:[^\"]|\"\")*\""))
 			return false;
 		String name = text.substring(1, text.length() - 1).replace("\"\"", "\"");
@@ -1355,26 +1359,28 @@ public class SchemaUtils {
 	public static boolean isQuotedQualifiedTypeName(String value) {
 		if (value == null)
 			return false;
-		boolean identifier = false;
+		char identifierQuote = 0;
 		boolean literal = false;
 		boolean quoted = false;
 		boolean qualified = false;
 		for (int i = 0; i < value.length(); i++) {
 			char current = value.charAt(i);
-			if (current == '\'' && !identifier) {
+			if (current == '\'' && identifierQuote == 0) {
 				if (literal && i + 1 < value.length() && value.charAt(i + 1) == '\'') {
 					i++;
 					continue;
 				}
 				literal = !literal;
-			} else if (current == '"' && !literal) {
-				if (identifier && i + 1 < value.length() && value.charAt(i + 1) == '"') {
+			} else if (!literal && identifierQuote != 0 && current == identifierQuote) {
+				if (i + 1 < value.length() && value.charAt(i + 1) == identifierQuote) {
 					i++;
 					continue;
 				}
-				identifier = !identifier;
+				identifierQuote = 0;
+			} else if (!literal && identifierQuote == 0 && (current == '"' || current == '`')) {
+				identifierQuote = current;
 				quoted = true;
-			} else if (current == '.' && !identifier && !literal) {
+			} else if (current == '.' && identifierQuote == 0 && !literal) {
 				qualified = true;
 			}
 		}

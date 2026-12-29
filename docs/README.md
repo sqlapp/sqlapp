@@ -95,6 +95,8 @@ contains runnable Kotlin DSL configurations. The
 [example map](gradle-plugin/example-project.md) connects its tasks and files to
 the relevant guides.
 
+- [Java entity generation](gradle-plugin/java-entities.md): generate runtime bindings from Schema XML.
+
 ## Java libraries
 
 - [Maven getting started](getting-started/maven.md) provides a complete Java 25

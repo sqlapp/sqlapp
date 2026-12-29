@@ -22,6 +22,10 @@ SELECT
 	,dsc.description
 	,t.typbasetype
 	,t.typtype
+	/* Composite DDL is recreated from attributes in B mode. Keep table/view
+	   collation behavior unchanged, and preserve composite attribute collations. */
+	,CASE WHEN c.relkind = 'c' THEN coll.collname END AS collation_name
+	,CASE WHEN c.relkind = 'c' THEN cn.nspname END AS collation_schema
 	/* openGauss has no identity columns. A serial column is read as its nextval
 	   default and its sequence as a schema sequence, as on PostgreSQL 10+. */
 	,NULL::text AS sequence_name
@@ -88,6 +92,8 @@ INNER JOIN pg_catalog.pg_type et
   ON (et.oid = CASE WHEN t.typelem <> 0 AND t.typinput = 'pg_catalog.array_in'::regproc THEN t.typelem ELSE t.oid END)
 INNER JOIN pg_catalog.pg_namespace en
   ON (et.typnamespace = en.oid)
+LEFT JOIN pg_catalog.pg_collation coll ON coll.oid = a.attcollation
+LEFT JOIN pg_catalog.pg_namespace cn ON cn.oid = coll.collnamespace
 LEFT OUTER JOIN pg_catalog.pg_attrdef def
   ON (a.attrelid=def.adrelid AND a.attnum = def.adnum)
 LEFT OUTER JOIN pg_catalog.pg_description dsc

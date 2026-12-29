@@ -70,6 +70,11 @@ final class JsonPropertyCodec {
 
 	private JsonPropertyCodec(Class<?> owner, String name, Type generic, Class<?> declaring,
 			boolean ignoreUnknown) {
+		this(owner, name, generic, declaring, ignoreUnknown, true);
+	}
+
+	private JsonPropertyCodec(Class<?> owner, String name, Type generic, Class<?> declaring,
+			boolean ignoreUnknown, boolean prepareReader) {
 		this.label = owner.getName() + "." + name;
 		this.ignoreUnknown = ignoreUnknown;
 		// Keep existing date/time modules, but isolate stricter entity JSON policy.
@@ -116,7 +121,12 @@ final class JsonPropertyCodec {
 		requireConcrete(generic, context);
 		this.type = mapper.getTypeFactory().resolveMemberType(generic, context.getBindings());
 		validateType(type, new HashSet<>());
-		this.reader = mapper.readerFor(type);
+		this.reader = prepareReader ? mapper.readerFor(type) : null;
+	}
+
+	static void validateGeneratedType(final Type generic, final boolean ignoreUnknown) {
+		// Validation must not eagerly instantiate user-defined JSON deserializers.
+		new JsonPropertyCodec(Object.class, "generated", generic, Object.class, ignoreUnknown, false);
 	}
 
 	static JsonPropertyCodec of(Class<?> owner, String name, AnnotatedElement element, Boolean override) {
@@ -149,6 +159,10 @@ final class JsonPropertyCodec {
 	}
 
 	void checkColumn(Column column) {
+		checkColumn(column, label);
+	}
+
+	static void checkColumn(final Column column, final String label) {
 		var dataType = column.getDataType();
 		if (dataType == null || !(dataType.isJson() || dataType.isCharacter()) || column.getArrayDimension() > 0) {
 			throw new MappingException("JSON property " + label + " needs a JSON/JSONB or textual column, not "

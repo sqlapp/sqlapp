@@ -6,6 +6,7 @@ import java.sql.*;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle17;
+import dev.sqlapp.data.db.dialect.postgres.metadata.PostgresTypeLookup;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.*;
@@ -41,7 +42,7 @@ class EdbOracleFunctionReaderTest {
 			String ddl = "CREATE OR REPLACE "
 					+ (kind.equals("p") ? "PROCEDURE p(n numeric)" : "FUNCTION p(n numeric) RETURNS numeric")
 					+ " LANGUAGE edbspl AS $$ BEGIN " + (kind.equals("p") ? "NULL;" : "RETURN n;") + " END $$";
-			var function = reader.createFunction(row("p", kind, ddl));
+			var function = reader.createFunction(row("p", kind, ddl), new PostgresTypeLookup(null, dialect));
 			assertTrue(function.getArguments().isEmpty());
 			assertEquals("p(n numeric)", function.getSpecificName());
 			Function restored = SchemaUtils.readXml(new java.io.StringReader(function.asXml()));
@@ -53,12 +54,14 @@ class EdbOracleFunctionReaderTest {
 
 	@Test
 	void failsWhenRequestedSplDefinitionIsUnavailable() {
-		var reader = new EdbOracleFunctionReader(new EdbOracle17());
+		var dialect = new EdbOracle17();
+		var reader = new EdbOracleFunctionReader(dialect);
 		reader.setReaderOptions(new dev.sqlapp.data.db.metadata.ReaderOptions());
-		assertThrows(SQLException.class, () -> reader.createFunction(row("p", "f", null)));
+		var types = new PostgresTypeLookup(null, dialect);
+		assertThrows(SQLException.class, () -> reader.createFunction(row("p", "f", null), types));
 		reader.getReaderOptions().setReadStatement(false);
 		reader.getReaderOptions().setReadDefinition(false);
-		assertDoesNotThrow(() -> reader.createFunction(row("p", "f", null)));
+		assertDoesNotThrow(() -> reader.createFunction(row("p", "f", null), types));
 	}
 
 	@Test
