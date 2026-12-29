@@ -22,7 +22,8 @@ State of commit `22392f733` on `develop`, 2026-12-29. Check it against the code 
 | `a56c75695` | Core fixes that editing needed: column insertion, primary key replacement, `displayName` |
 | `4206e2f7b` | Stage 2: edit and save |
 | `22392f733` | Stage 3, first part: rename file, comparison with renames, Catalog files and row data |
-| *(uncommitted)* | Stage 3, second part: Type/Domain reference display, replacement and undo; migration plan hand-over (`src/main/sql/migration/up` default for SQL drafts); `examples/gradle` `generateDesignDiffSql` rename-file integration; HSQLDB end-to-end rename test |
+| `c69885897` | Stage 3, second part: Type/Domain reference display, replacement and undo; migration plan hand-over (`src/main/sql/migration/up` default for SQL drafts); `examples/gradle` `generateDesignDiffSql` rename-file integration; HSQLDB end-to-end rename test |
+| *(uncommitted)* | Stage 4: indexes, unique constraints, check constraints and project viewpoint editing |
 
 ## Code map
 
@@ -46,12 +47,7 @@ The designer is in `sqlapp-swing/src/main/java/dev/sqlapp/swing/designer/`.
 
 ## Open tasks
 
-Tasks 1 and 2 (Type/Domain references and hand-over to the migration plan) are done.
-
-### Stage 4
-
-Indexes, unique and check constraints, viewpoint editing. The user has not decided the scope;
-ask before starting.
+All planned implementation stages (1 through 4) are done. Only manual desktop checks remain.
 
 ### Not verified
 

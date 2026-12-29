@@ -31,10 +31,13 @@ import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
 import javax.swing.SwingWorker;
 
+import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.elk.NameMode;
 import dev.sqlapp.swing.MenuShortcuts;
 import dev.sqlapp.swing.designer.LayoutFile.Position;
@@ -72,6 +75,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 	final JComboBox<String> names = new JComboBox<>(new String[] { "Physical names", "Logical names" });
 	final JComboBox<String> columns = new JComboBox<>(new String[] { "All columns", "Key columns" });
 	final JComboBox<String> viewpoint = new JComboBox<>(new String[] { ALL_TABLES });
+	final JButton editViewpoints = new JButton("Viewpoints\u2026");
 	final JTextField search = new JTextField(16);
 	final JLabel status = new JLabel("Open a project folder or a Schema XML file.");
 	final JLabel zoom = new JLabel("100%");
@@ -97,8 +101,8 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		super(new BorderLayout());
 		final var files = bar(openProject, openFile, newSchema, save, saveAs, null, undo, redo, null, addTable,
 				deleteTable, connect, check, null, renames, compare);
-		final var view = bar(viewpoint, names, columns, null, new JLabel("Search "), search, null, arrange, zoomOut,
-				zoomIn, fit, zoom);
+		final var view = bar(viewpoint, editViewpoints, names, columns, null, new JLabel("Search "), search, null,
+				arrange, zoomOut, zoomIn, fit, zoom);
 		final var bars = new JPanel(new BorderLayout());
 		bars.add(files, BorderLayout.NORTH);
 		bars.add(view, BorderLayout.SOUTH);
@@ -127,6 +131,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		check.setToolTipText("List incomplete definitions, such as tables without a primary key");
 		arrange.setToolTipText("Arrange all shown tables again; this can be undone");
 		viewpoint.setToolTipText("Show only the tables of a viewpoint of the project");
+		editViewpoints.setToolTipText("Edit the viewpoints in src/main/viewpoint/viewpoint.yaml");
 		search.setToolTipText("Table or column name; press Enter for the next match");
 		zoomOut.setToolTipText("Zoom out (Ctrl or Cmd with the mouse wheel)");
 		zoomIn.setToolTipText("Zoom in (Ctrl or Cmd with the mouse wheel)");
@@ -162,6 +167,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		names.addActionListener(event -> applyOptions());
 		columns.addActionListener(event -> applyOptions());
 		viewpoint.addActionListener(event -> applyViewpoint());
+		editViewpoints.addActionListener(event -> editViewpoints());
 		search.addActionListener(event -> findNext());
 		search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
 			@Override
@@ -601,6 +607,90 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 			edit(() -> document.editor().changeForeignKey(key, choice.key()));
 	}
 
+	@Override
+	public void addIndex(final Table table) {
+		if (isBusy() || !properties.commit())
+			return;
+		final var spec = prompts.index(document.editor(), table, null);
+		if (spec != null)
+			edit(() -> document.editor().addIndex(table, spec));
+	}
+
+	@Override
+	public void editIndex(final Index index) {
+		if (isBusy() || !properties.commit())
+			return;
+		final var spec = prompts.index(document.editor(), index.getTable(), index);
+		if (spec != null)
+			edit(() -> document.editor().changeIndex(index, spec));
+	}
+
+	@Override
+	public void addUniqueConstraint(final Table table) {
+		if (isBusy() || !properties.commit())
+			return;
+		final var spec = prompts.uniqueConstraint(document.editor(), table, null);
+		if (spec != null)
+			edit(() -> document.editor().addUniqueConstraint(table, spec));
+	}
+
+	@Override
+	public void editUniqueConstraint(final UniqueConstraint constraint) {
+		if (isBusy() || !properties.commit())
+			return;
+		final var spec = prompts.uniqueConstraint(document.editor(), constraint.getTable(), constraint);
+		if (spec != null)
+			edit(() -> document.editor().changeUniqueConstraint(constraint, spec));
+	}
+
+	@Override
+	public void addCheckConstraint(final Table table) {
+		if (isBusy() || !properties.commit())
+			return;
+		final var spec = prompts.checkConstraint(document.editor(), table, null);
+		if (spec != null)
+			edit(() -> document.editor().addCheckConstraint(table, spec));
+	}
+
+	@Override
+	public void editCheckConstraint(final CheckConstraint constraint) {
+		if (isBusy() || !properties.commit())
+			return;
+		final var spec = prompts.checkConstraint(document.editor(), constraint.getTable(), constraint);
+		if (spec != null)
+			edit(() -> document.editor().changeCheckConstraint(constraint, spec));
+	}
+
+	private void editViewpoints() {
+		if (document == null || isBusy() || !properties.commit() || !document.canEditViewpoints())
+			return;
+		try {
+			final var existing = document.viewpointDefinitions();
+			final var edited = prompts.viewpoints(existing, document.editor().tables());
+			if (edited == null)
+				return;
+			if (document.isViewpointsChangedOnDisk() && !prompts.confirm(
+					"viewpoint.yaml was changed on disk since it was opened. Replace it?", "Viewpoint file changed"))
+				return;
+			final Object previous = viewpoint.getSelectedItem();
+			document.saveViewpoints(edited);
+			updating = true;
+			viewpoint.removeAllItems();
+			viewpoint.addItem(ALL_TABLES);
+			document.viewpoints().keySet().forEach(viewpoint::addItem);
+			if (previous != null && document.viewpoints().containsKey(previous))
+				viewpoint.setSelectedItem(previous);
+			else
+				viewpoint.setSelectedIndex(0);
+			viewpoint.setMaximumSize(viewpoint.getPreferredSize());
+			updating = false;
+			applyViewpoint();
+			status.setText("Saved " + document.project().viewpointFile());
+		} catch (final IOException e) {
+			fail("The viewpoints cannot be saved", e);
+		}
+	}
+
 	private void check() {
 		if (!properties.commit())
 			return;
@@ -890,6 +980,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		redo.setToolTipText(document == null ? null : document.editor().redoLabel());
 		for (final var component : List.of(zoomOut, zoomIn, fit, names, columns, viewpoint, search))
 			component.setEnabled(ready);
+		editViewpoints.setEnabled(ready && document.canEditViewpoints());
 		canvas.setEnabled(ready);
 		cancel.setVisible(isBusy());
 		title.accept(document == null ? null

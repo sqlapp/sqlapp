@@ -111,6 +111,18 @@ final class SchemaEditor {
 			CascadeRule deleteRule, boolean virtual) {
 	}
 
+	/** Settings of an index. */
+	record IndexSpec(String name, List<Column> columns, boolean unique, String remarks) {
+	}
+
+	/** Settings of a non-primary unique constraint. */
+	record UniqueSpec(String name, List<Column> columns, String remarks) {
+	}
+
+	/** Settings of a check constraint. */
+	record CheckSpec(String name, String expression, String remarks) {
+	}
+
 	private final DbCommonObject<?> root;
 	private final Deque<Step> undo = new ArrayDeque<>();
 	private final Deque<Step> redo = new ArrayDeque<>();
@@ -876,6 +888,219 @@ final class SchemaEditor {
 		return false;
 	}
 
+	// ---- indexes, unique and check constraints
+
+	private static String indexName(final String name, final Table table) {
+		String result = name;
+		for (int number = 2; isIndexUsed(result, table); number++)
+			result = name + "_" + number;
+		return result;
+	}
+
+	private static boolean isIndexUsed(final String name, final Table table) {
+		for (final Table other : table.getParent())
+			for (final Index index : other.getIndexes())
+				if (name.equalsIgnoreCase(index.getName()))
+					return true;
+		return false;
+	}
+
+	IndexSpec proposeIndex(final Table table) {
+		final List<Column> columns = table.getColumns().isEmpty() ? List.of() : List.of(table.getColumns().getFirst());
+		return new IndexSpec(indexName("IX_" + table.getName(), table), columns, false, null);
+	}
+
+	static IndexSpec settings(final Index index) {
+		final Table table = index.getTable();
+		final List<Column> columns = new ArrayList<>();
+		for (final ReferenceColumn ref : index.getColumns()) {
+			final Column column = table == null ? ref.getColumn() : table.getColumns().get(ref.getName());
+			if (column != null)
+				columns.add(column);
+		}
+		return new IndexSpec(index.getName(), columns, index.isUnique(), index.getRemarks());
+	}
+
+	static void check(final Table table, final Index current, final IndexSpec spec) {
+		final String name = checkName(spec.name(), "index");
+		if (spec.columns() == null || spec.columns().isEmpty() || spec.columns().stream().anyMatch(Objects::isNull))
+			throw new IllegalArgumentException("Choose at least one column for the index.");
+		if (spec.columns().stream().map(Column::getName).distinct().count() != spec.columns().size())
+			throw new IllegalArgumentException("Use each column only once.");
+		for (final Index other : table.getIndexes())
+			if (other != current && name.equalsIgnoreCase(other.getName()))
+				throw new IllegalArgumentException("Index " + other.getName() + " already exists.");
+	}
+
+	Index addIndex(final Table table, final IndexSpec spec) {
+		check(table, null, spec);
+		final Index index = new Index(spec.name().strip());
+		index.setUnique(spec.unique());
+		index.setRemarks(blankToNull(spec.remarks()));
+		spec.columns().forEach(column -> index.getColumns().add(column));
+		run("Add index " + index.getName(), step -> {
+			step.tables.add(table);
+			add(step, table.getIndexes(), table.getIndexes().size(), index);
+		});
+		return index;
+	}
+
+	void changeIndex(final Index index, final IndexSpec spec) {
+		final Table table = index.getTable();
+		check(table, index, spec);
+		final List<ReferenceColumn> before = List.copyOf(index.getColumns());
+		final List<ReferenceColumn> after = spec.columns().stream()
+				.map(column -> before.stream().filter(other -> column.getName().equals(other.getName())).findFirst()
+						.orElseGet(() -> new ReferenceColumn(column)))
+				.toList();
+		run("Change index " + index.getName(), step -> {
+			step.tables.add(table);
+			set(step, table, index::getName, index::setName, spec.name().strip());
+			set(step, table, index::isUnique, index::setUnique, spec.unique());
+			set(step, table, index::getRemarks, index::setRemarks, blankToNull(spec.remarks()));
+			if (!sameReferenceColumns(before, after))
+				step.apply(() -> replace(index.getColumns(), after), () -> replace(index.getColumns(), before));
+		});
+	}
+
+	void deleteIndex(final Index index) {
+		final Table table = index.getTable();
+		run("Delete index " + index.getName(), step -> {
+			step.tables.add(table);
+			remove(step, table.getIndexes(), index);
+		});
+	}
+
+	UniqueSpec proposeUniqueConstraint(final Table table) {
+		final List<Column> columns = table.getColumns().isEmpty() ? List.of() : List.of(table.getColumns().getFirst());
+		return new UniqueSpec(constraintName("UQ_" + table.getName(), table), columns, null);
+	}
+
+	static UniqueSpec settings(final UniqueConstraint constraint) {
+		final Table table = constraint.getTable();
+		final List<Column> columns = new ArrayList<>();
+		for (final ReferenceColumn ref : constraint.getColumns()) {
+			final Column column = table == null ? ref.getColumn() : table.getColumns().get(ref.getName());
+			if (column != null)
+				columns.add(column);
+		}
+		return new UniqueSpec(constraint.getName(), columns, constraint.getRemarks());
+	}
+
+	static void check(final Table table, final UniqueConstraint current, final UniqueSpec spec) {
+		final String name = checkName(spec.name(), "unique constraint");
+		if (spec.columns() == null || spec.columns().isEmpty() || spec.columns().stream().anyMatch(Objects::isNull))
+			throw new IllegalArgumentException("Choose at least one column for the unique constraint.");
+		if (spec.columns().stream().map(Column::getName).distinct().count() != spec.columns().size())
+			throw new IllegalArgumentException("Use each column only once.");
+		for (final Constraint other : table.getConstraints())
+			if (other != current && name.equalsIgnoreCase(other.getName()))
+				throw new IllegalArgumentException("Constraint " + other.getName() + " already exists.");
+	}
+
+	UniqueConstraint addUniqueConstraint(final Table table, final UniqueSpec spec) {
+		check(table, null, spec);
+		final UniqueConstraint constraint = new UniqueConstraint(spec.name().strip(), false,
+				spec.columns().toArray(Column[]::new));
+		constraint.setRemarks(blankToNull(spec.remarks()));
+		run("Add unique constraint " + constraint.getName(), step -> {
+			step.tables.add(table);
+			add(step, table.getConstraints(), table.getConstraints().size(), constraint);
+		});
+		return constraint;
+	}
+
+	void changeUniqueConstraint(final UniqueConstraint constraint, final UniqueSpec spec) {
+		if (constraint.isPrimaryKey())
+			throw new IllegalArgumentException("Edit the primary key in the column list.");
+		final Table table = constraint.getTable();
+		check(table, constraint, spec);
+		final List<ReferenceColumn> before = List.copyOf(constraint.getColumns());
+		final List<ReferenceColumn> after = spec.columns().stream()
+				.map(column -> before.stream().filter(other -> column.getName().equals(other.getName())).findFirst()
+						.orElseGet(() -> new ReferenceColumn(column)))
+				.toList();
+		run("Change unique constraint " + constraint.getName(), step -> {
+			step.tables.add(table);
+			set(step, table, constraint::getName, constraint::setName, spec.name().strip());
+			set(step, table, constraint::getRemarks, constraint::setRemarks, blankToNull(spec.remarks()));
+			if (!sameReferenceColumns(before, after))
+				step.apply(() -> replace(constraint.getColumns(), after),
+						() -> replace(constraint.getColumns(), before));
+		});
+	}
+
+	void deleteUniqueConstraint(final UniqueConstraint constraint) {
+		if (constraint.isPrimaryKey())
+			throw new IllegalArgumentException("Remove the primary key in the column list.");
+		final Table table = constraint.getTable();
+		run("Delete unique constraint " + constraint.getName(), step -> {
+			step.tables.add(table);
+			remove(step, table.getConstraints(), constraint);
+		});
+	}
+
+	CheckSpec proposeCheckConstraint(final Table table) {
+		return new CheckSpec(constraintName("CK_" + table.getName(), table), "", null);
+	}
+
+	static CheckSpec settings(final CheckConstraint constraint) {
+		return new CheckSpec(constraint.getName(), constraint.getExpression(), constraint.getRemarks());
+	}
+
+	static void check(final Table table, final CheckConstraint current, final CheckSpec spec) {
+		final String name = checkName(spec.name(), "check constraint");
+		if (spec.expression() == null || spec.expression().isBlank())
+			throw new IllegalArgumentException("Enter a check expression.");
+		for (final Constraint other : table.getConstraints())
+			if (other != current && name.equalsIgnoreCase(other.getName()))
+				throw new IllegalArgumentException("Constraint " + other.getName() + " already exists.");
+	}
+
+	CheckConstraint addCheckConstraint(final Table table, final CheckSpec spec) {
+		check(table, null, spec);
+		final CheckConstraint constraint = new CheckConstraint(spec.name().strip(), spec.expression().strip());
+		constraint.setRemarks(blankToNull(spec.remarks()));
+		run("Add check constraint " + constraint.getName(), step -> {
+			step.tables.add(table);
+			add(step, table.getConstraints(), table.getConstraints().size(), constraint);
+		});
+		return constraint;
+	}
+
+	void changeCheckConstraint(final CheckConstraint constraint, final CheckSpec spec) {
+		final Table table = constraint.getTable();
+		check(table, constraint, spec);
+		run("Change check constraint " + constraint.getName(), step -> {
+			step.tables.add(table);
+			set(step, table, constraint::getName, constraint::setName, spec.name().strip());
+			set(step, table, constraint::getExpression, constraint::setExpression, spec.expression().strip());
+			set(step, table, constraint::getRemarks, constraint::setRemarks, blankToNull(spec.remarks()));
+		});
+	}
+
+	void deleteCheckConstraint(final CheckConstraint constraint) {
+		final Table table = constraint.getTable();
+		run("Delete check constraint " + constraint.getName(), step -> {
+			step.tables.add(table);
+			remove(step, table.getConstraints(), constraint);
+		});
+	}
+
+	private static boolean sameReferenceColumns(final List<ReferenceColumn> before, final List<ReferenceColumn> after) {
+		if (before.size() != after.size())
+			return false;
+		for (int i = 0; i < before.size(); i++)
+			if (!Objects.equals(before.get(i).getName(), after.get(i).getName()))
+				return false;
+		return true;
+	}
+
+	private static void replace(final ReferenceColumnCollection target, final List<ReferenceColumn> columns) {
+		target.clear();
+		target.addAll(columns);
+	}
+
 	// ---- information for the user
 
 	/** @return incomplete definitions, which can still be saved */
@@ -897,7 +1122,7 @@ final class SchemaEditor {
 			if (table.getConstraints().getPrimaryKeyConstraint() == null)
 				result.add(table.getName() + ": no primary key");
 			for (final Column column : table.getColumns())
-				if (column.getDataType() == null && column.getDataTypeName() == null)
+				if (typeName(column).isEmpty())
 					result.add(table.getName() + "." + column.getName() + ": no data type");
 			for (final ForeignKeyConstraint key : table.getConstraints().getForeignKeyConstraints()) {
 				if (key.getRelatedTable() == null)

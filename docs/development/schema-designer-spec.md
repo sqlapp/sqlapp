@@ -2,9 +2,10 @@
 
 [Development index](README.md) · [Design principles](design-principles.md) · [Schema viewpoints](../schema/viewpoints.md)
 
-Status: stages 1 (view), 2 (edit) and 3 (connect, including Type/Domain references and
-hand-over to the migration plan) are implemented. Stage 4 is open. Updated: 2026-12-29.
-Open tasks and working notes: [continuation](schema-designer-continuation.md).
+Status: stages 1 (view), 2 (edit), 3 (connect, including Type/Domain references and
+hand-over to the migration plan) and 4 (indexes, unique and check constraints, viewpoint
+editing) are implemented. Updated: 2026-12-29.
+Working notes and remaining manual checks: [continuation](schema-designer-continuation.md).
 
 Agreed with the maintainer on 2026-12-28:
 

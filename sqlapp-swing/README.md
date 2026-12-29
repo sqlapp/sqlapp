@@ -1174,8 +1174,9 @@ The designer shows Schema XML as an ER diagram in its own window. Open it from
 ./gradlew :sqlapp-swing:run --args="/path/to/catalog.xml"
 ```
 
-It changes tables, columns, primary keys and foreign keys and saves the Schema XML. It
-does not connect to a database.
+It changes tables, columns, primary keys, foreign keys, indexes, unique and check
+constraints, and project viewpoints, and saves the Schema XML. It does not connect to a
+database.
 
 - **Open project** takes a Gradle project folder and offers the files in
   `schemas/design`, `schemas/baseline` and `schemas/latest`. For a baseline or an
@@ -1193,15 +1194,17 @@ does not connect to a database.
 - **Search** finds physical and logical names of tables and columns. Press Enter for the
   next match.
 - For a file in one of the project folders above, the viewpoint list shows the
-  [viewpoints](../docs/schema/viewpoints.md) of `src/main/viewpoint/viewpoint.yaml`. A
-  number such as `+2` below a table counts its relations to tables that are not shown.
+  [viewpoints](../docs/schema/viewpoints.md) of `src/main/viewpoint/viewpoint.yaml`. Use
+  **Viewpoints…** to add, edit or delete viewpoints in that file. A number such as `+2`
+  below a table counts its relations to tables that are not shown.
 - Logical foreign keys are dashed. Lines can cross tables. When zoomed out, only the
   table names are drawn.
 
 ### Edit a Schema
 
-- Select one table to edit it in the panel on the right: names, remarks, columns and
-  foreign keys. Double-click a table to go to its name.
+- Select one table to edit it in the panel on the right: names, remarks, columns,
+  foreign keys, indexes, unique constraints and check constraints. Double-click a table
+  to go to its name.
 - **Add table** places a table in the middle of the view. The Delete key or **Delete
   table** removes the selected tables. When foreign keys, constraints or indexes use a
   table or column, they are listed and deleted with it after a confirmation.
@@ -1218,8 +1221,7 @@ does not connect to a database.
   foreign key with different types. They can still be saved.
 - Renaming updates keys, indexes and foreign keys, but not SQL text in views, routines
   and check expressions. The designer names the objects to check.
-- Partitions, views, routines, indexes and unique constraints cannot be edited here. They
-  stay in the Schema.
+- Partitions, views and routines cannot be edited here. They stay in the Schema.
 
 ### Save
 

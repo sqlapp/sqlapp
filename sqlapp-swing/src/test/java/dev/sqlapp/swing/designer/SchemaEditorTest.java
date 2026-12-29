@@ -30,7 +30,10 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Type;
 import dev.sqlapp.data.schemas.TypeStructure;
 import dev.sqlapp.data.schemas.View;
+import dev.sqlapp.swing.designer.SchemaEditor.CheckSpec;
 import dev.sqlapp.swing.designer.SchemaEditor.ForeignKey;
+import dev.sqlapp.swing.designer.SchemaEditor.IndexSpec;
+import dev.sqlapp.swing.designer.SchemaEditor.UniqueSpec;
 
 class SchemaEditorTest {
 	private Catalog catalog;
@@ -422,5 +425,45 @@ class SchemaEditorTest {
 		assertEquals("S2.ADDRESS[]", SchemaEditor.typeName(restoredAddr));
 		final String restoredXml = xml(catalog);
 		assertEquals(restoredXml, xml(read(restoredXml)));
+	}
+
+	@Test
+	void indexesUniqueAndCheckConstraintsCanBeAddedChangedAndDeleted() throws Exception {
+		final Table orders = table("ORDERS");
+		final Column id = column("ORDERS", "ID");
+		final Column line = column("ORDERS", "LINE");
+		final Column remark = column("ORDERS", "REMARK");
+
+		assertThrows(IllegalArgumentException.class,
+				() -> editor.addIndex(orders, new IndexSpec("IX_EMPTY", List.of(), false, null)));
+		assertThrows(IllegalArgumentException.class,
+				() -> editor.addIndex(orders, new IndexSpec("IX_REMARK", List.of(id), false, null)));
+		assertThrows(IllegalArgumentException.class,
+				() -> editor.addUniqueConstraint(orders, new UniqueSpec("UQ_LINE", List.of(id), null)));
+		assertThrows(IllegalArgumentException.class,
+				() -> editor.addCheckConstraint(orders, new CheckSpec("CK_EMPTY", " ", null)));
+		assertThrows(IllegalArgumentException.class,
+				() -> editor.deleteUniqueConstraint(orders.getConstraints().getPrimaryKeyConstraint()));
+
+		check(() -> {
+			final var idx = editor.addIndex(orders, new IndexSpec("IX_ORDER_LINE", List.of(id, line), false, "idx"));
+			editor.changeIndex(idx, new IndexSpec("IX_ORDER_LINE_UQ", List.of(line, id), true, "updated"));
+			assertTrue(idx.isUnique());
+			assertEquals(List.of("LINE", "ID"), idx.getColumns().stream().map(c -> c.getName()).toList());
+			editor.deleteIndex(orders.getIndexes().get("IX_REMARK"));
+
+			final var uq = editor.addUniqueConstraint(orders,
+					new UniqueSpec("UQ_ORDER_REMARK", List.of(remark), "uq"));
+			editor.changeUniqueConstraint(uq, new UniqueSpec("UQ_ORDER_LINE_REMARK", List.of(line, remark), "uq2"));
+			assertEquals(List.of("LINE", "REMARK"), uq.getColumns().stream().map(c -> c.getName()).toList());
+			editor.deleteUniqueConstraint(orders.getConstraints().getUniqueConstraints().stream()
+					.filter(c -> "UQ_LINE".equals(c.getName())).findFirst().orElseThrow());
+
+			final var ck = editor.addCheckConstraint(orders, new CheckSpec("CK_LINE_POS", "LINE > 0", "positive"));
+			editor.changeCheckConstraint(ck, new CheckSpec("CK_LINE_NONNEG", "LINE >= 0", "non-negative"));
+			assertEquals("LINE >= 0", ck.getExpression());
+			final var tempCheck = editor.addCheckConstraint(orders, new CheckSpec("CK_TEMP", "ID > 0", null));
+			editor.deleteCheckConstraint(tempCheck);
+		});
 	}
 }

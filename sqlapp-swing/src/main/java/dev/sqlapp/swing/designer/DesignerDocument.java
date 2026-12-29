@@ -47,6 +47,7 @@ final class DesignerDocument {
 	private Path file;
 	private String fingerprint;
 	private String layoutFingerprint;
+	private String viewpointsFingerprint;
 	private boolean layoutUnreadable;
 	private boolean reviewed;
 	private Map<TableKey, Position> savedPositions;
@@ -151,9 +152,19 @@ final class DesignerDocument {
 	}
 
 	private void readViewpoints() {
+		viewpoints.clear();
+		viewpointReferences.clear();
 		final Path viewpointFile = viewpointFile();
-		if (viewpointFile == null)
+		if (viewpointFile == null) {
+			viewpointsFingerprint = null;
 			return;
+		}
+		try {
+			viewpointsFingerprint = DesignerFiles.fingerprint(viewpointFile);
+		} catch (final IOException e) {
+			problems.add("The viewpoint file cannot be read: " + e.getMessage());
+			return;
+		}
 		final SchemaViewpoints definitions;
 		try {
 			definitions = new SchemaViewpointsIO().read(viewpointFile.toFile());
@@ -177,6 +188,49 @@ final class DesignerDocument {
 				problems.add("Viewpoint " + viewpoint.getId() + ": " + e.getMessage());
 			}
 		}
+	}
+
+	boolean canEditViewpoints() {
+		return project() != null;
+	}
+
+	boolean isViewpointsChangedOnDisk() throws IOException {
+		final var owner = project();
+		if (owner == null)
+			return false;
+		return !java.util.Objects.equals(viewpointsFingerprint, DesignerFiles.fingerprint(owner.viewpointFile()));
+	}
+
+	List<SchemaViewpoint> viewpointDefinitions() throws IOException {
+		final Path file = viewpointFile();
+		if (file == null)
+			return List.of();
+		try {
+			return new ArrayList<>(new SchemaViewpointsIO().read(file.toFile()).getViewpoints());
+		} catch (final RuntimeException e) {
+			throw new IOException("The viewpoint file cannot be read: " + e.getMessage(), e);
+		}
+	}
+
+	void saveViewpoints(final List<SchemaViewpoint> list) throws IOException {
+		final var owner = project();
+		if (owner == null)
+			throw new IllegalStateException("Viewpoints belong to a project.");
+		final Path target = owner.viewpointFile();
+		Files.createDirectories(target.getParent());
+		final Path temporary = Files.createTempFile(target.getParent(), ".sqlapp-viewpoint-", ".yaml");
+		try {
+			final var definitions = new SchemaViewpoints();
+			definitions.setViewpoints(new ArrayList<>(list));
+			new SchemaViewpointsIO().write(temporary.toFile(), definitions);
+			viewpointsFingerprint = DesignerFiles.write(target, Files.readAllBytes(temporary));
+		} catch (final RuntimeException e) {
+			throw new IOException("The viewpoint file cannot be saved: " + e.getMessage(), e);
+		} finally {
+			Files.deleteIfExists(temporary);
+		}
+		problems.removeIf(problem -> problem.startsWith("Viewpoint ") || problem.startsWith("The viewpoint file"));
+		readViewpoints();
 	}
 
 	/** The table of this document for a table of {@link #catalog}. */
@@ -371,7 +425,7 @@ final class DesignerDocument {
 				viewpoint.setTables(new ArrayList<>(viewpoint.getTables().stream()
 						.map(reference -> renames.getOrDefault(reference, reference)).toList()));
 			new SchemaViewpointsIO().write(temporary.toFile(), definitions);
-			DesignerFiles.write(target, Files.readAllBytes(temporary));
+			viewpointsFingerprint = DesignerFiles.write(target, Files.readAllBytes(temporary));
 		} catch (final RuntimeException e) {
 			throw new IOException("The viewpoint file cannot be changed: " + e.getMessage(), e);
 		} finally {
