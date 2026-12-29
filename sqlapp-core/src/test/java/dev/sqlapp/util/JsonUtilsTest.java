@@ -53,9 +53,9 @@ public class JsonUtilsTest extends AbstractTest {
 	public void testToJsonStringDate() throws ParseException {
 		TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
 		final Dummy dummy1 = new Dummy();
-		dummy1.date = Converters.getDefault().convertObject("2011-01-01 12:30:31", Date.class);
+		dummy1.date = Converters.standard().convertObject("2011-01-01 12:30:31", Date.class);
 		dummy1.calendar = DateUtils.toCalendar(dummy1.date);
-		dummy1.dateTime = Converters.getDefault().convertObject("2011-01-01T12:30:31+0900", OffsetDateTime.class);
+		dummy1.dateTime = Converters.standard().convertObject("2011-01-01T12:30:31+0900", OffsetDateTime.class);
 		dummy1.timeZone = TimeZone.getDefault();
 		dummy1.locale = Locale.JAPAN;
 		System.out.println(dummy1.dateTime);
@@ -77,9 +77,9 @@ public class JsonUtilsTest extends AbstractTest {
 	public void testToJsonStringDate2() throws ParseException {
 		TimeZone.setDefault(TimeZone.getTimeZone("JST"));
 		final Dummy dummy1 = new Dummy();
-		dummy1.date = Converters.getDefault().convertObject("2011-01-01 12:30:31", Date.class);
+		dummy1.date = Converters.standard().convertObject("2011-01-01 12:30:31", Date.class);
 		dummy1.calendar = DateUtils.toCalendar(dummy1.date);
-		dummy1.dateTime = Converters.getDefault().convertObject("2011-01-01T12:30:31+0900", OffsetDateTime.class);
+		dummy1.dateTime = Converters.standard().convertObject("2011-01-01T12:30:31+0900", OffsetDateTime.class);
 		dummy1.timeZone = TimeZone.getDefault();
 		dummy1.locale = Locale.JAPAN;
 		System.out.println(dummy1.dateTime);
@@ -95,7 +95,7 @@ public class JsonUtilsTest extends AbstractTest {
 	/*
 	 * @Test public void testDate() { Date date =
 	 * JsonUtils.toDate("2012-08-23 05:04:06 UTC");
-	 * assertEquals("2012-08-23 05:04:06", Converters.getDefault()
+	 * assertEquals("2012-08-23 05:04:06", Converters.standard()
 	 * .convertObject(date, String.class)); }
 	 */
 	@Getter

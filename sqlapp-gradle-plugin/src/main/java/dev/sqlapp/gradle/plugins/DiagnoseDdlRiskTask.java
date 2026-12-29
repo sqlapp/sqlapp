@@ -124,16 +124,16 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 	 */
 	@Input
 	@Optional
-	public abstract Property<String> getColumnRenameDetection();
+	public abstract Property<String> getRenameDetection();
 
 	/**
-	 * Column rename declarations (YAML) for EXPLICIT; use the same file as the SQL
+	 * Table and column rename declarations (YAML) for EXPLICIT; use the same file as the SQL
 	 * generation.
 	 */
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
-	public abstract RegularFileProperty getColumnRenamesFile();
+	public abstract RegularFileProperty getRenamesFile();
 
 	/**
 	 * INFO, WARNING, ERROR or NONE; ERROR when neither this nor the policy sets it.
@@ -211,11 +211,11 @@ public abstract class DiagnoseDdlRiskTask extends AbstractTask<DiagnoseDdlRiskCo
 		if (getDatabaseVersion().isPresent()) {
 			command.setDatabaseVersion(getDatabaseVersion().get());
 		}
-		if (getColumnRenameDetection().isPresent()) {
-			command.setColumnRenameDetection(getColumnRenameDetection().get());
+		if (getRenameDetection().isPresent()) {
+			command.setRenameDetection(getRenameDetection().get());
 		}
-		if (getColumnRenamesFile().isPresent()) {
-			command.setColumnRenamesFile(getColumnRenamesFile().get().getAsFile());
+		if (getRenamesFile().isPresent()) {
+			command.setRenamesFile(getRenamesFile().get().getAsFile());
 		}
 		if (getFailOnSeverity().isPresent()) {
 			command.setFailOnSeverity(getFailOnSeverity().get());

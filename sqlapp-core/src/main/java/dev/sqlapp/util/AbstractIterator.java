@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 import dev.sqlapp.data.converter.Converter;
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.util.eval.CachedEvaluator;
 
@@ -146,7 +147,7 @@ public abstract class AbstractIterator<T> {
 		if (val == null) {
 			return null;
 		}
-		Converter<?> con = Converters.getDefault().getConverter(val.getClass());
+		Converter<?> con = SqlappConfig.getDefault().getConverters().getConverter(val.getClass());
 		if (con == null) {
 			return (T) evaluator.eval(expression, val);
 		}

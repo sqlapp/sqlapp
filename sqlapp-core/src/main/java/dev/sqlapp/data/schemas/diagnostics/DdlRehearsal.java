@@ -16,7 +16,6 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
-import dev.sqlapp.data.db.metadata.SchemaReader;
 import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlOperation;
@@ -68,6 +67,12 @@ public final class DdlRehearsal {
 	 */
 	public static DdlRehearsalResult run(final DbCommonObject<?> before, final DbCommonObject<?> after,
 			final DdlRehearsalOptions options) {
+		return run(before, after, options, connection -> DialectResolver.getInstance().getDialect(connection));
+	}
+
+	// Package-private seam for exercising safety checks with deliberately inconsistent readers.
+	static DdlRehearsalResult run(final DbCommonObject<?> before, final DbCommonObject<?> after,
+			final DdlRehearsalOptions options, final java.util.function.Function<Connection, Dialect> resolver) {
 		Objects.requireNonNull(before, "before");
 		Objects.requireNonNull(after, "after");
 		Objects.requireNonNull(options, "options");
@@ -84,7 +89,7 @@ public final class DdlRehearsal {
 		}
 		try {
 			connection.setAutoCommit(true);
-			return new Run(connection, before, after, options, startedAt).execute();
+			return new Run(connection, before, after, options, startedAt, resolver).execute();
 		} catch (final SQLException e) {
 			throw new DdlRehearsalException("The rehearsal failed: " + e.getMessage(), e);
 		} finally {
@@ -107,14 +112,18 @@ public final class DdlRehearsal {
 		/** Target schemas by name, in model order. */
 		private final Map<String, Boolean> schemas = new LinkedHashMap<>();
 		private final List<String> createdSchemas = new ArrayList<>();
+		private final Set<String> confirmedMissingSchemas = new java.util.LinkedHashSet<>();
+		private final java.util.function.Function<Connection, Dialect> resolver;
 
 		Run(final Connection connection, final DbCommonObject<?> before, final DbCommonObject<?> after,
-				final DdlRehearsalOptions options, final Instant startedAt) {
+				final DdlRehearsalOptions options, final Instant startedAt,
+				final java.util.function.Function<Connection, Dialect> resolver) {
 			this.connection = connection;
 			this.before = before;
 			this.after = after;
 			this.options = options;
 			this.startedAt = startedAt;
+			this.resolver = resolver;
 		}
 
 		DdlRehearsalResult execute() throws SQLException {
@@ -137,7 +146,7 @@ public final class DdlRehearsal {
 				// CREATE_BEFORE
 				final List<RehearsalStatement> createBefore = new ArrayList<>();
 				for (final Map.Entry<String, Boolean> schema : schemas.entrySet()) {
-					if (!schema.getValue()) {
+					if (confirmedMissingSchemas.contains(schema.getKey())) {
 						for (final SqlOperation operation : registry.createSql(emptySchema(schema.getKey()),
 								SqlType.CREATE)) {
 							createBefore.add(new RehearsalStatement("CREATE_SCHEMA", operation.getSqlText()));
@@ -211,7 +220,7 @@ public final class DdlRehearsal {
 						+ metaData.getDatabaseMinorVersion() + " differs from the modeled major version " + major
 						+ ".");
 			}
-			dialect = DialectResolver.getInstance().getDialect(connection);
+			dialect = resolver.apply(connection);
 			if (before instanceof Catalog from && after instanceof Catalog to) {
 				final List<String> changed = changedServerObjects(from, to);
 				if (!changed.isEmpty()) {
@@ -220,7 +229,7 @@ public final class DdlRehearsal {
 				}
 			}
 			catalogName = before instanceof Catalog catalog && catalog.getName() != null ? catalog.getName()
-					: connection.getCatalog();
+					: dialect.getCatalogReader().getCurrentCatalogName(connection);
 			for (final DbCommonObject<?> model : List.of(before, after)) {
 				for (final Schema schema : schemasOf(model)) {
 					final String name = schema.getName() != null ? schema.getName() : connection.getSchema();
@@ -231,19 +240,8 @@ public final class DdlRehearsal {
 					schemas.putIfAbsent(name, Boolean.FALSE);
 				}
 			}
-			final List<String> found = new ArrayList<>();
-			for (final Map.Entry<String, Boolean> entry : schemas.entrySet()) {
-				final Schema existing = read(entry.getKey());
-				if (existing != null) {
-					entry.setValue(Boolean.TRUE);
-					found.addAll(objectsOf(existing));
-				}
-			}
-			if (!found.isEmpty()) {
-				throw new DiagnosticConfigurationException("The rehearsal database is not empty; sqlapp drops only "
-						+ "objects that it created. Use an empty, disposable database. Found: "
-						+ String.join(", ", found));
-			}
+			schemas.putAll(new DisposableSchemaScope(connection, dialect, catalogName).checkEmpty(schemas.keySet()));
+			schemas.forEach((name, existed) -> { if (!existed) confirmedMissingSchemas.add(name); });
 			return new DdlRehearsalResult.Database(productName, metaData.getDatabaseProductVersion(),
 					startedAt.toString(), warnings);
 		}
@@ -332,11 +330,8 @@ public final class DdlRehearsal {
 		}
 
 		private Schema read(final String schemaName) throws SQLException {
-			final SchemaReader reader = dialect.getCatalogReader().getSchemaReader();
-			reader.setCatalogName(catalogName);
-			reader.setSchemaName(schemaName);
-			final List<Schema> list = reader.getAllFull(connection);
-			return list.isEmpty() ? null : product(list.getFirst());
+			final Schema schema = new DisposableSchemaScope(connection, dialect, catalogName).read(schemaName);
+			return schema == null ? null : product(schema);
 		}
 
 		private <T extends DbCommonObject<?>> T product(final T object) throws SQLException {
@@ -365,71 +360,8 @@ public final class DdlRehearsal {
 		 * (views, foreign keys) do not need an order of their own.
 		 */
 		private String cleanUp(final SqlFactoryRegistry registry) {
-			try {
-				for (final String name : schemas.keySet()) {
-					String lastFailure = null;
-					while (true) {
-						final Schema read = read(name);
-						final List<Object> objects = read == null ? List.of() : droppable(read);
-						if (objects.isEmpty()) {
-							break;
-						}
-						int dropped = 0;
-						for (final Object object : objects) {
-							final List<RehearsalStatement> drops = new ArrayList<>();
-							for (final SqlOperation operation : registry.createSql(object, SqlType.DROP)) {
-								drops.add(new RehearsalStatement("CLEANUP", operation.getSqlText()));
-							}
-							final List<StatementResult> results = new ArrayList<>();
-							if (!drops.isEmpty() && runAll(drops, results)) {
-								dropped++;
-							} else {
-								lastFailure = drops.isEmpty() ? "No DROP statement for " + object : failure(results);
-							}
-						}
-						if (dropped == 0) {
-							return "Objects remain in schema " + name + ": " + String.join(", ", objectsOf(read))
-									+ (lastFailure != null ? ". Last failure: " + lastFailure : "");
-						}
-					}
-				}
-				final List<StatementResult> results = new ArrayList<>();
-				for (final String name : createdSchemas.reversed()) {
-					final List<RehearsalStatement> drops = new ArrayList<>();
-					for (final SqlOperation operation : registry.createSql(emptySchema(name), SqlType.DROP)) {
-						drops.add(new RehearsalStatement("CLEANUP", operation.getSqlText()));
-					}
-					if (!runAll(drops, results)) {
-						return failure(results);
-					}
-				}
-				return null;
-			} catch (final SQLException | RuntimeException e) {
-				return e.getMessage();
-			}
-		}
-
-		/** Objects to drop, dependents first where the type makes it clear. */
-		private static List<Object> droppable(final Schema schema) {
-			final List<Object> result = new ArrayList<>();
-			result.addAll(schema.getTriggers());
-			result.addAll(schema.getViews());
-			result.addAll(schema.getMaterializedViews());
-			result.addAll(schema.getTables());
-			result.addAll(schema.getSequences());
-			result.addAll(schema.getSynonyms());
-			result.addAll(schema.getFunctions());
-			result.addAll(schema.getProcedures());
-			result.addAll(schema.getPackages());
-			result.addAll(schema.getTypes());
-			result.addAll(schema.getDomains());
-			return result;
-		}
-
-		private static String failure(final List<StatementResult> results) {
-			final StatementResult failed = results.stream().filter(r -> r.outcome() == StatementOutcome.FAILED)
-					.findFirst().orElseThrow();
-			return failed.message() + " SQL: " + failed.sql();
+			return new DisposableSchemaScope(connection, dialect, catalogName)
+					.cleanUp(schemas.keySet(), createdSchemas.stream().filter(confirmedMissingSchemas::contains).toList(), this::runAll);
 		}
 
 		// ---------------------------------------------------------- models
@@ -524,23 +456,6 @@ public final class DdlRehearsal {
 				return catalog.getProductMajorVersion();
 			}
 			return ((Schema) model).getProductMajorVersion();
-		}
-
-		/** Objects that make a schema non-empty, as "TYPE name". */
-		private static List<String> objectsOf(final Schema schema) {
-			final List<String> result = new ArrayList<>();
-			schema.getTables().forEach(o -> result.add("TABLE " + schema.getName() + "." + o.getName()));
-			schema.getViews().forEach(o -> result.add("VIEW " + schema.getName() + "." + o.getName()));
-			schema.getMaterializedViews().forEach(o -> result.add("MATERIALIZED VIEW " + schema.getName() + "." + o.getName()));
-			schema.getSequences().forEach(o -> result.add("SEQUENCE " + schema.getName() + "." + o.getName()));
-			schema.getFunctions().forEach(o -> result.add("FUNCTION " + schema.getName() + "." + o.getName()));
-			schema.getProcedures().forEach(o -> result.add("PROCEDURE " + schema.getName() + "." + o.getName()));
-			schema.getPackages().forEach(o -> result.add("PACKAGE " + schema.getName() + "." + o.getName()));
-			schema.getTriggers().forEach(o -> result.add("TRIGGER " + schema.getName() + "." + o.getName()));
-			schema.getTypes().forEach(o -> result.add("TYPE " + schema.getName() + "." + o.getName()));
-			schema.getDomains().forEach(o -> result.add("DOMAIN " + schema.getName() + "." + o.getName()));
-			schema.getSynonyms().forEach(o -> result.add("SYNONYM " + schema.getName() + "." + o.getName()));
-			return result;
 		}
 	}
 }

@@ -111,6 +111,21 @@ public abstract class AbstractMergeFactory<S extends AbstractSqlBuilder<?>> exte
 
 	/** The type in the DDL of the column, or null when it cannot be named alone. */
 	protected final String getColumnType(final Column column) {
+		final var res = column.inspectNamedTypeReference();
+		if (res.isValidBinding()) {
+			if (res.effectiveSemantics() == dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME
+					&& column.getArrayDimension() == 0) {
+				try {
+					final S builder = createSqlBuilder();
+					builder.columnType(column.clone().setIdentity(false));
+					final String definition = builder.toString().trim();
+					return definition.isEmpty() ? null : definition;
+				} catch (UnsupportedOperationException | IllegalArgumentException e) {
+					return null;
+				}
+			}
+			return null;
+		}
 		final DataType dataType = column.getDataType();
 		if (dataType == null || dataType == DataType.DOMAIN || column.getDomainName() != null
 				|| column.getTypeStructure() != null || column.getArrayDimension() > 0

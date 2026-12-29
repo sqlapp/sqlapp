@@ -24,6 +24,7 @@ import java.io.IOException;
 import java.sql.ResultSet;
 import java.util.List;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Column;
@@ -58,7 +59,7 @@ public class SqlQuery2FileCommand extends AbstractSqlQueryCommand {
 
 	private ColumnFunction<String> headerFunction = c -> c.getName();
 
-	private ColumnValueFunction<Object, String> valueFunction = (column, value) -> Converters.getDefault()
+	private ColumnValueFunction<Object, String> valueFunction = (column, value) -> SqlappConfig.getDefault().getConverters()
 			.convertString(value);
 
 	private RowValueConverter rowValueConverter = (r, c, v) -> v;

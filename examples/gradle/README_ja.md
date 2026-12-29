@@ -23,6 +23,15 @@ DBタスクはこのディレクトリから実行してください。接続設
 `migrationDown` はテーブルを削除し、`mvSchemaXml` はベースラインを置換します。
 入力を確認して必要なタスクだけ実行してください。変換タスクは元ファイルを保持します。
 
+スキーマ変更を設計するには、[sqlapp Desktop](../../sqlapp-swing/README.md#schema-designer)の
+Schemaデザイナーで**Open project**を選び、このディレクトリを開きます。ベースラインが
+`schemas/design/catalog.xml` にコピーされるので、それを編集します。
+`./gradlew generateDesignDiffSql` で、DBに接続せずにベースラインから設計への差分SQLを
+`src/main/sql/generated` に出力します。テーブルや列の名前変更は、宣言しない限り
+DROPとADDになります。デザイナーは名前変更を `schemas/design/catalog.renames.yaml` に
+記録しますが、このタスクは自動ではそのファイルを読みません。
+[名前変更の宣言](../../docs/gradle-plugin/column-renames.md)を参照してください。
+
 スキーマ変更のリスク診断は `diagnoseDdlRisk` で試せます。DBに接続せず、架空の
 `src/main/ddl-risk/before.xml` と `after.xml` を比較し、
 `build/reports/ddl-risk/` に JSON と Markdown のレポートを出力します。
@@ -112,3 +121,30 @@ tableOptions {
     optimisticLockColumn { column -> column.name == "lock_version" || column.name == "version_no" }
 }
 ```
+
+## マイグレーション再生 {#migration-replay}
+
+ローカルの組み込み HSQLDB だけを使います。上記の準備に従い、この変更を含むプラグインをローカルに公開してからリポジトリのルートで実行してください。
+
+```shell
+./gradlew -p examples/gradle replayMigrations -PuseLocalSqlapp=true
+```
+
+この例は専用の再生用 SQL を使います。[再生ガイド](../../docs/gradle-plugin/migration-replay.md)を参照してください。
+
+同梱の版5の baseline から開始する場合は、次を実行します。
+
+```shell
+./gradlew -p examples/gradle replayMigrations -PuseLocalSqlapp=true -PreplayBaseline=true
+```
+
+通常の再生設定の後に `replay-baseline.gradle` を適用します。
+意図的に無効にした、baseline に含まれる版1を実行せず適用済みとして登録し、
+版10と repeatable のビューを実行します。出力は
+`build/schema/replay-baseline-before.xml` です。どちらも専用のインメモリ
+DB を使い、migration 拡張の接続先は参照しません。
+
+## スカラー書式
+
+ビルドスクリプトに`apply(from = "converters.gradle")`を追加して`./gradlew convertFormattedCsv --configuration-cache`を実行します。
+架空のローカルJSONLを整形したCSVに変換し、データベースは使用しません。

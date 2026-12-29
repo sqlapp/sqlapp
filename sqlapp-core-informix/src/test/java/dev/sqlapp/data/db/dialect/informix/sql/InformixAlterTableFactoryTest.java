@@ -46,7 +46,7 @@ class InformixAlterTableFactoryTest {
 		return DialectHolder.defaultDialect.createSqlFactoryRegistry()
 				.createSql(original.diff(target,
 						new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-								.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)
+								.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)
 								.setComparePartitions(comparePartitions)),
 						SqlType.ALTER)
 				.stream().map(o -> o.getSqlText().replaceAll("\\s+", " ").strip()).toList();

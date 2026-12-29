@@ -34,7 +34,10 @@ import java.util.Map;
 import java.util.ResourceBundle;
 import java.util.Set;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.config.SqlappConfig;
 
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.parameter.ParametersContext;
@@ -58,9 +61,14 @@ class HtmlUtilsTest {
 		assertEquals("a\n\tb&quot;", HtmlUtils.escape("a\n\tb\u0001\""));
 	}
 
+	@AfterEach
+	void tearDown() {
+		SqlappConfig.resetDefault();
+	}
+
 	@Test
 	void test() {
-		HtmlUtils.setLocale(Locale.JAPAN);
+		SqlappConfig.setDefault(SqlappConfig.builder().locale(Locale.JAPAN).build());
 		assertEquals("テーブル", HtmlUtils.getMessage("Table"));
 		assertEquals("tableAAaAA", HtmlUtils.getMessage("tableAAaAA"));
 		assertEquals("AA AA", HtmlUtils.getMessage("AA AA"));
@@ -69,21 +77,21 @@ class HtmlUtilsTest {
 
 	@Test
 	void testViewpointsMessages() {
-		HtmlUtils.setLocale(Locale.ENGLISH);
+		SqlappConfig.setDefault(SqlappConfig.builder().locale(Locale.ENGLISH).build());
 		assertEquals("Viewpoints", HtmlUtils.getMessage("Viewpoints"));
-		HtmlUtils.setLocale(Locale.JAPANESE);
+		SqlappConfig.setDefault(SqlappConfig.builder().locale(Locale.JAPANESE).build());
 		assertEquals("ビューポイント", HtmlUtils.getMessage("Viewpoints"));
-		HtmlUtils.setLocale(Locale.GERMAN);
+		SqlappConfig.setDefault(SqlappConfig.builder().locale(Locale.GERMAN).build());
 		assertEquals("Sichten", HtmlUtils.getMessage("Viewpoints"));
-		HtmlUtils.setLocale(Locale.FRENCH);
+		SqlappConfig.setDefault(SqlappConfig.builder().locale(Locale.FRENCH).build());
 		assertEquals("Points de vue", HtmlUtils.getMessage("Viewpoints"));
-		HtmlUtils.setLocale(Locale.SIMPLIFIED_CHINESE);
+		SqlappConfig.setDefault(SqlappConfig.builder().locale(Locale.SIMPLIFIED_CHINESE).build());
 		assertEquals("视点", HtmlUtils.getMessage("Viewpoints"));
 	}
 
 	@Test
 	void testMenu() {
-		HtmlUtils.setLocale(Locale.ENGLISH);
+		SqlappConfig.setDefault(SqlappConfig.builder().locale(Locale.ENGLISH).build());
 		ResourceBundle bundle = HtmlUtils.getResourceBundle();
 		Set<String> keys = CommonUtils.set();
 		Enumeration<String> enm = bundle.getKeys();

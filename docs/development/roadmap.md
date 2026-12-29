@@ -5,14 +5,27 @@
 This document records deferred features that need cross-database design or a
 larger extension of the shared Schema model. It is not a release commitment.
 
+Updated: 2026-12-29. Completed scope, inventory results and out-of-scope
+decisions are recorded in [Roadmap history](roadmap-history.md). Partly
+implemented features retain only open work and necessary context here.
+
+## Suggested order
+
+For the next shared-model work, use the proposed design's delivery order as a
+discussion basis: named-type references first, then nested types, enum label
+ordering and vector precision, followed by Spanner references and broader
+objects. This is a recommendation pending design agreement, not a new approval
+or a release schedule. Destructive-copy verification and advanced Oracle work
+are separate workstreams; neither is a prerequisite for that shared-model work.
+
+The first workstream is detailed in the approved (A/B, not implemented)
+[named-type references specification](named-type-references-spec.md), covering
+Type/Domain identity, explicit rename behavior and DDL dependencies.
+
 ## Collation schema objects
 
-Columns and catalogs currently retain a collation name, but the shared Schema
-model does not represent a collation definition as an independent object.
-PostgreSQL retains complete collation definitions through the dialect-local
-[schema-object metadata extension](postgresql-schema-objects.md), including
-metadata/XML/DDL recreation and PostgreSQL 18 `PG_UNICODE_FAST`. A portable
-shared model and dedicated HTML object pages remain deferred.
+A portable shared collation-definition model and dedicated HTML object pages
+remain deferred. See the [existing PostgreSQL support](roadmap-history.md#collation-schema-objects).
 
 Before adding a shared collation object, compare provider, locale,
 determinism, rules and version concepts across PostgreSQL, DB2, Oracle,
@@ -21,10 +34,8 @@ columns and indexes.
 
 ## Constraint lifecycle state
 
-The [constraint lifecycle specification](constraint-lifecycle-state-spec.md)
-defines shared enforcement and validation state, XML, ALTER transitions,
-diagnostics and documentation output. Inheritance opt-out is separate from
-the provenance of a constraint inherited from a parent.
+The [implemented lifecycle specification](constraint-lifecycle-state-spec.md)
+is the baseline for the remaining work below.
 
 Shared inherited provenance remains deferred. PostgreSQL currently retains
 local/inherited metadata in its dialect-specific partition representation;
@@ -34,9 +45,8 @@ axes are resolved without recreating the domain.
 
 ## Tree-level value verification for destructive copy restarts
 
-`JdbcTreeDataValueVerifier` (and `JdbcTreeDataCopySession.createValueVerifier`)
-covers post-copy value verification for non-destructive source reads such as
-`checkpoint` restart or a quiescent source snapshot.
+Value verification for non-destructive source reads is
+[implemented](roadmap-history.md#tree-level-value-verification-for-non-destructive-reads).
 
 Post-copy verification when the default `none()` restart deletes copied source
 rows remains deferred. A candidate design is to record, in the target
@@ -44,23 +54,10 @@ transaction with the checkpoint, the source root key to target root key mapping
 plus a hash of the values written per root (after type conversion, without
 generated keys and foreign keys), and verify later by reading only the target.
 
-## PostgreSQL out-of-scope administration tools
-
-Core dialect support covers through PostgreSQL 18 (see
-[PostgreSQL schema objects](postgresql-schema-objects.md)). Command-line
-applications such as `pg_dump`, `pg_upgrade`, `vacuumdb`, `pg_createsubscriber`,
-and `pg_recvlogical`, as well as `psql` commands and server configuration for
-OAuth, TLS and asynchronous I/O, are outside the core dialect scope unless
-sqlapp later introduces a dedicated PostgreSQL administration-command module.
-
 ## Oracle deferred features
 
-`Oracle23ai` and `Oracle26ai` (product version `23.26.x` and later) cover
-native JSON, Boolean and Vector types, AI Vector Search SQL/indexes, SQL
-macros, scalable/session sequences, single-column and regular multi-column data
-use case domains, schema annotations, JSON relational duality views (including
-26ai logical replication), and batched `DBMS_METADATA` fallback definitions for
-advanced domains, materialized views, IOTs, and domain indexes.
+See the [Oracle implemented baseline](roadmap-history.md#oracle-implemented-baseline)
+for existing capabilities.
 
 The following Oracle work remains deferred:
 
@@ -97,18 +94,16 @@ and verify XML round trips and rename propagation.
 
 ## Less-covered database dialects
 
-The H2, SAP HANA, Cloud Spanner and Vertica dialects cover modern scalar types
-and core metadata/DDL paths (see
-[Dialect enhancement continuation](dialect-enhancement-continuation.md)).
-Features below need shared modeling or a larger cross-database design and
-remain deferred. The proposed
-[shared design](less-covered-dialects-shared-design.md) records what is already
-implemented for each item, the remaining work and its order.
+The following open work needs shared modeling or cross-database design.
+The [shared design](less-covered-dialects-shared-design.md) is proposed, not
+approved; it records implemented scope, remaining work and delivery order.
+See the [existing support](roadmap-history.md#less-covered-database-dialects).
 
 ### H2
 
 - row types and nested row fields
-- schema differences for a changed enum label order
+- consistent enum label text storage across dialects; label-order differences
+  are now detected by the shared model (see [Schema model](../schema/model.md))
 - declared aggregate definitions and Java alias implementation details
 - compatibility-mode-specific identifiers, types and DDL behavior
 
@@ -150,11 +145,8 @@ implemented for each item, the remaining work and its order.
 
 ### Vertica
 
-Physical projections use the shared `Projection` model (see
-[Physical projections](../schema/projections.md)) with Vertica metadata readers
-and DDL factories (`VerticaProjectionReader`, `VerticaAlterProjectionFactory`,
-`VerticaDropProjectionFactory`). The following Vertica features remain
-deferred:
+Physical projections are [implemented](roadmap-history.md#vertica-projections).
+The remaining work is:
 
 - structured key/value materialization of flex tables; their vendor DDL is
   already retained
@@ -181,12 +173,8 @@ objects with XML round-trip tests.
 
 ## COBOL host data set extraction: follow-ups
 
-`cobolSchemaImport` and `extractCobolCsv` cover fixed and variable (RDW, BDW)
-records, IBM code sets through JDK charsets, table-driven code sets such as
-Fujitsu JEF, header/detail records (both file-ordered and key-linked via
-`parentLinks`), trailer checks (including summing items inside OCCURS and
-reading indexed control-record OCCURS items), and `NUMBERED_COLUMNS` contracts
-(1NF-normalized OCCURS). Not yet done:
+See the [implemented extraction scope](roadmap-history.md#cobol-implemented-baseline).
+The remaining work is:
 
 - spanned records (RECFM=VS/VBS) and OCCURS DEPENDING ON that is not the last
   item of a record (IBM complex ODO);

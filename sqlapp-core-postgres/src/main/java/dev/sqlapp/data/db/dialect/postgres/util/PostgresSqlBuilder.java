@@ -112,8 +112,67 @@ public class PostgresSqlBuilder extends AbstractSqlBuilder<PostgresSqlBuilder> {
 	}
 
 	@Override
-	protected PostgresSqlBuilder typeDefinition(AbstractColumn<?> column) {
+	public PostgresSqlBuilder typeDefinition(AbstractColumn<?> column) {
+		if (column instanceof Column c) {
+			return typeDefinition(c);
+		}
+		if (column instanceof dev.sqlapp.data.schemas.TypeColumn tc) {
+			if (appendNamedTypeReference(tc)) {
+				return this;
+			}
+			Column copy = new Column(tc.getName()).setDataType(tc.getDataType()).setDataTypeName(tc.getDataTypeName())
+					.setLength(tc.getLength()).setScale(tc.getScale()).setArrayDimension(tc.getArrayDimension());
+			return typeDefinition(copy);
+		}
 		return typeDefinition((DataTypeSetProperties<?>) column);
+	}
+
+	private boolean appendNamedTypeReference(final AbstractColumn<?> column) {
+		final boolean hasTypeRoot = column.getTypeStructure() != null
+				&& column.getTypeStructure().kind() == dev.sqlapp.data.schemas.TypeStructure.Kind.TYPE;
+		final String domainName = column instanceof Column c ? c.getDomainName()
+				: column instanceof dev.sqlapp.data.schemas.TypeColumn tc ? tc.getDomainName() : null;
+		final String domainSchema = column instanceof Column c ? c.getDomainSchemaName()
+				: column instanceof dev.sqlapp.data.schemas.TypeColumn tc ? tc.getDomainSchemaName() : null;
+		if (!hasTypeRoot && domainName == null && domainSchema == null) {
+			return false;
+		}
+		if (hasTypeRoot && (domainName != null || domainSchema != null)) {
+			throw new IllegalArgumentException(
+					"Column cannot simultaneously bind a root TYPE and a Domain: " + column.getName());
+		}
+		final var res = column.inspectNamedTypeReference();
+		if (hasTypeRoot) {
+			final var nt = column.getTypeStructure().namedType();
+			final String effSchema = res.identity() != null && res.identity().effectiveSchemaName() != null
+					? res.identity().effectiveSchemaName()
+					: nt.schemaName();
+			if (effSchema != null) {
+				name(effSchema)._add(".");
+			}
+			name(nt.name());
+			if (column.getArrayDimension() > 0) {
+				_add("[]".repeat(column.getArrayDimension()));
+			}
+			return true;
+		}
+		if (domainName == null) {
+			throw new IllegalArgumentException("Column domain reference requires a name: " + column.getName());
+		}
+		if (column instanceof Column c && c.getDomain() != null && !c.getDomain().getColumns().isEmpty()) {
+			throw new IllegalArgumentException("PostgreSQL column domain must be scalar: " + domainName);
+		}
+		final String effSchema = res.identity() != null && res.identity().effectiveSchemaName() != null
+				? res.identity().effectiveSchemaName()
+				: domainSchema;
+		if (effSchema != null) {
+			name(effSchema)._add(".");
+		}
+		name(domainName);
+		if (column.getArrayDimension() > 0) {
+			_add("[]".repeat(column.getArrayDimension()));
+		}
+		return true;
 	}
 
 	@Override
@@ -135,17 +194,7 @@ public class PostgresSqlBuilder extends AbstractSqlBuilder<PostgresSqlBuilder> {
 				throw new IllegalArgumentException("regdatabase requires PostgreSQL 19 or later.");
 			return _add("regdatabase" + "[]".repeat(column.getArrayDimension()));
 		}
-		if (column.getDomain() != null && column.getDomainName() == null) {
-			throw new IllegalArgumentException("Column domain reference requires a name: " + column.getName());
-		}
-		if (column.getDomainName() != null) {
-			if (!column.getDomain().getColumns().isEmpty()) {
-				throw new IllegalArgumentException(
-						"PostgreSQL column domain must be scalar: " + column.getDomainName());
-			}
-			name(column.getDomain(), true);
-			if (column.getArrayDimension() > 0)
-				_add("[]".repeat(column.getArrayDimension()));
+		if (appendNamedTypeReference(column)) {
 			return this;
 		}
 		if (column.getArrayDimension() > 0) {

@@ -959,7 +959,7 @@ class CockroachMetadataReaderTest {
 			target.getColumns().get("label").setName("New Label");
 			// A rename is never inferred by default; it is declared here.
 			apply(c, original.diff(target, new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-					.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
+					.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)));
 			try (var rows = sql.executeQuery("SELECT \"New Label\" FROM " + name + ".items")) {
 				assertTrue(rows.next());
 				assertEquals("kept", rows.getString(1));

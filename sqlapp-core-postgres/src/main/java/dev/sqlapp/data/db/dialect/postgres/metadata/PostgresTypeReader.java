@@ -64,6 +64,41 @@ public class PostgresTypeReader extends TypeReader {
 	}
 
 	@Override
+	protected void setMetadataDetail(Connection connection, ParametersContext context, List<Type> typeList)
+			throws SQLException {
+		super.setMetadataDetail(connection, context, typeList);
+		for (Type type : typeList) {
+			if (isCompletelyStructuredComposite(type)) {
+				type.getDefinition().clear();
+			}
+		}
+	}
+
+	private static boolean isCompletelyStructuredComposite(final Type type) {
+		if (type.getColumns().isEmpty()) {
+			return false;
+		}
+		for (final String line : type.getDefinition()) {
+			if (line != null && line.toUpperCase(java.util.Locale.ROOT).contains(" COLLATE ")) {
+				return false;
+			}
+		}
+		for (final dev.sqlapp.data.schemas.TypeColumn col : type.getColumns()) {
+			if (!dev.sqlapp.util.CommonUtils.isEmpty(col.getCollation())) {
+				return false;
+			}
+			final var res = col.inspectNamedTypeReference();
+			if (res.status() == dev.sqlapp.data.schemas.NamedTypeReferenceStatus.INVALID) {
+				return false;
+			}
+			if (!res.isValidBinding() && col.getDataType() == null && dev.sqlapp.util.CommonUtils.isEmpty(col.getDataTypeName())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	@Override
 	protected TypeColumnReader newColumnFactory() {
 		return new PostgresTypeColumnReader(this.getDialect());
 	}

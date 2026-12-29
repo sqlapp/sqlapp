@@ -28,7 +28,7 @@ import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
 
-import dev.sqlapp.data.converter.Converters;
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
@@ -46,7 +46,6 @@ public class SequenceGetter implements Closeable {
 	private boolean initialized = false;
 	private SqlParameterCollection sqlParameters;
 	private PreparedStatement statement = null;
-	private final Converters converters = Converters.getDefault();
 	private ArrayDeque<Object> deque;
 
 	public SequenceGetter(Connection connection, Sequence sequence, int cacheSize) {
@@ -84,7 +83,7 @@ public class SequenceGetter implements Closeable {
 		if (deque.isEmpty()) {
 			loadSequences();
 		}
-		return converters.convertObject(deque.removeFirst(), clazz);
+		return SqlappConfig.getDefault().getConverters().convertObject(deque.removeFirst(), clazz);
 	}
 
 	private <T> void loadSequences() throws SQLException {

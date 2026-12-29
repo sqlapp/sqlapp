@@ -37,6 +37,11 @@ tasks.named('exportSchemaXml') {
  | `dumpRows` | `Property<Boolean>` | コマンドのデフォルトは `true`。 `false` を使用してメタデータのみをエクスポートします | 
  | `includeRowDumpTables`, `excludeRowDumpTables` | `ListProperty<String>` | メタデータの選択とは別に、行ダンプのための追加の選択 | 
 
+表のメタデータ選択には `includeTables` と `excludeTables` を使い、スキーマとオブジェクトの
+フィルターも組み合わせて適用します。表ルートを含む表だけが対象で、ビュー・マテリアライズドビュー・
+シーケンスには影響しません。除外が包含より優先され、包含リストが空なら制限しません。
+これらのフィルターは、行を出力できる表の範囲も決めます。
+
 行ダンプの選択には、大文字・小文字を区別するテーブル名 (`CUSTOMER`) または
 スキーマ修飾名 (`PUBLIC.CUSTOMER`) を指定できます。`*` は任意の文字列に一致し、
 `CUSTOMER*`、`PUBLIC.*`、`APP*.CUSTOMER*` のように指定できます。
@@ -192,6 +197,7 @@ tasks.named('generateHtmlDocs') {
  | `foreignKeyDefinitionDirectory` | `DirectoryProperty` | オプションの仮想外部キー定義 | 
  | `viewpointsFile` | `RegularFileProperty` | オプションの外部視点の定義 | 
  | `viewpointId` | `Property<String>` | 名前付きビューポイントを選択します | 
+ | `locale` | `Property<String>` | 見出し・メニューラベル・ER 図の仮想外部キーラベルに使う BCP 47 言語タグ（既定は JVM の既定ロケール。対応バンドル: `en`、`ja`、`de`、`fr`、`zh-CN`。未対応の言語は基底の英語バンドルにフォールバックします） | 
  | `multiThread` | `Property<Boolean>` | オプションのコマンドスレッドオーバーライド | 
  | `renderOptions` | `Property<RenderOptionExtension>` | 高度なレンダリング設定 | 
 

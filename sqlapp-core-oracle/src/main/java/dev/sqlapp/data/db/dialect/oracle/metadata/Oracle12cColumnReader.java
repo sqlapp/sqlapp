@@ -66,7 +66,7 @@ public class Oracle12cColumnReader extends Oracle11gColumnReader {
 			String identityOptions = getString(rs, "IDENTITY_OPTIONS");
 			setIdentityOptions(column, identityOptions);
 			// LAST_NUMBER is the cache allocation boundary: at or above the next value.
-			java.math.BigDecimal next = dev.sqlapp.data.converter.Converters.getDefault()
+			java.math.BigDecimal next = dev.sqlapp.data.converter.Converters.standard()
 					.convertObject(rs.getObject("IDENTITY_LAST_NUMBER"), java.math.BigDecimal.class);
 			if (next != null)
 				column.setIdentityNextValue(next.longValueExact());
@@ -86,29 +86,29 @@ public class Oracle12cColumnReader extends Oracle11gColumnReader {
 			String value = CommonUtils.trim(keyValue[1]);
 			if ("START WITH".equalsIgnoreCase(key)) {
 				column.setIdentityStartValue(
-						(Number) Converters.getDefault().convertObject(value, column.getDataType().getDefaultClass()));
+						(Number) Converters.standard().convertObject(value, column.getDataType().getDefaultClass()));
 			}
 			if ("INCREMENT BY".equalsIgnoreCase(key)) {
 				column.setIdentityStep(
-						(Number) Converters.getDefault().convertObject(value, column.getDataType().getDefaultClass()));
+						(Number) Converters.standard().convertObject(value, column.getDataType().getDefaultClass()));
 			}
 			if ("MAX_VALUE".equalsIgnoreCase(key)) {
 				column.getSequence().setMaxValue(
-						(Number) Converters.getDefault().convertObject(value, column.getDataType().getDefaultClass()));
+						(Number) Converters.standard().convertObject(value, column.getDataType().getDefaultClass()));
 			}
 			if ("MIN_VALUE".equalsIgnoreCase(key)) {
 				column.getSequence().setMinValue(
-						(Number) Converters.getDefault().convertObject(value, column.getDataType().getDefaultClass()));
+						(Number) Converters.standard().convertObject(value, column.getDataType().getDefaultClass()));
 			}
 			if ("CYCLE_FLAG".equalsIgnoreCase(key)) {
-				column.getSequence().setCycle(Converters.getDefault().convertObject(value, Boolean.class));
+				column.getSequence().setCycle(Converters.standard().convertObject(value, Boolean.class));
 			}
 			if ("CACHE_SIZE".equalsIgnoreCase(key)) {
 				column.getSequence().setCacheSize(
-						(Number) Converters.getDefault().convertObject(value, column.getDataType().getDefaultClass()));
+						(Number) Converters.standard().convertObject(value, column.getDataType().getDefaultClass()));
 			}
 			if ("ORDER_FLAG".equalsIgnoreCase(key)) {
-				column.getSequence().setOrder(Converters.getDefault().convertObject(value, Boolean.class));
+				column.getSequence().setOrder(Converters.standard().convertObject(value, Boolean.class));
 			}
 		}
 	}

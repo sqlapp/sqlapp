@@ -88,6 +88,15 @@ public class OracleAlterTableFactory extends AbstractAlterTableFactory<OracleSql
 		return statement + " ONLINE";
 	}
 
+	/** The new name cannot have a schema: the table stays in its schema. */
+	@Override
+	protected void addRenameTable(final Table originalTable, final Table table, final List<SqlOperation> result) {
+		final var builder = createSqlBuilder();
+		builder.alter().table().name(originalTable, getOptions().isDecorateSchemaName());
+		builder.rename().to().name(table, false);
+		add(result, createOperation(builder.toString(), SqlType.ALTER, originalTable, table));
+	}
+
 	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		Table rawBefore = difference.getOriginal(Table.class), rawAfter = difference.getTarget(Table.class);

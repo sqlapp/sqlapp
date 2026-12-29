@@ -24,6 +24,7 @@ import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Random;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.util.eval.CachedEvaluator;
 import dev.sqlapp.util.eval.mvel.CachedMvelEvaluator;
@@ -82,7 +83,7 @@ public class WeightedSelectionFunction extends AbstractValueSelectionFunction {
 			// Convert Numbers without narrowing BigInteger or floating-point values to long
 			// first.
 			BigDecimal weight = value instanceof Number ? new BigDecimal(value.toString())
-					: Converters.getDefault().convertObject(value, BigDecimal.class);
+					: SqlappConfig.getDefault().getConverters().convertObject(value, BigDecimal.class);
 			if (weight == null || weight.signum() < 0 || weight.compareTo(BigDecimal.valueOf(Long.MAX_VALUE)) > 0) {
 				throw new IllegalArgumentException("Weight must be finite and between 0 and Long.MAX_VALUE");
 			}

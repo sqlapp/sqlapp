@@ -38,13 +38,13 @@ public interface CacheSizeProperty<T> {
 
 	@SuppressWarnings("unchecked")
 	default T setCacheSize(Number value) {
-		setCacheSize(Converters.getDefault().convertObject(value, Integer.class));
+		setCacheSize(Converters.standard().convertObject(value, Integer.class));
 		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	default T setCacheSize(int value) {
-		setCacheSize(Converters.getDefault().convertObject(value, Integer.class));
+		setCacheSize(Converters.standard().convertObject(value, Integer.class));
 		return (T) this;
 	}
 

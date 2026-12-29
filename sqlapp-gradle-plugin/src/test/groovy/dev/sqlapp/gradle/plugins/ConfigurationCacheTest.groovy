@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
+import org.junit.jupiter.params.provider.ValueSource
 
 import dev.sqlapp.util.JsonConverter
 
@@ -22,38 +23,251 @@ class ConfigurationCacheTest {
 	@TempDir
 	File testProjectDir
 
-	@Test
-	void customScalarConverterRequiresConfigurationCacheDisabled() {
-		new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-custom-converter'\n"
-		new File(testProjectDir, 'input').mkdirs()
-		new File(testProjectDir, 'input/table.xml').bytes = new File('./src/test/resources/convert/table.xml').bytes
-		new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
-tasks.register('convertData', dev.sqlapp.gradle.plugins.ConvertDataTask) {
-    directory = file('input')
-    includes.add('**/*.*')
-    outputDirectory = layout.buildDirectory.dir('converted')
-    outputFileType = 'json'
-    converters.put(String, new dev.sqlapp.data.converter.StringConverter(useIntern: true))
-    doLast { task ->
-        assert task.converters.converters.convertObject(new String('custom-value'), String).is('custom-value'.intern())
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    void replayMigrationsReusesConfigurationCacheAndAlwaysRuns(boolean baseline) {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-replay'\n"
+        def sql = new File(testProjectDir, 'sql'); sql.mkdirs()
+        new File(sql, '1_create.sql').text = 'CREATE TABLE T(ID INT);'
+        if (baseline) {
+            new File(sql, '1_create.sql').text = 'INVALID COVERED SQL;'
+            new File(testProjectDir, 'baseline.xml').text = '<schema name="PUBLIC"><tables><table name="T"><columns><column name="ID" dataType="INT"/></columns></table></tables></schema>'
+        }
+        def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
+        def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+migration {
+    sqlDirectory = file('sql')
+    lastChangeNumber = '0'
+    showVersionOnly = true
+    dataSource { jdbcUrl = 'jdbc:must-never-be-opened:production' }
+}
+replayMigrations {
+    ${baseline ? "baselineSchemaFile = layout.projectDirectory.file('baseline.xml'); baselineVersion = 1L" : ''}
+    runtimeClasspath.from(files(${hsqlDriver}, ${hsqlDialect}))
+    replayEnabled = true
+    outputFile = layout.buildDirectory.file('schema/before.xml')
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:ccreplay'
+        username = 'SA'
+        password = ''
     }
 }
 """
-		def runner = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
-		for (boolean isolatedProjects : [false, true]) {
-			List<String> args = [':convertData', '--configuration-cache', '--offline']
-			if (isolatedProjects) {
-				args.add('-Dorg.gradle.unsafe.isolated-projects=true')
-			}
-			def failure = runner.withArguments(args).buildAndFail()
-			assertTrue(failure.output.contains("error writing value of type 'java.util.Locale'"), failure.output)
-			assertTrue(failure.output.contains('Configuration cache entry discarded'), failure.output)
-		}
-		// Keep the real customization intact, and verify the documented workaround.
-		def result = runner.withArguments(':convertData', '--no-configuration-cache', '--offline').build()
-		assertEquals(TaskOutcome.SUCCESS, result.task(':convertData').outcome, result.output)
-		assertEquals('[]', new File(testProjectDir, 'build/converted/input/table.json').getText('UTF-8').trim())
-	}
+        def runner = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
+                .withArguments(':replayMigrations', '--configuration-cache', '--offline',
+                        '-Dorg.gradle.unsafe.isolated-projects=true', '--stacktrace')
+        def first = runner.build()
+        assertEquals(TaskOutcome.SUCCESS, first.task(':replayMigrations').outcome)
+        assertTrue(first.output.contains('Configuration cache entry stored'), first.output)
+        def second = runner.build()
+        assertEquals(TaskOutcome.SUCCESS, second.task(':replayMigrations').outcome)
+        assertTrue(second.output.contains('Reusing configuration cache'), second.output)
+        assertTrue(new File(testProjectDir, 'build/schema/before.xml').text.contains('name="T"'))
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    void runnableReplayExampleExecutesWithTheLocalPlugin(boolean baseline) {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'replay-example'\n"
+        def example = new File('../examples/gradle').canonicalFile
+        new File(testProjectDir, 'replay.gradle').bytes = new File(example, 'replay.gradle').bytes
+        new File(testProjectDir, 'replay-baseline.gradle').bytes = new File(example, 'replay-baseline.gradle').bytes
+        def sql = new File(testProjectDir, 'src/replay/sql'); sql.mkdirs()
+        new File(example, 'src/replay/sql').listFiles().each { source ->
+            new File(sql, source.name).bytes = source.bytes
+        }
+        def baselineSql = new File(testProjectDir, 'src/replay/baseline-sql'); baselineSql.mkdirs()
+        new File(example, 'src/replay/baseline-sql').listFiles().each { source ->
+            new File(baselineSql, source.name).bytes = source.bytes
+        }
+        new File(testProjectDir, 'src/replay/baseline.xml').bytes = new File(example, 'src/replay/baseline.xml').bytes
+        def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
+        def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+apply from: 'replay.gradle'
+${baseline ? "apply from: 'replay-baseline.gradle'" : ''}
+tasks.named('replayMigrations') {
+    runtimeClasspath.from(files(${hsqlDriver}, ${hsqlDialect}))
+}
+"""
+        def result = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
+                .withArguments(':replayMigrations', '--offline', '--stacktrace').build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(':replayMigrations').outcome)
+        def xml = new File(testProjectDir, baseline ? 'build/schema/replay-baseline-before.xml' : 'build/schema/replay-before.xml').text
+        assertTrue(xml.contains('REPLAY_CUSTOMER_VIEW'), xml)
+        assertTrue(xml.contains('EMAIL'), xml)
+        assertTrue(!xml.contains('__sqlapp_replay_history'), xml)
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    void replayGuideExportsAndBothDiffTasksProduceNoSql(boolean multipleSchemas) {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'catalog-replay-example'\n"
+        def example = new File('../examples/gradle').canonicalFile
+        new File(testProjectDir, 'replay-catalog.gradle').bytes = new File(example, 'replay-catalog.gradle').bytes
+        def script = new File(example, 'replay-catalog.gradle').getText('UTF-8').replace('\r\n', '\n')
+        def guide = new File('../docs/gradle-plugin/migration-replay.md').getText('UTF-8').replace('\r\n', '\n')
+        assertTrue(guide.contains('```groovy\n' + script + '```'), 'Execute the exact catalog example from the guide')
+        def sql = new File(testProjectDir, 'sql'); sql.mkdirs()
+        new File(sql, '1_public.sql').text = 'CREATE TABLE PUBLIC.CUSTOMER(ID INT NOT NULL, CONSTRAINT CUSTOMER_PK PRIMARY KEY(ID));'
+        if (multipleSchemas) new File(sql, '2_app.sql').text = 'CREATE SCHEMA APP AUTHORIZATION DBA; CREATE TABLE APP.EVENT(ID INT NOT NULL, CONSTRAINT EVENT_PK PRIMARY KEY(ID));'
+        def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
+        def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+def runtime = files(${hsqlDriver}, ${hsqlDialect})
+migration {
+    sqlDirectory = file('sql')
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:catalog_target'
+        username = 'SA'
+        password = ''
+    }
+}
+tasks.named('migration') { runtimeClasspath.from(runtime) }
+replayMigrations {
+    runtimeClasspath.from(runtime)
+    replayEnabled = true
+    outputFile = layout.buildDirectory.file('schema/before.xml')
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:catalog_replay'
+        username = 'SA'
+        password = ''
+    }
+}
+exportSchemaXml {
+    dependsOn tasks.named('migration')
+    runtimeClasspath.from(runtime)
+    target = 'schema'
+    includeSchemas.add('PUBLIC')
+    excludeObjects.addAll('changelog', 'changelog_repeatable')
+    dumpRows = false
+    outputDirectory = layout.buildDirectory.dir('schema')
+    outputFileName = 'target.xml'
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:catalog_target'
+        username = 'SA'
+        password = ''
+    }
+}
+${multipleSchemas ? "apply from: 'replay-catalog.gradle'" : ''}
+generateDiffSql {
+    dependsOn tasks.named('exportSchemaXml')
+    originalFile = tasks.named('replayMigrations').flatMap { it.outputFile }
+    targetFile = layout.buildDirectory.file('schema/target.xml')
+    outputDirectory = layout.buildDirectory.dir('forward')
+}
+tasks.register('reverseDiff', dev.sqlapp.gradle.plugins.GenerateDiffSqlTask) {
+    dependsOn tasks.named('exportSchemaXml')
+    originalFile = layout.buildDirectory.file('schema/target.xml')
+    targetFile = tasks.named('replayMigrations').flatMap { it.outputFile }
+    outputDirectory = layout.buildDirectory.dir('reverse')
+}
+"""
+        def result = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
+                .withArguments(':generateDiffSql', ':reverseDiff', '--offline', '--stacktrace').build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(':generateDiffSql').outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(':reverseDiff').outcome)
+        ['forward', 'reverse'].each { name ->
+            def directory = new File(testProjectDir, 'build/' + name)
+            assertTrue(!directory.exists() || directory.listFiles().length == 0, directory.path)
+        }
+        def before = dev.sqlapp.data.schemas.SchemaUtils.readXml(new File(testProjectDir, 'build/schema/before.xml'))
+        def target = dev.sqlapp.data.schemas.SchemaUtils.readXml(new File(testProjectDir, 'build/schema/target.xml'))
+        if (multipleSchemas) {
+            assertEquals(['APP', 'PUBLIC'], before.schemas.collect { it.name })
+            assertEquals(before.schemas.collect { it.name }, target.schemas.collect { it.name })
+            assertTrue(target.roles.isEmpty())
+            assertTrue(target.users.isEmpty())
+            assertTrue(target.settings.isEmpty())
+            assertTrue(target.objectPrivileges.isEmpty())
+        } else {
+            assertEquals('PUBLIC', before.name)
+            assertEquals('PUBLIC', target.name)
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(['false, false', 'false, true', 'true, false', 'true, true'])
+    void declarativeConvertersReuseCache(boolean isolated, boolean factory) {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-converters'\n"
+        new File(testProjectDir, 'input').mkdirs()
+        new File(testProjectDir, 'input/items.jsonl').text = '{"NAME":"  item  ","VALUE":12,"FLAG":true}\n'
+        File customClasses = new File(testProjectDir, 'custom-classes'); customClasses.mkdirs()
+        File converterSource = new File(testProjectDir, 'PrefixConverter.java')
+        converterSource.text = '''public class PrefixConverter extends dev.sqlapp.data.converter.StringConverter {
+    private String prefix;
+    public void setPrefix(String prefix) { this.prefix = prefix; }
+    public String format(String value) { return value == null ? null : prefix + value.trim(); }
+}'''
+        File factorySource = new File(testProjectDir, 'PrefixFactory.java')
+        factorySource.text = '''public class PrefixFactory implements dev.sqlapp.gradle.plugins.extension.ConverterFactory {
+    public dev.sqlapp.data.converter.Converter<?> create(dev.sqlapp.data.converter.Converters registry, java.util.Map<String, String> parameters) {
+        PrefixConverter converter = new PrefixConverter();
+        converter.setPrefix(parameters.get("prefix"));
+        return converter;
+    }
+}'''
+        String compileClasspath = [dev.sqlapp.data.converter.StringConverter,
+                dev.sqlapp.gradle.plugins.extension.ConverterFactory].collect {
+                    new File(it.protectionDomain.codeSource.location.toURI()).path
+                }.join(File.pathSeparator)
+        assertEquals(0, javax.tools.ToolProvider.systemJavaCompiler.run(null, null, null,
+                '-classpath', compileClasspath, '-d', customClasses.path, converterSource.path, factorySource.path))
+        String registration = factory
+                ? "registerFactory(String, 'PrefixFactory', [prefix: 'custom:'])"
+                : "register(String, 'PrefixConverter', [prefix: 'custom:'])"
+        new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+tasks.register('convertData', dev.sqlapp.gradle.plugins.ConvertDataTask) {
+    directory = file('input')
+    includes.add('**/*.jsonl')
+    outputDirectory = layout.buildDirectory.dir('converted')
+    outputFileType = 'csv'
+    runtimeClasspath.from(files('custom-classes'))
+    converters {
+        number { outputPattern = '000.00'; locale = 'en-US' }
+        booleanValues { trueString = 'true' }
+        string { trim = 'BOTH' }
+        forType(Integer) { outputPattern = '0000' }
+        ${registration}
+    }
+    doLast { task ->
+        def registry = task.internalCommand().converters
+        assert registry.convertString(12) == '0012'
+        assert registry.convertString(true) == 'true'
+        assert registry.convertString('  item  ') == 'custom:item'
+    }
+}
+"""
+        runTwiceWithConfigCache(':convertData', isolated, {
+            def csv = new File(testProjectDir, 'build/converted/input/items.csv').getText('UTF-8')
+            assertTrue(csv.contains('custom:item'), csv)
+            assertTrue(csv.contains('true'), csv)
+            assertTrue(csv.contains('012.00'), csv)
+        })
+    }
+
+    @Test
+    void converterExampleExecutesWithCache() {
+        new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-converter-example'\n"
+        new File(testProjectDir, 'build.gradle').text = "plugins { id 'dev.sqlapp.db' }\n" +
+                new File('../examples/gradle/converters.gradle').getText('UTF-8')
+        def input = new File(testProjectDir, 'src/converters'); input.mkdirs()
+        new File(input, 'items.jsonl').text = new File('../examples/gradle/src/converters/items.jsonl').getText('UTF-8')
+        runTwiceWithConfigCache(':convertFormattedCsv', true, {
+            def outputs = []
+            new File(testProjectDir, 'build/formatted-csv').eachFileRecurse { if (it.name == 'items.csv') outputs.add(it) }
+            assertEquals(1, outputs.size())
+            String text = outputs[0].getText('UTF-8')
+            assertTrue(text.contains('012.00'), text)
+            assertTrue(text.contains('sample'), text)
+            assertTrue(!text.contains('  sample  '), text)
+        })
+    }
 
 	@ParameterizedTest
 	@CsvSource(['false, false', 'false, true', 'true, false', 'true, true'])

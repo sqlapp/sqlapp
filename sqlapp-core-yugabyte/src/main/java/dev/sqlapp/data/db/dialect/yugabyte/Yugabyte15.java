@@ -145,4 +145,9 @@ public class Yugabyte15 extends Postgres150 {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.yugabyte.purge.YugabyteRowPurgeSupport(this);
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return false;
+	}
 }

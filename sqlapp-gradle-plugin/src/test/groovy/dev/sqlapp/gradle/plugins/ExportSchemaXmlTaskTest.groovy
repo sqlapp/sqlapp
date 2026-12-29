@@ -28,6 +28,39 @@ import org.junit.jupiter.api.io.TempDir
 import com.zaxxer.hikari.HikariConfig
 
 class ExportSchemaXmlTaskTest extends AbstractTaskTest{
+	@Test
+	void tableSelectionPropertiesReachTheExportCommand() {
+		String url = 'jdbc:hsqldb:mem:exportselection' + UUID.randomUUID().toString().replace('-', '')
+		try (def connection = java.sql.DriverManager.getConnection(url, 'SA', '')) {
+			connection.createStatement().withCloseable { statement ->
+				statement.execute('CREATE TABLE CUSTOMER(ID INT)')
+				statement.execute('CREATE TABLE TEMPORARY_WORK(ID INT)')
+				statement.execute('CREATE TABLE OTHER(ID INT)')
+			}
+			Project project = createProject(testProjectDir)
+			def task = project.tasks.register('filteredExport', ExportSchemaXmlTask) {
+				dataSource {
+					driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+					jdbcUrl = url
+					username = 'SA'
+					password = ''
+				}
+				target = 'schema'
+				includeSchemas.add('PUBLIC')
+				includeTables.addAll('CUSTOMER', 'TEMPORARY_WORK')
+				excludeTables.add('TEMPORARY_WORK')
+				dumpRows = false
+				outputDirectory = testOutputDir
+				outputFileName = 'filtered.xml'
+			}.get()
+			task.exec()
+			def schema = dev.sqlapp.data.schemas.SchemaUtils.readXml(new File(testOutputDir, 'filtered.xml'))
+			assertEquals(['CUSTOMER'], schema.tables.collect { it.name })
+			assertEquals(['CUSTOMER', 'TEMPORARY_WORK'], task.internalCommand().includeTables.toList())
+			assertEquals(['TEMPORARY_WORK'], task.internalCommand().excludeTables.toList())
+			connection.createStatement().withCloseable { it.execute('SHUTDOWN') }
+		}
+	}
 	@TempDir
 	protected File testOutputDir;
 	@Test

@@ -23,11 +23,11 @@ import java.io.File;
 import java.sql.Connection;
 import java.util.List;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.db.command.properties.FilesProperty;
 import dev.sqlapp.data.db.command.properties.SchemaOptionsProperty;
 import dev.sqlapp.data.db.command.properties.SqlExecutorProperty;
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.sql.DefaultSqlExecutor;
 import dev.sqlapp.data.db.sql.SqlExecutor;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.DbCommonObject;
@@ -53,7 +53,11 @@ public abstract class AbstractFile2DataSourceCommand<T> extends AbstractSchemaDa
 	/** Schema model objects supplied directly instead of, or with, XML files. */
 	private List<DbCommonObject<?>> schemaObjects = null;
 
-	private SqlExecutor sqlExecutor = DefaultSqlExecutor.getInstance();
+	private SqlExecutor sqlExecutor = null;
+
+	public SqlExecutor getSqlExecutor() {
+		return sqlExecutor != null ? sqlExecutor : SqlappConfig.getDefault().getSqlExecutor();
+	}
 
 	/*
 	 * (non-Javadoc)

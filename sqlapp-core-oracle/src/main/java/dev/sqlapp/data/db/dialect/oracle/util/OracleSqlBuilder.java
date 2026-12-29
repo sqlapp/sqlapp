@@ -665,7 +665,7 @@ public class OracleSqlBuilder extends AbstractSqlBuilder<OracleSqlBuilder> {
 
 	public OracleSqlBuilder oracleProperty(String key, String value) {
 		if ("LOGGING".equalsIgnoreCase(key)) {
-			Boolean bool = Converters.getDefault().convertObject(value, Boolean.class);
+			Boolean bool = Converters.standard().convertObject(value, Boolean.class);
 			if (bool != null && bool.booleanValue()) {
 				_add("LOGGING");
 			} else {

@@ -44,6 +44,9 @@ final class JdbcDriverJarFixture {
 						 @Override public java.sql.Connection connect(String url, java.util.Properties props) throws java.sql.SQLException {
 						  if (!acceptsURL(url)) return null;
 						  if (Thread.currentThread().getContextClassLoader() != getClass().getClassLoader()) throw new java.sql.SQLException("Missing connection context loader");
+						  if (url.contains("requires-properties") && (!"required-value".equals(props.getProperty("requiredOption"))
+						    || !"SA".equals(props.getProperty("user")) || !"".equals(props.getProperty("password"))))
+						    throw new java.sql.SQLException("Missing driver properties or incorrect credential precedence");
 						  return super.connect("jdbc:hsqldb:mem:" + url.substring(prefix.length()), props);
 						 }
 						}

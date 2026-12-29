@@ -61,8 +61,7 @@ final class EditorFileShortcuts {
 		};
 		owner.getActionMap().put(id, action);
 		editor.getActionMap().put(id, action);
-		for (final String modifier : new String[] { "control ", "meta " }) {
-			final var stroke = KeyStroke.getKeyStroke(modifier + keys);
+		for (final KeyStroke stroke : MenuShortcuts.of(keys)) {
 			owner.getInputMap(JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT).put(stroke, id);
 			editor.getInputMap().put(stroke, id);
 		}

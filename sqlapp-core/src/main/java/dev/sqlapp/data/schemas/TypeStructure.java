@@ -5,22 +5,42 @@ import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
- * Immutable anonymous column type structure, independent of named schema Types.
- * Scalar names retain native spelling. The compact XML notation uses
- * LIST&lt;T&gt;, ARRAY&lt;T,n&gt;, MAP&lt;K,V&gt;, STRUCT&lt;"field":T&gt; and
- * UNION. This notation describes metadata; it is not executable SQL.
+ * Immutable column type structure, covering anonymous nested types and root
+ * named-Type references. Scalar names retain native spelling. The compact XML
+ * notation uses LIST&lt;T&gt;, ARRAY&lt;T,n&gt;, MAP&lt;K,V&gt;,
+ * STRUCT&lt;"field":T&gt;, UNION and TYPE&lt;"schema"."name"&gt;. This notation
+ * describes metadata; it is not executable SQL.
  */
-public record TypeStructure(Kind kind, String scalarName, List<Field> fields, List<TypeStructure> arguments,
-		Integer cardinality) {
+public record TypeStructure(Kind kind, String scalarName, NamedTypeName namedType, List<Field> fields,
+		List<TypeStructure> arguments, Integer cardinality) {
 
 	public enum Kind {
-		SCALAR, LIST, ARRAY, MAP, STRUCT, UNION
+		SCALAR, LIST, ARRAY, MAP, STRUCT, UNION, TYPE
+	}
+
+	/**
+	 * Immutable identifier for a named schema Type reference. Preserves valid
+	 * identifier spaces and Unicode without trimming or case folding.
+	 */
+	public record NamedTypeName(String schemaName, String name) {
+		public NamedTypeName {
+			if (name == null || name.isEmpty())
+				throw new IllegalArgumentException("Named type requires a nonempty name");
+			if (schemaName != null && schemaName.isEmpty())
+				throw new IllegalArgumentException("Named type schema cannot be empty");
+		}
+
+		public NamedTypeName(String name) {
+			this(null, name);
+		}
 	}
 
 	public record Field(String name, TypeStructure type, Boolean nullable) {
 		public Field {
 			Objects.requireNonNull(name, "field name");
 			Objects.requireNonNull(type, "field type");
+			if (type.kind() == Kind.TYPE)
+				throw new IllegalArgumentException("Nested TYPE reference is not supported inside " + name);
 		}
 
 		public Field(String name, TypeStructure type) {
@@ -37,6 +57,11 @@ public record TypeStructure(Kind kind, String scalarName, List<Field> fields, Li
 				throw new IllegalArgumentException("Scalar type requires a name");
 		} else if (scalarName != null)
 			throw new IllegalArgumentException("Only scalar types have scalar names");
+		if (kind == Kind.TYPE) {
+			if (namedType == null)
+				throw new IllegalArgumentException("TYPE requires a namedType");
+		} else if (namedType != null)
+			throw new IllegalArgumentException("Only TYPE has a namedType");
 		int count = switch (kind) {
 		case LIST, ARRAY -> 1;
 		case MAP -> 2;
@@ -44,6 +69,10 @@ public record TypeStructure(Kind kind, String scalarName, List<Field> fields, Li
 		};
 		if (arguments.size() != count)
 			throw new IllegalArgumentException("Invalid type argument count for " + kind);
+		for (TypeStructure arg : arguments) {
+			if (arg.kind() == Kind.TYPE)
+				throw new IllegalArgumentException("Nested TYPE reference is not supported inside " + kind);
+		}
 		if (kind != Kind.STRUCT && kind != Kind.UNION && !fields.isEmpty())
 			throw new IllegalArgumentException("Only STRUCT/UNION have fields");
 		if (kind == Kind.UNION && fields.isEmpty())
@@ -55,27 +84,39 @@ public record TypeStructure(Kind kind, String scalarName, List<Field> fields, Li
 	}
 
 	public static TypeStructure scalar(String name) {
-		return new TypeStructure(Kind.SCALAR, name, List.of(), List.of(), null);
+		return new TypeStructure(Kind.SCALAR, name, null, List.of(), List.of(), null);
+	}
+
+	public static TypeStructure namedType(String name) {
+		return namedType(null, name);
+	}
+
+	public static TypeStructure namedType(String schemaName, String name) {
+		return namedType(new NamedTypeName(schemaName, name));
+	}
+
+	public static TypeStructure namedType(NamedTypeName namedType) {
+		return new TypeStructure(Kind.TYPE, null, namedType, List.of(), List.of(), null);
 	}
 
 	public static TypeStructure list(TypeStructure element) {
-		return new TypeStructure(Kind.LIST, null, List.of(), List.of(element), null);
+		return new TypeStructure(Kind.LIST, null, null, List.of(), List.of(element), null);
 	}
 
 	public static TypeStructure array(TypeStructure element, int size) {
-		return new TypeStructure(Kind.ARRAY, null, List.of(), List.of(element), size);
+		return new TypeStructure(Kind.ARRAY, null, null, List.of(), List.of(element), size);
 	}
 
 	public static TypeStructure map(TypeStructure key, TypeStructure value) {
-		return new TypeStructure(Kind.MAP, null, List.of(), List.of(key, value), null);
+		return new TypeStructure(Kind.MAP, null, null, List.of(), List.of(key, value), null);
 	}
 
 	public static TypeStructure struct(List<Field> fields) {
-		return new TypeStructure(Kind.STRUCT, null, fields, List.of(), null);
+		return new TypeStructure(Kind.STRUCT, null, null, fields, List.of(), null);
 	}
 
 	public static TypeStructure union(List<Field> fields) {
-		return new TypeStructure(Kind.UNION, null, fields, List.of(), null);
+		return new TypeStructure(Kind.UNION, null, null, fields, List.of(), null);
 	}
 
 	public TypeStructure elementType() {
@@ -115,6 +156,9 @@ public record TypeStructure(Kind kind, String scalarName, List<Field> fields, Li
 									+ (f.nullable() == null ? "" : f.nullable() ? " NULL" : " NOT NULL"))
 							.collect(Collectors.joining(","))
 					+ ">";
+		case TYPE ->
+			"TYPE<" + (namedType.schemaName() == null ? "" : quote(namedType.schemaName()) + ".")
+					+ quote(namedType.name()) + ">";
 		};
 	}
 
@@ -190,6 +234,26 @@ public record TypeStructure(Kind kind, String scalarName, List<Field> fields, Li
 				kind = Kind.valueOf(text.substring(start, pos));
 			} catch (IllegalArgumentException e) {
 				throw error();
+			}
+			if (kind == Kind.TYPE) {
+				if (depth > 0)
+					throw new IllegalArgumentException("Nested TYPE reference is not supported at " + start);
+				need("<");
+				int firstPos = pos;
+				String first = quoted();
+				if (first.isEmpty())
+					throw new IllegalArgumentException("Invalid type structure at " + firstPos + ": empty identifier");
+				if (take(".")) {
+					int secondPos = pos;
+					String second = quoted();
+					if (second.isEmpty())
+						throw new IllegalArgumentException(
+								"Invalid type structure at " + secondPos + ": empty identifier");
+					need(">");
+					return namedType(first, second);
+				}
+				need(">");
+				return namedType(first);
 			}
 			need("<");
 			TypeStructure result;

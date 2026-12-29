@@ -67,6 +67,10 @@ import dev.sqlapp.jdbc.sql.node.SqlNode;
  * 
  */
 public class PostgresSchemaReader extends SchemaReader {
+	@Override
+	public boolean isSystemSchema(String name) {
+		return name != null && ("information_schema".equals(name) || name.startsWith("pg_"));
+	}
 
 	protected PostgresSchemaReader(Dialect dialect) {
 		super(dialect);

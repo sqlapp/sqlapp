@@ -30,6 +30,17 @@ class PostgresSchemaRecreationTest extends AbstractPostgresSqlFactoryTest {
 	}
 
 	@Test
+	void rejectsEnumLabelReorderingInsteadOfSilentlyOmittingIt() {
+		var original = new dev.sqlapp.data.schemas.Domain("status").setDataType(DataType.ENUM);
+		original.getValues().addAll(java.util.List.of("ready", "done"));
+		var target = original.clone();
+		target.getValues().clear();
+		target.getValues().addAll(java.util.List.of("done", "ready"));
+		assertThrows(UnsupportedOperationException.class,
+				() -> sqlFactoryRegistry.createSql(original.diff(target)));
+	}
+
+	@Test
 	void recreatesEnumAndDomainWithSchemaAndEscapedLabels() {
 		var registry = sqlFactoryRegistry;
 		registry.getOptions().setDecorateSchemaName(true);

@@ -270,7 +270,7 @@ public class JdbcDynamicRowIteratorHandler implements RowIteratorHandler {
 		protected ResultSet createResultSet() throws SQLException {
 			try (var scope = dev.sqlapp.data.db.datatype.JdbcReadScope.prepare(statement, table, dialect)) {
 				final ResultSet resultSet = statement.executeQuery();
-				resultSet.setFetchSize(fetchSize);
+				resultSet.setFetchSize(Math.min(fetchSize, dialect.getMaxFetchSize()));
 				return resultSet;
 			}
 		}

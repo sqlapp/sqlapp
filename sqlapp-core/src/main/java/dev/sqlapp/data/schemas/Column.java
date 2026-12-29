@@ -101,79 +101,62 @@ public final class Column extends AbstractColumn<Column>
 	private boolean hidden = false;
 	/** MaskingFunction */
 	private String maskingFunction = null;
-	private Domain domain;
-	private String domainColumnName;
-	private transient DomainColumn domainColumn;
+	private final DomainReferenceState domainReference = new DomainReferenceState();
+
+	DomainReferenceState domainReferenceState() {
+		return domainReference;
+	}
 
 	public String getDomainColumnName() {
-		if (domainColumn != null)
-			return domainColumn.getName();
-		if (getDomain() != null && domainColumnName != null) {
-			domainColumn = getDomain().getColumns().get(domainColumnName);
-		}
-		return domainColumn == null ? domainColumnName : domainColumn.getName();
+		return domainReference.getDomainColumnName(this);
 	}
 
 	public Column setDomainColumnName(String name) {
-		domainColumnName = name;
-		domainColumn = null;
-		getDomainColumnName();
+		domainReference.setDomainColumnName(name);
 		return this;
 	}
 
 	/**
-	 * Resolves within this catalog/schema and retains the canonical object for
-	 * rename propagation.
+	 * Resolves within this catalog/schema without mutating the stored identity.
 	 */
 	public Domain getDomain() {
-		if (domain != null)
-			domain = SchemaUtils.getDomainFromParent(domain, this);
-		return domain;
+		return domainReference.getDomain(this);
 	}
 
 	@Override
 	protected void validate() {
 		super.validate();
-		getDomain();
-		getDomainColumnName();
 	}
 
 	public Column setDomain(Domain domain) {
-		this.domain = domain;
-		domainColumn = null;
-		if (domain == null)
-			domainColumnName = null;
+		domainReference.setDomain(domain);
 		return this;
 	}
 
 	public String getDomainName() {
-		return getDomain() == null ? null : getDomain().getName();
+		return domainReference.getDomainName();
 	}
 
 	public String getDomainSchemaName() {
-		return getDomain() == null ? null : getDomain().getSchemaName();
+		return domainReference.getDomainSchemaName();
 	}
 
 	public Column setDomainName(String name) {
-		// Naming the domain already set keeps its definition (data type, length...).
-		if (domain != null && name != null && name.equals(domain.getName())) {
-			return this;
-		}
-		String schema = getDomainSchemaName();
-		domain = name == null ? null : new Domain(name).setSchemaName(schema);
-		domainColumn = null;
-		if (name == null)
-			domainColumnName = null;
+		domainReference.setDomainName(name);
 		return this;
 	}
 
 	public Column setDomainSchemaName(String schema) {
-		if (domain != null && java.util.Objects.equals(schema, domain.getSchemaName())) {
-			return this;
-		}
-		String name = getDomainName();
-		domain = new Domain(name).setSchemaName(schema);
-		domainColumn = null;
+		domainReference.setDomainSchemaName(schema);
+		return this;
+	}
+
+	public DomainReferenceSemantics getDomainReferenceSemantics() {
+		return domainReference.getDomainReferenceSemantics();
+	}
+
+	public Column setDomainReferenceSemantics(DomainReferenceSemantics semantics) {
+		domainReference.setDomainReferenceSemantics(semantics);
 		return this;
 	}
 
@@ -191,9 +174,7 @@ public final class Column extends AbstractColumn<Column>
 			return false;
 		}
 		final Column val = (Column) obj;
-		if (!equals("domainName", val, getDomainName(), val.getDomainName(), equalsHandler)
-				|| !equals("domainSchemaName", val, getDomainSchemaName(), val.getDomainSchemaName(), equalsHandler)
-				|| !equals("domainColumnName", val, getDomainColumnName(), val.getDomainColumnName(), equalsHandler)) {
+		if (!NamedTypeReferences.domainBindingEquals(this, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaProperties.CHECK, val, equalsHandler)) {
@@ -222,60 +203,129 @@ public final class Column extends AbstractColumn<Column>
 		return this.getCheckConstraint().getExpression();
 	}
 
+	private static final DefaultConverter DEFAULT_CONVERTER = new DefaultConverter();
+
 	@Override
 	protected void cloneProperties(final Column clone) {
 		super.cloneProperties(clone);
-		clone.setConverter(this.getConverter());
+		if (this.converter != null) {
+			clone.setConverter(this.converter);
+		}
+		if (this.formatter != null) {
+			clone.setFormatter(this.formatter);
+		}
 		clone.setExtendedProperties(cloneMap(getExtendedProperties()));
 		clone.setCheckConstraint(this.getCheckConstraint() == null ? null : this.getCheckConstraint().clone());
-		clone.domain = getDomain() == null ? null : new Domain(getDomainName()).setSchemaName(getDomainSchemaName());
-		clone.domainColumnName = getDomainColumnName();
+		this.domainReference.copyTo(clone.domainReference);
 	}
 
 	@SuppressWarnings("rawtypes")
 	public ConvertObject getConverter() {
-		if (converter == null) {
-			if (getDialect() != null) {
-				converter = getDialect().getColumnValueConverter(this);
+		return getConverter(Converters.standard());
+	}
+
+	@SuppressWarnings("rawtypes")
+	public ConvertObject getConverter(final Converters fallback) {
+		if (this.converter != null) {
+			return this.converter;
+		}
+		if (getDialect() != null) {
+			final ConvertObject<?> dialectConverter = getDialect().getColumnValueConverter(this);
+			if (dialectConverter != null) {
+				return dialectConverter;
 			}
 		}
-		if (converter == null) {
-			if (this.getArrayDimension() > 0) {
-				converter = new DefaultConverter();
-			} else if (this.getDataType() != null) {
-				if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
-					converter = new IntervalColumnConverter(this.getDataType());
-				} else {
-					converter = Converters.getDefault().getConverter(this.getDataType().getDefaultClass());
-				}
+		if (this.getArrayDimension() > 0) {
+			return DEFAULT_CONVERTER;
+		}
+		final AbstractColumn<?> valueTypeSource = effectiveValueTypeSource();
+		if (valueTypeSource == null) {
+			return DEFAULT_CONVERTER;
+		}
+		if (valueTypeSource.getArrayDimension() > 0) {
+			return DEFAULT_CONVERTER;
+		}
+		final DataType effectiveDataType = valueTypeSource.getDataType();
+		if (effectiveDataType != null && effectiveDataType != DataType.DOMAIN) {
+			if (effectiveDataType.getMetaTtype() == MetaType.INTERVAL) {
+				return new IntervalColumnConverter(effectiveDataType);
 			}
-			if (converter == null) {
-				converter = new DefaultConverter();
+			final Converters registry = fallback != null ? fallback : Converters.standard();
+			final ConvertObject<?> resolved = registry.getConverter(effectiveDataType.getDefaultClass());
+			if (resolved != null) {
+				return resolved;
 			}
 		}
-		return converter;
+		return DEFAULT_CONVERTER;
 	}
 
 	@SuppressWarnings("rawtypes")
 	public Formatter getFormatter() {
-		if (formatter == null) {
-			if (getDialect() != null) {
-				formatter = getDialect().getColumnValueConverter(this);
+		return getFormatter(Converters.standard());
+	}
+
+	@SuppressWarnings("rawtypes")
+	public Formatter getFormatter(final Converters fallback) {
+		if (this.formatter != null) {
+			return this.formatter;
+		}
+		if (getDialect() != null) {
+			final Formatter<?> dialectFormatter = getDialect().getColumnValueConverter(this);
+			if (dialectFormatter != null) {
+				return dialectFormatter;
 			}
 		}
-		if (formatter == null) {
-			if (this.getDataType() != null) {
-				if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
-					formatter = new IntervalColumnConverter(this.getDataType());
-				} else {
-					formatter = Converters.getDefault().getConverter(this.getDataType().getDefaultClass());
-				}
+		final Converters registry = fallback != null ? fallback : Converters.standard();
+		if (this.getArrayDimension() > 0) {
+			return (Formatter<Object>) registry::convertString;
+		}
+		final AbstractColumn<?> valueTypeSource = effectiveValueTypeSource();
+		if (valueTypeSource == null) {
+			return DEFAULT_CONVERTER;
+		}
+		if (valueTypeSource.getArrayDimension() > 0) {
+			return (Formatter<Object>) registry::convertString;
+		}
+		final DataType effectiveDataType = valueTypeSource.getDataType();
+		if (effectiveDataType != null && effectiveDataType != DataType.DOMAIN) {
+			if (effectiveDataType.getMetaTtype() == MetaType.INTERVAL) {
+				return new IntervalColumnConverter(effectiveDataType);
 			}
-			if (formatter == null) {
-				formatter = new DefaultConverter();
+			final Formatter<?> resolved = registry.getConverter(effectiveDataType.getDefaultClass());
+			if (resolved != null) {
+				return resolved;
 			}
 		}
-		return formatter;
+		return DEFAULT_CONVERTER;
+	}
+
+	/**
+	 * For a valid resolved TYPE_NAME Domain binding, derives value conversion from
+	 * the target Domain (or selected component) rather than the column's DOMAIN
+	 * marker. ASSOCIATION and unknown usage semantics keep the physical column.
+	 */
+	private AbstractColumn<?> effectiveValueTypeSource() {
+		final NamedTypeReferenceResolution res = inspectNamedTypeReference();
+		if (!res.isValidBinding()) {
+			return this;
+		}
+		if (res.effectiveSemantics() != DomainReferenceSemantics.TYPE_NAME) {
+			// ASSOCIATION and unknown usage semantics keep physical column conversion.
+			return this;
+		}
+		if (res.identity().kind() != NamedTypeReferenceKind.DOMAIN) {
+			return null;
+		}
+		if (res.status() != NamedTypeReferenceStatus.RESOLVED) {
+			return null;
+		}
+		if (res.targetComponent() != null) {
+			return res.targetComponent();
+		}
+		if (res.target() instanceof Domain domain) {
+			return domain;
+		}
+		return null;
 	}
 
 	public Column setConverter(final ConvertObject<?> converter) {
@@ -498,9 +548,7 @@ public final class Column extends AbstractColumn<Column>
 			stax.writeAttribute(SchemaProperties.CHECK, this);
 		stax.writeAttribute(SchemaProperties.MASKING_FUNCTION, this);
 		stax.writeAttribute(SchemaProperties.ON_UPDATE, this);
-		stax.writeAttribute("domainName", getDomainName());
-		stax.writeAttribute("domainSchemaName", getDomainSchemaName());
-		stax.writeAttribute("domainColumnName", getDomainColumnName());
+		this.domainReference.writeXmlAttributes(this, stax);
 		if (this.isHidden()) {
 			stax.writeAttribute(SchemaProperties.HIDDEN, this);
 		}
@@ -540,6 +588,13 @@ public final class Column extends AbstractColumn<Column>
 					@Override
 					public void setValue(Column target, String name, String value) {
 						target.setDomainColumnName(value);
+					}
+				});
+				register("domainReferenceSemantics", new AbstractSetValue<Column, String>() {
+					@Override
+					public void setValue(Column target, String name, String value) {
+						target.setDomainReferenceSemantics(
+								isEmpty(value) ? null : DomainReferenceSemantics.valueOf(value));
 					}
 				});
 				register("checkConstraint", new AbstractSetValue<Column, CheckConstraint>() {

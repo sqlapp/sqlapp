@@ -27,9 +27,9 @@ import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
-import dev.sqlapp.data.schemas.ColumnRenameDeclarationException;
+import dev.sqlapp.data.schemas.RenameDeclarationException;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.DbObject;
@@ -49,6 +49,7 @@ import dev.sqlapp.data.schemas.SchemaObjectProperties;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.State;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TableRenames;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.data.schemas.diagnostics.ColumnTypes.Comparison;
 import dev.sqlapp.data.schemas.properties.CatalogNameProperty;
@@ -108,16 +109,19 @@ public final class DdlRiskAnalyzer {
 		final DiagnosticPolicy policy = options.policy();
 		policy.validate(DdlRiskRules.ALL);
 		final DatabaseCondition database = resolveDatabase(before, after, options);
-		final EqualsHandler equalsHandler = options.equalsHandler() != null ? options.equalsHandler()
-				: new DefaultSchemaEqualsHandler();
-		final List<ConfigurationDiagnostic> renameDiagnostics = checkRenames(before, after, equalsHandler);
+		final List<ConfigurationDiagnostic> renameDiagnostics = new ArrayList<>();
+		final TableRenames renames = applyRenames(before, after, options.equalsHandler() != null
+				? options.equalsHandler()
+				: new DefaultSchemaEqualsHandler(), renameDiagnostics);
+		final EqualsHandler equalsHandler = renames.equalsHandler();
 		final DbObjectDifference difference;
 		try {
-			difference = ((DbObject) before).diff((DbObject) after, equalsHandler);
-		} catch (final ColumnRenameDeclarationException e) {
+			difference = ((DbObject) renames.before()).diff((DbObject) after, equalsHandler);
+		} catch (final RenameDeclarationException e) {
 			throw new DiagnosticConfigurationException(e.getMessage());
 		}
-		final Walker walker = new Walker(equalsHandler, catalogOf(before), catalogOf(after), database);
+		final Walker walker = new Walker(equalsHandler, catalogOf(renames.before()), catalogOf(after), database);
+		renames.renamed().forEach(walker::renamedTable);
 		if (difference.getState().isChanged()) {
 			walker.node(difference);
 		}
@@ -140,7 +144,7 @@ public final class DdlRiskAnalyzer {
 				options.sqlFiles().isEmpty() ? "NOT_CHECKED_NONE_LISTED" : "NOT_ANALYZED",
 				liveData.performed() ? DdlRiskCoverage.UNCHECKED_CATEGORIES_WITH_LIVE_DATA
 						: DdlRiskCoverage.UNCHECKED_CATEGORIES,
-				notes, liveStatus, equalsHandler.getColumnRenameDetection());
+				notes, liveStatus, equalsHandler.getRenameDetection());
 		final int indeterminate = (int) walker.evaluations.stream()
 				.filter(evaluation -> evaluation.outcome() == RuleOutcome.INDETERMINATE).count();
 		final List<ConfigurationDiagnostic> diagnostics = new ArrayList<>(renameDiagnostics);
@@ -160,15 +164,17 @@ public final class DdlRiskAnalyzer {
 	/** Configuration diagnostic code for a declared rename that matches nothing. */
 	public static final String RENAME_UNUSED = "CONFIG_" + ColumnRenameDeclarations.RENAME_UNUSED;
 
-	private static List<ConfigurationDiagnostic> checkRenames(final DbCommonObject<?> before,
-			final DbCommonObject<?> after, final EqualsHandler equalsHandler) {
+	private static TableRenames applyRenames(final DbCommonObject<?> before, final DbCommonObject<?> after,
+			final EqualsHandler equalsHandler, final List<ConfigurationDiagnostic> diagnostics) {
 		try {
-			equalsHandler.validateColumnRenameSettings();
-			return equalsHandler.getColumnRenameDeclarations().check(before, after).warnings().stream()
-					.map(warning -> new ConfigurationDiagnostic("CONFIG_" + warning.code(), DiagnosticSeverity.WARNING,
-							warning.message(), null))
-					.toList();
-		} catch (final ColumnRenameDeclarationException e) {
+			final TableRenames renames = TableRenames.apply(before, after, equalsHandler);
+			renames.warnings().forEach(warning -> diagnostics.add(new ConfigurationDiagnostic(
+					"CONFIG_" + warning.code(), DiagnosticSeverity.WARNING, warning.message(), null)));
+			renames.equalsHandler().getColumnRenameDeclarations().check(renames.before(), after).warnings()
+					.forEach(warning -> diagnostics.add(new ConfigurationDiagnostic("CONFIG_" + warning.code(),
+							DiagnosticSeverity.WARNING, warning.message(), null)));
+			return renames;
+		} catch (final RenameDeclarationException e) {
 			throw new DiagnosticConfigurationException(e.getMessage());
 		}
 	}
@@ -300,10 +306,10 @@ public final class DdlRiskAnalyzer {
 
 	// ---------------------------------------------------------------- walk
 
-	private static final String RENAME_NOTE = "The schema diff inferred a rename (columnRenameDetection INFER), "
+	private static final String RENAME_NOTE = "The schema diff inferred a rename (renameDetection INFER), "
 			+ "so generated SQL renames the column and keeps its data. Confirm that a rename is intended.";
 
-	private static final String DECLARED_RENAME_NOTE = "Declared rename (columnRenameDetection EXPLICIT); generated "
+	private static final String DECLARED_RENAME_NOTE = "Declared rename (renameDetection EXPLICIT); generated "
 			+ "SQL renames the column and keeps its data.";
 
 	/** Collects changes, evaluations and raw findings in diff order. */
@@ -314,6 +320,8 @@ public final class DdlRiskAnalyzer {
 		final List<LiveDataChecks.Plan> plans = new ArrayList<>();
 		/** Table before the change of the modified table being walked. */
 		private Table beforeTable;
+		/** Tables of the renamed copy to those that the database still has. */
+		private final Map<Table, Table> originalTables = new java.util.IdentityHashMap<>();
 		private int changeSequence;
 		private int findingSequence;
 		private final EqualsHandler equalsHandler;
@@ -327,7 +335,7 @@ public final class DdlRiskAnalyzer {
 			this.equalsHandler = equalsHandler;
 			this.beforeCatalog = beforeCatalog;
 			this.afterCatalog = afterCatalog;
-			this.renameSource = equalsHandler.getColumnRenameDetection() == ColumnRenameDetection.EXPLICIT
+			this.renameSource = equalsHandler.getRenameDetection() == RenameDetection.EXPLICIT
 					? RenameSource.DECLARED
 					: RenameSource.INFERRED;
 		}
@@ -353,6 +361,16 @@ public final class DdlRiskAnalyzer {
 					before.getName());
 			return declaration == null || declaration.note() == null ? DECLARED_RENAME_NOTE
 					: DECLARED_RENAME_NOTE + " Note: " + declaration.note();
+		}
+
+		void renamedTable(final TableRenames.Renamed renamed) {
+			originalTables.put(renamed.table(), renamed.original());
+			outOfScope(SchemaChangeKind.RENAME_TABLE, tableTarget(renamed.table()), tableTarget(renamed.original()),
+					OutOfScopeReason.NO_APPLICABLE_RULE, List.of("name"), renamed.original().getName(),
+					renamed.table().getName(),
+					"Declared rename (renameDetection EXPLICIT); generated SQL renames the table and keeps its rows. "
+							+ "SQL text in views, routines and applications that uses the old name is not changed."
+							+ (renamed.declaration().note() == null ? "" : " Note: " + renamed.declaration().note()));
 		}
 
 		void node(final DbObjectDifference difference) {
@@ -433,7 +451,8 @@ public final class DdlRiskAnalyzer {
 				dropTable(before, null);
 				return;
 			}
-			beforeTable = before;
+			// Live data checks read the database, where the table has its old name.
+			beforeTable = originalTables.getOrDefault(before, before);
 			final boolean comparePartitions = DefaultSchemaEqualsHandler.isComparePartitions(difference);
 			final boolean partitionParentChanged = comparePartitions && difference.getChangedProperties()
 					.containsKey(SchemaObjectProperties.PARTITION_PARENT.getLabel());
@@ -870,7 +889,8 @@ public final class DdlRiskAnalyzer {
 		}
 
 		private RenameSource source(final SchemaChangeKind kind) {
-			return kind == SchemaChangeKind.RENAME_COLUMN ? renameSource : null;
+			return kind == SchemaChangeKind.RENAME_COLUMN || kind == SchemaChangeKind.RENAME_TABLE ? renameSource
+					: null;
 		}
 
 		private String nextChangeId() {

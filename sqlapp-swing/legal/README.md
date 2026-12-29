@@ -63,10 +63,10 @@ From the repository root:
 against the registry and validates every JAR, embedded notice and supplemental
 file hash. It generates `legal/third-party/THIRD-PARTY-NOTICES.txt`, the registry,
 and the referenced offline documents in `installDist`, `distZip` and `distTar`.
-Windows packages inherit the same material. Builds do not download legal texts.
+Desktop packages inherit the same material. Builds do not download legal texts.
 The verification compares the installed and packaged notices byte for byte.
 
-Windows packages additionally include `app/legal/java`: root license/exception
+Desktop packages additionally include `legal/java` in their application folder: root license/exception
 files, `release`, and every file under `legal/` from the actual Java 25 toolchain
 selected for packaging. `desktopRuntime` and `verifyDesktopImage` also check
 that the linked and packaged runtime's module notices match that JDK. The

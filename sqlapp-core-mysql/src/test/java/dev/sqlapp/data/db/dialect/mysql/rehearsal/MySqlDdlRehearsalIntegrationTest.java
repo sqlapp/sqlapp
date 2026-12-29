@@ -25,7 +25,7 @@ import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
@@ -210,7 +210,7 @@ class MySqlDdlRehearsalIntegrationTest {
 		final Catalog after = wide(major,
 				s -> s.getTables().get("customer").getColumns().get("code").setName("customer_code"));
 		final DefaultSchemaEqualsHandler handler = new DefaultSchemaEqualsHandler()
-				.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT)
+				.setRenameDetection(RenameDetection.EXPLICIT)
 				.setColumnRenameDeclarations(ColumnRenameDeclarations.of(
 						List.of(new ColumnRenameDeclaration(null, SCHEMA, "customer", "code", "customer_code", null))));
 		final DdlRehearsalResult result = DdlRehearsal.run(before, after,

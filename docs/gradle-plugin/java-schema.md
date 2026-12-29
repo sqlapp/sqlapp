@@ -81,7 +81,7 @@ public class Employee { ... }
 ```
 
 The text is used as written. `nameCase`, Java property names and
-`columnRenamesFile` do not change it, and it is not translated between
+`renamesFile` do not change it, and it is not translated between
 databases. Unquoted names follow the case folding of the database: when the
 generated DDL quotes a column, as H2 does for lower-case names, quote it the same
 way in the condition (`"salary" >= 0`). The report notes every declared condition
@@ -212,8 +212,9 @@ change it. `fingerprintVersion` records the algorithm.
 - Removing a property or class drops nothing. State the drop in `dropsFile`, or
   set `completeScope = true` to drop every object of the previous
   `managedScopeFile` that is no longer declared.
-- A rename is never inferred. State it in `columnRenamesFile`, the same
-  [column rename declarations](column-renames.md) as for `generateDiffSql`.
+- A rename is never inferred. State it in `renamesFile`, the same
+  [column rename declarations](column-renames.md) as for `generateDiffSql`. A file
+  with table renames is an error here.
 
 ```yaml
 formatVersion: 2

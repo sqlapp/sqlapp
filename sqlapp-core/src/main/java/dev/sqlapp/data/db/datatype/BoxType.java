@@ -34,7 +34,7 @@ public class BoxType extends AbstractNoSizeType<BoxType> {
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Box> converter = Converters.getDefault().getConverter(Box.class);
+	protected Converter<Box> converter = Converters.standard().getConverter(Box.class);
 
 	/**
 	 * コンストラクタ

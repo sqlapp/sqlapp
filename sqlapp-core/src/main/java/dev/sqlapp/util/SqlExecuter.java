@@ -27,6 +27,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 
 import static dev.sqlapp.util.DbUtils.*;
@@ -440,7 +441,7 @@ public class SqlExecuter {
 				return null;
 			}
 			Object val = resultSet.getObject(columnIndex);
-			return (T) Converters.getDefault().convertObject(val, clazz);
+			return (T) SqlappConfig.getDefault().getConverters().convertObject(val, clazz);
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		} finally {
@@ -464,7 +465,7 @@ public class SqlExecuter {
 				return null;
 			}
 			Object val = resultSet.getObject(columnName);
-			return (T) Converters.getDefault().convertObject(val, clazz);
+			return (T) SqlappConfig.getDefault().getConverters().convertObject(val, clazz);
 		} catch (SQLException e) {
 			throw new RuntimeException(e);
 		} finally {

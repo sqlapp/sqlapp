@@ -102,7 +102,7 @@ class HiRDBDefaultExpressionSupportTest {
 		assertEquals("M'日''本'", support.stringLiteral("日'本", column));
 		column.setDataTypeName(null);
 		assertEquals("'日''本'", support.stringLiteral("日'本", column));
-		assertEquals("DATE('2026-12-20')", support.dateLiteral("2026-12-20"));
+		assertEquals("'2026-12-20'", support.dateLiteral("2026-12-20"));
 		assertNull(support.sequenceNextValue("APP", "S"));
 	}
 

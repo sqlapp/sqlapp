@@ -30,7 +30,7 @@ import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.work.DisableCachingByDefault;
 
-import dev.sqlapp.data.db.command.ColumnRenamesFile;
+import dev.sqlapp.data.db.command.RenamesFile;
 import dev.sqlapp.data.db.command.SynchronizeSchemaCommand;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
@@ -53,7 +53,7 @@ public abstract class SynchronizeSchemaTask extends AbstractDirectoryTask<Synchr
 	 */
 	@Input
 	@Optional
-	public abstract Property<String> getColumnRenameDetection();
+	public abstract Property<String> getRenameDetection();
 
 	/**
 	 * Column rename declarations (YAML), used with EXPLICIT. The database is the
@@ -62,7 +62,7 @@ public abstract class SynchronizeSchemaTask extends AbstractDirectoryTask<Synchr
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
-	public abstract RegularFileProperty getColumnRenamesFile();
+	public abstract RegularFileProperty getRenamesFile();
 
 	private EqualsHandler equalsHandler = new DefaultSchemaEqualsHandler();
 
@@ -78,11 +78,11 @@ public abstract class SynchronizeSchemaTask extends AbstractDirectoryTask<Synchr
 	@Override
 	protected void beforeRun(SynchronizeSchemaCommand command) {
 		super.beforeRun(command);
-		if (getColumnRenameDetection().isPresent()) {
-			command.setColumnRenameDetection(ColumnRenamesFile.detection(getColumnRenameDetection().get()));
+		if (getRenameDetection().isPresent()) {
+			command.setRenameDetection(RenamesFile.detection(getRenameDetection().get()));
 		}
-		if (getColumnRenamesFile().isPresent()) {
-			command.setColumnRenamesFile(getColumnRenamesFile().get().getAsFile());
+		if (getRenamesFile().isPresent()) {
+			command.setRenamesFile(getRenamesFile().get().getAsFile());
 		}
 	}
 

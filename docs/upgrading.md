@@ -8,6 +8,225 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Cross-cutting configuration and immutable defaults
+
+Mutable static defaults have been replaced with immutable `Converters.standard()`
+and process-wide `dev.sqlapp.config.SqlappConfig`:
+
+| Removed API | Replacement |
+|---|---|
+| `Converters.getDefault()` | `Converters.standard()` for built-in/internal conversion, or `SqlappConfig.getDefault().getConverters()` for configured user-data conversion |
+| `DefaultSqlExecutor` (`getInstance()` / `setInstance(...)`) | `SqlappConfig.builder().sqlExecutor(...)` / `SqlappConfig.getDefault().getSqlExecutor()`, or per-command `setSqlExecutor(...)` |
+| `CommandDefaultUtils` | `SqlappConfig.builder()` connection/commit/rollback handlers, or per-command setters on `AbstractDataSourceCommand` |
+| `DataSourceConnectionUtils.set*Handler(...)` | `SqlappConfig.builder()` connection/release/exception handlers |
+| `HtmlUtils.setLocale(Locale)` | `GenerateHtmlDocsCommand.setLocale(Locale)`, Gradle `generateHtmlDocs.locale`, or `SqlappConfig.builder().locale(...)` |
+| `GenerateHtmlDocsCommand.virtualForeignKeyLabel` / `GenerateHtmlDocsTask.virtualForeignKeyLabel` | Removed (the property had no effect on generated HTML or ER diagrams) |
+| `GenerateHtmlDocsCommand.getMessage(...)` / `getResourceBundle(Locale)` | Use `HtmlUtils.getMessage(...)` |
+| `MvelUtils.setDefaultEncoding(String)` | Pass the encoding explicitly to `MvelUtils.readFileAsText(path, encoding)` or `MvelUtils.getReader(path, encoding)` |
+
+`SqlappConfig.locale` currently applies to HTML documentation generation.
+`GenerateDataConfigCommand`, `ConvertGeneratorConfigCommand` and
+`GenerateNormalizationPlanCommand` still use `Locale.getDefault()` unless
+configured directly.
+
+Two behavior changes apply even when `SqlappConfig` is not customized:
+
+- **Passing `null` to command handlers now falls back to `SqlappConfig`.**
+  Previously, calling `setCommitHandler(null)`, `setLastCommitHandler(null)`,
+  `setRollbackHandler(null)`, `setReleaseConnectionHandler(null)` or
+  `setReleaseConnectionAndCloseDataSourceHandler(null)` on
+  `AbstractDataSourceCommand` disabled the action as a no-op. It now falls back
+  to the default handler in `SqlappConfig` (for example, `Connection::commit`).
+  Pass an explicit no-op lambda such as `conn -> {}` to disable a handler.
+- **Display formatting differences in `Dialect.getValueForDisplay`.**
+  ClickHouse columns without a native type name now display booleans as `true`
+  instead of `1`, timestamps with a trailing `.0`, `DATE` columns given a
+  `Timestamp` with the time component included, and `TIME` values as `10:15:30`
+  instead of `1970-01-01 10:15:30`. On the `standard` dialect, passing a
+  non-UUID `byte[]` (neither 16 binary bytes nor ASCII UUID text) for a `UUID`
+  column now throws instead of producing a Base64 fallback string.
+
+## Logical names of tables in Schema XML
+
+Schema XML now stores the logical name of tables, views and other schema objects as
+`displayName`. Earlier versions wrote it only for columns and other child objects and lost
+it for tables. The attribute appears only when a logical name is set. Schema comparisons
+still ignore it.
+
+## Enum label order in schema comparisons
+
+Column and Domain equality and schema differences now compare the declaration
+order of enum labels and SET values. Reordering an unchanged set of labels now
+reports a `values` change and may generate ALTER SQL or an unsupported-operation
+error where the dialect cannot alter it. Preserve declaration order when
+constructing the Set passed to the model, and review newly reported differences.
+Public API signatures, label text storage and Schema XML syntax are unchanged.
+
+## Text map iteration without Jackson in the public API
+
+`dev.sqlapp.iterable.TextMapIterable`, its four constructors accepting Jackson
+`ObjectReader`, and `getObjectReader()` have been removed from the public API.
+Use `DataFormat.CSV.createMapIterable(source)` (or `TSV`, `SSV`, `JSONL`, `YAML`)
+with a `File`, `Path`, `InputStream` or `Reader` instead. For example:
+
+```java
+var rows = DataFormat.CSV.createMapIterable(path);
+```
+
+The Jackson-backed iterator is now an internal implementation. Reading behavior
+is unchanged; this path still uses Jackson internally.
+Passing a custom `ObjectReader` is no longer supported. Close the returned
+`AutoCloseable` iterator when stopping before exhaustion.
+
+## Read-only ROWVERSION entity properties
+
+In sqlapp-jdbc, Schema columns of DataType.ROWVERSION are now non-writable,
+including mappings to handwritten entities. Like computed columns, they are
+omitted from insert, update, merge and tree writes, and from FileExport CSV
+output. Explicitly selecting such a column for export is rejected. This is an
+incompatible behavior change for applications that previously supplied these
+values or exported them. SELECT still reads the property. Do not add DbGenerated
+for ROWVERSION: insert/update do not refresh it; select again to read the current
+value. Identity generated-key write-back remains available. This change does not
+add ROWVERSION optimistic locking or change public API signatures.
+
+File imports also treat ROWVERSION as read-only, even without a mapped property.
+Omit it from CSV/JSONL input: a NOT NULL ROWVERSION needs no input value and is
+excluded from missing-column reports and default-only inserts. Including it
+produces READ_ONLY_COLUMN; remove or explicitly ignore the field. BulkInput
+omits it during automatic column selection and rejects explicit selection.
+FileExport CSV can be imported unchanged when its exported columns provide the
+required keys/values; identity handling still requires its existing options.
+
+## Rename settings and declared table renames
+
+The rename settings now also cover tables and have new names. The old names are not
+accepted.
+
+| Old | New |
+|---|---|
+| `columnRenameDetection` (Gradle, configuration file, report) | `renameDetection` |
+| `columnRenamesFile` (Gradle, configuration file) | `renamesFile` |
+| `ColumnRenameDetection` | `RenameDetection` |
+| `ColumnRenameDeclarationException` | `RenameDeclarationException` |
+| `ColumnRenamesFile` | `RenamesFile`; `read` returns `RenameDeclarations` with `tables()` and `columns()` |
+| `EqualsHandler.validateColumnRenameSettings` | `validateRenameSettings` |
+
+The declaration file accepts `tables:`, which was an error before; see
+[table renames](gradle-plugin/column-renames.md#table-renames). Without declarations the
+generated SQL is unchanged. Code that switches over `SchemaChangeKind` needs a case for
+`RENAME_TABLE`.
+
+## Desktop application name and packages
+
+The Swing application is now named sqlapp Desktop. The Gradle task `desktopZip` is
+replaced by `desktopPortable`, which also creates macOS and Linux packages. The
+packaged folder, launcher and files are named `sqlapp-desktop` instead of
+`sqlapp-swing`; update shortcuts and scripts. The module name, `installDist` and the
+settings in `~/.sqlapp` are unchanged. See the
+[desktop guide](../sqlapp-swing/README.md#packages-with-java-included).
+
+## Setup and finalize SQL without pending migrations
+
+`migration` and `replayMigrations` now skip `setupSqlDirectory` and
+`finalizeSqlDirectory` when no versioned or repeatable migration is pending.
+Previously both ran on every invocation. `migrationPlan` reports zero statements
+for them in that case. Run SQL that must execute every time, such as statistics
+updates, outside `migration`. Regenerate a reviewed plan that has nothing pending
+but contains setup or finalize statements.
+
+## Replay baseline
+
+`replayMigrations` adds paired `baselineSchemaFile` and `baselineVersion` inputs.
+`baselineHistoryTableName` defaults to the original migration history name, or
+`changelog`, solely for stripping baseline history. Execution still uses private
+history and an explicit task-local connection. With a baseline, an empty
+`includeSchemas` selects its schemas instead of the current schema. See the
+[baseline guide](gradle-plugin/migration-replay.md#starting-from-a-baseline).
+
+An exported baseline's catalog name can differ from the disposable database.
+Replay warns with both names and creates objects in the connected catalog;
+the product check, exact schema names and pre-mutation empty checks still apply.
+PostgreSQL schema and catalog exports, plus MySQL/MariaDB baselines, are covered
+by disposable-container tests with zero differences from full SQL replay.
+
+## Disposable database metadata safety
+
+Replay and rehearsal now use the dialect's catalog identity for metadata lookup;
+this fixes MySQL's default JDBC database term. The additive
+`SchemaReader.isSystemSchema` hook protects PostgreSQL system and temporary
+namespaces in disposable scopes without filtering normal metadata discovery.
+History definitions explicitly mark primary-key columns NOT NULL and preserve
+server-reported named NOT NULL constraints, fixing PostgreSQL 18 history
+normalization. No XML format or existing property names change.
+
+## Export table metadata selection
+
+`exportSchemaXml` now honors `includeTables` and `excludeTables` for table
+metadata and rows; previous versions silently ignored these task properties.
+They combine with schema/object filters and do not select or remove views,
+materialized views or sequences. Existing configurations can therefore export
+fewer tables as originally requested. Review exported snapshots before replacing
+reviewed migration inputs. No property names or XML formats changed.
+
+## Migration replay XML root and schema identity
+
+`replayMigrations` and `ReplayMigrationsCommand` now default to `target = 'schema'`.
+Explicitly set `target = 'catalog'` for multiple output schemas and filter the
+target XML as shown in the [replay guide](gradle-plugin/migration-replay.md).
+Use `excludeObjects` for cross-object export filtering, or `excludeTables` for
+table-only history filtering. A missing selected schema after replay is now an error.
+Replay and rehearsal reject case-only mismatches with reported schema names
+before mutation.
+
+## Schema collection differences
+
+Schema collections now match by name instead of list order. Regenerate reviewed
+diffs: reordering existing schemas no longer generates DROP/CREATE, while genuine
+schema additions/deletions and changes inside a matched schema remain changes.
+
+## HiRDB temporal constants and generated keys
+
+HiRDB now emits quoted character constants for `DATE`, `TIME` and `TIMESTAMP`,
+so the same value works in INSERT, equality predicates and DEFAULT clauses.
+Regenerate reviewed SQL files. `TIME` with non-zero fractional seconds and
+`TIMESTAMP` values that cannot fit the declared column precision (0, 2, 4 or 6)
+now throw `IllegalArgumentException` before SQL is executed. Previously, the
+server rejected some forms or silently truncated finer timestamps, which then
+failed equality comparisons. Choose a suitable column or explicitly convert
+the value before rendering it; the renderer does not silently round or truncate.
+
+HiRDB `supportsGeneratedKeys()` now returns false. `generatedKeys=true` in the
+data generator reports unsupported key retrieval before inserts instead of
+calling an unsupported Type4 driver method. Use the unique-parent lookup
+in [test data generation](data/test-data-generation.md).
+
+The new `Dialect.getMaxFetchSize()` defaults to `Integer.MAX_VALUE`; HiRDB
+returns 4096. JDBC query, generation, export and snapshot reads cap fetch-size
+hints without changing configured values or limiting query results. The default
+10000 therefore works on HiRDB without an override. Zero and driver-specific
+negative hints retain their existing behavior. Snapshot fallback execution now
+begins its owned transaction before opening the current-target cursor, avoiding
+cursor invalidation; a caller-owned transaction is still neither committed nor
+reconfigured.
+
+HiRDB `onlyCurrentSchema` now queries the server instead of the unavailable
+JDBC schema accessor. Empty temporal strings converted to null produce `NULL`,
+and precision errors identify the column, original value and declared precision.
+These changes were verified only on HiRDB 10-00 / Type4 JDBC 10-00.
+
+## Schema XML input sources
+
+`SchemaUtils.readXml(String)` now reads only class path root resources using
+the thread context class loader. It no longer probes the SchemaUtils package,
+files or URLs. `SchemaUtils.readXml(Class<?>, String)` now uses only the specified
+class resource lookup. Missing resources throw `FileNotFoundException`.
+The String overload now declares `IOException` instead of `FileNotFoundException`
+and `XMLStreamException`; update exception handling. Use `readXml(Path)` or
+`readXml(File)` for files, and explicitly open URL streams for
+`readXml(InputStream)`. XML text belongs in a `StringReader`.
+Schema XML format and dialect behavior are unchanged.
+
 ## JSON text in tree reads
 
 JSON/JSONB columns read by tree/session operations now use JDBC text conversion
@@ -59,12 +278,26 @@ removed. Arbitrary format-converter instances, subclasses and mapper customizati
 are no longer accepted by these Gradle tasks; use the command API when those
 customizations are required. YAML/TOML ignore the JSON indentation flag, so their
 former converter properties have no replacement indentation switch. Command and
-core converter APIs remain available. `converters.put(...)` is separate and still
-requires `--no-configuration-cache`.
+core converter APIs remain available. Scalar customization now uses declarative
+settings and registration as described below.
 
 The corresponding `TaskPropertiesEnum.JSON_CONVERTER`,
 `TaskPropertiesEnum.YAML_CONVERTER` and `TaskPropertiesEnum.TOML_CONVERTER`
 constants are replaced by `TaskPropertiesEnum.JSON_INDENT_OUTPUT`.
+
+## Declarative Gradle scalar converters
+
+The Gradle extension removes `put(Class, Converter)`, `put(String, Converter)` and
+`getConverters()`. Replace them with category settings, `forType(...)`,
+`register(TargetType, ConverterType, parameters)` or
+`registerFactory(TargetType, FactoryType, parameters)`. Live converter instances
+are no longer accepted. `enumEmptyToNull` is now `Property<Boolean>`.
+Replace `hasCustomConverters()` with `hasSettings()` and
+`setEnumEmptyToNull(boolean)` with `getEnumEmptyToNull().set(...)` in Java callers.
+Core and command instance-based APIs remain available. Explicit command converters
+now also control CSV/TSV text, overriding column formatters. See
+[scalar settings](gradle-plugin/custom-tasks-and-migrations.md#scalar-converter-settings)
+for defaults, precedence and typed-output limits.
 
 ## Constraint lifecycle state
 

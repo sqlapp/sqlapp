@@ -29,8 +29,9 @@ import dev.sqlapp.data.db.sql.Options;
 import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.TableRenameSql;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.DbObject;
 import dev.sqlapp.data.schemas.DbObjectCollection;
@@ -39,6 +40,7 @@ import dev.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
 import dev.sqlapp.data.schemas.State;
+import dev.sqlapp.data.schemas.TableRenames;
 import dev.sqlapp.util.CommonUtils;
 
 import lombok.AccessLevel;
@@ -75,19 +77,23 @@ public class GenerateDiffSqlCommand extends AbstractSqlGenerateCommand
 	/**
 	 * NONE, INFER or EXPLICIT; {@code null} keeps the mode of the equals handler.
 	 */
-	private ColumnRenameDetection columnRenameDetection;
+	private RenameDetection renameDetection;
 
 	/**
-	 * Column rename declarations (YAML), used with EXPLICIT; {@code null} keeps the
+	 * Table and column rename declarations (YAML), used with EXPLICIT; {@code null} keeps the
 	 * declarations of the equals handler.
 	 */
-	private File columnRenamesFile;
+	private File renamesFile;
 
 	/** True after an odd number of {@link #swap()} calls. */
 	@Setter(AccessLevel.NONE)
 	private boolean swapped;
 
-	/** Result of checking the declarations in the last run. */
+	/** Tables renamed in the last run and warnings, or {@code null} before a run. */
+	@Setter(AccessLevel.NONE)
+	private TableRenames tableRenames;
+
+	/** Result of checking the column declarations in the last run. */
 	@Setter(AccessLevel.NONE)
 	private ColumnRenameDeclarations.Check columnRenameCheck = ColumnRenameDeclarations.Check.EMPTY;
 
@@ -95,50 +101,53 @@ public class GenerateDiffSqlCommand extends AbstractSqlGenerateCommand
 	@Override
 	protected void doRun() {
 		sqlOperations = CommonUtils.list();
-		final EqualsHandler equalsHandler = equalsHandler();
+		tableRenames = applyRenames();
+		final EqualsHandler equalsHandler = tableRenames.equalsHandler();
 		if (this.getTarget() instanceof DbObject) {
-			final DbObject original = (DbObject) this.getOriginal();
+			final DbObject original = (DbObject) tableRenames.before();
 			final DbObject target = (DbObject) this.getTarget();
 			final DbObjectDifference difference = original.diff(target, equalsHandler);
 			final SqlFactoryRegistry sqlFactoryRegistry = getSqlFactoryRegistry(target);
 			if (this.getSchemaOptions() != null) {
 				sqlFactoryRegistry.setOptions(this.getSchemaOptions());
 			}
+			sqlOperations.addAll(TableRenameSql.create(sqlFactoryRegistry, tableRenames));
 			final SqlFactory<?> sqlFactory = getSqlFactory(sqlFactoryRegistry, difference);
 			sqlOperations.addAll(sqlFactory.createDiffSql(difference));
 		} else {
-			final DbObjectCollection original = (DbObjectCollection) this.getOriginal();
+			final DbObjectCollection original = (DbObjectCollection) tableRenames.before();
 			final DbObjectCollection target = (DbObjectCollection) this.getTarget();
 			final DbObjectDifferenceCollection differences = original.diff(target, equalsHandler);
 			final SqlFactoryRegistry sqlFactoryRegistry = getSqlFactoryRegistry(target);
 			if (this.getSchemaOptions() != null) {
 				sqlFactoryRegistry.setOptions(this.getSchemaOptions());
 			}
-			for (final DbObjectDifference difference : differences.getList(State.Deleted)) {
-				final SqlFactory<?> sqlFactory = getSqlFactory(sqlFactoryRegistry, difference);
-				sqlOperations.addAll(sqlFactory.createDiffSql(difference));
-			}
-			for (final DbObjectDifference difference : differences.getList(State.Added, State.Modified)) {
-				final SqlFactory<?> sqlFactory = getSqlFactory(sqlFactoryRegistry, difference);
-				sqlOperations.addAll(sqlFactory.createDiffSql(difference));
-			}
+			sqlOperations.addAll(TableRenameSql.create(sqlFactoryRegistry, tableRenames));
+			sqlOperations.addAll(sqlFactoryRegistry.createDdlDiffSql(differences));
 		}
 	}
 
 	/**
-	 * The handler with the rename settings applied. After {@link #swap()} the
-	 * declarations are reversed, so that version-down SQL renames the columns back.
+	 * Applies the rename settings and the declared table renames. After
+	 * {@link #swap()} the declarations are reversed, so that version-down SQL renames
+	 * the tables and columns back.
 	 */
-	private EqualsHandler equalsHandler() {
-		EqualsHandler handler = ColumnRenamesFile.apply(getEqualsHandler(), columnRenameDetection, columnRenamesFile);
+	private TableRenames applyRenames() {
+		EqualsHandler handler = RenamesFile.apply(getEqualsHandler(), renameDetection, renamesFile);
 		if (swapped) {
+			handler.setTableRenameDeclarations(handler.getTableRenameDeclarations().reversed());
 			handler.setColumnRenameDeclarations(handler.getColumnRenameDeclarations().reversed());
 		}
-		columnRenameCheck = handler.getColumnRenameDeclarations().check(this.getOriginal(), this.getTarget());
+		final TableRenames renames = TableRenames.apply(this.getOriginal(), this.getTarget(), handler);
+		for (final TableRenames.Warning warning : renames.warnings()) {
+			this.warn(warning.code() + ": " + warning.message());
+		}
+		columnRenameCheck = renames.equalsHandler().getColumnRenameDeclarations().check(renames.before(),
+				this.getTarget());
 		for (final ColumnRenameDeclarations.Warning warning : columnRenameCheck.warnings()) {
 			this.warn(warning.code() + ": " + warning.message());
 		}
-		return handler;
+		return renames;
 	}
 
 	private SqlFactory<?> getSqlFactory(final SqlFactoryRegistry sqlFactoryRegistry,

@@ -16,13 +16,13 @@ import java.util.List;
 import java.util.Set;
 
 import dev.sqlapp.data.db.command.AbstractDataSourceCommand;
-import dev.sqlapp.data.db.command.ColumnRenamesFile;
+import dev.sqlapp.data.db.command.RenamesFile;
 import dev.sqlapp.data.diagnostics.DiagnosticConfigurationException;
 import dev.sqlapp.data.diagnostics.DiagnosticPolicy;
 import dev.sqlapp.data.diagnostics.FailureKind;
 import dev.sqlapp.data.diagnostics.FingerprintBuilder;
-import dev.sqlapp.data.schemas.ColumnRenameDeclarationException;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDeclarationException;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
@@ -90,12 +90,12 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	 * NONE (default), INFER or EXPLICIT. Use the same value as the SQL generation,
 	 * so that the diagnosed changes are the ones the generated SQL makes.
 	 */
-	private String columnRenameDetection;
+	private String renameDetection;
 	/**
 	 * Column rename declarations (YAML) for EXPLICIT; use the same file as the SQL
 	 * generation.
 	 */
-	private File columnRenamesFile;
+	private File renamesFile;
 	/**
 	 * INFO, WARNING, ERROR or NONE; overrides nothing and conflicts with the same
 	 * policy setting.
@@ -218,16 +218,16 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 	// ------------------------------------------------------------------ settings
 
 	private record Settings(File before, File after, File report, File markdown, File sarif, String product,
-			String version, ColumnRenameDetection renames, File renamesFile, DiagnosticPolicy policy,
+			String version, RenameDetection renames, File renamesFile, DiagnosticPolicy policy,
 			List<File> sqlFiles, List<String> inputNotes, File config, File policyFile,
 			DdlRiskConfigurationFile.LiveDataSettings liveData) {
 	}
 
 	private static EqualsHandler renameHandler(final Settings settings) {
 		try {
-			return ColumnRenamesFile.apply(new DefaultSchemaEqualsHandler(), settings.renames(),
+			return RenamesFile.apply(new DefaultSchemaEqualsHandler(), settings.renames(),
 					settings.renamesFile());
-		} catch (final ColumnRenameDeclarationException e) {
+		} catch (final RenameDeclarationException e) {
 			throw new DiagnosticConfigurationException(e.getMessage());
 		} catch (final UncheckedIOException e) {
 			throw new DdlRiskFileException(e.getMessage(), e.getCause());
@@ -245,8 +245,8 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			addIfSet(duplicates, "sarifReportFile", sarifReportFile);
 			addIfSet(duplicates, "databaseProduct", databaseProduct);
 			addIfSet(duplicates, "databaseVersion", databaseVersion);
-			addIfSet(duplicates, "columnRenameDetection", columnRenameDetection);
-			addIfSet(duplicates, "columnRenamesFile", columnRenamesFile);
+			addIfSet(duplicates, "renameDetection", renameDetection);
+			addIfSet(duplicates, "renamesFile", renamesFile);
 			addIfSet(duplicates, "failOnSeverity", failOnSeverity);
 			addIfSet(duplicates, "failOnIndeterminate", failOnIndeterminate);
 			addIfSet(duplicates, "failOnLiveDataFailure", failOnLiveDataFailure);
@@ -264,7 +264,7 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 			return new Settings(configuration.beforeSchemaFile(), configuration.afterSchemaFile(),
 					configuration.reportFile(), configuration.markdownReportFile(), configuration.sarifReportFile(),
 					configuration.databaseProduct(), configuration.databaseVersion(),
-					configuration.columnRenameDetection(), configuration.columnRenamesFile(), configuration.policy(),
+					configuration.renameDetection(), configuration.renamesFile(), configuration.policy(),
 					configuration.sqlFiles(), configuration.inputNotes(), configurationFile.getAbsoluteFile(), null,
 					configuration.liveData());
 		}
@@ -309,9 +309,9 @@ public class DiagnoseDdlRiskCommand extends AbstractDataSourceCommand {
 				: new DdlRiskConfigurationFile.LiveDataSettings(liveDataEnabled, liveDataQueryTimeoutSeconds);
 		return new Settings(beforeSchemaFile.getAbsoluteFile(), afterSchemaFile.getAbsoluteFile(), absolute(reportFile),
 				absolute(markdownReportFile), absolute(sarifReportFile), databaseProduct, databaseVersion,
-				columnRenameDetection == null ? ColumnRenameDetection.NONE
-						: DdlRiskConfigurationFile.renameDetection(columnRenameDetection),
-				absolute(columnRenamesFile), policy,
+				renameDetection == null ? RenameDetection.NONE
+						: DdlRiskConfigurationFile.renameDetection(renameDetection),
+				absolute(renamesFile), policy,
 				sqlFiles == null ? List.of() : sqlFiles.stream().map(File::getAbsoluteFile).toList(), List.of(), null,
 				absolute(policyFile), liveData);
 	}

@@ -3,14 +3,14 @@
 The schema diff never guesses a column rename by default. When a column name
 disappears and a new one appears, the diff reports a DROP and an ADD, and
 `generateDiffSql` drops the old values. To keep the values, declare the rename in a
-YAML file and set `columnRenameDetection` to `EXPLICIT`. Only the declared pairs
+YAML file and set `renameDetection` to `EXPLICIT`. Only the declared pairs
 become renames; every other new name is still a DROP and an ADD.
 
-| `columnRenameDetection` | Renamed columns |
+| `renameDetection` | Renamed columns |
 |---|---|
 | `NONE` (default) | None. A new name is a DROP and an ADD |
 | `INFER` | One removed and one added column at the same position. Two changes in the same place are rejected as ambiguous |
-| `EXPLICIT` | Only the pairs in `columnRenamesFile`, wherever the columns are |
+| `EXPLICIT` | Only the pairs in `renamesFile`, wherever the columns are |
 
 `EXPLICIT` and `INFER` cannot be combined. Declarations given with `NONE` or
 `INFER` are an error, because the intended rename would silently become a DROP and
@@ -37,12 +37,58 @@ columns:
 - `from` and `to` are compared exactly, letter case and spaces included. A name
   that needs quotes or contains a dot is written as it is.
 - `note` is optional and is copied into the DDL risk report.
-- Unknown keys are errors. `tables:` is reserved for table renames and is an error
-  in this version.
+- Unknown keys are errors.
+- `tables:` declares [table renames](#table-renames).
+
+## Table renames
+
+The diff matches tables by name, so a renamed table is a DROP and a CREATE, and all
+its rows are lost. Declare it under `tables:` in the same file:
+
+```yaml
+formatVersion: 1
+tables:
+  - schema: PUBLIC
+    from: CUSTOMER
+    to: CUSTOMERS
+columns:
+  - table: {schema: PUBLIC, name: CUSTOMER}
+    from: FAX_NUMBER
+    to: FAX
+```
+
+- `catalog`, `schema` and `note` are optional and work as for columns. A table cannot
+  move to another schema.
+- A column rename can name its table by the old or the new name.
+- A table rename is never inferred, also not with `INFER`.
+- `generateDiffSql` renames the tables first and then writes the other changes. The
+  foreign keys of other tables follow the rename and are not created again.
+- `diffSchemaXml` logs the renamed tables, and `diagnoseDdlRisk` reports each as a
+  `RENAME_TABLE` change with `renameSource` `DECLARED`.
+- `synchronizeSchema`, `generateJavaSchema` and `rehearseDdl` do not support table
+  renames. The first two stop with an error when the file contains `tables:` entries.
+
+The SQL is generated for these databases. For every other database `generateDiffSql`
+stops with an error and never drops the table instead:
+
+| Database | Checked |
+|---|---|
+| H2, HSQLDB, SQLite, DuckDB | Run on the database; the rows remain |
+| PostgreSQL, MySQL, MariaDB, Oracle, SQL Server (2005 and later) and Aurora, AlloyDB and EDB, which use the same SQL | SQL text only; not run on a server |
+
+Check these before you run the SQL:
+
+- SQL text in views, routines, triggers and applications that uses the old name is not
+  changed.
+- A synonym in the changed schema that still names the old table is reported as the
+  warning `RENAME_SYNONYM`.
+- DuckDB refuses to rename a table that has an index or that a foreign key references.
+- Index and constraint names that contain the old table name stay as they are.
 
 ## How declarations are checked
 
-Every declaration is compared with the schema before and after the change.
+Every declaration is compared with the schema before and after the change. The rules
+are the same for tables.
 
 | Situation | Result |
 |---|---|
@@ -66,21 +112,21 @@ generated SQL and the diagnosed changes are the same.
 
 ```groovy
 generateDiffSql {
-    columnRenameDetection = "EXPLICIT"
-    columnRenamesFile = file("schema/renames.yaml")
+    renameDetection = "EXPLICIT"
+    renamesFile = file("schema/renames.yaml")
 }
 diffSchemaXml {
-    columnRenameDetection = "EXPLICIT"
-    columnRenamesFile = file("schema/renames.yaml")
+    renameDetection = "EXPLICIT"
+    renamesFile = file("schema/renames.yaml")
 }
 diagnoseDdlRisk {
-    columnRenameDetection = "EXPLICIT"
-    columnRenamesFile = file("schema/renames.yaml")
+    renameDetection = "EXPLICIT"
+    renamesFile = file("schema/renames.yaml")
 }
 ```
 
-A `diagnoseDdlRisk` configuration file takes the keys `columnRenameDetection` and
-`columnRenamesFile`; a relative path is resolved against the configuration file.
+A `diagnoseDdlRisk` configuration file takes the keys `renameDetection` and
+`renamesFile`; a relative path is resolved against the configuration file.
 The DDL risk report records the declaration file with its SHA-256 under `inputs`,
 and every renamed column as a `RENAME_COLUMN` change with `renameSource`
 `DECLARED` (or `INFERRED` with `INFER`). A declared rename does not produce
@@ -97,8 +143,8 @@ database is the schema before the change. It takes the same two settings:
 
 ```groovy
 synchronizeSchema {
-    columnRenameDetection = "EXPLICIT"
-    columnRenamesFile = file("schema/renames.yaml")
+    renameDetection = "EXPLICIT"
+    renamesFile = file("schema/renames.yaml")
 }
 ```
 
@@ -115,7 +161,7 @@ synchronizeSchema {
 
 ```java
 EqualsHandler handler = new DefaultSchemaEqualsHandler()
-        .setColumnRenameDetection(ColumnRenameDetection.EXPLICIT)
+        .setRenameDetection(RenameDetection.EXPLICIT)
         .setColumnRenameDeclarations(ColumnRenameDeclarations.of(List.of(
                 new ColumnRenameDeclaration(null, "PUBLIC", "CUSTOMERS", "FAX_NUMBER", "FAX", null))));
 ColumnRenameDeclarations.Check check = handler.getColumnRenameDeclarations().check(before, after);
@@ -123,6 +169,19 @@ DbObjectDifference difference = before.diff(after, handler);
 ```
 
 `check` returns the applied declarations and the warnings, and throws
-`ColumnRenameDeclarationException` for an error. The diff itself also rejects a
-declaration that contradicts a table. `ColumnRenamesFile.read(file)` in
+`RenameDeclarationException` for an error. The diff itself also rejects a
+declaration that contradicts a table. `RenamesFile.read(file)` in
 `sqlapp-command` reads the YAML file.
+
+Table renames are a separate step before the diff. A diff with a handler that still
+has table renames is an error. `apply` changes a copy, not `before`:
+
+```java
+EqualsHandler handler = new DefaultSchemaEqualsHandler()
+        .setRenameDetection(RenameDetection.EXPLICIT)
+        .setTableRenameDeclarations(TableRenameDeclarations.of(List.of(
+                new TableRenameDeclaration(null, "PUBLIC", "CUSTOMER", "CUSTOMERS", null))));
+TableRenames renames = TableRenames.apply(before, after, handler);
+List<SqlOperation> sql = TableRenameSql.create(registry, renames);
+DbObjectDifference rest = ((Schema) renames.before()).diff(after, renames.equalsHandler());
+```

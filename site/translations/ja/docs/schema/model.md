@@ -15,6 +15,13 @@ XMLのテキストとCDATAは、SQLビューの文に含まれる文字などの
 
 ## オブジェクトの階層 {#object-hierarchy}
 
+列とドメインのenumラベルは、XMLとcloneで宣言順序を保持します。
+Schemaの等価比較と差分検出もラベル順序を考慮し、同じラベルの並べ替えを`values`の変更として検出します。
+SETの値も意味を持つ順序を保持します。Set APIで値を渡す場合も宣言順序を維持してください。
+ALTER対応は追加しません。PostgreSQLのenumドメイン変更は既存のドメインALTERファクトリーで拒否し、
+openGauss Bの列変更は既存のTEXTを経由する変換を使います。適用前に生成SQLを確認してください。
+ラベル文字列の保存方法とXML形式は変更しません。
+
 DomainのXMLは、LOBサイズや10進浮動小数点精度を含め、元の`length`と`octetLength`を保持します。
 配列Domainにも適用されるため、保存前にモデルを編集してもDDL生成に使う元のサイズを保持できます。
 
@@ -216,7 +223,7 @@ Schema publicSchema = catalog.getSchemas().get("public");
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.SchemaUtils;
 
-DbCommonObject<?> root = SchemaUtils.readXml("schema.xml");
+DbCommonObject<?> root = SchemaUtils.readXml(java.nio.file.Path.of("schema.xml"));
 for (Table table : SchemaUtils.toTables(root)) {
     System.out.println(table.getName());
 }
@@ -224,6 +231,13 @@ for (Table table : SchemaUtils.toTables(root)) {
 
 `SchemaUtils.toTables`は`Catalog`、`SchemaCollection`、`Schema`、`TableCollection`、`Table`を扱います。
 他のルート型からは空のリストを返します。
+
+`SchemaUtils.readXml(String)` はスレッドのコンテキストクラスローダーを使い、
+クラスパスのルートからだけ読み込みます。`readXml(Class<?>, String)` は指定クラスからの
+相対名を解決し、名前が `/` で始まる場合はクラスパスのルートから読み込みます。
+どちらもファイルや URL へのフォールバックは行いません。ファイルには `Path` または
+`File` を使います。URL は明示的にストリームを開いて `readXml(InputStream)` に渡します。
+リーダーはストリームを閉じます。XML テキストには `StringReader` と `readXml(Reader)` を使います。
 
 ## XMLの往復変換 {#xml-round-trips}
 

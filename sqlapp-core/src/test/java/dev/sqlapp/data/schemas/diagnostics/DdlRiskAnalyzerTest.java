@@ -482,11 +482,11 @@ class DdlRiskAnalyzerTest {
 		assertEquals(List.of(SchemaChangeKind.DROP_COLUMN, SchemaChangeKind.ADD_COLUMN),
 				byDefault.changes().stream().map(SchemaChange::kind).toList());
 		assertEquals("DDL002", byDefault.findings().getFirst().ruleId());
-		assertEquals(dev.sqlapp.data.schemas.ColumnRenameDetection.NONE, byDefault.coverage().columnRenameDetection());
+		assertEquals(dev.sqlapp.data.schemas.RenameDetection.NONE, byDefault.coverage().renameDetection());
 		final DdlRiskResult inferred = DdlRiskAnalyzer.analyze(catalog(t -> {
 		}), catalog(rename),
 				DdlRiskOptions.defaults().withEqualsHandler(new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-						.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
+						.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)));
 		assertEquals(SchemaChangeKind.RENAME_COLUMN, inferred.changes().getFirst().kind());
 		assertEquals("name", inferred.changes().getFirst().previousTarget().name());
 		assertTrue(inferred.findings().isEmpty());
@@ -498,7 +498,7 @@ class DdlRiskAnalyzerTest {
 		}), catalog(after),
 				DdlRiskOptions.defaults()
 						.withEqualsHandler(new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-								.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.EXPLICIT)
+								.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.EXPLICIT)
 								.setColumnRenameDeclarations(
 										dev.sqlapp.data.schemas.ColumnRenameDeclarations.of(List.of(declarations)))));
 	}
@@ -519,12 +519,28 @@ class DdlRiskAnalyzerTest {
 				change.note());
 		assertTrue(result.findings().stream().noneMatch(f -> f.ruleId().equals("DDL002")));
 		assertEquals(RuleOutcome.RISK_DETECTED, only(result, "DDL003").outcome());
-		assertEquals(dev.sqlapp.data.schemas.ColumnRenameDetection.EXPLICIT, result.coverage().columnRenameDetection());
+		assertEquals(dev.sqlapp.data.schemas.RenameDetection.EXPLICIT, result.coverage().renameDetection());
 		final DdlRiskResult inferred = DdlRiskAnalyzer.analyze(catalog(t -> {
 		}), catalog(t -> t.getColumns().get("name").setName("full_name")),
 				DdlRiskOptions.defaults().withEqualsHandler(new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-						.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
+						.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)));
 		assertEquals(RenameSource.INFERRED, inferred.changes().getFirst().renameSource());
+	}
+
+	@Test
+	void declaredTableRenameIsOneChangeWithoutDropFinding() {
+		final DdlRiskResult result = DdlRiskAnalyzer.analyze(catalog(t -> {
+		}), catalog(t -> t.setName("customers")), DdlRiskOptions.defaults()
+				.withEqualsHandler(new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
+						.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.EXPLICIT)
+						.setTableRenameDeclarations(dev.sqlapp.data.schemas.TableRenameDeclarations
+								.of(List.of(new dev.sqlapp.data.schemas.TableRenameDeclaration("app", "public",
+										"customer", "customers", "Plural names"))))));
+		assertEquals(List.of(SchemaChangeKind.RENAME_TABLE), result.changes().stream().map(SchemaChange::kind).toList());
+		final SchemaChange change = result.changes().getFirst();
+		assertEquals(RenameSource.DECLARED, change.renameSource());
+		assertTrue(change.note().contains("Plural names"), change.note());
+		assertTrue(result.findings().isEmpty(), result.findings().toString());
 	}
 
 	@Test
@@ -540,7 +556,7 @@ class DdlRiskAnalyzerTest {
 		}), DdlRiskOptions.defaults()
 				.withPolicy(new DiagnosticPolicy(SeverityThreshold.WARNING, false, Map.of(), List.of()))
 				.withEqualsHandler(new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-						.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.EXPLICIT)
+						.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.EXPLICIT)
 						.setColumnRenameDeclarations(dev.sqlapp.data.schemas.ColumnRenameDeclarations
 								.of(List.of(rename("missing", "other"))))));
 		assertFalse(strict.policyPassed());

@@ -2,34 +2,48 @@
 package dev.sqlapp.swing;
 
 import java.awt.Component;
+import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
+import javax.swing.JButton;
 import javax.swing.JFrame;
+import javax.swing.JLabel;
 import javax.swing.JOptionPane;
+import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
+import dev.sqlapp.swing.designer.SchemaDesigner;
+
 /** Desktop entry point for migration comparison, planning and review. */
 public final class MigrationApplication {
+	static final String NAME = "sqlapp Desktop";
+
 	private MigrationApplication() {
 	}
 
 	public static void main(final String[] args) {
+		// Name in the macOS application menu; it is read when AWT starts.
+		System.setProperty("apple.awt.application.name", NAME);
 		if (GraphicsEnvironment.isHeadless()) {
-			throw new IllegalStateException("sqlapp Swing requires a graphical desktop.");
+			throw new IllegalStateException(NAME + " requires a graphical desktop.");
 		}
-		SwingUtilities.invokeLater(MigrationApplication::show);
+		// A Schema XML file opens in the designer.
+		final Path schemaXml = args.length == 0 ? null : Path.of(args[0]);
+		SwingUtilities.invokeLater(() -> show(schemaXml));
 	}
 
-	private static void show() {
+	private static void show(final Path schemaXml) {
 		DesktopAppearance.install();
-		final var frame = new JFrame("sqlapp — RDB transfer");
+		final var frame = new JFrame(NAME);
+		ApplicationIcon.install(frame);
 		// One row: wrapped rows reorder themselves on selection, which moves tabs under
 		// the pointer.
 		final var tabs = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
@@ -66,6 +80,11 @@ public final class MigrationApplication {
 		// row.
 		final var tools = new JTabbedPane(JTabbedPane.LEFT, JTabbedPane.SCROLL_TAB_LAYOUT);
 		tools.addTab("Schema comparison", comparison);
+		final var openDesigner = new JButton("Open Schema designer");
+		final var designerTool = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 16));
+		designerTool.add(openDesigner);
+		designerTool.add(new JLabel("Shows Schema XML as an ER diagram in its own window."));
+		tools.addTab("Schema designer", designerTool);
 		tools.addTab("Schema migration plan", schemaPlan);
 		tools.addTab("SQL editor", sqlEditor);
 		tools.addTab("Job YAML editor", jobEditor);
@@ -113,7 +132,7 @@ public final class MigrationApplication {
 				select(tabs, directTransfer, name -> directTransfer.selectDriverClass(name, true)),
 				select(tabs, directTransfer, name -> directTransfer.selectDriverClass(name, false)));
 
-		MigrationStartPanel.install(tabs, java.util.Map.of(MigrationStartPanel.Destination.DATA, directTransfer,
+		final var start = MigrationStartPanel.install(tabs, java.util.Map.of(MigrationStartPanel.Destination.DATA, directTransfer,
 				MigrationStartPanel.Destination.LEGACY_DATA, dataPlan, MigrationStartPanel.Destination.FILE,
 				fileTransfer, MigrationStartPanel.Destination.MDB, mdbTransfer, MigrationStartPanel.Destination.COMPARE,
 				comparison, MigrationStartPanel.Destination.REPORTS, reports,
@@ -121,18 +140,27 @@ public final class MigrationApplication {
 				sqlEditor, MigrationStartPanel.Destination.JOB_EDITOR, jobEditor,
 				MigrationStartPanel.Destination.DRIVERS, drivers));
 		frame.setContentPane(tabs);
-		// Closing is always decided here: running work blocks it, unsaved editors may
-		// veto it.
+		final var designer = new SchemaDesigner((before, after, renames) -> {
+			if (!comparison.selectFiles(before, after, renames))
+				return false;
+			NestedTabs.select(tabs, comparison);
+			frame.setExtendedState(frame.getExtendedState() & ~JFrame.ICONIFIED);
+			frame.toFront();
+			return true;
+		});
+		start.designer.addActionListener(event -> designer.open());
+		openDesigner.addActionListener(event -> designer.open());
+		final var close = new ApplicationClose(activity,
+				() -> JOptionPane.showMessageDialog(frame,
+						"An operation is running. Wait for its result before closing.", "Operation running",
+						JOptionPane.INFORMATION_MESSAGE),
+				List.of(sqlEditor::canDiscardChanges, jobEditor::canDiscardChanges, designer::canDiscardChanges));
+		close.installQuitHandler();
 		frame.setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
 		frame.addWindowListener(new WindowAdapter() {
 			@Override
 			public void windowClosing(final WindowEvent event) {
-				if (activity.getAsBoolean()) {
-					JOptionPane.showMessageDialog(frame, "An operation is running. Wait for its result before closing.",
-							"Operation running", JOptionPane.INFORMATION_MESSAGE);
-					return;
-				}
-				if (!sqlEditor.canDiscardChanges() || !jobEditor.canDiscardChanges() || activity.getAsBoolean())
+				if (!close.request())
 					return;
 				frame.dispose();
 				System.exit(0);
@@ -143,6 +171,8 @@ public final class MigrationApplication {
 		frame.setVisible(true);
 		// Drivers downloaded earlier are loaded again; this reads only local files.
 		drivers.loadInstalled();
+		if (schemaXml != null)
+			designer.open(schemaXml);
 	}
 
 	/**

@@ -40,7 +40,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.ConvertObject;
+import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.converter.Converter;
 import dev.sqlapp.data.converter.Formatter;
 import dev.sqlapp.data.db.datatype.DataType;
@@ -99,6 +101,15 @@ public class Dialect implements Comparable<Dialect> {
 			return ColumnMigration.noRule(source, this);
 		}
 		return ColumnMigration.mapNativeTimestamp(source, this, maxPrecision, fixedPrecision, currentTimeDefault);
+	}
+
+	/**
+	 * Whether declared table renames are generated for this database. A dialect
+	 * returns true only when its rename SQL was run on a database or checked against
+	 * the vendor documentation; a declared rename is an error everywhere else.
+	 */
+	public boolean supportsTableRename() {
+		return false;
 	}
 
 	/**
@@ -399,6 +410,14 @@ public class Dialect implements Comparable<Dialect> {
 	 * the shared default.
 	 */
 	public dev.sqlapp.data.converter.Converter<?> getColumnValueConverter(final Column column) {
+		return null;
+	}
+
+	/**
+	 * Returns the dialect's default usage semantics for a column or type-attribute
+	 * Domain reference, or {@code null} when unknown or not established.
+	 */
+	public dev.sqlapp.data.schemas.DomainReferenceSemantics getDefaultDomainReferenceSemantics() {
 		return null;
 	}
 
@@ -1295,27 +1314,21 @@ public class Dialect implements Comparable<Dialect> {
 		final DbDataType<?> dbDataType = getDbDataType(column);
 		if (value == null) {
 			return "<NULL>";
-		} else {
-			ConvertObject converter = dbDataType.getConverter();
-			if (converter == null) {
-				converter = dbDataType.getConverter();
-			}
-			if (converter == null) {
-				converter = column.getConverter();
-			}
-			Formatter formatter = dbDataType.getFormatter();
-			if (formatter == null) {
-				formatter = dbDataType.getFormatter();
-			}
-			if (formatter == null) {
-				formatter = column.getFormatter();
-			}
-			Object obj = converter.convertObject(value);
-			if (obj == null) {
-				return "<NULL>";
-			}
-			return formatter.format(obj);
 		}
+		final Converters configured = SqlappConfig.getDefault().getConverters();
+		final boolean useDbDataType = column.getArrayDimension() == 0 && dbDataType != null
+				&& (dbDataType.isCustomConverter() || dbDataType.isCustomFormatter());
+		final ConvertObject converter = (useDbDataType && dbDataType.getConverter() != null)
+				? dbDataType.getConverter()
+				: column.getConverter(configured);
+		final Formatter formatter = (useDbDataType && dbDataType.getFormatter() != null)
+				? dbDataType.getFormatter()
+				: column.getFormatter(configured);
+		final Object obj = converter.convertObject(value);
+		if (obj == null) {
+			return "<NULL>";
+		}
+		return formatter.format(obj);
 	}
 
 	/**
@@ -1522,7 +1535,7 @@ public class Dialect implements Comparable<Dialect> {
 				stmt.setNull(parameterIndex, java.sql.JDBCType.TIMESTAMP.getVendorTypeNumber());
 				return;
 			}
-			final java.util.Date val = cast(this.statementConverter.convertObject(x));
+			final java.util.Date val = cast(this.resolveStatementConverter().convertObject(x));
 			stmt.setObject(parameterIndex, truncateMillisecond(val), java.sql.JDBCType.TIMESTAMP);
 		}
 	}
@@ -1837,8 +1850,19 @@ public class Dialect implements Comparable<Dialect> {
 		return true;
 	}
 
+	/**
+	 * Maximum JDBC fetch-size hint accepted by this dialect's driver. This limits
+	 * a transport hint, not the number of rows returned by a query. Zero and
+	 * driver-specific negative hints retain their existing meaning.
+	 *
+	 * @return maximum fetch size; unrestricted unless the dialect documents a limit
+	 */
+	public int getMaxFetchSize() {
+		return Integer.MAX_VALUE;
+	}
+
 	public void setFetchSizeForStream(PreparedStatement statement, int fetchSize) throws SQLException {
-		statement.setFetchSize(fetchSize);
+		statement.setFetchSize(Math.min(fetchSize, getMaxFetchSize()));
 	}
 
 	/** Native stream COPY support, when supplied by this dialect. */

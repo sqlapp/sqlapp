@@ -26,12 +26,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
 import dev.sqlapp.data.db.datatype.util.TypeInformation;
 import dev.sqlapp.util.CommonUtils;
-import dev.sqlapp.util.DoubleKeyMap;
 
 /**
  * DBのデータ型のコレクション
@@ -50,12 +50,14 @@ public class DbDataTypeCollection {
 	 */
 	private final Map<DataType, DataType> surrogateMap = DataType.getSurrogateMap();
 
-	private final Map<String, DbDataType<?>> productDataTypeDbTypeCache = CommonUtils.map();
+	private record ProductDataTypeLengthKey(String productDataType, Long length) {
+	}
 
-	private final Set<String> noMatchProductDataTypeDbTypeCache = CommonUtils.set();
+	private final Map<String, DbDataType<?>> productDataTypeDbTypeCache = new ConcurrentHashMap<>();
 
-	private final DoubleKeyMap<String, Long, DbDataType<?>> productDataLengthTypeDbTypeCache = CommonUtils
-			.doubleKeyMap();
+	private final Set<String> noMatchProductDataTypeDbTypeCache = ConcurrentHashMap.newKeySet();
+
+	private final Map<ProductDataTypeLengthKey, DbDataType<?>> productDataLengthTypeDbTypeCache = new ConcurrentHashMap<>();
 
 	static class ArrayPatternGenerator implements Function<String, String> {
 		@Override
@@ -91,7 +93,7 @@ public class DbDataTypeCollection {
 		return null;
 	}
 
-	private final Map<DataType, DbDataType<?>> getDtTypeCacheMap = enumMap(DataType.class);
+	private final Map<DataType, DbDataType<?>> getDtTypeCacheMap = new ConcurrentHashMap<>();
 
 	/**
 	 * 指定した最適型を取得します
@@ -100,6 +102,9 @@ public class DbDataTypeCollection {
 	 * @return DBの製品毎の型
 	 */
 	public DbDataType<?> getDbType(DataType type) {
+		if (type == null) {
+			return null;
+		}
 		final DbDataType<?> val = getDtTypeCacheMap.get(type);
 		if (val != null) {
 			return val;
@@ -107,7 +112,7 @@ public class DbDataTypeCollection {
 		final Set<DataType> typeSet = set();
 		final DbDataType<?> dbDataType = getDbType(type, typeSet);
 		if (dbDataType != null) {
-			getDtTypeCacheMap.put(type, dbDataType);
+			getDtTypeCacheMap.putIfAbsent(type, dbDataType);
 		}
 		return dbDataType;
 	}
@@ -338,11 +343,14 @@ public class DbDataTypeCollection {
 	 * @return データ型
 	 */
 	public Optional<TypeInformation> matchTypeInformation(String productDataType, Long length) {
+		if (productDataType == null) {
+			return Optional.empty();
+		}
 		if (noMatchProductDataTypeDbTypeCache.contains(productDataType)) {
 			return Optional.empty();
 		}
 		DbDataType<?> dbDataType = length == null ? null
-				: productDataLengthTypeDbTypeCache.get(productDataType, length);
+				: productDataLengthTypeDbTypeCache.get(new ProductDataTypeLengthKey(productDataType, length));
 		if (dbDataType == null) {
 			dbDataType = productDataTypeDbTypeCache.get(productDataType);
 		}
@@ -354,9 +362,10 @@ public class DbDataTypeCollection {
 			// Cache the source matcher; a surrogate may not match the input name.
 			dbDataType = column.getDbDataType();
 			if (dbDataType instanceof LengthProperties || dbDataType instanceof PrecisionProperties) {
-				productDataLengthTypeDbTypeCache.put(productDataType, length, dbDataType);
+				productDataLengthTypeDbTypeCache.putIfAbsent(new ProductDataTypeLengthKey(productDataType, length),
+						dbDataType);
 			} else {
-				productDataTypeDbTypeCache.put(productDataType, dbDataType);
+				productDataTypeDbTypeCache.putIfAbsent(productDataType, dbDataType);
 			}
 			if (column.isLengthOver()) {
 				// 取得した型が桁数を超えていた場合、型を差し替える

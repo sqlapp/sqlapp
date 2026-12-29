@@ -543,4 +543,9 @@ public class Sqlite extends Dialect {
 				? dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE
 				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.UNKNOWN;
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return true;
+	}
 }

@@ -76,6 +76,7 @@ public final class DatabricksTypes {
 		case LIST -> containsScalar(type.elementType(), predicate);
 		case MAP -> containsScalar(type.keyType(), predicate) || containsScalar(type.valueType(), predicate);
 		case STRUCT -> type.fields().stream().anyMatch(field -> containsScalar(field.type(), predicate));
+		case TYPE -> throw new UnsupportedOperationException("Databricks does not support " + type.kind());
 		default -> false;
 		};
 	}
@@ -112,7 +113,8 @@ public final class DatabricksTypes {
 				.map(f -> "`" + f.name().replace("`", "``") + "`:" + render(f.type())
 						+ (Boolean.FALSE.equals(f.nullable()) ? " NOT NULL" : ""))
 				.collect(java.util.stream.Collectors.joining(",")) + ">";
-		case ARRAY, UNION -> throw new UnsupportedOperationException("Databricks does not support " + type.kind());
+		case ARRAY, UNION, TYPE ->
+			throw new UnsupportedOperationException("Databricks does not support " + type.kind());
 		};
 		validate(result);
 		return result;

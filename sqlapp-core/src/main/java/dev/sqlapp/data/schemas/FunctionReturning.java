@@ -269,7 +269,7 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 	 */
 	@Override
 	public FunctionReturning setLength(Number maxLength) {
-		this.maxLength = Converters.getDefault().convertObject(maxLength, Long.class);
+		this.maxLength = Converters.standard().convertObject(maxLength, Long.class);
 		return instance();
 	}
 
@@ -305,7 +305,7 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 	 */
 	@Override
 	public FunctionReturning setOctetLength(Number octetLength) {
-		this.octetLength = Converters.getDefault().convertObject(octetLength, Long.class);
+		this.octetLength = Converters.standard().convertObject(octetLength, Long.class);
 		return instance();
 	}
 
@@ -341,7 +341,7 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 	 */
 	@Override
 	public FunctionReturning setScale(Number scale) {
-		this.scale = Converters.getDefault().convertObject(scale, Integer.class);
+		this.scale = Converters.standard().convertObject(scale, Integer.class);
 		return instance();
 	}
 

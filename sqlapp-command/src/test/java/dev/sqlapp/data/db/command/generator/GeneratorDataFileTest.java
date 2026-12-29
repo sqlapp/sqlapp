@@ -167,6 +167,44 @@ class GeneratorDataFileTest {
 	}
 
 	@Test
+	void convertsLongExpressionValuesBeforeFormattingIntegerColumns() throws Exception {
+		File schemaXml = writeSchemaXml();
+		for (DataFormat format : List.of(DataFormat.CSV, DataFormat.TSV)) {
+			var config = buildConfigs().get("customers").getFirst();
+			config.getColumns().get("id").setMinValue(null);
+			config.getColumns().get("id").setNextValue("101L + _index");
+			var command = new GenerateDataFileCommand();
+			command.setTargetFile(schemaXml);
+			command.setOutputDirectory(tempDir.resolve(format.name()).toFile());
+			command.setOutputFileType(format);
+			command.setTableConfigs(Map.of("customers", List.of(config)));
+			command.run();
+			var file = command.getWrittenFiles().get("customers");
+			try (var reader = format.createCsvListReader(file, "UTF-8")) {
+				assertArrayEquals(new String[] { "id", "name" }, reader.read());
+				for (int i = 0; i < 3; i++)
+					assertArrayEquals(new String[] { Integer.toString(101 + i), "Customer, " + (i + 1) }, reader.read());
+				assertNull(reader.read());
+			}
+		}
+	}
+
+	@Test
+	void outOfRangeExpressionValuesFailWithoutPublishingAPartialCsv() throws Exception {
+		var config = buildConfigs().get("customers").getFirst();
+		config.getColumns().get("id").setMinValue(null);
+		config.getColumns().get("id").setNextValue("2147483648L");
+		var command = new GenerateDataFileCommand();
+		command.setTargetFile(writeSchemaXml());
+		var output = tempDir.resolve("overflow");
+		command.setOutputDirectory(output.toFile());
+		command.setTableConfigs(Map.of("customers", List.of(config)));
+		assertThrows(dev.sqlapp.data.converter.ConverterException.class, command::run);
+		assertFalse(Files.exists(output.resolve("customers.csv")));
+		try (var files = Files.list(output)) { assertEquals(0, files.count()); }
+	}
+
+	@Test
 	void supportsTsvAndJsonlAndEnforcesMaxRowsPerTable() throws Exception {
 		File schemaXml = writeSchemaXml();
 		File tsvDir = tempDir.resolve("tsv-out").toFile();

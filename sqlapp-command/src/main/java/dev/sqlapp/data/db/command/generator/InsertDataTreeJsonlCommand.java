@@ -35,6 +35,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.command.AbstractTableCommand;
 import dev.sqlapp.data.db.command.properties.ForeignKeyDefinitionDirectoryProperty;
@@ -208,7 +209,7 @@ public class InsertDataTreeJsonlCommand extends AbstractTableCommand implements 
 		if (targetClass == null || targetClass.isInstance(raw)) {
 			return raw;
 		}
-		return Converters.getDefault().convertObject(raw, targetClass);
+		return SqlappConfig.getDefault().getConverters().convertObject(raw, targetClass);
 	}
 
 	private Table resolveRootTable(final List<Table> tables) {

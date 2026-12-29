@@ -72,7 +72,7 @@ PostgreSQL 11以降、SQL Server 2005以降、Cockroach、Spanner、Phoenix、Db
 public class Employee { ... }
 ```
 
-条件の文字列は書いたとおりに使います。`nameCase`、Javaのプロパティ名、`columnRenamesFile` では変わらず、
+条件の文字列は書いたとおりに使います。`nameCase`、Javaのプロパティ名、`renamesFile` では変わらず、
 データベース間で変換もしません。引用符なしの名前はデータベースの大文字小文字の扱いに従います。
 H2が小文字の名前に対して行うように、生成されるDDLが列名を引用符で囲む場合は、条件でも同じように
 囲みます（`"salary" >= 0`）。レポートには、宣言したすべての条件（`EXPRESSION_AS_WRITTEN`）と、
@@ -190,8 +190,8 @@ generateJavaSchema {
 - Javaで指定していない項目は、ベースラインの値のままです。Javaの型から別の定義が考えられる箇所は、レポートに書きます。
 - プロパティやクラスを消しても、何も削除しません。削除は `dropsFile` で指定します。`completeScope = true` にすると、
   前回の `managedScopeFile` にあって宣言されなくなったオブジェクトをすべて削除します。
-- 名前の変更は推測しません。`columnRenamesFile` で指定します。`generateDiffSql` と同じ
-  [列のリネーム宣言](column-renames.md)を使います。
+- 名前の変更は推測しません。`renamesFile` で指定します。`generateDiffSql` と同じ
+  [列のリネーム宣言](column-renames.md)を使います。テーブルの rename を含むファイルは、ここではエラーになります。
 
 ```yaml
 formatVersion: 2

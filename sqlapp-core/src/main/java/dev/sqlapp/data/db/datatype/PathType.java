@@ -34,7 +34,7 @@ public class PathType extends AbstractNoSizeType<PathType> {
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Path> converter = Converters.getDefault().getConverter(Path.class);
+	protected Converter<Path> converter = Converters.standard().getConverter(Path.class);
 
 	/**
 	 * コンストラクタ

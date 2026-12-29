@@ -32,6 +32,33 @@ public abstract class AbstractConverter<T> implements Converter<T> {
 
 	private Supplier<T> defaultValue = null;
 
+	private boolean frozen = false;
+
+	public final boolean isFrozen() {
+		return frozen;
+	}
+
+	public final void freeze() {
+		if (this.frozen) {
+			return;
+		}
+		this.frozen = true;
+		freezeDelegates();
+	}
+
+	protected void freezeDelegates() {
+	}
+
+	protected final void checkMutable() {
+		if (this.frozen) {
+			throw new UnsupportedOperationException(getClass().getSimpleName() + " is frozen and cannot be modified");
+		}
+	}
+
+	protected final void unfreeze() {
+		this.frozen = false;
+	}
+
 	@Override
 	public T convertObject(Object value, Connection conn) {
 		return convertObject(value);
@@ -47,6 +74,7 @@ public abstract class AbstractConverter<T> implements Converter<T> {
 
 	@Override
 	public Converter<T> setDefaultValue(Supplier<T> value) {
+		checkMutable();
 		this.defaultValue = value;
 		return this;
 	}

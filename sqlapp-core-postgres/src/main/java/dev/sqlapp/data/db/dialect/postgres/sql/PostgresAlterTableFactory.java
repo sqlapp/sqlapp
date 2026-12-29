@@ -53,6 +53,15 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 	 * stops at a partition change that no SQL is generated for, such as a changed
 	 * bound, or writes a warning for it; see {@link PostgresPartitionChanges}.
 	 */
+	/** The new name cannot have a schema: the table stays in its schema. */
+	@Override
+	protected void addRenameTable(final Table originalTable, final Table table, final List<SqlOperation> result) {
+		final var builder = createSqlBuilder();
+		builder.alter().table().name(originalTable, getOptions().isDecorateSchemaName());
+		builder.rename().to().name(table, false);
+		add(result, createOperation(builder.toString(), SqlType.ALTER, originalTable, table));
+	}
+
 	@Override
 	public List<SqlOperation> createDiffSql(final DbObjectDifference difference) {
 		final Table originalTable = difference.getOriginal(Table.class);
@@ -264,7 +273,7 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 			PostgresSqlBuilder builder = this.createSqlBuilder();
 			builder.alter().table();
 			builder.name(table, this.getOptions().isDecorateSchemaName());
-			Boolean bool = Converters.getDefault().convertObject(diff.getTarget(), Boolean.class);
+			Boolean bool = Converters.standard().convertObject(diff.getTarget(), Boolean.class);
 			if (bool != null && bool.booleanValue()) {
 				builder.set().with().oids();
 			} else {

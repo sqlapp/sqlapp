@@ -93,4 +93,12 @@ public class FirebirdAlterSchemaFactory extends AlterSchemaFactory {
 			result.add(new SqlOperation(sql, SqlType.ALTER, (Schema) difference.getTarget()));
 		return result;
 	}
+
+	@Override
+	protected List<SqlOperation> orderNamedTypeDiffOperations(final Schema original, final Schema target,
+			final List<SqlOperation> sqlList) {
+		// FirebirdSchemaAlterOrder performs dialect-specific dependency ordering and
+		// error reporting on the combined operation list.
+		return sqlList;
+	}
 }

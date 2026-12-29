@@ -35,6 +35,7 @@ import dev.sqlapp.data.db.command.properties.OnlyCurrentSchemaProperty;
 import dev.sqlapp.data.db.command.properties.OutputDirectoryProperty;
 import dev.sqlapp.data.db.command.properties.SchemaOptionsProperty;
 import dev.sqlapp.data.db.command.properties.SchemaTargetProperty;
+import dev.sqlapp.data.db.command.properties.TableTargetProperty;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.MetadataReader;
 import dev.sqlapp.data.db.metadata.MetadataReaderUtils;
@@ -46,6 +47,10 @@ import dev.sqlapp.data.schemas.RowIteratorHandler;
 import dev.sqlapp.data.schemas.RowIteratorHandlerProperty;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.TableNameRowCollectionFilter;
+import dev.sqlapp.data.schemas.SchemaObjectFilter;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.View;
+import dev.sqlapp.data.schemas.MaterializedView;
 import dev.sqlapp.data.schemas.rowiterator.JdbcDynamicRowIteratorHandler;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.FileUtils;
@@ -66,7 +71,7 @@ import lombok.Setter;
 @Setter
 public class ExportSchemaXmlCommand extends AbstractSchemaDataSourceCommand
 		implements SchemaOptionsProperty, OnlyCurrentCatalogProperty, OnlyCurrentSchemaProperty, SchemaTargetProperty,
-		ObjectTargetProperty, OutputDirectoryProperty {
+		ObjectTargetProperty, OutputDirectoryProperty, TableTargetProperty {
 	/**
 	 * catalogs,catalog,schemas,schema,tables...
 	 */
@@ -103,6 +108,9 @@ public class ExportSchemaXmlCommand extends AbstractSchemaDataSourceCommand
 	 * ダンプから除くオブジェクト
 	 */
 	private String[] excludeObjects = null;
+	/** Optional table-only selection, combined with schema/object filters. */
+	private String[] includeTables;
+	private String[] excludeTables;
 	/**
 	 * Output FileName
 	 */
@@ -203,8 +211,16 @@ public class ExportSchemaXmlCommand extends AbstractSchemaDataSourceCommand
 	protected ReadDbObjectPredicate getMetadataReaderFilter() {
 		final ReadDbObjectPredicate readerFilter = new ObjectNameReaderPredicate(this.getIncludeSchemas(),
 				this.getExcludeSchemas(), this.getIncludeObjects(), this.getExcludeObjects());
-		return readerFilter;
+		final SchemaObjectFilter tables = new SchemaObjectFilter();
+		tables.setIncludes(includeTables == null || includeTables.length == 0 ? null : includeTables);
+		tables.setExcludes(excludeTables);
+		return (object, reader) -> readerFilter.test(object, reader)
+				&& (!(object instanceof Table table) || object instanceof View || object instanceof MaterializedView
+						|| tables.test(table));
 	}
+
+	@Override public void setIncludeTables(final String... values) { includeTables = values; }
+	@Override public void setExcludeTables(final String... values) { excludeTables = values; }
 
 	/**
 	 * @param includeRowDumpTables the includeRowDumpTables to set

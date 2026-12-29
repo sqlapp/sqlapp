@@ -59,7 +59,7 @@ public class HsqlBulkUpsertExecutor implements BulkUpsertExecutor {
 	private String mergeSql(final Table table, final List<Column> staged, final List<Column> keys,
 			final List<Column> updates, final BulkUpsertOption option) {
 		final StringBuilder sql = new StringBuilder("MERGE INTO ").append(name(table))
-				.append(" AS target USING (VALUES (").append(params(staged.size())).append(")) AS source (")
+				.append(" AS target USING (VALUES (").append(params(staged)).append(")) AS source (")
 				.append(list(staged, null)).append(") ON (");
 		for (int i = 0; i < keys.size(); i++) {
 			if (i > 0) {
@@ -104,8 +104,19 @@ public class HsqlBulkUpsertExecutor implements BulkUpsertExecutor {
 		return result.toString();
 	}
 
-	private static String params(final int count) {
-		return String.join(", ", java.util.Collections.nCopies(count, "?"));
+	private String params(final List<Column> columns) {
+		return columns.stream().map(column -> {
+			// HSQLDB 2.x infers an untyped VALUES parameter as VARCHAR. Binary
+			// bytes cannot be bound to that source column, even with JDBC type metadata.
+			if (column.getDataType() != null && column.getDataType().isBinary()
+					&& column.getArrayDimension() == 0) {
+				// Do not cast to the target length: CAST would silently truncate.
+				final String type = dialect.createSqlBuilder().typeDefinition(
+						dev.sqlapp.data.db.datatype.DataType.VARBINARY, null, Integer.MAX_VALUE, null).toString();
+				return "CAST(? AS " + type + ")";
+			}
+			return "?";
+		}).collect(java.util.stream.Collectors.joining(", "));
 	}
 
 	private String quote(final String name) {

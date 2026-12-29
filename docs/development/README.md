@@ -13,10 +13,14 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Refresh the generated product previews | [Demo previews](build-and-test.md#refresh-readme-demo-previews) |
 | Check copied HTML and SVG navigation | [Generated example checks](build-and-test.md#check-the-saved-gradle-html-example) |
 | Review planned work | [Roadmap](roadmap.md) |
+| Review completed roadmap scope and past decisions | [Roadmap history](roadmap-history.md) |
 | Review shared constraint states and migration | [Constraint lifecycle](constraint-lifecycle-state-spec.md) |
 | Review SQL-first persistence reuse and implemented experimental APIs | [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) |
 | Review entity JSON conversion, Map support and unknown properties | [Entity JSON property mapping](sqlapp-jdbc-json-mapping-spec.md) |
 | Review proposed Schema-to-Java runtime entity generation | [Entity generation specification](sqlapp-jdbc-entity-generation-spec.md) |
+| Review the proposed graphical Schema XML editor | [Schema designer specification](schema-designer-spec.md) |
+| Continue table rename declarations | [Table rename declarations](table-renames-spec.md) |
+| Review proposed desktop packages for Windows, macOS and Linux | [Desktop distribution](desktop-distribution-spec.md) |
 | Review the design for importing CSV and TSV files with sqlapp-jdbc | [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md) |
 | Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
 | Review Bean structure declarations, audit annotations and CREATE/ALTER integration | [Bean declarations and audit values](sqlapp-jdbc-bean-declarations.md) |
@@ -28,6 +32,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review `MigrationModelExecutorProvider` coverage and next enhancement targets | [Transform dialect support status](transform-dialect-status.md) |
 | Continue dialect implementation and verification | [Dialect enhancement continuation](dialect-enhancement-continuation.md) |
 | Review the proposed shared design for H2, SAP HANA, Cloud Spanner and Vertica | [Less-covered dialects shared design](less-covered-dialects-shared-design.md) |
+| Read approved named Type/Domain identity, rename behavior and DDL dependencies (A/B, not implemented) | [Named-type references specification](named-type-references-spec.md) |
 | Verify data type resolution, ranges and real-engine recreation | [Dialect data types](dialect-data-types.md) |
 | Review time zone value handling and the ZonedDateTime memo | [Time zone values](time-zone-values.md) |
 | Understand analytical constraint, nested-type and storage metadata | [Analytical schema metadata](analytical-schema.md) |
@@ -54,6 +59,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review SQL splitter quoting and session policy | [SQL splitter review](sql-splitter-review.md) |
 | Read the rules of the two-way SQL grammar and parser, and their reasons | [Two-way SQL before 1.0](two-way-sql-v1-spec.md) |
 | Review shared utility mutation and conversion rules | [Shared utility behavior](utilities.md) |
+| Review cross-cutting configuration and immutable defaults | [Cross-cutting configuration](cross-cutting-configuration-spec.md) |
 | Review the default value migration proposal | [Default value migration](default-value-migration.md) |
 | Review Access complex column design and pending verification | [Access complex columns](access-complex-columns.md) |
 | Review Db2 LUW metadata and DDL recreation | [Db2 dialect coverage](../../sqlapp-core-db2/docs/dialect-parity.md) |

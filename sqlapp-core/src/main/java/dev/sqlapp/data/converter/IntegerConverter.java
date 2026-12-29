@@ -73,7 +73,7 @@ public class IntegerConverter extends AbstractNumberConverter<Integer> {
 		if (CommonUtils.isEmpty(value)) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return (int) IntegralNumbers.parse(value, "Integer", Integer.MIN_VALUE, Integer.MAX_VALUE);
 		}
 		return toInt(parse(value), value);
@@ -88,7 +88,7 @@ public class IntegerConverter extends AbstractNumberConverter<Integer> {
 		if (value == null) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return value.toString();
 		}
 		return super.format((Number) value);

@@ -53,13 +53,21 @@ public abstract class AbstractNumberConverter<T> extends AbstractConverter<T> {
 	}
 
 	public NumberFormat getNumberFormat() {
+		if (numberFormat == null) {
+			return null;
+		}
+		return isFrozen() ? (NumberFormat) numberFormat.clone() : numberFormat;
+	}
+
+	protected final NumberFormat getNumberFormatInternal() {
 		return numberFormat;
 	}
 
 	public void setNumberFormat(NumberFormat numberFormat) {
+		checkMutable();
 		// copy: setParseIntegerOnly must not change the caller's instance
 		this.numberFormat = numberFormat == null ? null : (NumberFormat) numberFormat.clone();
-		if (numberFormat != null) {
+		if (this.numberFormat != null) {
 			this.numberFormat.setParseIntegerOnly(this.getParseIntegerOnly());
 		}
 	}
@@ -78,7 +86,7 @@ public abstract class AbstractNumberConverter<T> extends AbstractConverter<T> {
 			return false;
 		}
 		AbstractNumberConverter<?> con = cast(obj);
-		if (!eq(this.getNumberFormat(), con.getNumberFormat())) {
+		if (!eq(this.numberFormat, con.numberFormat)) {
 			return false;
 		}
 		return true;

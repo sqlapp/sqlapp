@@ -73,6 +73,11 @@ public class Db2 extends Dialect {
 		super(nextVersionDialectSupplier);
 	}
 
+	@Override
+	public dev.sqlapp.data.schemas.DomainReferenceSemantics getDefaultDomainReferenceSemantics() {
+		return dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME;
+	}
+
 	/**
 	 * データ型の登録
 	 */

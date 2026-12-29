@@ -5,6 +5,190 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## 横断的な設定機構と不変デフォルト {#cross-cutting-configuration-and-immutable-defaults}
+
+可変な静的既定値を、不変の `Converters.standard()` とプロセス全体の `dev.sqlapp.config.SqlappConfig` に置き換えました。
+
+| 削除した API | 移行先 |
+|---|---|
+| `Converters.getDefault()` | 組み込み・内部変換は `Converters.standard()`、設定されたユーザーデータ変換は `SqlappConfig.getDefault().getConverters()` |
+| `DefaultSqlExecutor`（`getInstance()` / `setInstance(...)`） | `SqlappConfig.builder().sqlExecutor(...)` / `SqlappConfig.getDefault().getSqlExecutor()`、またはコマンド単位の `setSqlExecutor(...)` |
+| `CommandDefaultUtils` | `SqlappConfig.builder()` の接続・コミット・ロールバックハンドラ、または `AbstractDataSourceCommand` のコマンド単位 setter |
+| `DataSourceConnectionUtils.set*Handler(...)` | `SqlappConfig.builder()` の接続・解放・例外ハンドラ |
+| `HtmlUtils.setLocale(Locale)` | `GenerateHtmlDocsCommand.setLocale(Locale)`、Gradle の `generateHtmlDocs.locale`、または `SqlappConfig.builder().locale(...)` |
+| `GenerateHtmlDocsCommand.virtualForeignKeyLabel` / `GenerateHtmlDocsTask.virtualForeignKeyLabel` | 削除（生成される HTML や ER 図に影響しない未使用プロパティでした） |
+| `GenerateHtmlDocsCommand.getMessage(...)` / `getResourceBundle(Locale)` | `HtmlUtils.getMessage(...)` を使用 |
+| `MvelUtils.setDefaultEncoding(String)` | `MvelUtils.readFileAsText(path, encoding)` または `MvelUtils.getReader(path, encoding)` にエンコーディングを明示指定 |
+
+`SqlappConfig.locale` の現在の適用対象は HTML ドキュメント生成です。`GenerateDataConfigCommand`、`ConvertGeneratorConfigCommand`、`GenerateNormalizationPlanCommand` は、直接設定しない限り引き続き `Locale.getDefault()` を使用します。
+
+`SqlappConfig` を変更していない場合でも、以下の2つの動作変更があります。
+
+- **コマンドのハンドラに `null` を渡すと `SqlappConfig` の既定値に戻るようになりました。** 以前は `AbstractDataSourceCommand` で `setCommitHandler(null)`、`setLastCommitHandler(null)`、`setRollbackHandler(null)`、`setReleaseConnectionHandler(null)`、`setReleaseConnectionAndCloseDataSourceHandler(null)` を呼ぶと何もしない動作になりましたが、現在は `SqlappConfig` の既定ハンドラ（例: `Connection::commit`）へフォールバックします。無効にしたい場合は `conn -> {}` のような明示的な no-op ラムダを渡してください。
+- **`Dialect.getValueForDisplay` の表示形式の変更。** ネイティブ型名を持たない ClickHouse 列は、真偽値が `1` ではなく `true`、日時が末尾 `.0` 付き、`Timestamp` を渡した `DATE` 列は時刻も含めて表示され、`TIME` の値は `1970-01-01 10:15:30` ではなく `10:15:30` と表示されるようになりました。また `standard` 方言では、`UUID` 列へ UUID ではない `byte[]`（16バイトのバイナリでも ASCII の UUID 文字列でもない値）を渡した場合、Base64 フォールバック文字列ではなく例外を送出します。
+
+## Schema XMLへのテーブル論理名の保存 {#logical-names-of-tables-in-schema-xml}
+
+Schema XMLは、テーブルやビューなどのスキーマオブジェクトの論理名を`displayName`として保存するようになりました。
+以前のバージョンでは列などの子オブジェクトだけに書き込み、テーブルの論理名は失われていました。
+この属性は論理名が設定されている場合だけ出力します。Schema比較では、これまでどおり無視します。
+
+## Schema比較でのenumラベル順序 {#enum-label-order-in-schema-comparisons}
+
+ColumnとDomainの等価比較およびSchema差分は、enumラベルとSETの値の宣言順序を比較するようになりました。
+同じラベル集合の並べ替えも`values`の変更として報告し、ALTER SQLの生成や、方言が変更に対応していない場合の
+非対応エラーにつながることがあります。モデルに渡すSetを構築する際は宣言順序を保ち、新たに報告される差分を確認してください。
+公開APIのシグネチャ、ラベル文字列の保存方法、Schema XMLの構文は変更しません。
+
+## テキストの Map 反復処理から Jackson 型の公開を廃止 {#text-map-iteration-without-jackson-in-the-public-api}
+
+`dev.sqlapp.iterable.TextMapIterable`、Jackson の `ObjectReader` を受け取る4種類の
+コンストラクター、`getObjectReader()` を公開 API から削除しました。
+代わりに `DataFormat.CSV.createMapIterable(source)`（または `TSV`、`SSV`、`JSONL`、`YAML`）
+へ `File`、`Path`、`InputStream`、`Reader` を渡してください。使用例：
+
+```java
+var rows = DataFormat.CSV.createMapIterable(path);
+```
+
+Jackson を使用する Iterator は内部実装になりました。読み取り動作は変わらず、
+内部では引き続き Jackson を使用します。独自の `ObjectReader` を渡すことはできません。
+最後まで読み取る前に終了する場合は、返された `AutoCloseable` Iterator を閉じてください。
+
+## 読み取り専用の ROWVERSION Entity プロパティ {#read-only-rowversion-entity-properties}
+
+sqlapp-jdbc では、Schema の DataType.ROWVERSION 列は手書き Entity へのマッピングも含めて
+書込不可になりました。計算列と同様に insert、update、merge、ツリー書込と FileExport の
+CSV 出力から除外されます。エクスポート列に明示的に指定した場合は拒否されます。
+これらの値を指定または出力していたアプリケーションにとって非互換の動作変更です。
+SELECT でのプロパティの読み取りは維持されます。ROWVERSION に DbGenerated を付けないで
+ください。insert/update では値を再取得しないため、現在値は再度 select して読み取ります。
+identity の生成キーの書き戻しは引き続き利用できます。ROWVERSION による楽観ロックの
+追加や公開 API の署名変更はありません。
+
+ファイル取込でも、プロパティへのマップの有無にかかわらず ROWVERSION は読み取り専用です。
+CSV/JSONL 入力から省いてください。NOT NULL の ROWVERSION にも入力値は不要で、
+欠落列の報告や既定値だけの insert からも除外されます。含めると READ_ONLY_COLUMN に
+なるため、そのフィールドを削除するか、明示的に無視してください。BulkInput の自動列選択でも
+除外され、明示指定は拒否されます。FileExport の CSV に必要なキーと値が含まれていれば、
+そのまま再取込できます。identity の扱いには引き続き既存のオプションが必要です。
+
+## rename の設定とテーブルの rename の宣言 {#rename-settings-and-declared-table-renames}
+
+rename の設定はテーブルも対象になり、名前が変わりました。古い名前は使えません。
+
+| 旧 | 新 |
+|---|---|
+| `columnRenameDetection`（Gradle、設定ファイル、レポート） | `renameDetection` |
+| `columnRenamesFile`（Gradle、設定ファイル） | `renamesFile` |
+| `ColumnRenameDetection` | `RenameDetection` |
+| `ColumnRenameDeclarationException` | `RenameDeclarationException` |
+| `ColumnRenamesFile` | `RenamesFile`。`read` は `tables()` と `columns()` を持つ `RenameDeclarations` を返す |
+| `EqualsHandler.validateColumnRenameSettings` | `validateRenameSettings` |
+
+以前はエラーだった `tables:` を宣言ファイルに書けます。
+[テーブルの rename](gradle-plugin/column-renames.md#table-renames)を参照してください。宣言が
+なければ、生成する SQL は変わりません。`SchemaChangeKind` で分岐しているコードには、
+`RENAME_TABLE` の分岐が必要です。
+
+## デスクトップアプリケーションの名前とパッケージ {#desktop-application-name-and-packages}
+
+Swing アプリケーションの名前が sqlapp Desktop になりました。Gradle タスク `desktopZip` は、
+macOS と Linux のパッケージも作成する `desktopPortable` に置き換わりました。パッケージ内の
+フォルダー、ランチャー、ファイルの名前は `sqlapp-desktop` になり、以前の
+`sqlapp-swing` ではありません。ショートカットとスクリプトを更新してください。モジュール名、`installDist`、
+`~/.sqlapp` の設定は変わりません。
+[デスクトップガイド](../sqlapp-swing/README.md#packages-with-java-included)を参照してください。
+
+## 適用対象がないときの setup と finalize の SQL {#setup-and-finalize-sql-without-pending-migrations}
+
+`migration` と `replayMigrations` は、未適用の版付き migration も repeatable もない場合、
+`setupSqlDirectory` と `finalizeSqlDirectory` を実行しなくなりました。
+以前は毎回実行していました。この場合、`migrationPlan` は両方のステートメント数を 0 と報告します。
+統計更新など毎回必要な SQL は、`migration` の外で実行してください。
+適用対象がないのに setup または finalize のステートメントを含むレビュー済みの計画は、作り直してください。
+
+## 再生の baseline {#replay-baseline}
+
+`replayMigrations` に、組で指定する入力 `baselineSchemaFile` と `baselineVersion` を追加しました。
+`baselineHistoryTableName` の既定値は本来の migration 履歴名、未設定なら
+`changelog` で、baseline の履歴除外だけに使います。実行は引き続き専用の履歴と
+タスクに明示した接続先を使います。baseline がある場合、空の
+`includeSchemas` は現在スキーマの代わりに baseline のスキーマを選びます。
+[baseline ガイド](gradle-plugin/migration-replay.md#starting-from-a-baseline)を参照してください。
+
+エクスポートした baseline のカタログ名は使い捨て DB と異なっていても構いません。
+両方の名前を警告に示し、接続先のカタログにオブジェクトを作成します。
+製品の確認、スキーマ名の完全一致、変更前の空確認は引き続き必要です。
+PostgreSQL のスキーマ・カタログ出力と MySQL/MariaDB の baseline は、
+使い捨てコンテナで全 SQL の再生結果との差分ゼロをテストしています。
+
+## 使い捨て DB のメタデータの安全性 {#disposable-database-metadata-safety}
+
+再生とリハーサルは、メタデータ取得に方言のカタログ識別情報を使うようになり、
+MySQL の既定の JDBC database term に対応しました。追加の
+`SchemaReader.isSystemSchema` フックは通常のメタデータ探索を絞らずに、
+使い捨て対象で PostgreSQL のシステム・一時名前空間を保護します。
+履歴定義の主キー列は NOT NULL を明示し、サーバーが返す名前付き NOT NULL 制約を
+保持することで PostgreSQL 18 の履歴正規化に対応しました。XML 形式と既存のプロパティ名は変わりません。
+
+## 表メタデータのエクスポート選択 {#export-table-metadata-selection}
+
+`exportSchemaXml` は表のメタデータと行の出力に `includeTables` と `excludeTables` を適用するように
+なりました。以前のバージョンはこれらのタスク設定を黙って無視していました。
+スキーマ・オブジェクトのフィルターと組み合わせて適用し、ビュー・マテリアライズドビュー・
+シーケンスを選択・除外することはありません。既存設定でも、元の指定どおり表の出力数が減る場合があります。
+レビュー済みの移行入力を置き換える前に出力内容を確認してください。プロパティ名と XML 形式の変更はありません。
+
+## 再生 XML のルートとスキーマ識別 {#migration-replay-xml-root-and-schema-identity}
+
+`replayMigrations` と `ReplayMigrationsCommand` の既定値は `target = 'schema'` になりました。
+複数の出力スキーマには `target = 'catalog'` を明示し、[再生ガイド](gradle-plugin/migration-replay.md)に従って
+target XML を絞り込んでください。オブジェクト全般の除外には `excludeObjects`、表だけの履歴除外には
+`excludeTables` を使います。選択したスキーマが再生後に存在しない場合はエラーになります。
+再生とリハーサルは、DB が報告するスキーマ名との大小だけの違いを変更前に拒否します。
+
+## スキーマコレクションの差分 {#schema-collection-differences}
+
+スキーマコレクションはリスト上の順序ではなく名前で照合します。レビュー済みの差分は再生成してください。
+既存スキーマの順序だけでは DROP/CREATE を生成しなくなりますが、実際のスキーマ追加・削除と
+同名スキーマ内の変更は引き続き差分になります。
+
+## HiRDBの日付・時刻定数と生成キー {#hirdb-temporal-constants-and-generated-keys}
+
+HiRDBの `DATE`、`TIME`、`TIMESTAMP` は、引用符付きの文字列定数として出力するようになりました。
+同じ値をINSERT、等価比較、DEFAULT句で使えます。レビュー済みのSQLファイルは再生成してください。
+0以外の小数秒を持つ `TIME` と、列の宣言精度（0、2、4、6）に収まらない `TIMESTAMP` は、
+SQLを実行する前に `IllegalArgumentException` で失敗します。以前は一部の形式がサーバーに拒否され、
+細かい時刻印は黙って切り捨てられて等価比較に失敗することがありました。適切な列を選ぶか、
+SQL化の前に値を明示的に変換してください。出力処理は黙って丸めたり切り捨てたりしません。
+
+HiRDBの `supportsGeneratedKeys()` はfalseを返すようになりました。データ生成の `generatedKeys=true` は、
+Type4ドライバーの非対応メソッドを呼ぶ代わりに、挿入前に生成キー取得が非対応であることを報告します。
+[テストデータ生成](data/test-data-generation.md)にある一意キーによる親検索の例を使ってください。
+
+追加した `Dialect.getMaxFetchSize()` の既定値は `Integer.MAX_VALUE` で、HiRDBは4096を返します。
+JDBCクエリー、生成、エクスポート、スナップショットの読み取りでは、設定値や検索結果の行数を変えずに
+フェッチサイズのヒントを上限まで調整します。そのため、HiRDBでも既定の10000のままで動作します。
+0と、ドライバー固有の負数のヒントは従来の動作を保ちます。スナップショットのフォールバック処理は、
+自分で管理するトランザクションを対象の現在行カーソルを開く前に開始し、カーソルの無効化を防ぎます。
+呼び出し側が管理するトランザクションのコミットや設定変更は、引き続き行いません。
+
+HiRDBの `onlyCurrentSchema` は、未実装のJDBCスキーマ取得メソッドの代わりにサーバーへ問い合わせます。
+コンバーターがnullに変換する日付・時刻の空文字は `NULL` として出力し、精度エラーには列名、元の値、
+宣言精度を含めます。確認したバージョンはHiRDB 10-00／Type4 JDBC 10-00だけです。
+
+## Schema XML の入力元 {#schema-xml-input-sources}
+
+`SchemaUtils.readXml(String)` はスレッドのコンテキストクラスローダーを使い、
+クラスパスのルートからだけ読み込みます。SchemaUtils のパッケージ、ファイル、URL
+への探索は廃止しました。`SchemaUtils.readXml(Class<?>, String)` も指定クラスの
+リソース探索だけを使います。見つからない場合は `FileNotFoundException` を送出します。
+String 版の宣言例外は `FileNotFoundException` と `XMLStreamException` から
+`IOException` に変わるため、例外処理を更新してください。ファイルには `readXml(Path)`
+または `readXml(File)` を、URL には明示的に開いたストリームと `readXml(InputStream)` を
+使います。XML テキストは `StringReader` に渡します。Schema XML 形式と方言の動作は変わりません。
+
 ## tree読取のJSONテキスト {#json-text-in-tree-reads}
 
 JSON/JSONB列のtree/session読取では、Schema Rowへ渡す前にJDBCのテキスト変換を
@@ -57,11 +241,25 @@ Configuration Cacheに対応します。
 カスタマイズを渡せなくなります。その用途にはコマンドAPIを使用してください。
 YAML/TOMLはJSON用のインデントフラグを使用しないため、旧コンバータープロパティに
 対応するインデント設定は追加しません。コマンドとcoreのコンバーターAPIは引き続き利用できます。
-`converters.put(...)`は別の機能で、引き続き`--no-configuration-cache`が必要です。
+スカラー変換のカスタマイズは、以下の宣言的な設定と登録方式に変更しました。
 
 対応する`TaskPropertiesEnum.JSON_CONVERTER`、
 `TaskPropertiesEnum.YAML_CONVERTER`、`TaskPropertiesEnum.TOML_CONVERTER`の各定数は、
 `TaskPropertiesEnum.JSON_INDENT_OUTPUT`に置き換えました。
+
+## Gradleスカラー変換の宣言的設定 {#declarative-gradle-scalar-converters}
+
+Gradle拡張から`put(Class, Converter)`、`put(String, Converter)`、
+`getConverters()`を削除しました。カテゴリ設定、`forType(...)`、
+`register(TargetType, ConverterType, parameters)`または
+`registerFactory(TargetType, FactoryType, parameters)`に置き換えてください。
+変換器インスタンスは渡せなくなります。`enumEmptyToNull`は`Property<Boolean>`に変更しました。
+Javaの呼び出し元では`hasCustomConverters()`を`hasSettings()`に、
+`setEnumEmptyToNull(boolean)`を`getEnumEmptyToNull().set(...)`に置き換えてください。
+coreとcommandのインスタンス指定APIは引き続き利用できます。
+コマンドに明示した変換器はCSV/TSVの文字列にも適用され、カラムformatterより優先します。
+既定値、適用順、型付き出力の制約は
+[スカラー設定](gradle-plugin/custom-tasks-and-migrations.md#scalar-converter-settings)を参照してください。
 
 ## 制約のライフサイクル状態 {#constraint-lifecycle-state}
 

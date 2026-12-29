@@ -38,6 +38,13 @@ import dev.sqlapp.util.FileUtils;
 import dev.sqlapp.util.OutputTextBuilder;
 
 public class DbVersionHandlerTest extends AbstractTest {
+	@Test
+	void historyPrimaryKeyColumnsAreNotNullable() {
+		assertEquals(true, new DbVersionHandler().createVersionTableDefinition("changelog")
+				.getColumns().get("change_number").isNotNull());
+		assertEquals(true, new RepeatableMigrationHandler().definition("changelog")
+				.getColumns().get("execution_id").isNotNull());
+	}
 
 	String PATH_UP = "src/test/resources/test/up";
 	String PATH_DOWN = "src/test/resources/test/down";

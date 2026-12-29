@@ -238,7 +238,7 @@ class SqlCallHsqlTest {
 			bind.setDirection(ParameterDirection.Output);
 			binds.add(bind);
 		}
-		return SqlCallResult.execute(statement, binds, Map.of(), List.of(), Converters.getDefault(), "text");
+		return SqlCallResult.execute(statement, binds, Map.of(), List.of(), Converters.standard(), "text");
 	}
 
 	@Test

@@ -9,6 +9,12 @@ SELECT
 	, col_description(c.oid, a.attnum) AS remarks
 	, pg_catalog.pg_get_expr(def.adbin, def.adrelid) AS adsrc
 	, dsc.description, t.typbasetype, t.typtype
+	, tn.nspname AS declared_type_schema
+	, en.nspname AS element_type_schema
+	, et.typname AS element_type_name
+	, et.typtype AS element_typtype
+	, ec.relkind AS element_relkind
+	, CASE WHEN t.typelem <> 0 AND t.typinput = 'pg_catalog.array_in'::regproc THEN 1 ELSE 0 END AS is_array_type
 	, seqcls.relname AS sequence_name
 	, seq.seqstart AS identity_start, seq.seqincrement AS identity_increment
 	, seq.seqmax AS identity_maximum, seq.seqmin AS identity_minimum
@@ -29,6 +35,10 @@ INNER JOIN pg_catalog.pg_type et
   ON (et.oid = CASE WHEN t.typelem <> 0 AND t.typinput = 'pg_catalog.array_in'::regproc THEN t.typelem ELSE t.oid END)
 INNER JOIN pg_catalog.pg_namespace en
   ON (et.typnamespace = en.oid)
+INNER JOIN pg_catalog.pg_namespace tn
+  ON (t.typnamespace = tn.oid)
+LEFT OUTER JOIN pg_catalog.pg_class ec
+  ON (et.typrelid = ec.oid)
 LEFT JOIN pg_catalog.pg_attrdef def ON a.attrelid=def.adrelid AND a.attnum=def.adnum
 LEFT JOIN pg_catalog.pg_description dsc ON c.oid=dsc.objoid AND a.attnum=dsc.objsubid
 LEFT JOIN pg_depend dep ON dep.refclassid=('pg_class'::regclass)::oid AND dep.refobjid=c.oid AND dep.refobjsubid=a.attnum

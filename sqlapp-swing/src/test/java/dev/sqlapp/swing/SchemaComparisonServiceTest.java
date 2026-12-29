@@ -148,6 +148,78 @@ class SchemaComparisonServiceTest {
 	}
 
 	@Test
+	void declaredRenamesKeepTheDataInSchemaAndCatalogFiles() throws Exception {
+		final var service = new SchemaComparisonService();
+		for (final boolean catalog : new boolean[] { false, true }) {
+			final var before = schema();
+			final var after = schema();
+			table(before, "CUSTOMER", "FAX_NUMBER");
+			table(after, "CUSTOMERS", "FAX");
+			final Path original = write("before.xml", before, catalog);
+			final Path target = write("after.xml", after, catalog);
+			final Path renames = Files.writeString(directory.resolve("renames.yaml"), """
+					formatVersion: 1
+					tables:
+					  - {schema: PUBLIC, from: CUSTOMER, to: CUSTOMERS}
+					columns:
+					  - {table: {schema: PUBLIC, name: CUSTOMER}, from: FAX_NUMBER, to: FAX}
+					  - {table: {schema: PUBLIC, name: CUSTOMER}, from: OLD, to: OLDER}
+					""");
+			assertTrue(service.inspect(original, target).sqlDraft().contains("DROP TABLE"));
+			final var result = service.inspect(new SchemaComparisonService.Request(original, target, renames, false));
+			final String sql = result.sqlDraft();
+			assertTrue(sql.contains("RENAME"), sql);
+			assertFalse(sql.contains("DROP TABLE") || sql.contains("CREATE TABLE"), sql);
+			assertTrue(sql.contains("-- Renames: sha256:"), sql);
+			assertTrue(result.review().contains("RENAME_UNUSED"), result.review());
+			assertEquals(2, result.statements(), sql);
+			assertThrows(IllegalArgumentException.class, () -> service.save(result, renames, false));
+		}
+		assertThrows(IllegalArgumentException.class, () -> service.inspect(write("schema.xml", schema(), false),
+				write("catalog.xml", schema(), true)), "different roots");
+	}
+
+	@Test
+	void filesWithRowsAreComparedOnlyWithoutTheRows() throws Exception {
+		final var service = new SchemaComparisonService();
+		for (final boolean catalog : new boolean[] { false, true }) {
+			final var before = schema();
+			final var after = schema();
+			table(before, "CUSTOMER", "FAX").getRows().add(row -> row.put("FAX", 1));
+			table(after, "CUSTOMER", "FAX");
+			final Path original = write("before.xml", before, catalog);
+			final Path target = write("after.xml", after, catalog);
+			assertThrows(SchemaComparisonService.RowDataException.class, () -> service.inspect(original, target));
+			final var result = service.inspect(new SchemaComparisonService.Request(original, target, null, true));
+			assertEquals(0, result.statements());
+			assertTrue(result.review().contains("Row data in the files was left out"), result.review());
+		}
+	}
+
+	private static dev.sqlapp.data.schemas.Table table(final Schema schema, final String name, final String column) {
+		final var table = new dev.sqlapp.data.schemas.Table(name);
+		table.getColumns().add(
+				new dev.sqlapp.data.schemas.Column("ID").setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		table.getColumns().add(
+				new dev.sqlapp.data.schemas.Column(column).setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		schema.getTables().add(table);
+		return table;
+	}
+
+	private Path write(final String name, final Schema schema, final boolean inCatalog) throws Exception {
+		if (!inCatalog)
+			return write(name, schema);
+		final var catalog = new dev.sqlapp.data.schemas.Catalog();
+		catalog.setProductName(schema.getProductName());
+		catalog.setProductMajorVersion(schema.getProductMajorVersion());
+		catalog.setProductMinorVersion(schema.getProductMinorVersion());
+		catalog.getSchemas().add(schema);
+		final Path file = directory.resolve(name);
+		catalog.writeXml(file.toFile());
+		return file;
+	}
+
+	@Test
 	void noChangesCannotBeSavedAsMigrationSql() throws Exception {
 		final var file = write("same.xml", schema());
 		final var service = new SchemaComparisonService();

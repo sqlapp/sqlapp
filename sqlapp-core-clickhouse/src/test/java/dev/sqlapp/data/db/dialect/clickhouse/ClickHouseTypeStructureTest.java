@@ -52,6 +52,8 @@ class ClickHouseTypeStructureTest {
 			assertEquals(TypeStructure.scalar(type), ClickHouseTypeStructures.parse(type));
 		assertThrows(UnsupportedOperationException.class,
 				() -> ClickHouseTypeStructures.render(TypeStructure.array(TypeStructure.scalar("UInt64"), 3)));
+		assertThrows(UnsupportedOperationException.class,
+				() -> ClickHouseTypeStructures.render(TypeStructure.namedType("sales", "address")));
 		assertThrows(UnsupportedOperationException.class, () -> ClickHouseTypeStructures
 				.render(TypeStructure.union(List.of(new TypeStructure.Field("a", TypeStructure.scalar("UInt64"))))));
 		assertThrows(UnsupportedOperationException.class, () -> ClickHouseTypeStructures.render(

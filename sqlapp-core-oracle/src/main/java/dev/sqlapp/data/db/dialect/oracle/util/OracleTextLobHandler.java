@@ -42,7 +42,7 @@ public class OracleTextLobHandler extends DefaultJdbcTypeHandler {
 				reader = value;
 				length = -1;
 			} else {
-				final String text = (String) this.statementConverter.convertObject(x);
+				final String text = (String) this.resolveStatementConverter().convertObject(x);
 				reader = new StringReader(text);
 				length = text.length();
 			}

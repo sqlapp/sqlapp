@@ -82,9 +82,13 @@ public class GenerateSimpleSqlCommand extends AbstractCommand
 			final DbObjectCollection<DbObject<? extends DbObject<?>>> targetCollection = (DbObjectCollection<DbObject<? extends DbObject<?>>>) this
 					.getTarget();
 			final SqlFactoryRegistry sqlFactoryRegistry = getSqlFactoryRegistry(targetCollection);
-			for (final DbObject<? extends DbObject<?>> dbObject : targetCollection) {
-				final SqlFactory sqlFactory = getSqlFactory(sqlFactoryRegistry, dbObject);
-				sqlOperations.addAll(sqlFactory.createSql(dbObject));
+			if (dev.sqlapp.data.db.sql.NamedTypeDdlValidator.isDdlType(getSqlType())) {
+				sqlOperations.addAll(sqlFactoryRegistry.createDdlSql(targetCollection, getSqlType()));
+			} else {
+				for (final DbObject<? extends DbObject<?>> dbObject : targetCollection) {
+					final SqlFactory sqlFactory = getSqlFactory(sqlFactoryRegistry, dbObject);
+					sqlOperations.addAll(sqlFactory.createSql(dbObject));
+				}
 			}
 		}
 	}

@@ -69,7 +69,7 @@ public enum SqlServerIndexOptions {
 	FILLFACTOR() {
 		@Override
 		public void setIndex(Index index, Object value) {
-			Integer val = Converters.getDefault().convertObject(value, Integer.class);
+			Integer val = Converters.standard().convertObject(value, Integer.class);
 			if (val == null) {
 				index.getSpecifics().remove(getColumnKey());
 				index.getSpecifics().remove(toString());

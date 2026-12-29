@@ -54,10 +54,14 @@ public class EnumUtils {
 		return properties.getProperty(enm.toString() + ".displayName");
 	}
 
-	private static final DoubleKeyMap<Class<?>, Locale, Properties> PROPERTIES_CHACHE = new DoubleKeyMap<Class<?>, Locale, Properties>();
+	private record PropertyCacheKey(Class<?> clazz, Locale locale) {
+	}
+
+	private static final Map<PropertyCacheKey, Properties> PROPERTIES_CACHE = new ConcurrentHashMap<>();
 
 	private static Properties getProperty(Class<?> clazz, Locale locale) {
-		Properties properties = PROPERTIES_CHACHE.get(clazz, locale);
+		final PropertyCacheKey cacheKey = new PropertyCacheKey(clazz, locale);
+		Properties properties = PROPERTIES_CACHE.get(cacheKey);
 		if (properties != null) {
 			return properties;
 		}
@@ -77,8 +81,8 @@ public class EnumUtils {
 		try {
 			properties = new Properties();
 			properties.load(in);
-			PROPERTIES_CHACHE.put(clazz, locale, properties);
-			return properties;
+			final Properties existing = PROPERTIES_CACHE.putIfAbsent(cacheKey, properties);
+			return existing != null ? existing : properties;
 		} catch (IOException e) {
 			return null;
 		} finally {

@@ -4218,7 +4218,7 @@ public enum SchemaObjectProperties implements SchemaModelProperty {
 	}
 
 	protected String toString(final Object obj) {
-		return Converters.getDefault().convertString(obj);
+		return Converters.standard().convertString(obj);
 	}
 
 }

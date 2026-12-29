@@ -67,7 +67,7 @@ public final class DdlRiskReport {
 	/** Files and digests of the inputs of a run. Any value can be {@code null}. */
 	public record Inputs(File beforeSchemaFile, String beforeSha256, File afterSchemaFile, String afterSha256,
 			File configurationFile, String configurationSha256, File policyFile, String policySha256,
-			File columnRenamesFile, String columnRenamesSha256) {
+			File renamesFile, String renamesSha256) {
 		public static final Inputs NONE = new Inputs(null, null, null, null, null, null, null, null, null, null);
 	}
 
@@ -108,7 +108,7 @@ public final class DdlRiskReport {
 		coverage.put("uncheckedCategories", result.coverage().uncheckedCategories());
 		coverage.put("liveDataVerification", result.coverage().liveDataVerification().name());
 		coverage.put("inputNotes", result.coverage().inputNotes());
-		coverage.put("columnRenameDetection", result.coverage().columnRenameDetection().name());
+		coverage.put("renameDetection", result.coverage().renameDetection().name());
 		map.put("coverage", coverage);
 		map.put("summary", summary(result.summary()));
 		final List<Object> changes = new ArrayList<>();
@@ -228,7 +228,7 @@ public final class DdlRiskReport {
 		files.put("afterSchemaFile", file(inputs.afterSchemaFile(), inputs.afterSha256()));
 		files.put("configurationFile", file(inputs.configurationFile(), inputs.configurationSha256()));
 		files.put("policyFile", file(inputs.policyFile(), inputs.policySha256()));
-		files.put("columnRenamesFile", file(inputs.columnRenamesFile(), inputs.columnRenamesSha256()));
+		files.put("renamesFile", file(inputs.renamesFile(), inputs.renamesSha256()));
 		map.put("inputs", files);
 		return map;
 	}
@@ -344,10 +344,10 @@ public final class DdlRiskReport {
 		fingerprint(builder, policy(result.policy()));
 		fingerprint(builder, result.coverage().sqlFilesNotAnalyzed());
 		fingerprint(builder, result.coverage().inputNotes());
-		builder.add(result.coverage().columnRenameDetection().name());
-		if (inputs.columnRenamesSha256() != null) {
+		builder.add(result.coverage().renameDetection().name());
+		if (inputs.renamesSha256() != null) {
 			// Only with a declaration file, so that earlier fingerprints stay the same.
-			builder.add(inputs.columnRenamesSha256());
+			builder.add(inputs.renamesSha256());
 		}
 		if (result.liveData().performed() || !result.policy().failOnLiveDataFailure()) {
 			// Only when live data is involved, so that earlier fingerprints stay the same.
@@ -677,7 +677,7 @@ public final class DdlRiskReport {
 			md.append("- Only counts are recorded; no row values are stored.").append(nl);
 		}
 		md.append(nl).append("## Not checked").append(nl).append(nl);
-		md.append("- Column rename detection: ").append(result.coverage().columnRenameDetection()).append(nl);
+		md.append("- Column rename detection: ").append(result.coverage().renameDetection()).append(nl);
 		md.append("- Hand-written SQL: ").append(result.coverage().handwrittenSqlStatus());
 		if (!result.coverage().sqlFilesNotAnalyzed().isEmpty()) {
 			md.append(" (").append(escape(String.join(", ", result.coverage().sqlFilesNotAnalyzed()))).append(')');

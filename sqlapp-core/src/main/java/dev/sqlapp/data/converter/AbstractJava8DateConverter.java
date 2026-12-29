@@ -140,7 +140,10 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	protected abstract T parse(String value, DateTimeFormatter dateTimeFormatter);
 
 	public DateTimeFormatter[] getParseFormats() {
-		return parseFormats;
+		if (parseFormats == null) {
+			return null;
+		}
+		return isFrozen() ? parseFormats.clone() : parseFormats;
 	}
 
 	public S setParseFormats(final String... parseFormats) {
@@ -172,11 +175,13 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	 * @param useSystemZone the useSystemZone to set
 	 */
 	protected S setUseSystemZone(final boolean useSystemZone) {
+		checkMutable();
 		this.useSystemZone = useSystemZone;
 		return instance();
 	}
 
 	public S setParseFormats(final Object... parseFormats) {
+		checkMutable();
 		if (CommonUtils.isEmpty(parseFormats)) {
 			return instance();
 		}
@@ -202,6 +207,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	}
 
 	public S addParseFormat(final int index, final Object parseFormat) {
+		checkMutable();
 		if (CommonUtils.isEmpty(parseFormat)) {
 			return instance();
 		}
@@ -223,6 +229,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	}
 
 	public S setParseFormats(final DateTimeFormatter... parseFormats) {
+		checkMutable();
 		if (!isEmpty(parseFormats)) {
 			this.parseFormats = linkedSet(parseFormats).toArray(new DateTimeFormatter[0]);
 		} else {
@@ -257,6 +264,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	 * @param format the format to set
 	 */
 	public S setFormat(final DateTimeFormatter format) {
+		checkMutable();
 		this.format = format;
 		return instance();
 	}
@@ -265,8 +273,9 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	 * @param format the format to set
 	 */
 	public S setFormat(final String format) {
+		checkMutable();
 		this.format = JavaTimeUtils.getDateTimeFormatter(format);
-		if (this.format != null && CommonUtils.isEmpty(this.getParseFormats())) {
+		if (this.format != null && CommonUtils.isEmpty(this.parseFormats)) {
 			this.setParseFormats(this.format);
 		}
 		return instance();
@@ -286,7 +295,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 			return false;
 		}
 		final AbstractJava8DateConverter<T, S> con = cast(obj);
-		if (!eq(this.getParseFormats(), con.getParseFormats())) {
+		if (!eq(this.parseFormats, con.parseFormats)) {
 			return false;
 		}
 		if (!eq(this.getFormat(), con.getFormat())) {
@@ -559,7 +568,9 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 	@SuppressWarnings("unchecked")
 	public AbstractJava8DateConverter<T, S> clone() {
 		try {
-			return (AbstractJava8DateConverter<T, S>) super.clone();
+			final AbstractJava8DateConverter<T, S> cloned = (AbstractJava8DateConverter<T, S>) super.clone();
+			cloned.unfreeze();
+			return cloned;
 		} catch (final CloneNotSupportedException e) {
 			throw new RuntimeException(e);
 		}

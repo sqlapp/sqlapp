@@ -95,7 +95,7 @@ public class UUIDType extends AbstractNoSizeType<UUIDType> {
 				stmt.setNull(parameterIndex, java.sql.Types.VARCHAR);
 				return;
 			}
-			UUID uuid = cast(this.statementConverter.convertObject(x));
+			UUID uuid = cast(this.resolveStatementConverter().convertObject(x));
 			stmt.setString(parameterIndex, uuid.toString());
 		}
 	}
@@ -117,7 +117,7 @@ public class UUIDType extends AbstractNoSizeType<UUIDType> {
 				stmt.setNull(parameterIndex, java.sql.Types.BINARY);
 				return;
 			}
-			UUID uuid = cast(this.statementConverter.convertObject(x));
+			UUID uuid = cast(this.resolveStatementConverter().convertObject(x));
 			stmt.setObject(parameterIndex, BinaryUtils.toBinary(uuid), java.sql.Types.BINARY);
 		}
 	}

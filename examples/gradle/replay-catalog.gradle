@@ -1,0 +1,17 @@
+// Configure the export connection separately for your target database.
+tasks.named('replayMigrations') {
+    target = 'catalog'
+}
+tasks.named('exportSchemaXml') {
+    target = 'catalog'
+    includeSchemas.addAll('APP', 'PUBLIC')
+    excludeObjects.addAll('changelog', 'changelog_repeatable')
+    dumpRows = false
+    converter = { object ->
+        if (object.metaClass.respondsTo(object, 'getSchemas')) {
+            [object.settings, object.roles, object.users, object.roleMembers,
+             object.objectPrivileges, object.columnPrivileges, object.routinePrivileges,
+             object.schemaPrivileges, object.userPrivileges, object.rolePrivileges].each { it.clear() }
+        }
+    } as java.util.function.Consumer
+}

@@ -70,8 +70,9 @@ public class Converters {
 
 	private Map<Class<?>, Converter<?>> converterMap = new ConcurrentHashMap<>();
 	private final Map<Class<?>, Converter<?>> resolvedConverters = new ConcurrentHashMap<>();
+	private final Map<Class<?>, Converter<?>> enumConverters = new ConcurrentHashMap<>();
 
-	private static final Converters DEFAULT_CONVERTER = new Converters();
+	private static final Converters STANDARD_CONVERTER = new Converters().freeze();
 	/**
 	 * default converter
 	 */
@@ -79,6 +80,8 @@ public class Converters {
 	/**
 	 */
 	private boolean enumEmptyToNull = false;
+
+	private boolean frozen = false;
 
 	/**
 	 * Output formats with an optional fraction of a second: nothing when it is zero
@@ -169,6 +172,7 @@ public class Converters {
 	}
 
 	public Converters setStringConverter(final StringConverter converter) {
+		checkMutable();
 		converter.setConverters(this);
 		puts(converter, String.class, Clob.class);
 		puts(new StringArrayConverter(converter), String[].class);
@@ -176,6 +180,7 @@ public class Converters {
 	}
 
 	public Converters setNumberConverter(final NumberConverter converter) {
+		checkMutable();
 		converter.setConverters(this);
 		puts(converter, Number.class);
 		puts(new NumberArrayConverter(converter), Number[].class);
@@ -338,13 +343,14 @@ public class Converters {
 
 	/**
 	 * Switches the date-time output formats of this instance to ISO 8601. The
-	 * converters are changed in place, so calling this on {@link #getDefault()}
-	 * affects every user of the shared instance; use {@code new Converters()
-	 * .toIsoDateFormat()} for a local setting.
+	 * converters are changed in place; use {@code new Converters().toIsoDateFormat()}
+	 * or {@code SqlappConfig.builder().converters(Converters::toIsoDateFormat)}
+	 * instead of mutating {@link #standard()}.
 	 * 
 	 * @return this
 	 */
 	public Converters toIsoDateFormat() {
+		checkMutable();
 		final ZonedDateTimeConverter zonedDateTimeConverter = this.getConverter(java.time.ZonedDateTime.class);
 		zonedDateTimeConverter.setFormat(DateTimeFormatter.ISO_ZONED_DATE_TIME);
 		final OffsetDateTimeConverter offsetDateTimeConverter = this.getConverter(java.time.OffsetDateTime.class);
@@ -579,20 +585,25 @@ public class Converters {
 	protected <S extends Converter<T>, T> S getConverterInternal(final Class<T> clazz) {
 		Converter<?> converter = converterMap.get(clazz);
 		if (converter == null) {
-			if (clazz.isArray()) {
-				final Class<?> componentType = clazz.getComponentType();
-				if (componentType.isEnum()) {
-					final EnumConverter enumConverter = createEnumConverter(componentType);
+			if (clazz.isArray() && clazz.getComponentType().isEnum()) {
+				converter = enumConverters.computeIfAbsent(clazz, key -> {
+					final EnumConverter enumConverter = createEnumConverter(key.getComponentType());
 					enumConverter.setEmptyToNull(this.isEnumEmptyToNull());
-					final EnumArrayConverter arrayConverter = new EnumArrayConverter(clazz, enumConverter);
-					this.put(clazz, arrayConverter);
-					return (S) arrayConverter;
-				}
+					final EnumArrayConverter arrayConverter = new EnumArrayConverter(key, enumConverter);
+					if (this.frozen) {
+						arrayConverter.freeze();
+					}
+					return arrayConverter;
+				});
 			} else if (clazz.isEnum()) {
-				final EnumConverter enumConverter = createEnumConverter(clazz);
-				enumConverter.setEmptyToNull(this.isEnumEmptyToNull());
-				this.put(clazz, enumConverter);
-				return (S) enumConverter;
+				converter = enumConverters.computeIfAbsent(clazz, key -> {
+					final EnumConverter enumConverter = createEnumConverter(key);
+					enumConverter.setEmptyToNull(this.isEnumEmptyToNull());
+					if (this.frozen) {
+						enumConverter.freeze();
+					}
+					return enumConverter;
+				});
 			} else {
 				converter = findConverter(clazz);
 			}
@@ -659,7 +670,8 @@ public class Converters {
 
 	/**
 	 * Returns an unmodifiable snapshot of registered converters, excluding cached
-	 * assignable-type lookups. Converter instances themselves remain configurable.
+	 * assignable-type lookups. Converter instances themselves remain configurable
+	 * until frozen.
 	 */
 	public Map<Class<?>, Converter<?>> getConverterMap() {
 		return Map.copyOf(converterMap);
@@ -671,8 +683,10 @@ public class Converters {
 	 * supported. Null maps, keys and converters are rejected before any change.
 	 */
 	public void setConverterMap(final Map<Class<?>, Converter<?>> converterMap) {
+		checkMutable();
 		this.converterMap = new ConcurrentHashMap<>(Objects.requireNonNull(converterMap, "converterMap"));
 		clearLookupCaches();
+		enumConverters.clear();
 	}
 
 	private void clearLookupCaches() {
@@ -690,6 +704,7 @@ public class Converters {
 	 * @return this registry
 	 */
 	public Converters put(final Class<?> clazz, final Converter<?> converter) {
+		checkMutable();
 		converterMap.put(Objects.requireNonNull(clazz, "clazz"), Objects.requireNonNull(converter, "converter"));
 		clearLookupCaches();
 		return this;
@@ -716,12 +731,53 @@ public class Converters {
 	}
 
 	/**
-	 * Returns the shared, configurable application default. Apply global settings
-	 * before starting conversion work. Use a new instance for local settings;
-	 * concurrent reconfiguration is not supported.
+	 * Returns the immutable, built-in standard converter registry.
 	 */
-	public static Converters getDefault() {
-		return DEFAULT_CONVERTER;
+	public static Converters standard() {
+		return STANDARD_CONVERTER;
+	}
+
+	public boolean isFrozen() {
+		return frozen;
+	}
+
+	/**
+	 * Freezes this registry and all built-in converters registered in it so they
+	 * can no longer be mutated. Custom {@link Converter} implementations that do
+	 * not extend {@link AbstractConverter} or {@link AbstractArrayConverter} are
+	 * not frozen.
+	 *
+	 * @return this registry
+	 */
+	public Converters freeze() {
+		if (this.frozen) {
+			return this;
+		}
+		this.frozen = true;
+		for (final Converter<?> converter : converterMap.values()) {
+			freezeConverter(converter);
+		}
+		for (final Converter<?> converter : resolvedConverters.values()) {
+			freezeConverter(converter);
+		}
+		for (final Converter<?> converter : enumConverters.values()) {
+			freezeConverter(converter);
+		}
+		return this;
+	}
+
+	static void freezeConverter(final Converter<?> converter) {
+		if (converter instanceof AbstractConverter<?> abstractConverter) {
+			abstractConverter.freeze();
+		} else if (converter instanceof AbstractArrayConverter<?, ?> arrayConverter) {
+			arrayConverter.freeze();
+		}
+	}
+
+	private void checkMutable() {
+		if (this.frozen) {
+			throw new UnsupportedOperationException("Converters registry is frozen and cannot be modified");
+		}
 	}
 
 	public static Converters getNewBooleanTrueInstance() {
@@ -744,6 +800,7 @@ public class Converters {
 	 * @param enumEmptyToNull the enumEmptyToNull to set
 	 */
 	public void setEnumEmptyToNull(final boolean enumEmptyToNull) {
+		checkMutable();
 		this.enumEmptyToNull = enumEmptyToNull;
 	}
 }

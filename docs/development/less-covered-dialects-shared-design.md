@@ -5,6 +5,15 @@
 
 Status: proposed, not approved or implemented. Updated: 2026-12-27.
 
+Implementation note (2026-12-29): the shared Column/Domain comparison now detects
+enum label order changes, also for SET values. XML and clone order are covered by
+regression tests. This implements only the order-comparison correction below;
+canonical label text storage remains open. PostgreSQL enum-domain ALTER remains
+unsupported; openGauss B uses its existing TEXT intermediate conversion. The
+phase 0 findings below describe the earlier observation, not the current defect
+status. The named-type specification's A/B scope is now approved but not
+implemented; the remaining shared-model proposal stays proposed.
+
 This proposal covers every item of the H2, SAP HANA, Cloud Spanner and Vertica
 roadmap section as it stood on that date, including items that source inspection
 found to be implemented already. Agreement is sought on the shared concepts before
@@ -62,10 +71,15 @@ Any new reference must retain the target's kind, schema and name, resolve within
 owning catalog, resolve short names only when unique, respect quoting and case, and
 update on explicit rename.
 An unresolved reference in a partial export is retained and reported as an
-external prerequisite; model-based CREATE requires resolution or an explicitly
-declared prerequisite. Reading and exporting never stop because a reference is
-unresolved or ambiguous: they keep the native name and report it. Only an
-operation that needs the target, such as model-based CREATE, fails.
+external prerequisite. For named Type/Domain references, the more specific
+[approved named-type generation policy](named-type-references-spec.md#proposed-diagnostic-api-boundary)
+allows inferred, unverified external prerequisites with persistent warnings by
+default when the qualified identity is known; explicit closure is optional.
+Reading and exporting never stop because a reference is unresolved or ambiguous:
+they keep the native name and report it. Named-type CREATE fails on ambiguity,
+an unknown effective namespace, contradictions or unsupported rendering, or when
+the caller selects strict resolution and has not declared an external prerequisite.
+An absent target alone does not prove an error or a complete Schema snapshot.
 
 Treat unknown, absent, explicitly empty and known-default values separately.
 In particular, missing metadata access must not become an empty collection that
@@ -355,7 +369,15 @@ not appear in public core APIs.
 
 ### Named-type references
 
-A reference covers a column whose whole type is a named object:
+The [dedicated specification](named-type-references-spec.md) expands
+this subsection with API shape, mutation rules, diagnostics, delivery boundaries
+and acceptance tests. Its A/B scope is approved, not implemented; this broader
+document remains proposed for other workstreams. Use the dedicated specification
+as the implementation baseline for named-type references.
+
+A reference names a column's base Type/Domain, optionally wrapped by the existing
+arrayDimension property. This is distinct from a nested TYPE node inside an
+anonymous structure:
 
 | Target | Persisted form |
 | --- | --- |
@@ -373,7 +395,12 @@ A reference nested in another type, such as `LIST<TYPE<...>>`, is postponed: no
 inspected database supplies one (see the phase 0 findings). `TYPE<...>` is rejected
 below the root until then, and a nested name stays a native scalar as today.
 
-Resolution follows the existing `domainSchemaName` lookup of Column. The rules for
+Resolution follows the owning-schema semantics of Column's domainSchemaName,
+but cannot reuse the existing helper unchanged: TypeColumn's schema getters do
+not provide its owner schema and single-result lookups can hide ambiguity.
+Use the owner/ancestor Schema and enumerate candidates as detailed in the
+dedicated specification. Db2 module-scoped types remain native-only.
+The rules for
 comparison, renames, moves and diagnostics are new and apply to both forms:
 
 - The owner is the object that holds the column: its table, or the Type for an
@@ -384,14 +411,17 @@ comparison, renames, moves and diagnostics are new and apply to both forms:
   keeps only the native type name.
 - If the target is not in that schema, the reference is unresolved. Do not pick a
   match from another schema; name the schemas that have one in the diagnostic. The
-  same applies when the owner has no schema or catalog, as in a single-table export.
+  same applies when the owner has no available target schema, as in a detached
+  single-table export. A standalone Schema can resolve its own objects without
+  a Catalog, including an explicitly written same-schema name.
 - Readers resolve the search path themselves, and omit the schema only when it equals
   the schema of the owner. Comparison treats an omitted schema and the written schema
   of the owner as equal.
 - Renaming a Type or Domain changes the references to it, also when a reference was
   never resolved before the rename. Renaming a Schema changes the written schema
-  parts; an omitted one stays omitted. Moving an owner to another schema writes the
-  old schema into its omitted references, unless the target moves with it.
+  parts; an omitted one stays omitted. Cross-schema moves and their propagation
+  API are deferred from the named-type increment. Ordinary collection remove/add
+  is deletion/attachment, without hidden move tracking or binding preservation.
 - A reader that cannot tell whether a name is a Type or a Domain keeps only the native
   type name.
 

@@ -268,7 +268,9 @@ public class MigrationCommand extends AbstractSqlCommand implements NoTransactio
 				previousTable = holder.table;
 				previousState = lastState;
 				if (!isShowVersionOnly()) {
-					if (!holder.rows.isEmpty() || !pendingRepeatables.isEmpty()) {
+					// The loaded history starts with a placeholder row without a version, so
+					// only real versions and repeatables count as work for setup/finalize.
+					if (!selectedVersions.isEmpty() || !pendingRepeatables.isEmpty()) {
 						this.info("");
 						repeatableHistoryTable = repeatableTable;
 						repeatableMigrationHandler = repeatableHandler;
@@ -381,10 +383,13 @@ public class MigrationCommand extends AbstractSqlCommand implements NoTransactio
 				.toList();
 		final long target = getLastChangeToApply() != null ? getLastChangeToApply()
 				: current != null ? current : Long.MAX_VALUE;
+		final boolean hasPending = !pending.isEmpty() || !currentRepeatables.isEmpty();
 		if (!java.util.Objects.equals(expected.databaseIdentity(), MigrationPlanCommand.databaseIdentity(connection))
 				|| !java.util.Objects.equals(expected.currentVersion(), current) || expected.targetVersion() != target
-				|| expected.setupStatements() != read(holder.dialect, getSetupSqlDirectory()).size()
-				|| expected.finalizeStatements() != read(holder.dialect, getFinalizeSqlDirectory()).size()
+				|| expected.setupStatements() != (hasPending ? read(holder.dialect, getSetupSqlDirectory()).size() : 0)
+				|| expected.finalizeStatements() != (hasPending
+						? read(holder.dialect, getFinalizeSqlDirectory()).size()
+						: 0)
 				|| !reviewed.equals(pending) || !reviewedRepeatables.equals(currentRepeatables)) {
 			throw new CommandException(
 					"Current migration execution does not match expectedPlanFile: " + expectedPlanFile);
@@ -563,6 +568,16 @@ public class MigrationCommand extends AbstractSqlCommand implements NoTransactio
 				return;
 			}
 		} else {
+			// Some products expose the NOT NULL implied by a history primary key
+			// as a named constraint. Keep that representation when the target
+			// column already requires NOT NULL; never try to drop it from the PK.
+			for (final var constraint : currentTable.getConstraints().getNotNullConstraints()) {
+				final var column = table.getColumns().get(constraint.getColumnName());
+				if (column != null && column.isNotNull() && !Boolean.FALSE.equals(constraint.getEnforced())
+						&& !table.getConstraints().contains(constraint.getName())) {
+					table.getConstraints().add(constraint.clone());
+				}
+			}
 			// Disabling validation must not discard previously recorded checksums.
 			if (!table.getColumns().contains(DbVersionHandler.CHECKSUM_COLUMN)
 					&& currentTable.getColumns().contains(DbVersionHandler.CHECKSUM_COLUMN)) {
@@ -715,6 +730,12 @@ public class MigrationCommand extends AbstractSqlCommand implements NoTransactio
 			refreshRepeatablesAfterLock(connection, dialect, dbVersionHandler);
 			validateExpectedPlanAfterLock(connection, dialect, sqlFiles, dbVersionHandler);
 			final List<RepeatableMigrationFile> repeatablesToRun = pendingRepeatables;
+			if (repeatablesToRun.isEmpty() && rows.stream().allMatch(row -> dbVersionHandler.getId(row) == null)) {
+				// Another run applied the pending repeatables before this one got the lock.
+				executeEmptyVersion(dialect, table, rows, sqlFiles, dbVersionHandler);
+				commit(connection);
+				return;
+			}
 			if (!repeatablesToRun.isEmpty()
 					&& dbVersionHandler.getTable(connection, dialect, repeatableTable) == null) {
 				dbVersionHandler.createTable(connection, dialect, repeatableTable);

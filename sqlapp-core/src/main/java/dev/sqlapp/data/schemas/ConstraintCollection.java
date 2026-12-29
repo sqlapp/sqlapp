@@ -290,6 +290,8 @@ public final class ConstraintCollection extends AbstractSchemaObjectCollection<C
 			final UniqueConstraint pk = this.getPrimaryKeyConstraint();
 			if (pk != null) {
 				this.inner.remove(pk);
+				// Otherwise a new key with the same name is merged into the removed one.
+				structureChanged();
 			}
 		}
 		if (uc.isPrimaryKey() && !Boolean.FALSE.equals(uc.getEnforced())) {

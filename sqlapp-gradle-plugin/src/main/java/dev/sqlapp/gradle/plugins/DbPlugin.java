@@ -61,6 +61,8 @@ public class DbPlugin implements Plugin<Project> {
 				"Checks whether a database or Schema XML snapshot still matches the expected Schema XML.");
 		registerTask(project, "checkDatabaseHealth", CheckDatabaseHealthTask.class, GROUP_SCHEMA,
 				"Checks a live database for sequences running out and unusable indexes without changing it.");
+		registerTask(project, "replayMigrations", ReplayMigrationsTask.class, GROUP_SCHEMA,
+				"Replays migration SQL on an empty, disposable database and exports the before Schema XML.");
 		registerTask(project, "rehearseDdl", RehearseDdlTask.class, GROUP_SCHEMA,
 				"Rehearses a migration on an empty, disposable database and compares the result.");
 		registerTask(project, "planMaintenance", PlanMaintenanceTask.class, GROUP_SCHEMA,

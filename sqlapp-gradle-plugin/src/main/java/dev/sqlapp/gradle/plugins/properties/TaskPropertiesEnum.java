@@ -133,10 +133,8 @@ public enum TaskPropertiesEnum {
 			}
 			final ConvertersTaskProperty extension = cast(taskProps);
 			final ConvertersProperty prop = cast(obj);
-			if (extension.getConverters() != null
-					&& (extension.getConverters().hasCustomConverters()
-							|| extension.getConverters().getEnumEmptyToNull() != null)) {
-				prop.setConverters(extension.getConverters().getConverters());
+			if (extension.getConverters().hasSettings()) {
+				prop.setConverters(extension.getConverters().createConverters());
 			}
 		}
 	},

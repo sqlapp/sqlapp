@@ -1,0 +1,4 @@
+interface:
+  display_name: "sqlapp Schema Model"
+  short_description: "Schema model, XML, clone and diff changes"
+  default_prompt: "Use $sqlapp-change-schema-model to implement the requested Schema model change with XML, clone and diff coverage."

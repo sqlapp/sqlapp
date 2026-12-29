@@ -346,7 +346,7 @@ public final class TransferSchemaPreparation {
 				configuration.targetConversion());
 	}
 
-	private static Plan plan(Connection connection, Schema sourceSchema, List<Selection> tasks, String fingerprint,
+	static Plan plan(Connection connection, Schema sourceSchema, List<Selection> tasks, String fingerprint,
 			TransferJobConfiguration.SchemaMode mode, TransferJobConfiguration.CompatibilityPolicy policy,
 			BulkMigrationJobPlan data, String generatedKeyColumn, boolean structuralOnly,
 			TransferJobConfiguration.DefaultConversion defaultConversion, boolean createForeignKeys,
@@ -647,13 +647,23 @@ public final class TransferSchemaPreparation {
 			if (operations.isEmpty())
 				throw new ValidationException(
 						"Target dialect cannot generate CREATE TABLE. Prepare tables separately and use REQUIRE_EXISTING.");
+			boolean emittedCreate = false;
 			for (var operation : operations) {
+				if (operation.getSqlType() == SqlType.COMMENT) {
+					if (operation.getSqlText() != null && !operation.getSqlText().isBlank())
+						warnings.add(operation.getSqlText());
+					continue;
+				}
 				if (operation.getSqlText() == null || operation.getSqlText().isBlank()
 						|| operation.getSqlType() != SqlType.CREATE)
 					throw new ValidationException(
 							"Missing-table preparation requires executable CREATE operations only. Prepare tables separately and use REQUIRE_EXISTING.");
 				statements.add(new Statement(task.getTaskId(), operation.getSqlText()));
+				emittedCreate = true;
 			}
+			if (!emittedCreate)
+				throw new ValidationException(
+						"Target dialect cannot generate CREATE TABLE. Prepare tables separately and use REQUIRE_EXISTING.");
 		}
 		var planned = withSequences(withDefaults(withTables(result(fingerprint, statements, warnings, mode),
 				tablePreparations(tasks, existing, mode, data != null)), defaults), plannedSequences);
@@ -838,8 +848,24 @@ public final class TransferSchemaPreparation {
 					+ ": temporary, partitioned or inherited structure; inspect generated DDL for retained and omitted vendor properties.");
 		for (var column : table.getColumns())
 			if (column.isIdentity() || column.getDefaultValue() != null || column.getFormula() != null
-					|| column.getDomainName() != null)
+					|| requiresDomainTransferWarning(column))
 				compatibility(policy, warnings, "Table " + table.getName() + ", column " + column.getName()
 						+ ": identity/default/generated/domain semantics require testing of DDL, dependencies and subsequent inserts.");
+	}
+
+	private static boolean requiresDomainTransferWarning(final dev.sqlapp.data.schemas.Column column) {
+		if (column.getDomainName() == null) {
+			return false;
+		}
+		final var res = column.inspectNamedTypeReference();
+		// Same-product named enum Domains represented with TYPE_NAME semantics do not
+		// trigger a marker-only warning when resolved cleanly.
+		if (res.status() == dev.sqlapp.data.schemas.NamedTypeReferenceStatus.RESOLVED
+				&& res.effectiveSemantics() == dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME
+				&& res.target() instanceof dev.sqlapp.data.schemas.Domain domain
+				&& domain.getDataType() == dev.sqlapp.data.db.datatype.DataType.ENUM) {
+			return false;
+		}
+		return true;
 	}
 }

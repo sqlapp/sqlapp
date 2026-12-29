@@ -64,6 +64,11 @@ public class Oracle extends Dialect {
 		return migrateNativeTimestamp(source, 6, false, "SYSTIMESTAMP");
 	}
 
+	@Override
+	public dev.sqlapp.data.schemas.DomainReferenceSemantics getDefaultDomainReferenceSemantics() {
+		return dev.sqlapp.data.schemas.DomainReferenceSemantics.ASSOCIATION;
+	}
+
 	/**
 	 * serialVersionUID
 	 */
@@ -255,7 +260,7 @@ public class Oracle extends Dialect {
 		// DATETIME
 		getDbDataTypes().addDateTime("DATE", type -> {
 			// Oracle DATE holds whole seconds.
-			final DateConverter dates = Converters.getDefault().getConverter(java.util.Date.class);
+			final DateConverter dates = Converters.standard().getConverter(java.util.Date.class);
 			final DateConverter converter = DateConverter.newInstance().setZonedDateTimeConverter(
 					dates.getZonedDateTimeConverter().clone().setFormat("uuuu-MM-dd HH:mm:ss"));
 			type.setLiteral("TO_DATE('", "', 'YYYY-MM-DD HH24:MI:SS')").setFormatter(converter)
@@ -595,5 +600,10 @@ public class Oracle extends Dialect {
 	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintValidationSupport(dev.sqlapp.data.schemas.Constraint constraint) {
 		return supportsUnvalidatedConstraint(constraint) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
 				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE;
+	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return true;
 	}
 }

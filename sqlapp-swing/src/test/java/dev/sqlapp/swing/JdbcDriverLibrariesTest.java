@@ -9,6 +9,28 @@ import org.junit.jupiter.api.io.TempDir;
 
 class JdbcDriverLibrariesTest {
 	@Test
+	void addedDriverReceivesSettingsPropertiesWithFormCredentialsTakingPrecedence() throws Exception {
+		final var jars = new JdbcDriverJarFixture(directory);
+		libraries.add(List.of(jars.driver, jars.dependency), "");
+		final var settings = Files.writeString(directory.resolve("dataSource.yaml"), """
+				dataSourceProperties:
+				  requiredOption: required-value
+				  user: ignored-user
+				  password: ignored-password
+				""");
+		final var spec = new PlanningJdbc.Spec("jdbc:gui-added:requires-properties", "SA", "", settings);
+		for (final boolean readOnly : List.of(true, false)) {
+			try (var pool = PlanningJdbc.open(spec, new char[0], readOnly, readOnly ? 1 : 2, libraries);
+					var connection = pool.getConnection();
+					var statement = connection.createStatement();
+					var rows = statement.executeQuery("VALUES(42)")) {
+				assertTrue(rows.next());
+				assertEquals(42, rows.getInt(1));
+			}
+		}
+	}
+
+	@Test
 	void explicitUnregisteredClassCanBeAddedFromAlreadyLoadedJars() throws Exception {
 		final var jars = new JdbcDriverJarFixture(directory);
 		libraries.add(List.of(jars.secondShared, jars.dependency), "");

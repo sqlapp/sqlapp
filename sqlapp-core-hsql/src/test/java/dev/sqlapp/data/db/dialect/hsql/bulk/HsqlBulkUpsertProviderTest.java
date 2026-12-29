@@ -21,6 +21,42 @@ import dev.sqlapp.jdbc.bulk.migration.BulkMigrationVerifier;
 
 class HsqlBulkUpsertProviderTest {
 	@Test
+	void mergesBinaryValuesThroughTypedSourceParameters() throws Exception {
+		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:hsql_binary_upsert", "SA", "")) {
+			try (var statement = connection.createStatement()) {
+				statement.execute("CREATE TABLE BINARY_ITEMS (ID INT PRIMARY KEY, CONTENT VARBINARY(8))");
+			}
+			final Table table = new Table("BINARY_ITEMS");
+			table.getColumns().add(new Column("ID").setDataType(DataType.INT).setNotNull(true));
+			table.getColumns().add(new Column("CONTENT").setDataType(DataType.VARBINARY).setLength(8));
+			table.setPrimaryKey("PK_BINARY_ITEMS", table.getColumns().get("ID"));
+			table.getRows().add(row -> {
+				row.put("ID", 1);
+				row.put("CONTENT", new byte[] { 0, (byte) 255 });
+			});
+			assertEquals(1, BulkUpsertResolver.execute(connection, table, BulkUpsertOption.defaults()));
+			table.getRows().clear();
+			table.getRows().add(row -> {
+				row.put("ID", 1);
+				row.put("CONTENT", new byte[0]);
+			});
+			assertEquals(1, BulkUpsertResolver.execute(connection, table, BulkUpsertOption.defaults()));
+			table.getRows().clear();
+			table.getRows().add(row -> {
+				row.put("ID", 1);
+				row.put("CONTENT", new byte[9]);
+			});
+			assertThrows(java.sql.SQLException.class,
+					() -> BulkUpsertResolver.execute(connection, table, BulkUpsertOption.defaults()));
+			try (var statement = connection.createStatement();
+					var rs = statement.executeQuery("SELECT CONTENT FROM BINARY_ITEMS WHERE ID=1")) {
+				rs.next();
+				org.junit.jupiter.api.Assertions.assertArrayEquals(new byte[0], rs.getBytes(1));
+			}
+		}
+	}
+
+	@Test
 	void resolvesAndMergesInsertedAndMatchedRows() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:hsql_bulk_upsert", "SA", "")) {
 			assertInstanceOf(HsqlBulkUpsertExecutor.class, BulkUpsertResolver.resolve(connection));

@@ -71,6 +71,7 @@ public class ByteArrayConverter extends AbstractBinaryConverter {
 	}
 
 	public void setCharset(final String charset) {
+		checkMutable();
 		this.charset = charset;
 	}
 

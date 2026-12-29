@@ -27,6 +27,7 @@ import javax.script.CompiledScript;
 import javax.script.ScriptEngine;
 import javax.script.ScriptException;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.exceptions.ExpressionExecutionException;
@@ -107,7 +108,7 @@ public class CompiledScriptEvaluator extends AbstractEvaluator {
 	 */
 	@Override
 	public <T> T eval(ParametersContext bindings, Class<T> clazz) {
-		T val = Converters.getDefault().convertObject(eval(bindings), clazz);
+		T val = SqlappConfig.getDefault().getConverters().convertObject(eval(bindings), clazz);
 		return val;
 	}
 
@@ -120,7 +121,7 @@ public class CompiledScriptEvaluator extends AbstractEvaluator {
 	/** Converts the result using the same rules as the Map and Object overloads. */
 	@Override
 	public boolean evalBoolean(ParametersContext bindings) {
-		return Converters.getDefault().convertObject(eval(bindings), boolean.class);
+		return SqlappConfig.getDefault().getConverters().convertObject(eval(bindings), boolean.class);
 	}
 
 	@SuppressWarnings("unchecked")
@@ -143,11 +144,11 @@ public class CompiledScriptEvaluator extends AbstractEvaluator {
 
 	@Override
 	public boolean evalBoolean(Map<?, ?> context) {
-		return Converters.getDefault().convertObject(eval(context), boolean.class);
+		return SqlappConfig.getDefault().getConverters().convertObject(eval(context), boolean.class);
 	}
 
 	@Override
 	public boolean evalBoolean(Object context) {
-		return Converters.getDefault().convertObject(eval(context), boolean.class);
+		return SqlappConfig.getDefault().getConverters().convertObject(eval(context), boolean.class);
 	}
 }

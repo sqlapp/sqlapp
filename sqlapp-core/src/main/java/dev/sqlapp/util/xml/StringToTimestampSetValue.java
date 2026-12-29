@@ -28,7 +28,7 @@ import dev.sqlapp.data.converter.Converters;
 
 public abstract class StringToTimestampSetValue<T> extends AbstractSetValue<T, String> {
 
-	private Converter<Timestamp> converter = Converters.getDefault().getConverter(Timestamp.class);
+	private Converter<Timestamp> converter = Converters.standard().getConverter(Timestamp.class);
 
 	@Override
 	public void setValue(T target, String name, String setValue) throws XMLStreamException {

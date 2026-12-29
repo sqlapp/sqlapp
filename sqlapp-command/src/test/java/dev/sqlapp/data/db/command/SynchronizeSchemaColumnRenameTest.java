@@ -27,7 +27,7 @@ import dev.sqlapp.data.db.sql.SqlExecutor;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -118,8 +118,8 @@ class SynchronizeSchemaColumnRenameTest {
 	void declaredRenameKeepsTheData() throws Exception {
 		final List<String> executed = new ArrayList<>();
 		final SynchronizeSchemaCommand command = command(customers("FAX"), executed);
-		command.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT);
-		command.setColumnRenamesFile(renames("CUSTOMERS", "FAX_NUMBER", "FAX").toFile());
+		command.setRenameDetection(RenameDetection.EXPLICIT);
+		command.setRenamesFile(renames("CUSTOMERS", "FAX_NUMBER", "FAX").toFile());
 		command.run();
 		assertEquals(List.of("ID", "FAX"), columns());
 		assertEquals("03-1234-5678", fax("FAX"));
@@ -128,6 +128,22 @@ class SynchronizeSchemaColumnRenameTest {
 		assertFalse(sql.contains("DROP"), sql);
 		assertEquals(1, command.getColumnRenameCheck().applied().size());
 		assertTrue(command.getColumnRenameCheck().warnings().isEmpty());
+	}
+
+	@Test
+	void tableRenamesAreAnErrorBeforeAnySqlRuns() throws Exception {
+		final List<String> executed = new ArrayList<>();
+		final SynchronizeSchemaCommand command = command(customers("FAX"), executed);
+		command.setRenameDetection(RenameDetection.EXPLICIT);
+		command.setRenamesFile(Files.writeString(directory.resolve("renames.yaml"), """
+				formatVersion: 1
+				tables:
+				  - {catalog: PUBLIC, schema: PUBLIC, from: CLIENTS, to: CUSTOMERS}
+				""").toFile());
+		final Exception e = assertThrows(Exception.class, command::run);
+		assertTrue(e.toString().contains("does not support table renames"), e.toString());
+		assertEquals(List.of(), executed);
+		assertEquals(List.of("ID", "FAX_NUMBER"), columns());
 	}
 
 	@Test
@@ -147,8 +163,8 @@ class SynchronizeSchemaColumnRenameTest {
 		}
 		final List<String> executed = new ArrayList<>();
 		final SynchronizeSchemaCommand command = command(customers("FAX"), executed);
-		command.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT);
-		command.setColumnRenamesFile(renames("CUSTOMERS", "FAX_NUMBER", "FAX").toFile());
+		command.setRenameDetection(RenameDetection.EXPLICIT);
+		command.setRenamesFile(renames("CUSTOMERS", "FAX_NUMBER", "FAX").toFile());
 		command.run();
 		assertTrue(executed.isEmpty(), executed.toString());
 		assertEquals(ColumnRenameDeclarations.RENAME_ALREADY_APPLIED,
@@ -159,8 +175,8 @@ class SynchronizeSchemaColumnRenameTest {
 	void unusedDeclarationIsAWarning() throws Exception {
 		final List<String> executed = new ArrayList<>();
 		final SynchronizeSchemaCommand command = command(customers("FAX"), executed);
-		command.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT);
-		command.setColumnRenamesFile(renames("ORDERS", "NOTE", "MEMO").toFile());
+		command.setRenameDetection(RenameDetection.EXPLICIT);
+		command.setRenamesFile(renames("ORDERS", "NOTE", "MEMO").toFile());
 		command.run();
 		assertEquals(ColumnRenameDeclarations.RENAME_UNUSED, command.getColumnRenameCheck().warnings().get(0).code());
 	}
@@ -171,8 +187,8 @@ class SynchronizeSchemaColumnRenameTest {
 		final Table target = customers("FAX");
 		target.getColumns().add(new Column("FAX_NUMBER").setDataType(DataType.VARCHAR).setLength(20));
 		final SynchronizeSchemaCommand command = command(target, executed);
-		command.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT);
-		command.setColumnRenamesFile(renames("CUSTOMERS", "FAX_NUMBER", "FAX").toFile());
+		command.setRenameDetection(RenameDetection.EXPLICIT);
+		command.setRenamesFile(renames("CUSTOMERS", "FAX_NUMBER", "FAX").toFile());
 		final Exception e = assertThrows(Exception.class, command::run);
 		assertTrue(messages(e).contains("FAX_NUMBER"), messages(e));
 		assertTrue(executed.isEmpty(), executed.toString());
@@ -183,7 +199,7 @@ class SynchronizeSchemaColumnRenameTest {
 	void declarationsWithoutExplicitFail() throws Exception {
 		final List<String> executed = new ArrayList<>();
 		final SynchronizeSchemaCommand command = command(customers("FAX"), executed);
-		command.setColumnRenamesFile(renames("CUSTOMERS", "FAX_NUMBER", "FAX").toFile());
+		command.setRenamesFile(renames("CUSTOMERS", "FAX_NUMBER", "FAX").toFile());
 		final Exception e = assertThrows(Exception.class, command::run);
 		assertTrue(messages(e).contains("EXPLICIT"), messages(e));
 		assertTrue(executed.isEmpty(), executed.toString());

@@ -1944,3 +1944,183 @@ models retain their SQL. Incomplete catalog snapshots now fail explicitly instea
 of returning a shortened key. See [STABILITY-REVIEW.md](STABILITY-REVIEW.md) for
 coverage, evidence and limits. The earlier retained ATTRIBUTES table/one row is
 still an unresolved cleanup incident, separate from this suite's cleanup.
+
+## Date, time, generated keys and IN boundaries
+
+Verified on **2026-12-28**, using only the installed local evaluation **HiRDB
+10-00 / Type4 JDBC 10-00**, Java 25 and the repository Gradle Wrapper. No server
+settings or native utilities were changed. The following are observations, not
+assumptions about other V10 revisions. `HiRDBValuesIntegrationTest` carries the
+`hirdb-ordinary` tag and is excluded from ordinary test/check.
+
+### Original temporal SQL and server results
+
+Every function-form DEFAULT in this table was rejected with **KFPA11105-E,
+-105, SQLState 42602**, even when VALUES succeeded. The WHERE column records
+whether the original value found the inserted row.
+
+| Column / input | Original generated SQL | VALUES / stored value | WHERE |
+| --- | --- | --- | --- |
+| DATE / 2026-01-02 | `DATE('2026-01-02')` | exact | 1 row |
+| TIME / 03:04:05 | `TIME('03:04:05')` | exact | 1 row |
+| TIME / 03:04:05.123456 | `TIME('03:04:05.123456')` | KFPA11425-E, -425, 42782 | not inserted |
+| TIMESTAMP(6) / whole seconds | `TIMESTAMP('2026-01-02 03:04:05')` | .000000, exact | 1 row |
+| TIMESTAMP(2) / .12 | `TIMESTAMP('2026-01-02 03:04:05.12')` | .12, exact | 1 row |
+| TIMESTAMP(6) / .123 | `TIMESTAMP('2026-01-02 03:04:05.123')` | .123000, exact | 1 row |
+| TIMESTAMP(6) / .123456 | `TIMESTAMP('2026-01-02 03:04:05.123456')` | .123456, exact | 1 row |
+| TIMESTAMP(6) / .123456789 | `TIMESTAMP('2026-01-02 03:04:05.123456789')` | KFPA11425-E, -425, 42782 | not inserted |
+| TIMESTAMP(2) / .123456 | `TIMESTAMP('2026-01-02 03:04:05.123456')` | silently truncated to .12 | 0 rows |
+
+The renderer now uses quoted character constants, for example `'2026-01-02'`,
+`'03:04:05'` and `'2026-01-02 03:04:05.123000'`. Representable values round-trip
+exactly in VALUES and DEFAULT and find their rows with equality; TIMESTAMP
+precisions 0/2/4/6 were tested. Non-zero fractional TIME, timestamp nanoseconds
+below microseconds and values finer than the target column are refused with
+`IllegalArgumentException`, without truncation or rounding. Extra trailing zero
+digits are accepted when the value fits. The DEFAULT date-literal migration hook
+uses the same character-constant form. Existing raw default SQL is not rewritten.
+
+### Data generation and sequence alternative
+
+| Check | SQL or setting | Result / code |
+| --- | --- | --- |
+| Ordinary generation | no key directive, batch 500, default fetch 10000 | five distinct rows; hint capped to 4096 |
+| Raw driver fetch size | direct setFetchSize(10000) | KFPJ20012-E, -1020012, R2400; sqlapp applies the driver limit automatically |
+| Driver metadata | supportsGetGeneratedKeys | false |
+| Key request | prepareStatement with RETURN_GENERATED_KEYS | KFPJ20009-E, -1020009, R2400; rejected before execute |
+| Generator key directive | generatedKeys=true | actionable unsupported-key error; both tables remain empty |
+| Sequence allocation | INSERT parent with NEXT VALUE FOR | works |
+| Sequence current value candidates | CURRENT VALUE FOR / PREVIOUS VALUE FOR | KFPA11105-E, -105, 42602 |
+| Qualified current value in INSERT | sequence.CURRVAL | KFPA11251-E, -251, 42740 |
+| Alternative child INSERT | SELECT parent's ID by unique name; batch 1 | five correct parent/child joins, five distinct IDs |
+
+`supportsGeneratedKeys()` is now false. There is no documented HiRDB sequence
+current-value expression. The tested alternative uses a unique, non-null
+application key to find the just-inserted parent, not a maximum ID. A seed parent
+and sequence start 100 ensured keys differed from generator row numbers. See
+[test data generation](../docs/data/test-data-generation.md) for executable SQL
+and the sequence alternative. The driver's JDBC 4.1 `getSchema()` raises
+`AbstractMethodError`; the HiRDB schema reader now obtains the server's current
+authorization identifier, so `onlyCurrentSchema` works. The declared command
+default remains 10000; JDBC hints are capped to 4096 automatically. No per-command
+fetch-size or schema-selection workaround is required.
+
+The module adds `sqlapp-command` as **testImplementation only** to exercise the
+public generator; production dependencies and published API signatures do not
+change. Generated SQL and refusal behavior are incompatible changes described in
+[upgrading](../docs/upgrading.md#hirdb-temporal-constants-and-generated-keys).
+
+### IN-list limits
+
+Queries used a one-row dedicated table and repeated integer 1, avoiding large
+individual values. SQL was about 60 KB; no SQL-length limit was encountered.
+
+| Elements | SQL shape | Result / native code / SQLState |
+| --- | --- | --- |
+| 30,000 literals | ID IN (1,1,...) | one row |
+| 30,001 literals | ID IN (1,1,...) | IN row-value limit: KFPA11137-E, -137, 427A2 |
+| 30,000 binds | ID IN (?, ?, ...) | one row |
+| 30,001 binds | ID IN (?, ?, ...) | statement parameter limit first: KFPA11129-E, -129, 425A0 |
+| 30,000 binds + one literal | ID IN (?, ..., 1) | IN row-value limit: KFPA11137-E, -137, 427A2 |
+
+`getMaxInListSize()` remains 30000; Version 10 is now verified instead of assumed.
+Splitting one list does not remove the independent statement parameter limit.
+
+The tests register cleanup only after successful CREATE, refuse pre-existing
+names and check the catalog after dropping their own tables/sequences. The
+initial execution passed 233 offline tests and all 64 ordinary integration tests (including
+the eight new verification scenarios), with zero failures or skips. A fresh
+connection found zero newly remaining dedicated tables/sequences and zero removed
+pre-existing objects; the protected ATTRIBUTES table remained. Other server/driver
+revisions, native loading and concurrent writers were not tested.
+
+### Default settings follow-up (2026-12-28)
+
+The same local HiRDB 10-00 / Type4 JDBC 10-00 installation was used. The
+[10-00 UAP guide, 3020-6-560](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656000/B0656000.PDF),
+sections 17.4.3(z) and 17.4.6(bt), documents a 0..4096 range for Statement and
+ResultSet fetch hints. The method-specific limits were confirmed at the boundary:
+
+| Interface | Inputs / SQL | Server or driver result |
+| --- | --- | --- |
+| Statement, PreparedStatement, ResultSet | setFetchSize(0), (1), (4095), (4096); dedicated one-row SELECT | accepted; getter retained the hint and the row was read |
+| Statement, PreparedStatement, ResultSet | setFetchSize(4097), (10000) | KFPJ20012-E, -1020012, SQLState R2400 |
+| Data generation | default fetch 10000, onlyCurrentSchema enabled | five distinct rows; no fetch override |
+| CSV export | default fetch 10000, onlyCurrentSchema enabled | five data rows plus header |
+| Query lookup | default fetch 10000 | lookup row loaded; same path serves file and tree-JSONL generators |
+| Snapshot configuration | default fetch/batch 10000 | source/current-target streaming and insertion verified |
+| Current schema | SELECT USER from the unique MASTER.SQL_TABLES catalog row | matches configured schema and unqualified table lookup, for configured/uppercase/lowercase login |
+| Empty DATE/TIME/TIMESTAMP text | empty input converted to null | SQL NULL; no NullPointerException (offline regression) |
+
+`Dialect.getMaxFetchSize()` defaults to `Integer.MAX_VALUE`; only HiRDB overrides
+it with 4096. Common JDBC parameter and query handlers, stream reads, generation
+seed reads, lookup queries, dynamic row iteration and both snapshot connections
+apply the smaller hint. Export consumes the dynamic iterator; file and tree-JSONL
+generation consume the query lookup, so they share the same fix. Configured values,
+query row counts and existing zero/negative driver hints are preserved.
+
+The Type4 metadata user name retains a lowercase login's case, while server USER
+returns the canonical authorization identifier. The reader uses the server result
+without assuming uppercase or copying the login name. It explicitly fails for a
+missing, empty or ambiguous result. No user or schema was created for this check.
+
+Snapshot verification also exposed KFPJ70002-E when starting a target transaction
+after opening its cursor. The fallback now uses the existing transaction scope
+before that read and commits after closing it. Offline tests cover successful
+owned commit, guard-failure rollback and preservation of caller-owned transactions.
+
+Temporal conversion now returns NULL for converted null values. Precision
+exceptions retain strict rejection and include column, original value and declared
+precision; for example a finer timestamp names its column and precision 2.
+No server settings, dependencies or production data were changed in this follow-up.
+
+Final fresh-output execution of the repository Wrapper on Java 25 passed all
+requested scopes: core 3048 passed / 1 skipped, command 1603 passed / 38 skipped,
+HiRDB offline 238 passed / 0 skipped and ordinary live 69 passed / 0 skipped.
+All four scopes had zero failures. Other-server integration tests remained opt-in
+and were not connected. The initial reused output contained obsolete Mview class
+files; fresh isolated output eliminated its three class-enumeration failures.
+
+After the tests, a fresh connection found only the pre-existing protected
+SQLAPP_HIRDB_ATTRIBUTES table. Dedicated sequences, indexes, triggers, types and
+routines were all zero. Tables/sequences matched the pre-run baseline with zero
+added objects and zero removed pre-existing objects. No commits or pushes were made.
+
+
+### Complete generated-file verification (2026-12-28)
+
+HiRDB 10-00 / Type4 JDBC 10-00 was used for complete command execution,
+including live metadata, `onlyCurrentSchema`, the default fetch size of 10000,
+live query lookups and parsing every generated output row.
+
+| Output | Verified result |
+| --- | --- |
+| CSV | Three files: 5 parents, 10 children, 10 grandchildren; both foreign keys match |
+| TSV | Three files: 5 parents, 10 children, 10 grandchildren; both foreign keys match |
+| JSONL | Three files: 5 parents, 10 children, 10 grandchildren; both foreign keys match |
+| Tree JSONL, default omitted foreign keys | Five root records, two children per root, one grandchild per child; foreign-key fields absent |
+| Tree JSONL, explicit foreign keys | Same nesting and counts; both foreign-key values match their containing parent |
+
+All five cases compare consecutive IDs and exact lookup text containing Japanese,
+commas, quotes, tabs and newlines. File generation leaves the modeled database
+tables empty. Lookup rows remain unchanged. Tree output leaves only its final
+file, without an atomic-write temporary file.
+
+This exposed a shared CSV/TSV formatting defect: expressions returning Long for
+an INTEGER column caused ClassCastException. Delimited output now converts values
+through the Schema column converter before formatting. Offline regressions cover
+both accepted Long expressions and rejection of overflow without publishing a
+partial file. No public API, configuration or dependency was added by this fix.
+
+The complete ordinary live suite passed 74 tests with zero failures or skips;
+HiRDB offline tests passed 238 with zero failures or skips. A fresh connection
+compared tables, sequences, indexes, triggers, types and routines against the
+pre-run baseline: zero added dedicated objects and zero removed existing objects.
+
+The complete command suite passed 1605 tests with 38 skips and zero failures.
+Its first full attempt deadlocked inside HSQLDB in the existing
+GeneratorRegressionTest.testSameTableNameInTwoSchemas, between schema removal
+and Hikari connection creation (confirmed by the JVM deadlock report). Only that
+test worker was stopped; an unchanged full retry passed. No unrelated test was
+modified or excluded. The focused output regressions passed all six offline
+tests and all five live cases after the formatting fix.

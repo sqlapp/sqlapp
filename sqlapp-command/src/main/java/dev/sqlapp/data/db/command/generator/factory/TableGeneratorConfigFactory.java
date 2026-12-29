@@ -541,9 +541,9 @@ public class TableGeneratorConfigFactory {
 			if ("".equals(val)) {
 				sqlBuilder._add("''");
 			} else if (column.getDataType().isNumeric()) {
-				sqlBuilder._add(Converters.getDefault().convertString(val));
+				sqlBuilder._add(Converters.standard().convertString(val));
 			} else {
-				sqlBuilder._add("'" + Converters.getDefault().convertString(val) + "'");
+				sqlBuilder._add("'" + Converters.standard().convertString(val) + "'");
 			}
 			sqlBuilder.as().space();
 			sqlBuilder.name(column.getName());

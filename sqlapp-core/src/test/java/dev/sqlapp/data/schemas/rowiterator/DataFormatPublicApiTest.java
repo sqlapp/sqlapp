@@ -1,6 +1,7 @@
 package dev.sqlapp.data.schemas.rowiterator;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -13,6 +14,13 @@ class DataFormatPublicApiTest {
 	private static boolean isThirdPartyParserType(final Class<?> type) {
 		final String name = type.getName();
 		return name.startsWith("org.apache.poi.") || name.startsWith("tools.jackson.");
+	}
+
+	@Test
+	void jacksonMapIterableIsInternal() {
+		assertFalse(Modifier.isPublic(JacksonMapIterable.class.getModifiers()));
+		assertThrows(ClassNotFoundException.class,
+				() -> Class.forName("dev.sqlapp.iterable.TextMapIterable"));
 	}
 
 	@Test

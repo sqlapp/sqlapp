@@ -67,7 +67,8 @@ class ConnectionSettingsFilesTest {
 	@Test
 	void savesYamlWithoutPasswordAndKeepsOtherSettings() throws Exception {
 		final var file = directory.resolve("dataSource.yaml");
-		Files.writeString(file, "jdbcUrl: jdbc:hsqldb:mem:old\nmaximumPoolSize: 3\npasswordEnv: DB_PASSWORD\n");
+		Files.writeString(file,
+				"jdbcUrl: jdbc:hsqldb:mem:old\nmaximumPoolSize: 3\npasswordEnv: DB_PASSWORD\nPASSWORD: old-secret\n");
 		new ConnectionProfileService().write(new ConnectionProfileService.Profile(1, "jdbc:hsqldb:mem:new", "sa", ""),
 				file);
 		final var saved = DataSourceConfigFiles.read(file);
@@ -108,6 +109,60 @@ class ConnectionSettingsFilesTest {
 			url.setText("jdbc:hsqldb:mem:edited");
 			assertNull(panel.get().settingsFile(), "an edited form no longer matches the file");
 		});
+	}
+
+	@org.junit.jupiter.params.ParameterizedTest
+	@org.junit.jupiter.params.provider.ValueSource(booleans = { false, true })
+	void savingLoadedSettingsToAnotherFileRetainsConnectionOptionsWithoutCopyingPassword(boolean existingDestination)
+			throws Exception {
+		final var source = Files.writeString(directory.resolve("source.yaml"), """
+				jdbcUrl: jdbc:hsqldb:mem:save_options
+				username: SA
+				schema: APP
+				catalog: CATALOG
+				dialect.oracle.maxStringSize: EXTENDED
+				dataSourceProperties.requiredOption: required-value
+				passwordEnv: DB_PASSWORD
+				password: source-secret
+				""");
+		final var destination = directory.resolve("copy.yaml");
+		if (existingDestination)
+			Files.writeString(destination, "jdbcUrl: jdbc:hsqldb:mem:other\nschema: OTHER\n"
+					+ "dataSourceProperties.unrelated: ignored\npassword: destination-secret\n");
+		final var panel = new AtomicReference<ConnectionProfilePanel>();
+		final var loaded = new CountDownLatch(1);
+		SwingUtilities.invokeAndWait(() -> {
+			final var view = new ConnectionProfilePanel(new JTextField(), new JTextField(), new JTextField(),
+					new JPasswordField());
+			panel.set(view);
+			view.load.addPropertyChangeListener("enabled", event -> {
+				if (Boolean.TRUE.equals(event.getNewValue()))
+					loaded.countDown();
+			});
+			view.loadFrom(source);
+		});
+		assertTrue(loaded.await(5, TimeUnit.SECONDS));
+		// Install the save completion listener after loading, whose completion also enables Save.
+		final var written = new CountDownLatch(1);
+		SwingUtilities.invokeAndWait(() -> {
+			panel.get().save.addPropertyChangeListener("enabled", event -> {
+				if (Boolean.TRUE.equals(event.getNewValue()))
+					written.countDown();
+			});
+			panel.get().saveTo(destination);
+		});
+		assertTrue(written.await(5, TimeUnit.SECONDS));
+		final var settings = DataSourceConfigFiles.read(destination);
+		assertEquals("APP", settings.get("schema"));
+		assertEquals("CATALOG", settings.get("catalog"));
+		assertEquals("EXTENDED", settings.get("dialect.oracle.maxStringSize"));
+		assertEquals("required-value", settings.get("dataSourceProperties.requiredOption"));
+		assertEquals("DB_PASSWORD", settings.get("passwordEnv"));
+		assertNull(DataSourceConfigFiles.get(settings, "password"));
+		assertFalse(settings.containsKey("dataSourceProperties.unrelated"));
+		assertTrue(Files.readString(source).contains("source-secret"));
+		SwingUtilities.invokeAndWait(() -> assertEquals(destination.toAbsolutePath().normalize(),
+				panel.get().settingsFile()));
 	}
 
 	@Test

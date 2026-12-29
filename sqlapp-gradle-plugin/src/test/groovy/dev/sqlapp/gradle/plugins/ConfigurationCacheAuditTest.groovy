@@ -60,17 +60,17 @@ tasks.register('auditAll') { dependsOn ${dependencies} }
 
 	@ParameterizedTest
 	@ValueSource(strings = ['ConvertDataTask', 'ExportDataTask'])
-	void skippedActionStillChecksUnsupportedConverterState(String type) {
+	void skippedActionStoresDeclarativeConverterState(String type) {
 		new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-state-control'\n"
 		new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
 tasks.register('auditConverter', dev.sqlapp.gradle.plugins.${type}) {
     enabled = false
     if (it instanceof dev.sqlapp.gradle.plugins.AbstractDirectoryTask) { directory = file('.') }
-    converters.put(String, new dev.sqlapp.data.converter.StringConverter())
+    converters { string { trim = 'START' } }
 }
 """
 		def result = GradleRunner.create().withProjectDir(testProjectDir).withPluginClasspath()
-				.withArguments('auditConverter', '--configuration-cache', '--offline').buildAndFail()
-		assertTrue(result.output.contains("error writing value of type 'java.util.Locale'"), result.output)
+				.withArguments('auditConverter', '--configuration-cache', '--offline').build()
+		assertTrue(result.output.contains('Configuration cache entry stored'), result.output)
 	}
 }

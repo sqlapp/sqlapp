@@ -56,6 +56,7 @@ use a plugin release that contains the tasks you need.
 | Guide | Contents |
 |---|---|
 | [Versioned SQL migrations](versioned-migrations.md) | Migration extension, planning, concurrency, recovery, checksums, and environment comparison |
+| [Migration replay](migration-replay.md) | Generate before XML from SQL history on an empty, disposable database |
 | [DDL risk diagnostics](ddl-risk-diagnostics.md) | Detect data-loss and existing-row failure risks before deploy, with policy suppressions and live-data checks |
 | [Schema drift match check](schema-drift.md) | Verify whether a live database or snapshot still matches its expected Schema XML |
 | [DDL rehearsal](ddl-rehearsal.md) | Apply candidate schema changes on an empty, disposable database first |

@@ -193,7 +193,9 @@ public class JdbcHandlerUtils {
 	public static void setStatementParameters(final SqlParameterCollection sqlParameters, PreparedStatement statement)
 			throws SQLException {
 		if (sqlParameters.getFetchSize() != null) {
-			statement.setFetchSize(sqlParameters.getFetchSize().intValue());
+			final Dialect dialect = sqlParameters.getDialect();
+			statement.setFetchSize(Math.min(sqlParameters.getFetchSize(),
+					dialect == null ? Integer.MAX_VALUE : dialect.getMaxFetchSize()));
 		}
 		statement.setFetchDirection(
 				sqlParameters.getFetchDirection() != null ? sqlParameters.getFetchDirection().getValue()

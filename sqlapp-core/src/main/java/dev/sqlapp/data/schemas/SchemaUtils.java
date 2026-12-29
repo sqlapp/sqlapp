@@ -38,7 +38,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -102,86 +104,43 @@ public class SchemaUtils {
 	}
 
 	/**
-	 * 指定したファイルのXMLの内容を自動判定してDBオブジェクトを返します。内容の読み込みは行いません。
-	 * 
-	 * @param path
-	 * @throws FileNotFoundException
-	 */
-	private static <V extends DbCommonObject<?>> V getByXml(final Class<?> clazz, final String path)
-			throws FileNotFoundException {
-		final InputStream fis = FileUtils.getInputStream(clazz, path);
-		if (fis == null) {
-			throw new FileNotFoundException(path);
-		}
-		return getByXml(fis);
-	}
-
-	/**
-	 * 指定したStreamのXMLの内容を自動判定してDBオブジェクトを返します。内容の読み込みは行いません。
-	 * 
-	 * @param is InputStream
-	 */
-	private static <V extends DbCommonObject<?>> V getByXml(final InputStream is) {
-		BufferedInputStream bis = null;
-		try {
-			bis = new BufferedInputStream(is);
-			@SuppressWarnings("resource")
-			final StaxReader staxReader = new StaxReader(bis, "UTF-8");
-			staxReader.nextFirstStartElement();
-			if (!staxReader.isStartElement()) {
-				return null;
-			}
-			final String name = staxReader.getName().getLocalPart();
-			return createInstance(name);
-		} catch (final XMLStreamException e) {
-			throw new RuntimeException(e);
-		} finally {
-			FileUtils.close(bis);
-			FileUtils.close(is);
-		}
-	}
-
-	/**
-	 * 指定したファイルのXMLの内容を自動判定してDBオブジェクトを返します。内容の読み込みは行いません。
-	 * 
-	 * @param path
-	 * @throws FileNotFoundException
-	 */
-	private static <V extends DbCommonObject<?>> V getByXml(final String path)
-			throws FileNotFoundException, XMLStreamException {
-		return getByXml(SchemaUtils.class, path);
-	}
-
-	/**
-	 * 指定したファイルのXMLの内容を自動判定してDBオブジェクトを返します。
-	 * 
-	 * @param clazz
-	 * @param path
-	 * @throws IOException
+	 * Reads Schema XML from a class path resource, using {@link Class#getResourceAsStream(String)}.
+	 * Relative names use the class package; names starting with {@code /} use the
+	 * class path root. Never falls back to files or URLs. Closes the opened stream.
+	 *
+	 * @param clazz the class used to resolve the resource
+	 * @param path the resource name
+	 * @return the object selected by the XML root element
+	 * @throws IOException when the resource is missing or cannot be read
 	 */
 	public static <V extends DbCommonObject<?>> V readXml(final Class<?> clazz, final String path) throws IOException {
-		return readXml(FileUtils.getInputStream(clazz, path));
+		final InputStream stream = clazz.getResourceAsStream(path);
+		if (stream == null) {
+			throw new FileNotFoundException("Class path resource not found: " + path + " (relative to " + clazz.getName() + ")");
+		}
+		return readXml(stream);
 	}
 
 	/**
-	 * 指定したファイルのXMLの内容を自動判定してDBオブジェクトを返します。
-	 * 
-	 * @param path
-	 * @throws FileNotFoundException
+	 * Reads Schema XML from a class path root resource with the thread context
+	 * class loader (or this class's loader when the context loader is absent).
+	 * An optional leading {@code /} is ignored. Never falls back to files or URLs.
+	 * Use {@link #readXml(java.nio.file.Path)} for files, or explicitly open a URL
+	 * and pass its stream to {@link #readXml(InputStream)}. Closes the opened stream.
+	 *
+	 * @param path the resource name, not a file path, URL or XML text
+	 * @return the object selected by the XML root element
+	 * @throws IOException when the resource is missing or cannot be read
 	 */
-	public static <V extends DbCommonObject<?>> V readXml(final String path)
-			throws FileNotFoundException, XMLStreamException {
-		final V obj = getByXml(path);
-		final InputStream stream = FileUtils.getInputStream(path);
+	public static <V extends DbCommonObject<?>> V readXml(final String path) throws IOException {
+		final String name = path.startsWith("/") ? path.substring(1) : path;
+		final ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+		final ClassLoader loader = contextLoader == null ? SchemaUtils.class.getClassLoader() : contextLoader;
+		final InputStream stream = loader.getResourceAsStream(name);
 		if (stream == null) {
-			throw new FileNotFoundException(path);
+			throw new FileNotFoundException("Class path resource not found: " + path);
 		}
-		try (InputStream is = new java.io.BufferedInputStream(stream)) {
-			obj.loadXml(is);
-		} catch (final IOException e) {
-			throw new java.io.UncheckedIOException(e);
-		}
-		return obj;
+		return readXml(stream);
 	}
 
 	/**
@@ -391,8 +350,17 @@ public class SchemaUtils {
 		}
 	}
 
-	private static final Map<String, Factory<? extends DbCommonObject<?>>> FACTORYS = CommonUtils.upperMap();
-	private static final Set<Class<?>> CLASSES = CommonUtils.set();
+	private static final class FactoryHolder {
+		static final Map<String, Factory<? extends DbCommonObject<?>>> FACTORYS = createFactories();
+
+		private static Map<String, Factory<? extends DbCommonObject<?>>> createFactories() {
+			final Map<String, Factory<? extends DbCommonObject<?>>> factories = new HashMap<>();
+			for (final DbObjects enm : DbObjects.values()) {
+				registerFactory(factories, enm.getType());
+			}
+			return Map.copyOf(factories);
+		}
+	}
 
 	/**
 	 * 指定した名称のオブジェクトを作成します
@@ -401,50 +369,26 @@ public class SchemaUtils {
 	 */
 	@SuppressWarnings("unchecked")
 	public static <V extends DbCommonObject<?>> V createInstance(final String name) {
-		if (FACTORYS.size() == 0) {
-			loadFactories();
-		}
-		final Factory<? extends DbCommonObject<?>> factory = FACTORYS.get(name);
+		final Factory<? extends DbCommonObject<?>> factory = name == null ? null
+				: FactoryHolder.FACTORYS.get(name.toUpperCase(Locale.ROOT));
 		if (factory == null) {
 			throw new UnsupportedOperationException(name + " does not support.");
 		}
 		return (V) factory.newInstance();
 	}
 
-	protected static void registerFactory(final String name, final Factory<? extends DbCommonObject<?>> factory) {
-		FACTORYS.put(name, factory);
-	}
-
-	private static synchronized void loadFactories() {
-		// final Set<Class<?>> clazzes = getSubClasses(DbCommonObject.class);
-		// for (final Class<?> clazz : clazzes) {
-		// registerFactory((Class<DbCommonObject<?>>) clazz);
-		// }
-		for (DbObjects enm : DbObjects.values()) {
-			registerFactory(enm.getType());
-			CLASSES.add(enm.getType());
-		}
-	}
-
 	@SuppressWarnings("rawtypes")
-	protected static void registerFactory(final Class<? extends DbCommonObject> clazz) {
-		if (clazz.getSimpleName().endsWith("Collection")) {
-			registerFactory(StringUtils.uncapitalize(getPluralName(clazz)), new Factory<DbCommonObject<?>>() {
-				@Override
-				public DbCommonObject<?> newInstance() {
-					return newInstanceAtSchemas(clazz);
-				}
-			});
-		} else {
-			registerFactory(StringUtils.uncapitalize(clazz.getSimpleName()), new Factory<DbCommonObject<?>>() {
-
-				@Override
-				public DbCommonObject<?> newInstance() {
-					return newInstanceAtSchemas(clazz);
-				}
-
-			});
-		}
+	private static void registerFactory(final Map<String, Factory<? extends DbCommonObject<?>>> factories,
+			final Class<? extends DbCommonObject> clazz) {
+		final String name = clazz.getSimpleName().endsWith("Collection")
+				? StringUtils.uncapitalize(getPluralName(clazz))
+				: StringUtils.uncapitalize(clazz.getSimpleName());
+		factories.put(name.toUpperCase(Locale.ROOT), new Factory<DbCommonObject<?>>() {
+			@Override
+			public DbCommonObject<?> newInstance() {
+				return newInstanceAtSchemas(clazz);
+			}
+		});
 	}
 
 	/**
@@ -988,6 +932,14 @@ public class SchemaUtils {
 
 	public static Domain getDomainFromParent(final Domain obj, final DbCommonObject<?> dbObject) {
 		return getSchemaObjectFromParentInternal(obj, dbObject, (name, schema) -> schema.getDomains().get(name));
+	}
+
+	/**
+	 * Inspects all named Type and Domain references within the given schema-model
+	 * root without mutating the model.
+	 */
+	public static List<NamedTypeReferenceResolution> inspectNamedTypeReferences(final DbCommonObject<?> root) {
+		return NamedTypeReferences.inspectAll(root);
 	}
 
 	public static Index getIndexFromParent(final Index obj, final DbCommonObject<?> dbObject) {

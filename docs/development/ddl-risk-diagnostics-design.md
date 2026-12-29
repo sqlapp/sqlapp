@@ -454,7 +454,7 @@ The user guide is [DDL risk diagnostics](../gradle-plugin/ddl-risk-diagnostics.m
 Additions and decisions beyond the specification:
 
 - The schema diff does not infer column renames by default
-  (`ColumnRenameDetection.NONE`, decided 2026-12-12). A column whose name changed is
+  (`RenameDetection.NONE`, decided 2026-12-12). A column whose name changed is
   diagnosed as a DROP + ADD (DDL002 and so on). When SQL generation uses `INFER`, set
   the same value for the diagnostics; an inferred rename is reported as `RENAME_COLUMN`
   with a note asking to confirm the intent. Explicit rename declarations (EXPLICIT) are

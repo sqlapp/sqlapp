@@ -61,6 +61,7 @@ public abstract class AbstractJava8OffsetConverter<T extends Temporal, S> extend
 	 * @return this(Fluent Interface)
 	 */
 	public S setUtc(boolean utc) {
+		checkMutable();
 		this.utc = utc;
 		return this.instance();
 	}

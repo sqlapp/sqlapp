@@ -53,17 +53,31 @@ public final class JdbcStreamingMigrationSnapshotExecutor {
 		final Dialect sourceDialect = DialectResolver.getInstance().getDialect(sourceConnection);
 		final Dialect targetDialect = DialectResolver.getInstance().getDialect(targetConnection);
 		try (var source = new RowStream(sourceConnection,
-				selectSql(sourceDialect, sourceTable, definition, columns, false), columns, fetchSize)) {
+				selectSql(sourceDialect, sourceTable, definition, columns, false), columns,
+				Math.min(fetchSize, sourceDialect.getMaxFetchSize()))) {
 			try {
 				final var setBased = SetBasedMigrationSnapshotResolver.find(targetDialect);
 				if (setBased.isPresent()) {
 					return setBased.get().execute(targetConnection, targetTable, definition, effectiveAt, source,
 							batchSize, guard);
 				}
-				try (var current = new RowStream(targetConnection,
-						selectSql(targetDialect, targetTable, definition, columns, true), columns, fetchSize)) {
-					return JdbcBatchMigrationSnapshotExecutor.executeStreaming(targetConnection, targetTable,
-							definition, effectiveAt, source, current, batchSize, guard);
+				// Starting a transaction may invalidate an already-open cursor (Type4 HiRDB).
+				// The batch executor joins this scope's transaction; commit after closing the read.
+				try (var scope = dev.sqlapp.jdbc.bulk.BulkUpsertExecutionScope.begin(targetConnection, true)) {
+					try {
+						final MigrationSnapshotExecutionResult result;
+						try (var current = new RowStream(targetConnection,
+								selectSql(targetDialect, targetTable, definition, columns, true), columns,
+								Math.min(fetchSize, targetDialect.getMaxFetchSize()))) {
+							result = JdbcBatchMigrationSnapshotExecutor.executeStreaming(targetConnection, targetTable,
+									definition, effectiveAt, source, current, batchSize, guard);
+						}
+						scope.commit();
+						return result;
+					} catch (SQLException | RuntimeException | Error failure) {
+						scope.rollback(failure);
+						throw failure;
+					}
 				}
 			} catch (CursorFailure e) {
 				throw e.sqlException;

@@ -59,6 +59,7 @@ import org.apache.poi.ss.util.CellUtil;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.DialectUtils;
@@ -268,7 +269,7 @@ public final class ExcelUtils {
 	 */
 	public static <T> T getCellValue(final Cell cell, Class<T> clazz) {
 		Object obj = getCellValue(cell);
-		return Converters.getDefault().convertObject(obj, clazz);
+		return SqlappConfig.getDefault().getConverters().convertObject(obj, clazz);
 	}
 
 	/**
@@ -303,7 +304,7 @@ public final class ExcelUtils {
 			return null;
 		}
 		Object obj = getCellValue(cell);
-		T conv = Converters.getDefault().convertObject(obj, clazz);
+		T conv = SqlappConfig.getDefault().getConverters().convertObject(obj, clazz);
 		return conv;
 	}
 
@@ -708,7 +709,7 @@ public final class ExcelUtils {
 	 * @param obj  value
 	 */
 	public static void setCell(final Cell cell, final Object obj) {
-		setCell(Converters.getDefault(), cell.getSheet().getWorkbook(), cell, obj);
+		setCell(SqlappConfig.getDefault().getConverters(), cell.getSheet().getWorkbook(), cell, obj);
 	}
 
 	/**

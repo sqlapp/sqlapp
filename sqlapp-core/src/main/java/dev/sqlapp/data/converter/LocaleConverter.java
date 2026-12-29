@@ -89,6 +89,7 @@ public class LocaleConverter extends AbstractConverter<Locale> {
 	}
 
 	public LocaleConverter setToLanguageTag(boolean toLanguageTag) {
+		checkMutable();
 		this.toLanguageTag = toLanguageTag;
 		return this;
 	}

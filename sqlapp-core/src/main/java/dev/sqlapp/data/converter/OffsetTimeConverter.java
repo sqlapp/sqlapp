@@ -25,11 +25,13 @@ import static dev.sqlapp.util.CommonUtils.isEmpty;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZonedDateTime;
 import java.time.chrono.ChronoLocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoField;
 import java.time.temporal.Temporal;
 import java.util.Calendar;
 import java.util.function.Supplier;
@@ -54,6 +56,8 @@ public class OffsetTimeConverter extends AbstractJava8OffsetConverter<OffsetTime
 			return toOffsetTime(toZonedDateTime((Instant) value));
 		} else if (value instanceof ChronoLocalDate) {
 			return toOffsetTime(toZonedDateTime((ChronoLocalDate) value));
+		} else if (value instanceof LocalTime) {
+			return toOffsetTime(toZonedDateTime((LocalTime) value));
 		} else if (value instanceof LocalDateTime) {
 			return toOffsetTime(toZonedDateTime((LocalDateTime) value));
 		} else if (value instanceof ZonedDateTime) {
@@ -63,6 +67,11 @@ public class OffsetTimeConverter extends AbstractJava8OffsetConverter<OffsetTime
 			return toOffsetTime(toZonedDateTime(clock.instant()));
 		} else if (value instanceof Calendar) {
 			return toOffsetTime(toZonedDateTime((Calendar) value));
+		} else if (value instanceof java.sql.Time) {
+			final java.sql.Time dt = java.sql.Time.class.cast(value);
+			final LocalTime localTime = dt.toLocalTime().with(ChronoField.MILLI_OF_SECOND,
+					Math.floorMod(dt.getTime(), 1000L));
+			return toOffsetTime(toZonedDateTime(localTime));
 		} else if (value instanceof java.sql.Date) {
 			java.sql.Date dt = java.sql.Date.class.cast(value);
 			return toOffsetTime(toZonedDateTime(Instant.ofEpochMilli(dt.getTime())));

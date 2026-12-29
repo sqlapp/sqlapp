@@ -83,7 +83,7 @@ public class OptionalDoubleConverter extends AbstractNumberConverter<OptionalDou
 		if (value.isEmpty()) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return value.toString();
 		}
 		return format(value.getAsDouble());

@@ -121,8 +121,11 @@ public class MigrationPlanCommand extends MigrationCommand {
 					}
 				}
 			}
-			plan = new MigrationPlan(existing != null, current, target, read(dialect, getSetupSqlDirectory()).size(),
-					read(dialect, getFinalizeSqlDirectory()).size(), pending, issues, validation, drift, outOfOrder,
+			// Migration runs setup and finalize only when something is pending.
+			final boolean hasPending = !pending.isEmpty() || !repeatablePending.isEmpty();
+			plan = new MigrationPlan(existing != null, current, target,
+					hasPending ? read(dialect, getSetupSqlDirectory()).size() : 0,
+					hasPending ? read(dialect, getFinalizeSqlDirectory()).size() : 0, pending, issues, validation, drift, outOfOrder,
 					isRejectOutOfOrder(), isRejectNonTransactional(), isRequireDownMigration(),
 					databaseIdentity(connection), repeatablePending);
 			if (outputFile != null) {
@@ -145,7 +148,10 @@ public class MigrationPlanCommand extends MigrationCommand {
 		migrationPlan.pending().forEach(entry -> selected.add(entry.version()));
 		final StringBuilder sql = new StringBuilder();
 		sql.append("-- sqlapp migration dry run; review artifact only\n");
-		appendSection(sql, "setup", read(dialect, getSetupSqlDirectory()));
+		final boolean hasPending = !migrationPlan.pending().isEmpty() || !migrationPlan.pendingRepeatables().isEmpty();
+		if (hasPending) {
+			appendSection(sql, "setup", read(dialect, getSetupSqlDirectory()));
+		}
 		for (final var file : files) {
 			if (!selected.contains(file.getVersionNumber())) {
 				continue;
@@ -168,7 +174,9 @@ public class MigrationPlanCommand extends MigrationCommand {
 					.append('\n');
 			appendStatements(sql, repeatable.statements());
 		}
-		appendSection(sql, "finalize", read(dialect, getFinalizeSqlDirectory()));
+		if (hasPending) {
+			appendSection(sql, "finalize", read(dialect, getFinalizeSqlDirectory()));
+		}
 		final var absolute = destination.toPath().toAbsolutePath().normalize();
 		try {
 			AtomicMigrationFile.write(absolute,

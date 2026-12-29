@@ -1,12 +1,12 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.schemas.diagnostics;
 
-/** Why the schema diff treated a column pair as a rename. */
+/** Why the schema diff treated a column or table pair as a rename. */
 public enum RenameSource {
 	/**
-	 * Declared in the column rename declarations (columnRenameDetection EXPLICIT).
+	 * Declared in the rename declarations (renameDetection EXPLICIT).
 	 */
 	DECLARED,
-	/** Inferred from the column positions (columnRenameDetection INFER). */
+	/** Inferred from the column positions (renameDetection INFER). */
 	INFERRED
 }

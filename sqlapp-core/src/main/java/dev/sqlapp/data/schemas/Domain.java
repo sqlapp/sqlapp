@@ -31,6 +31,7 @@ import dev.sqlapp.data.schemas.properties.DeferrabilityProperty;
 import dev.sqlapp.data.schemas.properties.OnUpdateProperty;
 import dev.sqlapp.data.schemas.properties.object.DomainChecksProperty;
 import dev.sqlapp.data.schemas.properties.object.DomainColumnsProperty;
+import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
 
@@ -193,6 +194,26 @@ public final class Domain extends AbstractColumn<Domain>
 	public Domain setOnUpdate(String onUpdate) {
 		this.onUpdate = onUpdate;
 		return instance();
+	}
+
+	@Override
+	public Domain setName(final String name) {
+		final String originalName = this.getName();
+		if (CommonUtils.eq(originalName, name)) {
+			return this;
+		}
+		final DomainCollection parent = this.getParent();
+		if (parent != null && name != null) {
+			for (final Domain existing : parent.find(name)) {
+				if (existing != this) {
+					throw new IllegalArgumentException("Duplicate Domain name in schema: " + name);
+				}
+			}
+		}
+		if (originalName != null) {
+			NamedReferenceRenames.domainRenamed(this, originalName, name);
+		}
+		return super.setName(name);
 	}
 
 	@Override

@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.Date;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.DbDataType;
@@ -88,26 +89,26 @@ public final class JdbcParameterBinder {
 				} else if (value instanceof Double) {
 					statement.setDouble(index, (Double) value);
 				} else {
-					statement.setBigDecimal(index, Converters.getDefault().convertObject(value, BigDecimal.class));
+					statement.setBigDecimal(index, SqlappConfig.getDefault().getConverters().convertObject(value, BigDecimal.class));
 				}
 			} else if (value instanceof Boolean) {
 				statement.setBoolean(index, (Boolean) value);
 			} else if (value instanceof byte[]) {
 				statement.setBytes(index, (byte[]) value);
 			} else if (value instanceof Enum) {
-				statement.setObject(index, Converters.getDefault().convertString(value));
+				statement.setObject(index, SqlappConfig.getDefault().getConverters().convertString(value));
 			} else if (value instanceof java.sql.Time || value instanceof LocalTime) {
-				statement.setTime(index, Converters.getDefault().convertObject(value, java.sql.Time.class));
+				statement.setTime(index, SqlappConfig.getDefault().getConverters().convertObject(value, java.sql.Time.class));
 			} else if (value instanceof java.sql.Date || value instanceof LocalDate) {
-				statement.setDate(index, Converters.getDefault().convertObject(value, java.sql.Date.class));
+				statement.setDate(index, SqlappConfig.getDefault().getConverters().convertObject(value, java.sql.Date.class));
 			} else if (value instanceof Date || value instanceof LocalDateTime) {
-				statement.setTimestamp(index, Converters.getDefault().convertObject(value, Timestamp.class));
+				statement.setTimestamp(index, SqlappConfig.getDefault().getConverters().convertObject(value, Timestamp.class));
 			} else if (value instanceof InputStream) {
 				statement.setBinaryStream(index, (InputStream) value);
 			} else if (value instanceof Reader) {
 				statement.setCharacterStream(index, (Reader) value);
 			} else if (value instanceof URL) {
-				statement.setURL(index, Converters.getDefault().convertObject(value, URL.class));
+				statement.setURL(index, SqlappConfig.getDefault().getConverters().convertObject(value, URL.class));
 			} else if (value instanceof URI) {
 				statement.setString(index, value.toString());
 			} else {

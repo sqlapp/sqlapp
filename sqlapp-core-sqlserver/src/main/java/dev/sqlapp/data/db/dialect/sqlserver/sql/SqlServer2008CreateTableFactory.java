@@ -80,7 +80,7 @@ public class SqlServer2008CreateTableFactory extends SqlServer2005CreateTableFac
 					._add(escalation.toUpperCase(Locale.ROOT))._add(")");
 			add(result, createOperation(builder.toString(), SqlType.ALTER, table));
 		}
-		Boolean tracking = Converters.getDefault().convertObject(table.getSpecifics().get("HAS_CHANGE_TRACKING"),
+		Boolean tracking = Converters.standard().convertObject(table.getSpecifics().get("HAS_CHANGE_TRACKING"),
 				Boolean.class);
 		if (Boolean.TRUE.equals(tracking)) {
 			SqlServerSqlBuilder builder = createSqlBuilder();
@@ -92,7 +92,7 @@ public class SqlServer2008CreateTableFactory extends SqlServer2005CreateTableFac
 			add(result, createOperation(builder.toString(), SqlType.ALTER, table));
 		}
 		String largeValues = table.getSpecifics().get("large_value_types_out_of_row");
-		if (Boolean.TRUE.equals(Converters.getDefault().convertObject(largeValues, Boolean.class))) {
+		if (Boolean.TRUE.equals(Converters.standard().convertObject(largeValues, Boolean.class))) {
 			addTableOption(table, result, "large value types out of row", "ON");
 		}
 		String textLimit = table.getSpecifics().get("text_in_row_limit");

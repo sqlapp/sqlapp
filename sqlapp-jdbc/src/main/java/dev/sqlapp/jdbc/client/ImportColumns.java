@@ -113,7 +113,7 @@ final class ImportColumns {
 		return new ImportException(message, ImportException.Reason.UNSUPPORTED, null, null);
 	}
 
-	private Column requireColumn(final String name) {
+	Column requireColumn(final String name) {
 		final Column column = binding.inputColumn(name, "import setting");
 		if (column == null) {
 			throw new IllegalArgumentException(name + " is no column of " + binding.tableIdentity() + " or property of "
@@ -130,6 +130,15 @@ final class ImportColumns {
 		final List<PropertyBinding> properties = binding.properties().stream()
 				.filter(property -> property.name().equalsIgnoreCase(name)).toList();
 		return properties.size() == 1 ? properties.get(0).column() : null;
+	}
+
+	Column inputColumn(final String header) {
+		final String name = header.strip();
+		final String key = name.toLowerCase(Locale.ROOT);
+		if (settings.ignored().contains(key))
+			return null;
+		final String mapped = settings.headers().get(key);
+		return mapped == null ? find(name) : requireColumn(mapped);
 	}
 
 	/** Resolves the header and returns its errors. */
@@ -174,8 +183,7 @@ final class ImportColumns {
 				fields.add(new Field(header, null, null, false));
 				continue;
 			}
-			final String mapped = settings.headers().get(key);
-			final Column column = header.isEmpty() ? null : mapped != null ? requireColumn(mapped) : find(header);
+			final Column column = header.isEmpty() ? null : inputColumn(header);
 			if (column == null) {
 				errors.add(new ImportError(file, line.number(), header, null, ImportError.Code.UNKNOWN_COLUMN,
 						header.isEmpty() ? "A header name is empty"
@@ -206,7 +214,7 @@ final class ImportColumns {
 		}
 		for (final Column column : table.getColumns()) {
 			final String name = column.getName();
-			if (written.contains(name) || column.isHidden() || column.getFormula() != null) {
+			if (written.contains(name) || column.isHidden() || EntityBinding.isReadOnlyColumn(column)) {
 				continue;
 			}
 			missing.add(name);
@@ -237,8 +245,8 @@ final class ImportColumns {
 
 	private String refusal(final Column column) {
 		final String name = column.getName();
-		if (column.isHidden() || column.getFormula() != null) {
-			return "The database computes the column; ignore it";
+		if (column.isHidden() || EntityBinding.isReadOnlyColumn(column)) {
+			return "The database supplies this read-only column; ignore it";
 		}
 		final PropertyBinding property = binding.propertyForColumn(name);
 		if (property != null && property.audit() != null) {

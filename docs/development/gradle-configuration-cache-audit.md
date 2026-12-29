@@ -8,6 +8,15 @@ Environment: Java 25, repository Gradle 9.9.3 wrapper, offline TestKit builds.
 Only temporary local HSQLDB databases and fictional file fixtures are used.
 No external database, deployment or remote service is accessed.
 
+## Later converter support
+
+The scalar converter limitation below records the former instance-based Gradle
+API. Declarative settings and class/factory registration now replace that API;
+see [scalar converter settings](../gradle-plugin/custom-tasks-and-migrations.md#scalar-converter-settings).
+The historical failure evidence remains useful, but does not describe the new
+configuration model. Script-local implementation classes are not supported;
+custom implementation classes belong on the task runtime classpath.
+
 ## What was checked
 
 - All 81 non-base task classes in `sqlapp-gradle-plugin` are discovered from

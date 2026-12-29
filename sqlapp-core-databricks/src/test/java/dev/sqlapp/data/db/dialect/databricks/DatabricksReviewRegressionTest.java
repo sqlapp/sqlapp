@@ -53,7 +53,7 @@ class DatabricksReviewRegressionTest {
 		var operations = dialect.createSqlFactoryRegistry().createSql(
 				before.diff(after,
 						new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-								.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+								.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)),
 				SqlType.ALTER);
 		assertEquals(3, operations.size());
 		assertTrue(operations.getFirst().getSqlText().contains("RENAME COLUMN `old` TO `new`"));

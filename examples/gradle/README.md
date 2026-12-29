@@ -38,6 +38,22 @@ sample inputs; database snapshots and exported data must be generated locally.
 MySQL diagnostic tasks (`showConnections`, `showErrors`, `showWarnings`) require
 an explicitly configured MySQL connection.
 
+## Design a schema change
+
+Open this directory with **Open project** in the Schema designer of
+[sqlapp Desktop](../../sqlapp-swing/README.md#schema-designer). It copies the baseline to
+`schemas/design/catalog.xml`, where you change it. Then generate the SQL from the
+baseline to the design, without a database connection:
+
+```shell
+./gradlew generateDesignDiffSql
+```
+
+Review the files in `src/main/sql/generated`. A renamed table or column appears as DROP
+and ADD unless it is declared. The designer records renames in
+`schemas/design/catalog.renames.yaml`; this task does not read the file by itself, see
+[rename declarations](../../docs/gradle-plugin/column-renames.md).
+
 ## Check a schema change
 
 `diagnoseDdlRisk` compares the fictional `src/main/ddl-risk/before.xml` and
@@ -153,3 +169,30 @@ The canonical guides live in the sqlapp repository:
 
 When copying this directory outside the repository, use the
 [online guides](https://sqlapp.dev/).
+
+## Migration replay
+
+This example uses only a private in-memory HSQLDB database. Follow the setup above to publish the plugin containing this change locally, then run from the repository root.
+
+```shell
+./gradlew -p examples/gradle replayMigrations -PuseLocalSqlapp=true
+```
+
+The example uses dedicated replay SQL. See the [replay guide](../../docs/gradle-plugin/migration-replay.md).
+
+To start from the included version-5 baseline instead, run:
+
+```shell
+./gradlew -p examples/gradle replayMigrations -PuseLocalSqlapp=true -PreplayBaseline=true
+```
+
+This applies `replay-baseline.gradle` after the regular replay configuration.
+It marks the deliberately invalid covered version 1 without executing it, then
+executes version 10 and the repeatable view. The output is
+`build/schema/replay-baseline-before.xml`. Both examples use private in-memory
+databases; neither reads the migration extension's connection.
+
+## Scalar formats
+
+Add `apply(from = "converters.gradle")` to the build script, then run `./gradlew convertFormattedCsv --configuration-cache`.
+It converts fictional local JSONL into formatted CSV without a database.

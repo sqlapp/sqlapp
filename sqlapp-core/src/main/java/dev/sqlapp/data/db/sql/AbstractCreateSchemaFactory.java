@@ -87,13 +87,59 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 		final List<SqlOperation> sqlList = list();
 		addCreateSchema(schema, sqlList);
 		final Map<String, Object> map = schema.toMap();
+		final String typesLabel = SchemaObjectProperties.TYPES.getLabel();
+		final String domainsLabel = SchemaObjectProperties.DOMAINS.getLabel();
+		final boolean mergeTypesAndDomains = getCreateCollectionOrder().contains(typesLabel)
+				&& getCreateCollectionOrder().contains(domainsLabel)
+				&& NamedTypeDependencyOrder.hasNamedTypeReferences(schema);
+		boolean typesAndDomainsEmitted = false;
 		for (final String name : getCreateCollectionOrder()) {
+			if (mergeTypesAndDomains && (typesLabel.equals(name) || domainsLabel.equals(name))) {
+				if (!typesAndDomainsEmitted) {
+					addCreateTypesAndDomains(schema, map, typesLabel, domainsLabel, sqlList);
+					typesAndDomainsEmitted = true;
+				}
+				continue;
+			}
 			final AbstractSchemaObjectCollection<?> sc = (AbstractSchemaObjectCollection<?>) map.get(name);
 			if (sc != null) {
 				addCreateSchemaObjectCollection(name, sc, sqlList);
 			}
 		}
-		return sqlList;
+		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(schema, getOptions());
+		return NamedTypeDdlValidator.appendTrailingWarnings(sqlList, warnings);
+	}
+
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	protected void addCreateTypesAndDomains(final Schema schema, final Map<String, Object> map, final String typesLabel,
+			final String domainsLabel, final List<SqlOperation> sqlList) {
+		final List<AbstractSchemaObject<?>> combined = list();
+		for (final String name : getCreateCollectionOrder()) {
+			if (!typesLabel.equals(name) && !domainsLabel.equals(name)) {
+				continue;
+			}
+			final AbstractSchemaObjectCollection<?> sc = (AbstractSchemaObjectCollection<?>) map.get(name);
+			if (sc == null || sc.isEmpty()) {
+				continue;
+			}
+			final AbstractSchemaObject<?> first = CommonUtils.first(sc);
+			final SqlFactory<?> sqlFactory = this.getSqlFactoryRegistry().getSqlFactory(first, SqlType.CREATE);
+			List<AbstractSchemaObject<?>> sorted = CommonUtils.list((List<AbstractSchemaObject<?>>) sc);
+			if (sqlFactory instanceof AbstractSqlFactory) {
+				sorted = ((AbstractSqlFactory) sqlFactory).sort(sorted);
+			}
+			combined.addAll(sorted);
+		}
+		if (combined.isEmpty()) {
+			return;
+		}
+		final List<AbstractSchemaObject<?>> ordered = sortTypesAndDomains(schema, combined);
+		addCreateSortedSchemaObjectCollection(typesLabel, ordered, sqlList);
+	}
+
+	protected List<AbstractSchemaObject<?>> sortTypesAndDomains(final Schema schema,
+			final List<AbstractSchemaObject<?>> combined) {
+		return NamedTypeDependencyOrder.sortForCreate(combined);
 	}
 
 	protected void addCreateSchema(final Schema schema, final List<SqlOperation> sqlList) {

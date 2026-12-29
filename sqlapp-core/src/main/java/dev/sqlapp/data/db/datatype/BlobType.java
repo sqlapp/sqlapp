@@ -90,7 +90,7 @@ public class BlobType extends AbstractLengthType<BlobType> {
 			}
 			// A Blob created here would have to stay valid until the statement (or
 			// batch) is executed; binding the bytes directly avoids that lifecycle.
-			final byte[] bytes = cast(this.statementConverter.convertObject(x));
+			final byte[] bytes = cast(this.resolveStatementConverter().convertObject(x));
 			stmt.setBytes(parameterIndex, bytes);
 		}
 	}

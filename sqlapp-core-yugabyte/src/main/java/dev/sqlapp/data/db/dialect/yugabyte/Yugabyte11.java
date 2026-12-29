@@ -90,4 +90,9 @@ public class Yugabyte11 extends Postgres110 {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return null;
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return false;
+	}
 }

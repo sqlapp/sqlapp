@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: living record of maintainer decisions. Updated: 2026-12-26.
+Status: living record of maintainer decisions. Updated: 2026-12-29.
 
 This page records cross-cutting rules and decisions that are not obvious from the
 code. Humans and AI agents should read it before changing behavior. Where a rule
@@ -75,6 +75,12 @@ is to convert whenever a reasonable value exists rather than reject input.
 - `Instant` to `Duration` keeps its current behavior.
 - String output of date and time values includes milliseconds only when they are
   non-zero.
+- `Converters.standard()` is an immutable built-in registry for schema metadata,
+  SQL literals, resume tokens and hashes. Process-wide customization uses the
+  immutable `dev.sqlapp.config.SqlappConfig` snapshot with three-level
+  precedence (`explicit instance > SqlappConfig.getDefault() > built-in`).
+  Gradle tasks never mutate `SqlappConfig`. `SqlappConfig.locale` currently
+  applies to HTML documentation only. (2026-12)
 
 ## Data type and value semantics
 
@@ -110,6 +116,23 @@ is to convert whenever a reasonable value exists rather than reject input.
   repeated names. Ordinary name searches respect collection case sensitivity;
   ignoring case must be explicit. (2026-12)
 
+## Boolean property naming
+
+- Ordinary boolean property getters use `Boolean getX()` with `setX(Boolean)`
+  when the value has three states, and `boolean isX()` with `setX(boolean)`
+  when it has two states. Examples are `getReadOnly` and `getStable` versus
+  `isCompression` and `isUnlogged`. Choose the type from the property's meaning;
+  do not discard a third state merely to make getter names uniform. (2026-12)
+- Document the meaning of `null` for each nullable property. In a user-authored
+  Schema it can mean unspecified, while in metadata it can mean unknown;
+  neither is automatically equivalent to `false`.
+- Avoid implicit unboxing of nullable values. Use `Boolean.TRUE.equals(value)`
+  to test for explicit true, and distinguish false from unspecified where the
+  operation requires it.
+- This is the default naming rule for ordinary property getters, not a blanket
+  rename of existing APIs. The existing `boolean getHasErrors()` is an exception;
+  any rename requires a separate review of the property name and its callers.
+
 ## Constraint lifecycle state
 
 - Constraint enforcement and validation are independent nullable states. A
@@ -130,13 +153,14 @@ is to convert whenever a reasonable value exists rather than reject input.
 ## Migration behavior
 
 - The schema diff never infers a column rename by default
-  (`ColumnRenameDetection.NONE`): a removed and an added column are a DROP and an
+  (`RenameDetection.NONE`): a removed and an added column are a DROP and an
   ADD, in generated SQL and in DDL risk diagnostics. A wrong guess would keep old
   values in a column with a different meaning, and most databases cannot add a
   column in the middle of a table. `INFER` keeps the previous positional matching.
   `EXPLICIT` renames only the pairs declared in a separate YAML file, never in
   Schema XML, which an export from the database cannot carry; see
-  [column rename declarations](../gradle-plugin/column-renames.md). (2026-12)
+  [column rename declarations](../gradle-plugin/column-renames.md). A table rename is
+  never inferred, and is an error for a dialect without checked rename SQL. (2026-12)
 - Partitions are maintained with a partition policy (`planMaintenance`,
   `applyMaintenance`), not with the schema diff. By default the schema
   diff leaves out the partitions of a partitioned table that exists on both

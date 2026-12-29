@@ -4,7 +4,7 @@ package dev.sqlapp.data.schemas.diagnostics;
 import java.util.List;
 
 import dev.sqlapp.data.diagnostics.VerificationStatus;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 
 /**
  * What the diagnostics did not check. Everything listed here is outside the
@@ -18,11 +18,11 @@ import dev.sqlapp.data.schemas.ColumnRenameDetection;
  *                              completeness
  * @param liveDataVerification  combined live-data verification of the checked
  *                              findings; NOT_PERFORMED without a connection
- * @param columnRenameDetection whether the schema diff inferred column renames
+ * @param renameDetection whether the schema diff inferred column renames
  */
 public record DdlRiskCoverage(List<String> sqlFilesNotAnalyzed, String handwrittenSqlStatus,
 		List<String> uncheckedCategories, List<String> inputNotes, VerificationStatus liveDataVerification,
-		ColumnRenameDetection columnRenameDetection) {
+		RenameDetection renameDetection) {
 	/** Product-specific risks that the generic rules do not check. */
 	public static final List<String> UNCHECKED_CATEGORIES = List.of("LOCKING", "TABLE_REWRITE", "ONLINE_DDL",
 			"IMPLICIT_COMMIT", "LIVE_DATA");

@@ -30,7 +30,7 @@ import dev.sqlapp.util.CommonUtils;
 public class ReaderUtils {
 
 	protected static Boolean toBoolean(String value) {
-		return Converters.getDefault().convertObject(value, Boolean.class);
+		return Converters.standard().convertObject(value, Boolean.class);
 	}
 
 	/**
@@ -41,7 +41,7 @@ public class ReaderUtils {
 	 * @throws SQLException
 	 */
 	protected static Integer getInteger(ResultSet rs, String name) throws SQLException {
-		Integer val = Converters.getDefault().convertObject(rs.getObject(name), Integer.class);
+		Integer val = Converters.standard().convertObject(rs.getObject(name), Integer.class);
 		return val;
 	}
 

@@ -57,7 +57,7 @@ final class ConnectionProfilePanel extends JPanel implements ComponentEnablement
 
 	@FunctionalInterface
 	interface Writer {
-		void write(ConnectionProfileService.Profile profile, Path file) throws Exception;
+		void write(ConnectionProfileService.Profile profile, Path file, Path settingsFile) throws Exception;
 	}
 
 	ConnectionProfilePanel(final JTextField jdbcUrl, final JTextField username, final JTextField driverClass,
@@ -210,10 +210,11 @@ final class ConnectionProfilePanel extends JPanel implements ComponentEnablement
 		if (busy || !isEnabled() || !jdbcUrl.isEnabled())
 			return;
 		final String url = jdbcUrl.getText(), user = username.getText(), driver = driverClass.getText();
+		final Path sourceSettings = settingsFile();
 		busy(true);
 		new SwingWorker<Void, Void>() {
 			protected Void doInBackground() throws Exception {
-				writer.write(new ConnectionProfileService.Profile(1, url, user, driver), file);
+				writer.write(new ConnectionProfileService.Profile(1, url, user, driver), file, sourceSettings);
 				return null;
 			}
 

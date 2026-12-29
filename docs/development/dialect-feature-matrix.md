@@ -21,6 +21,8 @@ The implemented marks were taken on 2026-12-26 from the compiled working tree: t
 
 The working tree contained uncommitted work, which is counted: openGauss synonyms, Transform, SCD2 snapshot and key counter; OceanBase partition maintenance and row purge; and the slow query report. Older server versions can support less than the newest dialect class.
 
+Source review on 2026-12-29 corrected openGauss Package to `OK`; the rest of the compiled inventory above was not rerun.
+
 ## Summary
 
 Number of features by mark, without the table of objects that PostgreSQL does not have. `N/A` includes `—`. Because the features are chosen from the PostgreSQL side, the numbers do not measure the quality of a dialect.
@@ -41,16 +43,16 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 29 | 5 | 5 | 11 | 0 |
+| MariaDB | 30 | 5 | 4 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
 | SAP ASE | 20 | 5 | 18 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
-| HiRDB | 16 | 3 | 16 | 12 | 3 |
+| HiRDB | 17 | 2 | 16 | 12 | 3 |
 | Vertica | 20 | 5 | 9 | 16 | 0 |
-| ClickHouse | 13 | 0 | 12 | 24 | 1 |
+| ClickHouse | 13 | 1 | 12 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
@@ -151,7 +153,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | EDB EPAS | OK | OK | ? | OK | TODO | N/A |
 | YugabyteDB | N/A | N/A | N/A | Note 1 | N/A | N/A |
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
-| openGauss | TODO | OK | N/A | Note 1 | ? | N/A |
+| openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
 | SQL Server | N/A | Read | N/A | Read | TODO | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
@@ -180,6 +182,8 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
 `Note 1`: foreign servers, user mappings and foreign tables (FDW) are handled as [PostgreSQL schema objects](postgresql-schema-objects.md) instead of the `DbLink` model. `Note 2`: Db2 LUW federation has its own typed readers instead of the `DbLink` model. SQL Server and SAP ASE linked servers are read as public database links, and H2 linked tables as table links.
+
+openGauss packages are supported in Oracle-compatible (`A`) databases. Specifications and bodies, including initialization blocks, are read from `gs_package` into complete CREATE statements in `definition` and recreated from them. See the [module scope and limitations](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated). This table is excluded from the summary counts, so this correction does not change them.
 
 ## Security, tablespaces and settings
 
@@ -248,7 +252,7 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 | Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
-| ClickHouse | OK | N/A | N/A | N/A | N/A | Note 3 | TODO | OK |
+| ClickHouse | OK | N/A | N/A | N/A | N/A | Partial | TODO | OK |
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |

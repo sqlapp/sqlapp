@@ -136,7 +136,7 @@ public abstract class AbstractPrecisionType<T extends DbDataType<T>> extends DbD
 	@Override
 	public T setMaxPrecision(Integer maxPrecision) {
 		this.maxPrecision = maxPrecision;
-		this.getParent().registerDataLength(this, Converters.getDefault().convertObject(maxPrecision, Long.class));
+		this.getParent().registerDataLength(this, Converters.standard().convertObject(maxPrecision, Long.class));
 		return this.instance();
 	}
 

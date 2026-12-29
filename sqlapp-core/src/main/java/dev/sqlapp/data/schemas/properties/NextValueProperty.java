@@ -42,13 +42,13 @@ public interface NextValueProperty<T> {
 
 	@SuppressWarnings("unchecked")
 	default T setNextValue(Number value) {
-		setNextValue(Converters.getDefault().convertObject(value, BigInteger.class));
+		setNextValue(Converters.standard().convertObject(value, BigInteger.class));
 		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	default T setNextValue(long value) {
-		setNextValue(Converters.getDefault().convertObject(value, BigInteger.class));
+		setNextValue(Converters.standard().convertObject(value, BigInteger.class));
 		return (T) this;
 	}
 

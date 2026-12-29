@@ -38,6 +38,7 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.exceptions.InvalidPropertyException;
 
@@ -599,7 +600,7 @@ public class SimpleBeanWrapper {
 		Class<?> parameterType = null;
 		try {
 			final Field field = this.protectedFieldMap.get(fieldName);
-			final Converters converters = Converters.getDefault();
+			final Converters converters = SqlappConfig.getDefault().getConverters();
 			if (field != null) {
 				parameterType = field.getType();
 				if (converters.isConvertable(parameterType)) {
@@ -719,7 +720,7 @@ public class SimpleBeanWrapper {
 					}
 				}
 			}
-			final Converters converters = Converters.getDefault();
+			final Converters converters = SqlappConfig.getDefault().getConverters();
 			final Method method = setterMap.get(propertyName);
 			if (method != null) {
 				parameterType = method.getParameterTypes()[0];
@@ -1234,7 +1235,7 @@ public class SimpleBeanWrapper {
 		for (final Method method : methods) {
 			final Class<?>[] parameterTypes = method.getParameterTypes();
 			boolean match = true;
-			final Converters converters = Converters.getDefault();
+			final Converters converters = SqlappConfig.getDefault().getConverters();
 			for (int i = 0; i < args.length; i++) {
 				final Object arg = args[i];
 				final Class<?> paramClass = parameterTypes[i];

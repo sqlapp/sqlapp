@@ -27,7 +27,7 @@ import dev.sqlapp.data.db.command.properties.EqualsHandlerProperty;
 import dev.sqlapp.data.db.command.properties.OriginalFileProperty;
 import dev.sqlapp.data.db.command.properties.TargetFileProperty;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.DbObject;
 import dev.sqlapp.data.schemas.DbObjectCollection;
@@ -36,6 +36,7 @@ import dev.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
 import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.TableRenames;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.util.CommonUtils;
 
@@ -60,13 +61,13 @@ public class DiffCommand extends AbstractCommand
 	/**
 	 * NONE, INFER or EXPLICIT; {@code null} keeps the mode of the equals handler.
 	 */
-	private ColumnRenameDetection columnRenameDetection;
+	private RenameDetection renameDetection;
 
 	/**
 	 * Column rename declarations (YAML), used with EXPLICIT; {@code null} keeps the
 	 * declarations of the equals handler.
 	 */
-	private File columnRenamesFile;
+	private File renamesFile;
 
 	@Override
 	protected void doRun() {
@@ -90,8 +91,16 @@ public class DiffCommand extends AbstractCommand
 			throw new CommandException("Original and Target class unmatch. original=[" + original.getClass()
 					+ "], target=[" + target.getClass() + "].");
 		}
-		final EqualsHandler equalsHandler = ColumnRenamesFile.apply(getEqualsHandler(), columnRenameDetection,
-				columnRenamesFile);
+		final TableRenames renames = TableRenames.apply(original, target,
+				RenamesFile.apply(getEqualsHandler(), renameDetection, renamesFile));
+		for (final TableRenames.Warning warning : renames.warnings()) {
+			this.warn(warning.code() + ": " + warning.message());
+		}
+		for (final TableRenames.Renamed renamed : renames.renamed()) {
+			this.info("Renamed table: " + renamed.declaration());
+		}
+		original = renames.before();
+		final EqualsHandler equalsHandler = renames.equalsHandler();
 		for (final ColumnRenameDeclarations.Warning warning : equalsHandler.getColumnRenameDeclarations()
 				.check(original, target).warnings()) {
 			this.warn(warning.code() + ": " + warning.message());
@@ -100,7 +109,7 @@ public class DiffCommand extends AbstractCommand
 		if (!result) {
 			printResult(original, target, equalsHandler);
 		} else {
-			this.info("No difference found.");
+			this.info(renames.renamed().isEmpty() ? "No difference found." : "No other difference found.");
 		}
 	}
 

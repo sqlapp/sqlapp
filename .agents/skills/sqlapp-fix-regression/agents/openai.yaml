@@ -1,0 +1,4 @@
+interface:
+  display_name: "sqlapp Regression Fix"
+  short_description: "Reproduce defects and verify focused fixes"
+  default_prompt: "Use $sqlapp-fix-regression to reproduce the reported defect, fix its cause and run focused regression checks."

@@ -183,6 +183,26 @@ class EditorNavigationBarTest {
 	}
 
 	@Test
+	void macShortcutsRunTheSameActionsInTheEditorAndTheBar() throws Exception {
+		SwingUtilities.invokeAndWait(() -> {
+			final var text = new JTextArea("text");
+			final var navigation = new EditorNavigationBar(text);
+			final var bar = navigation.getInputMap(javax.swing.JComponent.WHEN_ANCESTOR_OF_FOCUSED_COMPONENT);
+			for (final String[] keys : new String[][] { { "control F", "meta F" }, { "control L", "meta L" },
+					{ "control H", "meta alt F" } }) {
+				final var control = javax.swing.KeyStroke.getKeyStroke(keys[0]);
+				final var mac = javax.swing.KeyStroke.getKeyStroke(keys[1]);
+				assertNotNull(text.getInputMap().get(control), keys[0]);
+				assertEquals(text.getInputMap().get(control), text.getInputMap().get(mac), keys[1]);
+				assertNotNull(bar.get(control), keys[0]);
+				assertEquals(bar.get(control), bar.get(mac), keys[1]);
+			}
+			// macOS hides the application with Cmd+H.
+			assertNull(text.getInputMap().get(javax.swing.KeyStroke.getKeyStroke("meta H")));
+		});
+	}
+
+	@Test
 	void lineNavigationRejectsInvalidNumbersAndBusyControlsDoNotMoveCaret() throws Exception {
 		SwingUtilities.invokeAndWait(() -> {
 			final var text = new JTextArea("one\r\ntwo\r\n");

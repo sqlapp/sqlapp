@@ -155,7 +155,7 @@ default is no limit. SQL evaluated without a dialect is never split.
 | Oracle 23ai and later | 65,535 |
 | Firebird before 5.0 | 1,499 |
 | Firebird 5.0 and later | 65,535 |
-| HiRDB | 30,000 (documented for Version 9, assumed for Version 10) |
+| HiRDB | 30,000 (verified on Version 10-00 / Type4 JDBC 10-00, 2026-12-28; statement parameters also limited to 30,000) |
 
 Beyond the limit, repeat the predicate: join `IN` with `OR` and `NOT IN` with `AND`,
 in parentheses.

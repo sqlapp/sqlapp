@@ -436,7 +436,9 @@ public class JdbcHandler {
 		}
 		try {
 			if (sqlParameters.getFetchSize() != null) {
-				statement.setFetchSize(sqlParameters.getFetchSize());
+				final Dialect fetchDialect = getDialect() != null ? getDialect() : sqlParameters.getDialect();
+				statement.setFetchSize(Math.min(sqlParameters.getFetchSize(),
+						fetchDialect == null ? Integer.MAX_VALUE : fetchDialect.getMaxFetchSize()));
 			} else {
 				if (limit != null && limit.intValue() > 0) {
 					if (limit.intValue() < 1024) {

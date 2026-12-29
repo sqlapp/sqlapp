@@ -671,7 +671,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 			if (val instanceof Boolean) {
 				obj.getSpecifics().put(key, ((Boolean) val).toString());
 			} else {
-				final String text = Converters.getDefault().convertString(val, val.getClass());
+				final String text = Converters.standard().convertString(val, val.getClass());
 				obj.getSpecifics().put(key, text);
 			}
 		}
@@ -691,7 +691,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 			if (value instanceof Boolean) {
 				obj.getSpecifics().put(key, ((Boolean) value).toString());
 			} else {
-				final String text = Converters.getDefault().convertString(value, value.getClass());
+				final String text = Converters.standard().convertString(value, value.getClass());
 				obj.getSpecifics().put(key, text);
 			}
 		}
@@ -742,7 +742,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 				if (val instanceof Boolean) {
 					obj.getStatistics().put(key, ((Boolean) val).toString());
 				} else {
-					final String text = Converters.getDefault().convertString(val, val.getClass());
+					final String text = Converters.standard().convertString(val, val.getClass());
 					obj.getStatistics().put(key, text);
 				}
 			}
@@ -781,7 +781,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 				if (val instanceof Boolean) {
 					obj.getSpecifics().put(key, ((Boolean) val).toString());
 				} else {
-					final String text = Converters.getDefault().convertString(val, val.getClass());
+					final String text = Converters.standard().convertString(val, val.getClass());
 					obj.getSpecifics().put(key, text);
 				}
 			}
@@ -803,7 +803,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 			if (!bool) {
 				return;
 			}
-			final String text = Converters.getDefault().convertString(value, value.getClass());
+			final String text = Converters.standard().convertString(value, value.getClass());
 			obj.getStatistics().put(key, text);
 		}
 	}
@@ -823,7 +823,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 			if (!bool) {
 				return;
 			}
-			final String text = Converters.getDefault().convertString(value, value.getClass());
+			final String text = Converters.standard().convertString(value, value.getClass());
 			obj.getSpecifics().put(key, text);
 		}
 	}
@@ -980,7 +980,7 @@ public abstract class MetadataReader<T extends DbObject<?>, S> {
 	}
 
 	public Boolean toBoolean(final String value) {
-		return Converters.getDefault().convertObject(value, Boolean.class);
+		return Converters.standard().convertObject(value, Boolean.class);
 	}
 
 }

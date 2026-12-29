@@ -33,6 +33,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.parameter.ParametersContext;
@@ -266,7 +267,7 @@ public class HtmlUtils {
 		if (obj == null) {
 			return "";
 		}
-		Long val = Converters.getDefault().convertObject(obj, Long.class);
+		Long val = Converters.standard().convertObject(obj, Long.class);
 		if (val.longValue() == 0) {
 			return "";
 		}
@@ -303,16 +304,17 @@ public class HtmlUtils {
 		return (int) tables.stream().filter(HtmlUtils::hasVector).count();
 	}
 
-	private static Locale locale = Locale.getDefault();
+	static final ScopedValue<Locale> ACTIVE_LOCALE = ScopedValue.newInstance();
 
-	public static void setLocale(Locale value) {
-		locale = value;
-	}
+	private static final ResourceBundle.Control NO_FALLBACK_CONTROL = ResourceBundle.Control
+			.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT);
 
 	protected static ResourceBundle getResourceBundle() {
-		String path = HtmlUtils.class.getPackageName();
-		ResourceBundle resourceBundle = ResourceBundle.getBundle(path + ".resources.messages", locale);
-		return resourceBundle;
+		final Locale activeLocale = ACTIVE_LOCALE.isBound()
+				? ACTIVE_LOCALE.get()
+				: SqlappConfig.getDefault().getEffectiveLocale();
+		final String path = HtmlUtils.class.getPackageName();
+		return ResourceBundle.getBundle(path + ".resources.messages", activeLocale, NO_FALLBACK_CONTROL);
 	}
 
 	public static String getMessage(String key) {

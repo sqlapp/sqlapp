@@ -17,12 +17,15 @@ final class AddedDriverDataSource implements DataSource {
 	private final String url;
 	private final String user;
 	private final String password;
+	private final Properties driverProperties = new Properties();
 
-	AddedDriverDataSource(final Driver driver, final PlanningJdbc.Spec spec, final char[] password) {
+	AddedDriverDataSource(final Driver driver, final PlanningJdbc.Spec spec, final char[] password,
+			final Properties driverProperties) {
 		this.driver = driver;
 		this.url = spec.jdbcUrl();
 		this.user = spec.username();
 		this.password = new String(password);
+		this.driverProperties.putAll(driverProperties);
 	}
 
 	@Override
@@ -33,6 +36,7 @@ final class AddedDriverDataSource implements DataSource {
 	@Override
 	public Connection getConnection(final String username, final String secret) throws SQLException {
 		final var properties = new Properties();
+		properties.putAll(driverProperties);
 		if (username != null && !username.isBlank())
 			properties.setProperty("user", username);
 		if (secret != null)

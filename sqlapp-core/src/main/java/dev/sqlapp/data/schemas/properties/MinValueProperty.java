@@ -36,13 +36,13 @@ public interface MinValueProperty<T> {
 
 	@SuppressWarnings("unchecked")
 	default T setMinValue(Number value) {
-		setMinValue(Converters.getDefault().convertObject(value, BigInteger.class));
+		setMinValue(Converters.standard().convertObject(value, BigInteger.class));
 		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	default T setMinValue(long value) {
-		setMinValue(Converters.getDefault().convertObject(value, BigInteger.class));
+		setMinValue(Converters.standard().convertObject(value, BigInteger.class));
 		return (T) this;
 	}
 

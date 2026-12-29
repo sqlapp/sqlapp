@@ -231,4 +231,9 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.tidb.purge.TiDbRowPurgeSupport(this);
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return false;
+	}
 }

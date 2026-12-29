@@ -90,6 +90,7 @@ final class ImportRunner {
 			throw new IllegalArgumentException("charset applies to text formats, not Parquet");
 		}
 		this.binding = client.binding(settings.type());
+		settings.validateFileValues(binding, operation);
 		if (settings.stagingTable() != null && settings.staging() == StagingMode.NONE) {
 			throw new IllegalArgumentException("stagingTable contradicts StagingMode.NONE");
 		}
@@ -104,12 +105,13 @@ final class ImportRunner {
 	}
 
 	private ImportReader open(final Path path) throws IOException {
-		return switch (format) {
+		final ImportReader reader = switch (format) {
 		case CSV, TSV -> new DelimitedReader(path, settings.charset(), format);
 		case XLSX -> new ExcelReader(path, settings);
 		case JSONL, YAML -> new ObjectFileReader(path, settings, format);
 		case PARQUET -> new ParquetImportReader(path);
 		};
+		return settings.evaluate(reader, binding, operation, objectFormat());
 	}
 
 	// ---- validation

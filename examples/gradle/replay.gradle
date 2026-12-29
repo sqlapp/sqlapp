@@ -1,0 +1,15 @@
+// Run explicitly; uses only the fictional replay SQL and a private in-memory DB.
+tasks.named('replayMigrations') {
+    sqlDirectory = layout.projectDirectory.dir('src/replay/sql')
+    setupSqlDirectory.unsetConvention()
+    finalizeSqlDirectory.unsetConvention()
+    repeatableMigrations = true
+    replayEnabled = true
+    outputFile = layout.buildDirectory.file('schema/replay-before.xml')
+    dataSource {
+        driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+        jdbcUrl = 'jdbc:hsqldb:mem:sqlapp_replay_example'
+        username = 'SA'
+        password = ''
+    }
+}

@@ -76,10 +76,72 @@ It is also available on `GenerateHtmlDocsTask` and `UpdateDictionariesTask`.
 The setting supports Gradle Configuration Cache. YAML and TOML formatting is
 independent of this JSON setting.
 
-Custom scalar registration with `converters.put(...)` is currently incompatible
-with Gradle Configuration Cache (verified with Gradle 9.9.3): its object state
-fails to serialize `java.util.Locale`. Run tasks using this advanced setting with
-`--no-configuration-cache`.
+## Scalar converter settings
+
+Saved-data conversion and export accept declarative converter settings. They
+support Configuration Cache: only settings and implementation classes are
+retained; an independent registry is created during execution.
+
+```groovy
+converters {
+    date { outputPattern = 'uuuu/MM/dd' }
+    timestamp { outputPattern = 'uuuu/MM/dd HH:mm:ss' }
+    booleanValues { trueString = 'true'; falseString = 'false' }
+    string { trim = 'BOTH' }
+    number { outputPattern = '#,##0.00'; locale = 'en-US'; roundingMode = 'HALF_UP' }
+    forType(BigDecimal) { outputPattern = '0.000' }
+    // Optional: a public no-argument converter with scalar setter parameters.
+    register(String, dev.sqlapp.data.converter.StringConverter, [useIntern: 'true'])
+}
+```
+
+Application order is defaults, category settings, exact type overrides, then
+custom registrations. A custom registration replaces the converter for its exact
+target type; register primitive types separately if needed. Exact type overrides
+accept standard registered types; use custom registrations for other types. Duplicate custom
+targets fail. Category settings also cover the corresponding primitive number
+and Boolean types. Date covers LocalDate and SQL Date; time covers LocalTime,
+OffsetTime and SQL Time; timestamp covers LocalDateTime, OffsetDateTime,
+ZonedDateTime, Instant, Date, Timestamp and Calendar.
+
+| Setting | Type | Default and meaning |
+|---|---|---|
+| `outputPattern` | `Property<String>` | Unset: keep the existing date/time or number format |
+| `inputPatterns` | `ListProperty<String>` | Empty: retain date/time parser formats; nonempty replaces them |
+| `locale` | `Property<String>` | Unset: retain existing behavior; explicit values are BCP 47 language tags |
+| `zoneId` | `Property<String>` | Unset: retain existing behavior; date/time formatter zone override |
+| `roundingMode` | `Property<String>` | Unset: retain the existing number formatter mode; otherwise a Java rounding-mode name |
+| `trueString`, `falseString` | `Property<String>` | Unset: existing Boolean output, normally 1/0; setting one known word infers its partner |
+| `trim` | `Property<String>` | Unset: unchanged; NONE, START, END or BOTH remove characters U+0000 through U+0020 |
+| `useIntern` | `Property<Boolean>` | Unset: unchanged; optionally intern string results |
+| `enumEmptyToNull` | `Property<Boolean>` | Unset: unchanged; enum empty-value conversion |
+
+Each category accepts only applicable settings; invalid combinations fail with
+the target type and property. Numeric formatting and parsing share one format.
+Trim retains empty strings and does not remove full-width spaces. Boolean output
+settings do not add custom input words. Date/time patterns use Java DateTimeFormatter.
+Parser settings affect conversions through the registry; they do not replace
+file-reader format detection or Schema column parsing.
+
+Explicit converter settings control CSV/TSV value text in both commands, taking
+precedence over column formatters. Without settings the previous column formatting
+is retained. Excel string cells use the registry; its Boolean, number and date
+cells retain native types and existing Excel styles. JSON, JSONL, YAML, XML and
+Parquet output retain their existing typed serialization, independent of these
+text formats. This configuration does not turn JSON numbers or Booleans into strings.
+
+For advanced construction, use `registerFactory(TargetType, FactoryType, parameters)`.
+The factory implements `ConverterFactory`, has a public no-argument constructor,
+and receives the current registry plus an immutable string-to-string parameter map.
+A factory can compose existing converters or construct a custom one. It must
+return a non-null converter. Direct registration uses public setters with string,
+primitive, boxed number/Boolean/Character, enum, BigDecimal or BigInteger values;
+unknown or overloaded setters fail. Use a factory for other parameter types.
+Use a class literal for plugin-provided implementations, or a fully qualified
+class-name string for implementations on the task runtime classpath. Script-local
+classes are not supported; package custom implementations as runtime dependencies.
+No converter instances or configuration closures are retained for execution.
+
 
 ## Execute SQL files
 

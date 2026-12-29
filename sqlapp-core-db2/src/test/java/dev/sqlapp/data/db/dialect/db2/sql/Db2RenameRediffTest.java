@@ -15,7 +15,7 @@ import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbObjectDifference;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.Schema;
@@ -47,7 +47,7 @@ class Db2RenameRediffTest {
 	@Test
 	void declaredRenamesSurviveTheNativeRediff() {
 		final DefaultSchemaEqualsHandler handler = new DefaultSchemaEqualsHandler()
-				.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT)
+				.setRenameDetection(RenameDetection.EXPLICIT)
 				.setColumnRenameDeclarations(ColumnRenameDeclarations.of(
 						List.of(new ColumnRenameDeclaration(null, "APP", "CUSTOMER", "LEGACY_CODE", "CODE", null))));
 		final SqlFactoryRegistry registry = DialectResolver.getInstance().getDialect("DB2", 12, 1, 0)

@@ -41,9 +41,9 @@ final class EditorEditHistory {
 			});
 		undo.addActionListener(event -> undo());
 		redo.addActionListener(event -> redo());
-		bind(editor, "control Z", "undo", this::undo);
-		bind(editor, "control Y", "redo", this::redo);
-		bind(editor, "control shift Z", "redo-alternative", this::redo);
+		bind(editor, "Z", "undo", this::undo);
+		bind(editor, "Y", "redo", this::redo);
+		bind(editor, "shift Z", "redo-alternative", this::redo);
 		refresh();
 	}
 
@@ -131,7 +131,8 @@ final class EditorEditHistory {
 
 	private void bind(final JTextArea editor, final String keys, final String name, final Runnable operation) {
 		final String id = "job-history-" + name;
-		editor.getInputMap().put(KeyStroke.getKeyStroke(keys), id);
+		for (final KeyStroke stroke : MenuShortcuts.of(keys))
+			editor.getInputMap().put(stroke, id);
 		editor.getActionMap().put(id, new javax.swing.AbstractAction() {
 			public void actionPerformed(java.awt.event.ActionEvent event) {
 				operation.run();

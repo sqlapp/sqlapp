@@ -2,7 +2,7 @@
 
 [ドキュメント一覧](../README.md) · [開発の一覧](README.md)
 
-状態: メンテナーの決定を記録し続ける文書。更新日: 2026-12-26。
+状態: メンテナーの決定を記録し続ける文書。更新日: 2026-12-29。
 
 このページには、コードを読むだけでは分からない、機能をまたぐ規則と決定を記録します。
 動作を変更する前に、人もAIエージェントも読んでください。`AGENTS.md`の一般的な指示より
@@ -65,6 +65,7 @@
   できるだけ変換します。
 - `Instant`から`Duration`への変換は現在の動作のままにします。
 - 日付・時刻の値を文字列に出力するとき、ミリ秒は0でない場合だけ出力します。
+- `Converters.standard()` は Schema メタデータ・SQL リテラル・再開トークン・ハッシュ用の不変な組み込みレジストリです。プロセス全体のカスタマイズには不変スナップショット `dev.sqlapp.config.SqlappConfig` を用い、優先順位は3段（`explicit instance > SqlappConfig.getDefault() > built-in`）とします。Gradle タスクは `SqlappConfig` を変更しません。`SqlappConfig.locale` の現在の適用対象は HTML ドキュメントのみです。(2026-12)
 
 ## データ型と値の意味 {#data-type-and-value-semantics}
 
@@ -92,6 +93,19 @@
   存在しないオブジェクトの除外は明示的な操作にします。指定順と同じ名前の繰り返しを保持します。
   通常の名前検索はコレクションの大文字・小文字の区別設定に従い、無視する操作は明示します。(2026-12)
 
+## booleanプロパティの命名 {#boolean-property-naming}
+
+- 通常のbooleanプロパティは、三値ならgetterを`Boolean getX()`、setterを`setX(Boolean)`、
+  二値ならgetterを`boolean isX()`、setterを`setX(boolean)`とします。
+  例は`getReadOnly`と`getStable`、および`isCompression`と`isUnlogged`です。
+  型はプロパティの意味から決め、getter名を揃えるために第三の状態を失わせません。(2026-12)
+- nullableなプロパティごとに`null`の意味を明記します。ユーザーが記述したSchemaでは未指定、
+  メタデータでは不明を意味する場合があり、いずれも自動的に`false`と同一視しません。
+- nullableな値の暗黙のアンボクシングを避けます。明示的なtrueの判定には
+  `Boolean.TRUE.equals(value)`を使い、操作上必要な場合はfalseと未指定を区別します。
+- これは通常のプロパティgetterの命名原則であり、既存APIを一括改名する指示ではありません。
+  既存の`boolean getHasErrors()`は例外として扱い、改名はプロパティ名と呼び出し元を別途検討します。
+
 ## 制約のライフサイクル状態 {#constraint-lifecycle-state}
 
 - 制約の強制状態と検証状態は独立しており、null を許します。値の省略は、ユーザーの Schema では
@@ -109,13 +123,14 @@
 ## 移行の動作 {#migration-behavior}
 
 - スキーマ差分は、既定では列の rename を推定しません
-  （`ColumnRenameDetection.NONE`）。消えた列と追加された列は、生成する SQL でも
+  （`RenameDetection.NONE`）。消えた列と追加された列は、生成する SQL でも
   DDL リスク診断でも DROP と ADD です。推測を誤ると意味の違う列に古い値が残り、
   また多くの DB はテーブルの途中に列を追加できないためです。`INFER` で以前の
   位置による対応付けを使えます。`EXPLICIT` は、別の YAML ファイルで宣言した組だけを
   rename にします。DB から出力した Schema XML には宣言を入れられないため、
   Schema XML には書きません。[列の rename の宣言](../gradle-plugin/column-renames.md)
-  を参照してください。(2026-12)
+  を参照してください。テーブルの rename は推定せず、rename の SQL を確認していない
+  Dialect ではエラーにします。(2026-12)
 - パーティションはスキーマ差分ではなく、パーティションポリシー（`planMaintenance`、
   `applyMaintenance`）で保守します。スキーマ差分は既定で、両側にあるパーティション分割された
   表のパーティションを比較から外すので、作成も変更も削除もしません。`DefaultSchemaEqualsHandler` の

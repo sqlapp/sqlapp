@@ -224,6 +224,12 @@ public abstract class SchemaReader extends AbstractCatalogNamedObjectMetadataRea
 		return connection.getSchema();
 	}
 
+	/** Whether this name belongs to a server-managed namespace, not application DDL.
+	 * Metadata discovery itself remains unchanged; callers choose whether to exclude it. */
+	public boolean isSystemSchema(String name) {
+		return false;
+	}
+
 	/**
 	 * テーブル読み込みクラスを取得します
 	 * 

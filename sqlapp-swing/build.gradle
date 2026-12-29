@@ -7,6 +7,10 @@ plugins {
 
 dependencies {
     implementation project(':sqlapp-command')
+    // Table sizes and automatic layout of the Schema designer, shared with SVG output.
+    implementation project(':sqlapp-elk-svg')
+    // Differences shown before the designer saves; same version as in sqlapp-core.
+    implementation 'io.github.java-diff-utils:java-diff-utils:4.18'
     // Desktop-only appearance and syntax editing; do not leak into command/core APIs.
     implementation 'com.formdev:flatlaf:3.7.2'
     implementation 'com.fifesoft:rsyntaxtextarea:4.0.1'
@@ -59,6 +63,12 @@ application {
     mainClass = 'dev.sqlapp.swing.MigrationApplication'
     // FlatLaf loads native libraries from the classpath (JDK 24+ restricted JNI access).
     applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
+}
+
+tasks.named('test', Test) {
+    // The system folder can be a short name (Windows RUNNER~1) or a link (macOS /var). File
+    // dialogs and loaded drivers show the real path, so tests need a folder without either.
+    systemProperty 'java.io.tmpdir', temporaryDir
 }
 
 // Applied scripts have their own classloader; pass the convention helper explicitly.

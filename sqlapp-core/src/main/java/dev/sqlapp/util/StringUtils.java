@@ -22,10 +22,9 @@ package dev.sqlapp.util;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
 import java.lang.ref.SoftReference;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -199,7 +198,7 @@ public final class StringUtils {
 	 */
 	private static final Pattern PASCAL_PATTERN = Pattern.compile("[A-Z]+[^a-z]*[a-z0-9]*");
 
-	private static final Map<String, SoftReference<String>> PASCAL_TO_UNDERSCORE_CACHE = new HashMap<String, SoftReference<String>>();
+	private static final Map<String, SoftReference<String>> PASCAL_TO_UNDERSCORE_CACHE = new ConcurrentHashMap<>();
 
 	/**
 	 * パスカル記法からアンダースコア記法へ変換します。
@@ -219,19 +218,8 @@ public final class StringUtils {
 			final String ret = ref.get();
 			if (ret != null) {
 				return ret;
-			} else {
-				synchronized (PASCAL_TO_UNDERSCORE_CACHE) {
-					final Set<String> set = CommonUtils.set();
-					for (final Map.Entry<String, SoftReference<String>> entry : PASCAL_TO_UNDERSCORE_CACHE.entrySet()) {
-						if (entry.getValue() != null && entry.getValue().get() == null) {
-							set.add(entry.getKey());
-						}
-					}
-					for (final String key : set) {
-						PASCAL_TO_UNDERSCORE_CACHE.remove(key);
-					}
-				}
 			}
+			PASCAL_TO_UNDERSCORE_CACHE.entrySet().removeIf(entry -> entry.getValue() == null || entry.getValue().get() == null);
 		}
 		final StringBuilder buf = new StringBuilder(val.length() * 2);
 		final Matcher matcher = PASCAL_PATTERN.matcher(val);
@@ -244,8 +232,7 @@ public final class StringUtils {
 			buf.append(matcher.group());
 		}
 		final String result = buf.toString().toUpperCase();
-		ref = new SoftReference<String>(result);
-		PASCAL_TO_UNDERSCORE_CACHE.putIfAbsent(val, ref);
+		PASCAL_TO_UNDERSCORE_CACHE.put(val, new SoftReference<>(result));
 		return result;
 	}
 

@@ -105,6 +105,96 @@ public final class FileImport extends InputSettings {
 	private String stagingTable;
 	private Integer stagingCommitRows;
 	private ImportValueValidator valueValidator;
+	private final Set<String> binaryFileColumns = new LinkedHashSet<>();
+	private Path fileDirectory;
+	private boolean expressions;
+	private boolean allowOutsideFileDirectory;
+	private int maxFileBytes = 16 * 1024 * 1024;
+	private boolean maxFileBytesConfigured;
+	private final Map<String, Object> expressionVariables = new LinkedHashMap<>();
+
+	/**
+	 * Reads path-valued fields as binary files beneath the given directory.
+	 * Names resolve as DB columns or mapped properties. NULL stays NULL; an empty
+	 * path is invalid. Files are materialized, with a default limit of 16 MiB each.
+	 */
+	public FileImport binaryFiles(final Path directory, final String... columns) {
+		this.fileDirectory = Objects.requireNonNull(directory, "directory");
+		binaryFileColumns.addAll(names(columns));
+		return this;
+	}
+
+	/**
+	 * Enables whole-cell ${...} MVEL expressions for trusted input only. Expressions
+	 * can execute arbitrary Java and run during both validation and loading; they
+	 * must be repeatable and free of side effects. File results and file helpers
+	 * use the given directory. This is not a sandbox.
+	 */
+	public FileImport expressions(final Path directory) {
+		this.fileDirectory = Objects.requireNonNull(directory, "directory");
+		this.expressions = true;
+		return this;
+	}
+
+	/** Variables for explicitly enabled MVEL expressions. */
+	public FileImport expressionVariables(final Map<String, ?> variables) {
+		Objects.requireNonNull(variables, "variables").forEach((name, value) ->
+				expressionVariables.put(requireName(name, "variable"), value));
+		return this;
+	}
+
+	/** Allows binaryFiles to follow absolute paths and links outside its directory. */
+	public FileImport allowOutsideFileDirectory() {
+		this.allowOutsideFileDirectory = true;
+		return this;
+	}
+
+	/**
+	 * Maximum materialized bytes per file or binary expression result. MVEL helpers
+	 * allocate before this check; this limit does not constrain arbitrary Java code.
+	 */
+	public FileImport maxFileBytes(final int bytes) {
+		if (bytes <= 0 || bytes == Integer.MAX_VALUE)
+			throw new IllegalArgumentException("maxFileBytes must be between 1 and Integer.MAX_VALUE - 1");
+		this.maxFileBytes = bytes;
+		this.maxFileBytesConfigured = true;
+		return this;
+	}
+
+	ImportReader evaluate(final ImportReader reader, final EntityBinding binding,
+			final ImportOperation operation, final boolean objectRecords) {
+		if (binaryFileColumns.isEmpty() && !expressions)
+			return reader;
+		try {
+			return new EvaluatingImportReader(reader, this, binding, operation, objectRecords,
+					binaryFileColumns, fileDirectory, expressions, expressionVariables, maxFileBytes,
+					allowOutsideFileDirectory);
+		} catch (final RuntimeException e) {
+			try {
+				reader.close();
+			} catch (final java.io.IOException closing) {
+				e.addSuppressed(closing);
+			}
+			throw e;
+		}
+	}
+
+	void validateFileValues(final EntityBinding binding, final ImportOperation operation) {
+		if (!expressions && !expressionVariables.isEmpty())
+			throw new IllegalArgumentException("expressionVariables requires expressions(directory)");
+		if (allowOutsideFileDirectory && binaryFileColumns.isEmpty())
+			throw new IllegalArgumentException("allowOutsideFileDirectory requires binaryFiles(directory, columns)");
+		if (maxFileBytesConfigured && !expressions && binaryFileColumns.isEmpty())
+			throw new IllegalArgumentException("maxFileBytes requires binaryFiles or expressions");
+		if (binaryFileColumns.isEmpty())
+			return;
+		final ImportColumns columns = new ImportColumns(binding, this, operation);
+		for (final String name : binaryFileColumns) {
+			final var column = columns.requireColumn(name);
+			if (column.getDataType() == null || !column.getDataType().isBinary() || column.getArrayDimension() > 0)
+				throw new IllegalArgumentException("binaryFiles needs a scalar binary column: " + name);
+		}
+	}
 
 	FileImport(final SqlappJdbcClient client, final Path path) {
 		this.client = client;

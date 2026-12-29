@@ -201,6 +201,7 @@ public abstract class AbstractSchemaObject<T extends AbstractSchemaObject<T>> ex
 	@Override
 	protected void writeName(final StaxWriter stax) throws XMLStreamException {
 		stax.writeAttribute(SchemaProperties.NAME.getLabel(), getName());
+		stax.writeAttribute(SchemaProperties.DISPLAY_NAME.getLabel(), getDisplayName());
 		if (!eq(getName(), getSpecificName())) {
 			stax.writeAttribute(SchemaProperties.SPECIFIC_NAME.getLabel(), this.getSpecificName());
 		}

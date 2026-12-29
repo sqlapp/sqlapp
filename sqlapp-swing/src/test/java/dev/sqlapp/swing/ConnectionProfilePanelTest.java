@@ -27,7 +27,7 @@ class ConnectionProfilePanelTest {
 			final var panel = view(file -> {
 				fail("Disabled load");
 				return loaded;
-			}, (profile, file) -> fail("Disabled save"));
+			}, (profile, file, settingsFile) -> fail("Disabled save"));
 			panel.setEnabled(false);
 			assertFalse(panel.load.isEnabled());
 			assertFalse(panel.save.isEnabled());
@@ -47,7 +47,7 @@ class ConnectionProfilePanelTest {
 		final var panel = new AtomicReference<ConnectionProfilePanel>();
 		final var written = new AtomicReference<ConnectionProfileService.Profile>();
 		SwingUtilities.invokeAndWait(() -> {
-			final var view = view(file -> loaded, (profile, file) -> {
+			final var view = view(file -> loaded, (profile, file, settingsFile) -> {
 				written.set(profile);
 				if (!release.await(5, TimeUnit.SECONDS))
 					throw new IllegalStateException("Timeout");
@@ -89,7 +89,7 @@ class ConnectionProfilePanelTest {
 			final var view = view(file -> {
 				assertFalse(SwingUtilities.isEventDispatchThread());
 				return loaded;
-			}, (profile, file) -> {
+			}, (profile, file, settingsFile) -> {
 			});
 			panel.set(view);
 			onEnabled(view.load, finished);
@@ -125,7 +125,7 @@ class ConnectionProfilePanelTest {
 				}
 			};
 			final var view = new ConnectionProfilePanel(new JTextField("jdbc:hsqldb:mem:test"), new JTextField("SA"),
-					new JTextField(""), password, file -> loaded, (profile, file) -> {
+					new JTextField(""), password, file -> loaded, (profile, file, settingsFile) -> {
 						assertFalse(SwingUtilities.isEventDispatchThread());
 						written.set(profile);
 					});
@@ -147,7 +147,7 @@ class ConnectionProfilePanelTest {
 				if (!release.await(5, TimeUnit.SECONDS))
 					throw new IllegalStateException("Timeout");
 				return loaded;
-			}, (profile, file) -> {
+			}, (profile, file, settingsFile) -> {
 			});
 			panel.set(view);
 			onEnabled(view.load, finished);
@@ -173,7 +173,7 @@ class ConnectionProfilePanelTest {
 				if (!release.await(5, TimeUnit.SECONDS))
 					throw new IllegalStateException("Timeout");
 				return loaded;
-			}, (profile, file) -> {
+			}, (profile, file, settingsFile) -> {
 			});
 			panel.set(view);
 			view.status.addPropertyChangeListener("text", event -> {
@@ -200,7 +200,7 @@ class ConnectionProfilePanelTest {
 			final var view = view(file -> {
 				throw new IllegalArgumentException("Invalid profile",
 						new java.io.IOException("Unsupported file version"));
-			}, (profile, file) -> {
+			}, (profile, file, settingsFile) -> {
 			});
 			panel.set(view);
 			onEnabled(view.load, finished);

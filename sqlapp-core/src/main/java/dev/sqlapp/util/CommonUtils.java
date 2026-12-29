@@ -3808,27 +3808,14 @@ public final class CommonUtils {
 		DateUtils.clear();
 	}
 
-	private static final Map<Class<?>, Map<Class<?>, Boolean>> ASSIGNABLE_FROM_CACHE = map();
-
 	/**
-	 * isAssignableFromの高速化版です
+	 * isAssignableFromのラッパーです
 	 * 
 	 * @param clazz1
 	 * @param clazz2
 	 */
 	public static boolean isAssignableFrom(final Class<?> clazz1, final Class<?> clazz2) {
-		Map<Class<?>, Boolean> map = ASSIGNABLE_FROM_CACHE.get(clazz1);
-		if (map == null) {
-			map = map();
-			ASSIGNABLE_FROM_CACHE.put(clazz1, map);
-		}
-		final Boolean val = map.get(clazz2);
-		if (val != null) {
-			return val.booleanValue();
-		}
-		final boolean ret = clazz1.isAssignableFrom(clazz2);
-		map.put(clazz2, ret);
-		return ret;
+		return clazz1.isAssignableFrom(clazz2);
 	}
 
 	/**

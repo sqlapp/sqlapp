@@ -42,7 +42,6 @@ import org.apache.poi.ss.usermodel.WorkbookProvider;
 import dev.sqlapp.data.schemas.RowIteratorHandler;
 import dev.sqlapp.data.schemas.function.RowValueConverter;
 import dev.sqlapp.iterable.JsonMapIterable;
-import dev.sqlapp.iterable.TextMapIterable;
 import dev.sqlapp.iterable.XmlRowIterable;
 import dev.sqlapp.util.JsonConverter;
 import dev.sqlapp.util.TomlConverter;
@@ -374,7 +373,7 @@ public enum DataFormat {
 		}
 		final ObjectReader reader = getObjectReader();
 		if (reader != null) {
-			return new TextMapIterable(file, reader);
+			return new JacksonMapIterable(file, reader);
 		}
 		if (isXml()) {
 			return new XmlRowIterable(file);
@@ -397,7 +396,7 @@ public enum DataFormat {
 		}
 		final ObjectReader reader = getObjectReader();
 		if (reader != null) {
-			return new TextMapIterable(path, reader);
+			return new JacksonMapIterable(path, reader);
 		}
 		if (isXml()) {
 			return new XmlRowIterable(path);
@@ -431,7 +430,7 @@ public enum DataFormat {
 		}
 		final ObjectReader reader = getObjectReader();
 		if (reader != null) {
-			return new TextMapIterable(inputStream, reader);
+			return new JacksonMapIterable(inputStream, reader);
 		}
 		if (isXml()) {
 			return new XmlRowIterable(inputStream);
@@ -450,7 +449,7 @@ public enum DataFormat {
 		}
 		final ObjectReader objReader = getObjectReader();
 		if (objReader != null) {
-			return new TextMapIterable(reader, objReader);
+			return new JacksonMapIterable(reader, objReader);
 		}
 		if (isXml()) {
 			return new XmlRowIterable(reader);

@@ -32,6 +32,15 @@ If the project keeps a reviewed snapshot, use that file instead of overwriting i
 A catalog export also lists settings, roles and privileges and can be long: search
 it for the tables you need instead of reading all of it.
 
+For replayable histories, use
+`replayMigrations` to generate the before XML instead. Configure its connection
+explicitly; the migration connection is never inherited. See the
+[migration replay guide](https://sqlapp.dev/docs/gradle-plugin/migration-replay.html).
+For a history that starts from existing structure, supply the paired
+`baselineSchemaFile` and `baselineVersion`; the baseline must contain no
+application rows. Review `baselineHistoryTableName` when the original history
+name differs. Keep the XML-only path for reviewed snapshots.
+
 ## 2. Prepare the schema after the change
 
 Copy `before.xml` to `after.xml` and edit only what the user asked for. If the
@@ -55,14 +64,19 @@ columns:
 `RENAME_UNUSED` warning means that the declaration matched nothing and the column
 would still be dropped.
 
+A renamed table is a DROP and a CREATE unless it is declared, and **all its rows are
+lost**. Add a `tables:` list to the same file, with `catalog`, `schema`, `from` and `to`
+in each entry. `generateDiffSql` stops with an error for a database without support;
+never work around it with a DROP and a CREATE.
+
 Then add the declaration to both tasks that compare the files. Leave this block out
 when nothing is renamed:
 
 ```groovy
 ['generateDiffSql', 'diagnoseDdlRisk'].each { name ->
     tasks.named(name) {
-        columnRenameDetection = 'EXPLICIT'
-        columnRenamesFile = layout.projectDirectory.file('schema/renames.yaml')
+        renameDetection = 'EXPLICIT'
+        renamesFile = layout.projectDirectory.file('schema/renames.yaml')
     }
 }
 ```

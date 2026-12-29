@@ -20,7 +20,6 @@
 package dev.sqlapp.data.db.command.html;
 
 import java.io.File;
-import java.util.ConcurrentModificationException;
 import java.util.Map;
 
 import org.mvel2.integration.VariableResolverFactory;
@@ -34,7 +33,7 @@ import dev.sqlapp.util.FileUtils;
 
 public class HtmlRenderer extends Renderer {
 
-	private CompiledTemplate compiledLayoutTemplate = null;
+	private volatile CompiledTemplate compiledLayoutTemplate = null;
 
 	private String layoutTemplate;
 
@@ -68,31 +67,17 @@ public class HtmlRenderer extends Renderer {
 		if (!context.containsKeyInternal("renderOptions")) {
 			context.put("renderOptions", this.getRenderOptions());
 		}
-		String text;
-		try {
-			text = (String) executeTemplate(this.getCompiledTemplate(), context);
-		} catch (NullPointerException e) {
-			compile();
-			text = (String) executeTemplate(this.getCompiledTemplate(), context);
-		}
+		final String text = executeTemplate(this.getCompiledTemplate(), context);
 		if (compiledLayoutTemplate != null) {
 			context.put("body", text);
-			String result = (String) executeTemplate(compiledLayoutTemplate, context);
-			return result;
+			return executeTemplate(compiledLayoutTemplate, context);
 		}
 		return text;
 	}
 
 	private String executeTemplate(CompiledTemplate compiled, ParametersContext context) {
 		final VariableResolverFactory factory = createVariableResolverFactory(context);
-		while (true) {
-			try {
-				String text = (String) TemplateRuntime.execute(compiled, context, factory);
-				return text;
-			} catch (ConcurrentModificationException e) {
-				continue;
-			}
-		}
+		return (String) TemplateRuntime.execute(compiled, context, factory);
 	}
 
 	private VariableResolverFactory createVariableResolverFactory(Map<?, ?> map) {

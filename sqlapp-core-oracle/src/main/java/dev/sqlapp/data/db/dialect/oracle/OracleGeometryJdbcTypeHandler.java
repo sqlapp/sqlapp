@@ -58,7 +58,7 @@ public class OracleGeometryJdbcTypeHandler implements JdbcTypeHandler {
 
 	@Override
 	public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {
-		Geometry<?> geo = Converters.getDefault().convertObject(x, org.geolatte.geom.Geometry.class);
+		Geometry<?> geo = Converters.standard().convertObject(x, org.geolatte.geom.Geometry.class);
 		if (geo == null) {
 			stmt.setNull(parameterIndex, java.sql.Types.STRUCT, "MDSYS.SDO_GEOMETRY");
 			return;

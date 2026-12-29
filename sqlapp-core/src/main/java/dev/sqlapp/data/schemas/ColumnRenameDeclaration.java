@@ -22,7 +22,7 @@ public record ColumnRenameDeclaration(String catalogName, String schemaName, Str
 		from = required(from, "from");
 		to = required(to, "to");
 		if (from.equals(to)) {
-			throw new ColumnRenameDeclarationException(
+			throw new RenameDeclarationException(
 					"A column rename needs two different names: " + describe(catalogName, schemaName, tableName, from));
 		}
 	}
@@ -71,7 +71,7 @@ public record ColumnRenameDeclaration(String catalogName, String schemaName, Str
 
 	private static String required(final String value, final String name) {
 		if (value == null || value.isEmpty()) {
-			throw new ColumnRenameDeclarationException(name + " is required in a column rename declaration");
+			throw new RenameDeclarationException(name + " is required in a column rename declaration");
 		}
 		return value;
 	}

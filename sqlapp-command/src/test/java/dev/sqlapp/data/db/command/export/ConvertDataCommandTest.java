@@ -45,6 +45,24 @@ import dev.sqlapp.data.schemas.rowiterator.DataFormat;
 
 public class ConvertDataCommandTest extends AbstractTest {
 
+    @Test
+    void explicitConvertersFormatCsv(@TempDir final Path directory) throws Exception {
+        final Path input = Files.writeString(directory.resolve("items.jsonl"),
+                "{\"NAME\":\"  item  \" ,\"VALUE\":12,\"FLAG\":true}\n");
+        final ConvertDataCommand command = new ConvertDataCommand();
+        command.setFiles(List.of(input.toFile()));
+        command.setOutputFileType(DataFormat.CSV);
+        final dev.sqlapp.data.converter.Converters converters = new dev.sqlapp.data.converter.Converters();
+        converters.setStringConverter(new dev.sqlapp.data.converter.TrimModeStringConverter("BOTH"));
+        ((dev.sqlapp.data.converter.BooleanConverter) converters.getConverter(Boolean.class)).setTrueString("yes");
+        command.setConverters(converters);
+        command.run();
+        final String output = Files.readString(directory.resolve("items.csv"));
+        assertTrue(output.contains("item"), output);
+        assertFalse(output.contains("  item  "), output);
+        assertTrue(output.contains("yes"), output);
+    }
+
 	@Test
 	public void testRun(@TempDir File directoryPath) throws ParseException, IOException, SQLException {
 		File outputDir = new File(directoryPath, "output");

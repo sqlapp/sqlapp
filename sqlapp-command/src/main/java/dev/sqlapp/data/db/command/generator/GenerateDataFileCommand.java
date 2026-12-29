@@ -49,6 +49,8 @@ import java.util.stream.Collectors;
 import org.apache.poi.EncryptedDocumentException;
 import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 
+import dev.sqlapp.config.SqlappConfig;
+import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.command.AbstractTableCommand;
 import dev.sqlapp.data.db.command.generator.config.ColumnGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.FileGeneratorConfig;
@@ -549,7 +551,10 @@ public class GenerateDataFileCommand extends AbstractTableCommand
 		if (val == null) {
 			return null;
 		}
-		return col.getFormatter().format(val);
+		final Converters configured = SqlappConfig.getDefault().getConverters();
+		// Expression and lookup values need not have the column's Java type.
+		final Object converted = col.getConverter(configured).convertObject(val);
+		return converted == null ? null : col.getFormatter(configured).format(converted);
 	}
 
 	private static Map<String, Object> evaluateRow(final TableGeneratorConfig config, final Map<String, Object> input,

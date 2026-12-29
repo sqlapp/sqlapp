@@ -224,11 +224,11 @@ public class DbUtils {
 			productVersionInfo.setName("MariaDB");
 			int pos = 0;
 			productVersionInfo.setMajorVersion(
-					Converters.getDefault().convertObject(CommonUtils.get(args, pos++), Integer.class));
+					Converters.standard().convertObject(CommonUtils.get(args, pos++), Integer.class));
 			productVersionInfo.setMinorVersion(
-					Converters.getDefault().convertObject(CommonUtils.get(args, pos++), Integer.class));
+					Converters.standard().convertObject(CommonUtils.get(args, pos++), Integer.class));
 			productVersionInfo
-					.setRevision(Converters.getDefault().convertObject(CommonUtils.get(args, pos++), Integer.class));
+					.setRevision(Converters.standard().convertObject(CommonUtils.get(args, pos++), Integer.class));
 			return productVersionInfo;
 		}
 		final String name = getDatabaseProductName(databaseMetaData);

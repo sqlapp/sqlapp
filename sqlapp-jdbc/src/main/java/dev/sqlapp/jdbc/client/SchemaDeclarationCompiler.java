@@ -44,7 +44,7 @@ import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
-import dev.sqlapp.data.schemas.ColumnRenameDeclarationException;
+import dev.sqlapp.data.schemas.RenameDeclarationException;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
 import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.DbCommonObject;
@@ -1998,7 +1998,7 @@ final class SchemaDeclarationCompiler {
 					.check(baseline == null ? copy(null) : baseline, candidate);
 			check.warnings().forEach(
 					w -> note(Code.RENAME_NOT_APPLIED, w.declaration().toString(), w.code() + ": " + w.message()));
-		} catch (final ColumnRenameDeclarationException e) {
+		} catch (final RenameDeclarationException e) {
 			errors.add(e.getMessage());
 		}
 	}

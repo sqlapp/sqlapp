@@ -61,7 +61,7 @@ public class PostgresGeometryJdbcTypeHandler implements JdbcTypeHandler {
 			WkbDecoder decoder = Wkb.newDecoder(Wkb.Dialect.POSTGIS_EWKB_1);
 			return decoder.decode(buffer);
 		}
-		byte[] bytes = Converters.getDefault().convertObject(obj, byte[].class);
+		byte[] bytes = Converters.standard().convertObject(obj, byte[].class);
 		WkbDecoder decoder = Wkb.newDecoder(Wkb.Dialect.POSTGIS_EWKB_1);
 		return decoder.decode(ByteBuffer.from(bytes));
 	}
@@ -74,7 +74,7 @@ public class PostgresGeometryJdbcTypeHandler implements JdbcTypeHandler {
 
 	@Override
 	public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {
-		Geometry<?> geometry = Converters.getDefault().convertObject(x, org.geolatte.geom.Geometry.class);
+		Geometry<?> geometry = Converters.standard().convertObject(x, org.geolatte.geom.Geometry.class);
 		if (geometry == null) {
 			stmt.setNull(parameterIndex, java.sql.Types.OTHER);
 			return;

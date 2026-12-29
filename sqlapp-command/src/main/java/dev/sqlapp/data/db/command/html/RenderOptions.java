@@ -69,7 +69,7 @@ public class RenderOptions implements Cloneable {
 		if (obj == null) {
 			return "";
 		}
-		Boolean bool = Converters.getDefault().convertObject(obj, Boolean.class);
+		Boolean bool = Converters.standard().convertObject(obj, Boolean.class);
 		if (bool != null && bool.booleanValue()) {
 			return checkIconValue;
 		} else {

@@ -75,7 +75,7 @@ public class DoubleConverter extends AbstractNumberConverter<Double> {
 		if (CommonUtils.isEmpty(value)) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			try {
 				final double number = Double.parseDouble(value);
 				if (Double.isInfinite(number) && !value.toLowerCase().contains("infinity")) {
@@ -94,7 +94,7 @@ public class DoubleConverter extends AbstractNumberConverter<Double> {
 		if (value == null) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return value.toString();
 		}
 		return super.format((Number) value);

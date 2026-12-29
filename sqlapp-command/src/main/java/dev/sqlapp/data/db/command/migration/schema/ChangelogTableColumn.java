@@ -30,7 +30,7 @@ public enum ChangelogTableColumn {
 	CHANGE_NUMBER() {
 		@Override
 		public Column createColumn(String name) {
-			return new Column(name).setDataType(DataType.BIGINT);
+			return new Column(name).setDataType(DataType.BIGINT).setNotNull(true);
 		}
 	},
 	/** APPLIED_BY */

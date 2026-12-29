@@ -7850,8 +7850,8 @@ public enum SchemaProperties implements SchemaModelProperty {
 		if (value == null) {
 			return null;
 		}
-		if (Converters.getDefault().isConvertable(value.getClass())) {
-			return Converters.getDefault().copy(value);
+		if (Converters.standard().isConvertable(value.getClass())) {
+			return Converters.standard().copy(value);
 		}
 		if (value instanceof Set) {
 			return CommonUtils.cloneSet((Set<?>) value);

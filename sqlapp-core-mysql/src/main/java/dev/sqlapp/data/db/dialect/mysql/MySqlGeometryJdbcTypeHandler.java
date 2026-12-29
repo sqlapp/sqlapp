@@ -70,7 +70,7 @@ public class MySqlGeometryJdbcTypeHandler implements JdbcTypeHandler {
 			stmt.setBytes(parameterIndex, null);
 			return;
 		}
-		Geometry<?> geometry = Converters.getDefault().convertObject(x, Geometry.class);
+		Geometry<?> geometry = Converters.standard().convertObject(x, Geometry.class);
 		if (geometry == null) {
 			throw new IllegalArgumentException("Non-null MySQL geometry value cannot be converted to null");
 		}

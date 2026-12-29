@@ -94,6 +94,21 @@ public class Db2TypeColumnReader extends TypeColumnReader {
 				obj.getSpecifics().put("DB2_TYPE_SCHEMA", schema);
 			if (module != null)
 				obj.getSpecifics().put("DB2_TYPE_MODULE", module);
+			if (module == null && schema != null && !"SYSIBM".equals(schema)) {
+				String metatype = rs.contains("type_metatype") ? trim(getString(rs, "type_metatype")) : null;
+				String writtenSchema = java.util.Objects.equals(obj.getSchemaName(), schema) ? null : schema;
+				if ("A".equals(metatype) || "L".equals(metatype) || "T".equals(metatype)) {
+					obj.setDomainName(productDataType).setDomainSchemaName(writtenSchema)
+							.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME);
+					obj.setDataType(dev.sqlapp.data.db.datatype.DataType.DOMAIN);
+					obj.setLength((Long) null).setOctetLength((Long) null).setScale(null);
+				} else if ("C".equals(metatype) || "F".equals(metatype) || "R".equals(metatype)) {
+					obj.setTypeStructure(
+							dev.sqlapp.data.schemas.TypeStructure.namedType(writtenSchema, productDataType));
+					obj.setDataType(dev.sqlapp.data.db.datatype.DataType.OTHER);
+					obj.setLength((Long) null).setOctetLength((Long) null).setScale(null);
+				}
+			}
 		}
 		String logged = trim(getString(rs, "LOGGED"));
 		if (!isEmpty(logged)) {

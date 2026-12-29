@@ -33,7 +33,7 @@ import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.Internal;
 import org.gradle.work.DisableCachingByDefault;
 
-import dev.sqlapp.data.db.command.ColumnRenamesFile;
+import dev.sqlapp.data.db.command.RenamesFile;
 import dev.sqlapp.data.db.command.GenerateDiffSqlCommand;
 import dev.sqlapp.data.db.sql.FileSqlExecutor;
 import dev.sqlapp.data.db.sql.SqlOperation;
@@ -68,13 +68,13 @@ public abstract class GenerateDiffSqlTask extends AbstractGenerateSqlTask<Genera
 	 */
 	@Input
 	@Optional
-	public abstract Property<String> getColumnRenameDetection();
+	public abstract Property<String> getRenameDetection();
 
-	/** Column rename declarations (YAML), used with EXPLICIT. */
+	/** Table and column rename declarations (YAML), used with EXPLICIT. */
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
-	public abstract RegularFileProperty getColumnRenamesFile();
+	public abstract RegularFileProperty getRenamesFile();
 
 	private EqualsHandler equalsHandler = new DefaultSchemaEqualsHandler();
 
@@ -98,11 +98,11 @@ public abstract class GenerateDiffSqlTask extends AbstractGenerateSqlTask<Genera
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
-		if (getColumnRenameDetection().isPresent()) {
-			command.setColumnRenameDetection(ColumnRenamesFile.detection(getColumnRenameDetection().get()));
+		if (getRenameDetection().isPresent()) {
+			command.setRenameDetection(RenamesFile.detection(getRenameDetection().get()));
 		}
-		if (getColumnRenamesFile().isPresent()) {
-			command.setColumnRenamesFile(getColumnRenamesFile().get().getAsFile());
+		if (getRenamesFile().isPresent()) {
+			command.setRenamesFile(getRenamesFile().get().getAsFile());
 		}
 	}
 

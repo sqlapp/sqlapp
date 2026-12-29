@@ -64,6 +64,7 @@ Gradle Wrapper (`./gradlew <task>`, in PowerShell `.\gradlew.bat <task>`).
 
 | The user wants to | Start with | Effect on the database | Read |
 |---|---|---|---|
+| Create before Schema XML from migration history or a baseline | `replayMigrations` | Disposable DB only; explicit replay connection and opt-in; paired baseline file/version when needed | [references/schema-change.md](references/schema-change.md) |
 | Change a schema: generate, check and apply SQL | `generateDiffSql` | None until `migration` | [references/schema-change.md](references/schema-change.md) |
 | Move tables or data to another database | `transferDatabase` | Review only by default | [references/cross-database-transfer.md](references/cross-database-transfer.md) |
 | Assess Access before moving to Oracle or SQL Server | `assessDatabaseMigration` | None | [Guide](https://sqlapp.dev/docs/gradle-plugin/database-migration-assessment.html) |
@@ -128,3 +129,11 @@ whole output folder; `clean` deletes it while it is under `build`.
 
 For setup problems see
 [troubleshooting](https://sqlapp.dev/docs/gradle-plugin/troubleshooting.html).
+
+## Scalar formats
+
+For CSV/TSV formatting use the converter settings documented in
+[custom tasks](https://sqlapp.dev/docs/gradle-plugin/custom-tasks-and-migrations.html#scalar-converter-settings).
+Use category settings first, exact type overrides second and converter/factory
+class registration last. Do not retain converter instances in Gradle task state.
+The executable offline example is `examples/gradle/converters.gradle`.

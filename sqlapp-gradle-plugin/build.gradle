@@ -100,4 +100,8 @@ javadoc {
 tasks.named('test') {
 	inputs.dir(rootProject.file('skills/sqlapp')).withPropertyName('skill')
 			.withPathSensitivity(PathSensitivity.RELATIVE)
+	inputs.files(rootProject.file('examples/gradle/replay.gradle'),
+			rootProject.file('examples/gradle/replay-catalog.gradle'),
+			rootProject.file('examples/gradle/src/replay/sql')).withPropertyName('replayExample')
+			.withPathSensitivity(PathSensitivity.RELATIVE)
 }

@@ -1,6 +1,6 @@
-# sqlapp Swing RDB transfer
+# sqlapp Desktop
 
-`sqlapp-swing` is a desktop GUI for database migration, data transfer, and
+sqlapp Desktop (module `sqlapp-swing`) is a desktop GUI for database migration, data transfer, and
 schema comparison built on the shared sqlapp Schema model. Use it when you want
 to inspect connections, preview plans, and run transfers visually—without
 writing Gradle scripts or YAML job files first.
@@ -18,6 +18,8 @@ writing Gradle scripts or YAML job files first.
 - **Compare schemas and review/apply migration plans**: diff Schema XML or live
   databases, preview SQL statement boundaries, and apply reviewed migration
   plans ([Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan)).
+- **View a Schema as an ER diagram**: open Schema XML, arrange the tables and
+  store their positions beside the file ([Schema designer](#schema-designer)).
 - **Manage JDBC drivers and reusable profiles**: download JDBC drivers from
   Maven (saved under `~/.sqlapp/drivers`) or load local JARs, and reuse named
   connection profiles ([Download JDBC drivers](#download-jdbc-drivers-from-maven),
@@ -34,34 +36,58 @@ Run on a Java 25 graphical desktop from the repository root:
 .\gradlew.bat :sqlapp-swing:run
 ```
 
-On macOS/Linux, use `./gradlew :sqlapp-swing:run`. To package a standalone
-Windows portable ZIP (with Java bundled) or installer for machines without
-Java/Gradle, see [Windows distribution (Java included)](#windows-distribution-java-included)
-below.
+On macOS/Linux, use `./gradlew :sqlapp-swing:run`. To package the application with
+Java for computers without Java/Gradle, see
+[Packages with Java included](#packages-with-java-included) below.
 
-## Windows distribution (Java included)
+## Packages with Java included
 
-Build a portable ZIP on Windows with a Java 25 JDK, from the repository root:
+Build a portable package from the repository root with a Java 25 JDK. The task creates
+the package for the system it runs on; it cannot build for another system.
 
 ```powershell
-.\gradlew.bat :sqlapp-swing:desktopZip
+# Windows
+.\gradlew.bat :sqlapp-swing:desktopPortable
 ```
 
-The ZIP is written to `sqlapp-swing/build/distributions/` as
-`sqlapp-swing-<version>-windows-<architecture>-portable.zip`.
-Extract the entire ZIP and open `sqlapp-swing/sqlapp-swing.exe`.
-No system Java installation or Gradle is needed on the recipient's computer.
-Keep the `app` and `runtime` folders beside the EXE. This is a portable folder,
-not a standalone executable. Build and run on the same Windows architecture;
-the Java 25 toolchain must match the build JVM architecture.
+```shell
+# macOS and Linux
+./gradlew :sqlapp-swing:desktopPortable
+```
 
-Both ZIP and installer tasks first run `verifyDesktopImage`: it compares the
+The package is written to `sqlapp-swing/build/distributions/` as
+`sqlapp-desktop-<version>-<system>-<architecture>-portable`:
+
+| System | File | Start after extracting | Status |
+|---|---|---|---|
+| Windows x64 | `.zip` | `sqlapp-desktop/sqlapp-desktop.exe` | Started on Windows 11, 2026-12-28 |
+| Linux x64 | `.tar.gz` | `sqlapp-desktop/bin/sqlapp-desktop` | Started in an Amazon Linux 2023 container with a virtual display, 2026-12-28; not verified on a real desktop |
+| macOS ARM64 | `.zip` | `sqlapp-desktop.app` | Not verified on a real desktop |
+
+No system Java installation or Gradle is needed on the recipient's computer.
+Extract the entire package and keep its folders together; the launcher alone does not
+work. The Java 25 toolchain must match the build JVM architecture, and the JDK must
+include its `jmods` folder. Amazon Corretto does; some other distributions do not.
+
+Packages are unsigned. On macOS, Gatekeeper blocks a downloaded copy: after trying to
+open it once, allow it in **System Settings > Privacy & Security**. macOS does not accept
+a bundle version that starts with zero, so Finder shows the version with one added to
+the first number (1.96.0 for 0.96.0); the file name has the real version.
+
+The task first runs `verifyDesktopImage`: it compares the
 packaged JARs and license notices with their inputs, checks launcher settings, and uses the bundled
 Java to check JDBC service discovery, SQLite native loading with an in-memory
 query, HSQLDB and UI-library initialization. Run it separately with
-`./gradlew.bat :sqlapp-swing:verifyDesktopImage`. These headless checks do not
+`./gradlew :sqlapp-swing:verifyDesktopImage`. These headless checks do not
 replace a graphical launch check on a clean recipient machine or testing each
 external database/driver combination.
+
+[`scripts/check_desktop_package.sh`](../scripts/check_desktop_package.sh) extracts a
+package, starts the application and checks that it keeps running. The
+`Desktop application` workflow does all of this on the three systems and keeps the
+packages as workflow results for 14 days.
+
+### Windows installer
 
 For a per-user EXE installer with Start Menu and desktop shortcuts:
 
@@ -70,27 +96,30 @@ For a per-user EXE installer with Start Menu and desktop shortcuts:
 ```
 
 Install a WiX version supported by the selected JDK's `jpackage` and expose its
-tools on `PATH` first. WiX is not needed for the portable ZIP. The installer is
+tools on `PATH` first. WiX is not needed for the portable package. The installer is
 written to `sqlapp-swing/build/desktop/installer/`. Its upgrade UUID remains
 stable between releases. Use increasing numeric `major.minor.patch` versions;
 the default is the project version. For snapshot builds, supply for example
 `-PdesktopVersion=0.80.1`. Windows Installer version limits apply (major/minor
-0–255, patch 0–65535). Packages are unsigned; signing and automatic updates are
-not configured by these tasks.
+0–255, patch 0–65535). The installer is unsigned; signing and automatic updates are
+not configured by these tasks. There is no installer for macOS or Linux yet.
+
+### Contents
 
 `desktopImage` creates the unpacked application in
-`sqlapp-swing/build/desktop/image/sqlapp-swing/`. `desktopRuntime` uses `jlink`
+`sqlapp-swing/build/desktop/image/`. `desktopRuntime` uses `jlink`
 with all modules and service bindings from the Java 25 JDK, deliberately keeping
 optional JDBC-driver functionality instead of inferring a minimal runtime from
 the bundled drivers. Native access uses the same JVM options as Gradle `run`.
 Dependency JARs, their service descriptors, native libraries and embedded license
 notices remain intact. sqlapp's copyright/license notice (`LICENSE.txt`) and the
 complete GPL/LGPL texts (`COPYING`, `COPYING.LESSER`) are included under
-`app/legal/sqlapp` and verified by `verifyDesktopImage`;
+`legal/sqlapp` in the application folder (`app` on Windows, `lib/app` on Linux,
+`Contents/app` on macOS) and verified by `verifyDesktopImage`;
 the runtime retains its own legal notices. Third-party notices and supplemental
-license texts are included under `app/legal/third-party`, with an offline index
+license texts are included there under `legal/third-party`, with an offline index
 in `THIRD-PARTY-NOTICES.txt`. The selected JDK's root license/exception files and
-module notices are also preserved under `app/legal/java`. Before publishing,
+module notices are also preserved under `legal/java`. Before publishing,
 provide any required corresponding source and build material alongside the
 release. Rebuild packages when the bundled Java needs updating.
 
@@ -887,8 +916,9 @@ Messages omit the configuration text and parser exception cause.
 
 The editor's search row performs literal forward/backward search with optional
 **Match case**. Searches wrap at either end and report when they wrapped or found
-no match. **Ctrl+F** focuses the search field, **F3** finds the next match and
-**Shift+F3** finds the previous match. Search selects text without changing it.
+no match. On macOS, **Cmd** can be used in place of **Ctrl** for the shortcuts in this
+section, except for replacement. **Ctrl+F** focuses the search field, **F3** finds
+the next match and **Shift+F3** finds the previous match. Search selects text without changing it.
 **Count matches** counts non-overlapping matches in the source buffer using the
 same literal and case rules as Replace all. Counting preserves the caret,
 selection and current SQL preview tab. Search-result messages have their own
@@ -905,7 +935,8 @@ It is a source-editor display option, not formatting or migration validation,
 and is disabled while the editor is busy.
 
 Search and replacement are literal; `$1`, backslashes and other replacement text
-are not interpreted as regex syntax. **Ctrl+H** focuses the replacement field.
+are not interpreted as regex syntax. **Ctrl+H** focuses the replacement field
+(**Cmd+Option+F** on macOS, where Cmd+H hides the application).
 **Replace selected** changes only a selected match using the current case option.
 If no matching selection exists, it selects a match first and requires another
 click to change it. **Replace all** scans the original buffer for non-overlapping
@@ -969,7 +1000,11 @@ data source settings files that Gradle tasks load with
 `dataSource { properties ... }` (`.yaml`, `.yml`, `.properties`, `.json`, `.xml`;
 for example `src/main/config/local/dataSource.properties`). Save writes the JDBC
 URL, username and optional driver class as YAML (default `dataSource.yaml`) and
-keeps other settings already in that file. Load fills those three fields. When
+keeps other settings already in that file. If the form still matches a loaded
+settings file, Save carries that file's other settings to the selected YAML,
+including when saving under a new name or replacing another file. Password text
+is removed on save; password environment-variable references are retained.
+Load fills those three fields. When
 the file provides a password, directly or through `passwordEnv`, it is placed in
 the password field for this session only; otherwise the field is cleared and the
 status asks for it. When a form still matches a loaded or saved settings file,
@@ -1006,7 +1041,8 @@ references with `properties "src/main/config/<name>/dataSource.properties"`.
   the default.
 - While a form still matches its settings file, connections opened by the GUI
   also apply the file's other settings, such as `schema`, `catalog` and
-  `dataSource.*` driver properties. The form's URL, username, driver class and
+  `dataSource.*` driver properties, including with drivers added through the
+  JDBC drivers screen. The form's URL, username, driver class and
   password, and the GUI's own read-only, pool-size and timeout limits, take
   precedence over the file. Loading never opens a DB
 connection, runs migration SQL or changes SQL/YAML paths and execution policies.
@@ -1129,6 +1165,92 @@ Loading runs off the UI thread and disables duplicate loads. Wait for existing
 operations to finish before loading. The application also blocks closing while
 a load is running. A failed load leaves the previously loaded libraries available.
 
+## Schema designer
+
+The designer shows Schema XML as an ER diagram in its own window. Open it from
+**Start** or **Tools > Schema designer**, or give the file on the command line:
+
+```shell
+./gradlew :sqlapp-swing:run --args="/path/to/catalog.xml"
+```
+
+It changes tables, columns, primary keys and foreign keys and saves the Schema XML. It
+does not connect to a database.
+
+- **Open project** takes a Gradle project folder and offers the files in
+  `schemas/design`, `schemas/baseline` and `schemas/latest`. For a baseline or an
+  export without a design, it offers to copy the file to `schemas/design`. Gradle is
+  not started. For a project without these files, create a new Schema or choose a file in
+  another folder; the choice is remembered on this computer.
+- **New Schema** asks for a name and, optionally, the database product and version. The
+  product decides which data types are offered.
+- **Open file** opens one Schema XML file with a Catalog or Schema root, in any folder.
+- Drag the background, or use the wheel or the arrow keys, to move the view. Hold Ctrl
+  (Cmd on macOS) with the wheel to zoom. **Fit** shows the whole diagram.
+- Click a table to highlight its relations. Hold Ctrl, Cmd or Shift to select several
+  tables, and drag them to move them. **Arrange all** calculates a new layout for the
+  shown tables. **Undo** and **Redo** cover both.
+- **Search** finds physical and logical names of tables and columns. Press Enter for the
+  next match.
+- For a file in one of the project folders above, the viewpoint list shows the
+  [viewpoints](../docs/schema/viewpoints.md) of `src/main/viewpoint/viewpoint.yaml`. A
+  number such as `+2` below a table counts its relations to tables that are not shown.
+- Logical foreign keys are dashed. Lines can cross tables. When zoomed out, only the
+  table names are drawn.
+
+### Edit a Schema
+
+- Select one table to edit it in the panel on the right: names, remarks, columns and
+  foreign keys. Double-click a table to go to its name.
+- **Add table** places a table in the middle of the view. The Delete key or **Delete
+  table** removes the selected tables. When foreign keys, constraints or indexes use a
+  table or column, they are listed and deleted with it after a confirmation.
+- Enter a type with or without its length, such as `VARCHAR(30)`. Other names than the
+  offered ones are accepted.
+- **Connect** adds a foreign key: click the referencing table and then the referenced
+  table, or drag between them. The form proposes the primary key and matching columns;
+  *(new column)* creates the referencing column. A logical foreign key documents a relation
+  and produces no constraint.
+- **Undo** and **Redo** cover the last 200 changes and moves.
+- **Check** lists incomplete definitions, for example a table without a primary key or a
+  foreign key with different types. They can still be saved.
+- Renaming updates keys, indexes and foreign keys, but not SQL text in views, routines
+  and check expressions. The designer names the objects to check.
+- Partitions, views, routines, indexes and unique constraints cannot be edited here. They
+  stay in the Schema.
+
+### Save
+
+**Save** writes the Schema XML and the table positions. The file is written completely
+from the model, so comments and attributes that sqlapp does not read are lost. The first
+save of a file shows your changes, the differences that come only from rewriting, and
+what is lost. **Save as** writes another file and proposes `schemas/design` in a project.
+Saving in `schemas/baseline` or `schemas/latest` needs a confirmation. After a table was
+renamed, the designer offers to change the viewpoint file of the project.
+
+A comparison treats a rename as DROP and ADD unless it is
+[declared](../docs/gradle-plugin/column-renames.md). When tables or columns were renamed,
+**Save** therefore offers to record it beside the Schema XML, for example in
+`catalog.renames.yaml` for `catalog.xml`. Commit this file too.
+
+- In a project the names are compared with `schemas/baseline/<level>.xml`; a design
+  without a baseline has no renames. For another file they are compared with the names at
+  opening. An existing rename file is continued, so a design can take several sessions.
+- **Renames** shows the renames, and the entries of the file that are finished, because
+  the baseline already has the new name, or that do not fit. You choose what to remove;
+  the designer never drops an entry by itself.
+- A name that is used before and after the change, such as two swapped columns, cannot be
+  declared. The designer names it; rename through a temporary name in a separate change.
+- **Compare…** opens [Schema comparison](#schema-comparison) with the baseline, the saved
+  design and the rename file.
+
+The positions are stored beside the Schema XML, for example
+`catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the
+arrangement. Tables without a stored position are placed near a related table, and
+positions of tables that are not in the file are kept. The designer asks before it
+replaces a layout file that was changed on disk or could not be read, and before it
+discards changes that are not saved.
+
 ## Schema comparison
 
 Use **Read DB…** beside either XML input to capture that side from a database.
@@ -1157,7 +1279,14 @@ XML file without selecting it, and the status gives its path.
 Select **Before Schema XML** (current structure) and **After Schema XML**
 (desired structure), then click **Compare**. The target Schema's database
 product/version selects the existing sqlapp SQL factory. Both files must have
-a single `schema` root, use the same database product, and contain no row data.
+the same root, a `catalog` or a single `schema`, and use the same database product. Row data
+is not compared: when a file has rows, the screen offers to compare without them.
+
+**Renames (optional)** takes a file with
+[rename declarations](../docs/gradle-plugin/column-renames.md). Without it a renamed table
+or column is a DROP and an ADD, which loses its data. Declarations that are unused or
+already applied are listed at the top of the review and the draft. A table rename is an
+error for a database for which sqlapp does not generate it.
 The runtime includes all 29 production dialect modules: HSQLDB, PostgreSQL,
 MySQL, Oracle, SQL Server, SQLite, DuckDB, ClickHouse, Access (MDB), Db2,
 Db2 for z/OS, Db2 for i, Dr.Sum, Firebird, H2, Informix, MariaDB,
@@ -1179,7 +1308,7 @@ The **SQL draft** tab renders the shared factory's SQL using the target
 dialect's delimiter policy, including delimiter changes and resets when supplied. **Save SQL draft…** writes that exact UTF-8
 snapshot to a `.sql` file, including SHA-256 fingerprints of the input XML bytes.
 Later file edits do not regenerate the displayed draft during saving. Both
-export actions protect the input XML files, including existing hard-link aliases.
+export actions protect the input files, including existing hard-link aliases.
 SQL export is disabled when there are no SQL statements. This is a draft requiring
 review of vendor delimiters, destructive changes, transactions and rollback;
 it is not automatically registered or executed as a migration. Changing either

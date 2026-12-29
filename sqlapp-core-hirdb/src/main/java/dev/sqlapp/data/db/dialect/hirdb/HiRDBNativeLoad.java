@@ -289,7 +289,7 @@ public final class HiRDBNativeLoad {
 		try {
 			if (Set.of(DataType.CHAR, DataType.VARCHAR, DataType.NCHAR, DataType.NVARCHAR)
 					.contains(col.getDataType())) {
-				String text = Converters.getDefault().convertObject(value, String.class);
+				String text = Converters.standard().convertObject(value, String.class);
 				if (text == null || text.isEmpty() || text.equals("*")
 						|| text.chars().anyMatch(c -> c == 0 || c == '\r' || c == '\n'))
 					throw new IOException(
@@ -307,7 +307,7 @@ public final class HiRDBNativeLoad {
 				java.time.LocalDate date = value instanceof java.time.LocalDate d ? d
 						: value instanceof java.sql.Date d ? d.toLocalDate()
 								: value instanceof String text ? java.time.LocalDate.parse(text)
-										: Converters.getDefault().convertObject(value, java.sql.Date.class)
+										: Converters.standard().convertObject(value, java.sql.Date.class)
 												.toLocalDate();
 				if (date.getYear() < 1 || date.getYear() > 9999)
 					throw new IOException("Native DATE year must be 1..9999");
@@ -317,7 +317,7 @@ public final class HiRDBNativeLoad {
 				java.time.LocalTime time = value instanceof java.time.LocalTime t ? t
 						: value instanceof java.sql.Time t ? t.toLocalTime()
 								: value instanceof String text ? java.time.LocalTime.parse(text)
-										: Converters.getDefault().convertObject(value, java.sql.Time.class)
+										: Converters.standard().convertObject(value, java.sql.Time.class)
 												.toLocalTime();
 				if (time.getNano() != 0)
 					throw new IOException("Native TIME cannot preserve fractional seconds");
@@ -327,7 +327,7 @@ public final class HiRDBNativeLoad {
 				java.time.LocalDateTime time = value instanceof java.time.LocalDateTime t ? t
 						: value instanceof java.sql.Timestamp t ? t.toLocalDateTime()
 								: value instanceof String text ? java.time.LocalDateTime.parse(text.replace(' ', 'T'))
-										: Converters.getDefault().convertObject(value, java.sql.Timestamp.class)
+										: Converters.standard().convertObject(value, java.sql.Timestamp.class)
 												.toLocalDateTime();
 				int precision = col.getLength() == null ? 0 : col.getLength().intValue();
 				if (!Set.of(0, 2, 4, 6).contains(precision) || time.getYear() < 1 || time.getYear() > 9999)
@@ -343,7 +343,7 @@ public final class HiRDBNativeLoad {
 			}
 			if (Set.of(DataType.REAL, DataType.DOUBLE, DataType.FLOAT).contains(col.getDataType())) {
 				if (col.getDataType() == DataType.REAL) {
-					float number = Converters.getDefault().convertObject(value, Float.class);
+					float number = Converters.standard().convertObject(value, Float.class);
 					rejectUnderflow(value, number);
 					if (!Float.isFinite(number) || number != 0 && Math.abs(number) < Float.MIN_NORMAL)
 						throw new IOException("Native SMALLFLT requires finite normal values or zero");
@@ -352,7 +352,7 @@ public final class HiRDBNativeLoad {
 					// limit; widening preserves the exact float at parse time.
 					return Double.toString((double) number);
 				}
-				double number = Converters.getDefault().convertObject(value, Double.class);
+				double number = Converters.standard().convertObject(value, Double.class);
 				rejectUnderflow(value, number);
 				if (!Double.isFinite(number) || number != 0 && Math.abs(number) < Double.MIN_NORMAL)
 					throw new IOException("Native FLOAT requires finite normal values or zero");
@@ -361,7 +361,7 @@ public final class HiRDBNativeLoad {
 			if (col.getDataType() == DataType.INTERVAL_YEAR_TO_DAY
 					|| col.getDataType() == DataType.INTERVAL_HOUR_TO_SECOND)
 				return new HiRDBIntervalJdbcTypeHandler(col.getDataType()).literal(value);
-			BigDecimal decimal = Converters.getDefault().convertObject(value, BigDecimal.class);
+			BigDecimal decimal = Converters.standard().convertObject(value, BigDecimal.class);
 			if (decimal == null)
 				throw new IOException("Cannot convert native numeric value: " + col.getName());
 			if (col.getDataType() == DataType.INT)
@@ -383,7 +383,7 @@ public final class HiRDBNativeLoad {
 
 	private static void rejectUnderflow(Object value, double converted) throws IOException {
 		if (converted == 0) {
-			BigDecimal original = Converters.getDefault().convertObject(value, BigDecimal.class);
+			BigDecimal original = Converters.standard().convertObject(value, BigDecimal.class);
 			if (original != null && original.signum() != 0)
 				throw new IOException("Native floating input underflows to zero");
 		}

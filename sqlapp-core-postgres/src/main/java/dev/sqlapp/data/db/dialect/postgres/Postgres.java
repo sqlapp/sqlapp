@@ -83,6 +83,11 @@ public class Postgres extends Dialect {
 	}
 
 	@Override
+	public dev.sqlapp.data.schemas.DomainReferenceSemantics getDefaultDomainReferenceSemantics() {
+		return dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME;
+	}
+
+	@Override
 	protected ColumnMigration.Result convertColumnForMigration(final Column source) {
 		if (source.getDataType() != DataType.TIMESTAMPVERSION
 				|| !"TIMESTAMP".equalsIgnoreCase(source.getDataTypeName())) {
@@ -913,5 +918,10 @@ public class Postgres extends Dialect {
 	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintValidationSupport(dev.sqlapp.data.schemas.Constraint constraint) {
 		return supportsUnvalidatedConstraint(constraint) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
 				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE;
+	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return true;
 	}
 }

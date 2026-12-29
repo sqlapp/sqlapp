@@ -63,6 +63,7 @@ public abstract class AbstractJarHandler<T, S> {
 			if (juconnection != null) {
 				JarFile jarFile = null;
 				try {
+					juconnection.setUseCaches(false);
 					jarFile = juconnection.getJarFile();
 					Enumeration<JarEntry> enm = jarFile.entries();
 					while (enm.hasMoreElements()) {

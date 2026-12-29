@@ -233,7 +233,7 @@ public class ThreadContext {
 	 * @return SQL
 	 */
 	public static Long getSqlProcessTime() {
-		return Converters.getDefault().convertObject(get("sqlProcessTime"), Long.class);
+		return Converters.standard().convertObject(get("sqlProcessTime"), Long.class);
 	}
 
 	/**

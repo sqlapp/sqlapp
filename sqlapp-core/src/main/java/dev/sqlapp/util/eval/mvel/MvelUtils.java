@@ -59,6 +59,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.apache.commons.text.RandomStringGenerator;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DateUtils;
@@ -465,7 +466,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.beginningOfQuarter((Calendar) date, accountingPeriod);
 		} else if (date instanceof Temporal) {
-			ZonedDateTime zonedDateTime = Converters.getDefault().convertObject(date, ZonedDateTime.class);
+			ZonedDateTime zonedDateTime = SqlappConfig.getDefault().getConverters().convertObject(date, ZonedDateTime.class);
 			return JavaTimeUtils.beginningOfQuarter(zonedDateTime, accountingPeriod);
 		}
 		throw new IllegalArgumentException("date is not valid. " + date.getClass());
@@ -524,7 +525,7 @@ public final class MvelUtils {
 
 	private static final ThreadLocal<String> basePath = new ThreadLocal<>();
 
-	private static String encoding = "UTF8";
+	private static final String DEFAULT_ENCODING = "UTF8";
 
 	public static void setBasePath(String basePath) {
 		if (basePath == null) {
@@ -538,17 +539,13 @@ public final class MvelUtils {
 		return basePath.get();
 	}
 
-	public static void setDefaultEncoding(String encoding) {
-		MvelUtils.encoding = encoding;
-	}
-
 	/**
 	 * ファイルをテキストとして読み込みます。
 	 * 
 	 * @param filePath
 	 */
 	public static String readFileAsText(String filePath) {
-		return readFileAsText(filePath, encoding);
+		return readFileAsText(filePath, DEFAULT_ENCODING);
 	}
 
 	/**
@@ -849,7 +846,7 @@ public final class MvelUtils {
 	 * @throws UnsupportedEncodingException
 	 */
 	public static Reader getReader(String filePath) throws FileNotFoundException, UnsupportedEncodingException {
-		return getReader(filePath, encoding);
+		return getReader(filePath, DEFAULT_ENCODING);
 	}
 
 	private static final char[] HEX_DIGITS = "0123456789abcdef".toCharArray();

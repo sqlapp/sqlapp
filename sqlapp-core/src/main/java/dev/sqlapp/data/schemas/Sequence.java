@@ -82,7 +82,7 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	/**
 	 * コンバータ
 	 */
-	private static final Converter<BigInteger> converter = Converters.getDefault().getConverter(BigInteger.class);
+	private static final Converter<BigInteger> converter = Converters.standard().getConverter(BigInteger.class);
 	/** サイクル */
 	private boolean cycle = (Boolean) SchemaProperties.CYCLE.getDefaultValue();
 	/** 順番 */
@@ -117,7 +117,7 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	 */
 	@Override
 	public Sequence setPrecision(Number precision) {
-		this.precision = Converters.getDefault().convertObject(precision, Integer.class);
+		this.precision = Converters.standard().convertObject(precision, Integer.class);
 		return this;
 	}
 
@@ -160,7 +160,7 @@ public final class Sequence extends AbstractSchemaObject<Sequence>
 	 */
 	@Override
 	public Sequence setScale(Number scale) {
-		this.scale = Converters.getDefault().convertObject(scale, Integer.class);
+		this.scale = Converters.standard().convertObject(scale, Integer.class);
 		return this;
 	}
 

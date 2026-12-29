@@ -24,6 +24,7 @@ import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.Optional;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.util.TypeInformation;
@@ -88,7 +89,7 @@ public class GeneratedKeyInfo {
 		}
 		this.value = rs.getObject(columnNo);
 		this.columnNo = columnNo - 1;
-		this.converters = Converters.getDefault();
+		this.converters = null;
 	}
 
 	/**
@@ -130,7 +131,8 @@ public class GeneratedKeyInfo {
 	 * @return the value
 	 */
 	public <T> T getValue(Class<T> clazz) {
-		return converters.convertObject(value, clazz);
+		final Converters active = converters != null ? converters : SqlappConfig.getDefault().getConverters();
+		return active.convertObject(value, clazz);
 	}
 
 	/**

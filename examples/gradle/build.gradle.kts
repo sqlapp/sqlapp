@@ -195,6 +195,7 @@ tasks.register<Zip>("zipHtml") {
 
 val latestSchema = layout.projectDirectory.file("schemas/latest/$schemaLevel.xml")
 val baselineSchema = layout.projectDirectory.file("schemas/baseline/$schemaLevel.xml")
+val designSchema = layout.projectDirectory.file("schemas/design/$schemaLevel.xml")
 
 tasks.register("mvSchemaXml") {
     doLast {
@@ -223,6 +224,26 @@ tasks
 tasks.named<GenerateDiffSqlTask>("generateDiffSql") {
     originalFile.set(baselineSchema)
     targetFile.set(latestSchema)
+    encoding.set("UTF8")
+    outputAsMultiFiles.set(false)
+    withVersionDown.set(true)
+    outputDirectory.set(layout.projectDirectory.dir("src/main/sql/generated"))
+    outputFileExtension.set("sql")
+    changeNumberStep.set(10)
+    numberOfDigits.set(19)
+    schemaOptions {
+        setOutputCommit(false)
+        isDropIfExists = true
+        isCreateIfNotExists = true
+        isDecorateSchemaName = false
+        isSetSearchPathToSchema = true
+    }
+}
+
+tasks.register<GenerateDiffSqlTask>("generateDesignDiffSql") {
+    description = "Generates SQL from the reviewed baseline to the design."
+    originalFile.set(baselineSchema)
+    targetFile.set(designSchema)
     encoding.set("UTF8")
     outputAsMultiFiles.set(false)
     withVersionDown.set(true)
@@ -379,3 +400,9 @@ tasks
             (property("stepClasspath") as ConfigurableFileCollection).from(transform.output)
         }
     }
+
+// Embedded replay example, with a connection independent of migration.
+apply(from = "replay.gradle")
+if (providers.gradleProperty("replayBaseline").isPresent) {
+    apply(from = "replay-baseline.gradle")
+}

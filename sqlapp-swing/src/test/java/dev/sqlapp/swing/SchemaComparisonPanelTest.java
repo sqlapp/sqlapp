@@ -37,7 +37,7 @@ class SchemaComparisonPanelTest {
 				java.nio.file.Path.of("after.xml"), "review", "CREATE TABLE T(ID INT);", 1);
 		final var calls = new java.util.concurrent.atomic.AtomicInteger();
 		SwingUtilities.invokeAndWait(() -> {
-			final var panel = new SchemaComparisonPanel((before, after) -> {
+			final var panel = new SchemaComparisonPanel(request -> {
 				assertFalse(SwingUtilities.isEventDispatchThread());
 				return snapshot;
 			}, (result, destination, sqlDraft) -> {
@@ -102,10 +102,10 @@ class SchemaComparisonPanelTest {
 		final var release = new java.util.concurrent.CountDownLatch(1);
 		final var ready = new java.util.concurrent.CountDownLatch(1);
 		SwingUtilities.invokeAndWait(() -> {
-			final var panel = new SchemaComparisonPanel((before, after) -> {
+			final var panel = new SchemaComparisonPanel(request -> {
 				if (!release.await(5, java.util.concurrent.TimeUnit.SECONDS))
 					throw new IllegalStateException("timeout");
-				return new SchemaComparisonService.Result(before, after, "stale", "stale SQL", 1);
+				return new SchemaComparisonService.Result(request.original(), request.target(), "stale", "stale SQL", 1);
 			}, (result, destination, sqlDraft) -> fail("No stale export"));
 			ref.set(panel);
 			panel.original.setText("before.xml");
@@ -125,12 +125,43 @@ class SchemaComparisonPanelTest {
 	}
 
 	@Test
+	void rowDataIsLeftOutOnlyAfterAQuestionAndTheRenameFileIsPassedOn() throws Exception {
+		final var requests = new java.util.concurrent.CopyOnWriteArrayList<SchemaComparisonService.Request>();
+		final var ref = new java.util.concurrent.atomic.AtomicReference<SchemaComparisonPanel>();
+		final var compared = new java.util.concurrent.CountDownLatch(2);
+		SwingUtilities.invokeAndWait(() -> {
+			final var panel = new SchemaComparisonPanel(request -> {
+				requests.add(request);
+				if (!request.withoutRows())
+					throw new SchemaComparisonService.RowDataException(request.target());
+				return new SchemaComparisonService.Result(request.original(), request.target(), "review", "SQL", 1);
+			}, (result, destination, sqlDraft) -> {
+			});
+			ref.set(panel);
+			panel.withoutRows = message -> message.contains("row data");
+			assertTrue(panel.selectFiles(java.nio.file.Path.of("before.xml"), java.nio.file.Path.of("after.xml"),
+					java.nio.file.Path.of("after.renames.yaml")));
+			onEnabled(panel.compare, compared);
+			panel.compare.doClick();
+			assertFalse(panel.selectFiles(null, java.nio.file.Path.of("other.xml"), null), "busy");
+		});
+		assertTrue(compared.await(5, java.util.concurrent.TimeUnit.SECONDS));
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals("SQL", ref.get().sqlPreview.getText());
+			assertEquals(2, requests.size());
+			assertEquals(java.nio.file.Path.of("after.renames.yaml"), requests.getLast().renames());
+			ref.get().renames.setText("");
+			assertEquals("", ref.get().sqlPreview.getText(), "another input makes the preview stale");
+		});
+	}
+
+	@Test
 	void noChangesAllowsReviewSavingButDisablesSqlExport() throws Exception {
 		final var ref = new java.util.concurrent.atomic.AtomicReference<SchemaComparisonPanel>();
 		final var ready = new java.util.concurrent.CountDownLatch(1);
 		SwingUtilities.invokeAndWait(() -> {
-			final var panel = new SchemaComparisonPanel((before, after) -> new SchemaComparisonService.Result(before,
-					after, "No changes", "-- No changes", 0), (result, destination, sqlDraft) -> {
+			final var panel = new SchemaComparisonPanel(request -> new SchemaComparisonService.Result(request.original(),
+					request.target(), "No changes", "-- No changes", 0), (result, destination, sqlDraft) -> {
 					});
 			ref.set(panel);
 			panel.original.setText("same.xml");

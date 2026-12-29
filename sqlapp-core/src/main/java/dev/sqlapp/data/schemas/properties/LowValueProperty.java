@@ -42,7 +42,7 @@ public interface LowValueProperty<T> {
 	T setLowValue(String lowValue);
 
 	default T setLowValue(Number lowValue) {
-		return setLowValue(Converters.getDefault().convertString(lowValue));
+		return setLowValue(Converters.standard().convertString(lowValue));
 	}
 
 }

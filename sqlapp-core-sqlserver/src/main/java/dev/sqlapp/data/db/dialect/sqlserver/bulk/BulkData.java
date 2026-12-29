@@ -171,7 +171,7 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			final Object value = currentRow.get(column.getOrdinal());
 			if (value != null && isGeometry(column)) {
 				values[i] = SqlServerGeometryJdbcTypeHandler.toSqlServerBytes(
-						Converters.getDefault().convertObject(value, org.geolatte.geom.Geometry.class));
+						Converters.standard().convertObject(value, org.geolatte.geom.Geometry.class));
 			} else if (value != null && column.getDataType() == DataType.VECTOR) {
 				values[i] = vectorValue(value, i + 1);
 			} else if (value != null && getColumnType(i + 1) == java.sql.Types.TIMESTAMP) {

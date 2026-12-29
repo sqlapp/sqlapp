@@ -2310,7 +2310,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 * 
 	 */
 	public T property(final String name, final Object value) {
-		return property(name, Converters.getDefault().convertString(value));
+		return property(name, Converters.standard().convertString(value));
 	}
 
 	/**
@@ -2320,7 +2320,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 */
 	public T property(final String name, final String value, final boolean condition) {
 		if (condition) {
-			return property(name, Converters.getDefault().convertString(value));
+			return property(name, Converters.standard().convertString(value));
 		}
 		return instance();
 	}
@@ -2332,7 +2332,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 */
 	public T property(final String name, final Object value, final boolean condition) {
 		if (condition) {
-			return property(name, Converters.getDefault().convertString(value));
+			return property(name, Converters.standard().convertString(value));
 		}
 		return instance();
 	}
@@ -3133,7 +3133,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 */
 	public T _add(final Object value, final boolean condition) {
 		if (condition) {
-			_add(Converters.getDefault().convertString(value));
+			_add(Converters.standard().convertString(value));
 		}
 		return instance();
 	}
@@ -3514,7 +3514,8 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 * @param withRemarks
 	 */
 	public T definition(final Column column, final boolean withRemarks) {
-		if (column.getDataType() == DataType.DOMAIN) {
+		if (column.getDataType() == DataType.DOMAIN && column.getDomainName() == null
+				&& column.getTypeStructure() == null) {
 			this._add(column.getDataTypeName());
 		} else {
 			typeDefinition(column);
@@ -3569,7 +3570,8 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 * @param column カラム
 	 */
 	public T definitionForAlterColumn(final Column column) {
-		if (column.getDataType() == DataType.DOMAIN) {
+		if (column.getDataType() == DataType.DOMAIN && column.getDomainName() == null
+				&& column.getTypeStructure() == null) {
 			this._add(column.getDataTypeName());
 		} else {
 			typeDefinition(column);

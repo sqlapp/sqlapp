@@ -27,6 +27,7 @@ import java.util.Properties;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.command.properties.ConsoleOutputLevelProperty;
 import dev.sqlapp.data.db.command.properties.ContextProperty;
@@ -57,7 +58,11 @@ public abstract class AbstractCommand
 
 	private final Map<String, Object> context = CommonUtils.linkedMap();
 
-	private Converters converters = Converters.getDefault();
+	private Converters converters = null;
+
+	public Converters getConverters() {
+		return converters != null ? converters : SqlappConfig.getDefault().getConverters();
+	}
 
 	private ConsoleOutputLevel consoleOutputLevel = ConsoleOutputLevel.INFO;
 
@@ -135,11 +140,12 @@ public abstract class AbstractCommand
 			});
 		}
 		if (systemProperties != null) {
+			final Converters activeConverters = getConverters();
 			systemProperties.forEach((k, v) -> {
-				final String key = converters.convertString(k);
+				final String key = activeConverters.convertString(k);
 				if (key != null && key.startsWith(CONTEXT_PROPERTY_PREFIX)
 						&& key.length() > CONTEXT_PROPERTY_PREFIX.length()) {
-					defaults.put(key.substring(CONTEXT_PROPERTY_PREFIX.length()), converters.convertString(v));
+					defaults.put(key.substring(CONTEXT_PROPERTY_PREFIX.length()), activeConverters.convertString(v));
 				}
 			});
 		}

@@ -19,7 +19,7 @@
 
 package dev.sqlapp.gradle.plugins;
 
-import java.util.function.Function;
+import java.util.Locale;
 
 import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.RegularFileProperty;
@@ -27,7 +27,6 @@ import org.gradle.api.provider.Property;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputDirectory;
 import org.gradle.api.tasks.InputFile;
-import org.gradle.api.tasks.Internal;
 import org.gradle.api.tasks.Nested;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.PathSensitive;
@@ -35,7 +34,6 @@ import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.work.DisableCachingByDefault;
 
 import dev.sqlapp.data.db.command.html.GenerateHtmlDocsCommand;
-import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.gradle.plugins.extension.RenderOptionExtension;
 import dev.sqlapp.gradle.plugins.properties.DictionaryFileDirectoryTaskProperty;
 import dev.sqlapp.gradle.plugins.properties.DictionaryFileTypeTaskProperty;
@@ -55,10 +53,17 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 		DictionaryFileTypeTaskProperty, TargetFileTaskProperty, ForeignKeyDefinitionDirectoryTaskProperty,
 		JsonIndentOutputTaskProperty {
 
+	public GenerateHtmlDocsTask() {
+		getLocale().convention(Locale.getDefault().toLanguageTag());
+	}
+
 	@Override
 	protected GenerateHtmlDocsCommand createCommand() {
 		return new GenerateHtmlDocsCommand();
 	}
+
+	@Input
+	public abstract Property<String> getLocale();
 
 	@Nested
 	@Optional
@@ -83,18 +88,6 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 	@Optional
 	public abstract DirectoryProperty getForeignKeyDefinitionDirectory();
 
-	private Function<ForeignKeyConstraint, String> virtualForeignKeyLabel;
-
-	/** virtualForeignKeyLabel */
-	@Internal
-	public Function<ForeignKeyConstraint, String> getVirtualForeignKeyLabel() {
-		return virtualForeignKeyLabel;
-	}
-
-	public void setVirtualForeignKeyLabel(Function<ForeignKeyConstraint, String> value) {
-		virtualForeignKeyLabel = value;
-	}
-
 	@Override
 	protected void beforeRun(GenerateHtmlDocsCommand command) {
 		command.getJsonConverter().setIndentOutput(getJsonIndentOutput().get());
@@ -107,14 +100,12 @@ public abstract class GenerateHtmlDocsTask extends AbstractTask<GenerateHtmlDocs
 		if (getForeignKeyDefinitionDirectory().isPresent()) {
 			command.setForeignKeyDefinitionDirectory(getForeignKeyDefinitionDirectory().get().getAsFile());
 		}
-		if (getVirtualForeignKeyLabel() != null) {
-			command.setVirtualForeignKeyLabel(getVirtualForeignKeyLabel());
-		}
 		if (getViewpointsFile().isPresent()) {
 			command.setViewpointsFile(getViewpointsFile().get().getAsFile());
 		}
 		if (getViewpointId().isPresent()) {
 			command.setViewpointId(getViewpointId().get());
 		}
+		command.setLocale(new Locale.Builder().setLanguageTag(getLocale().get()).build());
 	}
 }

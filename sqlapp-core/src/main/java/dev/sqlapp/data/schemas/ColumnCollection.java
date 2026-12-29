@@ -84,6 +84,31 @@ public final class ColumnCollection extends AbstractSchemaObjectCollection<Colum
 	}
 
 	/**
+	 * Row values are kept by position, so the values after the inserted column move
+	 * with their columns.
+	 */
+	@Override
+	public void add(final int index, final Column element) {
+		final int size = this.size();
+		super.add(index, element);
+		columnsInserted(index, this.size() - size);
+	}
+
+	@Override
+	public boolean addAll(final int index, final java.util.Collection<? extends Column> c) {
+		final int size = this.size();
+		final boolean changed = super.addAll(index, c);
+		columnsInserted(index, this.size() - size);
+		return changed;
+	}
+
+	private void columnsInserted(final int index, final int count) {
+		if (getParent() != null && count > 0) {
+			getParent().getRows().columnsInserted(index, count);
+		}
+	}
+
+	/**
 	 * 削除前の準備メソッド
 	 */
 	@Override

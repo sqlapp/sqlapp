@@ -52,7 +52,7 @@ public class SqlServerGeometryJdbcTypeHandler implements JdbcTypeHandler {
 
 	@Override
 	public void setObject(PreparedStatement stmt, int parameterIndex, Object x) throws SQLException {
-		Geometry<?> geometry = Converters.getDefault().convertObject(x, org.geolatte.geom.Geometry.class);
+		Geometry<?> geometry = Converters.standard().convertObject(x, org.geolatte.geom.Geometry.class);
 		if (geometry == null) {
 			stmt.setNull(parameterIndex, java.sql.Types.VARBINARY);
 			return;

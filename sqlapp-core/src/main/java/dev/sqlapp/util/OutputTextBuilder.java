@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Row;
@@ -37,7 +38,7 @@ public class OutputTextBuilder {
 	/** lineセパレーター */
 	private String lineSeparator = "=";
 
-	private Converters converters = Converters.getDefault();
+	private Converters converters = null;
 
 	/**
 	 * オブジェクトを追加します。
@@ -265,7 +266,7 @@ public class OutputTextBuilder {
 	 * @return the converters
 	 */
 	public Converters getConverters() {
-		return converters;
+		return converters != null ? converters : SqlappConfig.getDefault().getConverters();
 	}
 
 	/**
@@ -276,7 +277,7 @@ public class OutputTextBuilder {
 	}
 
 	private String toString(Object val) {
-		return converters.convertString(val);
+		return getConverters().convertString(val);
 	}
 
 	/**

@@ -112,6 +112,7 @@ function theme(lang) {
     'docs/gradle-plugin/index-usage',
     'docs/gradle-plugin/slow-query-report',
     'docs/gradle-plugin/ddl-rehearsal',
+    'docs/gradle-plugin/migration-replay',
     'docs/gradle-plugin/ci-sarif',
     'docs/gradle-plugin/java-schema',
     'docs/gradle-plugin/column-renames',

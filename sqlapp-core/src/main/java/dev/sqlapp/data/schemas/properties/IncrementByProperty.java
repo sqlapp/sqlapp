@@ -36,13 +36,13 @@ public interface IncrementByProperty<T> {
 
 	@SuppressWarnings("unchecked")
 	default T setIncrementBy(Number value) {
-		setIncrementBy(Converters.getDefault().convertObject(value, BigInteger.class));
+		setIncrementBy(Converters.standard().convertObject(value, BigInteger.class));
 		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	default T setIncrementBy(long value) {
-		setIncrementBy(Converters.getDefault().convertObject(value, BigInteger.class));
+		setIncrementBy(Converters.standard().convertObject(value, BigInteger.class));
 		return (T) this;
 	}
 

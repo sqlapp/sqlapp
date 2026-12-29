@@ -24,9 +24,13 @@ import static dev.sqlapp.util.CommonUtils.isEmpty;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Arrays;
 import java.util.Collection;
 
 import javax.sql.DataSource;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import dev.sqlapp.util.DbUtils;
 
@@ -37,6 +41,8 @@ import dev.sqlapp.util.DbUtils;
  * 
  */
 public class DataSourceSqlExecutor implements SqlExecutor {
+
+	private static final Logger logger = LogManager.getLogger(DataSourceSqlExecutor.class);
 
 	private DataSource dataSource = null;
 
@@ -62,9 +68,14 @@ public class DataSourceSqlExecutor implements SqlExecutor {
 			connection = getConnection();
 			statement = connection.createStatement();
 			for (SqlOperation operation : operations) {
-				if (!isEmpty(operation.getSqlText())) {
-					statement.execute(operation.getSqlText());
+				if (operation == null || isEmpty(operation.getSqlText())) {
+					continue;
 				}
+				if (operation.getSqlType() == SqlType.COMMENT) {
+					logger.warn(operation.getSqlText());
+					continue;
+				}
+				statement.execute(operation.getSqlText());
 			}
 		} finally {
 			DbUtils.close(statement);
@@ -74,20 +85,7 @@ public class DataSourceSqlExecutor implements SqlExecutor {
 
 	@Override
 	public void execute(SqlOperation... operations) throws SQLException {
-		Connection connection = null;
-		Statement statement = null;
-		try {
-			connection = getConnection();
-			statement = connection.createStatement();
-			for (SqlOperation operation : operations) {
-				if (!isEmpty(operation.getSqlText())) {
-					statement.execute(operation.getSqlText());
-				}
-			}
-		} finally {
-			DbUtils.close(statement);
-			DbUtils.close(connection);
-		}
+		execute(Arrays.asList(operations));
 	}
 
 	protected Connection getConnection() throws SQLException {

@@ -94,6 +94,13 @@ final class Db2TypeCreateOrder {
 				return result;
 			if (type.getMetaType() == Type.MetaType.Row)
 				for (var field : type.getColumns()) {
+					var res = field.inspectNamedTypeReference();
+					if (res.isValidBinding() && res.identity() != null) {
+						String effSchema = res.identity().effectiveSchemaName() != null
+								? res.identity().effectiveSchemaName()
+								: type.getSchemaName();
+						add(result, effSchema, null, res.identity().name());
+					}
 					var fields = field.getSpecifics();
 					add(result, fields.get("DB2_TYPE_SCHEMA"), fields.get("DB2_TYPE_MODULE"), fields.get("TYPENAME"));
 				}

@@ -7,7 +7,136 @@ Completed items, verification records and decided-not-to-do notes moved from
 Each entry describes the state when it was recorded; later entries or the main
 guides can supersede it.
 
+## Cross-cutting configuration and immutable defaults
+
+- [x] Implemented on 2026-12-29: replaced `Converters.getDefault()`,
+  `DefaultSqlExecutor`, `CommandDefaultUtils`, `DataSourceConnectionUtils`
+  static setters, `HtmlUtils.setLocale` and `MvelUtils.setDefaultEncoding` with
+  immutable `Converters.standard()`, `dev.sqlapp.config.SqlappConfig` and
+  per-command `GenerateHtmlDocsCommand.locale` / `GenerateHtmlDocsTask.locale`.
+  Also fixed shared cache thread-safety in `SchemaUtils`,
+  `AbstractCreateCatalogFactory`, `CommonUtils`, `StringUtils`, `EnumUtils`,
+  `PropertyUtils`, `IndexType`, `SimpleBeanUtils`, `DbDataTypeCollection`,
+  `AbstractJarHandler` and `GenerateHtmlDocsCommand`/`HtmlRenderer`. See
+  [specification](cross-cutting-configuration-spec.md) and
+  [upgrading](../upgrading.md#cross-cutting-configuration-and-immutable-defaults).
+  Verified on Java 25 across `sqlapp-core`, `sqlapp-jdbc`, `sqlapp-command`,
+  `sqlapp-gradle-plugin` and dialect modules (no external databases used).
+
+## Boolean property naming
+
+- [x] Confirmed with the maintainer on 2026-12-29: nullable three-state
+  properties use `Boolean getX()` and `setX(Boolean)`; two-state properties use
+  `boolean isX()` and `setX(boolean)`. Types follow semantics, and nullable
+  values retain their unspecified/unknown state. The existing
+  `boolean getHasErrors()` remains an exception pending separate review.
+  Recorded in [design principles](design-principles.md#boolean-property-naming)
+  and its Japanese translation. No API or Schema XML changes.
+
+## Text map iteration public API
+
+- [x] Implemented on 2026-12-29: removed public `TextMapIterable` and its Jackson
+  `ObjectReader` constructors/getter. The implementation is package-private
+  `JacksonMapIterable`; the existing `DataFormat.createMapIterable` overloads
+  remain the public entry point. Parser behavior is unchanged and custom
+  `ObjectReader` injection is no longer supported. See [upgrading](../upgrading.md#text-map-iteration-without-jackson-in-the-public-api).
+  Verified on Java 25 with the Gradle Wrapper: focused `DataFormatMapIterableTest`
+  and `DataFormatPublicApiTest` (9 tests), then `:sqlapp-core:test`
+  (3057 tests, 1 skipped, no failures). A temporary init script redirected build
+  output to `build/text-map-verification` to avoid concurrent build output locks.
+  No external database was used. English/Japanese upgrading code and identifiers
+  match; the strict translation check reports 9 stale/invalid pages outside this
+  change and 27 optional untranslated module pages.
+
+## Export table selection
+
+- [x] Implemented on 2026-12-28: `exportSchemaXml` now maps `includeTables` and
+  `excludeTables` to the command and combines table-only filtering with existing
+  schema/object selection. Views, materialized views and sequences are preserved.
+  Case-sensitive, schema-qualified and wildcard table selectors use the shared
+  filter. Exclusions win and empty include lists do not restrict export.
+  Verified with `:sqlapp-command:test --tests '*ExportSchemaXmlTableFilterTest'
+  --tests '*ReplayMigrationsDiffIntegrationTest'` and
+  `:sqlapp-gradle-plugin:test --tests '*ExportSchemaXmlTaskTest'`: 9 tests passed
+  on in-memory HSQLDB. No external database was used for this fix. The first
+  focused run exposed a test expectation about schema ownership in a table-only
+  XML root; the test now distinguishes the selected table by its columns.
+  See [table selection](../gradle-plugin/schema-sql-and-html.md#export-database-metadata).
+
+## Migration replay
+
+- [x] Create before Schema XML from current migration SQL, optionally starting
+  from baseline XML and an explicit version. Preserve the XML-only diff workflow,
+  explicit disposable connection, empty-scope checks, cleanup warnings and atomic
+  output replacement. The task never copies the migration connection or approval
+  settings. Baseline marking reuses the history-only migration command with
+  repeatables disabled; actual migration retains normal hook ordering.
+  See the [specification and verification](migration-replay-spec.md) and
+  [guide](../gradle-plugin/migration-replay.md).
+- [x] Initial disposable Docker verification on PostgreSQL 18.4, MySQL 8.4.13
+  (lower-case-table-names 0 and 1), and MariaDB 11.4.14: five cases passed.
+  PostgreSQL session temporary namespaces are excluded without disturbing
+  another session's temporary table. Fixed dialect catalog lookup on MySQL and
+  PostgreSQL 18 named NOT NULL constraints on history primary-key columns.
+  Other versions, derived products and restricted-role combinations remain
+  unverified. Baseline execution is also covered on these three engines, including
+  PostgreSQL schema and catalog exports from proddb replayed unchanged in replaydb;
+  both diff directions match a full SQL replay with foreign keys, indexes and
+  views. Catalog-name mismatches warn and use the connected replay catalog.
+
+## Schema XML input sources
+
+- [x] Decided and implemented on 2026-12-28: `SchemaUtils.readXml(String)`
+  reads class path root resources only; the class overload uses only class-relative
+  resource lookup. Files use `Path` / `File`; URLs require an explicitly opened
+  stream. Removed the ambiguous fallback and double open. Existing class-resource
+  callers retain their concise form. See [upgrading](../upgrading.md#schema-xml-input-sources).
+  Verified with Java 25 and the Gradle Wrapper: focused `SchemaUtilsTest`, then
+  `:sqlapp-core:test :sqlapp-command:test :sqlapp-core-h2:test` passed.
+  No external database was used. Site script tests passed; translation checks
+  retain five stale/invalid documents outside this change and optional untranslated
+  module guides. The changed English/Japanese guides pass translation checks.
+
 ## Explicit Gradle converter customization
+
+- [x] Implemented declarative scalar converter settings on 2026-12-29.
+  Gradle retains pattern strings, scalar settings and implementation class names;
+  each execution creates a fresh registry. Date/time, Boolean output, consistent
+  directional trim, number formats, exact type overrides and custom no-argument
+  converter/factory registration are supported. Script-local classes are not
+  supported: custom implementations must be on the task runtime classpath.
+  The old instance-based extension API was removed; see
+  [upgrading](../upgrading.md#declarative-gradle-scalar-converters) and
+  [settings and output limits](../gradle-plugin/custom-tasks-and-migrations.md#scalar-converter-settings).
+  Explicit converters now format CSV/TSV values in ConvertDataCommand and
+  ExportDataCommand. Native Excel cells and typed serializers keep their existing
+  behavior. Core adds consistent trim modes and explicit Boolean output-pair
+  configuration; no module dependencies or versions changed.
+  Java 25 / repository Gradle 9.9.3 offline validation:
+  `:sqlapp-core:test :sqlapp-gradle-plugin:test` passed (3068 core tests, one skipped;
+  226 plugin tests). Focused `ConvertDataCommandTest` and `ExcelUtilsTest` passed
+  (12 tests). The plugin tests cover cache storage/reuse with and without Isolated
+  Projects, packaged custom classes/factories, the executable converter example,
+  CSV export against a private local HSQLDB and unchanged typed JSON export.
+  Historical cache limitations are recorded in the
+  [configuration-cache audit](gradle-configuration-cache-audit.md).
+  Initial attempts encountered an unwritable default Gradle user home, a fixture
+  quoting error, transient missing test output during compilation and unsupported
+  script-class restoration; corrected fixtures and the explicit runtime-classpath
+  API passed the subsequent verification. No external database tests were run.
+  Final focused validation after exact-type isolation refinements also passed:
+  `:sqlapp-core:test --tests '*TrimModeStringConverterTest'`
+  `:sqlapp-command:test --tests '*ConvertDataCommandTest' --tests '*ExcelUtilsTest'`
+  `:sqlapp-gradle-plugin:test --tests '*ConvertersExtensionTest'`
+  `--tests '*ConfigurationCacheTest.declarativeConvertersReuseCache'`
+  `--tests '*ConfigurationCacheTest.converterExampleExecutesWithCache'`
+  `--tests '*ConfigurationCacheExecutionAuditTest'`, all with `--offline`.
+  Core: 1 test; command: 13 tests; plugin: 12 tests, no failures or skips.
+  `python -B scripts/check_documentation.py` passed (1664 local links and
+  142 reachable pages); no generated documentation output was edited.
+  Site unit tests passed (7). The reviewed scalar guide and upgrading translations
+  match their source. Existing drift remains in compatibility, roadmap, command API,
+  the Gradle guide index and task reference; their unrelated hashes were not accepted.
 
 - [x] Replaced Gradle format-converter objects with
   `jsonIndentOutput: Property<Boolean>` (default `true`) on `ConvertDataTask`,

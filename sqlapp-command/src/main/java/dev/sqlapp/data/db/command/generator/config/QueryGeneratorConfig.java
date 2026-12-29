@@ -101,7 +101,8 @@ public class QueryGeneratorConfig {
 		this.values = CommonUtils.list();
 		try (final Statement stmt = conn.createStatement(ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
 			if (fetchSize > 0) {
-				stmt.setFetchSize(fetchSize);
+				final var dialect = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(conn);
+				stmt.setFetchSize(Math.min(fetchSize, dialect.getMaxFetchSize()));
 			}
 			// Let the driver stop after offset + limit rows without rewriting selectSql.
 			final long maxRows = (long) offset + limit;

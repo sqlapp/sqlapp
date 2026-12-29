@@ -459,7 +459,7 @@ public class OracleMetadataUtils {
 	 * @throws SQLException
 	 */
 	protected static Integer getInteger(ResultSet rs, String name) throws SQLException {
-		Integer val = Converters.getDefault().convertObject(rs.getObject(name), Integer.class);
+		Integer val = Converters.standard().convertObject(rs.getObject(name), Integer.class);
 		return val;
 	}
 }

@@ -254,6 +254,26 @@ public final class Type extends AbstractSchemaObject<Type> implements HasParent<
 	}
 
 	@Override
+	public Type setName(final String name) {
+		final String originalName = this.getName();
+		if (CommonUtils.eq(originalName, name)) {
+			return this;
+		}
+		final TypeCollection parent = this.getParent();
+		if (parent != null && name != null) {
+			for (final Type existing : parent.find(name)) {
+				if (existing != this) {
+					throw new IllegalArgumentException("Duplicate Type name in schema: " + name);
+				}
+			}
+		}
+		if (originalName != null) {
+			NamedReferenceRenames.typeRenamed(this, originalName, name);
+		}
+		return super.setName(name);
+	}
+
+	@Override
 	public TypeBody getBody() {
 		if (this.getParent() != null && this.getParent().getParent() != null) {
 			return this.getParent().getParent().getTypeBodies().get(this.getName());

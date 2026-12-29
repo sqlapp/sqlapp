@@ -92,7 +92,7 @@ class SchemaDraftHandoffTest {
 			planner.set(plan);
 			plan.downDirectory.setText("existing-down");
 			plan.targetVersion.setText("15");
-			final var view = new SchemaComparisonPanel((before, after) -> snapshot, service::save);
+			final var view = new SchemaComparisonPanel(request -> snapshot, service::save);
 			panel.set(view);
 			view.setDirectoryReceiver(path -> {
 				assertTrue(SwingUtilities.isEventDispatchThread());
@@ -154,7 +154,7 @@ class SchemaDraftHandoffTest {
 		SwingUtilities.invokeAndWait(() -> {
 			final var sql = new SqlEditorPanel(path -> true);
 			editor.set(sql);
-			final var view = new SchemaComparisonPanel((before, after) -> snapshot, service::save);
+			final var view = new SchemaComparisonPanel(request -> snapshot, service::save);
 			comparison.set(view);
 			view.setSqlEditor(sql::requestOpen);
 			view.original.setText(snapshot.original().toString());

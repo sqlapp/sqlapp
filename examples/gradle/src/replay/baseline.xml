@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schema name="PUBLIC" productName="HSQL Database Engine">
+    <tables>
+        <table name="REPLAY_CUSTOMER">
+            <columns>
+                <column name="ID" dataType="INT" notNull="true"/>
+                <column name="NAME" dataType="VARCHAR" length="100"/>
+            </columns>
+            <constraints>
+                <primaryKeyConstraint name="REPLAY_CUSTOMER_PK">
+                    <columns><column name="ID"/></columns>
+                </primaryKeyConstraint>
+            </constraints>
+        </table>
+    </tables>
+</schema>

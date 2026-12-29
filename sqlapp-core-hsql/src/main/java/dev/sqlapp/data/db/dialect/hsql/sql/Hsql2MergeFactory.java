@@ -21,10 +21,21 @@ package dev.sqlapp.data.db.dialect.hsql.sql;
 
 import dev.sqlapp.data.db.dialect.hsql.util.HsqlSqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractMergeFactory;
+import dev.sqlapp.data.schemas.Column;
 
 /**
  * HSQLDB 2.x MERGE of one row. HSQLDB rejects unquoted identifiers that begin
  * with an underscore, so the target and source aliases have none.
  */
 public class Hsql2MergeFactory extends AbstractMergeFactory<HsqlSqlBuilder> {
+	@Override
+	protected String getSourceValueType(final Column column) {
+		if (column.getDataType() != null && column.getDataType().isBinary() && column.getArrayDimension() == 0) {
+			// Untyped VALUES parameters default to VARCHAR. A wide varying source
+			// preserves bytes without padding or silently truncating to the target size.
+			return createSqlBuilder().typeDefinition(dev.sqlapp.data.db.datatype.DataType.VARBINARY,
+					null, Integer.MAX_VALUE, null).toString();
+		}
+		return super.getSourceValueType(column);
+	}
 }

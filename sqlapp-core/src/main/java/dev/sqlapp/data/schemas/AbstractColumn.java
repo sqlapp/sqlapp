@@ -142,6 +142,14 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		return (T) this;
 	}
 
+	/**
+	 * Inspects this column or attribute's named Type or Domain reference without
+	 * mutating the model.
+	 */
+	public NamedTypeReferenceResolution inspectNamedTypeReference() {
+		return NamedTypeReferences.inspect(this);
+	}
+
 	/** ENUM、SET型の値のセット */
 	private Set<String> values = linkedSet();
 	/** DB2 String unit(eg. CODEUNITS16) */
@@ -226,25 +234,36 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		}
 		@SuppressWarnings("unchecked")
 		T val = (T) obj;
-		if (!equals(SchemaProperties.DATA_TYPE, val, equalsHandler)) {
-			return false;
-		}
-		if (!equals(SchemaProperties.DATA_TYPE_NAME, val, equalsHandler,
-				EqualsUtils.getEqualsIgnoreCaseSupplier(this.getDataTypeName(), val.getDataTypeName()))) {
-			return false;
-		}
-		if (this.getDataType() == null || this.getDataType().isFixedSize() || this.getDataType().isInterval()) {
-			if (!equals(SchemaProperties.LENGTH, val, equalsHandler)) {
+		final boolean canonicalTypeName = NamedTypeReferences.usesCanonicalTypeNameProjection(this, val);
+		if (canonicalTypeName) {
+			final DataType thisCanonical = NamedTypeReferences.canonicalDataType(
+					this.inspectNamedTypeReference().identity().kind());
+			final DataType valCanonical = NamedTypeReferences.canonicalDataType(
+					val.inspectNamedTypeReference().identity().kind());
+			if (!equals(SchemaProperties.DATA_TYPE.getLabel(), val, thisCanonical, valCanonical, equalsHandler)) {
 				return false;
 			}
-			if (!equals(SchemaProperties.OCTET_LENGTH, val, equalsHandler)) {
+		} else {
+			if (!equals(SchemaProperties.DATA_TYPE, val, equalsHandler)) {
 				return false;
 			}
-		}
-		// isFixedScale() means "the type has a scale", as in writeXml.
-		if (this.getDataType() == null || this.getDataType().isFixedScale() || this.getDataType().isInterval()) {
-			if (!equals(SchemaProperties.SCALE, val, equalsHandler)) {
+			if (!equals(SchemaProperties.DATA_TYPE_NAME, val, equalsHandler,
+					EqualsUtils.getEqualsIgnoreCaseSupplier(this.getDataTypeName(), val.getDataTypeName()))) {
 				return false;
+			}
+			if (this.getDataType() == null || this.getDataType().isFixedSize() || this.getDataType().isInterval()) {
+				if (!equals(SchemaProperties.LENGTH, val, equalsHandler)) {
+					return false;
+				}
+				if (!equals(SchemaProperties.OCTET_LENGTH, val, equalsHandler)) {
+					return false;
+				}
+			}
+			// isFixedScale() means "the type has a scale", as in writeXml.
+			if (this.getDataType() == null || this.getDataType().isFixedScale() || this.getDataType().isInterval()) {
+				if (!equals(SchemaProperties.SCALE, val, equalsHandler)) {
+					return false;
+				}
 			}
 		}
 		if (!equals(SchemaProperties.CHARACTER_SEMANTICS, val, equalsHandler)) {
@@ -324,13 +343,16 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		if (!equals(SchemaProperties.VECTOR_ELEMENT_DATA_TYPE, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.TYPE_STRUCTURE, val, equalsHandler)) {
+		if (!equals(SchemaProperties.TYPE_STRUCTURE, val, equalsHandler,
+				() -> NamedTypeReferences.typeStructureNormalizedEquals(this, val))) {
 			return false;
 		}
 		if (!equals(SchemaProperties.VECTOR_DIMENSION, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.VALUES, val, equalsHandler)) {
+		// Enum ordinals (and SET bit positions) depend on declaration order.
+		if (!canonicalTypeName && !equals(SchemaProperties.VALUES, val, equalsHandler,
+				() -> orderedValuesEqual(values, val.getValues()))) {
 			return false;
 		}
 		if (!equals(SchemaProperties.STRING_UNITS, val, equalsHandler,
@@ -379,7 +401,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	 */
 	@Override
 	public T setLength(Number maxLength) {
-		this.length = Converters.getDefault().convertObject(maxLength, Long.class);
+		this.length = Converters.standard().convertObject(maxLength, Long.class);
 		return instance();
 	}
 
@@ -412,7 +434,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	 */
 	@Override
 	public T setOctetLength(Number octetLength) {
-		this.octetLength = Converters.getDefault().convertObject(octetLength, Long.class);
+		this.octetLength = Converters.standard().convertObject(octetLength, Long.class);
 		return instance();
 	}
 
@@ -677,7 +699,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	 */
 	@Override
 	public T setScale(Number scale) {
-		this.scale = Converters.getDefault().convertObject(scale, Integer.class);
+		this.scale = Converters.standard().convertObject(scale, Integer.class);
 		return instance();
 	}
 
@@ -969,8 +991,24 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		return instance();
 	}
 
+	private static boolean orderedValuesEqual(Set<String> left, Set<String> right) {
+		if (left == right) {
+			return true;
+		}
+		if (left == null || right == null || left.size() != right.size()) {
+			return false;
+		}
+		var rightIterator = right.iterator();
+		for (String value : left) {
+			if (!java.util.Objects.equals(value, rightIterator.next())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
-	 * @return the values
+	 * @return values in declaration order; schema comparison includes this order
 	 */
 	public Set<String> getValues() {
 		return values;

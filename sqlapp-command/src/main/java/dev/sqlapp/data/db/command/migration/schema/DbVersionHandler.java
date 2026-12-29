@@ -65,7 +65,7 @@ public class DbVersionHandler {
 		this.withChecksum = withChecksum;
 	}
 
-	private final Converters converters = Converters.getDefault();
+	private final Converters converters = Converters.standard();
 
 	private String schemaChangeLogTableName = "changelog";
 

@@ -278,7 +278,7 @@ public class DuckDb extends Dialect {
 				return new DefaultConverter();
 			}
 			if (column.getDataType() == DataType.TIME) {
-				return Converters.getDefault().getConverter(LocalTime.class);
+				return Converters.standard().getConverter(LocalTime.class);
 			}
 		}
 		return null;
@@ -542,5 +542,10 @@ public class DuckDb extends Dialect {
 	@Override
 	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
 		return new dev.sqlapp.data.db.dialect.duckdb.purge.DuckDbMaintenanceSessionSupport();
+	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return true;
 	}
 }

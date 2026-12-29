@@ -86,10 +86,11 @@ public class MySqlAlterTableFactoryTest extends AbstractMySqlSqlFactoryTest {
 				new Column[] { table3.getColumns().get("cola1"), table3.getColumns().get("colb1") });
 		fk.setRemarks("remark1");
 		List<SqlOperation> list = sqlFactory.createDiffSql(table1.diff(table2));
-		SqlOperation operation = CommonUtils.first(list);
-		System.out.println(list);
+		assertEquals(2, list.size(), list.toString());
+		assertEquals("ALTER TABLE `tableA` RENAME TO `tableB`", list.get(0).getSqlText());
+		// The table has its new name when the foreign key is added.
 		String expected = getResource("alter_table2.sql");
-		assertEquals(expected, operation.getSqlText());
+		assertEquals(expected, list.get(1).getSqlText());
 	}
 
 	@Test
