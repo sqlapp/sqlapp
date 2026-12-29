@@ -54,9 +54,11 @@
 | [索引の利用状況レポート](index-usage.md) | 稼働中の PostgreSQL / SQL Server / MySQL / MariaDB / Oracle で、重複、冗長、未使用の索引を読み取りのみで報告 |
 | [DDL リハーサル](ddl-rehearsal.md) | 空の使い捨て DB で候補のスキーマ変更を事前に試行 |
 | [CI 向け SARIF レポート](ci-sarif.md) | DDL リスク診断とスキーマドリフトの結果を GitHub コードスキャンやプルリクエストに表示 |
+| [Java Entity生成](java-entities.md) | レビュー済みSchema XMLから保護された実行時POJOを生成 |
 | [JavaによるSchema宣言](java-schema.md) | アノテーション付きのJavaクラスでテーブルを宣言し、確認用の変更SQLを生成 |
 | [列のリネーム宣言](column-renames.md) | 意図した列名変更を宣言し、差分 SQL やリスク診断で削除＋追加と区別 |
 | [パーティションの保守](partition-maintenance.md) | 日付パーティションのポリシー、計画、不足パーティションの作成、実行記録、cron 利用 |
+| [遅いクエリのレポート](slow-query-report.md) | PostgreSQLの `pg_stat_statements`、MySQL・MariaDBのステートメントダイジェスト、Oracle共有プール、SQL Server Query Storeから読み取り専用のJSON・HTMLレポートを生成 |
 
 ## プラグインの適用 {#applying-the-plugin}
 

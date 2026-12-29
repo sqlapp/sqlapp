@@ -2,8 +2,7 @@
 
 [Development index](README.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md)
 
-Status: implemented through stage 3 (ROWVERSION, in-memory generation and command);
-stage 4 (Gradle task and user documentation) pending. Updated: 2026-12-29.
+Status: implemented (stages 1–4). Updated: 2026-12-29.
 
 ## Purpose
 
@@ -89,8 +88,7 @@ in sqlapp-core; Java binding policy stays in sqlapp-jdbc.
 
 ## Entry points and configuration
 
-The in-memory and command entry points below are implemented; the Gradle task
-remains planned:
+The in-memory, command and Gradle entry points below are implemented:
 
 - In-memory entry point: EntityGenerator.generate accepts DbCommonObject<?> and
   EntityGenerationOptions and returns EntityGenerationResult only on success.
@@ -155,7 +153,7 @@ manifest is neither staged nor counted, including when recreating a missing sour
 A no-op rerun creates no temporary files and leaves directory timestamps unchanged;
 its dry run has no pending paths.
 
-Illustrative proposed Gradle task configuration (not executable today):
+Gradle task configuration:
 
 ```groovy
 generateJavaEntities {
@@ -439,6 +437,15 @@ a concurrency guarantee. Corrupt manifests and genuine edits remain visible
 errors rather than being silently accepted as a new baseline.
 
 ## Gradle and documentation
+
+GenerateJavaEntitiesTask exposes lazy file/directory/scalar properties. tables is
+a ListProperty<TableSelector> (unset versus explicitly empty is preserved), and
+validationClasspath is a ConfigurableFileCollection annotated as Classpath. The
+outputDirectory location is Internal; publishedOutputDirectory declares the actual
+optional output only when dryRun is false, preventing Gradle from creating the
+output directory for previews. outputLocation and primitive tableIdentities track
+configuration inputs. The CLI --preview sets dryRun; Gradle --dry-run only shows
+the task graph. The task does not enable build-cache restoration.
 
 Use lazy file/directory/scalar properties and accurate input/output declarations.
 The conventional output is build/generated/sources/sqlapp/entities; schemaFile

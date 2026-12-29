@@ -61,6 +61,7 @@ use a plugin release that contains the tasks you need.
 | [Schema drift match check](schema-drift.md) | Verify whether a live database or snapshot still matches its expected Schema XML |
 | [DDL rehearsal](ddl-rehearsal.md) | Apply candidate schema changes on an empty, disposable database first |
 | [SARIF reports for CI](ci-sarif.md) | Publish DDL risk and schema drift findings to GitHub code scanning / pull requests |
+| [Java entity generation](java-entities.md) | Generate protected runtime POJOs from reviewed Schema XML |
 | [Java schema declarations](java-schema.md) | Declare tables with annotated Java classes and generate reviewed change SQL |
 | [Column rename declarations](column-renames.md) | Declare intended column renames so diff SQL and risk diagnostics distinguish renames from drop+add |
 | [Partition maintenance](partition-maintenance.md) | Date partition policies, planning, applying missing partitions, run records, and cron use |

@@ -115,6 +115,7 @@ function theme(lang) {
     'docs/gradle-plugin/migration-replay',
     'docs/gradle-plugin/ci-sarif',
     'docs/gradle-plugin/java-schema',
+    'docs/gradle-plugin/java-entities',
     'docs/gradle-plugin/column-renames',
     'docs/gradle-plugin/partition-maintenance',
     'docs/gradle-plugin/row-purge',

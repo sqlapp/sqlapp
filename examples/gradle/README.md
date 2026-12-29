@@ -196,3 +196,22 @@ databases; neither reads the migration extension's connection.
 
 Add `apply(from = "converters.gradle")` to the build script, then run `./gradlew convertFormattedCsv --configuration-cache`.
 It converts fictional local JSONL into formatted CSV without a database.
+
+## Java entity generation
+
+Use a plugin release containing `generateJavaEntities`. The offline
+`java-entities.gradle` configures the registered task with the bundled fictional
+`schemas/baseline/catalog.xml`, package `example.entities` and the default output
+`build/generated/sources/sqlapp/entities`. No connection settings are read.
+
+```shell
+./gradlew generateJavaEntities --preview
+./gradlew generateJavaEntities
+./gradlew -PcompileEntities=true compileJava
+```
+
+The last command explicitly connects generated sources to compilation; without
+that property, generation and compilation are independent. The example includes
+the matching sqlapp-jdbc dependency. Review warnings and commit the manifest with
+sources if you track them. See the [guide](../../docs/gradle-plugin/java-entities.md)
+for source-of-truth selection, overrides and safe regeneration.

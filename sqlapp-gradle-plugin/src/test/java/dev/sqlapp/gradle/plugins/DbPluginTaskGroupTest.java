@@ -31,7 +31,7 @@ class DbPluginTaskGroupTest {
 	@Test
 	void everyTaskHasGroupAndDescription() {
 		final List<Task> tasks = sqlappTasks();
-		assertEquals(64, tasks.size());
+		assertEquals(65, tasks.size());
 		for (final Task task : tasks) {
 			assertTrue(task.getGroup() != null && task.getGroup().startsWith("sqlapp "), task.getName());
 			assertTrue(task.getDescription() != null && !task.getDescription().isBlank(), task.getName());
@@ -46,6 +46,7 @@ class DbPluginTaskGroupTest {
 		assertTrue(byGroup.get(DbPlugin.GROUP_MIGRATION_MODEL).contains("executeMigrationModels"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_MIGRATION_MODEL).contains("runMigrationPipeline"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_MIGRATION).contains("migration"));
+		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("generateJavaEntities"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("exportSchemaXml"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("planMaintenance"));
 		assertTrue(byGroup.get(DbPlugin.GROUP_SCHEMA).contains("applyMaintenance"));

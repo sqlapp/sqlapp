@@ -65,6 +65,7 @@ val transform: SourceSet = sourceSets.create("transform")
 
 dependencies {
     implementation("org.codehaus.janino:janino:3.1.12")
+    implementation("dev.sqlapp:sqlapp-jdbc:$sqlappVersion")
     if (jdbcDriver.isNotEmpty()) implementation(jdbcDriver)
     implementation("dev.sqlapp:sqlapp-core-$db:$sqlappVersion")
     "transformCompileOnly"("dev.sqlapp:sqlapp-core:$sqlappVersion")
@@ -406,3 +407,6 @@ apply(from = "replay.gradle")
 if (providers.gradleProperty("replayBaseline").isPresent) {
     apply(from = "replay-baseline.gradle")
 }
+
+// Offline Schema-to-Java generation; compilation wiring requires an explicit property.
+apply(from = "java-entities.gradle")

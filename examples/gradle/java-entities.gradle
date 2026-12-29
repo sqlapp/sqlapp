@@ -1,0 +1,10 @@
+// Offline: the bundled fictional Schema is the input, not a live connection.
+tasks.named('generateJavaEntities') {
+    schemaFile = layout.projectDirectory.file('schemas/baseline/catalog.xml')
+    packageName = 'example.entities'
+}
+
+// Explicit opt-in. Generation alone does not connect a source set.
+if (providers.gradleProperty('compileEntities').getOrElse('false').toBoolean()) {
+    sourceSets.main.java.srcDir(tasks.named('generateJavaEntities'))
+}

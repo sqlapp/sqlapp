@@ -23,7 +23,7 @@ purpose. Use `gradlew tasks --group "sqlapp migration"` to show one group.
 
 | Group | Tasks |
 |---|---|
-| `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateJavaSchema`, `generateDiffSql`, `diagnoseDdlRisk`, `checkSchemaDrift`, `checkDatabaseHealth`, `rehearseDdl`, `replayMigrations`, `generateSql`, `planMaintenance`, `applyMaintenance`, `reportSlowQueries`, `reportIndexUsage`, `generateHtmlDocs` |
+| `sqlapp schema` | `countAllTables`, `exportSchemaXml`, `exportAccessSchemaXml`, `exportSqliteSchemaXml`, `diffSchemaXml`, `generateJavaEntities`, `generateJavaSchema`, `generateDiffSql`, `diagnoseDdlRisk`, `checkSchemaDrift`, `checkDatabaseHealth`, `rehearseDdl`, `replayMigrations`, `generateSql`, `planMaintenance`, `applyMaintenance`, `reportSlowQueries`, `reportIndexUsage`, `generateHtmlDocs` |
 | `sqlapp schema transformation` | `firstNormalForm`, `generateNormalizationPlan`, `columnRuleTransform` |
 | `sqlapp migration` | `migration`, `migrationInsert`, `migrationRepair`, `migrationValidate`, `migrationPlan`, `migrationEnvironmentSnapshot`, `compareMigrationEnvironments`, `verifyMigrationExecutionReport` |
 | `sqlapp migration assessment` | `assessMigration`, `assessDatabaseMigration`, `verifyDatabaseMigrationDdlPhases` |
@@ -87,6 +87,7 @@ one.
 | `exportAccessSchemaXml` | `ExportAccessSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads Access file |
 | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | Reads SQLite file |
 | `diffSchemaXml` | `DiffSchemaXmlTask` | `originalFile`, `targetFile`; optional `renameDetection` and `renamesFile` ([column rename declarations](column-renames.md)) | Logged schema differences | No database access |
+| `generateJavaEntities` | `GenerateJavaEntitiesTask` | Required `schemaFile`, `packageName`; optional `configFile`, `tables` (unset: all; empty: error), `viewpointsFile` + `viewpointId`, `validationClasspath` (empty), `dryRun` (false), `outputDirectory` | Protected Java sources and manifest in `build/generated/sources/sqlapp/entities`; no source-set connection; [guide](java-entities.md) | No database access; dry run writes nothing |
 | `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`; optional `baselineFile`, `baselineReportFile`, `managedScopeFile`, `supplementFiles`, `dropsFile`, `renamesFile` ([Java schema declarations](java-schema.md)) | Schema XML, change SQL, managed scope and report in `build/java-schema` | No database access |
 | `generateDiffSql` | `GenerateDiffSqlTask` | `originalFile`, `targetFile`, SQL output properties, `withVersionDown`; optional `renameDetection` and `renamesFile` ([column rename declarations](column-renames.md)) | Versioned difference SQL or console SQL | No database access |
 | `generateSql` | `GenerateSqlTask` | `targetFile`, SQL type/options and output properties | Generated SQL files or console SQL | No database access |

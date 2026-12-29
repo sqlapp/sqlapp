@@ -148,3 +148,22 @@ DB を使い、migration 拡張の接続先は参照しません。
 
 ビルドスクリプトに`apply(from = "converters.gradle")`を追加して`./gradlew convertFormattedCsv --configuration-cache`を実行します。
 架空のローカルJSONLを整形したCSVに変換し、データベースは使用しません。
+
+## Java Entity生成 {#java-entity-generation}
+
+`generateJavaEntities` を含むリリースのプラグインを使ってください。
+`java-entities.gradle` は登録済みタスクに、同梱の架空の
+`schemas/baseline/catalog.xml`、パッケージ `example.entities`、既定の出力先
+`build/generated/sources/sqlapp/entities` を設定します。接続設定は読みません。
+
+```shell
+./gradlew generateJavaEntities --preview
+./gradlew generateJavaEntities
+./gradlew -PcompileEntities=true compileJava
+```
+
+最後のコマンドだけが生成ソースをコンパイルへ明示的に接続します。このプロパティがなければ
+生成とコンパイルは独立しています。対応するsqlapp-jdbc依存も例に含めています。
+警告を確認し、生成ソースを管理する場合はマニフェストもコミットしてください。
+正とする側の選択、上書き、安全な再生成は[ガイド](../../docs/gradle-plugin/java-entities.md)
+を参照してください。
