@@ -21,6 +21,8 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 
 作業ツリーには未コミットの作業があり、それも含めています。対象は、openGauss のシノニム・Transform・SCD2 スナップショット・採番カウンター、OceanBase のパーティション保守と行パージ、スロークエリレポートです。古いサーバーバージョンでは、最新の Dialect クラスより対応範囲が狭いことがあります。
 
+2026-12-29 のソース確認で、openGauss のパッケージを `OK` に修正しました。上記のコンパイル済みコードからの一覧取得は再実行していません。
+
 ## 集計 {#summary}
 
 記号ごとの機能数です。「PostgreSQL にないオブジェクト」の表は含みません。`N/A` には `—` を含みます。機能は PostgreSQL 側から選んでいるため、この数は Dialect の品質を示すものではありません。
@@ -41,16 +43,16 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 29 | 5 | 5 | 11 | 0 |
+| MariaDB | 30 | 5 | 4 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
 | SAP ASE | 20 | 5 | 18 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
-| HiRDB | 16 | 3 | 16 | 12 | 3 |
+| HiRDB | 17 | 2 | 16 | 12 | 3 |
 | Vertica | 20 | 5 | 9 | 16 | 0 |
-| ClickHouse | 13 | 0 | 12 | 24 | 1 |
+| ClickHouse | 13 | 1 | 12 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
@@ -151,7 +153,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | EDB EPAS | OK | OK | ? | OK | TODO | N/A |
 | YugabyteDB | N/A | N/A | N/A | Note 1 | N/A | N/A |
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
-| openGauss | TODO | OK | N/A | Note 1 | ? | N/A |
+| openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
 | SQL Server | N/A | Read | N/A | Read | TODO | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
@@ -180,6 +182,8 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
 `Note 1`: 外部サーバー、ユーザーマッピング、外部テーブル（FDW）は `DbLink` モデルではなく [PostgreSQL スキーマオブジェクト](postgresql-schema-objects.md)として扱います。`Note 2`: Db2 LUW のフェデレーションは `DbLink` モデルではなく専用の型付きリーダーで扱います。SQL Server と SAP ASE のリンクサーバーは公開 DB リンクとして、H2 のリンク表はテーブルリンクとして読み取ります。
+
+openGauss のパッケージは Oracle 互換（`A`）データベースで対応しています。仕様と本体（初期化ブロックを含む）を `gs_package` から読み取り、完全な CREATE 文として `definition` に保持して再作成します。[モジュールの対応範囲と制限](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated)を参照してください。この表は集計対象外なので、今回の修正で集計値は変わりません。
 
 ## 権限・表領域・設定 {#security-tablespaces-and-settings}
 
@@ -248,7 +252,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
-| ClickHouse | OK | N/A | N/A | N/A | N/A | Note 3 | TODO | OK |
+| ClickHouse | OK | N/A | N/A | N/A | N/A | Partial | TODO | OK |
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
