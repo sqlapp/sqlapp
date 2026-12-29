@@ -105,6 +105,15 @@ missing CREATE permission, lost grants and rollback. SQL Server 2005–2016,
 remote linked-server target access and Azure services were not run for this
 feature. See the [synonym scope](../sqlapp-core-sqlserver/README.md#synonyms-sql-server-2005-and-later).
 
+MariaDB FUNCTION/PROCEDURE privileges are read and generated from 10.0;
+hostless roles require 10.0.5. On 2026-12-30,
+`MariadbRoutinePrivilegeDockerTest` passed on disposable 10.0.38, 10.5.29,
+11.4.14, 11.8.10 and 12.1.2 servers with Connector/J 4.0.0. It covers users,
+roles, PUBLIC on 11.4+, grant options, GRANT/REVOKE and XML round trips,
+missing permission and column-limited metadata access. The pre-role boundary
+is unit-tested only. Package privileges fail explicitly. See the
+[routine privilege scope](../sqlapp-core-mariadb/README.md#routine-privileges).
+
 ## YSQL completion scope
 
 The ordinary relational metadata/recreation and COPY/UPSERT migration scope is

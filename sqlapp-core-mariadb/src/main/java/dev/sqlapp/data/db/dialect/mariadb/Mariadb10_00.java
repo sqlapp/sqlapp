@@ -67,4 +67,9 @@ public class Mariadb10_00 extends MySql564 {
 		return new MariadbCatalog10_00Reader(this);
 	}
 
+	@Override
+	public dev.sqlapp.data.db.sql.SqlFactoryRegistry createSqlFactoryRegistry() {
+		return new dev.sqlapp.data.db.dialect.mariadb.sql.Mariadb10_00SqlFactoryRegistry(this);
+	}
+
 }

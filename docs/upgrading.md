@@ -8,6 +8,18 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## MariaDB routine privilege metadata
+
+MariaDB 10.0+ full Catalog reads now include FUNCTION/PROCEDURE privileges.
+In addition to existing metadata permissions, grant SELECT on Host, User, Db,
+Routine_name, Routine_type and Proc_priv in `mysql.procs_priv` and, from 10.0.5,
+Host, User and is_role in `mysql.user`. The dedicated routine privilege reader
+requires only these columns, not credential fields. Missing permission now
+fails the read explicitly. Exports may contain additional routine privileges;
+PACKAGE/PACKAGE BODY grants fail explicitly because they cannot yet be replayed.
+Role grants preserve `GRANTEE_KIND=ROLE` in `specifics` across XML round trips.
+See the [MariaDB routine privilege scope](../sqlapp-core-mariadb/README.md#routine-privileges).
+
 ## Entity generation JSON options
 
 Entity generation column overrides now accept `json` and `ignoreUnknownProperties`.

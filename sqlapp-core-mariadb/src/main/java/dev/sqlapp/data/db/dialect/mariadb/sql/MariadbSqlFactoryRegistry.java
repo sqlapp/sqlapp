@@ -6,7 +6,6 @@
 package dev.sqlapp.data.db.dialect.mariadb.sql;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.dialect.mysql.sql.MySqlSqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
@@ -15,7 +14,7 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
 /**
  * MariaDB SQL factory registry.
  */
-public class MariadbSqlFactoryRegistry extends MySqlSqlFactoryRegistry {
+public class MariadbSqlFactoryRegistry extends Mariadb10_00SqlFactoryRegistry {
 
 	public MariadbSqlFactoryRegistry(Dialect dialect) {
 		super(dialect);

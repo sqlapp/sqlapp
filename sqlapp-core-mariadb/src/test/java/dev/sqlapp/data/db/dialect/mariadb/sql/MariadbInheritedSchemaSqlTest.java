@@ -157,7 +157,8 @@ class MariadbInheritedSchemaSqlTest {
 		var catalog = dialect.getCatalogReader();
 		assertFalse(catalog.getRoleReader() instanceof dev.sqlapp.data.db.dialect.mysql.metadata.MySqlRole800Reader);
 		assertNull(catalog.getRoleMemberReader());
-		assertNull(catalog.getRoutinePrivilegeReader());
+		assertInstanceOf(dev.sqlapp.data.db.dialect.mariadb.metadata.MariadbRoutinePrivilegeReader.class,
+				catalog.getRoutinePrivilegeReader());
 		var privilege = new dev.sqlapp.data.schemas.RoutinePrivilege();
 		privilege.setSchemaName("app");
 		privilege.setObjectName("f");

@@ -94,6 +94,14 @@ SQL Server のシノニムの CREATE／DROP と参照先の置換は 2005 以降
 2005～2016、リンクサーバー上の参照先へのアクセス、Azure サービスは実行していません。
 [シノニムの対応範囲](../sqlapp-core-sqlserver/README.md#synonyms-sql-server-2005-and-later)を参照してください。
 
+MariaDBのFUNCTION／PROCEDURE権限は10.0以降で読み取り・生成に対応し、
+ホストを持たないロールは10.0.5以降が必要です。2026-12-30にConnector/J 4.0.0と
+使い捨ての10.0.38・10.5.29・11.4.14・11.8.10・12.1.2サーバーで
+`MariadbRoutinePrivilegeDockerTest` が成功しました。ユーザー、ロール、11.4以降のPUBLIC、
+付与オプション、GRANT／REVOKEとXML往復、権限不足、メタデータの列単位SELECT権限を確認しました。
+ロール導入前の境界は単体テストのみです。パッケージ権限は明示エラーにします。
+[ルーチン権限の対応範囲](../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。

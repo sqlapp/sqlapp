@@ -45,7 +45,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 30 | 5 | 4 | 11 | 0 |
+| MariaDB | 31 | 4 | 4 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
@@ -205,7 +205,7 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
-| MariaDB | Read | TODO | Read | Read | Read | Gen | N/A | OK |
+| MariaDB | Read | TODO | Read | Read | Read | OK | N/A | OK |
 | TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -225,7 +225,9 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL and MariaDB routine privileges means that the inherited MySQL generator exists without a reader.
+On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL routine privileges means that the inherited MySQL generator exists without a reader.
+
+MariaDB routine privileges were updated to `OK` on 2026-12-30: FUNCTION/PROCEDURE grants are read in one batch and generated for user accounts and hostless roles, retaining grant options. PACKAGE/PACKAGE BODY grants fail explicitly rather than being omitted. See the [scope and required SELECT permissions](../../sqlapp-core-mariadb/README.md#routine-privileges).
 
 ## Data transfer and Transform
 

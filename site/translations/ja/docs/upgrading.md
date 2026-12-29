@@ -5,6 +5,17 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## MariaDBのルーチン権限メタデータ {#mariadb-routine-privilege-metadata}
+
+MariaDB 10.0以降のCatalog全体の読み取りに、FUNCTION／PROCEDUREの権限を追加しました。
+既存のメタデータ権限に加えて、`mysql.procs_priv` のHost・User・Db・Routine_name・
+Routine_type・Proc_privと、10.0.5以降では `mysql.user` のHost・User・is_roleへの
+SELECT権限が必要です。専用のルーチン権限リーダーはこの列だけを必要とし、資格情報の列は不要です。
+権限不足では読み取りを明示的に失敗させます。エクスポートにルーチン権限が追加される場合があり、
+PACKAGE／PACKAGE BODYの付与はまだ再生できないため明示エラーにします。
+ロールへの付与は `specifics` の `GRANTEE_KIND=ROLE` によりXML往復でも保持します。
+[MariaDBのルーチン権限の対応範囲](../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
+
 ## Entity生成のJSON設定 {#entity-generation-json-options}
 
 Entity生成の列上書きに `json` と `ignoreUnknownProperties` を追加しました。

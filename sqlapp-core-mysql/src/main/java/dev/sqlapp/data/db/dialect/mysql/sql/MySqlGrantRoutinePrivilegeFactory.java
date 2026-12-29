@@ -37,7 +37,7 @@ public class MySqlGrantRoutinePrivilegeFactory extends SimpleSqlFactory<RoutineP
 			throw new IllegalArgumentException("MySQL routine privilege requires its schema and routine name");
 		if (obj.getState() != null && obj.getState() != (isGrant() ? PrivilegeState.Grant : PrivilegeState.Revoke))
 			throw new IllegalArgumentException("Routine privilege state conflicts with requested GRANT/REVOKE");
-		String account = MySqlAccount.sql(obj.getGranteeName());
+		String account = granteeSql(obj);
 		MySqlSqlBuilder builder = createSqlBuilder();
 		builder._add(isGrant() ? "GRANT " : "REVOKE ")._add(privilege.toUpperCase(Locale.ROOT));
 		builder._add(" ON ")._add(kind.toUpperCase(Locale.ROOT)).space();
@@ -49,5 +49,10 @@ public class MySqlGrantRoutinePrivilegeFactory extends SimpleSqlFactory<RoutineP
 		List<SqlOperation> result = new ArrayList<>();
 		addSql(result, builder, isGrant() ? SqlType.GRANT : SqlType.REVOKE, obj);
 		return result;
+	}
+
+	/** Account syntax can differ for a derived product's roles. */
+	protected String granteeSql(RoutinePrivilege obj) {
+		return MySqlAccount.sql(obj.getGranteeName());
 	}
 }
