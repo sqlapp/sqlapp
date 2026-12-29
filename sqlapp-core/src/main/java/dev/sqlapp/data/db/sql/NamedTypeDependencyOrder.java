@@ -40,14 +40,20 @@ public final class NamedTypeDependencyOrder {
 	 * cyclic dependencies.
 	 */
 	public static List<AbstractSchemaObject<?>> sortForCreate(final List<? extends AbstractSchemaObject<?>> objects) {
-		if (objects == null || objects.size() <= 1) {
-			return objects == null ? List.of() : new ArrayList<>(objects);
+		if (objects == null || objects.isEmpty()) {
+			return List.of();
+		}
+		final Map<AbstractSchemaObject<?>, Integer> baselineIndex = new IdentityHashMap<>();
+		for (int i = 0; i < objects.size(); i++) {
+			baselineIndex.put(objects.get(i), i);
 		}
 		final Map<AbstractSchemaObject<?>, List<AbstractSchemaObject<?>>> deps = new IdentityHashMap<>();
 		final Set<AbstractSchemaObject<?>> inSet = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
 		inSet.addAll(objects);
 		for (final AbstractSchemaObject<?> obj : objects) {
-			deps.put(obj, referencedTargetsInSet(obj, inSet));
+			final List<AbstractSchemaObject<?>> targets = referencedTargetsInSet(obj, inSet);
+			targets.sort(java.util.Comparator.comparingInt(baselineIndex::get));
+			deps.put(obj, targets);
 		}
 		return stableTopologicalSort(objects, deps);
 	}
@@ -138,7 +144,9 @@ public final class NamedTypeDependencyOrder {
 		// Identify dropped Types/Domains and created Types/Domains in the operation list
 		final Map<AbstractSchemaObject<?>, List<SqlOperation>> dropOpsByTarget = new IdentityHashMap<>();
 		final Map<AbstractSchemaObject<?>, List<SqlOperation>> createOpsByTarget = new IdentityHashMap<>();
-		final Map<AbstractSchemaObject<?>, List<SqlOperation>> opsByOriginalOwner = new IdentityHashMap<>();
+		final Map<AbstractSchemaObject<?>, List<SqlOperation>> ownerDropOps = new IdentityHashMap<>();
+		final Map<Type, List<SqlOperation>> typeReplaceOps = new IdentityHashMap<>();
+		final Map<AbstractColumn<?>, List<SqlOperation>> columnAlterOps = new IdentityHashMap<>();
 		final Map<AbstractSchemaObject<?>, List<SqlOperation>> opsByTargetOwner = new IdentityHashMap<>();
 
 		for (final SqlOperation op : operations) {
@@ -147,23 +155,26 @@ public final class NamedTypeDependencyOrder {
 			}
 			final Object orig = op.getOriginal();
 			final Object tgt = op.getTarget();
+			final Object createdObj = op.getSqlType() == SqlType.CREATE ? (tgt != null ? tgt : orig) : null;
 			if (op.getSqlType() == SqlType.DROP && (orig instanceof Type || orig instanceof Domain)) {
 				dropOpsByTarget.computeIfAbsent((AbstractSchemaObject<?>) orig, k -> new ArrayList<>()).add(op);
 			}
-			if (op.getSqlType() == SqlType.CREATE && (tgt instanceof Type || tgt instanceof Domain)) {
-				createOpsByTarget.computeIfAbsent((AbstractSchemaObject<?>) tgt, k -> new ArrayList<>()).add(op);
+			if (createdObj instanceof Type || createdObj instanceof Domain) {
+				createOpsByTarget.computeIfAbsent((AbstractSchemaObject<?>) createdObj, k -> new ArrayList<>()).add(op);
 			}
-			if (orig instanceof Table || orig instanceof Type) {
-				opsByOriginalOwner.computeIfAbsent((AbstractSchemaObject<?>) orig, k -> new ArrayList<>()).add(op);
-			} else if (orig instanceof AbstractColumn<?> col) {
-				final AbstractSchemaObject<?> owner = ownerObject(col);
-				if (owner != null) {
-					opsByOriginalOwner.computeIfAbsent(owner, k -> new ArrayList<>()).add(op);
-				}
+			if (op.getSqlType() == SqlType.DROP && (orig instanceof Table || orig instanceof Type)) {
+				ownerDropOps.computeIfAbsent((AbstractSchemaObject<?>) orig, k -> new ArrayList<>()).add(op);
+			} else if (op.getSqlType() == SqlType.ALTER && orig instanceof AbstractColumn<?> col) {
+				columnAlterOps.computeIfAbsent(col, k -> new ArrayList<>()).add(op);
+			} else if (op.getSqlType() == SqlType.CREATE && orig instanceof Type origType
+					&& tgt instanceof Type) {
+				typeReplaceOps.computeIfAbsent(origType, k -> new ArrayList<>()).add(op);
 			}
-			if (tgt instanceof Table || tgt instanceof Type) {
-				opsByTargetOwner.computeIfAbsent((AbstractSchemaObject<?>) tgt, k -> new ArrayList<>()).add(op);
-			} else if (tgt instanceof AbstractColumn<?> col) {
+			final Object targetSideObj = op.getSqlType() == SqlType.CREATE ? createdObj : tgt;
+			if (targetSideObj instanceof Table || targetSideObj instanceof Type) {
+				opsByTargetOwner.computeIfAbsent((AbstractSchemaObject<?>) targetSideObj, k -> new ArrayList<>())
+						.add(op);
+			} else if (targetSideObj instanceof AbstractColumn<?> col) {
 				final AbstractSchemaObject<?> owner = ownerObject(col);
 				if (owner != null) {
 					opsByTargetOwner.computeIfAbsent(owner, k -> new ArrayList<>()).add(op);
@@ -206,14 +217,19 @@ public final class NamedTypeDependencyOrder {
 							throw new IllegalArgumentException("Cannot DROP " + qualifiedLabel(droppedTarget)
 									+ ": surviving reference from " + qualifiedLabel(owner) + "." + col.getName());
 						}
-						// Find releasing operations on this original owner (DROP owner, DROP COLUMN, ALTER COLUMN)
-						final List<SqlOperation> releasingOps = opsByOriginalOwner.get(owner);
-						if (releasingOps != null) {
-							for (final SqlOperation dropOp : targetDrops) {
-								for (final SqlOperation relOp : releasingOps) {
-									if (relOp != dropOp) {
-										prerequisites.get(dropOp).add(relOp);
-									}
+						// Find releasing operations for this specific reference:
+						// owner DROP, this column/attribute's DROP/type-changing ALTER, or full Type replacement
+						final List<SqlOperation> releasingOps = findReleasingOperations(owner, col, droppedTarget,
+								ownerDropOps, columnAlterOps, typeReplaceOps);
+						if (releasingOps.isEmpty()) {
+							throw new IllegalArgumentException("Cannot DROP " + qualifiedLabel(droppedTarget)
+									+ ": no executable operation releases the reference from "
+									+ qualifiedLabel(owner) + "." + col.getName());
+						}
+						for (final SqlOperation dropOp : targetDrops) {
+							for (final SqlOperation relOp : releasingOps) {
+								if (relOp != dropOp) {
+									prerequisites.get(dropOp).add(relOp);
 								}
 							}
 						}
@@ -258,6 +274,65 @@ public final class NamedTypeDependencyOrder {
 		return stableTopologicalSortOperations(operations, prerequisites);
 	}
 
+	private static List<SqlOperation> findReleasingOperations(final AbstractSchemaObject<?> owner,
+			final AbstractColumn<?> origCol, final AbstractSchemaObject<?> droppedTarget,
+			final Map<AbstractSchemaObject<?>, List<SqlOperation>> ownerDropOps,
+			final Map<AbstractColumn<?>, List<SqlOperation>> columnAlterOps,
+			final Map<Type, List<SqlOperation>> typeReplaceOps) {
+		final List<SqlOperation> result = new ArrayList<>();
+		final List<SqlOperation> ownerDrops = ownerDropOps.get(owner);
+		if (ownerDrops != null) {
+			result.addAll(ownerDrops);
+		}
+		final List<SqlOperation> colAlters = columnAlterOps.get(origCol);
+		if (colAlters != null) {
+			for (final SqlOperation op : colAlters) {
+				final Object tgt = op.getTarget();
+				if (tgt == null) {
+					// Column or TypeColumn DROP
+					result.add(op);
+				} else if (tgt instanceof AbstractColumn<?> tgtCol && !referencesTarget(tgtCol, droppedTarget)) {
+					// Column or TypeColumn ALTER that removes/changes the reference
+					result.add(op);
+				}
+			}
+		}
+		if (owner instanceof Type origType) {
+			final List<SqlOperation> tReplaces = typeReplaceOps.get(origType);
+			if (tReplaces != null) {
+				for (final SqlOperation op : tReplaces) {
+					if (op.getTarget() instanceof Type tgtType && !typeReferencesTarget(tgtType, droppedTarget)) {
+						result.add(op);
+					}
+				}
+			}
+		}
+		return result;
+	}
+
+	private static boolean typeReferencesTarget(final Type type, final AbstractSchemaObject<?> target) {
+		for (final TypeColumn col : type.getColumns()) {
+			if (referencesTarget(col, target)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean referencesTarget(final AbstractColumn<?> col, final AbstractSchemaObject<?> target) {
+		final NamedTypeReferenceResolution res = col.inspectNamedTypeReference();
+		if (!res.isValidBinding()) {
+			return false;
+		}
+		final NamedTypeReferenceKind targetKind = target instanceof Type ? NamedTypeReferenceKind.TYPE
+				: NamedTypeReferenceKind.DOMAIN;
+		if (res.identity().kind() != targetKind) {
+			return false;
+		}
+		return java.util.Objects.equals(target.getSchemaName(), res.identity().effectiveSchemaName())
+				&& java.util.Objects.equals(target.getName(), res.identity().name());
+	}
+
 	private static boolean referenceSurvivesInTarget(final AbstractSchemaObject<?> origOwner,
 			final AbstractColumn<?> origCol, final AbstractSchemaObject<?> droppedTarget,
 			final Map<String, Schema> targetSchemaMap) {
@@ -281,19 +356,7 @@ public final class NamedTypeDependencyOrder {
 		if (tgtCol == null) {
 			return false;
 		}
-		final NamedTypeReferenceResolution tgtRes = tgtCol.inspectNamedTypeReference();
-		if (!tgtRes.isValidBinding()) {
-			return false;
-		}
-		final NamedTypeReferenceKind droppedKind = droppedTarget instanceof Type ? NamedTypeReferenceKind.TYPE
-				: NamedTypeReferenceKind.DOMAIN;
-		if (tgtRes.identity().kind() != droppedKind) {
-			return false;
-		}
-		final String droppedSchema = droppedTarget.getSchemaName();
-		final String tgtEffSchema = tgtRes.identity().effectiveSchemaName();
-		return java.util.Objects.equals(droppedSchema, tgtEffSchema)
-				&& java.util.Objects.equals(droppedTarget.getName(), tgtRes.identity().name());
+		return referencesTarget(tgtCol, droppedTarget);
 	}
 
 	private static AbstractColumn<?> findColumn(final AbstractSchemaObject<?> owner, final String name) {

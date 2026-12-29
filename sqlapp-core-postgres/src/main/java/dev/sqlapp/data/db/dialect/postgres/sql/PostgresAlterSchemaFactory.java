@@ -36,6 +36,8 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		var nativeSql = super.createDiffSql(diff(original, target, difference));
 		PostgresRecreatedViews.restore(nativeSql, List.of(target), getSqlFactoryRegistry());
 		var result = compose(plan, nativeSql);
+		result = new java.util.ArrayList<>(
+				dev.sqlapp.data.db.sql.NamedTypeDependencyOrder.orderDiffOperations(original, target, result));
 		result.addAll(0, partitions.first());
 		result.addAll(partitions.last());
 		return result;
