@@ -34,6 +34,7 @@ import dev.sqlapp.data.schemas.DbObjectDifference;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.Difference;
 import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.IndexType;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
@@ -93,6 +94,44 @@ public class SqlServer2005AlterTableFactory extends AbstractAlterTableFactory<Sq
 		SqlServerDropIndexFactory.appendDrop(originalIndex, table, getDialect(), getOptions().isDecorateSchemaName(),
 				builder);
 		add(result, createOperation(builder.toString(), SqlType.DROP, originalIndex));
+	}
+
+	/**
+	 * When DB-side partitioning is preserved on a table whose target definition
+	 * omits partitioning, newly added or recreated indexes that omit partitioning
+	 * are placed on the DB-side partition scheme instead of the target filegroup so
+	 * they remain aligned.
+	 */
+	@Override
+	protected void addCreateIndexDefinition(final Table originalTable, final Table table, final Index originalIndex,
+			final Index index, final DbObjectDifference diff, final List<SqlOperation> result) {
+		if (shouldAlignWithOriginalPartitionScheme(originalTable, table, index, diff)) {
+			final Table resolvedTable = table.clone();
+			final int idx = table.getIndexes().indexOf(index);
+			final Index resolved = idx >= 0 ? resolvedTable.getIndexes().get(idx) : index.clone();
+			resolved.setPartitioning(originalTable.getPartitioning().clone());
+			resolved.getSpecifics().remove(SqlServer2000IndexReader.FILE_GROUP_NAME);
+			super.addCreateIndexDefinition(originalTable, resolvedTable, originalIndex, resolved, diff, result);
+			return;
+		}
+		super.addCreateIndexDefinition(originalTable, table, originalIndex, index, diff, result);
+	}
+
+	private static boolean shouldAlignWithOriginalPartitionScheme(final Table originalTable, final Table table,
+			final Index index, final DbObjectDifference diff) {
+		if (DefaultSchemaEqualsHandler.isRemovePartitioning(diff) || originalTable == null || table == null
+				|| index == null) {
+			return false;
+		}
+		if (table.getPartitioning() != null || index.getPartitioning() != null) {
+			return false;
+		}
+		if (index.getIndexType() == IndexType.Json || index.getIndexType() == IndexType.Vector) {
+			return false;
+		}
+		final Partitioning originalPartitioning = originalTable.getPartitioning();
+		return originalPartitioning != null && !CommonUtils.isEmpty(originalPartitioning.getPartitionSchemeName())
+				&& !CommonUtils.isEmpty(originalPartitioning.getPartitioningColumns());
 	}
 
 	/**

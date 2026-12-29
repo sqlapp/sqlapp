@@ -165,8 +165,15 @@ is to convert whenever a reasonable value exists rather than reject input.
   `applyMaintenance`), not with the schema diff. By default the schema
   diff leaves out the partitions of a partitioned table that exists on both
   sides, so it never creates, changes or drops them; `comparePartitions` on
-  `DefaultSchemaEqualsHandler` compares them. A new partitioned table is still
-  created with its partitions, and the partition key is still compared.
+  `DefaultSchemaEqualsHandler` compares them. When the database table is
+  partitioned and the target definition omits `Partitioning`, the schema diff
+  also preserves the DB-side partitioning, its aligned index/constraint
+  placement, and referenced `PartitionScheme` / `PartitionFunction` objects as
+  no-diff (reported via logs rather than SQL comments), and places newly added
+  or modified indexes on the DB-side partition scheme on SQL Server; set
+  `removePartitioning` on `DefaultSchemaEqualsHandler` to remove partitioning
+  explicitly. A new partitioned table is still created with its partitions, and
+  an explicit partitioning change on the target is still compared.
   (2026-12)
 - The goal of migration is to arrive, not to be perfectly strict. Convert
   automatically, including approximations; report semantic differences; continue

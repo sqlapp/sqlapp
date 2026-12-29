@@ -20,6 +20,29 @@ PACKAGE/PACKAGE BODY grants fail explicitly because they cannot yet be replayed.
 Role grants preserve `GRANTEE_KIND=ROLE` in `specifics` across XML round trips.
 See the [MariaDB routine privilege scope](../sqlapp-core-mariadb/README.md#routine-privileges).
 
+## Preserving DB-side partitioning in schema diff
+
+When a database table is partitioned (`original.getPartitioning() != null`) and
+the target schema definition omits partitioning (`target.getPartitioning() == null`),
+`DefaultSchemaEqualsHandler` now preserves the DB-side partitioning as no-diff
+by default instead of emitting `REMOVE PARTITIONING` (MySQL / MariaDB) or
+throwing `IllegalArgumentException` (PostgreSQL, SQL Server).
+
+- Preserved objects include `Table.getPartitioning()`, table filegroup
+  differences, `postgres.partitionBy` in table `specifics`, aligned
+  `Index.getPartitioning()`, `FILE_GROUP_NAME` on indexes and PK/UNIQUE
+  constraints, and referenced `PartitionScheme` / `PartitionFunction` objects on
+  SQL Server. Preservation is logged instead of emitting SQL comments.
+- On SQL Server, newly added or modified indexes on a preserved partitioned
+  table are placed on the DB-side partition scheme instead of the target
+  definition's filegroup.
+- Explicit partitioning changes (`target.getPartitioning() != null` with a
+  different configuration) keep their previous behavior.
+- To explicitly remove DB-side partitioning when omitted on the target, enable
+  `new DefaultSchemaEqualsHandler().setRemovePartitioning(true)`. On SQL Server,
+  catalog diffs now emit `DROP PARTITION SCHEME` before
+  `DROP PARTITION FUNCTION` (and after table/index changes).
+
 ## Entity generation JSON options
 
 Entity generation column overrides now accept `json` and `ignoreUnknownProperties`.

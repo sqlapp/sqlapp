@@ -16,6 +16,25 @@ PACKAGE／PACKAGE BODYの付与はまだ再生できないため明示エラー�
 ロールへの付与は `specifics` の `GRANTEE_KIND=ROLE` によりXML往復でも保持します。
 [MariaDBのルーチン権限の対応範囲](../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
 
+## スキーマ差分での DB 側パーティション構成の維持 {#preserving-db-side-partitioning-in-schema-diff}
+
+DB 側の表がパーティション化されており（`original.getPartitioning() != null`）、
+定義側でパーティション構成が省略されている場合（`target.getPartitioning() == null`）、
+`DefaultSchemaEqualsHandler` は既定で `REMOVE PARTITIONING` の出力（MySQL / MariaDB）や
+`IllegalArgumentException` の送出（PostgreSQL、SQL Server）を行わず、DB 側のパーティション構成を差分なしとして維持するようになりました。
+
+- 維持対象には `Table.getPartitioning()`、テーブルのファイルグループの違い、テーブルの `specifics` にある
+  `postgres.partitionBy`、整合する `Index.getPartitioning()`、インデックスと PK/UNIQUE 制約の
+  `FILE_GROUP_NAME`、および SQL Server で参照されている `PartitionScheme` / `PartitionFunction` が含まれます。
+  維持は SQL コメントではなくログで報告します。
+- SQL Server では、維持されたパーティション表に後から追加・変更したインデックスは、定義側のファイルグループではなく
+  DB 側のパーティションスキーム上に配置します。
+- 定義側に別のパーティション構成が明示されている場合（`target.getPartitioning() != null`）は、従来の動作のままです。
+- 定義側で省略したパーティション構成を明示的に解除したい場合は、
+  `new DefaultSchemaEqualsHandler().setRemovePartitioning(true)` を指定してください。
+  SQL Server のカタログ差分では、`DROP PARTITION SCHEME` が `DROP PARTITION FUNCTION` より先
+  （かつテーブル・インデックス変更の後）に出力されるようになりました。
+
 ## Entity生成のJSON設定 {#entity-generation-json-options}
 
 Entity生成の列上書きに `json` と `ignoreUnknownProperties` を追加しました。

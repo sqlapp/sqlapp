@@ -601,4 +601,50 @@ class PostgresPartitionChangesTest {
 		assertThrows(IllegalArgumentException.class, () -> DialectHolder.postgreSQL96.createSqlFactoryRegistry()
 				.createSql(pg96Orig.diff(pg96Target, new DefaultSchemaEqualsHandler().setComparePartitions(true))));
 	}
+
+	@Test
+	void preservesPartitioningWhenTargetIsPlainTableByDefault() {
+		Schema db = schema();
+		addSubpartitioned(db, db);
+		// Target has only the plain parent tables without partitioning or child partitions
+		Schema target = new Schema("public");
+		target.setDialect(DIALECT);
+		Table events = db.getTables().get("events").clone();
+		events.setPartitioning(null);
+		events.getSpecifics().remove("postgres.partitionBy");
+		Table regions = db.getTables().get("regions").clone();
+		regions.setPartitioning(null);
+		regions.getSpecifics().remove("postgres.partitionBy");
+		target.getTables().add(events);
+		target.getTables().add(regions);
+
+		// Default diff is completely empty (no SQL, no comments, no error)
+		assertEquals(List.of(), defaultSql(db, target));
+
+		// Adding a column and an index emits only those changes
+		Schema targetWithAdditions = target.clone();
+		Table eventsTarget = targetWithAdditions.getTables().get("events");
+		eventsTarget.getColumns().add("memo", c -> c.setDataType(DataType.VARCHAR).setLength(30));
+		eventsTarget.getIndexes().add("ix_events_memo", eventsTarget.getColumns().get("memo"));
+		List<String> additionSql = defaultSql(db, targetWithAdditions);
+		assertEquals(2, additionSql.size(), additionSql::toString);
+		assertTrue(additionSql.get(0).contains("ALTER TABLE public.events ADD COLUMN memo"), additionSql::toString);
+		assertTrue(additionSql.get(1).contains("CREATE INDEX") && additionSql.get(1).contains("ix_events_memo")
+				&& additionSql.get(1).contains("ON public.events"), additionSql::toString);
+
+		// Dropping a partitioned table still drops it and its partitions
+		Schema targetDropped = target.clone();
+		targetDropped.getTables().remove(targetDropped.getTables().get("regions"));
+		List<String> dropSql = defaultSql(db, targetDropped);
+		assertTrue(dropSql.stream().anyMatch(s -> s.contains("DROP TABLE") && s.contains("regions")),
+				dropSql::toString);
+
+		// Explicit removal still rejects (or warns with skipPartitionChanges)
+		assertThrows(IllegalArgumentException.class, () -> DIALECT.createSqlFactoryRegistry()
+				.createSql(db.diff(target, new DefaultSchemaEqualsHandler().setRemovePartitioning(true))));
+		List<SqlOperation> warned = DIALECT.createSqlFactoryRegistry().createSql(db.diff(target,
+				new DefaultSchemaEqualsHandler().setRemovePartitioning(true).setSkipPartitionChanges(true)));
+		assertTrue(warned.stream().anyMatch(op -> op.getSqlType() == SqlType.COMMENT
+				&& op.getSqlText().contains("-> (not partitioned)")), warned::toString);
+	}
 }
