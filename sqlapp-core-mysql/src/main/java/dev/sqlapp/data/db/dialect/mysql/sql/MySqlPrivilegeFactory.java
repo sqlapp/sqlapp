@@ -47,7 +47,7 @@ abstract class MySqlPrivilegeFactory<T extends AbstractDbObject<T> & PrivilegePr
 				&& object.getState() != (isGrant() ? PrivilegeState.Grant : PrivilegeState.Revoke))
 			throw new IllegalArgumentException("Privilege state conflicts with requested GRANT/REVOKE");
 		validate(object);
-		String account = MySqlAccount.sql(object.getGranteeName());
+		String account = granteeSql(object);
 		var builder = createSqlBuilder();
 		builder._add(isGrant() ? "GRANT " : "REVOKE ")._add(privilege);
 		appendColumns(object, builder);
@@ -59,6 +59,11 @@ abstract class MySqlPrivilegeFactory<T extends AbstractDbObject<T> & PrivilegePr
 		List<SqlOperation> result = new ArrayList<>();
 		addSql(result, builder, isGrant() ? SqlType.GRANT : SqlType.REVOKE, object);
 		return result;
+	}
+
+	/** Derived products can use hostless role identities. */
+	protected String granteeSql(T object) {
+		return MySqlAccount.sql(object.getGranteeName());
 	}
 
 	protected String identifier(String value, String field) {

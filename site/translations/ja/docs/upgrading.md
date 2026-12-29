@@ -5,6 +5,74 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## MariaDBのテーブル・列権限メタデータ {#mariadb-table-and-column-privilege-metadata}
+
+MariaDB 10.0以降のObjectPrivilege／ColumnPrivilegeリーダーは、情報スキーマのビューに代えて
+`mysql.tables_priv` と `mysql.columns_priv` から直接の付与を読み取ります。
+前者のHost・User・Db・Table_name・Table_privへのSELECT権限が必要です。
+列の読み取りには後者のHost・User・Db・Table_name・Column_name・Column_privも必要です。
+10.0.5以降では、両リーダーに `mysql.user` のHost・User・is_roleも必要です。
+Catalog全体の読み取りを含め、権限不足は明示的に失敗させます。
+
+ユーザーの付与先名は引用したユーザー名＋ホストとなり、ホストを持たないロールは
+`specifics` の `GRANTEE_KIND=ROLE` によりXML往復でも保持します。
+エクスポートとそのフィンガープリントが変わる場合があります。共有モデル、XML形式、
+MySQLのSQL動作は変わりません。再生前にユーザー、ロール、対象オブジェクトが必要です。
+
+列の付与オプションは、DBが表全体で保持するGrantビットを反映します。
+解除には権限を `GRANT OPTION` としたObjectPrivilegeを使用します。
+列だけをREVOKEしても委譲権限は解除されません。フラグなしのGRANTでも既存のオプションは縮小しません。
+[対応範囲、必要権限、再生](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges)を参照してください。
+
+## MariaDBのロール所属と既定ロール {#mariadb-role-memberships-and-default-roles}
+
+MariaDB 10.0.5以降のCatalog全体の読み取りに、直接のロール所属を追加しました。
+追加のSELECT権限として、`mysql.roles_mapping` のHost・User・Role・Admin_optionと、
+`mysql.user` のHost・User・is_roleが必要です。10.1.1以降ではdefault_roleも必要です。
+権限不足では読み取りを明示的に失敗させます。エクスポートにRoleMemberが追加される場合があり、
+ホストを持たないロールの付与先は `specifics` の `GRANTEE_KIND=ROLE` で保持します。
+共通モデルとXML形式は変わりません。再生先のユーザーとロールは事前に作成してください。
+
+10.1.0とパッチ番号未指定の10.1は、10.0.0ではなく10.0.5のロール機能を持つDialectに解決します。
+10.1.1以降は既定ロール対応の新しいDialectに解決します。オフラインの10.1解決で既定ロールSQLを
+有効にするにはパッチ番号を指定してください。数値TINYINT(1)の派生設定も同じ境界を使います。
+
+通常の所属のGRANT／REVOKEは保存された既定ロールを変更しません。
+付与先ごとの完全なメタデータ復元には `createRestoreSql`、個別変更にはadmin／既定ロールの
+明示操作を使ってください。MariaDBは所属を剥奪しても保存された既定値を残します。
+現在の所属がない休眠状態の既定値はRoleMemberメタデータの対象外です。
+[対応範囲・権限・復元方法](../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
+
+## MariaDBのルーチン権限メタデータ {#mariadb-routine-privilege-metadata}
+
+MariaDB 10.0以降のCatalog全体の読み取りに、FUNCTION／PROCEDUREの権限を追加しました。
+既存のメタデータ権限に加えて、`mysql.procs_priv` のHost・User・Db・Routine_name・
+Routine_type・Proc_privと、10.0.5以降では `mysql.user` のHost・User・is_roleへの
+SELECT権限が必要です。専用のルーチン権限リーダーはこの列だけを必要とし、資格情報の列は不要です。
+権限不足では読み取りを明示的に失敗させます。エクスポートにルーチン権限が追加される場合があり、
+PACKAGE／PACKAGE BODYの付与はまだ再生できないため明示エラーにします。
+ロールへの付与は `specifics` の `GRANTEE_KIND=ROLE` によりXML往復でも保持します。
+[MariaDBのルーチン権限の対応範囲](../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
+
+## スキーマ差分での DB 側パーティション構成の維持 {#preserving-db-side-partitioning-in-schema-diff}
+
+DB 側の表がパーティション化されており（`original.getPartitioning() != null`）、
+定義側でパーティション構成が省略されている場合（`target.getPartitioning() == null`）、
+`DefaultSchemaEqualsHandler` は既定で `REMOVE PARTITIONING` の出力（MySQL / MariaDB）や
+`IllegalArgumentException` の送出（PostgreSQL、SQL Server）を行わず、DB 側のパーティション構成を差分なしとして維持するようになりました。
+
+- 維持対象には `Table.getPartitioning()`、テーブルのファイルグループの違い、テーブルの `specifics` にある
+  `postgres.partitionBy`、整合する `Index.getPartitioning()`、インデックスと PK/UNIQUE 制約の
+  `FILE_GROUP_NAME`、および SQL Server で参照されている `PartitionScheme` / `PartitionFunction` が含まれます。
+  維持は SQL コメントではなくログで報告します。
+- SQL Server では、維持されたパーティション表に後から追加・変更したインデックスは、定義側のファイルグループではなく
+  DB 側のパーティションスキーム上に配置します。
+- 定義側に別のパーティション構成が明示されている場合（`target.getPartitioning() != null`）は、従来の動作のままです。
+- 定義側で省略したパーティション構成を明示的に解除したい場合は、
+  `new DefaultSchemaEqualsHandler().setRemovePartitioning(true)` を指定してください。
+  SQL Server のカタログ差分では、`DROP PARTITION SCHEME` が `DROP PARTITION FUNCTION` より先
+  （かつテーブル・インデックス変更の後）に出力されるようになりました。
+
 ## Entity生成のJSON設定 {#entity-generation-json-options}
 
 Entity生成の列上書きに `json` と `ignoreUnknownProperties` を追加しました。

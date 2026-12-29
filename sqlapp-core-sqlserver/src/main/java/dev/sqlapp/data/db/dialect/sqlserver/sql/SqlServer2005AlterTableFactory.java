@@ -21,19 +21,24 @@ package dev.sqlapp.data.db.dialect.sqlserver.sql;
 
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
+import dev.sqlapp.data.db.dialect.sqlserver.metadata.SqlServer2000IndexReader;
 import dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerSqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractAlterTableFactory;
-import dev.sqlapp.data.db.sql.AddObjectDetail;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.DbObjectDifference;
+import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.Difference;
+import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.IndexType;
 import dev.sqlapp.data.schemas.Partitioning;
-import dev.sqlapp.data.schemas.SchemaObjectProperties;
+import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.CommonUtils;
 
 /**
  * SQLServer2005用alterテーブル作成
@@ -81,43 +86,122 @@ public class SqlServer2005AlterTableFactory extends AbstractAlterTableFactory<Sq
 					getOptions().isDecorateSchemaName(), false, result);
 	}
 
-	/**
-	 * 制約定義を追加します
-	 * 
-	 * @param originalTable
-	 * @param table
-	 * @param consDiff
-	 * @param result
-	 */
+	/** The table is renamed before its indexes change, so its new name is used. */
 	@Override
-	protected void addConstraintDefinitions(Map<String, Difference<?>> allDiff, Table originalTable, Table table,
-			List<DbObjectDifference> consDiff, List<SqlOperation> result) {
-		Difference<?> tableProp = allDiff.get(SchemaObjectProperties.PARTITIONING.getLabel());
-		if (tableProp == null) {
-			for (DbObjectDifference diff : consDiff) {
-				Constraint originalConstraint = diff.getOriginal(Constraint.class);
-				Constraint constraint = diff.getTarget(Constraint.class);
-				addConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
-			}
-		} else {
-
-		}
+	protected void addDropIndexDefinition(final Table originalTable, final Table table, final Index originalIndex,
+			final Index index, final DbObjectDifference diff, final List<SqlOperation> result) {
+		final SqlServerSqlBuilder builder = createSqlBuilder();
+		SqlServerDropIndexFactory.appendDrop(originalIndex, table, getDialect(), getOptions().isDecorateSchemaName(),
+				builder);
+		add(result, createOperation(builder.toString(), SqlType.DROP, originalIndex));
 	}
 
 	/**
-	 * Partition定義を追加します
-	 * 
-	 * @param partitionInfoProp
-	 * @param sqlBuilder
+	 * When DB-side partitioning is preserved on a table whose target definition
+	 * omits partitioning, newly added or recreated indexes that omit partitioning
+	 * are placed on the DB-side partition scheme instead of the target filegroup so
+	 * they remain aligned.
+	 */
+	@Override
+	protected void addCreateIndexDefinition(final Table originalTable, final Table table, final Index originalIndex,
+			final Index index, final DbObjectDifference diff, final List<SqlOperation> result) {
+		if (shouldAlignWithOriginalPartitionScheme(originalTable, table, index, diff)) {
+			final Table resolvedTable = table.clone();
+			final int idx = table.getIndexes().indexOf(index);
+			final Index resolved = idx >= 0 ? resolvedTable.getIndexes().get(idx) : index.clone();
+			resolved.setPartitioning(originalTable.getPartitioning().clone());
+			resolved.getSpecifics().remove(SqlServer2000IndexReader.FILE_GROUP_NAME);
+			super.addCreateIndexDefinition(originalTable, resolvedTable, originalIndex, resolved, diff, result);
+			return;
+		}
+		super.addCreateIndexDefinition(originalTable, table, originalIndex, index, diff, result);
+	}
+
+	private static boolean shouldAlignWithOriginalPartitionScheme(final Table originalTable, final Table table,
+			final Index index, final DbObjectDifference diff) {
+		if (DefaultSchemaEqualsHandler.isRemovePartitioning(diff) || originalTable == null || table == null
+				|| index == null) {
+			return false;
+		}
+		if (table.getPartitioning() != null || index.getPartitioning() != null) {
+			return false;
+		}
+		if (index.getIndexType() == IndexType.Json || index.getIndexType() == IndexType.Vector) {
+			return false;
+		}
+		final Partitioning originalPartitioning = originalTable.getPartitioning();
+		return originalPartitioning != null && !CommonUtils.isEmpty(originalPartitioning.getPartitionSchemeName())
+				&& !CommonUtils.isEmpty(originalPartitioning.getPartitioningColumns());
+	}
+
+	/**
+	 * SQL Server moves a table to or from a partition scheme only by building its
+	 * clustered index there; no ALTER TABLE statement does it. A clustered index of
+	 * the target that has the placement of the table is written by the index
+	 * difference. Any other change of the placement stops the generation, or is left
+	 * out with a warning when
+	 * {@link DefaultSchemaEqualsHandler#isSkipPartitionChanges()} is set. Boundaries
+	 * belong to the partition function and are not a change of the table.
 	 */
 	@Override
 	protected void addPartitionDefinition(Map<String, Difference<?>> allDiff, Table originalTable, Table table,
 			DbObjectDifference partitioningProp, List<SqlOperation> result) {
-		SqlServerSqlBuilder builder = createSqlBuilder();
-		builder.alter().table().space().name(table, this.getOptions().isDecorateSchemaName());
-		AddObjectDetail<Partitioning, SqlServerSqlBuilder> addObjectDetail = this
-				.getAddObjectDetail(table.getPartitioning(), SqlType.CREATE);
-		addObjectDetail.addObjectDetail(table.getPartitioning(), builder);
+		final Partitioning original = originalTable.getPartitioning();
+		final Partitioning target = table.getPartitioning();
+		if (isSamePlacement(original, target) || isPlacedByClusteredIndex(table)) {
+			return;
+		}
+		final String change = "table " + (table.getSchemaName() == null ? "" : table.getSchemaName() + ".")
+				+ table.getName() + ": " + placement(original) + " -> " + placement(target);
+		if (DefaultSchemaEqualsHandler.isSkipPartitionChanges(partitioningProp)) {
+			result.add(new SqlOperation("-- WARNING: not applied, " + change.replace('\r', ' ').replace('\n', ' '),
+					SqlType.COMMENT, originalTable, table));
+			return;
+		}
+		throw new IllegalArgumentException("SQL Server cannot change the partition scheme of a table with ALTER TABLE."
+				+ " Give the target table a clustered index with the same placement, rebuild the table by hand,"
+				+ " or set skipPartitionChanges of the equals handler to leave the change out with a warning: "
+				+ change);
+	}
+
+	private static boolean isSamePlacement(final Partitioning left, final Partitioning right) {
+		if (left == null || right == null) {
+			return left == right;
+		}
+		final String leftScheme = left.getPartitionSchemeName();
+		return (leftScheme == null ? right.getPartitionSchemeName() == null
+				: leftScheme.equalsIgnoreCase(right.getPartitionSchemeName()))
+				&& columns(left).equalsIgnoreCase(columns(right));
+	}
+
+	/**
+	 * @return true when the clustered index of the table states the placement of the
+	 *         table: the same partition scheme, or a filegroup for a table that is
+	 *         not partitioned. Without ON, SQL Server keeps the partition scheme.
+	 */
+	private static boolean isPlacedByClusteredIndex(final Table table) {
+		for (final Index index : table.getIndexes()) {
+			if (index.getIndexType() == null || !index.getIndexType().isClusterd()) {
+				continue;
+			}
+			if (table.getPartitioning() != null) {
+				return !CommonUtils.isEmpty(table.getPartitioning().getPartitionSchemeName())
+						&& isSamePlacement(index.getPartitioning(), table.getPartitioning());
+			}
+			return index.getPartitioning() == null
+					&& !CommonUtils.isEmpty(index.getSpecifics().get(SqlServer2000IndexReader.FILE_GROUP_NAME));
+		}
+		return false;
+	}
+
+	private static String placement(final Partitioning partitioning) {
+		return partitioning == null ? "(not partitioned)"
+				: partitioning.getPartitionSchemeName() + "(" + columns(partitioning) + ")";
+	}
+
+	private static String columns(final Partitioning partitioning) {
+		return partitioning.getPartitioningColumns().stream().map(ReferenceColumn::getName)
+				.collect(Collectors.joining(", "));
 	}
 
 	@Override

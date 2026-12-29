@@ -1,11 +1,14 @@
 ---
 layout: home
 title: どんなDBも深く文書化。リレーション付き大量テストデータ生成。検証付きデータ移行。
-description: sqlappはデータベースを一度だけ読み取って共通のSchemaモデルにし、パーティションやRDB固有オブジェクトまで網羅するHTML/ER図生成、リレーションを考慮した大量テストデータ生成、ハッシュ検証付きデータ移行、適用前のスキーマ変更チェックまで30のDialectで実現します。
+description: sqlappはデータベースを一度だけ読み取って共通のSchemaモデルにし、パーティションやRDB固有オブジェクトまで網羅するHTML/ER図生成、リレーションを考慮した大量テストデータ生成、ハッシュ検証付きデータ移行、適用前のスキーマ変更チェック、稼働中DBの診断・メンテナンスまで33のDialectで実現します。
 hero:
   name: sqlapp
   text: ひとつのSchemaモデルで、深いER図・大量テストデータ生成・検証付き移行まで。
-  tagline: RDB固有オブジェクトやパーティションまで押さえたクリック可能なER図、Excelルールからのリレーション付き大量テストデータ生成、行数・行ハッシュ検証付きデータ移行を30のDialectで。
+  tagline: RDB固有オブジェクトやパーティションまで押さえたクリック可能なER図、Excelルールからのリレーション付き大量テストデータ生成、行数・行ハッシュ検証付きデータ移行やDB診断を33のDialectで。
+  image:
+    src: /design/logo/sqlapp-desktop-icon.svg
+    alt: sqlapp
   actions:
     - theme: brand
       text: 2タスクではじめる
@@ -26,14 +29,14 @@ features:
   - title: 検証付きデータ移行とStaged Migration
     details: 関連テーブルを依存順に転送し、行数と順序付き行ハッシュで移行結果を証明。作業用DBでSQLモデルとテストを使って新スキーマを組み立ててから公開するStaged Migrationにも対応します。
     link: /ja/docs/migration/README
-  - title: 30のDialectをひとつのモデルで
-    details: PostgreSQL・Oracle・SQL Server・MySQL・MariaDB・Db2・DuckDB・ClickHouseやクラウドDBに加え、HiRDB、Dr.Sum、Db2 for i、Db2 for z/OS、Microsoft Accessなど対応ツールの少ない製品もカバーします。
+  - title: 33のDialectをひとつのモデルで
+    details: PostgreSQL・Oracle・SQL Server・MySQL・MariaDB・Db2・DuckDB・ClickHouse・TiDB・OceanBase・openGaussやクラウドDBに加え、HiRDB、Dr.Sum、Db2 for i、Db2 for z/OS、Microsoft Accessなど対応ツールの少ない製品もカバーします。
     link: /ja/docs/compatibility#database-dialect-matrix
-  - title: デスクトップGUIとJavaライブラリ
-    details: YAMLを書かずに直接JDBC転送やCSV/Access移行ができるSwing製デスクトップアプリを提供。Javaアプリ向けにはSchemaモデルAPIや、2-way SQL・オブジェクトツリー書き込み対応のsqlapp-jdbc（実験的）も利用できます。
+  - title: sqlapp DesktopとJavaライブラリ
+    details: ER図編集（Schema Designer）・スキーマ比較・JDBC/CSV/Access転送をYAMLなしで実行できるsqlapp Desktop（Java同梱ポータブル版あり）に加え、Schema XMLからのJavaエンティティ生成やsqlapp-jdbc（実験的、Spring Boot starterあり）を提供します。
     link: /ja/sqlapp-swing/README
-  - title: CI向けスキーマ変更リスク診断・ドリフト検知
-    details: 差分SQLの生成に加え、データ消失や既存行での失敗リスクを適用前に検出。使い捨てDBでのリハーサル、本番構成とのドリフト検知、プルリクエスト向けSARIF出力まで自動化できます。
+  - title: スキーマ変更チェックと稼働中DB診断
+    details: 差分SQL・Migration replay・DDLリスク診断・使い捨てDBリハーサル・ドリフト検知・PR向けSARIF出力に加え、読み取り専用のヘルスチェック・インデックス利用状況・スロークエリレポート・計画的なメンテナンスまで自動化できます。
     link: /ja/docs/gradle-plugin/ddl-risk-diagnostics
 ---
 
@@ -67,9 +70,10 @@ erDiagram
 | 既存DBのHTMLリファレンス・クリック可能なER図を生成する（パーティション・観点・DDL対応） | [HTMLデータベースドキュメント](/ja/docs/schema/html-documentation) |
 | Excelルールからリレーション整合性のある大量テストデータを生成する | [Excelテンプレートからのテストデータ生成](/ja/docs/data/test-data-generation) |
 | 関連テーブルを検証付きで移行する・レガシーDBを段階的に刷新する | [データ移動と移行](/ja/docs/migration/README) · [Staged Migration](/ja/docs/gradle-plugin/migration-models#staged-migration) |
-| YAMLを書かずにGUIで転送・スキーマ比較・計画確認を行う | [デスクトップGUI（sqlapp-swing）](/ja/sqlapp-swing/README) |
-| Javaから2-way SQL・Schema連携UPSERT・親子ツリー書き込みを行う（開発中） | [sqlapp-jdbc SQLクライアント](/ja/docs/data/sqlapp-jdbc) · [Java API入門](/ja/docs/getting-started/java-api) |
-| PRやCIで危険なDDL変更・スキーマドリフトを自動チェックする | [DDLリスク診断](/ja/docs/gradle-plugin/ddl-risk-diagnostics) · [スキーマドリフト検知](/ja/docs/gradle-plugin/schema-drift) |
+| YAMLを書かずにGUIでER図設計・比較・転送を行う | [sqlapp Desktop](/ja/sqlapp-swing/README) |
+| Schema XMLからJavaエンティティ生成・2-way SQL・ツリー書き込みを行う（sqlapp-jdbcは実験的） | [Javaエンティティ生成](/ja/docs/gradle-plugin/java-entities) · [sqlapp-jdbc](/ja/docs/data/sqlapp-jdbc) · [Java API入門](/ja/docs/getting-started/java-api) |
+| PRやCIで危険なDDL変更・ドリフト検知・Migration replayを自動化する | [DDLリスク診断](/ja/docs/gradle-plugin/ddl-risk-diagnostics) · [スキーマドリフト検知](/ja/docs/gradle-plugin/schema-drift) · [Migration replay](/ja/docs/gradle-plugin/migration-replay) |
+| 稼働中DBのヘルス・インデックス・スロークエリ診断や定期保守を計画・実行する | [ヘルスチェック](/ja/docs/gradle-plugin/database-health) · [インデックス利用状況](/ja/docs/gradle-plugin/index-usage) · [スロークエリ](/ja/docs/gradle-plugin/slow-query-report) · [パーティション](/ja/docs/gradle-plugin/partition-maintenance) · [行削除](/ja/docs/gradle-plugin/row-purge) |
 
 ## 他ツールとの違い
 
@@ -77,4 +81,4 @@ sqlappは、ドキュメント生成ツール（SchemaSpy、tbls）、移行ツ�
 
 ## 選ぶ前に
 
-30のDialectモジュール（うち7つは実験的）ごとのテスト済みバージョンと実機検証の根拠は[Compatibility Matrix](/ja/docs/compatibility#database-dialect-matrix)に記録しています。リポジトリのターゲットはJava 25です。公開済みリリースは仕様が異なる場合があるため、利用するバージョンに合う資料を確認してください。sqlappは[GNU LGPL v3以降](/ja/LICENSE)のOSSです。
+33のDialectモジュール（うち9つは実験的）ごとのテスト済みバージョンと実機検証の根拠は[Compatibility Matrix](/ja/docs/compatibility#database-dialect-matrix)に記録しています。リポジトリのターゲットはJava 25です。公開済みリリースは仕様が異なる場合があるため、利用するバージョンに合う資料を確認してください。sqlappは[GNU LGPL v3以降](/ja/LICENSE)のOSSです。

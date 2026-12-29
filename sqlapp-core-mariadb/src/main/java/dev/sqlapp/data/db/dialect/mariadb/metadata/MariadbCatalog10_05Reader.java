@@ -20,11 +20,11 @@
 package dev.sqlapp.data.db.dialect.mariadb.metadata;
 
 import dev.sqlapp.data.db.dialect.Dialect;
-import dev.sqlapp.data.db.dialect.mysql.metadata.MySqlCatalog564Reader;
 import dev.sqlapp.data.db.metadata.RoleReader;
+import dev.sqlapp.data.db.metadata.RoleMemberReader;
 import dev.sqlapp.data.db.metadata.SchemaReader;
 
-public class MariadbCatalog10_05Reader extends MySqlCatalog564Reader {
+public class MariadbCatalog10_05Reader extends MariadbCatalog10_00Reader {
 
 	public MariadbCatalog10_05Reader(Dialect dialect) {
 		super(dialect);
@@ -38,5 +38,10 @@ public class MariadbCatalog10_05Reader extends MySqlCatalog564Reader {
 	@Override
 	protected RoleReader newRoleReader() {
 		return new MariadbRole10_05Reader(this.getDialect());
+	}
+
+	@Override
+	protected RoleMemberReader newRoleMemberReader() {
+		return new MariadbRoleMemberReader(getDialect());
 	}
 }

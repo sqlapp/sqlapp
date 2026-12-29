@@ -8,6 +8,81 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## MariaDB table and column privilege metadata
+
+MariaDB 10.0+ ObjectPrivilege and ColumnPrivilege readers now read direct grants
+from `mysql.tables_priv` and `mysql.columns_priv`, rather than information-schema
+views. Grant SELECT on Host, User, Db, Table_name and Table_priv in the former;
+column reads also need Host, User, Db, Table_name, Column_name and Column_priv
+in the latter. From 10.0.5 both readers need Host, User and is_role in
+`mysql.user`. Missing permission fails explicitly, including full Catalog reads.
+
+User grantee names now use quoted user-plus-host identities; hostless roles
+retain `GRANTEE_KIND=ROLE` in `specifics` through XML. Exports and their
+fingerprints may change. The shared model, XML format and MySQL SQL behavior
+are unchanged. Users, roles and target objects must exist before replay.
+
+Column grant options reflect the native table-wide Grant bit. Revoke it using
+an ObjectPrivilege with privilege `GRANT OPTION`; revoking a column alone does
+not remove delegation. GRANT without the flag does not downgrade an existing
+option. See [scope, permissions and replay](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges).
+
+## MariaDB role memberships and default roles
+
+MariaDB 10.0.5+ full Catalog reads now include direct role memberships.
+Additional SELECT permission is needed on Host, User, Role and Admin_option in
+`mysql.roles_mapping` and Host, User and is_role in `mysql.user`; from 10.1.1,
+also include default_role. Missing permission fails the read explicitly.
+Exports may contain additional RoleMember entries, with `GRANTEE_KIND=ROLE` in
+`specifics` for hostless role grantees. The shared model and XML format remain
+unchanged. Existing accounts and roles are prerequisites for replay.
+
+10.1.0 and unqualified 10.1 resolution now retain the 10.0.5 role capabilities
+instead of resolving to 10.0.0. 10.1.1+ resolves to the new default-role dialect;
+include the patch version in offline 10.1 resolution to enable default SQL.
+Numeric TINYINT(1) variants use the same version boundary.
+
+Ordinary membership GRANT/REVOKE leaves saved defaults unchanged. Use
+`createRestoreSql` for complete per-recipient metadata restoration, or the
+explicit admin/default operations. MariaDB retains a saved default when its
+edge is revoked; dormant saved defaults are outside RoleMember metadata.
+See [scope, permissions and restoration](../sqlapp-core-mariadb/README.md#role-memberships).
+
+## MariaDB routine privilege metadata
+
+MariaDB 10.0+ full Catalog reads now include FUNCTION/PROCEDURE privileges.
+In addition to existing metadata permissions, grant SELECT on Host, User, Db,
+Routine_name, Routine_type and Proc_priv in `mysql.procs_priv` and, from 10.0.5,
+Host, User and is_role in `mysql.user`. The dedicated routine privilege reader
+requires only these columns, not credential fields. Missing permission now
+fails the read explicitly. Exports may contain additional routine privileges;
+PACKAGE/PACKAGE BODY grants fail explicitly because they cannot yet be replayed.
+Role grants preserve `GRANTEE_KIND=ROLE` in `specifics` across XML round trips.
+See the [MariaDB routine privilege scope](../sqlapp-core-mariadb/README.md#routine-privileges).
+
+## Preserving DB-side partitioning in schema diff
+
+When a database table is partitioned (`original.getPartitioning() != null`) and
+the target schema definition omits partitioning (`target.getPartitioning() == null`),
+`DefaultSchemaEqualsHandler` now preserves the DB-side partitioning as no-diff
+by default instead of emitting `REMOVE PARTITIONING` (MySQL / MariaDB) or
+throwing `IllegalArgumentException` (PostgreSQL, SQL Server).
+
+- Preserved objects include `Table.getPartitioning()`, table filegroup
+  differences, `postgres.partitionBy` in table `specifics`, aligned
+  `Index.getPartitioning()`, `FILE_GROUP_NAME` on indexes and PK/UNIQUE
+  constraints, and referenced `PartitionScheme` / `PartitionFunction` objects on
+  SQL Server. Preservation is logged instead of emitting SQL comments.
+- On SQL Server, newly added or modified indexes on a preserved partitioned
+  table are placed on the DB-side partition scheme instead of the target
+  definition's filegroup.
+- Explicit partitioning changes (`target.getPartitioning() != null` with a
+  different configuration) keep their previous behavior.
+- To explicitly remove DB-side partitioning when omitted on the target, enable
+  `new DefaultSchemaEqualsHandler().setRemovePartitioning(true)`. On SQL Server,
+  catalog diffs now emit `DROP PARTITION SCHEME` before
+  `DROP PARTITION FUNCTION` (and after table/index changes).
+
 ## Entity generation JSON options
 
 Entity generation column overrides now accept `json` and `ignoreUnknownProperties`.

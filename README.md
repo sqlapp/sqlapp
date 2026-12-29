@@ -1,14 +1,18 @@
+![sqlapp](design/logo/sqlapp-logo-dark.png)
+
 # sqlapp
 
 **Document any database in depth, generate relational test data at scale, and
 move data with proof—all from one Schema model.**
 
 sqlapp reads a database once into a shared Schema model and reuses it for every
-job: offline HTML documentation with clickable ER diagrams and RDB-specific
-objects, relational test-data generation, verified data migration, change SQL,
-and pre-deploy schema risk review. It runs as the `dev.sqlapp.db` Gradle plugin,
-as Java libraries (including the experimental `sqlapp-jdbc` SQL client), or in
-the [Swing desktop app](sqlapp-swing/README.md), across 30 database dialects.
+job: offline HTML and Excel documentation with clickable ER diagrams and
+RDB-specific objects, relational test-data generation, verified data migration,
+change SQL, pre-deploy schema risk review, and live database diagnostics and
+maintenance. It runs as the `dev.sqlapp.db` Gradle plugin, as Java libraries
+(including Schema-based Java entity generation and the experimental
+`sqlapp-jdbc` SQL client), or in [sqlapp Desktop](sqlapp-swing/README.md),
+across 33 database dialects.
 
 [Official documentation](https://sqlapp.dev/) ·
 [日本語](README.ja.md) ·
@@ -38,16 +42,21 @@ Check the Portal for published versions; newer APIs may be missing from older re
   so a changed value is caught even when the counts match. Modernize legacy
   schemas step by step with **Schema Modernization with Staged Migration**
   (Load into a work database → Transform with SQL models and tests → Publish).
-- **Use one model across 30 products—in Gradle, Java, or a desktop GUI.** Cover
+- **Use one model across 33 products—in Gradle, Java, or a desktop GUI.** Cover
   major open-source, commercial, and cloud databases alongside products few
   tools support, such as HiRDB, Dr.Sum, Db2 for i, Db2 for z/OS, and Microsoft
-  Access. Run transfers visually in [sqlapp-swing](sqlapp-swing/README.md), or
-  embed the Schema API and experimental [`sqlapp-jdbc`](docs/data/sqlapp-jdbc.md)
-  2-way SQL & object-tree client in Java.
-- **Catch risky schema changes before they ship.** Generate dialect-specific
-  diff SQL, check for data-loss or existing-row failure risks with DDL risk
-  diagnostics, rehearse changes on a disposable database, detect schema drift,
-  and show findings on pull requests as SARIF.
+  Access. Design ER diagrams, compare schemas, and run transfers visually in
+  [sqlapp Desktop](sqlapp-swing/README.md) (available as portable packages with
+  Java included), or embed the Schema API,
+  [Java entity generation](docs/gradle-plugin/java-entities.md), and
+  experimental [`sqlapp-jdbc`](docs/data/sqlapp-jdbc.md) 2-way SQL & object-tree
+  client (with Spring Boot starter) in Java.
+- **Catch risky schema changes and live database issues early.** Generate
+  dialect-specific diff SQL, replay SQL history into baseline Schema XML, check
+  for data-loss or existing-row failure risks with DDL risk diagnostics,
+  rehearse changes on a disposable database, detect schema drift, and show
+  findings on pull requests as SARIF—plus run read-only health checks,
+  duplicate/unused index analysis, and slow query reports.
 
 See [how sqlapp compares with SchemaSpy, tbls, Flyway, Liquibase, dbt, MyBatis and ETL tools](docs/getting-started/why-sqlapp.md#how-sqlapp-relates-to-other-tools)
 and [when it is not the right tool](docs/getting-started/why-sqlapp.md#when-sqlapp-is-not-the-right-tool).
@@ -56,13 +65,14 @@ and [when it is not the right tool](docs/getting-started/why-sqlapp.md#when-sqla
 
 | Your goal | What you get | Start here |
 |---|---|---|
-| Understand and share an existing database | Schema XML snapshot, offline HTML reference with RDB-specific objects (partitions, tablespaces, views, DDL), clickable SVG ER diagrams, viewpoints, and Mermaid export | [HTML & ER documentation](docs/schema/html-documentation.md) |
+| Understand and share an existing database | Schema XML snapshot, offline HTML and Excel documentation with RDB-specific objects (partitions, tablespaces, views, DDL), clickable SVG ER diagrams, viewpoints, and Mermaid export | [HTML & ER documentation](docs/schema/html-documentation.md) |
 | Generate large relational test datasets | Excel rule workbooks from DB metadata, FK-aware SQL/file lookups, MVEL value rules, and JDBC batch or native bulk loading | [Test-data generator](docs/data/test-data-generation.md) |
 | Move related data and verify the result | Dependency-ordered migration, optional resume, row-count and ordered row-hash verification, and reviewable repair plans | [Move and verify data](docs/getting-started/use-cases.md#move-related-data-and-verify-it) |
 | Modernize a legacy schema step by step | Load legacy data into a work database, build and test the new schema with Transform SQL models, then publish to the target | [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration) |
-| Run transfers & comparisons visually | Direct JDBC, CSV/TSV/JSONL, and Access transfers plus schema comparison without writing YAML | [Desktop GUI (sqlapp-swing)](sqlapp-swing/README.md) |
-| Run 2-way SQL, Schema CRUD & tree writes in Java *(experimental)* | Runnable SQL comment templates, built-in `count()`/`stream()`, Schema-backed native UPSERT, and parent/child object-tree inserts & sessions | [sqlapp-jdbc SQL client](docs/data/sqlapp-jdbc.md) |
-| Review schema changes & catch risks in CI | Snapshot diff SQL, versioned migrations, DDL risk diagnostics, live-data checks, disposable rehearsals, drift checks, and PR SARIF | [DDL risk diagnostics](docs/gradle-plugin/ddl-risk-diagnostics.md) |
+| Design schemas, compare & transfer visually | ER Schema Designer, direct JDBC, CSV/TSV/JSONL, and Access transfers, schema comparison, and migration plans without writing YAML (portable packages with Java included) | [sqlapp Desktop](sqlapp-swing/README.md) |
+| Generate Java entities & run 2-way SQL / tree writes | Schema-XML Java entity generation with protected regeneration, plus experimental runnable 2-way SQL, `count()`/`stream()`, native UPSERT, object-tree sessions, and Spring Boot starter | [Java entities](docs/gradle-plugin/java-entities.md) · [sqlapp-jdbc](docs/data/sqlapp-jdbc.md) |
+| Review schema changes & catch risks in CI | Snapshot diff SQL, migration replay, versioned migrations, DDL risk diagnostics, live-data checks, disposable rehearsals, drift checks, and PR SARIF | [DDL risk diagnostics](docs/gradle-plugin/ddl-risk-diagnostics.md) |
+| Diagnose & maintain live databases | Read-only health checks, duplicate/unused index and slow-query reports, plus planned partition, row-purge, and index maintenance | [Health check](docs/gradle-plugin/database-health.md) · [Index usage](docs/gradle-plugin/index-usage.md) · [Slow queries](docs/gradle-plugin/slow-query-report.md) |
 
 Database support and transaction guarantees depend on the dialect and workflow.
 See the [compatibility evidence](docs/compatibility.md) for tested versions.
@@ -159,7 +169,8 @@ needs no database connection.
 | Port parent/child business processing to Java | Record-oriented loops with grouped child reads, buffered writes, and execution results | [Hierarchical processing](docs/getting-started/use-cases.md#process-parent-and-child-records-together) |
 | Evaluate an Access replacement before loading data | Offline assessment, reviewed target mappings, and DDL verification for supported Oracle/SQL Server targets | [Migration assessment](docs/gradle-plugin/database-migration-assessment.md) |
 | Extract and reshape legacy data | Normalization planning, PL/I import, extraction contracts, and hierarchy loading | [Legacy workflows](docs/gradle-plugin/normalization-and-legacy-migration.md) |
-| Keep date partitions created ahead of time | A YAML policy, a read-only plan, and creation of missing partitions | [Partition maintenance](docs/gradle-plugin/partition-maintenance.md) |
+| Plan and run recurring database maintenance | YAML policies, read-only plans, and execution for partition maintenance, row purge, and index maintenance | [Partitions](docs/gradle-plugin/partition-maintenance.md) · [Row purge](docs/gradle-plugin/row-purge.md) · [Indexes](docs/gradle-plugin/index-maintenance.md) |
+| Rebuild baseline Schema XML from SQL history | Replay versioned SQL migrations on a disposable database to produce before-state Schema XML | [Migration replay](docs/gradle-plugin/migration-replay.md) |
 | Exchange data files | Import/export and format conversion | [Data task guide](docs/gradle-plugin/custom-tasks-and-migrations.md) |
 
 See [how the workflows fit together](docs/getting-started/use-cases.md#choose-the-operation-you-actually-need)
@@ -235,7 +246,8 @@ configuration is available in
   and SQL behavior
 - Gradle, preferably through a Gradle Wrapper, when using the Gradle plugin
 
-Modules are published under the `dev.sqlapp` group; keep their versions aligned.
+Modules are published under the `dev.sqlapp` group; import `dev.sqlapp:sqlapp-bom`
+to keep their versions aligned.
 See [Published artifacts and dependency selection](docs/artifacts.md) for Gradle
 and Maven declarations of the Java libraries, dialect artifact names and current
 JDBC dependency behavior, and [Java API getting started](docs/getting-started/java-api.md)
@@ -245,10 +257,11 @@ for using the Schema model and SQL APIs directly.
 
 The repository contains dialect modules for Db2 (LUW), ClickHouse,
 Databricks, DuckDB, Firebird, H2, HSQLDB, Informix, Access/MDB, MariaDB, MySQL,
-Oracle, Phoenix, PostgreSQL, AlloyDB / AlloyDB Omni, YugabyteDB YSQL, CockroachDB,
-SAP HANA, Cloud Spanner, SQLite, SQL Server, Sybase ASE and Vertica. Experimental
-modules cover Db2 for i, Db2 for z/OS, Dr.Sum, HiRDB, Aurora PostgreSQL,
-Aurora MySQL and EDB Postgres Advanced Server.
+Oracle, Phoenix, PostgreSQL, AlloyDB / AlloyDB Omni, YugabyteDB YSQL, openGauss,
+CockroachDB, SAP HANA, Cloud Spanner, SQLite, SQL Server, Sybase ASE and
+Vertica. Experimental modules cover Db2 for i, Db2 for z/OS, Dr.Sum, HiRDB,
+Aurora PostgreSQL, Aurora MySQL, EDB Postgres Advanced Server, OceanBase
+(MySQL mode) and TiDB.
 
 A module being present does not guarantee every feature on every server
 version. The [compatibility and verification matrix](docs/compatibility.md)
@@ -264,6 +277,7 @@ cloud and experimental module.
 - [Relational test-data generation](docs/data/test-data-generation.md): Excel rule templates, lookups, and batch/bulk loading.
 - [Data movement and migration](docs/migration/README.md): assessment, loading, verification, and recovery.
 - [Gradle plugin](docs/gradle-plugin/README.md): setup, tasks, and workflows.
+- [Database diagnostics and maintenance](docs/gradle-plugin/database-health.md): health checks, [index usage](docs/gradle-plugin/index-usage.md), [slow queries](docs/gradle-plugin/slow-query-report.md), [partitions](docs/gradle-plugin/partition-maintenance.md), and [row purge](docs/gradle-plugin/row-purge.md).
 - [Use sqlapp with an AI coding agent](docs/getting-started/ai-agents.md): install the skill for Claude Code, Codex and others.
 - [Java API getting started](docs/getting-started/java-api.md): Schema model, SQL APIs, and [sqlapp-jdbc](docs/data/sqlapp-jdbc.md).
 - [Compatibility](docs/compatibility.md): version boundaries and verification evidence.

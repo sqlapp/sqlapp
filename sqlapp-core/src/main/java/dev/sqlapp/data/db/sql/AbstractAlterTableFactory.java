@@ -111,8 +111,9 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 				throw new UnsupportedOperationException(
 						"Changing " + property.getLabel() + " requires explicit reviewed DDL");
 		}
-		if (originalTable.getPartitioning() != null && originalTable.getPartitioning().getExpression() != null
-				|| table.getPartitioning() != null && table.getPartitioning().getExpression() != null) {
+		if (allDiff.containsKey(SchemaObjectProperties.PARTITIONING.getLabel())
+				&& (originalTable.getPartitioning() != null && originalTable.getPartitioning().getExpression() != null
+						|| table.getPartitioning() != null && table.getPartitioning().getExpression() != null)) {
 			if (!java.util.Objects.equals(originalTable.getPartitioning(), table.getPartitioning()))
 				throw new UnsupportedOperationException(
 						"Changing partition expressions requires explicit reviewed DDL");

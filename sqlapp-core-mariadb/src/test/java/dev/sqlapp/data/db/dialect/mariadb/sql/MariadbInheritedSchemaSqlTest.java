@@ -108,14 +108,14 @@ class MariadbInheritedSchemaSqlTest {
 				.getSchemaPrivilegeReader());
 		assertFalse(registry.getSqlFactory(new dev.sqlapp.data.schemas.SchemaPrivilege(),
 				SqlType.GRANT) instanceof dev.sqlapp.data.db.dialect.mysql.sql.MySqlGrantSchemaPrivilegeFactory);
-		assertFalse(registry.getSqlFactory(new dev.sqlapp.data.schemas.ObjectPrivilege(),
-				SqlType.GRANT) instanceof dev.sqlapp.data.db.dialect.mysql.sql.MySqlGrantObjectPrivilegeFactory);
-		assertFalse(registry.getSqlFactory(new dev.sqlapp.data.schemas.ColumnPrivilege(),
-				SqlType.GRANT) instanceof dev.sqlapp.data.db.dialect.mysql.sql.MySqlGrantColumnPrivilegeFactory);
+		assertEquals(MariadbGrantObjectPrivilegeFactory.class,
+				registry.getSqlFactory(new dev.sqlapp.data.schemas.ObjectPrivilege(), SqlType.GRANT).getClass());
+		assertEquals(MariadbGrantColumnPrivilegeFactory.class,
+				registry.getSqlFactory(new dev.sqlapp.data.schemas.ColumnPrivilege(), SqlType.GRANT).getClass());
 		assertFalse(registry.getSqlFactory(new dev.sqlapp.data.schemas.UserPrivilege(),
 				SqlType.GRANT) instanceof dev.sqlapp.data.db.dialect.mysql.sql.MySqlGrantUserPrivilegeFactory);
-		assertFalse(registry.getSqlFactory(new dev.sqlapp.data.schemas.ObjectPrivilege(),
-				SqlType.REVOKE) instanceof dev.sqlapp.data.db.dialect.mysql.sql.MySqlRevokeObjectPrivilegeFactory);
+		assertEquals(MariadbRevokeObjectPrivilegeFactory.class,
+				registry.getSqlFactory(new dev.sqlapp.data.schemas.ObjectPrivilege(), SqlType.REVOKE).getClass());
 	}
 
 	@Test
@@ -156,8 +156,10 @@ class MariadbInheritedSchemaSqlTest {
 	void userAccountRoutineSqlDoesNotEnableMySqlRoleMetadata() {
 		var catalog = dialect.getCatalogReader();
 		assertFalse(catalog.getRoleReader() instanceof dev.sqlapp.data.db.dialect.mysql.metadata.MySqlRole800Reader);
-		assertNull(catalog.getRoleMemberReader());
-		assertNull(catalog.getRoutinePrivilegeReader());
+		assertInstanceOf(dev.sqlapp.data.db.dialect.mariadb.metadata.MariadbRoleMemberReader.class,
+				catalog.getRoleMemberReader());
+		assertInstanceOf(dev.sqlapp.data.db.dialect.mariadb.metadata.MariadbRoutinePrivilegeReader.class,
+				catalog.getRoutinePrivilegeReader());
 		var privilege = new dev.sqlapp.data.schemas.RoutinePrivilege();
 		privilege.setSchemaName("app");
 		privilege.setObjectName("f");

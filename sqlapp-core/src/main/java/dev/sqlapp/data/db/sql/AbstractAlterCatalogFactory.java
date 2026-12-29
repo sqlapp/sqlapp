@@ -32,6 +32,7 @@ import dev.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import dev.sqlapp.data.schemas.Difference;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaObjectProperties;
+import dev.sqlapp.data.schemas.State;
 import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
 
@@ -82,11 +83,27 @@ public abstract class AbstractAlterCatalogFactory<S extends AbstractSqlBuilder<?
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		List<SqlOperation> sqlList = list();
 		Map<String, Difference<?>> allDiff = difference.toDifference().getChangedProperties(this.getDialect());
+		List<DbObjectDifference> deletedPartitionSchemes = list();
+		List<DbObjectDifference> deletedPartitionFunctions = list();
 		for (String name : getAlterCollectionOrder()) {
 			DbObjectDifferenceCollection collectionDiff = (DbObjectDifferenceCollection) allDiff.get(name);
 			if (collectionDiff != null) {
-				addAlterObjects(name, collectionDiff, sqlList);
+				if (SchemaObjectProperties.PARTITION_SCHEMES.getLabel().equals(name)) {
+					sqlList.addAll(createDiffSql(collectionDiff.getList(State.Added, State.Modified)));
+					deletedPartitionSchemes.addAll(collectionDiff.getList(State.Deleted));
+				} else if (SchemaObjectProperties.PARTITION_FUNCTIONS.getLabel().equals(name)) {
+					sqlList.addAll(createDiffSql(collectionDiff.getList(State.Added, State.Modified)));
+					deletedPartitionFunctions.addAll(collectionDiff.getList(State.Deleted));
+				} else {
+					addAlterObjects(name, collectionDiff, sqlList);
+				}
 			}
+		}
+		if (!deletedPartitionSchemes.isEmpty()) {
+			sqlList.addAll(createDiffSql(deletedPartitionSchemes));
+		}
+		if (!deletedPartitionFunctions.isEmpty()) {
+			sqlList.addAll(createDiffSql(deletedPartitionFunctions));
 		}
 		if (difference.getOriginal() instanceof Catalog orig && difference.getTarget() instanceof Catalog tgt) {
 			sqlList = NamedTypeDependencyOrder.orderDiffOperations(orig, tgt, sqlList);

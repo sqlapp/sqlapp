@@ -35,7 +35,7 @@ function renderSource(text, relative) {
         const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(relative), pathname));
         const repositoryPath = resolved.replace(/^ja\//, '');
         const target = path.join(repo, repositoryPath);
-        if (repositoryPath.startsWith('docs/examples/') && !pathname.endsWith('.md')) {
+        if ((repositoryPath.startsWith('docs/examples/') || repositoryPath.startsWith('design/logo/')) && !pathname.endsWith('.md')) {
           return staticLink(`/${repositoryPath}${hash ? '#' + hash : ''}`);
         }
         if (!pathname.endsWith('.md') || !fs.existsSync(target) || !published.has(repositoryPath) || repositoryPath.startsWith('site/') || repositoryPath.startsWith('examples/')) {
@@ -64,6 +64,11 @@ for (const file of walk(path.join(site, 'pages'))) {
 }
 const publicDir = path.join(out, 'public');
 fs.mkdirSync(publicDir, { recursive: true });
+for (const name of ['sqlapp-desktop-icon.svg', 'sqlapp-logo-dark.png']) {
+  const destination = path.join(publicDir, 'design/logo', name);
+  fs.mkdirSync(path.dirname(destination), { recursive: true });
+  fs.copyFileSync(path.join(repo, 'design/logo', name), destination);
+}
 fs.cpSync(path.join(repo, 'docs/examples'), path.join(publicDir, 'docs/examples'), { recursive: true, filter: p => !p.includes('__pycache__') });
 for (const name of ['demo', 'offline-demo', 'offline-change', 'offline-migration']) {
   const source = path.join(repo, 'build/docs', name);

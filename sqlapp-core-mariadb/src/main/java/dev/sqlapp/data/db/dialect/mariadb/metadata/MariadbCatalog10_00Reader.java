@@ -22,6 +22,9 @@ package dev.sqlapp.data.db.dialect.mariadb.metadata;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.metadata.MySqlCatalog564Reader;
 import dev.sqlapp.data.db.metadata.SchemaReader;
+import dev.sqlapp.data.db.metadata.RoutinePrivilegeReader;
+import dev.sqlapp.data.db.metadata.ObjectPrivilegeReader;
+import dev.sqlapp.data.db.metadata.ColumnPrivilegeReader;
 
 public class MariadbCatalog10_00Reader extends MySqlCatalog564Reader {
 
@@ -32,5 +35,20 @@ public class MariadbCatalog10_00Reader extends MySqlCatalog564Reader {
 	@Override
 	protected SchemaReader newSchemaReader() {
 		return new MariadbSchema10_00Reader(this.getDialect());
+	}
+
+	@Override
+	protected RoutinePrivilegeReader newRoutinePrivilegeReader() {
+		return new MariadbRoutinePrivilegeReader(getDialect());
+	}
+
+	@Override
+	protected ObjectPrivilegeReader newObjectPrivilegeReader() {
+		return new MariadbObjectPrivilegeReader(getDialect());
+	}
+
+	@Override
+	protected ColumnPrivilegeReader newColumnPrivilegeReader() {
+		return new MariadbColumnPrivilegeReader(getDialect());
 	}
 }

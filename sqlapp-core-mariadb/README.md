@@ -1,5 +1,173 @@
 # MariaDB dialect enhancement
 
+## Table, view and column privileges
+
+MariaDB 10.0+ reads explicit table/view and column grants through the Catalog
+ObjectPrivilege and ColumnPrivilege readers, using one query per reader.
+Generate GRANT/REVOKE with the existing registry entry point:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.createSqlRequired(privilege, SqlType.GRANT);
+```
+
+The schema and object name are required; column grants also require a column.
+User identities retain both user and host, including anonymous users. Hostless
+roles require 10.0.5+ and preserve `GRANTEE_KIND=ROLE` in `specifics` through XML.
+Existing users, roles and target objects are prerequisites for replay.
+
+Readers require SELECT on Host, User, Db, Table_name and Table_priv in
+`mysql.tables_priv`; column reads also need Host, User, Db, Table_name,
+Column_name and Column_priv in `mysql.columns_priv`. From 10.0.5 both readers
+also require Host, User and is_role in `mysql.user`. Credential columns are
+not needed. Missing permission or unresolved identities fail explicitly.
+The 10.0.0–10.0.4 queries omit the role catalog column.
+
+Only direct grants are represented; global/database privileges, inherited role
+rights and grantor provenance are outside this scope. Empty table privilege
+sets are not expanded from aggregated column privileges. A lone Grant bit is
+represented as ObjectPrivilege with privilege `GRANT OPTION`. The legacy
+catalog token Delete versioning rows becomes `DELETE HISTORY`, supported by
+the 10.3+ factory for engines with system-versioned tables.
+
+MariaDB stores column WITH GRANT OPTION at table scope. ColumnPrivilege
+grantable therefore reflects the table's Grant bit, and generated grants with
+that flag include a warning comment. Revoking a column privilege does not
+revoke the table's Grant bit: explicitly REVOKE the ObjectPrivilege
+`GRANT OPTION` when removing delegation. GRANT without the flag is additive
+and does not downgrade an existing option. Restore an exact snapshot onto a
+clean privilege state, or explicitly revoke obsolete privileges/options first.
+See [GRANT](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/grant),
+[tables_priv](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-tables_priv-table)
+and [columns_priv](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-columns_priv-table).
+
+On 2026-12-30, `MariadbTablePrivilegeDockerTest` passed on disposable 10.0.38,
+10.1.48, 10.3.39, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J
+4.0.0. It covers users, roles, anonymous accounts, PUBLIC on 11.4+, standalone
+grant options, column grant-option scope, history deletion on 10.3+,
+XML/revoke/regrant, NO_BACKSLASH_ESCAPES, filters and column-limited SELECT
+permissions. The pre-role catalog path is unit-tested only; no external or
+production database was used.
+
+## Role memberships
+
+MariaDB 10.0.5+ reads direct role memberships, including role-to-role edges and
+WITH ADMIN OPTION, through `dialect.getCatalogReader().getRoleMemberReader()`.
+Full Catalog reads populate `catalog.getRoleMembers()`. The reader uses one
+query joining `mysql.roles_mapping` and `mysql.user`; it does not expand
+inherited/transitive edges or issue queries for individual users or roles.
+User names include the host. Role names are raw, hostless identifiers and keep
+`GRANTEE_KIND=ROLE` in `specifics` through Schema XML round trips.
+
+Use the SQL registry's `SqlType.GRANT` or `SqlType.REVOKE` for ordinary additive
+membership changes. GRANT can add ADMIN OPTION but does not remove an existing
+one. Neither operation changes saved default roles. A member with its default
+flag set emits a SQL warning explaining this separation.
+For metadata restoration, use the explicit native factory:
+
+```java
+var members = dialect.getCatalogReader().getRoleMemberReader().getAll(connection);
+MariadbGrantRoleMemberFactory grants = dialect.createSqlFactoryRegistry()
+    .getSqlFactory(new RoleMember(), SqlType.GRANT);
+var operations = grants.createRestoreSql(members);
+```
+
+Supply ALL direct memberships for each included recipient. This generates
+grants, restores exact ADMIN OPTION flags (including downgrades), then sets one
+default role or NONE for each included user. Omitted recipients are untouched;
+unrelated existing edges are not revoked. Duplicate edges with conflicting
+flags and multiple defaults for one user fail before SQL is returned. Accounts
+and roles must already exist; this feature does not create them. Generated SQL
+is not executed and makes no atomic-publication guarantee.
+
+For individual changes, `createAdminOptionSql(member, false)` removes only the
+admin option and retains the edge. `createDefaultRoleSql(account, roleName)`
+sets a user's default explicitly; pass null for the role name to clear it.
+Default roles and the `mysql.user.default_role` column require 10.1.1+;
+10.0 readers never reference that column. Offline 10.1 resolution needs the
+patch version to enable defaults. A default-role request against an older or
+unqualified 10.1 dialect fails explicitly. The new 10.1.1 dialect and numeric
+TINYINT(1) variant use the same boundary.
+
+The default flag describes only defaults attached to current direct edges.
+MariaDB retains a saved default after its edge is revoked or its role is
+dropped; that dormant setting is outside the RoleMember model. Use the explicit
+default-role operation when such a saved setting must be cleared. Roles cannot
+have a user default role.
+
+To filter, `setGrantee` accepts a quoted user/host account or a raw role name.
+Use `MariadbRoleMemberReader.setGranteeRoleName` for a raw role name beginning
+with a quote character. Setting both filters, malformed accounts and blank
+role filters fail explicitly. Filter values are bound, not concatenated SQL.
+
+The dedicated reader needs SELECT on Host, User, Role and Admin_option in
+`mysql.roles_mapping`, and Host, User and is_role in `mysql.user`; 10.1.1+ also
+needs default_role. Credential fields are not selected. Missing permissions or
+unresolved principal kinds fail rather than returning partial membership data.
+Applying GRANT/REVOKE requires authority to administer the role; changing another
+user's default also needs the server's mysql privilege-table write permission.
+See [role mappings](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-roles_mapping-table),
+[REVOKE](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/revoke)
+and the [10.1.1 default-role introduction](https://mariadb.org/mariadb-10-1-1-default-roles/).
+
+On 2026-12-30, `MariadbRoleMemberDockerTest` passed on disposable MariaDB
+10.0.38, 10.1.48, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0.
+It covers host-specific users, nested roles, quoting, XML round trips,
+GRANT/REVOKE, admin-only downgrades, explicit default restoration/clearing,
+saved defaults after REVOKE, untouched recipients, bound filters, missing
+permissions, column-limited reads and rejection of unauthorized GRANT.
+10.0.5 and 10.1.1 introduction boundaries are unit-tested; those exact early
+patches were not run on a server. MySQL-compatible products retain their
+existing membership providers; only the MariaDB module enables these factories.
+
+## Routine privileges
+
+MariaDB 10.0+ reads explicit FUNCTION and PROCEDURE privileges through
+`dialect.getCatalogReader().getRoutinePrivilegeReader()`; a full Catalog read
+also loads them into `catalog.getRoutinePrivileges()`. Generate each privilege
+with the ordinary SQL registry using `SqlType.GRANT` or `SqlType.REVOKE`.
+The reader fetches all requested routines in one query from `mysql.procs_priv`.
+It preserves EXECUTE, ALTER ROUTINE, WITH GRANT OPTION and standalone GRANT
+OPTION, and distinguishes a function and procedure with the same name.
+
+User grantees retain both user and host. Hostless role grantees are supported
+from 10.0.5, using `mysql.user.is_role`; earlier readers never reference that
+column. Role metadata keeps the raw role name and `GRANTEE_KIND=ROLE` in
+`specifics`, so XML round trips also retain the correct GRANT/REVOKE syntax.
+For hand-authored grants, use a `Role` grantee or set `GRANTEE_KIND=ROLE`;
+ordinary user grants use the existing quoted user/host account identity.
+Roles and accounts must already exist: this feature does not create them or
+change role memberships. PUBLIC grants use the same hostless role representation.
+
+Reading requires SELECT on the Host, User, Db, Routine_name, Routine_type and
+Proc_priv columns of `mysql.procs_priv` and, from 10.0.5, the Host, User and
+is_role columns of `mysql.user`. No password, authentication plugin or hash
+column is selected. An inaccessible catalog fails explicitly rather than
+returning an empty or partial privilege list. Global/database-level inherited
+privileges and grantor provenance are not replayed by this reader.
+PACKAGE/PACKAGE BODY grants remain unsupported and fail with an explicit error
+if encountered; they are not silently omitted.
+
+The model and Schema XML format are unchanged. A full MariaDB Catalog read now
+includes routine privileges and requires the SELECT permissions above. MySQL,
+Aurora MySQL, TiDB and OceanBase keep their existing reader selection and
+account syntax. See the MariaDB references for
+[routine grant storage](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-procs_priv-table),
+[role identity](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-user-table)
+and [GRANT](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/grant).
+
+On 2026-12-30, `MariadbRoutinePrivilegeDockerTest` passed on disposable servers
+10.0.38, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with MariaDB Connector/J 4.0.0.
+It covers users with distinct hosts, hostless roles, PUBLIC on 11.4+, quoted
+names, grant-only rows, grant options on users and roles, GRANT/REVOKE and XML
+round trips, NO_BACKSLASH_ESCAPES, missing SELECT permission and column-limited
+catalog access. On 11.4+, it also verifies explicit failure on a package grant.
+The pre-role 10.0.5 boundary is covered by unit SQL tests; 10.0.0–10.0.4 was not
+run on a server. Account/role creation and membership replay remain outside
+this feature. Local container connections explicitly disable TLS because these
+test containers have no TLS configuration; production connection settings are
+unchanged.
+
 ## Transform models
 
 MariaDB 10.5+ supports VIEW, TABLE and INCREMENTAL through the existing

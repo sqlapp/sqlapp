@@ -23,6 +23,8 @@ The working tree contained uncommitted work, which is counted: openGauss synonym
 
 Source review on 2026-12-29 corrected openGauss Package to `OK`; the rest of the compiled inventory above was not rerun.
 
+SQL Server Synonym was updated to `OK` on 2026-12-30 after adding CREATE, DROP and target replacement for SQL Server 2005 and later. See the [module scope and limitations](../../sqlapp-core-sqlserver/README.md#synonyms-sql-server-2005-and-later). This object is excluded from the summary counts.
+
 ## Summary
 
 Number of features by mark, without the table of objects that PostgreSQL does not have. `N/A` includes `—`. Because the features are chosen from the PostgreSQL side, the numbers do not measure the quality of a dialect.
@@ -43,7 +45,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 30 | 5 | 4 | 11 | 0 |
+| MariaDB | 34 | 2 | 3 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
@@ -155,7 +157,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
-| SQL Server | N/A | Read | N/A | Read | TODO | N/A |
+| SQL Server | N/A | OK | N/A | Read | TODO | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
 | Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
@@ -203,7 +205,7 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
-| MariaDB | Read | TODO | Read | Read | Read | Gen | N/A | OK |
+| MariaDB | Read | OK | Read | OK | OK | OK | N/A | OK |
 | TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -223,7 +225,13 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL and MariaDB routine privileges means that the inherited MySQL generator exists without a reader.
+On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL routine privileges means that the inherited MySQL generator exists without a reader.
+
+MariaDB routine privileges were updated to `OK` on 2026-12-30: FUNCTION/PROCEDURE grants are read in one batch and generated for user accounts and hostless roles, retaining grant options. PACKAGE/PACKAGE BODY grants fail explicitly rather than being omitted. See the [scope and required SELECT permissions](../../sqlapp-core-mariadb/README.md#routine-privileges).
+
+MariaDB role membership was updated to `OK` on 2026-12-30. Direct user/role edges and ADMIN OPTION are read in one batch and generated from 10.0.5. Default roles require 10.1.1 and are restored explicitly, separately from additive grants. Role creation remains `Read`. See the [membership scope and limits](../../sqlapp-core-mariadb/README.md#role-memberships).
+
+MariaDB table/view and column privileges were updated to `OK` on 2026-12-30. Direct grants are read in one batch per reader and generated for users and roles. Column grant options have table-wide scope. See the [permissions and replay limits](../../sqlapp-core-mariadb/README.md#table-view-and-column-privileges).
 
 ## Data transfer and Transform
 

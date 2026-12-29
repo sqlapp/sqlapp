@@ -179,11 +179,19 @@ public final class PostgresPartitionChanges {
 	}
 
 	private static List<Change> compared(DbObjectDifference difference, List<Change> changes) {
+		List<Change> filtered = changes;
 		if (!DefaultSchemaEqualsHandler.isComparePartitions(difference)) {
 			// partitions are left out of the comparison; a partition key change stays
-			return changes.stream().filter(change -> change.parent() == null).toList();
+			filtered = filtered.stream().filter(change -> change.parent() == null).toList();
 		}
-		return changes;
+		if (!DefaultSchemaEqualsHandler.isRemovePartitioning(difference)) {
+			// target omits partitioning while DB table is partitioned: preserved by default
+			filtered = filtered.stream()
+					.filter(change -> !(change.parent() == null && !"(not partitioned)".equals(change.before())
+							&& "(not partitioned)".equals(change.after())))
+					.toList();
+		}
+		return filtered;
 	}
 
 	/**

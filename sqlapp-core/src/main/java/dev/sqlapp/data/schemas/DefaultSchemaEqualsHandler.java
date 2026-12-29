@@ -19,6 +19,11 @@
 
 package dev.sqlapp.data.schemas;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import dev.sqlapp.util.CommonUtils;
+
 /**
  * スキーマ比較用のデフォルトのハンドラー
  * 
@@ -26,6 +31,12 @@ package dev.sqlapp.data.schemas;
  *
  */
 public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
+
+	private static final Logger logger = LogManager.getLogger(DefaultSchemaEqualsHandler.class);
+
+	private static final String POSTGRES_PARTITION_BY_SPECIFIC = "postgres.partitionBy";
+
+	private static final String FILE_GROUP_NAME_SPECIFIC = "FILE_GROUP_NAME";
 
 	/**
 	 * Next sequence/identity values. They advance with every insert, so comparing
@@ -48,6 +59,13 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	 * a warning instead of stopping the SQL generation.
 	 */
 	private boolean skipPartitionChanges = false;
+
+	/**
+	 * Whether omitting {@link Partitioning} on the target removes DB-side
+	 * partitioning. Defaults to false: DB-side partitioning and its supporting
+	 * objects are preserved as no-diff when omitted on the target.
+	 */
+	private boolean removePartitioning = false;
 
 	public DefaultSchemaEqualsHandler() {
 		super(SchemaProperties.CREATED_AT.getLabel(), SchemaProperties.LAST_ALTERED_AT.getLabel(),
@@ -92,7 +110,7 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	 * the maintenance created, with their rows.
 	 * <p>
 	 * Left out are, for a partitioned table on both sides, its partitions as tables
-	 * (PostgreSQL {@code PARTITION OF}) and the {@link Partition} and
+	 * (PostgreSQL {@code PARTITION OF}), at every level, and the {@link Partition} and
 	 * {@link SubPartition} elements of its {@link Partitioning}. A new partitioned
 	 * table is still created with its partitions, and the partition key of a table
 	 * is still compared.
@@ -120,6 +138,17 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	@Override
 	protected boolean excludes(final DbObjectCollection<?> originals, final DbObjectCollection<?> targets,
 			final Object original, final Object target) {
+		if (!removePartitioning && target == null) {
+			if (original instanceof PartitionScheme scheme && originals instanceof PartitionSchemeCollection origSchemes
+					&& targets instanceof PartitionSchemeCollection targetSchemes) {
+				return isPartitionSchemePreserved(origSchemes.getParent(), targetSchemes.getParent(), scheme);
+			}
+			if (original instanceof PartitionFunction function
+					&& originals instanceof PartitionFunctionCollection origFuncs
+					&& targets instanceof PartitionFunctionCollection targetFuncs) {
+				return isPartitionFunctionPreserved(origFuncs.getParent(), targetFuncs.getParent(), function);
+			}
+		}
 		if (comparePartitions) {
 			return false;
 		}
@@ -139,8 +168,34 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 		}
 		// a partition as a table: left out while its partitioned table is on both
 		// sides; with a new or dropped partitioned table it goes with that table
-		final PartitionParent parent = !isEmpty(beforeParent) ? beforeParent : afterParent;
-		return hasTable(originals, parent) && hasTable(targets, parent);
+		final boolean fromBefore = !isEmpty(beforeParent);
+		return hasCommonAncestor(originals, targets, fromBefore ? originals : targets,
+				fromBefore ? beforeParent : afterParent);
+	}
+
+	/**
+	 * Follows the partition parents upwards. A partition of a partition has a
+	 * parent that is itself left out and is on one side only, so the direct parent
+	 * alone does not tell that its partitioned table is on both sides.
+	 *
+	 * @param side the tables that the partition belongs to
+	 * @return true when a table above the partition is on both sides
+	 */
+	private static boolean hasCommonAncestor(final DbObjectCollection<?> originals,
+			final DbObjectCollection<?> targets, final DbObjectCollection<?> side, PartitionParent parent) {
+		final java.util.Set<Table> visited = java.util.Collections
+				.newSetFromMap(new java.util.IdentityHashMap<>());
+		while (!isEmpty(parent)) {
+			if (findTable(originals, parent) != null && findTable(targets, parent) != null) {
+				return true;
+			}
+			final Table table = findTable(side, parent);
+			if (table == null || !visited.add(table)) {
+				return false;
+			}
+			parent = table.getPartitionParent();
+		}
+		return false;
 	}
 
 	private static boolean isEmpty(final PartitionParent parent) {
@@ -148,29 +203,27 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 	}
 
 	/**
-	 * @return true when the partitioned table of {@code parent} is in the schema of
-	 *         {@code tables} or in another schema of its catalog
+	 * @return the partitioned table of {@code parent} in the schema of
+	 *         {@code tables} or in another schema of its catalog, or {@code null}
 	 */
-	private static boolean hasTable(final DbObjectCollection<?> tables, final PartitionParent parent) {
+	private static Table findTable(final DbObjectCollection<?> tables, final PartitionParent parent) {
 		if (!(tables instanceof TableCollection collection)) {
-			return false;
+			return null;
 		}
 		final Schema schema = collection.getParent();
 		final String schemaName = parent.getSchemaName();
 		if (schema == null || schemaName == null || schemaName.equalsIgnoreCase(schema.getName())) {
-			if (collection.get(parent.getTableName()) != null) {
-				return true;
-			}
-			if (schema == null || schemaName == null) {
-				return false;
+			final Table table = collection.get(parent.getTableName());
+			if (table != null || schema == null || schemaName == null) {
+				return table;
 			}
 		}
 		final Catalog catalog = schema.getCatalog();
 		if (catalog == null) {
-			return false;
+			return null;
 		}
 		final Schema other = catalog.getSchemas().get(schemaName);
-		return other != null && other.getTables().get(parent.getTableName()) != null;
+		return other == null ? null : other.getTables().get(parent.getTableName());
 	}
 
 	/**
@@ -208,6 +261,42 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 				&& handler.isSkipPartitionChanges();
 	}
 
+	/**
+	 * @return true when omitting {@link Partitioning} on the target removes
+	 *         DB-side partitioning instead of preserving it. Defaults to false.
+	 */
+	public boolean isRemovePartitioning() {
+		return removePartitioning;
+	}
+
+	/**
+	 * Controls whether omitting {@link Partitioning} on the target removes DB-side
+	 * partitioning. By default ({@code false}), when the database table is
+	 * partitioned and the target table omits {@link Partitioning}, the schema diff
+	 * treats the table partitioning, its aligned index/constraint placement, and
+	 * referenced {@link PartitionScheme}/{@link PartitionFunction} objects as
+	 * unchanged. Set to {@code true} to explicitly remove partitioning.
+	 *
+	 * @param removePartitioning true to remove DB-side partitioning when omitted on
+	 *                           the target
+	 * @return this
+	 */
+	public DefaultSchemaEqualsHandler setRemovePartitioning(final boolean removePartitioning) {
+		this.removePartitioning = removePartitioning;
+		return this;
+	}
+
+	/**
+	 * @param difference a difference
+	 * @return true when the difference was computed with a
+	 *         {@link DefaultSchemaEqualsHandler} that removes omitted partitioning,
+	 *         or with another equals handler
+	 */
+	public static boolean isRemovePartitioning(final DbObjectDifference difference) {
+		return difference == null || !(difference.getUsedEqualsHandler() instanceof DefaultSchemaEqualsHandler handler)
+				|| handler.isRemovePartitioning();
+	}
+
 	@Override
 	public boolean valueEquals(final String propertyName, final Object object1, final Object object2,
 			final Object value1, final Object value2, final java.util.function.BooleanSupplier p) {
@@ -224,7 +313,139 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 				return true;
 			}
 		}
+		if (!removePartitioning) {
+			if (object1 instanceof Table before && object2 instanceof Table after) {
+				if (SchemaObjectProperties.PARTITIONING.getLabel().equals(propertyName)
+						&& value1 instanceof Partitioning && value2 == null) {
+					if (logger.isInfoEnabled()) {
+						logger.info("Preserving DB-side partitioning on table {} because target omits partitioning"
+								+ " (set removePartitioning=true to remove)", qualifiedTableName(before));
+					}
+					return true;
+				}
+				if (isPreservedPartitionedTable(before, after)) {
+					if (SchemaProperties.TABLE_SPACE_NAME.getLabel().equals(propertyName)) {
+						return true;
+					}
+					if (SchemaProperties.SPECIFICS.getLabel().equals(propertyName) && value1 instanceof DbInfo info1
+							&& value2 instanceof DbInfo info2
+							&& CommonUtils.isEmpty(info2.get(POSTGRES_PARTITION_BY_SPECIFIC))) {
+						return specificsEqualIgnoring(info1, info2, POSTGRES_PARTITION_BY_SPECIFIC);
+					}
+				}
+			} else if (object1 instanceof Index before && object2 instanceof Index after) {
+				if (SchemaObjectProperties.PARTITIONING.getLabel().equals(propertyName)
+						&& value1 instanceof Partitioning && value2 == null) {
+					return true;
+				}
+				final Table beforeTable = before.getAncestor(Table.class);
+				final Table afterTable = after.getAncestor(Table.class);
+				if (after.getPartitioning() == null
+						&& (before.getPartitioning() != null || isPreservedPartitionedTable(beforeTable, afterTable))) {
+					if (SchemaProperties.TABLE_SPACE_NAME.getLabel().equals(propertyName)) {
+						return true;
+					}
+					if (SchemaProperties.SPECIFICS.getLabel().equals(propertyName) && value1 instanceof DbInfo info1
+							&& value2 instanceof DbInfo info2 && (before.getPartitioning() != null
+									|| matchesOrEmptyPartitionScheme(info1, beforeTable))) {
+						return specificsEqualIgnoring(info1, info2, FILE_GROUP_NAME_SPECIFIC);
+					}
+				}
+			} else if (object1 instanceof UniqueConstraint before && object2 instanceof UniqueConstraint after) {
+				final Table beforeTable = before.getAncestor(Table.class);
+				final Table afterTable = after.getAncestor(Table.class);
+				if (SchemaProperties.SPECIFICS.getLabel().equals(propertyName) && value1 instanceof DbInfo info1
+						&& value2 instanceof DbInfo info2 && isPreservedPartitionedTable(beforeTable, afterTable)
+						&& matchesOrEmptyPartitionScheme(info1, beforeTable)) {
+					return specificsEqualIgnoring(info1, info2, FILE_GROUP_NAME_SPECIFIC);
+				}
+			}
+		}
 		return super.valueEquals(propertyName, object1, object2, value1, value2, p);
+	}
+
+	private boolean isPreservedPartitionedTable(final Table before, final Table after) {
+		return !removePartitioning && before != null && after != null && before.getPartitioning() != null
+				&& after.getPartitioning() == null;
+	}
+
+	private boolean isPartitionSchemePreserved(final Catalog origCatalog, final Catalog targetCatalog,
+			final PartitionScheme scheme) {
+		if (origCatalog == null || targetCatalog == null || scheme == null || CommonUtils.isEmpty(scheme.getName())) {
+			return false;
+		}
+		final String schemeName = scheme.getName();
+		for (final Schema origSchema : origCatalog.getSchemas()) {
+			final Schema targetSchema = targetCatalog.getSchemas().get(origSchema.getName());
+			if (targetSchema == null) {
+				continue;
+			}
+			for (final Table origTable : origSchema.getTables()) {
+				final Table targetTable = targetSchema.getTables().get(origTable.getName());
+				if (targetTable == null) {
+					continue;
+				}
+				if (isPreservedPartitionedTable(origTable, targetTable)
+						&& schemeName.equalsIgnoreCase(origTable.getPartitioning().getPartitionSchemeName())) {
+					return true;
+				}
+				for (final Index origIndex : origTable.getIndexes()) {
+					final Index targetIndex = targetTable.getIndexes().get(origIndex.getName());
+					if (targetIndex != null && origIndex.getPartitioning() != null
+							&& targetIndex.getPartitioning() == null
+							&& schemeName.equalsIgnoreCase(origIndex.getPartitioning().getPartitionSchemeName())) {
+						return true;
+					}
+				}
+			}
+		}
+		return false;
+	}
+
+	private boolean isPartitionFunctionPreserved(final Catalog origCatalog, final Catalog targetCatalog,
+			final PartitionFunction function) {
+		if (origCatalog == null || targetCatalog == null || function == null
+				|| CommonUtils.isEmpty(function.getName())) {
+			return false;
+		}
+		final String functionName = function.getName();
+		for (final PartitionScheme scheme : origCatalog.getPartitionSchemes()) {
+			if (functionName.equalsIgnoreCase(scheme.getPartitionFunctionName())
+					&& isPartitionSchemePreserved(origCatalog, targetCatalog, scheme)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean matchesOrEmptyPartitionScheme(final DbInfo info1, final Table beforeTable) {
+		final String fg = info1 == null ? null : info1.get(FILE_GROUP_NAME_SPECIFIC);
+		if (CommonUtils.isEmpty(fg)) {
+			return true;
+		}
+		final Partitioning partitioning = beforeTable == null ? null : beforeTable.getPartitioning();
+		final String scheme = partitioning == null ? null : partitioning.getPartitionSchemeName();
+		return !CommonUtils.isEmpty(scheme) && fg.equalsIgnoreCase(scheme);
+	}
+
+	private static boolean specificsEqualIgnoring(final DbInfo info1, final DbInfo info2, final String ignoredKey) {
+		if (info1 == info2) {
+			return true;
+		}
+		if (info1 == null || info2 == null) {
+			final DbInfo present = info1 != null ? info1 : info2;
+			return present.isEmpty() || (present.size() == 1 && present.containsKey(ignoredKey));
+		}
+		final DbInfo copy1 = info1.clone();
+		final DbInfo copy2 = info2.clone();
+		copy1.remove(ignoredKey);
+		copy2.remove(ignoredKey);
+		return copy1.equals(copy2);
+	}
+
+	private static String qualifiedTableName(final Table table) {
+		return CommonUtils.isEmpty(table.getSchemaName()) ? table.getName()
+				: table.getSchemaName() + "." + table.getName();
 	}
 
 	@Override

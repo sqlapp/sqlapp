@@ -1,5 +1,40 @@
 # SQL Server dialect
 
+## Synonyms (SQL Server 2005 and later)
+
+Synonyms support metadata reading, CREATE, DROP and target changes through the
+regular Schema diff. SQL Server 2000 remains unsupported for synonyms. The
+reader keeps the complete one- to four-part base object name in `objectName`;
+generation decodes and quotes each part, including escaped brackets, dots inside
+quoted names and omitted middle qualifiers such as `database..object`.
+For hand-authored models, set `objectSchemaName` and `objectName` to separate raw
+schema and object identifiers, or leave `objectSchemaName` unset and use a
+multipart identifier in `objectName`. `dbLinkName` is not used; remote targets
+use a four-part `objectName`. The target need not exist at CREATE time.
+
+There is no ALTER SYNONYM statement. A target change generates DROP followed by
+CREATE and a SQL warning about lost object permissions. Reapply synonym grants
+after replacement; explicit ownership and extended properties are not restored
+either. Execute both statements in a caller-owned transaction when atomic
+replacement is required. Rename and schema/catalog moves are rejected by the
+replacement factory. A no-op diff emits no SQL. Invalid or missing targets fail
+before any replacement operations are returned.
+
+CREATE requires CREATE SYNONYM permission and ownership of the destination
+schema or ALTER permission on it; DROP requires ownership or appropriate
+CONTROL/ALTER SCHEMA permission. See Microsoft's
+[CREATE SYNONYM](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-synonym-transact-sql)
+and [DROP SYNONYM](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-synonym-transact-sql)
+references. Azure SQL Database and Azure SQL Managed Instance are not verified
+by the local container test; their remote/cross-database target restrictions
+still apply. SQL Server 2005–2016 is covered by version-boundary SQL tests, not
+live-engine execution of this feature.
+
+On 2026-12-30, `SqlServerSynonymDockerTest` passed on disposable SQL Server 2017
+and 2025 containers: metadata/CREATE round trips, quoted multipart names,
+target changes, missing CREATE permission, grant loss and caller rollback.
+The test does not verify access to a remote linked-server target.
+
 ## sqlapp Transform {#sqlapp-transform}
 
 SQL Server 2016+ supports VIEW, TABLE and INCREMENTAL migration models through
@@ -294,6 +329,17 @@ filegroup configuration; the generator does not guess filegroups or move data.
 No SQL is executed by generation. Callers manage transactions and propagate any
 execution errors. Opt-in database tests cover boundary changes, scheme dependency
 failure, scheme/function deletion and repeated guarded DROP.
+
+### Partition scheme of a table
+
+A table diff that adds, removes or changes the partition scheme or partitioning
+column is applied only through the clustered index: give the target table a
+clustered index (not a primary key or unique constraint) with the same scheme and
+column, and the index difference creates that index there. To make a table nonpartitioned, the
+clustered index must name its filegroup. Any other change of the placement fails
+with an `IllegalArgumentException` instead of being ignored;
+`setSkipPartitionChanges(true)` of `DefaultSchemaEqualsHandler` leaves it out with a
+warning comment. Constraint changes in the same table diff are always generated.
 
 ### NEXT USED for Partition Schemes
 
