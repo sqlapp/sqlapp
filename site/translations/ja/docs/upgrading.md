@@ -5,6 +5,33 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## PostgreSQL 派生製品のルーチン reader 拡張 {#postgresql-derived-routine-reader-extensions}
+
+ルーチンメタデータは引数や戻り値の型ごとに SELECT を実行しなくなりました。
+PostgreSQL 派生製品の関数・関数ファミリー・ルーチン権限の reader は、一回の読み取り内で遅延取得した型カタログのスナップショットを共有します。
+スキーマをまたぐ型も含め、呼び出し後に破棄します。追加設定は不要です。
+公開されている PostgresUtils の型一括検索も一回のクエリで取得し、要求順序・重複・引数状態の独立性を保持します。
+
+独自のメタデータ reader サブクラスは、次の protected フックで呼び出し単位の `PostgresTypeLookup` を受け取り、スーパークラスへ渡すよう更新してください。
+
+- `createFunction(ExResultSet, PostgresTypeLookup)` と
+  `setArguments(ExResultSet, Function, PostgresTypeLookup)`。
+- `setReturningRecordType(ExResultSet, Function, PostgresTypeLookup)`。
+- `createFunctionFamily(ExResultSet, PostgresTypeLookup)` と
+  `createPrivilege(ExResultSet, PostgresTypeLookup)`。従来の Connection を受け取るシグネチャを置き換えます。
+
+組み込みの openGauss と EDB Oracle のオーバーライドは同時に更新しています。EDB SPL の定義は引き続き型クエリを必要としません。
+このリファクタリングに伴う Schema XML や Gradle 設定形式の変更はありません。
+
+openGauss B では、引用されたネイティブ型名の大文字小文字・エスケープ・内部空白を、正規化と型照合の過程で保持するようになりました。
+過去のエクスポートで大文字化された型名は、コピー元から再エクスポートしてください。破損した XML だけでは元の表記を復元できません。
+共有の Schema XML 正規化も、所有する Dialect が設定される前のバッククォート付き型名を、外側の配列を含めて保持します。
+
+openGauss B の複合型は、enum・domain・配列の属性で dolphin が実行計画に失敗するサーバー生成の完全な定義ではなく、照合を含む構造化属性として読み取ります。
+再作成には完全なメタデータ読み取り（`getAllFull`）と SQL ファクトリーを使用し、これらの複合型の `Type.definition` が設定されていることを前提にしないでください。
+XML の形式は変わりませんが、新しいエクスポートには従来欠けていた属性の照合情報が含まれる場合があります。
+検証したバージョンと範囲は[Docker 検証記録](development/roadmap-history.md#docker-follow-up)を参照してください。
+
 ## 名前付き型参照と SQL コメント実行 {#named-type-references-and-sql-comment-execution}
 
 - **`SqlType.COMMENT` 操作を JDBC へ送信しないように変更しました。**

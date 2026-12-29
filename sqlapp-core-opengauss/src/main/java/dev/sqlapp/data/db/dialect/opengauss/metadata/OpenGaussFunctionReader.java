@@ -5,6 +5,7 @@ import java.sql.SQLException;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres84FunctionReader;
+import dev.sqlapp.data.db.dialect.postgres.metadata.PostgresTypeLookup;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
@@ -23,8 +24,8 @@ public class OpenGaussFunctionReader extends Postgres84FunctionReader {
 	}
 
 	@Override
-	protected Function createFunction(final ExResultSet rs) throws SQLException {
-		final Function function = super.createFunction(rs);
+	protected Function createFunction(final ExResultSet rs, final PostgresTypeLookup types) throws SQLException {
+		final Function function = super.createFunction(rs, types);
 		if ("p".equals(getString(rs, "prokind"))) {
 			function.setDefinition(withoutTerminator(getString(rs, "functiondef")));
 			function.getSpecifics().put("ROUTINE_KIND", "PROCEDURE");

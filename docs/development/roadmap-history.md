@@ -29,6 +29,109 @@ database/version has been verified. The remaining scope is tracked in the
 | COBOL extraction | Partly implemented | [Extraction guide](../gradle-plugin/normalization-and-legacy-migration.md); spanned records, complex ODO, shipped JEF tables and a PL/I reader remain outside the implemented scope. |
 | PostgreSQL administration tools | Out of scope | Core support through PostgreSQL 18 is separate from command-line administration tools and server configuration. |
 
+## Routine metadata inventory
+
+Recorded on 2026-12-29, independently of the named-type references workstream.
+
+- PostgreSQL function, function-family and routine-privilege readers now use one
+  lazy, invocation-local type-catalog snapshot for all return and argument
+  types. This reads the catalog across schemas, not only types owned by the
+  selected routine schema. Empty reads do not load it, no snapshot survives a
+  read, and EDB SPL definition-only paths still need no type query.
+- Public bulk OID lookup uses one query, validates unsigned OIDs before JDBC,
+  preserves request order and duplicates, and returns independent arguments.
+  Catalog failures and missing types fail explicitly.
+- openGauss B native type-name normalization and matching now preserve quoted
+  case, escaped backquotes and internal spaces. The added regression test
+  failed with an uppercased name before the fix and passes after it.
+- At the initial unit-only inventory, the openGauss B composite-type failure
+  remained open: the existing integration fixture read attributes alone. The
+  Docker follow-up below reproduces the failure and records its correction.
+
+Implementation evidence: [lookup](../../sqlapp-core-postgres/src/main/java/dev/sqlapp/data/db/dialect/postgres/metadata/PostgresTypeLookup.java),
+[query-count tests](../../sqlapp-core-postgres/src/test/java/dev/sqlapp/data/db/dialect/postgres/metadata/PostgresRoutineQueryCountTest.java),
+[openGauss parsing tests](../../sqlapp-core-opengauss/src/test/java/dev/sqlapp/data/db/dialect/opengauss/metadata/OpenGaussMetadataParsingTest.java),
+and [existing B-mode integration boundary](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/opengauss/OpenGaussNamedTypeColumnTest.java).
+Protected reader-hook signature changes are listed in [Upgrading](../upgrading.md#postgresql-derived-routine-reader-extensions).
+
+Verification used Java 25 and the wrapper with the repository-local cache:
+
+```powershell
+.\gradlew.bat --gradle-user-home .gradle-user-home :sqlapp-core-postgres:test --tests '*PostgresRoutineQueryCountTest' --tests '*PostgresRoutineTypeIdentityTest' --offline --console=plain
+.\gradlew.bat --gradle-user-home .gradle-user-home :sqlapp-core-opengauss:test --tests '*OpenGaussMetadataParsingTest' --offline --console=plain
+.\gradlew.bat --gradle-user-home .gradle-user-home :sqlapp-core-postgres:test :sqlapp-core-opengauss:test --offline --console=plain
+.\gradlew.bat --gradle-user-home .gradle-user-home :sqlapp-core-edb-oracle:test :sqlapp-core-cockroach:test :sqlapp-core-yugabyte:test :sqlapp-core-aurora-postgres:test :sqlapp-core-alloydb:test --offline --console=plain
+```
+
+All listed final commands passed. Server-dependent PostgreSQL and Yugabyte
+tests were skipped by their existing gates. An initial offline attempt lacked
+the plugin-publish artifact; dependency resolution succeeded online and later
+runs passed offline. Test-fixture setup/compilation failures were corrected
+before the final runs. No external database or container was accessed during
+this initial unit-only stage. The full repository build was not run.
+
+### Docker follow-up
+
+The maintainer subsequently authorized Docker verification. The target was the
+local Rancher Desktop engine, reached over the Windows named pipe; no existing
+database or production service was used. Containers were disposable and reuse
+was disabled.
+
+- PostgreSQL 14 and 18.4: PostgresRoutineMetadataDockerTest reads 26 routines
+  with cross-schema quoted enum names, array arguments, defaults and TABLE
+  returns. It also reads routine privileges; each reader uses one type-catalog
+  query for its whole selection.
+- openGauss 6.0.0 and 7.0.0-RC3: OpenGaussRoutineMetadataDockerTest reads 25
+  routines in each of PG and B modes with one type query. Its B-mode composite
+  includes enum, domain and array attributes and verifies inventory, XML
+  persistence and DDL recreation, including internal identifier spaces.
+- The original composite failure was reproduced on 7.0.0-RC3. The B inventory
+  no longer asks dolphin to generate a complete definition; the existing
+  batched attribute reader retains collation and the SQL factory recreates the
+  type. PG-mode inventory selection remains unchanged.
+- XML testing exposed a second loss of backquoted type-name whitespace before
+  dialect attachment. SchemaUtils now preserves those names, including outer
+  arrays, without changing ordinary scalar aliases or enum literal handling.
+- The bulk OID query retains its required nonempty-list contract. A separate
+  routine-catalog resource supplies the intentional full snapshot, rather
+  than treating an empty OID selection as an unfiltered query.
+
+Additional evidence: [PostgreSQL Docker tests](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/postgres/PostgresRoutineMetadataDockerTest.java),
+[openGauss Docker tests](../../sqlapp-core-dialect-test/src/dockerTest/java/dev/sqlapp/data/db/dialect/test/opengauss/OpenGaussRoutineMetadataDockerTest.java)
+and [B inventory query](../../sqlapp-core-opengauss/src/main/resources/dev/sqlapp/data/db/dialect/opengauss/metadata/typesB.sql).
+The images are postgres:14, postgres:18.4,
+opengauss/opengauss-server:7.0.0-RC3.B025 and enmotech/opengauss:6.0.0.
+
+The initial broader PostgreSQL run found stale fixture expectations: unissued
+sequences require a catalog query plus one batched state read, and an unquoted
+mixed-case materialized-view name is folded to lower case. The fixtures now
+check the correct identity and assert that the single state query contains
+every requested sequence. Stale test-class output was removed with the
+dialect-test module's clean task. A full core run also caught the OID-resource
+contract discrepancy described above; it was corrected without weakening the
+resource-contract test.
+
+Final results: the PostgreSQL 14/18.4 and openGauss 7.0 selection completed
+13 tests successfully and skipped the host-dependent NUMA test; the final
+openGauss 6.0 run passed all three tests. Normal module reports show zero
+failures: core 3,117 tests (one skipped), MySQL 508 (eight skipped), MariaDB
+146 (eight skipped), PostgreSQL 771 (28 skipped), openGauss 58, and EDB Oracle
+47. The standard server-gated tests remained skipped; these counts do not
+claim that all optional database suites ran.
+
+The final combined command and successful retry were:
+
+```powershell
+.\gradlew.bat --gradle-user-home .gradle-user-home :sqlapp-core:test :sqlapp-core-postgres:test :sqlapp-core-opengauss:test :sqlapp-core-edb-oracle:test :sqlapp-core-dialect-test:dockerTest --tests '*postgres.PostgresRoutineMetadataDockerTest' --tests '*postgres.PostgresMetadataReaderTest' --tests '*postgres.Postgres140MetadataReaderTest' --tests '*opengauss.OpenGaussRoutineMetadataDockerTest' --continue --offline --console=plain
+.\gradlew.bat --gradle-user-home .gradle-user-home :sqlapp-core-postgres:test :sqlapp-core-dialect-test:dockerTest --tests '*opengauss.OpenGaussRoutineMetadataDockerTest' -PopenGaussTestImage=enmotech/opengauss:6.0.0 --offline --console=plain
+```
+
+The combined command's Docker task passed, but its PostgreSQL module worker
+temporarily failed to load EqualsUtils. The class was confirmed present in
+the JAR, and the retry passed both the module and Docker tasks without a code
+change for that failure. No full repository build or real EDB server test was
+run. Test containers were confirmed stopped after verification.
+
 ## Collation schema objects
 
 Columns and catalogs currently retain a collation name, but the shared Schema

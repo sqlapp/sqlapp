@@ -311,28 +311,43 @@ public class PostgresUtils extends ReaderUtils {
 	 * @return 型情報
 	 */
 	public static NamedArgument getTypeInfoById(Connection connection, final Dialect dialect, final String typeId) {
+		return getTypeInfoById(connection, dialect, new String[] { typeId }).getFirst();
+	}
+
+	static long typeOid(String typeId) {
 		long oid = Long.parseLong(typeId);
 		if (oid < 0 || oid > 0xffffffffL) {
 			throw new IllegalArgumentException("PostgreSQL type OID must be an unsigned 32-bit value: " + typeId);
 		}
-		SqlNode node = getSqlNodeCache().getString("typeById.sql");
+		return oid;
+	}
+
+	static NamedArgument requireType(Map<Long, NamedArgument> types, long oid) {
+		NamedArgument type = types.get(oid);
+		if (type == null)
+			throw new IllegalArgumentException("PostgreSQL type OID not found: " + oid);
+		return type;
+	}
+
+	static Map<Long, NamedArgument> readTypeInfo(Connection connection, Dialect dialect, List<Long> typeIds) {
+		Map<Long, NamedArgument> result = new java.util.LinkedHashMap<>();
+		if (typeIds != null && typeIds.isEmpty())
+			return result;
+		SqlNode node = getSqlNodeCache().getString(typeIds == null ? "routineTypeCatalog.sql" : "typeById.sql");
 		final ParametersContext context = new ParametersContext();
-		context.put("typeId", oid);
-		final NamedArgument obj = new NamedArgument();
-		obj.setDialect(dialect);
-		execute(connection, node, context, new ResultSetNextHandler() {
+		context.put("typeId", typeIds);
+		dialect.withMetadataConnection(connection, c -> execute(c, node, context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
+				NamedArgument obj = new NamedArgument();
 				String typeName = rs.getString("type_name");
 				obj.setDialect(dialect);
 				obj.setDataTypeName(typeName);
 				obj.setArrayDimension(rs.getInt("array_dimension"));
+				result.put(typeOid(rs.getString("oid")), obj);
 			}
-		});
-		if (obj.getDataTypeName() == null && obj.getDataType() == null) {
-			throw new IllegalArgumentException("PostgreSQL type OID not found: " + typeId);
-		}
-		return obj;
+		}));
+		return result;
 	}
 
 	static String typeName(NamedArgument argument) {
@@ -343,9 +358,11 @@ public class PostgresUtils extends ReaderUtils {
 
 	public static List<NamedArgument> getTypeInfoById(Connection connection, final Dialect dialect,
 			final String... typeIds) {
+		List<Long> oids = java.util.Arrays.stream(typeIds).map(PostgresUtils::typeOid).distinct().toList();
+		Map<Long, NamedArgument> types = readTypeInfo(connection, dialect, oids);
 		List<NamedArgument> result = list();
 		for (String typeId : typeIds) {
-			NamedArgument routineArgument = getTypeInfoById(connection, dialect, typeId);
+			NamedArgument routineArgument = requireType(types, typeOid(typeId)).clone();
 			result.add(routineArgument);
 		}
 		return result;
@@ -353,9 +370,13 @@ public class PostgresUtils extends ReaderUtils {
 
 	public static List<NamedArgument> getTypeInfoById(Connection connection, final Dialect dialect,
 			final String[] typeIds, String[] argNames, String[] argModes) {
-		List<NamedArgument> result = list();
-		for (int i = 0; i < typeIds.length; i++) {
-			NamedArgument routineArgument = getTypeInfoById(connection, dialect, typeIds[i]);
+		return setArgumentProperties(getTypeInfoById(connection, dialect, typeIds), argNames, argModes, null, true);
+	}
+
+	static List<NamedArgument> setArgumentProperties(List<NamedArgument> result, String[] argNames,
+			String[] argModes, String[] argDefaults, boolean unwrapNames) {
+		for (int i = 0; i < result.size(); i++) {
+			NamedArgument routineArgument = result.get(i);
 			if (!isEmpty(argModes) && argModes.length > i) {
 				String mode = argModes[i];
 				if ("o".equalsIgnoreCase(mode)) {
@@ -365,37 +386,18 @@ public class PostgresUtils extends ReaderUtils {
 				}
 			}
 			if (!isEmpty(argNames) && argNames.length > i) {
-				String name = CommonUtils.unwrap(argNames[i], "\"");
+				String name = unwrapNames ? CommonUtils.unwrap(argNames[i], "\"") : argNames[i];
 				routineArgument.setName(name);
 			}
-			result.add(routineArgument);
+			if (!isEmpty(argDefaults) && argDefaults.length > i)
+				routineArgument.setDefaultValue(argDefaults[i]);
 		}
 		return result;
 	}
 
 	public static List<NamedArgument> getTypeInfoById(Connection connection, final Dialect dialect,
 			final String[] typeIds, String[] argNames, String[] argModes, String[] argDefaults) {
-		List<NamedArgument> result = list();
-		for (int i = 0; i < typeIds.length; i++) {
-			NamedArgument routineArgument = getTypeInfoById(connection, dialect, typeIds[i]);
-			if (!isEmpty(argModes) && argModes.length > i) {
-				String mode = argModes[i];
-				if ("o".equalsIgnoreCase(mode)) {
-					routineArgument.setDirection(ParameterDirection.Output);
-				} else if ("io".equalsIgnoreCase(mode)) {
-					routineArgument.setDirection(ParameterDirection.Inout);
-				}
-			}
-			if (!isEmpty(argDefaults) && argDefaults.length > i) {
-				routineArgument.setDefaultValue(argDefaults[i]);
-			}
-			if (!isEmpty(argNames) && argNames.length > i) {
-				String name = argNames[i];
-				routineArgument.setName(name);
-			}
-			result.add(routineArgument);
-		}
-		return result;
+		return setArgumentProperties(getTypeInfoById(connection, dialect, typeIds), argNames, argModes, argDefaults, false);
 	}
 
 	protected static JdbcQueryHandler execute(final Connection connection, SqlNode node,

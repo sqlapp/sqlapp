@@ -4,6 +4,7 @@ package dev.sqlapp.data.db.dialect.edb.oracle.metadata;
 import java.sql.SQLException;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres110FunctionReader;
+import dev.sqlapp.data.db.dialect.postgres.metadata.PostgresTypeLookup;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.jdbc.ExResultSet;
 
@@ -14,9 +15,9 @@ public class EdbOracleFunctionReader extends Postgres110FunctionReader {
 	}
 
 	@Override
-	protected Function createFunction(ExResultSet rs) throws SQLException {
+	protected Function createFunction(ExResultSet rs, PostgresTypeLookup types) throws SQLException {
 		if (!"edbspl".equalsIgnoreCase(getString(rs, "lanname")))
-			return super.createFunction(rs);
+			return super.createFunction(rs, types);
 		var function = new Function(getString(rs, "function_name"));
 		function.setDialect(getDialect());
 		function.setCatalogName(getString(rs, "function_catalog"));

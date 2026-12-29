@@ -13,7 +13,7 @@ implemented features retain only open work and necessary context here.
 
 For the next shared-model work, use the proposed design's delivery order as a
 discussion basis: named-type references first, then nested types, enum label
-ordering and vector precision, followed by Spanner references and broader
+storage and vector precision, followed by Spanner references and broader
 objects. This is a recommendation pending design agreement, not a new approval
 or a release schedule. Destructive-copy verification and advanced Oracle work
 are separate workstreams; neither is a prerequisite for that shared-model work.
@@ -22,6 +22,27 @@ The first workstream is implemented for Phases A and B per the
 [named-type references specification](named-type-references-spec.md), covering
 Type/Domain identity, explicit rename behavior and DDL dependencies; nested
 types and cross-schema moves remain deferred.
+
+## Next actionable work
+
+The following queue separates reproducible defects from extensions that still
+need design agreement. Named-type references are tracked independently in their
+specification. The [routine metadata inventory](roadmap-history.md#routine-metadata-inventory)
+records the PostgreSQL query-count, quoted-type XML and openGauss composite
+inventory fixes, including [Docker verification](roadmap-history.md#docker-follow-up).
+
+| Priority | Work | Completion gate |
+| --- | --- | --- |
+| Next | H2 nested ROW fields and bounded LIST; Vertica SET and complex elements | Agree on the shared type extension, verify Vertica catalog/version boundaries, and test XML, diff and DDL together with existing nested-type consumers. |
+| Next | Enum label text storage across dialects | Choose one stored form and update readers, DDL and fixtures together. Label-order comparison is already implemented; do not reopen it as missing model support. |
+| Next | Vector element precision | Agree on the common element kind, verify HANA HALF_VECTOR catalog/version/limit boundaries, and update Oracle, Db2, HANA and SQL Server consumers together. |
+| Later | Spanner rename-sensitive table/column references | Extend shared identity/rename/dependency handling before replacing existing specifics; retain current metadata and DDL behavior. |
+| On demand | Destructive-copy verification, advanced Oracle features and COBOL follow-ups | Select a concrete migration use case and define its guarantees and required database/file fixtures before implementation. |
+
+Shared collation definitions, inherited constraint provenance, property graphs,
+external access and operational objects remain deferred to their own designs.
+Shipped JEF tables are an input dependency on the user's environment,
+not a promise to distribute vendor code tables.
 
 ## Collation schema objects
 

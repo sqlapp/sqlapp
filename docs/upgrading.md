@@ -8,6 +8,45 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## PostgreSQL-derived routine reader extensions
+
+Routine metadata no longer performs a SELECT for each argument or return type.
+PostgreSQL-derived function, function-family and routine-privilege readers share
+a lazy type-catalog snapshot within each read. The snapshot includes cross-schema
+types and is discarded after the invocation; no configuration is required.
+The public PostgresUtils bulk type lookup also uses one query and preserves
+request order, duplicates and independent argument state.
+
+Custom metadata-reader subclasses must update these protected hooks to accept
+an invocation-local `PostgresTypeLookup` and pass it to the superclass:
+
+- `createFunction(ExResultSet, PostgresTypeLookup)` and
+  `setArguments(ExResultSet, Function, PostgresTypeLookup)`;
+- `setReturningRecordType(ExResultSet, Function, PostgresTypeLookup)`;
+- `createFunctionFamily(ExResultSet, PostgresTypeLookup)` and
+  `createPrivilege(ExResultSet, PostgresTypeLookup)` replace their former
+  Connection-based signatures.
+
+Built-in openGauss and EDB Oracle overrides are updated together. EDB SPL
+definitions still need no type query. No Schema XML or Gradle configuration
+format changes accompany this refactoring.
+
+In openGauss B, quoted native type names now retain their original case,
+escaping and internal whitespace during normalization and type matching.
+Previously exported names that were uppercased must be re-exported from the
+source; the original spelling cannot be recovered from corrupted XML alone.
+Shared Schema XML normalization also preserves backquoted names before their
+owning dialect is attached, including outer arrays.
+
+openGauss B composite types are now read as structured attributes, including
+collation, instead of a server-generated complete definition that dolphin can
+fail to plan for enum/domain/array attributes. Use full metadata reads
+(`getAllFull`) and the SQL factories for recreation; do not require
+`Type.definition` to be populated for these composites. The XML shape is
+unchanged, but new exports can contain previously missing attribute collations.
+See the [Docker verification record](development/roadmap-history.md#docker-follow-up)
+for the tested versions and boundaries.
+
 ## Named-type references and SQL comment execution
 
 - **`SqlType.COMMENT` operations are no longer executed against JDBC.**

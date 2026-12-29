@@ -38,15 +38,26 @@ public final class PostgresMetadataRegressionAssertions {
 				reader.setReaderOptions(new ReaderOptions());
 				reader.setSchemaName(schema);
 				var count = new AtomicInteger();
-				var counted = CountingJdbc.wrap(connection, text -> true, count);
+				List<String> queries = new ArrayList<>();
+				var counted = CountingJdbc.wrap(connection, text -> {
+					queries.add(text);
+					return true;
+				}, count);
 				reader.setObjectName("Seq '0");
 				assertEquals(1, reader.getAllFull(counted).size());
-				assertEquals(major >= 10 ? 1 : 2, count.get());
+				// Unissued modern sequences need one batched is_called read in addition
+				// to the catalog query; older versions batch all sequence state there.
+				assertEquals(2, count.get());
+				assertTrue(queries.getLast().contains("is_called"));
 				count.set(0);
+				queries.clear();
 				reader.setObjectName(null);
 				var sequences = reader.getAllFull(counted);
 				assertEquals(3, sequences.size());
-				assertEquals(major >= 10 ? 1 : 2, count.get(), "Sequence query count must not grow with object count");
+				assertEquals(2, count.get(), "Sequence query count must not grow with object count");
+				assertTrue(queries.getLast().contains("is_called"));
+				for (int i = 0; i < 3; i++)
+					assertTrue(queries.getLast().contains("Seq '" + i), "one state query must contain every sequence");
 				var registry = dialect.createSqlFactoryRegistry();
 				registry.getOptions().setDecorateSchemaName(true);
 				for (var sequence : sequences) {

@@ -9,6 +9,28 @@ import org.junit.jupiter.api.Test;
 
 class OpenGaussMetadataParsingTest {
 	@Test
+	void preservesBackquotedNativeTypeNamesInBMode() throws Exception {
+		var dialect = new dev.sqlapp.data.db.dialect.opengauss.OpenGaussB(7, 0, 0);
+		for (String name : new String[] { "`StateType`", "s.`StateType`", "`Other.Schema`.`a``b  c`[]" }) {
+			assertEquals(name, dialect.normalizeDataTypeName("  " + name + "  "));
+			assertEquals(name, new dev.sqlapp.data.schemas.Column("c").setDialect(dialect)
+					.setDataTypeName(name).getDataTypeName());
+			assertEquals(name, new dev.sqlapp.data.schemas.NamedArgument().setDialect(dialect)
+					.setDataTypeName(name).getDataTypeName());
+			var schema = new dev.sqlapp.data.schemas.Schema("app").setDialect(dialect);
+			var type = new dev.sqlapp.data.schemas.Type("owner").setDialect(dialect);
+			type.getColumns().add(new dev.sqlapp.data.schemas.TypeColumn("field").setDialect(dialect).setDataTypeName(name));
+			schema.getTypes().add(type);
+			dev.sqlapp.data.schemas.Schema restored = dev.sqlapp.data.schemas.SchemaUtils
+					.readXml(new java.io.StringReader(schema.asXml()));
+			assertEquals(name, restored.getTypes().getFirst().getColumns().getFirst().getDataTypeName());
+		}
+		assertEquals("VARCHAR(20)", dialect.normalizeDataTypeName("varchar ( 20 )"));
+		assertEquals("ENUM('a`b','it''s`ok')", dialect.normalizeDataTypeName("enum('a`b', 'it''s`ok')"));
+		assertNull(dialect.normalizeDataTypeName(null));
+	}
+
+	@Test
 	void parsesStorageOptionArrays() {
 		assertEquals(List.of("orientation=row", "compression=no"),
 				OpenGaussTableReader.parseTextArray("{orientation=row,compression=no}"));
