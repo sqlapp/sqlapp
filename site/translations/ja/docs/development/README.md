@@ -18,7 +18,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | EntityのJSON自動変換、Map対応、未知プロパティ制御を確認する | [Entity JSONプロパティマッピング](sqlapp-jdbc-json-mapping-spec.md) |
 | SchemaからJava実行時Entityを生成する提案を確認する | [Entity生成仕様](sqlapp-jdbc-entity-generation-spec.md) |
 | Schema XMLをER図で編集する機能の提案を確認する | [Schema designer仕様](schema-designer-spec.md) |
-| 表の改名宣言の提案を確認する | [表の改名宣言](table-renames-spec.md) |
+| 表の改名宣言の作業を続ける | [表の改名宣言](table-renames-spec.md) |
 | Windows、macOS、Linux向けデスクトップ配布の提案を確認する | [デスクトップ配布](desktop-distribution-spec.md) |
 | sqlapp-jdbcによるCSV・TSVファイル取り込みの設計を確認する | [sqlapp-jdbcのファイル取り込み](sqlapp-jdbc-file-import.md) |
 | 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |
@@ -57,6 +57,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | SQLスプリッターの引用符とセッションの方針を確認する | [SQLスプリッターのレビュー](sql-splitter-review.md) |
 | 2-way SQL の構文とパーサーの規則、およびその理由を確認する | [Two-way SQL before 1.0（英語の仕様）](../../../../../docs/development/two-way-sql-v1-spec.md) |
 | 共有ユーティリティの変更と変換のルールを確認する | [共有ユーティリティの動作](utilities.md) |
+| 横断的な設定機構と不変デフォルトの仕様を確認する | [横断的な設定と不変デフォルト](cross-cutting-configuration-spec.md) |
 | デフォルト値の移行の提案を確認する | [デフォルト値の移行](default-value-migration.md) |
 | Accessの複合列の設計と未完了の検証を確認する | [Accessの複合列](access-complex-columns.md) |
 | Db2 LUWのメタデータとDDLの再作成を確認する | [Db2 Dialectの対応範囲](../../sqlapp-core-db2/docs/dialect-parity.md) |

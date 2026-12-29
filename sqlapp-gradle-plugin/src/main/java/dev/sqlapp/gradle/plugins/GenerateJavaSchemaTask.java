@@ -98,7 +98,7 @@ public abstract class GenerateJavaSchemaTask extends AbstractTask<GenerateJavaSc
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
-	public abstract RegularFileProperty getColumnRenamesFile();
+	public abstract RegularFileProperty getRenamesFile();
 
 	/** Drops managed objects that are no longer declared; false by default. */
 	@Input
@@ -143,7 +143,7 @@ public abstract class GenerateJavaSchemaTask extends AbstractTask<GenerateJavaSc
 		command.setManagedScopeFile(file(getManagedScopeFile()));
 		command.setSupplementFiles(List.copyOf(getSupplementFiles().getFiles()));
 		command.setDropsFile(file(getDropsFile()));
-		command.setColumnRenamesFile(file(getColumnRenamesFile()));
+		command.setRenamesFile(file(getRenamesFile()));
 		command.setCompleteScope(getCompleteScope().get());
 		command.setDefaultSchema(getDefaultSchema().getOrNull());
 		command.setNameCase(getNameCase().getOrNull());

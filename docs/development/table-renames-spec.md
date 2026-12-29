@@ -2,11 +2,15 @@
 
 [Development index](README.md) · [Column rename declarations](../gradle-plugin/column-renames.md) · [Schema designer](schema-designer-spec.md)
 
-Status: proposed; not implemented. Updated: 2026-12-28.
+Status: delivery 1 implemented, with its documentation; `synchronizeSchema` and the
+remaining dialects (delivery 2) are not. Updated: 2026-12-29.
+
+Server databases were checked by SQL text only. The rename SQL of PostgreSQL, MySQL,
+MariaDB, Oracle and SQL Server has not been run on a server.
 
 The maintainer has agreed to provide declared table renames before stage 3 of the
 Schema designer, and to rename the settings to `renameDetection` and `renamesFile`.
-The other rules on this page are proposals.
+See the [user guide](../gradle-plugin/column-renames.md#table-renames).
 
 ## Purpose
 
@@ -22,7 +26,7 @@ that the generated SQL keeps the table.
 
 ## Declaration
 
-Use the existing file. `tables:` is already reserved in it and is an error today.
+Use the existing file with a `tables:` list.
 
 ```yaml
 formatVersion: 1
@@ -41,16 +45,14 @@ columns:
 
 - `catalog`, `schema` and `note` are optional. Names are compared exactly, as for
   columns; a missing part means "not set".
-- A column declaration names the table as it was **before** the change, also when the
-  table itself is renamed. Reversing the file for version-down SQL must therefore
-  also change the table name in the column declarations.
+- A column declaration can name the table by its old or its new name. This is
+  unambiguous, because the new name cannot exist before the change, and it needs no
+  special case when the file is reversed for version-down SQL.
 - The declarations are used with `EXPLICIT`. With `NONE` or `INFER` they are an error,
   as column declarations are.
 
-The settings `columnRenameDetection` and `columnRenamesFile` would then have names
-that are too narrow. Rename them to `renameDetection` and `renamesFile` everywhere in
-the same change, without keeping the old names, as the compatibility policy before 1.0
-allows.
+The settings are named `renameDetection` and `renamesFile`. The old names
+`columnRenameDetection` and `columnRenamesFile` were removed.
 
 ## Checks
 
@@ -98,7 +100,7 @@ Put this step in `sqlapp-core`, so that every consumer uses the same result:
 | `synchronizeSchema` | Rename first; an applied declaration is only a warning on the next run |
 | `diffSchemaXml` | Show the rename instead of a deleted and an added table |
 | `diagnoseDdlRisk` | New change kind for a renamed table, with `renameSource`; no dropped-table finding |
-| `generateJavaSchema` and the sqlapp-jdbc Schema declaration | Both use the column mechanism; decide whether they accept table renames |
+| `generateJavaSchema` and the sqlapp-jdbc Schema declaration | Error for table renames; open whether they should accept them |
 | Swing comparison and migration plan | Added with stage 3 of the Schema designer |
 
 ## Dialects

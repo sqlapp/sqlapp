@@ -36,6 +36,6 @@ class RoutineArgumentDifferenceTest {
 		after.getColumns().clear();
 		after.getColumns().add(new Column("z").setDataType(DataType.VARCHAR));
 		assertThrows(IllegalArgumentException.class, () -> before.diff(after,
-				new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER)));
+				new DefaultSchemaEqualsHandler().setRenameDetection(RenameDetection.INFER)));
 	}
 }

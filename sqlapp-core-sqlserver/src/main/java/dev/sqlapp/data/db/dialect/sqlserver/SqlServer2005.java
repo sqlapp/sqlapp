@@ -275,4 +275,9 @@ public class SqlServer2005 extends SqlServer2000 {
 	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
 		return new dev.sqlapp.data.db.dialect.sqlserver.maintenance.SqlServerIndexMaintenanceSupport();
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return true;
+	}
 }

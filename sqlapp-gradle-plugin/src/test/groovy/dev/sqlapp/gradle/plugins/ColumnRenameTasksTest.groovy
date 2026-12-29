@@ -54,8 +54,8 @@ columns:
 			outputAsMultiFiles = false
 			withVersionDown = true
 			outputDirectory = output
-			columnRenameDetection = "EXPLICIT"
-			columnRenamesFile = declarations
+			renameDetection = "EXPLICIT"
+			renamesFile = declarations
 		}.get().exec()
 		String sql = output.text.toUpperCase()
 		assertFalse(sql.contains("DROP"), sql)
@@ -72,15 +72,15 @@ columns:
 		def diff = project.tasks.register("diffSchemaXml", DiffSchemaXmlTask) {
 			originalFile = before
 			targetFile = after
-			columnRenamesFile = declarations
+			renamesFile = declarations
 		}.get()
 		def e = assertThrows(RuntimeException) { diff.exec() }
 		assertTrue(e.message.contains("EXPLICIT"), e.message)
 		project.tasks.register("diffExplicit", DiffSchemaXmlTask) {
 			originalFile = before
 			targetFile = after
-			columnRenameDetection = "explicit"
-			columnRenamesFile = declarations
+			renameDetection = "explicit"
+			renamesFile = declarations
 		}.get().exec()
 	}
 
@@ -111,9 +111,9 @@ columns:
 				password = ""
 			}
 			if (detection != null) {
-				columnRenameDetection = detection
+				renameDetection = detection
 			}
-			columnRenamesFile = declarations
+			renamesFile = declarations
 		}.get()
 		PrintStream out = System.out
 		ByteArrayOutputStream buffer = new ByteArrayOutputStream()

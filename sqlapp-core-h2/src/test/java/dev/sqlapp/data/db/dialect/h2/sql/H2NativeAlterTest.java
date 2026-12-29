@@ -60,7 +60,7 @@ class H2NativeAlterTest {
 			var operations = registry.createSql(
 					original.diff(target,
 							new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-									.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+									.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)),
 					SqlType.ALTER);
 			assertFalse(operations.isEmpty());
 			if (action.equals("renameType"))

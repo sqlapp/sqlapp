@@ -19,7 +19,7 @@ import dev.sqlapp.data.diagnostics.DiagnosticSeverity;
 import dev.sqlapp.data.diagnostics.DiagnosticSuppression;
 import dev.sqlapp.data.diagnostics.DiagnosticTarget;
 import dev.sqlapp.data.diagnostics.SeverityThreshold;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -36,8 +36,8 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  * sarifReportFile: reports/ddl-risk.sarif
  * databaseProduct: PostgreSQL      # only when the Schema XML does not record it
  * databaseVersion: "16"
- * columnRenameDetection: NONE     # NONE (default), INFER or EXPLICIT, as used for generateDiffSql
- * columnRenamesFile: renames.yaml # column rename declarations, with EXPLICIT
+ * renameDetection: NONE     # NONE (default), INFER or EXPLICIT, as used for generateDiffSql
+ * renamesFile: renames.yaml # column rename declarations, with EXPLICIT
  * policy:
  *   failOnSeverity: ERROR          # INFO, WARNING, ERROR or NONE
  *   failOnIndeterminate: false
@@ -65,7 +65,7 @@ public final class DdlRiskConfigurationFile {
 
 	private static final Set<String> ROOT_KEYS = Set.of("formatVersion", "beforeSchemaFile", "afterSchemaFile",
 			"reportFile", "markdownReportFile", "sarifReportFile", "databaseProduct", "databaseVersion",
-			"columnRenameDetection", "columnRenamesFile", "policy", "sqlFiles", "inputNotes", "liveData");
+			"renameDetection", "renamesFile", "policy", "sqlFiles", "inputNotes", "liveData");
 	private static final Set<String> POLICY_KEYS = Set.of("failOnSeverity", "failOnIndeterminate", "ruleSeverities",
 			"suppressions", "failOnLiveDataFailure");
 	private static final Set<String> LIVE_DATA_KEYS = Set.of("enabled", "queryTimeoutSeconds");
@@ -80,7 +80,7 @@ public final class DdlRiskConfigurationFile {
 	/** Configuration read from a file. Paths are absolute or {@code null}. */
 	public record Configuration(File beforeSchemaFile, File afterSchemaFile, File reportFile, File markdownReportFile,
 			File sarifReportFile, String databaseProduct, String databaseVersion,
-			ColumnRenameDetection columnRenameDetection, File columnRenamesFile, DiagnosticPolicy policy,
+			RenameDetection renameDetection, File renamesFile, DiagnosticPolicy policy,
 			boolean policySet, List<File> sqlFiles, List<String> inputNotes, LiveDataSettings liveData) {
 		public Configuration {
 			sqlFiles = List.copyOf(sqlFiles);
@@ -122,16 +122,16 @@ public final class DdlRiskConfigurationFile {
 		final File sarif = path(root, "sarifReportFile", base, false, errors);
 		final String product = scalar(root, "databaseProduct", "", errors);
 		final String version = scalar(root, "databaseVersion", "", errors);
-		ColumnRenameDetection renames = ColumnRenameDetection.NONE;
-		final String renameText = scalar(root, "columnRenameDetection", "", errors);
+		RenameDetection renames = RenameDetection.NONE;
+		final String renameText = scalar(root, "renameDetection", "", errors);
 		if (renameText != null) {
 			try {
 				renames = renameDetection(renameText);
 			} catch (final DiagnosticConfigurationException e) {
-				errors.add("columnRenameDetection: NONE, INFER or EXPLICIT is required: " + renameText);
+				errors.add("renameDetection: NONE, INFER or EXPLICIT is required: " + renameText);
 			}
 		}
-		final File renamesFile = path(root, "columnRenamesFile", base, false, errors);
+		final File renamesFile = path(root, "renamesFile", base, false, errors);
 		PolicySettings policy = new PolicySettings(DiagnosticPolicy.DEFAULT, false, false, false);
 		final JsonNode policyNode = root.get("policy");
 		if (policyNode != null && !policyNode.isNull()) {
@@ -207,12 +207,12 @@ public final class DdlRiskConfigurationFile {
 	}
 
 	/** Parses NONE, INFER or EXPLICIT. */
-	public static ColumnRenameDetection renameDetection(final String value) {
+	public static RenameDetection renameDetection(final String value) {
 		try {
-			return ColumnRenameDetection.valueOf(value.strip().toUpperCase(Locale.ROOT));
+			return RenameDetection.valueOf(value.strip().toUpperCase(Locale.ROOT));
 		} catch (final IllegalArgumentException e) {
 			throw new DiagnosticConfigurationException(
-					"columnRenameDetection must be NONE, INFER or EXPLICIT: " + value);
+					"renameDetection must be NONE, INFER or EXPLICIT: " + value);
 		}
 	}
 

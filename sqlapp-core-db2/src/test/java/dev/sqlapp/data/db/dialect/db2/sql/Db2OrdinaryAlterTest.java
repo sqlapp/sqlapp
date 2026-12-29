@@ -20,7 +20,7 @@ class Db2OrdinaryAlterTest {
 		SqlFactory<Table> factory = DialectHolder.Db2_1110Dialect.createSqlFactoryRegistry().getSqlFactory(after,
 				SqlType.ALTER);
 		return factory.createDiffSql(before.diff(after, new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-				.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
+				.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)));
 	}
 
 	private List<String> sql(Table before, Table after) {

@@ -543,4 +543,9 @@ public class DuckDb extends Dialect {
 	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
 		return new dev.sqlapp.data.db.dialect.duckdb.purge.DuckDbMaintenanceSessionSupport();
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return true;
+	}
 }

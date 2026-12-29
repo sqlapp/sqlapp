@@ -203,8 +203,8 @@ markdownReportFile: reports/ddl-risk.md
 sarifReportFile: reports/ddl-risk.sarif   # for CI, see SARIF reports for CI
 databaseProduct: PostgreSQL   # only when the Schema XML does not record it
 databaseVersion: "16"
-columnRenameDetection: NONE   # NONE (default), INFER or EXPLICIT, as used to generate the SQL
-columnRenamesFile: schema/renames.yaml   # declared renames, only with EXPLICIT
+renameDetection: NONE   # NONE (default), INFER or EXPLICIT, as used to generate the SQL
+renamesFile: schema/renames.yaml   # declared renames, only with EXPLICIT
 sqlFiles: [migrations/V3__manual.sql]
 policy:
   failOnSeverity: ERROR
@@ -237,7 +237,7 @@ failure report with `execution.status: FAILED` is written to `reportFile`. Repor
 are written atomically in UTF-8, and a report path equal to an input is rejected.
 
 The JSON report (`artifactType: sqlapp.ddl-risk-report`, `formatVersion: 1`)
-contains the inputs with their SHA-256 (including `columnRenamesFile`), the ruleset, the database conditions, the
+contains the inputs with their SHA-256 (including `renamesFile`), the ruleset, the database conditions, the
 effective policy, coverage, a summary, every change, every rule evaluation, the
 findings, the configuration diagnostics and `liveData` (whether the checks ran,
 their conditions and every check). The summary can be recomputed from the
@@ -264,12 +264,14 @@ throws for a failed policy; it returns `policyPassed() == false`. Add
 
 - The schema diff does not infer column renames by default, so a renamed column is
   diagnosed as a dropped column (`DDL002`) and an added one. To keep its values,
-  declare the rename and use `columnRenameDetection` `EXPLICIT` with
-  `columnRenamesFile`, for both `generateDiffSql` and `diagnoseDdlRisk`; see
+  declare the rename and use `renameDetection` `EXPLICIT` with
+  `renamesFile`, for both `generateDiffSql` and `diagnoseDdlRisk`; see
   [column rename declarations](column-renames.md). A declared rename is reported as
   `RENAME_COLUMN` with `renameSource` `DECLARED` and no `DDL002`. If the SQL is
   generated with `INFER`, set the same value here; inferred renames are reported
   with `renameSource` `INFERRED` and a note to confirm that a rename is intended.
+- A renamed table is a dropped and an added table unless it is
+  [declared](column-renames.md#table-renames); then it is reported as `RENAME_TABLE`.
 - The diff compares two states of one database. For a migration between products,
   use the [database migration assessment](database-migration-assessment.md).
 - The design and later stages are in the

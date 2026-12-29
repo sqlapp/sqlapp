@@ -44,6 +44,25 @@ omits it during automatic column selection and rejects explicit selection.
 FileExport CSV can be imported unchanged when its exported columns provide the
 required keys/values; identity handling still requires its existing options.
 
+## Rename settings and declared table renames
+
+The rename settings now also cover tables and have new names. The old names are not
+accepted.
+
+| Old | New |
+|---|---|
+| `columnRenameDetection` (Gradle, configuration file, report) | `renameDetection` |
+| `columnRenamesFile` (Gradle, configuration file) | `renamesFile` |
+| `ColumnRenameDetection` | `RenameDetection` |
+| `ColumnRenameDeclarationException` | `RenameDeclarationException` |
+| `ColumnRenamesFile` | `RenamesFile`; `read` returns `RenameDeclarations` with `tables()` and `columns()` |
+| `EqualsHandler.validateColumnRenameSettings` | `validateRenameSettings` |
+
+The declaration file accepts `tables:`, which was an error before; see
+[table renames](gradle-plugin/column-renames.md#table-renames). Without declarations the
+generated SQL is unchanged. Code that switches over `SchemaChangeKind` needs a case for
+`RENAME_TABLE`.
+
 ## Desktop application name and packages
 
 The Swing application is now named sqlapp Desktop. The Gradle task `desktopZip` is

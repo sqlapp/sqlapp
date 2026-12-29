@@ -29,7 +29,7 @@ import org.hsqldb.jdbc.JDBCDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import dev.sqlapp.data.db.command.ColumnRenamesFile;
+import dev.sqlapp.data.db.command.RenamesFile;
 import dev.sqlapp.data.db.command.generator.GenerateDataInsertCommand;
 import dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile;
 import dev.sqlapp.data.db.command.migration.transfer.TransferJobConfigurationIO;
@@ -121,7 +121,7 @@ class SkillExamplesTest {
 		final List<String> renames = blocks(SKILL.resolve("references/schema-change.md"), "yaml");
 		assertEquals(1, renames.size());
 		final Path file = Files.writeString(directory.resolve("renames.yaml"), renames.getFirst());
-		assertFalse(ColumnRenamesFile.read(file.toFile()).isEmpty());
+		assertFalse(RenamesFile.read(file.toFile()).columns().isEmpty());
 		final List<String> policies = blocks(SKILL.resolve("references/maintenance.md"), "yaml");
 		assertEquals(1, policies.size());
 		final Path policy = Files.writeString(directory.resolve("maintenance.yaml"), policies.getFirst());

@@ -18,14 +18,16 @@ import java.util.Set;
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.db.command.AbstractCommand;
-import dev.sqlapp.data.db.command.ColumnRenamesFile;
+import dev.sqlapp.data.db.command.RenamesFile;
 import dev.sqlapp.data.db.command.GenerateDiffSqlCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.WriterSqlExecutor;
 import dev.sqlapp.data.diagnostics.FingerprintBuilder;
 import dev.sqlapp.data.schemas.Catalog;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDeclarationException;
+import dev.sqlapp.data.schemas.RenameDeclarations;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaCollection;
@@ -110,7 +112,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	/** YAML file of explicit drops; see {@link JavaSchemaFiles}. */
 	private File dropsFile;
 	/** YAML file of column renames, the same as for the schema diff. */
-	private File columnRenamesFile;
+	private File renamesFile;
 	/** Drops managed objects that are no longer declared. */
 	private boolean completeScope;
 	/**
@@ -181,7 +183,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	private Map<String, File> outputs() {
 		final Set<File> inputs = new LinkedHashSet<>();
 		for (final File file : new File[] { baselineFile, baselineReportFile, managedScopeFile, dropsFile,
-				columnRenamesFile }) {
+				renamesFile }) {
 			if (file != null) {
 				inputs.add(normalize(file));
 			}
@@ -281,8 +283,13 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		if (dropsFile != null) {
 			builder.drop(JavaSchemaFiles.readDrops(dropsFile).toArray(SchemaDrop[]::new));
 		}
-		if (columnRenamesFile != null) {
-			builder.columnRenames(ColumnRenamesFile.read(columnRenamesFile));
+		if (renamesFile != null) {
+			final RenameDeclarations renames = RenamesFile.read(renamesFile);
+			if (!renames.tables().isEmpty()) {
+				throw new RenameDeclarationException(
+						"generateJavaSchema does not support table renames: " + renames.tables());
+			}
+			builder.columnRenames(renames.columns());
 		}
 		if (completeScope) {
 			builder.completeScope();
@@ -362,9 +369,9 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		command.setConsoleOutputLevel(getConsoleOutputLevel());
 		command.setOriginal(baseline);
 		command.setTarget(candidate);
-		if (columnRenamesFile != null) {
-			command.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT);
-			command.setColumnRenamesFile(columnRenamesFile);
+		if (renamesFile != null) {
+			command.setRenameDetection(RenameDetection.EXPLICIT);
+			command.setRenamesFile(renamesFile);
 		}
 		command.run();
 		return command.getSqlOperations();
@@ -514,7 +521,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		inputs.put("managedScopeSha256", sha256(managedScopeFile));
 		inputs.put("supplementSha256", supplementFiles.stream().map(GenerateJavaSchemaCommand::sha256).toList());
 		inputs.put("dropsSha256", sha256(dropsFile));
-		inputs.put("columnRenamesSha256", sha256(columnRenamesFile));
+		inputs.put("renamesSha256", sha256(renamesFile));
 		report.put("inputs", inputs);
 	}
 

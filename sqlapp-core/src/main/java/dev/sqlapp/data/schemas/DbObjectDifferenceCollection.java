@@ -74,12 +74,12 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 
 	/**
 	 * @return whether this diff inferred column renames;
-	 *         {@link ColumnRenameDetection#NONE} means that every unmatched column
+	 *         {@link RenameDetection#NONE} means that every unmatched column
 	 *         is a genuine DROP or ADD
 	 */
-	public ColumnRenameDetection getColumnRenameDetection() {
-		return this.getEqualsHandler() == null ? ColumnRenameDetection.NONE
-				: this.getEqualsHandler().getColumnRenameDetection();
+	public RenameDetection getRenameDetection() {
+		return this.getEqualsHandler() == null ? RenameDetection.NONE
+				: this.getEqualsHandler().getRenameDetection();
 	}
 
 	@Override
@@ -107,6 +107,7 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 
 	@Override
 	protected void diff() {
+		EqualsHandler.requireAppliedTableRenames(this.getEqualsHandler());
 		if (!isDbObject(this.getOriginal(), this.getTarget())) {
 			return;
 		}
@@ -265,7 +266,7 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 			// Otherwise a middle-column rename is mistaken for DROP/ADD while a trailing
 			// rename is not. With NONE (the default) the columns stay a DROP and an ADD.
 			if (!removedGap.isEmpty() && !addedGap.isEmpty() && this.getEqualsHandler() != null
-					&& this.getEqualsHandler().getColumnRenameDetection() == ColumnRenameDetection.INFER) {
+					&& this.getEqualsHandler().getRenameDetection() == RenameDetection.INFER) {
 				if (removedGap.size() != 1 || addedGap.size() != 1)
 					throw new IllegalArgumentException(
 							"Ambiguous column changes: split renames from additions/deletions");
@@ -279,7 +280,7 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 				if (oobj != null && tobj != null) {
 					added1.add(oobj);
 					added2.add(tobj);
-					if (getColumnRenameDetection() != ColumnRenameDetection.INFER
+					if (getRenameDetection() != RenameDetection.INFER
 							&& !java.util.Objects.equals(oobj.getName(), tobj.getName())) {
 						// The common subsequence can align columns of different names.
 						// Without rename inference they are a DROP and an ADD.
@@ -307,8 +308,8 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 		if (handler == null) {
 			return;
 		}
-		handler.validateColumnRenameSettings();
-		if (handler.getColumnRenameDetection() != ColumnRenameDetection.EXPLICIT
+		handler.validateRenameSettings();
+		if (handler.getRenameDetection() != RenameDetection.EXPLICIT
 				|| !(this.getOriginal() instanceof ColumnCollection originalColumns)
 				|| !(this.getTarget() instanceof ColumnCollection targetColumns)) {
 			return;
@@ -320,7 +321,7 @@ public class DbObjectDifferenceCollection extends AbstractDifference<DbObjectCol
 			final ColumnRenameDeclarations.Status status = ColumnRenameDeclarations.status(declaration, originalTable,
 					targetTable);
 			if (ColumnRenameDeclarations.isError(status)) {
-				throw new ColumnRenameDeclarationException(ColumnRenameDeclarations.errorMessage(declaration, status));
+				throw new RenameDeclarationException(ColumnRenameDeclarations.errorMessage(declaration, status));
 			}
 			if (status != ColumnRenameDeclarations.Status.APPLIES) {
 				continue;

@@ -32,7 +32,7 @@ This generator serves the first row. The workflow for a schema change is:
 1. Change the development database, or edit the Schema XML.
 2. When the database was changed, export the new Schema XML with exportSchemaXml.
 3. Generate the ALTER SQL from the old and new XML with generateDiffSql, declaring
-   column renames in columnRenamesFile.
+   column renames in renamesFile.
 4. Review the SQL and apply it as a
    [versioned migration](../gradle-plugin/versioned-migrations.md).
 5. Regenerate the entities from the same new XML.

@@ -5,7 +5,7 @@ package dev.sqlapp.data.schemas;
  * Whether the schema diff treats a removed and an added column as one renamed
  * column.
  */
-public enum ColumnRenameDetection {
+public enum RenameDetection {
 	/**
 	 * Never infer a rename: a column whose name disappears is dropped and a new
 	 * name is added. This is the default, because a wrong guess would silently keep

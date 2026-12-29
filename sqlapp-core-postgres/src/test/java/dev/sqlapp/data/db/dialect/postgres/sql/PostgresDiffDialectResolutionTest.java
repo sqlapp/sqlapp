@@ -18,7 +18,7 @@ import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbObjectDifference;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.Schema;
@@ -94,7 +94,7 @@ class PostgresDiffDialectResolutionTest {
 		after.getSchemas().get("app").getTables().get("customer").getColumns()
 				.add(new Column("code").setDataType(DataType.VARCHAR).setLength(10));
 		final DefaultSchemaEqualsHandler handler = new DefaultSchemaEqualsHandler()
-				.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT)
+				.setRenameDetection(RenameDetection.EXPLICIT)
 				.setColumnRenameDeclarations(ColumnRenameDeclarations.of(
 						List.of(new ColumnRenameDeclaration(null, "app", "customer", "legacy_code", "code", null))));
 		final SqlFactoryRegistry registry = DialectResolver.getInstance().getDialect("PostgreSQL", 16, 0)

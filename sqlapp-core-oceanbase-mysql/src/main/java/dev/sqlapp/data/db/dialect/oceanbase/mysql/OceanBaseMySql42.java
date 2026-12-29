@@ -155,4 +155,9 @@ public class OceanBaseMySql42 extends MySql8019 implements OceanBaseMySQL, MySql
 	public SlowQueryReader createSlowQueryReader() {
 		return new OceanBaseMySqlSlowQueryReader();
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return false;
+	}
 }

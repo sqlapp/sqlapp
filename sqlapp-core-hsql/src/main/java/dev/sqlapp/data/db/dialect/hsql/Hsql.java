@@ -360,4 +360,9 @@ public class Hsql extends Dialect {
 				.nestedBlockComments(true)
 				.build();
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return true;
+	}
 }

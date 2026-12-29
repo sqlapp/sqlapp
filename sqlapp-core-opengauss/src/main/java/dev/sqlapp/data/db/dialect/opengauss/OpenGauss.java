@@ -200,4 +200,9 @@ public class OpenGauss extends Postgres92 {
 		return getProductName() + " " + releaseMajor + "." + releaseMinor
 				+ (releaseRevision == null ? "" : "." + releaseRevision) + " (" + getSqlCompatibility() + ")";
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return false;
+	}
 }

@@ -147,13 +147,14 @@ is to convert whenever a reasonable value exists rather than reject input.
 ## Migration behavior
 
 - The schema diff never infers a column rename by default
-  (`ColumnRenameDetection.NONE`): a removed and an added column are a DROP and an
+  (`RenameDetection.NONE`): a removed and an added column are a DROP and an
   ADD, in generated SQL and in DDL risk diagnostics. A wrong guess would keep old
   values in a column with a different meaning, and most databases cannot add a
   column in the middle of a table. `INFER` keeps the previous positional matching.
   `EXPLICIT` renames only the pairs declared in a separate YAML file, never in
   Schema XML, which an export from the database cannot carry; see
-  [column rename declarations](../gradle-plugin/column-renames.md). (2026-12)
+  [column rename declarations](../gradle-plugin/column-renames.md). A table rename is
+  never inferred, and is an error for a dialect without checked rename SQL. (2026-12)
 - Partitions are maintained with a partition policy (`planMaintenance`,
   `applyMaintenance`), not with the schema diff. By default the schema
   diff leaves out the partitions of a partitioned table that exists on both

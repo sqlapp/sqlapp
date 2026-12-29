@@ -914,4 +914,9 @@ public class Postgres extends Dialect {
 		return supportsUnvalidatedConstraint(constraint) ? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
 				: dev.sqlapp.data.db.dialect.ConstraintStateSupport.ALWAYS_TRUE;
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return true;
+	}
 }

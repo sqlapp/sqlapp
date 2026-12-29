@@ -13,9 +13,9 @@ import java.util.Set;
 
 /**
  * An immutable list of declared column renames, used with
- * {@link ColumnRenameDetection#EXPLICIT}. Only a declared pair becomes a
+ * {@link RenameDetection#EXPLICIT}. Only a declared pair becomes a
  * rename; every other column with a new name is a DROP and an ADD, as with
- * {@link ColumnRenameDetection#NONE}.
+ * {@link RenameDetection#NONE}.
  * <p>
  * Creating the list rejects two declarations for the same {@code from} or the
  * same {@code to} of a table, and chains or swaps such as {@code a -> b} with
@@ -46,7 +46,7 @@ public final class ColumnRenameDeclarations implements Iterable<ColumnRenameDecl
 	/**
 	 * @param declarations declarations in file order
 	 * @return the declarations
-	 * @throws ColumnRenameDeclarationException for a duplicate, a chain or a swap
+	 * @throws RenameDeclarationException for a duplicate, a chain or a swap
 	 */
 	public static ColumnRenameDeclarations of(final List<ColumnRenameDeclaration> declarations) {
 		Objects.requireNonNull(declarations, "declarations");
@@ -81,7 +81,7 @@ public final class ColumnRenameDeclarations implements Iterable<ColumnRenameDecl
 			}
 		}
 		if (!errors.isEmpty()) {
-			throw new ColumnRenameDeclarationException(
+			throw new RenameDeclarationException(
 					"Invalid column rename declarations: " + String.join("; ", errors));
 		}
 		return copy.isEmpty() ? EMPTY : new ColumnRenameDeclarations(copy);
@@ -175,6 +175,12 @@ public final class ColumnRenameDeclarations implements Iterable<ColumnRenameDecl
 		final boolean fromAfter = hasColumn(after, declaration.from());
 		final boolean toBefore = hasColumn(before, declaration.to());
 		final boolean toAfter = hasColumn(after, declaration.to());
+		return status(fromBefore, fromAfter, toBefore, toAfter);
+	}
+
+	/** The rules shared by column and table renames. */
+	static Status status(final boolean fromBefore, final boolean fromAfter, final boolean toBefore,
+			final boolean toAfter) {
 		if (!fromBefore && toBefore && toAfter) {
 			return fromAfter ? Status.FROM_REMAINS : Status.ALREADY_APPLIED;
 		}
@@ -234,7 +240,7 @@ public final class ColumnRenameDeclarations implements Iterable<ColumnRenameDecl
 	 *               collection of them
 	 * @param after  schema after the change, of the same kind
 	 * @return the applied declarations and the warnings
-	 * @throws ColumnRenameDeclarationException when a declaration contradicts the
+	 * @throws RenameDeclarationException when a declaration contradicts the
 	 *                                          schemas
 	 */
 	public Check check(final DbCommonObject<?> before, final DbCommonObject<?> after) {
@@ -249,7 +255,7 @@ public final class ColumnRenameDeclarations implements Iterable<ColumnRenameDecl
 	 * @param before objects before the change: Catalogs, Schemas or Tables
 	 * @param after  objects after the change
 	 * @return the applied declarations and the warnings
-	 * @throws ColumnRenameDeclarationException when a declaration contradicts the
+	 * @throws RenameDeclarationException when a declaration contradicts the
 	 *                                          schemas
 	 */
 	public Check checkAll(final Iterable<? extends DbCommonObject<?>> before,
@@ -283,7 +289,7 @@ public final class ColumnRenameDeclarations implements Iterable<ColumnRenameDecl
 			}
 		}
 		if (!errors.isEmpty()) {
-			throw new ColumnRenameDeclarationException(
+			throw new RenameDeclarationException(
 					"Column rename declarations contradict the schemas: " + String.join("; ", errors));
 		}
 		return new Check(applied, warnings);
@@ -298,7 +304,7 @@ public final class ColumnRenameDeclarations implements Iterable<ColumnRenameDecl
 		return null;
 	}
 
-	private static List<Table> tables(final Object object) {
+	static List<Table> tables(final Object object) {
 		final List<Table> result = new ArrayList<>();
 		collect(object, result);
 		return Collections.unmodifiableList(result);

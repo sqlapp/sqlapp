@@ -39,7 +39,7 @@ class FirebirdGeneratedColumnAlterSqlTest {
 		var sql = DialectHolder.defaultDialect25.createSqlFactoryRegistry().createSql(
 				original.diff(target,
 						new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-								.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+								.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)),
 				SqlType.ALTER);
 		assertEquals(3, sql.size());
 		assertTrue(sql.get(0).getSqlText().endsWith(" TO \"renamed value\""));

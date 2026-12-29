@@ -16,7 +16,7 @@ class GenerateDiffSqlRenameRegressionTest {
 	}
 
 	private static DefaultSchemaEqualsHandler infer() {
-		return new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER);
+		return new DefaultSchemaEqualsHandler().setRenameDetection(RenameDetection.INFER);
 	}
 
 	@Test

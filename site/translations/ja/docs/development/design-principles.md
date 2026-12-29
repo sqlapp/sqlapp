@@ -122,13 +122,14 @@
 ## 移行の動作 {#migration-behavior}
 
 - スキーマ差分は、既定では列の rename を推定しません
-  （`ColumnRenameDetection.NONE`）。消えた列と追加された列は、生成する SQL でも
+  （`RenameDetection.NONE`）。消えた列と追加された列は、生成する SQL でも
   DDL リスク診断でも DROP と ADD です。推測を誤ると意味の違う列に古い値が残り、
   また多くの DB はテーブルの途中に列を追加できないためです。`INFER` で以前の
   位置による対応付けを使えます。`EXPLICIT` は、別の YAML ファイルで宣言した組だけを
   rename にします。DB から出力した Schema XML には宣言を入れられないため、
   Schema XML には書きません。[列の rename の宣言](../gradle-plugin/column-renames.md)
-  を参照してください。(2026-12)
+  を参照してください。テーブルの rename は推定せず、rename の SQL を確認していない
+  Dialect ではエラーにします。(2026-12)
 - パーティションはスキーマ差分ではなく、パーティションポリシー（`planMaintenance`、
   `applyMaintenance`）で保守します。スキーマ差分は既定で、両側にあるパーティション分割された
   表のパーティションを比較から外すので、作成も変更も削除もしません。`DefaultSchemaEqualsHandler` の

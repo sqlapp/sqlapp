@@ -5,7 +5,7 @@ import java.util.List;
 import dev.sqlapp.data.db.dialect.h2.util.H2SqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractAlterTableFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbObjectDifference;
 import dev.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import dev.sqlapp.data.schemas.SchemaObjectProperties;
@@ -21,7 +21,7 @@ public class H2AlterTableFactory extends AbstractAlterTableFactory<H2SqlBuilder>
 		var columns = (DbObjectDifferenceCollection) changes.get(SchemaObjectProperties.COLUMNS.getLabel());
 		// Without rename inference an unmatched DROP and ADD are what the caller asked
 		// for.
-		if (columns != null && columns.getColumnRenameDetection() == ColumnRenameDetection.INFER
+		if (columns != null && columns.getRenameDetection() == RenameDetection.INFER
 				&& !columns.getList(State.Deleted).isEmpty() && !columns.getList(State.Added).isEmpty())
 			throw new IllegalArgumentException(
 					"H2 cannot distinguish a column rename with type changes from DROP/ADD; rename the column separately before other changes");

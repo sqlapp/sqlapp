@@ -37,7 +37,8 @@ public record SchemaChange(String changeId, SchemaChangeKind kind, DiagnosticTar
 			throw new IllegalArgumentException(
 					"An out-of-scope change requires a reason, an in-scope change has none: " + changeId);
 		}
-		if ((kind == SchemaChangeKind.RENAME_COLUMN) != (renameSource != null)) {
+		final boolean rename = kind == SchemaChangeKind.RENAME_COLUMN || kind == SchemaChangeKind.RENAME_TABLE;
+		if (rename != (renameSource != null)) {
 			throw new IllegalArgumentException("A rename needs its source and no other change has one: " + changeId);
 		}
 	}

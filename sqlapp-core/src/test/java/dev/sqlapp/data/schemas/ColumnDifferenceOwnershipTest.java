@@ -15,7 +15,7 @@ class ColumnDifferenceOwnershipTest {
 
 	private DbObjectDifferenceCollection columns(Table before, Table after) {
 		return (DbObjectDifferenceCollection) before
-				.diff(after, new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.INFER))
+				.diff(after, new DefaultSchemaEqualsHandler().setRenameDetection(RenameDetection.INFER))
 				.getProperties().get("columns");
 	}
 

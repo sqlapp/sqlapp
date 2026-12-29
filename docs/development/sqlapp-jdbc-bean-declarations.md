@@ -251,7 +251,7 @@ inside these opaque expressions. Authors must use the final target column names
 and quoting. Report this responsibility with the resolved column names whenever
 an expression is declared; do not pretend heuristic identifier rewriting is safe.
 
-When `columnRenamesFile` is used, mapped index keys and INCLUDE references must
+When `renamesFile` is used, mapped index keys and INCLUDE references must
 resolve to renamed columns in the candidate, including INCLUDE lists inherited
 from the baseline. Extend or verify the existing rename/reference machinery rather
 than merely changing serialized names. Preserve includes, object identities and

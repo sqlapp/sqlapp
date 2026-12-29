@@ -29,7 +29,7 @@ class ColumnRenameDeclarationsTest {
 	}
 
 	private static EqualsHandler explicit(final ColumnRenameDeclaration... declarations) {
-		return new DefaultSchemaEqualsHandler().setColumnRenameDetection(ColumnRenameDetection.EXPLICIT)
+		return new DefaultSchemaEqualsHandler().setRenameDetection(RenameDetection.EXPLICIT)
 				.setColumnRenameDeclarations(ColumnRenameDeclarations.of(List.of(declarations)));
 	}
 
@@ -79,9 +79,9 @@ class ColumnRenameDeclarationsTest {
 	void declarationsNeedExplicit() {
 		final Table before = table("A");
 		final Table after = table("B");
-		for (final ColumnRenameDetection mode : List.of(ColumnRenameDetection.NONE, ColumnRenameDetection.INFER)) {
-			final EqualsHandler handler = explicit(rename("A", "B")).setColumnRenameDetection(mode);
-			final ColumnRenameDeclarationException e = assertThrows(ColumnRenameDeclarationException.class,
+		for (final RenameDetection mode : List.of(RenameDetection.NONE, RenameDetection.INFER)) {
+			final EqualsHandler handler = explicit(rename("A", "B")).setRenameDetection(mode);
+			final RenameDeclarationException e = assertThrows(RenameDeclarationException.class,
 					() -> before.diff(after, handler));
 			assertTrue(e.getMessage().contains("EXPLICIT"), e.getMessage());
 		}
@@ -89,18 +89,18 @@ class ColumnRenameDeclarationsTest {
 
 	@Test
 	void duplicatesChainsAndSwapsAreRejected() {
-		assertThrows(ColumnRenameDeclarationException.class,
+		assertThrows(RenameDeclarationException.class,
 				() -> ColumnRenameDeclarations.of(List.of(rename("A", "B"), rename("A", "C"))));
-		assertThrows(ColumnRenameDeclarationException.class,
+		assertThrows(RenameDeclarationException.class,
 				() -> ColumnRenameDeclarations.of(List.of(rename("A", "C"), rename("B", "C"))));
-		final ColumnRenameDeclarationException chain = assertThrows(ColumnRenameDeclarationException.class,
+		final RenameDeclarationException chain = assertThrows(RenameDeclarationException.class,
 				() -> ColumnRenameDeclarations.of(List.of(rename("A", "B"), rename("B", "C"))));
 		assertTrue(chain.getMessage().contains("Chained"), chain.getMessage());
-		final ColumnRenameDeclarationException swap = assertThrows(ColumnRenameDeclarationException.class,
+		final RenameDeclarationException swap = assertThrows(RenameDeclarationException.class,
 				() -> ColumnRenameDeclarations.of(List.of(rename("A", "B"), rename("B", "A"))));
 		assertTrue(swap.getMessage().contains("Swapping"), swap.getMessage());
-		assertThrows(ColumnRenameDeclarationException.class, () -> rename("A", "A"));
-		assertThrows(ColumnRenameDeclarationException.class,
+		assertThrows(RenameDeclarationException.class, () -> rename("A", "A"));
+		assertThrows(RenameDeclarationException.class,
 				() -> new ColumnRenameDeclaration(null, null, "T", "", "B", null));
 		// The same column names in different tables are independent.
 		ColumnRenameDeclarations
@@ -134,10 +134,10 @@ class ColumnRenameDeclarationsTest {
 
 	private static void assertContradiction(final Table before, final Table after, final String message) {
 		final ColumnRenameDeclarations declarations = ColumnRenameDeclarations.of(List.of(rename("A", "B")));
-		final ColumnRenameDeclarationException check = assertThrows(ColumnRenameDeclarationException.class,
+		final RenameDeclarationException check = assertThrows(RenameDeclarationException.class,
 				() -> declarations.check(before.getParent(), after.getParent()));
 		assertTrue(check.getMessage().contains(message), check.getMessage());
-		final ColumnRenameDeclarationException diff = assertThrows(ColumnRenameDeclarationException.class,
+		final RenameDeclarationException diff = assertThrows(RenameDeclarationException.class,
 				() -> before.diff(after, explicit(rename("A", "B"))));
 		assertTrue(diff.getMessage().contains(message), diff.getMessage());
 	}

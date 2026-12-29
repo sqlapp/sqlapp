@@ -30,7 +30,7 @@ import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.Internal;
 import org.gradle.work.DisableCachingByDefault;
 
-import dev.sqlapp.data.db.command.ColumnRenamesFile;
+import dev.sqlapp.data.db.command.RenamesFile;
 import dev.sqlapp.data.db.command.DiffCommand;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
@@ -68,21 +68,21 @@ public abstract class DiffSchemaXmlTask extends AbstractTask<DiffCommand>
 	 */
 	@Input
 	@Optional
-	public abstract Property<String> getColumnRenameDetection();
+	public abstract Property<String> getRenameDetection();
 
-	/** Column rename declarations (YAML), used with EXPLICIT. */
+	/** Table and column rename declarations (YAML), used with EXPLICIT. */
 	@InputFile
 	@Optional
 	@PathSensitive(PathSensitivity.RELATIVE)
-	public abstract RegularFileProperty getColumnRenamesFile();
+	public abstract RegularFileProperty getRenamesFile();
 
 	@Override
 	protected void beforeRun(final DiffCommand command) {
-		if (getColumnRenameDetection().isPresent()) {
-			command.setColumnRenameDetection(ColumnRenamesFile.detection(getColumnRenameDetection().get()));
+		if (getRenameDetection().isPresent()) {
+			command.setRenameDetection(RenamesFile.detection(getRenameDetection().get()));
 		}
-		if (getColumnRenamesFile().isPresent()) {
-			command.setColumnRenamesFile(getColumnRenamesFile().get().getAsFile());
+		if (getRenamesFile().isPresent()) {
+			command.setRenamesFile(getRenamesFile().get().getAsFile());
 		}
 	}
 }

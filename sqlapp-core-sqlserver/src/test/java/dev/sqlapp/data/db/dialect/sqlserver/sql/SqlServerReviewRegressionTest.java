@@ -30,7 +30,7 @@ class SqlServerReviewRegressionTest {
 	private List<SqlOperation> alter(Dialect d, Table before, Table after) {
 		return d.createSqlFactoryRegistry().getSqlFactory(after, SqlType.ALTER)
 				.createDiffSql(before.diff(after, new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-						.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)));
+						.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)));
 	}
 
 	@Test

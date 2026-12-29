@@ -190,6 +190,15 @@ public class SqlServer2005AlterTableFactory extends AbstractAlterTableFactory<Sq
 	}
 
 	@Override
+	protected void addRenameTable(Table originalTable, Table table, List<SqlOperation> result) {
+		var name = createSqlBuilder().name(originalTable, getOptions().isDecorateSchemaName());
+		var builder = createSqlBuilder();
+		builder._add("EXEC sys.sp_rename ")._add(SqlServerDdlSupport.nchar(name.toString().trim()))._add(", ")
+				._add(SqlServerDdlSupport.nchar(table.getName()));
+		add(result, createOperation(builder.toString(), SqlType.ALTER, originalTable, table));
+	}
+
+	@Override
 	protected void addRenameColumn(Table originalTable, Table table, Column original, Column target,
 			DbObjectDifference diff, List<SqlOperation> result) {
 		var name = createSqlBuilder().name(originalTable, getOptions().isDecorateSchemaName());

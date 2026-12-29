@@ -213,7 +213,7 @@ class DiagnoseDdlRiskCommandTest {
 	}
 
 	@Test
-	void columnRenameDetectionFollowsTheSqlGenerationSetting() throws Exception {
+	void renameDetectionFollowsTheSqlGenerationSetting() throws Exception {
 		final File before = before();
 		final File after = xml("renamed.xml", true, t -> t.getColumns().get("legacy_code").setName("code"));
 		final DiagnoseDdlRiskCommand byDefault = new DiagnoseDdlRiskCommand();
@@ -225,13 +225,13 @@ class DiagnoseDdlRiskCommandTest {
 		final DiagnoseDdlRiskCommand inferred = new DiagnoseDdlRiskCommand();
 		inferred.setBeforeSchemaFile(before);
 		inferred.setAfterSchemaFile(after);
-		inferred.setColumnRenameDetection("INFER");
+		inferred.setRenameDetection("INFER");
 		inferred.run();
 		assertEquals("RENAME_COLUMN", inferred.getResult().changes().getFirst().kind().name());
 		final DiagnoseDdlRiskCommand invalid = new DiagnoseDdlRiskCommand();
 		invalid.setBeforeSchemaFile(before);
 		invalid.setAfterSchemaFile(after);
-		invalid.setColumnRenameDetection("GUESS");
+		invalid.setRenameDetection("GUESS");
 		assertEquals(FailureKind.CONFIGURATION_ERROR,
 				assertThrows(DdlRiskCommandException.class, invalid::run).getFailureKind());
 	}
@@ -255,8 +255,8 @@ class DiagnoseDdlRiskCommandTest {
 		final DiagnoseDdlRiskCommand command = new DiagnoseDdlRiskCommand();
 		command.setBeforeSchemaFile(before);
 		command.setAfterSchemaFile(after);
-		command.setColumnRenameDetection("EXPLICIT");
-		command.setColumnRenamesFile(renames);
+		command.setRenameDetection("EXPLICIT");
+		command.setRenamesFile(renames);
 		command.setReportFile(report);
 		command.run();
 		assertEquals(List.of("RENAME_COLUMN"),
@@ -266,7 +266,7 @@ class DiagnoseDdlRiskCommandTest {
 				command.getResult().configurationDiagnostics().stream().map(d -> d.code()).toList());
 		final Map<String, Object> json = DdlRiskReport.read(Files.readString(report.toPath()));
 		final Map<?, ?> inputs = (Map<?, ?>) json.get("inputs");
-		final Map<?, ?> renameInput = (Map<?, ?>) inputs.get("columnRenamesFile");
+		final Map<?, ?> renameInput = (Map<?, ?>) inputs.get("renamesFile");
 		assertEquals(renames.getAbsolutePath(), renameInput.get("path"));
 		assertTrue(((String) renameInput.get("sha256")).startsWith("sha256:"));
 		assertEquals("DECLARED", ((Map<?, ?>) ((List<?>) json.get("changes")).getFirst()).get("renameSource"));
@@ -274,8 +274,8 @@ class DiagnoseDdlRiskCommandTest {
 		final dev.sqlapp.data.db.command.GenerateDiffSqlCommand sql = new dev.sqlapp.data.db.command.GenerateDiffSqlCommand();
 		sql.setOriginal(dev.sqlapp.data.schemas.SchemaUtils.readXml(before));
 		sql.setTarget(dev.sqlapp.data.schemas.SchemaUtils.readXml(after));
-		sql.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.EXPLICIT);
-		sql.setColumnRenamesFile(renames);
+		sql.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.EXPLICIT);
+		sql.setRenamesFile(renames);
 		sql.run();
 		final String text = String.join("\n", sql.getSqlOperations().stream().map(op -> op.getSqlText()).toList())
 				.toUpperCase(java.util.Locale.ROOT);
@@ -298,22 +298,22 @@ class DiagnoseDdlRiskCommandTest {
 		final DiagnoseDdlRiskCommand withoutExplicit = new DiagnoseDdlRiskCommand();
 		withoutExplicit.setBeforeSchemaFile(before);
 		withoutExplicit.setAfterSchemaFile(after);
-		withoutExplicit.setColumnRenamesFile(renames);
+		withoutExplicit.setRenamesFile(renames);
 		final DdlRiskCommandException mode = assertThrows(DdlRiskCommandException.class, withoutExplicit::run);
 		assertEquals(FailureKind.CONFIGURATION_ERROR, mode.getFailureKind());
 		assertTrue(mode.getMessage().contains("EXPLICIT"), mode.getMessage());
 		final DiagnoseDdlRiskCommand contradiction = new DiagnoseDdlRiskCommand();
 		contradiction.setBeforeSchemaFile(before);
 		contradiction.setAfterSchemaFile(before);
-		contradiction.setColumnRenameDetection("EXPLICIT");
-		contradiction.setColumnRenamesFile(renames);
+		contradiction.setRenameDetection("EXPLICIT");
+		contradiction.setRenamesFile(renames);
 		assertEquals(FailureKind.CONFIGURATION_ERROR,
 				assertThrows(DdlRiskCommandException.class, contradiction::run).getFailureKind());
 		final DiagnoseDdlRiskCommand missing = new DiagnoseDdlRiskCommand();
 		missing.setBeforeSchemaFile(before);
 		missing.setAfterSchemaFile(after);
-		missing.setColumnRenameDetection("EXPLICIT");
-		missing.setColumnRenamesFile(dir.resolve("missing.yaml").toFile());
+		missing.setRenameDetection("EXPLICIT");
+		missing.setRenamesFile(dir.resolve("missing.yaml").toFile());
 		assertEquals(FailureKind.INPUT_ERROR,
 				assertThrows(DdlRiskCommandException.class, missing::run).getFailureKind());
 	}

@@ -111,4 +111,9 @@ public class MaxDb extends MySql {
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return null;
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return false;
+	}
 }

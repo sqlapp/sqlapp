@@ -102,6 +102,15 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Whether declared table renames are generated for this database. A dialect
+	 * returns true only when its rename SQL was run on a database or checked against
+	 * the vendor documentation; a declared rename is an error everywhere else.
+	 */
+	public boolean supportsTableRename() {
+		return false;
+	}
+
+	/**
 	 * Default table conversion retains the remapped Schema without vendor changes.
 	 */
 	public boolean supportsTableMigration() {

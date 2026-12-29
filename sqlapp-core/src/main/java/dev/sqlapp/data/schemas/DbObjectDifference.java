@@ -96,6 +96,7 @@ public class DbObjectDifference extends AbstractDifference<DbObject<?>> {
 
 	@Override
 	protected void diff() {
+		EqualsHandler.requireAppliedTableRenames(this.getEqualsHandler());
 		if (!isDbObject(this.getOriginal(), this.getTarget())) {
 			return;
 		}

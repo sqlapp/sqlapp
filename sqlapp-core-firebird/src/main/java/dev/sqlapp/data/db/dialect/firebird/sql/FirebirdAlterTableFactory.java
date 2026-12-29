@@ -88,7 +88,7 @@ public class FirebirdAlterTableFactory extends AbstractAlterTableFactory<Firebir
 				.anyMatch(d -> modified.stream().noneMatch(m -> m.getTarget() == d.getTarget()));
 		// Without rename inference an unmatched DROP and ADD are what the caller asked
 		// for.
-		if (removed && added && columns.getColumnRenameDetection() == ColumnRenameDetection.INFER)
+		if (removed && added && columns.getRenameDetection() == RenameDetection.INFER)
 			throw new IllegalArgumentException(
 					"Unmatched column additions and deletions may represent a rename; split renames, type changes and column replacements into separate diffs");
 		for (var diff : columns.getList(State.Deleted)) {

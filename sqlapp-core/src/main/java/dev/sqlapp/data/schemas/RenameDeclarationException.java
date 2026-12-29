@@ -6,11 +6,11 @@ package dev.sqlapp.data.schemas;
  * two declarations conflict, or a declaration contradicts the schemas being
  * compared.
  */
-public class ColumnRenameDeclarationException extends IllegalArgumentException {
+public class RenameDeclarationException extends IllegalArgumentException {
 
 	private static final long serialVersionUID = 1L;
 
-	public ColumnRenameDeclarationException(final String message) {
+	public RenameDeclarationException(final String message) {
 		super(message);
 	}
 }

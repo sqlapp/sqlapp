@@ -36,7 +36,7 @@ class FirebirdTableAlterSqlTest {
 		var sql = DialectHolder.defaultDialect25.createSqlFactoryRegistry().createSql(
 				original.diff(target,
 						new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-								.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+								.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)),
 				SqlType.ALTER);
 		assertEquals(2, sql.size(), sql.stream().map(s -> s.getSqlText()).toList().toString());
 		assertEquals("ALTER TABLE \"table name\" ALTER COLUMN \"value\" TO \"renamed\"", sql.get(0).getSqlText());
@@ -130,7 +130,7 @@ class FirebirdTableAlterSqlTest {
 				.createSql(
 						original.diff(target,
 								new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-										.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+										.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)),
 						SqlType.ALTER)
 				.stream().map(s -> s.getSqlText()).toList();
 		assertEquals(4, sql.size(), sql.toString());
@@ -160,7 +160,7 @@ class FirebirdTableAlterSqlTest {
 				() -> DialectHolder.defaultDialect40.createSqlFactoryRegistry().createSql(
 						original.diff(target,
 								new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler()
-										.setColumnRenameDetection(dev.sqlapp.data.schemas.ColumnRenameDetection.INFER)),
+										.setRenameDetection(dev.sqlapp.data.schemas.RenameDetection.INFER)),
 						SqlType.ALTER));
 	}
 }

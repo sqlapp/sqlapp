@@ -38,6 +38,24 @@ CSV/JSONL 入力から省いてください。NOT NULL の ROWVERSION にも入�
 除外され、明示指定は拒否されます。FileExport の CSV に必要なキーと値が含まれていれば、
 そのまま再取込できます。identity の扱いには引き続き既存のオプションが必要です。
 
+## rename の設定とテーブルの rename の宣言 {#rename-settings-and-declared-table-renames}
+
+rename の設定はテーブルも対象になり、名前が変わりました。古い名前は使えません。
+
+| 旧 | 新 |
+|---|---|
+| `columnRenameDetection`（Gradle、設定ファイル、レポート） | `renameDetection` |
+| `columnRenamesFile`（Gradle、設定ファイル） | `renamesFile` |
+| `ColumnRenameDetection` | `RenameDetection` |
+| `ColumnRenameDeclarationException` | `RenameDeclarationException` |
+| `ColumnRenamesFile` | `RenamesFile`。`read` は `tables()` と `columns()` を持つ `RenameDeclarations` を返す |
+| `EqualsHandler.validateColumnRenameSettings` | `validateRenameSettings` |
+
+以前はエラーだった `tables:` を宣言ファイルに書けます。
+[テーブルの rename](gradle-plugin/column-renames.md#table-renames)を参照してください。宣言が
+なければ、生成する SQL は変わりません。`SchemaChangeKind` で分岐しているコードには、
+`RENAME_TABLE` の分岐が必要です。
+
 ## デスクトップアプリケーションの名前とパッケージ {#desktop-application-name-and-packages}
 
 Swing アプリケーションの名前が sqlapp Desktop になりました。Gradle タスク `desktopZip` は、

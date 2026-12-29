@@ -109,6 +109,19 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 	}
 
 	/**
+	 * Creates only the rename of a table, whatever else differs.
+	 *
+	 * @param originalTable the table with its old name
+	 * @param table         the table with its new name
+	 * @return the rename SQL
+	 */
+	public List<SqlOperation> createRenameTableSql(final Table originalTable, final Table table) {
+		final List<SqlOperation> result = CommonUtils.list();
+		addRenameTable(originalTable, table, result);
+		return result;
+	}
+
+	/**
 	 * Emits a table rename; dialects may require an unqualified destination name.
 	 */
 	protected void addRenameTable(final Table originalTable, final Table table, final List<SqlOperation> result) {

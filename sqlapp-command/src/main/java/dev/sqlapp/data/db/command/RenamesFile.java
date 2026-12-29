@@ -13,20 +13,27 @@ import java.util.Locale;
 import java.util.Set;
 
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
-import dev.sqlapp.data.schemas.ColumnRenameDeclarationException;
+import dev.sqlapp.data.schemas.RenameDeclarationException;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.EqualsHandler;
+import dev.sqlapp.data.schemas.RenameDeclarations;
+import dev.sqlapp.data.schemas.TableRenameDeclaration;
+import dev.sqlapp.data.schemas.TableRenameDeclarations;
 
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.dataformat.yaml.YAMLMapper;
 
 /**
- * Reads a column rename declaration file and applies it to an equals handler.
+ * Reads a rename declaration file and applies it to an equals handler.
  *
  * <pre>
  * formatVersion: 1
+ * tables:
+ *   - schema: PUBLIC
+ *     from: CUSTOMER
+ *     to: CUSTOMERS
  * columns:
  *   - table:
  *       catalog: null
@@ -39,41 +46,42 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *
  * Names are kept exactly as written, letter case and spaces included. A missing
  * or {@code null} catalog or schema means "not set", not "any". Unknown keys
- * are errors, and {@code tables:} is reserved for table renames.
+ * are errors. A column rename can name its table by the old or the new name.
  */
-public final class ColumnRenamesFile {
+public final class RenamesFile {
 
 	private static final YAMLMapper MAPPER = YAMLMapper.builder().build();
 
 	private static final Set<String> ROOT_KEYS = Set.of("formatVersion", "columns", "tables");
+	private static final Set<String> TABLE_RENAME_KEYS = Set.of("catalog", "schema", "from", "to", "note");
 	private static final Set<String> COLUMN_KEYS = Set.of("table", "from", "to", "note");
 	private static final Set<String> TABLE_KEYS = Set.of("catalog", "schema", "name");
 
-	private ColumnRenamesFile() {
+	private RenamesFile() {
 	}
 
 	/**
 	 * @param file the declaration file
 	 * @return the declarations
-	 * @throws ColumnRenameDeclarationException for invalid content
+	 * @throws RenameDeclarationException for invalid content
 	 * @throws UncheckedIOException             when the file cannot be read
 	 */
-	public static ColumnRenameDeclarations read(final File file) {
+	public static RenameDeclarations read(final File file) {
 		final String text;
 		try {
 			text = Files.readString(file.toPath(), StandardCharsets.UTF_8);
 		} catch (final IOException e) {
-			throw new UncheckedIOException("Column rename file cannot be read: " + file + ": " + e.getMessage(), e);
+			throw new UncheckedIOException("Rename file cannot be read: " + file + ": " + e.getMessage(), e);
 		}
 		final JsonNode root;
 		try {
 			root = MAPPER.readTree(text);
 		} catch (final JacksonException e) {
-			throw new ColumnRenameDeclarationException(
-					"Column rename file is not valid YAML: " + file + ": " + e.getOriginalMessage());
+			throw new RenameDeclarationException(
+					"Rename file is not valid YAML: " + file + ": " + e.getOriginalMessage());
 		}
 		if (root == null || !root.isObject()) {
-			throw new ColumnRenameDeclarationException("Column rename file must be a mapping: " + file);
+			throw new RenameDeclarationException("Rename file must be a mapping: " + file);
 		}
 		final List<String> errors = new ArrayList<>();
 		unknownKeys(root, ROOT_KEYS, "", errors);
@@ -81,9 +89,19 @@ public final class ColumnRenamesFile {
 		if (version == null || !version.isIntegralNumber() || version.asInt() != 1) {
 			errors.add("formatVersion: 1 is required");
 		}
+		final List<TableRenameDeclaration> tableDeclarations = new ArrayList<>();
 		final JsonNode tables = root.get("tables");
-		if (tables != null) {
-			errors.add("tables: table renames are reserved for a later version and are not supported");
+		if (tables != null && !tables.isNull()) {
+			if (!tables.isArray()) {
+				errors.add("tables: a list is required");
+			} else {
+				for (int i = 0; i < tables.size(); i++) {
+					final TableRenameDeclaration declaration = table(tables.get(i), "tables[" + i + "]", errors);
+					if (declaration != null) {
+						tableDeclarations.add(declaration);
+					}
+				}
+			}
 		}
 		final List<ColumnRenameDeclaration> declarations = new ArrayList<>();
 		final JsonNode columns = root.get("columns");
@@ -101,13 +119,37 @@ public final class ColumnRenamesFile {
 		}
 		if (errors.isEmpty()) {
 			try {
-				return ColumnRenameDeclarations.of(declarations);
-			} catch (final ColumnRenameDeclarationException e) {
+				return new RenameDeclarations(TableRenameDeclarations.of(tableDeclarations),
+						ColumnRenameDeclarations.of(declarations));
+			} catch (final RenameDeclarationException e) {
 				errors.add(e.getMessage());
 			}
 		}
-		throw new ColumnRenameDeclarationException("Column rename file has errors: " + file + System.lineSeparator()
+		throw new RenameDeclarationException("Rename file has errors: " + file + System.lineSeparator()
 				+ "  " + String.join(System.lineSeparator() + "  ", errors));
+	}
+
+	private static TableRenameDeclaration table(final JsonNode node, final String path, final List<String> errors) {
+		if (node == null || !node.isObject()) {
+			errors.add(path + ": a mapping with from and to is required");
+			return null;
+		}
+		final int before = errors.size();
+		unknownKeys(node, TABLE_RENAME_KEYS, path, errors);
+		final String catalog = text(node, "catalog", path, false, errors);
+		final String schema = text(node, "schema", path, false, errors);
+		final String from = text(node, "from", path, true, errors);
+		final String to = text(node, "to", path, true, errors);
+		final String note = text(node, "note", path, false, errors);
+		if (errors.size() > before) {
+			return null;
+		}
+		try {
+			return new TableRenameDeclaration(catalog, schema, from, to, note);
+		} catch (final RenameDeclarationException e) {
+			errors.add(path + ": " + e.getMessage());
+			return null;
+		}
 	}
 
 	private static ColumnRenameDeclaration column(final JsonNode node, final String path, final List<String> errors) {
@@ -137,7 +179,7 @@ public final class ColumnRenamesFile {
 		}
 		try {
 			return new ColumnRenameDeclaration(catalog, schema, name, from, to, note);
-		} catch (final ColumnRenameDeclarationException e) {
+		} catch (final RenameDeclarationException e) {
 			errors.add(path + ": " + e.getMessage());
 			return null;
 		}
@@ -174,12 +216,12 @@ public final class ColumnRenamesFile {
 	 * @param value NONE, INFER or EXPLICIT, in any letter case
 	 * @return the mode
 	 */
-	public static ColumnRenameDetection detection(final String value) {
+	public static RenameDetection detection(final String value) {
 		try {
-			return ColumnRenameDetection.valueOf(value.strip().toUpperCase(Locale.ROOT));
+			return RenameDetection.valueOf(value.strip().toUpperCase(Locale.ROOT));
 		} catch (final IllegalArgumentException e) {
-			throw new ColumnRenameDeclarationException(
-					"columnRenameDetection must be NONE, INFER or EXPLICIT: " + value);
+			throw new RenameDeclarationException(
+					"renameDetection must be NONE, INFER or EXPLICIT: " + value);
 		}
 	}
 
@@ -192,19 +234,21 @@ public final class ColumnRenamesFile {
 	 * @param file      the declaration file, or {@code null} to keep the handler's
 	 *                  declarations
 	 * @return the handler to diff with
-	 * @throws ColumnRenameDeclarationException when declarations are set without
+	 * @throws RenameDeclarationException when declarations are set without
 	 *                                          EXPLICIT
 	 */
-	public static EqualsHandler apply(final EqualsHandler handler, final ColumnRenameDetection detection,
+	public static EqualsHandler apply(final EqualsHandler handler, final RenameDetection detection,
 			final File file) {
 		final EqualsHandler result = handler.clone();
 		if (detection != null) {
-			result.setColumnRenameDetection(detection);
+			result.setRenameDetection(detection);
 		}
 		if (file != null) {
-			result.setColumnRenameDeclarations(read(file));
+			final RenameDeclarations declarations = read(file);
+			result.setTableRenameDeclarations(declarations.tables());
+			result.setColumnRenameDeclarations(declarations.columns());
 		}
-		result.validateColumnRenameSettings();
+		result.validateRenameSettings();
 		return result;
 	}
 }

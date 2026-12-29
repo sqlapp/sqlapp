@@ -112,11 +112,23 @@ class GenerateJavaSchemaCommandTest {
 		return Files.writeString(directory.resolve(name), text);
 	}
 
+	@Test
+	void tableRenamesAreAnError() throws IOException {
+		final GenerateJavaSchemaCommand command = command("v1", Department.class);
+		command.setRenamesFile(write("renames.yaml", """
+				formatVersion: 1
+				tables:
+				  - {schema: PUBLIC, from: DEPARTMENT, to: DEPT}
+				""").toFile());
+		final Exception e = org.junit.jupiter.api.Assertions.assertThrows(Exception.class, command::run);
+		assertTrue(e.toString().contains("does not support table renames"), e.toString());
+	}
+
 	private GenerateJavaSchemaCommand second(final String output) throws IOException {
 		final GenerateJavaSchemaCommand command = command(output, Department.class, Employee2.class);
 		command.setBaselineFile(file("v1/" + GenerateJavaSchemaCommand.CANDIDATE_FILE));
 		command.setManagedScopeFile(file("v1/" + GenerateJavaSchemaCommand.SCOPE_FILE));
-		command.setColumnRenamesFile(write("renames.yaml", """
+		command.setRenamesFile(write("renames.yaml", """
 				formatVersion: 1
 				columns:
 				  - table: {schema: PUBLIC, name: EMP}
@@ -182,8 +194,8 @@ class GenerateJavaSchemaCommandTest {
 		final DiagnoseDdlRiskCommand risk = new DiagnoseDdlRiskCommand();
 		risk.setBeforeSchemaFile(file("v1/candidate-schema.xml"));
 		risk.setAfterSchemaFile(file("v2/candidate-schema.xml"));
-		risk.setColumnRenameDetection("EXPLICIT");
-		risk.setColumnRenamesFile(file("renames.yaml"));
+		risk.setRenameDetection("EXPLICIT");
+		risk.setRenamesFile(file("renames.yaml"));
 		risk.setFailOnSeverity("NONE");
 		risk.run();
 		assertFalse(risk.getResult().findings().isEmpty(), "The dropped column is a finding");

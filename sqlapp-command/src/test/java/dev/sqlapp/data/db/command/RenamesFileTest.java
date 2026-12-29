@@ -21,14 +21,15 @@ import org.junit.jupiter.api.io.TempDir;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnRenameDeclaration;
-import dev.sqlapp.data.schemas.ColumnRenameDeclarationException;
-import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDeclarationException;
+import dev.sqlapp.data.schemas.RenameDeclarations;
+import dev.sqlapp.data.schemas.TableRenameDeclaration;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
 import dev.sqlapp.data.schemas.Table;
 
-class ColumnRenamesFileTest {
+class RenamesFileTest {
 	@TempDir
 	Path dir;
 
@@ -40,8 +41,10 @@ class ColumnRenamesFileTest {
 
 	@Test
 	void readsDeclarationsWithExactNames() throws Exception {
-		final ColumnRenameDeclarations declarations = ColumnRenamesFile.read(write("""
+		final RenameDeclarations renames = RenamesFile.read(write("""
 				formatVersion: 1
+				tables:
+				  - {schema: PUBLIC, from: CUSTOMER, to: CUSTOMERS, note: Plural}
 				columns:
 				  - table:
 				      catalog: null
@@ -57,15 +60,19 @@ class ColumnRenamesFileTest {
 		assertEquals(
 				List.of(new ColumnRenameDeclaration(null, "PUBLIC", "Customers", " Fax Number", "fax.no", "Shortened"),
 						new ColumnRenameDeclaration(null, null, "ORDERS", "A", "B", null)),
-				declarations.declarations());
+				renames.columns().declarations());
+		assertEquals(List.of(new TableRenameDeclaration(null, "PUBLIC", "CUSTOMER", "CUSTOMERS", "Plural")),
+				renames.tables().declarations());
 	}
 
 	@Test
 	void invalidFilesAreRejectedWithEveryError() throws Exception {
-		final ColumnRenameDeclarationException e = assertThrows(ColumnRenameDeclarationException.class,
-				() -> ColumnRenamesFile.read(write("""
+		final RenameDeclarationException e = assertThrows(RenameDeclarationException.class,
+				() -> RenamesFile.read(write("""
 						formatVersion: 2
-						tables: []
+						tables:
+						  - {from: T, to: T}
+						  - {name: T, to: U}
 						extra: 1
 						columns:
 						  - table: {schema: PUBLIC, owner: x}
@@ -74,21 +81,22 @@ class ColumnRenamesFileTest {
 						    to: A
 						    table: {name: T}
 						""")));
-		for (final String expected : List.of("formatVersion", "tables:", "extra: unknown key",
+		for (final String expected : List.of("formatVersion", "tables[0]: A table rename needs two different names",
+				"tables[1].name: unknown key", "tables[1].from: required", "extra: unknown key",
 				"columns[0].table.owner: unknown key", "columns[0].table.name: required", "columns[0].to: required",
 				"columns[1]: A column rename needs two different names")) {
 			assertTrue(e.getMessage().contains(expected), expected + " in " + e.getMessage());
 		}
-		final ColumnRenameDeclarationException duplicate = assertThrows(ColumnRenameDeclarationException.class,
-				() -> ColumnRenamesFile.read(write("""
+		final RenameDeclarationException duplicate = assertThrows(RenameDeclarationException.class,
+				() -> RenamesFile.read(write("""
 						formatVersion: 1
 						columns:
 						  - {table: {name: T}, from: A, to: B}
 						  - {table: {name: T}, from: A, to: C}
 						""")));
 		assertTrue(duplicate.getMessage().contains("Two renames of the same column"), duplicate.getMessage());
-		assertThrows(ColumnRenameDeclarationException.class, () -> ColumnRenamesFile.read(write("columns: [")));
-		assertThrows(UncheckedIOException.class, () -> ColumnRenamesFile.read(dir.resolve("none.yaml").toFile()));
+		assertThrows(RenameDeclarationException.class, () -> RenamesFile.read(write("columns: [")));
+		assertThrows(UncheckedIOException.class, () -> RenamesFile.read(dir.resolve("none.yaml").toFile()));
 	}
 
 	@Test
@@ -99,16 +107,16 @@ class ColumnRenamesFileTest {
 				  - {table: {name: T}, from: A, to: B}
 				""");
 		final EqualsHandler shared = new DefaultSchemaEqualsHandler();
-		final EqualsHandler applied = ColumnRenamesFile.apply(shared, ColumnRenameDetection.EXPLICIT, file);
+		final EqualsHandler applied = RenamesFile.apply(shared, RenameDetection.EXPLICIT, file);
 		assertNotSame(shared, applied);
-		assertEquals(ColumnRenameDetection.NONE, shared.getColumnRenameDetection());
+		assertEquals(RenameDetection.NONE, shared.getRenameDetection());
 		assertTrue(shared.getColumnRenameDeclarations().isEmpty());
 		assertEquals(1, applied.getColumnRenameDeclarations().declarations().size());
-		assertThrows(ColumnRenameDeclarationException.class, () -> ColumnRenamesFile.apply(shared, null, file));
-		assertThrows(ColumnRenameDeclarationException.class,
-				() -> ColumnRenamesFile.apply(shared, ColumnRenameDetection.INFER, file));
-		assertEquals(ColumnRenameDetection.EXPLICIT, ColumnRenamesFile.detection("explicit"));
-		assertThrows(ColumnRenameDeclarationException.class, () -> ColumnRenamesFile.detection("GUESS"));
+		assertThrows(RenameDeclarationException.class, () -> RenamesFile.apply(shared, null, file));
+		assertThrows(RenameDeclarationException.class,
+				() -> RenamesFile.apply(shared, RenameDetection.INFER, file));
+		assertEquals(RenameDetection.EXPLICIT, RenamesFile.detection("explicit"));
+		assertThrows(RenameDeclarationException.class, () -> RenamesFile.detection("GUESS"));
 	}
 
 	private static Table table(final String... columns) {
@@ -138,8 +146,8 @@ class ColumnRenamesFileTest {
 		command.setOriginal(before);
 		command.setTarget(after);
 		command.setSqlFactoryRegistry(before.getDialect().createSqlFactoryRegistry());
-		command.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT);
-		command.setColumnRenamesFile(file);
+		command.setRenameDetection(RenameDetection.EXPLICIT);
+		command.setRenamesFile(file);
 		final String forward = sql(command);
 		// MySQL renames with CHANGE and keeps the declared position.
 		assertTrue(forward.contains("CHANGE `A` `B`"), forward);
@@ -156,8 +164,8 @@ class ColumnRenamesFileTest {
 		undeclared.setOriginal(before);
 		undeclared.setTarget(after);
 		undeclared.setSqlFactoryRegistry(before.getDialect().createSqlFactoryRegistry());
-		undeclared.setColumnRenameDetection(ColumnRenameDetection.EXPLICIT);
-		assertNull(undeclared.getColumnRenamesFile());
+		undeclared.setRenameDetection(RenameDetection.EXPLICIT);
+		assertNull(undeclared.getRenamesFile());
 		assertTrue(!sql(undeclared).contains("RENAME"));
 	}
 }

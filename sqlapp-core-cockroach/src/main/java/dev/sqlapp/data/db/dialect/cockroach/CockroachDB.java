@@ -225,4 +225,9 @@ public class CockroachDB extends Postgres110 {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.cockroach.purge.CockroachRowPurgeSupport(this);
 	}
+
+	@Override
+	public boolean supportsTableRename() {
+		return false;
+	}
 }

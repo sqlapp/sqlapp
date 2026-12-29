@@ -31,11 +31,12 @@ import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.ColumnRenameDeclarations;
-import dev.sqlapp.data.schemas.ColumnRenameDetection;
+import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.DbObjectDifference;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.EqualsHandler;
+import dev.sqlapp.data.schemas.RenameDeclarationException;
 
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -60,13 +61,13 @@ public class SynchronizeSchemaCommand extends AbstractSynchronizeCommand {
 	/**
 	 * NONE, INFER or EXPLICIT; {@code null} keeps the mode of the equals handler.
 	 */
-	private ColumnRenameDetection columnRenameDetection;
+	private RenameDetection renameDetection;
 
 	/**
 	 * Column rename declarations (YAML), used with EXPLICIT; {@code null} keeps the
 	 * declarations of the equals handler.
 	 */
-	private File columnRenamesFile;
+	private File renamesFile;
 
 	/** Result of checking the declarations in the last run. */
 	@Setter(AccessLevel.NONE)
@@ -83,7 +84,11 @@ public class SynchronizeSchemaCommand extends AbstractSynchronizeCommand {
 
 	@Override
 	protected EqualsHandler diffEqualsHandler() {
-		runEqualsHandler = ColumnRenamesFile.apply(getEqualsHandler(), columnRenameDetection, columnRenamesFile);
+		runEqualsHandler = RenamesFile.apply(getEqualsHandler(), renameDetection, renamesFile);
+		if (!runEqualsHandler.getTableRenameDeclarations().isEmpty()) {
+			throw new RenameDeclarationException("synchronizeSchema does not support table renames yet; use "
+					+ "generateDiffSql: " + runEqualsHandler.getTableRenameDeclarations());
+		}
 		return runEqualsHandler;
 	}
 

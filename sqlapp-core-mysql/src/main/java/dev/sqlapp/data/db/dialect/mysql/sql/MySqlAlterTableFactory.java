@@ -92,6 +92,7 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 		final Table table = effectiveDifference.getTarget(Table.class);
 		validateSchemaExtensionChanges(originalTable, table, allDiff);
 		addAlterTable(originalTable, builder);
+		final String sql = builder.toString();
 		//
 		Difference<?> tableProp = allDiff.get(SchemaProperties.NAME.getLabel());
 		if (tableProp != null) {
@@ -99,7 +100,6 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 			builder.name(table);
 			builder.setFirstElement(false);
 		}
-		final String sql = builder.toString();
 		addTableOptions(allDiff, builder);
 		if (allDiff.containsKey("ROW_FORMAT") || allDiff.containsKey(SchemaProperties.COMPRESSION.getLabel())) {
 			String rowFormat = MySqlTableOptions.rowFormat(table);
@@ -157,6 +157,15 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 			}
 		}
 		return result;
+	}
+
+	@Override
+	protected void addRenameTable(final Table originalTable, final Table table, final List<SqlOperation> result) {
+		final MySqlSqlBuilder builder = createSqlBuilder();
+		addAlterTable(originalTable, builder);
+		builder.rename().to();
+		builder.name(table, getOptions().isDecorateSchemaName());
+		add(result, createOperation(builder.toString(), SqlType.ALTER, originalTable, table));
 	}
 
 	protected void addTableOptions(final Map<String, Difference<?>> allDiff, final MySqlSqlBuilder sqlBuilder) {
@@ -412,7 +421,8 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 		for (final DbObjectDifference diff : consDiff.getList()) {
 			final Constraint constraint = diff.getTarget(Constraint.class);
 			final MySqlSqlBuilder sqlBuilder = createSqlBuilder();
-			addAlterTable(originalTable, sqlBuilder);
+			// These statements run after a rename of the table.
+			addAlterTable(table, sqlBuilder);
 			if (diff.getState() == State.Modified || diff.getState() == State.Added) {
 				if (!(constraint instanceof ForeignKeyConstraint)) {
 					continue;
