@@ -109,7 +109,7 @@ public class Hsql2SequenceNextValuesTest {
 			try (SequenceValueGenerator sequenceGenerator = new SequenceValueGenerator(connection, dialect, sequence)) {
 				List<Object> seqList = sequenceGenerator.generateValues(100);
 				for (int j = 0; j < seqList.size(); j++) {
-					int val = Converters.getDefault().convertObject(seqList.get(j), int.class);
+					int val = Converters.standard().convertObject(seqList.get(j), int.class);
 					assertEquals(3 + 4 * i, val);
 					i++;
 				}

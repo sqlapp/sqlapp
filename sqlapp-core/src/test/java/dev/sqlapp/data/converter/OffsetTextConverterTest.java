@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
  */
 class OffsetTextConverterTest {
 
-	private final Converters converters = Converters.getDefault();
+	private final Converters converters = Converters.standard();
 
 	@Test
 	void offsetDateTimeKeepsOffset() {

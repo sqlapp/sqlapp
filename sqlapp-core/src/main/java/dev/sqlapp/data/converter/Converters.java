@@ -72,7 +72,6 @@ public class Converters {
 	private final Map<Class<?>, Converter<?>> resolvedConverters = new ConcurrentHashMap<>();
 	private final Map<Class<?>, Converter<?>> enumConverters = new ConcurrentHashMap<>();
 
-	private static final Converters DEFAULT_CONVERTER = new Converters();
 	private static final Converters STANDARD_CONVERTER = new Converters().freeze();
 	/**
 	 * default converter
@@ -344,9 +343,9 @@ public class Converters {
 
 	/**
 	 * Switches the date-time output formats of this instance to ISO 8601. The
-	 * converters are changed in place, so calling this on {@link #getDefault()}
-	 * affects every user of the shared instance; use {@code new Converters()
-	 * .toIsoDateFormat()} for a local setting.
+	 * converters are changed in place; use {@code new Converters().toIsoDateFormat()}
+	 * or {@code SqlappConfig.builder().converters(Converters::toIsoDateFormat)}
+	 * instead of mutating {@link #standard()}.
 	 * 
 	 * @return this
 	 */
@@ -729,15 +728,6 @@ public class Converters {
 			throw new ConverterException(e.getMessage(), e);
 		}
 		return this;
-	}
-
-	/**
-	 * Returns the shared, configurable application default. Apply global settings
-	 * before starting conversion work. Use a new instance for local settings;
-	 * concurrent reconfiguration is not supported.
-	 */
-	public static Converters getDefault() {
-		return DEFAULT_CONVERTER;
 	}
 
 	/**

@@ -75,7 +75,7 @@ public class DataTypeTest {
 	@Test
 	public void testTimeTypeTest() {
 		Object obj = DataType.TIME.getDefaultValue();
-		String text = Converters.getDefault().convertString(obj);
+		String text = Converters.standard().convertString(obj);
 		assertEquals(":00:00.000", text.substring(2, 12));
 	}
 

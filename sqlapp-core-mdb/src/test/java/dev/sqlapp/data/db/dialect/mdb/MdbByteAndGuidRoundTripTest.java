@@ -64,7 +64,7 @@ class MdbByteAndGuidRoundTripTest {
 		}
 		assertEquals(BYTES, fileValues);
 		assertEquals(List.of(1L, 2L, 3L, 4L), rowNumbers);
-		final var converter = Converters.getDefault().getConverter(value.getDataType().getDefaultClass());
+		final var converter = Converters.standard().getConverter(value.getDataType().getDefaultClass());
 		for (final Integer expected : BYTES) {
 			assertEquals(expected.intValue(), ((Number) converter.convertObject(expected)).intValue());
 		}

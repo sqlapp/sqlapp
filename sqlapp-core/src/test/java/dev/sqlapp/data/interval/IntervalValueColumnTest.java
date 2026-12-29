@@ -73,7 +73,7 @@ class IntervalValueColumnTest {
 
 	@Test
 	void canonicalConverterIsRegisteredAndDoesNotGuessDatabaseText() {
-		final var converter = Converters.getDefault().getConverter(IntervalValue.class);
+		final var converter = Converters.standard().getConverter(IntervalValue.class);
 		assertInstanceOf(IntervalValueConverter.class, converter);
 		assertNull(converter.convertObject(""));
 		assertThrows(java.time.format.DateTimeParseException.class, () -> converter.convertObject(" "));

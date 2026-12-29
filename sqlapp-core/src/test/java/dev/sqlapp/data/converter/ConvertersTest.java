@@ -44,6 +44,8 @@ import java.util.TimeZone;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import dev.sqlapp.config.SqlappConfig;
+
 import dev.sqlapp.TestCaseBase;
 import dev.sqlapp.util.DateUtils;
 import dev.sqlapp.util.JavaTimeUtils;
@@ -56,18 +58,20 @@ public class ConvertersTest extends TestCaseBase {
 	}
 
 	@Test
-	void sharedDefaultRemainsConfigurableAndLocalRegistriesRemainIndependent() {
-		Converters shared = Converters.getDefault();
-		Map<Class<?>, Converter<?>> original = shared.getConverterMap();
+	void configuredDefaultAndLocalRegistriesRemainIndependentFromStandard() {
 		Converters local = new Converters();
 		Converter<?> localFallback = local.getConverter(ChildValue.class);
+		Converter<?> standardFallback = Converters.standard().getConverter(ChildValue.class);
 		Converter<?> converter = new DefaultConverter();
 		try {
-			shared.put(ParentValue.class, converter);
-			assertSame(converter, Converters.getDefault().getConverter(ChildValue.class));
+			SqlappConfig.setDefault(SqlappConfig.builder()
+					.converters(c -> c.put(ParentValue.class, converter))
+					.build());
+			assertSame(converter, SqlappConfig.getDefault().getConverters().getConverter(ChildValue.class));
+			assertSame(standardFallback, Converters.standard().getConverter(ChildValue.class));
 			assertSame(localFallback, local.getConverter(ChildValue.class));
 		} finally {
-			shared.setConverterMap(original);
+			SqlappConfig.resetDefault();
 		}
 	}
 

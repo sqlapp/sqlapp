@@ -249,12 +249,12 @@ public class GeometryConverterWktTest {
 	 */
 	@Test
 	public void testRegistration() {
-		assertInstanceOf(GeometryConverter.class, Converters.getDefault().getConverter(Geometry.class));
+		assertInstanceOf(GeometryConverter.class, Converters.standard().getConverter(Geometry.class));
 		final Column column = new Column("G").setDataType(DataType.GEOMETRY);
 		assertInstanceOf(GeometryConverter.class, column.getConverter());
 		assertInstanceOf(GeometryConverter.class, column.getFormatter());
 		assertInstanceOf(Geometry.class, column.getConverter().convertObject("SRID=4326;POINT(1 2)"));
-		final Geometry<?> geometry = Converters.getDefault().convertObject("SRID=4326;POINT(1 2)", Geometry.class);
+		final Geometry<?> geometry = Converters.standard().convertObject("SRID=4326;POINT(1 2)", Geometry.class);
 		assertEquals(4326, geometry.getSRID());
 	}
 }

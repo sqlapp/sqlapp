@@ -98,12 +98,12 @@ public class LocalDateTimeConverterTest extends TestCaseBase {
 				.setParseFormats("yyyy-MM-dd'T'HH:mm:ssxxxxx", "yyyy-MM-dd");
 		Date date = new Date();
 		assertEquals(date.getTime(),
-				Converters.getDefault().convertObject(converter.convertObject(date.getTime()), Date.class).getTime());
+				Converters.standard().convertObject(converter.convertObject(date.getTime()), Date.class).getTime());
 		//
-		assertEquals(date.getTime(), Converters.getDefault()
+		assertEquals(date.getTime(), Converters.standard()
 				.convertObject(converter.convertObject("" + date.getTime()), Date.class).getTime());
 		//
-		assertEquals(date.getTime(), Converters.getDefault()
+		assertEquals(date.getTime(), Converters.standard()
 				.convertObject(converter.convertObject("+" + date.getTime()), Date.class).getTime());
 	}
 }

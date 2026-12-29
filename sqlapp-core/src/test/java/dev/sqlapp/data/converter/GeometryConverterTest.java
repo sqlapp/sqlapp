@@ -87,6 +87,6 @@ public class GeometryConverterTest {
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	private static Converter<Object> converter(final Class<?> type) {
-		return (Converter<Object>) Converters.getDefault().getConverter((Class) type);
+		return (Converter<Object>) Converters.standard().getConverter((Class) type);
 	}
 }

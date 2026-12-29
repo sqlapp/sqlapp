@@ -43,7 +43,6 @@ import dev.sqlapp.data.converter.IntegerConverter;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.DefaultJdbcTypeHandler;
 import dev.sqlapp.data.db.datatype.IntType;
-import dev.sqlapp.data.db.sql.DefaultSqlExecutor;
 import dev.sqlapp.data.db.sql.SqlExecutor;
 import dev.sqlapp.jdbc.DataSourceConnectionUtils;
 import dev.sqlapp.util.JsonConverter;
@@ -105,7 +104,7 @@ class SqlappConfigTest {
 	}
 
 	@Test
-	void dataSourceConnectionUtilsAndDefaultSqlExecutorDelegateToSqlappConfig() throws Exception {
+	void dataSourceConnectionUtilsDelegatesToSqlappConfig() throws Exception {
 		final AtomicInteger getCount = new AtomicInteger();
 		final AtomicInteger releaseCount = new AtomicInteger();
 		final AtomicInteger closeCount = new AtomicInteger();
@@ -134,7 +133,7 @@ class SqlappConfigTest {
 				.connectionExceptionHandler((ex, conn) -> errorCount.incrementAndGet())
 				.build());
 
-		assertSame(customExecutor, DefaultSqlExecutor.getInstance());
+		assertSame(customExecutor, SqlappConfig.getDefault().getSqlExecutor());
 		assertSame(dummyConnection, DataSourceConnectionUtils.get(dummyDataSource));
 		DataSourceConnectionUtils.releaseConnection(dummyDataSource, dummyConnection);
 		DataSourceConnectionUtils.releaseConnectionAndCloseDataSource(dummyDataSource, dummyConnection);

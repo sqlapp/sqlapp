@@ -31,7 +31,7 @@ import dev.sqlapp.util.CommonUtils;
 public class AbstractArrayConverterTest extends TestCaseBase {
 
 	AbstractArrayConverter<String[], String> converter = new AbstractArrayConverter<String[], String>(
-			Converters.getDefault().getConverter(String.class)) {
+			Converters.standard().getConverter(String.class)) {
 		/** serialVersionUID */
 		private static final long serialVersionUID = 1L;
 
