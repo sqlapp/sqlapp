@@ -171,7 +171,7 @@ function theme(lang) {
         collapsed: true,
         items: [
           ...migrationList.map(p => item(p)),
-          { text: ja ? 'デスクトップGUI（sqlapp-swing）' : 'Desktop GUI (sqlapp-swing)', link: `${prefix}/sqlapp-swing/README` },
+          { text: ja ? 'sqlapp Desktop（GUI）' : 'sqlapp Desktop (GUI)', link: `${prefix}/sqlapp-swing/README` },
           ...remainingInSection(lang, 'migration', allListed)
         ]
       },
@@ -219,8 +219,11 @@ function theme(lang) {
 
 export default defineConfig({
   title: 'sqlapp',
-  description: 'One Schema model for deep ER documentation, relational test-data generation, verified data migration, and pre-deploy schema checks across 30 database dialects.',
+  description: 'One Schema model for deep ER documentation, relational test-data generation, verified data migration, pre-deploy schema checks, and live database diagnostics across 33 database dialects.',
   base,
+  head: [
+    ['link', { rel: 'icon', type: 'image/svg+xml', href: '/design/logo/sqlapp-desktop-icon.svg' }]
+  ],
   markdown: {
     anchor: {
       // Preserve GitHub's existing heading URLs, including numeric headings and
@@ -251,6 +254,7 @@ export default defineConfig({
     ja: { label: '日本語', lang: 'ja', title: 'sqlapp', description: 'ひとつのSchemaモデルで、RDB固有オブジェクトまで押さえたHTML・ER図、リレーション付き大量テストデータ生成、検証付きデータ移行、適用前のスキーマチェックまで。', themeConfig: theme('ja') }
   },
   themeConfig: {
+    logo: '/design/logo/sqlapp-desktop-icon.svg',
     search: { provider: 'local', options: { miniSearch: { options: {
       tokenize: text => Array.from(new Intl.Segmenter('ja', { granularity: 'word' }).segment(text.normalize('NFKC')), item => item.segment).filter(word => /[\p{L}\p{N}]/u.test(word))
     } }, locales: { ja: { translations: {
@@ -271,7 +275,8 @@ export default defineConfig({
       ['meta', { property: 'og:title', content: `${pageData.title} | sqlapp` }],
       ['meta', { property: 'og:description', content: pageData.description || 'One Schema model for deep ER documentation, relational test-data generation, verified data migration, and pre-deploy schema checks.' }],
       ['meta', { property: 'og:type', content: 'website' }],
-      ['meta', { property: 'og:url', content: url }]
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:image', content: `${origin}${base}design/logo/sqlapp-logo-dark.png` }]
     ];
   }
 });

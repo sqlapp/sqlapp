@@ -89,6 +89,7 @@ Windows PowerShellの場合：
 - **論理名・仮想外部キー・観点(viewpoint)でER図を使いやすくする**：[HTMLデータベースドキュメント](docs/schema/html-documentation.md)
 - **Excelルールからリレーション整合性のある大量テストデータを生成する**：[テストデータ生成](docs/data/test-data-generation.md)
 - **関連テーブルをハッシュ検証付きで移行する・Staged Migrationを使う**：[データ移動と移行](docs/migration/README.md) · [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration)
-- **YAMLを書かずにデスクトップGUIから操作する**：[sqlapp Swingデスクトップアプリ](sqlapp-swing/README.md)
-- **Javaアプリに組み込む（Schema API・実験的`sqlapp-jdbc`）**：[Java API入門](docs/getting-started/java-api.md) · [sqlapp-jdbc SQLクライアント](docs/data/sqlapp-jdbc.md)
-- **CIでDDLリスク診断・スキーマドリフト検知・SARIF出力を行う**：[DDLリスク診断](docs/gradle-plugin/ddl-risk-diagnostics.md) · [タスクリファレンス](docs/gradle-plugin/task-reference.md)
+- **YAMLを書かずにデスクトップGUIでER図設計・比較・転送を行う**：[sqlapp Desktop](sqlapp-swing/README.md)（Java同梱のポータブル版あり）
+- **Javaエンティティ生成やJavaアプリへの組み込みを使う**：[Javaエンティティ生成](docs/gradle-plugin/java-entities.md) · [Java API入門](docs/getting-started/java-api.md) · [sqlapp-jdbc SQLクライアント](docs/data/sqlapp-jdbc.md)
+- **CIでDDLリスク診断・ドリフト検知・Migration replay・SARIF出力を行う**：[DDLリスク診断](docs/gradle-plugin/ddl-risk-diagnostics.md) · [Migration replay](docs/gradle-plugin/migration-replay.md) · [タスクリファレンス](docs/gradle-plugin/task-reference.md)
+- **稼働中DBの診断や定期メンテナンスを計画・実行する**：[ヘルスチェック](docs/gradle-plugin/database-health.md) · [インデックス利用状況](docs/gradle-plugin/index-usage.md) · [スロークエリレポート](docs/gradle-plugin/slow-query-report.md) · [パーティション保守](docs/gradle-plugin/partition-maintenance.md) · [行削除（row purge）](docs/gradle-plugin/row-purge.md)

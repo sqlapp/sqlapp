@@ -1,11 +1,14 @@
 ---
 layout: home
 title: Document any database. Generate relational test data. Migrate with proof.
-description: sqlapp reads a database once into a shared Schema model for deep HTML/ER documentation, million-row relational test-data generation, verified data migration, and pre-deploy schema checks across 30 database dialects.
+description: sqlapp reads a database once into a shared Schema model for deep HTML/ER documentation, million-row relational test-data generation, verified data migration, pre-deploy schema checks, and live database diagnostics across 33 database dialects.
 hero:
   name: sqlapp
   text: One Schema model. Deep ER docs, relational test data, and verified migration.
-  tagline: Read your database once to generate clickable ER diagrams with RDB-specific objects, build million-row relational test datasets from Excel rules, and move data with row-hash proof across 30 dialects.
+  tagline: Read your database once to generate clickable ER diagrams with RDB-specific objects, build million-row relational test datasets from Excel rules, and move or diagnose databases with proof across 33 dialects.
+  image:
+    src: /design/logo/sqlapp-desktop-icon.svg
+    alt: sqlapp
   actions:
     - theme: brand
       text: Get started in 2 tasks
@@ -26,14 +29,14 @@ features:
   - title: Verified data migration & Staged Migration
     details: Transfer related tables in dependency order and verify with row counts plus ordered row hashes. Modernize legacy schemas step by step with Load → Transform (SQL models + tests) → Publish.
     link: /docs/migration/README
-  - title: 30 database dialects, one model
-    details: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, DuckDB, ClickHouse and cloud/distributed databases—plus products few tools cover, including HiRDB, Dr.Sum, Db2 for i, Db2 for z/OS and Microsoft Access.
+  - title: 33 database dialects, one model
+    details: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, DuckDB, ClickHouse, TiDB, OceanBase, openGauss and cloud/distributed databases—plus products few tools cover, including HiRDB, Dr.Sum, Db2 for i, Db2 for z/OS and Microsoft Access.
     link: /docs/compatibility#database-dialect-matrix
-  - title: Desktop GUI & Java libraries
-    details: Run direct JDBC, CSV/TSV/JSONL or Access transfers without writing YAML in the Swing desktop app, or embed the Schema model and experimental sqlapp-jdbc 2-way SQL & object-tree client in Java.
+  - title: sqlapp Desktop & Java libraries
+    details: Design ER diagrams, compare schemas, and run JDBC/CSV/Access transfers without YAML in sqlapp Desktop (portable packages with Java included)—or use Java entity generation and experimental sqlapp-jdbc (with Spring Boot starter).
     link: /sqlapp-swing/README
-  - title: Schema change safety for CI
-    details: Generate dialect-specific diff SQL, catch data-loss or constraint-failure risks before deploy, rehearse DDL on a disposable database, detect schema drift, and publish SARIF reports on pull requests.
+  - title: Schema change safety & DB diagnostics
+    details: Generate diff SQL, replay SQL history, catch DDL risks before deploy, rehearse on disposable DBs, detect drift, publish PR SARIF—and run read-only health checks, index usage, slow query reports, and planned maintenance.
     link: /docs/gradle-plugin/ddl-risk-diagnostics
 ---
 
@@ -67,9 +70,10 @@ In the generated HTML site, clicking a table heading in the SVG diagram opens it
 | Generate offline HTML & clickable ER diagrams (with partitions, viewpoints & DDL) | [HTML database documentation](/docs/schema/html-documentation) |
 | Generate relational test data (up to millions of rows) from Excel rules | [Relational test-data generation](/docs/data/test-data-generation) |
 | Transfer & verify data between databases, or modernize a legacy schema | [Data movement & migration](/docs/migration/README) · [Staged Migration](/docs/gradle-plugin/migration-models#staged-migration) |
-| Run transfers & schema comparisons visually without writing YAML | [Desktop GUI (sqlapp-swing)](/sqlapp-swing/README) |
-| Run 2-way SQL, Schema-backed UPSERT & object-tree writes from Java *(experimental)* | [sqlapp-jdbc SQL client](/docs/data/sqlapp-jdbc) · [Java API](/docs/getting-started/java-api) |
-| Check schema changes for data-loss risks, drift, or CI SARIF alerts | [DDL risk diagnostics](/docs/gradle-plugin/ddl-risk-diagnostics) · [Schema drift](/docs/gradle-plugin/schema-drift) |
+| Design schemas, compare & transfer visually without YAML | [sqlapp Desktop](/sqlapp-swing/README) |
+| Generate Java entities & run 2-way SQL / object-tree writes *(sqlapp-jdbc: experimental)* | [Java entity generation](/docs/gradle-plugin/java-entities) · [sqlapp-jdbc](/docs/data/sqlapp-jdbc) · [Java API](/docs/getting-started/java-api) |
+| Check schema changes for data-loss risks, drift, replay, or CI SARIF alerts | [DDL risk diagnostics](/docs/gradle-plugin/ddl-risk-diagnostics) · [Schema drift](/docs/gradle-plugin/schema-drift) · [Migration replay](/docs/gradle-plugin/migration-replay) |
+| Diagnose live databases & plan recurring maintenance | [Health check](/docs/gradle-plugin/database-health) · [Index usage](/docs/gradle-plugin/index-usage) · [Slow queries](/docs/gradle-plugin/slow-query-report) · [Partitions](/docs/gradle-plugin/partition-maintenance) · [Row purge](/docs/gradle-plugin/row-purge) |
 
 ## How sqlapp compares with other tools
 
@@ -77,4 +81,4 @@ sqlapp complements migration runners (Flyway, Liquibase), documentation generato
 
 ## Before you choose
 
-The [Compatibility Matrix](/docs/compatibility#database-dialect-matrix) records tested versions and real-engine verification evidence for all 30 dialect modules (7 experimental). The repository targets Java 25; published releases on Maven Central / Gradle Plugin Portal may differ, so match documentation to your release. sqlapp is open source under the [GNU LGPL v3+](/LICENSE).
+The [Compatibility Matrix](/docs/compatibility#database-dialect-matrix) records tested versions and real-engine verification evidence for all 33 dialect modules (9 experimental). The repository targets Java 25; published releases on Maven Central / Gradle Plugin Portal may differ, so match documentation to your release. sqlapp is open source under the [GNU LGPL v3+](/LICENSE).
