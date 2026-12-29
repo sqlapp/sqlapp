@@ -109,6 +109,15 @@ MariaDBの直接のロール所属の読み取りとGRANT／REVOKEは10.0.5以�
 既定ロールの復元、XML往復、権限の境界を確認しました。導入直後の正確なパッチ番号は
 単体テストのみです。[所属の対応範囲](../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
 
+MariaDBのテーブル／ビュー・列権限の読み取りとGRANT／REVOKEは10.0以降、ホストを持たない
+ロールは10.0.5以降に対応します。2026-12-30にConnector/J 4.0.0と一時コンテナの
+10.0.38・10.1.48・10.3.39・10.5.29・11.4.14・11.8.10・12.1.2で
+`MariadbTablePrivilegeDockerTest` が成功しました。ユーザー、匿名アカウント、ロール、
+11.4以降のPUBLIC、表全体に作用する列の付与オプション、単独の付与オプション、10.3以降の
+履歴削除、XML／REVOKE／再GRANT、引用、スキーマ・オブジェクト・列のフィルター、
+メタデータの列単位SELECT権限を確認しました。ロール導入前のクエリは単体テストのみです。
+[権限の対応範囲](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。

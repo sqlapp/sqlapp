@@ -123,6 +123,16 @@ downgrades, default restoration, XML round trips and permission boundaries.
 The exact introduction patches are unit-tested only. See the
 [membership scope](../sqlapp-core-mariadb/README.md#role-memberships).
 
+MariaDB table/view and column privilege reading and GRANT/REVOKE support 10.0+;
+hostless roles require 10.0.5+. On 2026-12-30,
+`MariadbTablePrivilegeDockerTest` passed on disposable 10.0.38, 10.1.48,
+10.3.39, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0.
+Coverage includes users, anonymous accounts, roles, PUBLIC on 11.4+,
+table-wide column grant options, standalone grant options, history deletion
+on 10.3+, XML/revoke/regrant, quoting, schema/object/column filters and
+column-limited metadata permissions. The pre-role query is unit-tested only.
+See the [privilege scope](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges).
+
 ## YSQL completion scope
 
 The ordinary relational metadata/recreation and COPY/UPSERT migration scope is

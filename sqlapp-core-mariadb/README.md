@@ -1,5 +1,54 @@
 # MariaDB dialect enhancement
 
+## Table, view and column privileges
+
+MariaDB 10.0+ reads explicit table/view and column grants through the Catalog
+ObjectPrivilege and ColumnPrivilege readers, using one query per reader.
+Generate GRANT/REVOKE with the existing registry entry point:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.createSqlRequired(privilege, SqlType.GRANT);
+```
+
+The schema and object name are required; column grants also require a column.
+User identities retain both user and host, including anonymous users. Hostless
+roles require 10.0.5+ and preserve `GRANTEE_KIND=ROLE` in `specifics` through XML.
+Existing users, roles and target objects are prerequisites for replay.
+
+Readers require SELECT on Host, User, Db, Table_name and Table_priv in
+`mysql.tables_priv`; column reads also need Host, User, Db, Table_name,
+Column_name and Column_priv in `mysql.columns_priv`. From 10.0.5 both readers
+also require Host, User and is_role in `mysql.user`. Credential columns are
+not needed. Missing permission or unresolved identities fail explicitly.
+The 10.0.0–10.0.4 queries omit the role catalog column.
+
+Only direct grants are represented; global/database privileges, inherited role
+rights and grantor provenance are outside this scope. Empty table privilege
+sets are not expanded from aggregated column privileges. A lone Grant bit is
+represented as ObjectPrivilege with privilege `GRANT OPTION`. The legacy
+catalog token Delete versioning rows becomes `DELETE HISTORY`, supported by
+the 10.3+ factory for engines with system-versioned tables.
+
+MariaDB stores column WITH GRANT OPTION at table scope. ColumnPrivilege
+grantable therefore reflects the table's Grant bit, and generated grants with
+that flag include a warning comment. Revoking a column privilege does not
+revoke the table's Grant bit: explicitly REVOKE the ObjectPrivilege
+`GRANT OPTION` when removing delegation. GRANT without the flag is additive
+and does not downgrade an existing option. Restore an exact snapshot onto a
+clean privilege state, or explicitly revoke obsolete privileges/options first.
+See [GRANT](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/grant),
+[tables_priv](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-tables_priv-table)
+and [columns_priv](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-columns_priv-table).
+
+On 2026-12-30, `MariadbTablePrivilegeDockerTest` passed on disposable 10.0.38,
+10.1.48, 10.3.39, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J
+4.0.0. It covers users, roles, anonymous accounts, PUBLIC on 11.4+, standalone
+grant options, column grant-option scope, history deletion on 10.3+,
+XML/revoke/regrant, NO_BACKSLASH_ESCAPES, filters and column-limited SELECT
+permissions. The pre-role catalog path is unit-tested only; no external or
+production database was used.
+
 ## Role memberships
 
 MariaDB 10.0.5+ reads direct role memberships, including role-to-role edges and

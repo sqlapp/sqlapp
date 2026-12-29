@@ -8,6 +8,25 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## MariaDB table and column privilege metadata
+
+MariaDB 10.0+ ObjectPrivilege and ColumnPrivilege readers now read direct grants
+from `mysql.tables_priv` and `mysql.columns_priv`, rather than information-schema
+views. Grant SELECT on Host, User, Db, Table_name and Table_priv in the former;
+column reads also need Host, User, Db, Table_name, Column_name and Column_priv
+in the latter. From 10.0.5 both readers need Host, User and is_role in
+`mysql.user`. Missing permission fails explicitly, including full Catalog reads.
+
+User grantee names now use quoted user-plus-host identities; hostless roles
+retain `GRANTEE_KIND=ROLE` in `specifics` through XML. Exports and their
+fingerprints may change. The shared model, XML format and MySQL SQL behavior
+are unchanged. Users, roles and target objects must exist before replay.
+
+Column grant options reflect the native table-wide Grant bit. Revoke it using
+an ObjectPrivilege with privilege `GRANT OPTION`; revoking a column alone does
+not remove delegation. GRANT without the flag does not downgrade an existing
+option. See [scope, permissions and replay](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges).
+
 ## MariaDB role memberships and default roles
 
 MariaDB 10.0.5+ full Catalog reads now include direct role memberships.

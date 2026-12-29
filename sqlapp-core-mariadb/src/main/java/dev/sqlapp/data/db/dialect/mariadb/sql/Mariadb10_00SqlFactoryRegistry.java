@@ -6,8 +6,10 @@ import dev.sqlapp.data.db.dialect.mysql.sql.MySqlSqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.RoutinePrivilege;
 import dev.sqlapp.data.schemas.RoleMember;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
+import dev.sqlapp.data.schemas.ColumnPrivilege;
 
-/** Routine grants on MariaDB users and hostless roles, without enabling sequences. */
+/** Native privilege and membership grants, without enabling sequences. */
 public class Mariadb10_00SqlFactoryRegistry extends MySqlSqlFactoryRegistry {
 	public Mariadb10_00SqlFactoryRegistry(final Dialect dialect) {
 		super(dialect);
@@ -16,6 +18,10 @@ public class Mariadb10_00SqlFactoryRegistry extends MySqlSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(ObjectPrivilege.class, SqlType.GRANT, MariadbGrantObjectPrivilegeFactory.class);
+		registerSqlFactory(ObjectPrivilege.class, SqlType.REVOKE, MariadbRevokeObjectPrivilegeFactory.class);
+		registerSqlFactory(ColumnPrivilege.class, SqlType.GRANT, MariadbGrantColumnPrivilegeFactory.class);
+		registerSqlFactory(ColumnPrivilege.class, SqlType.REVOKE, MariadbRevokeColumnPrivilegeFactory.class);
 		registerSqlFactory(RoutinePrivilege.class, SqlType.GRANT, MariadbGrantRoutinePrivilegeFactory.class);
 		registerSqlFactory(RoutinePrivilege.class, SqlType.REVOKE, MariadbRevokeRoutinePrivilegeFactory.class);
 		if (getDialect().getCatalogReader().getRoleMemberReader() != null) {

@@ -5,6 +5,25 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## MariaDBのテーブル・列権限メタデータ {#mariadb-table-and-column-privilege-metadata}
+
+MariaDB 10.0以降のObjectPrivilege／ColumnPrivilegeリーダーは、情報スキーマのビューに代えて
+`mysql.tables_priv` と `mysql.columns_priv` から直接の付与を読み取ります。
+前者のHost・User・Db・Table_name・Table_privへのSELECT権限が必要です。
+列の読み取りには後者のHost・User・Db・Table_name・Column_name・Column_privも必要です。
+10.0.5以降では、両リーダーに `mysql.user` のHost・User・is_roleも必要です。
+Catalog全体の読み取りを含め、権限不足は明示的に失敗させます。
+
+ユーザーの付与先名は引用したユーザー名＋ホストとなり、ホストを持たないロールは
+`specifics` の `GRANTEE_KIND=ROLE` によりXML往復でも保持します。
+エクスポートとそのフィンガープリントが変わる場合があります。共有モデル、XML形式、
+MySQLのSQL動作は変わりません。再生前にユーザー、ロール、対象オブジェクトが必要です。
+
+列の付与オプションは、DBが表全体で保持するGrantビットを反映します。
+解除には権限を `GRANT OPTION` としたObjectPrivilegeを使用します。
+列だけをREVOKEしても委譲権限は解除されません。フラグなしのGRANTでも既存のオプションは縮小しません。
+[対応範囲、必要権限、再生](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges)を参照してください。
+
 ## MariaDBのロール所属と既定ロール {#mariadb-role-memberships-and-default-roles}
 
 MariaDB 10.0.5以降のCatalog全体の読み取りに、直接のロール所属を追加しました。
