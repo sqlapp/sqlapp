@@ -2,7 +2,8 @@
 
 [Development index](README.md) · [sqlapp-jdbc specification](sqlapp-jdbc-spec.md)
 
-Status: proposed; not implemented. Updated: 2026-12-28.
+Status: implemented through stage 3 (ROWVERSION, in-memory generation and command);
+stage 4 (Gradle task and user documentation) pending. Updated: 2026-12-29.
 
 ## Purpose
 
@@ -88,7 +89,8 @@ in sqlapp-core; Java binding policy stays in sqlapp-jdbc.
 
 ## Entry points and configuration
 
-Proposed names below are new APIs, not currently available entry points:
+The in-memory and command entry points below are implemented; the Gradle task
+remains planned:
 
 - In-memory entry point: EntityGenerator.generate accepts DbCommonObject<?> and
   EntityGenerationOptions and returns EntityGenerationResult only on success.
@@ -97,6 +99,15 @@ Proposed names below are new APIs, not currently available entry points:
   the input Schema model.
 - Command: GenerateJavaEntitiesCommand.
 - Gradle task: generateJavaEntities, distinct from generateJavaSchema.
+
+The command's XML input covers one catalog. Export different catalogs to separate
+Catalog XML files and generate them separately, with separate output directories
+and suitable packages/class-name overrides. A manifest owns its output directory's
+managed sources, so sharing that directory across independent catalog runs would
+remove the other run's obsolete managed files. Schema and SchemaCollection XML
+roots are alternatives for schemas within that catalog; do not combine catalogs
+in a SchemaCollection XML file. The in-memory input API, shared Schema XML loading
+and collection identity rules are unchanged by this feature.
 
 The result retains resolved catalog/schema/table/column identities, Java names
 and types, source paths/text, diagnostics and a deterministic plan fingerprint.
@@ -121,6 +132,28 @@ members of that pair together. Reuse the existing viewpoint resolver. Viewpoints
 select only their resolved tables, without FK closure. Short table names are
 allowed only when unique; missing or ambiguous selections fail. Preserve catalog
 and schema identity internally throughout resolution.
+
+The command lives in `dev.sqlapp.data.db.command.javaentities`. Its tables property
+is `List<EntityGenerationOptions.TableSelector>`, defaulting to null (unspecified).
+An explicitly empty list selects zero tables and throws EntityGenerationException
+with NO_TABLES; it never authorizes deleting every managed source. addTable(name)
+and addTable(catalog, schema, name) append literal selectors. validationClasspath
+is an optional `List<File>`, empty by default. When selecting a viewpoint, retain
+the complete input Schema for generation and qualification, without FK closure.
+
+Command-layer configuration, YAML, viewpoint, conflict, manifest and I/O failures
+throw CommandException. EntityGenerationException from EntityGenerator passes
+through unchanged, including all typed diagnostics. getResult() returns
+GenerateJavaEntitiesResult only after successful publication or a successful dry
+run, and is reset to null at the start of every run. It retains the in-memory
+generation, source actions (CREATE, REPLACE, DELETE, UNCHANGED, RECOVER), a dryRun
+flag and completed/pending relative paths. A dry run completes no publication
+steps. On publication failure, CommandException names completed and pending paths;
+getResult() remains null even if some files or the manifest have been published.
+Only actual writes or deletions appear in completed/pending paths. An unchanged
+manifest is neither staged nor counted, including when recreating a missing source.
+A no-op rerun creates no temporary files and leaves directory timestamps unchanged;
+its dry run has no pending paths.
 
 Illustrative proposed Gradle task configuration (not executable today):
 
@@ -352,6 +385,16 @@ UTF-8 text hashes after CRLF-to-LF normalization; do not normalize other whitesp
 or silently ignore a BOM. Thus Git autocrlf does not create a false edit. Preserve
 the prior successful manifest until publication succeeds.
 
+Manifest format version 1 uses artifactType sqlapp.entities-manifest, formatVersion,
+generatorFormatVersion, inputFingerprint, configFingerprint, planFingerprint and
+sources. Each source records path, contentHash and table (catalog, schema, name).
+Hashes use the sha256: prefix followed by lower-case hexadecimal. The input
+fingerprint hashes normalized Schema XML text; the configuration fingerprint
+includes the package, selections, overrides, viewpoint and validation classpath
+contents without machine-specific absolute paths. Unknown or missing manifest
+fields, duplicate paths or table identities, invalid hashes and unsupported
+versions are rejected; a malformed manifest does not establish ownership.
+
 Validate the manifest and all affected paths before mutation, collecting conflicts:
 
 - Missing managed files are recreated if still selected, otherwise already removed.
@@ -376,7 +419,9 @@ managed files only under the rules above.
 
 Resolve all paths beneath outputDirectory, reject absolute/traversal manifest
 paths and symlink/junction escapes, and reject overlapping input/config/output
-paths. Revalidate affected content before mutation. Stage files in the destination
+paths. Managed sources and the manifest must be regular files without following
+file symlinks, even when their targets are inside outputDirectory. Revalidate
+affected content before mutation. Stage files in the destination
 filesystem, use atomic file replacement where supported and publish the manifest
 last. Report I/O failure and completed/pending paths; do not claim directory-wide
 atomicity or successful completion after partial publication. Clean temporary
