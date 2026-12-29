@@ -5,6 +5,13 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## Schema比較でのenumラベル順序 {#enum-label-order-in-schema-comparisons}
+
+ColumnとDomainの等価比較およびSchema差分は、enumラベルとSETの値の宣言順序を比較するようになりました。
+同じラベル集合の並べ替えも`values`の変更として報告し、ALTER SQLの生成や、方言が変更に対応していない場合の
+非対応エラーにつながることがあります。モデルに渡すSetを構築する際は宣言順序を保ち、新たに報告される差分を確認してください。
+公開APIのシグネチャ、ラベル文字列の保存方法、Schema XMLの構文は変更しません。
+
 ## テキストの Map 反復処理から Jackson 型の公開を廃止 {#text-map-iteration-without-jackson-in-the-public-api}
 
 `dev.sqlapp.iterable.TextMapIterable`、Jackson の `ObjectReader` を受け取る4種類の

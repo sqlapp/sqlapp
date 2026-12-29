@@ -330,7 +330,9 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		if (!equals(SchemaProperties.VECTOR_DIMENSION, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.VALUES, val, equalsHandler)) {
+		// Enum ordinals (and SET bit positions) depend on declaration order.
+		if (!equals(SchemaProperties.VALUES, val, equalsHandler,
+				() -> orderedValuesEqual(values, val.getValues()))) {
 			return false;
 		}
 		if (!equals(SchemaProperties.STRING_UNITS, val, equalsHandler,
@@ -969,8 +971,24 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		return instance();
 	}
 
+	private static boolean orderedValuesEqual(Set<String> left, Set<String> right) {
+		if (left == right) {
+			return true;
+		}
+		if (left == null || right == null || left.size() != right.size()) {
+			return false;
+		}
+		var rightIterator = right.iterator();
+		for (String value : left) {
+			if (!java.util.Objects.equals(value, rightIterator.next())) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/**
-	 * @return the values
+	 * @return values in declaration order; schema comparison includes this order
 	 */
 	public Set<String> getValues() {
 		return values;

@@ -8,6 +8,15 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## Enum label order in schema comparisons
+
+Column and Domain equality and schema differences now compare the declaration
+order of enum labels and SET values. Reordering an unchanged set of labels now
+reports a `values` change and may generate ALTER SQL or an unsupported-operation
+error where the dialect cannot alter it. Preserve declaration order when
+constructing the Set passed to the model, and review newly reported differences.
+Public API signatures, label text storage and Schema XML syntax are unchanged.
+
 ## Text map iteration without Jackson in the public API
 
 `dev.sqlapp.iterable.TextMapIterable`, its four constructors accepting Jackson

@@ -89,6 +89,20 @@ class OpenGaussBSqlFactoryTest {
 	}
 
 	@Test
+	void changesEnumLabelOrderThroughText() {
+		Table original = order();
+		Table target = original.clone();
+		var labels = target.getColumns().get("e").getValues();
+		labels.clear();
+		labels.add("'it''s'");
+		labels.add("'a'");
+		var sql = alter(original, target);
+		int text = sql.indexOf("ALTER TABLE s.`Order` MODIFY COLUMN e TEXT");
+		int values = sql.indexOf("ALTER TABLE s.`Order` MODIFY COLUMN e ENUM('it''s', 'a') DEFAULT 'a'");
+		assertTrue(text >= 0 && values > text, sql.toString());
+	}
+
+	@Test
 	void changesColumnsWithTheirCompleteMySqlDefinition() {
 		Table original = order();
 		original.getColumns().get("Name").setNotNull(true).setDefaultValue("'x'").setRemarks("the name");

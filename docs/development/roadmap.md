@@ -98,7 +98,8 @@ See the [existing support](roadmap-history.md#less-covered-database-dialects).
 ### H2
 
 - row types and nested row fields
-- schema differences for a changed enum label order
+- consistent enum label text storage across dialects; label-order differences
+  are now detected by the shared model (see [Schema model](../schema/model.md))
 - declared aggregate definitions and Java alias implementation details
 - compatibility-mode-specific identifiers, types and DDL behavior
 

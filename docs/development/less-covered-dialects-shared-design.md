@@ -5,6 +5,14 @@
 
 Status: proposed, not approved or implemented. Updated: 2026-12-27.
 
+Implementation note (2026-12-29): the shared Column/Domain comparison now detects
+enum label order changes, also for SET values. XML and clone order are covered by
+regression tests. This implements only the order-comparison correction below;
+canonical label text storage remains open. PostgreSQL enum-domain ALTER remains
+unsupported; openGauss B uses its existing TEXT intermediate conversion. The
+phase 0 findings below describe the earlier observation, not the current defect
+status. The rest of this shared-model proposal remains proposed.
+
 This proposal covers every item of the H2, SAP HANA, Cloud Spanner and Vertica
 roadmap section as it stood on that date, including items that source inspection
 found to be implemented already. Agreement is sought on the shared concepts before

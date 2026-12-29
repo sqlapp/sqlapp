@@ -21,6 +21,15 @@ characters in SQL view statements, without splitting their surrogate pairs.
 
 ## Object hierarchy
 
+Enum labels in columns and domains retain declaration order in XML and clones.
+Schema equality and differences include label order: reordering the same labels
+produces a `values` change. SET values also retain their significant order.
+Keep the declaration order when supplying values through the Set API.
+This does not add ALTER support: PostgreSQL enum-domain changes are rejected by
+the existing domain ALTER factory; openGauss B column changes use the existing
+TEXT intermediate conversion. Review generated SQL before applying a change.
+Label text storage and the XML format are unchanged.
+
 Domain XML retains source `length` and `octetLength`, including LOB sizes and
 decimal floating-point precision. This also applies to array domains, so editing
 the model before saving XML preserves the source size used for DDL generation.
