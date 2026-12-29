@@ -66,8 +66,6 @@ class GenerateHtmlDocsLocaleConcurrencyTest {
 			throws Exception {
 		final Path schemaXml = tempDir.resolve("catalog.xml");
 		sampleCatalog().writeXml(schemaXml.toFile());
-		// Pre-warm classpath scan cache before launching concurrent HTML runs
-		dev.sqlapp.data.schemas.SchemaUtils.getDroppableClasses();
 
 		final Path enDir = Files.createDirectories(tempDir.resolve("en"));
 		final Path jaDir = Files.createDirectories(tempDir.resolve("ja"));
@@ -123,8 +121,6 @@ class GenerateHtmlDocsLocaleConcurrencyTest {
 	void callerSuppliedExecutorServiceIsNotShutDown(@TempDir final Path tempDir) throws Exception {
 		final Path schemaXml = tempDir.resolve("catalog.xml");
 		sampleCatalog().writeXml(schemaXml.toFile());
-		// Pre-warm classpath scan cache before launching concurrent HTML runs
-		dev.sqlapp.data.schemas.SchemaUtils.getDroppableClasses();
 		final Path outDir = Files.createDirectories(tempDir.resolve("out"));
 
 		final ExecutorService callerPool = Executors.newFixedThreadPool(2);
