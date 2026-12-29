@@ -46,6 +46,7 @@ final class DatabricksNestedTime {
 			if (DatabricksTypes.containsDecimal(type))
 				DatabricksDecimalHandler.exact(null, decimalColumn(type));
 		}
+		case TYPE -> throw new UnsupportedOperationException("Databricks does not support " + type.kind());
 		default -> {
 		}
 		}
@@ -256,6 +257,7 @@ final class DatabricksNestedTime {
 				|| integralKey(type.keyType()) || hasConvertedMapKey(type.valueType());
 		case LIST -> hasConvertedMapKey(type.elementType());
 		case STRUCT -> type.fields().stream().anyMatch(f -> hasConvertedMapKey(f.type()));
+		case TYPE -> throw new UnsupportedOperationException("Databricks does not support " + type.kind());
 		default -> false;
 		};
 	}
@@ -276,6 +278,7 @@ final class DatabricksNestedTime {
 		case LIST -> TypeStructure.list(jsonType(type.elementType()));
 		case STRUCT -> TypeStructure.struct(type.fields().stream()
 				.map(f -> new TypeStructure.Field(f.name(), jsonType(f.type()), f.nullable())).toList());
+		case TYPE -> throw new UnsupportedOperationException("Databricks does not support " + type.kind());
 		default -> type;
 		};
 	}
@@ -339,6 +342,7 @@ final class DatabricksNestedTime {
 			yield "CASE WHEN " + expression + " IS NULL THEN NULL ELSE named_struct(" + String.join(", ", fields)
 					+ ") END";
 		}
+		case TYPE -> throw new UnsupportedOperationException("Databricks does not support " + type.kind());
 		default -> expression;
 		};
 	}

@@ -29,6 +29,7 @@ import dev.sqlapp.data.schemas.properties.CheckProperty;
 import dev.sqlapp.data.schemas.properties.TypeNameProperty;
 import dev.sqlapp.util.StaxWriter;
 import dev.sqlapp.util.ToStringBuilder;
+import dev.sqlapp.util.xml.AbstractSetValue;
 
 /**
  * ユーザー定義型(STRUCT)のカラム
@@ -62,6 +63,62 @@ public final class TypeColumn extends AbstractColumn<TypeColumn>
 	 * 制約式
 	 */
 	private String check = null;
+	private final DomainReferenceState domainReference = new DomainReferenceState();
+
+	DomainReferenceState domainReferenceState() {
+		return domainReference;
+	}
+
+	public Domain getDomain() {
+		return domainReference.getDomain(this);
+	}
+
+	public TypeColumn setDomain(Domain domain) {
+		domainReference.setDomain(domain);
+		return this;
+	}
+
+	public String getDomainName() {
+		return domainReference.getDomainName();
+	}
+
+	public TypeColumn setDomainName(String name) {
+		domainReference.setDomainName(name);
+		return this;
+	}
+
+	public String getDomainSchemaName() {
+		return domainReference.getDomainSchemaName();
+	}
+
+	public TypeColumn setDomainSchemaName(String schema) {
+		domainReference.setDomainSchemaName(schema);
+		return this;
+	}
+
+	public String getDomainColumnName() {
+		return domainReference.getDomainColumnName(this);
+	}
+
+	public TypeColumn setDomainColumnName(String name) {
+		domainReference.setDomainColumnName(name);
+		return this;
+	}
+
+	public DomainReferenceSemantics getDomainReferenceSemantics() {
+		return domainReference.getDomainReferenceSemantics();
+	}
+
+	public TypeColumn setDomainReferenceSemantics(DomainReferenceSemantics semantics) {
+		domainReference.setDomainReferenceSemantics(semantics);
+		return this;
+	}
+
+	@Override
+	protected void cloneProperties(final TypeColumn clone) {
+		super.cloneProperties(clone);
+		this.domainReference.copyTo(clone.domainReference);
+	}
 
 	/*
 	 * (non-Javadoc)
@@ -77,6 +134,9 @@ public final class TypeColumn extends AbstractColumn<TypeColumn>
 			return false;
 		}
 		TypeColumn val = (TypeColumn) obj;
+		if (!NamedTypeReferences.domainBindingEquals(this, val, equalsHandler)) {
+			return false;
+		}
 		if (!equals(SchemaProperties.CHECK, val, equalsHandler)) {
 			return false;
 		}
@@ -109,6 +169,50 @@ public final class TypeColumn extends AbstractColumn<TypeColumn>
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		stax.writeAttribute(SchemaProperties.CHECK.getLabel(), this.getCheck());
+		this.domainReference.writeXmlAttributes(this, stax);
+	}
+
+	@Override
+	protected AbstractNamedObjectXmlReaderHandler<TypeColumn> getDbObjectXmlReaderHandler() {
+		return new AbstractNamedObjectXmlReaderHandler<TypeColumn>(this.newInstance()) {
+			@Override
+			protected void initializeSetValue() {
+				super.initializeSetValue();
+				register("domainName", new AbstractSetValue<TypeColumn, String>() {
+					@Override
+					public void setValue(TypeColumn target, String name, String value) {
+						target.setDomainName(value);
+					}
+				});
+				register("domainSchemaName", new AbstractSetValue<TypeColumn, String>() {
+					@Override
+					public void setValue(TypeColumn target, String name, String value) {
+						target.setDomainSchemaName(value);
+					}
+				});
+				register("domainColumnName", new AbstractSetValue<TypeColumn, String>() {
+					@Override
+					public void setValue(TypeColumn target, String name, String value) {
+						target.setDomainColumnName(value);
+					}
+				});
+				register("domainReferenceSemantics", new AbstractSetValue<TypeColumn, String>() {
+					@Override
+					public void setValue(TypeColumn target, String name, String value) {
+						target.setDomainReferenceSemantics(
+								isEmpty(value) ? null : DomainReferenceSemantics.valueOf(value));
+					}
+				});
+			}
+
+			@Override
+			protected TypeColumnCollection toParent(final Object parentObject) {
+				if (parentObject instanceof TypeColumnCollection) {
+					return (TypeColumnCollection) parentObject;
+				}
+				return null;
+			}
+		};
 	}
 
 	@Override

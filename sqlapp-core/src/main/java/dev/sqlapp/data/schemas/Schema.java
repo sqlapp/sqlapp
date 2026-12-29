@@ -220,6 +220,14 @@ public final class Schema extends AbstractNamedObject<Schema>
 		if (CommonUtils.eq(originalName, name)) {
 			return this;
 		}
+		final SchemaCollection parent = this.getParent();
+		if (parent != null && name != null) {
+			for (final Schema existing : parent.find(name)) {
+				if (existing != this) {
+					throw new IllegalArgumentException("Duplicate Schema name in catalog: " + name);
+				}
+			}
+		}
 		if (originalName != null) {
 			for (Table table : getTables()) {
 				for (ForeignKeyConstraint fk : table.getChildRelations()) {

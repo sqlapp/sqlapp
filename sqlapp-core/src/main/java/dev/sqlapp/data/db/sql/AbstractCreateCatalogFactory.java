@@ -27,7 +27,10 @@ import java.util.Set;
 
 import dev.sqlapp.data.schemas.AbstractDbObject;
 import dev.sqlapp.data.schemas.AbstractDbObjectCollection;
+import dev.sqlapp.data.schemas.AbstractSchemaObject;
+import dev.sqlapp.data.schemas.AbstractSchemaObjectCollection;
 import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaObjectProperties;
 import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
@@ -89,6 +92,13 @@ public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<
 
 	protected void addCreateDbObjectCollection(String propertyName, AbstractDbObjectCollection<?> sc,
 			List<SqlOperation> sqlList) {
+		final Catalog catalog = SchemaObjectProperties.SCHEMAS.getLabel().equals(propertyName)
+				? sc.getAncestor(Catalog.class)
+				: null;
+		if (catalog != null && NamedTypeDependencyOrder.hasCrossSchemaNamedTypeReferences(catalog)) {
+			addCreateCrossSchemaCatalogSchemas(catalog, sqlList);
+			return;
+		}
 		List<SqlOperation> projections = list();
 		for (AbstractDbObject<?> schemaObject : sc) {
 			@SuppressWarnings("rawtypes")
@@ -105,6 +115,80 @@ public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<
 			}
 		}
 		// Projection sources can belong to a later schema in the same catalog.
+		sqlList.addAll(projections);
+	}
+
+	@SuppressWarnings({ "unchecked", "rawtypes" })
+	private void addCreateCrossSchemaCatalogSchemas(final Catalog catalog, final List<SqlOperation> sqlList) {
+		final List<Schema> schemas = catalog.getSchemas();
+		if (schemas.isEmpty()) {
+			return;
+		}
+		final SqlFactory<?> rawSchemaFactory = this.getSqlFactoryRegistry().getSqlFactory(schemas.getFirst(),
+				SqlType.CREATE);
+		if (!(rawSchemaFactory instanceof AbstractCreateSchemaFactory<?> schemaFactory)) {
+			// Fallback to per-schema creation if dialect uses a non-standard schema factory
+			for (final Schema schema : schemas) {
+				final SqlFactory sqlFactory = this.getSqlFactoryRegistry().getSqlFactory(schema, SqlType.CREATE);
+				sqlList.addAll(sqlFactory.createSql(schema));
+			}
+			return;
+		}
+		// 1. Emit all schema shells before any interdependent schema objects.
+		for (final Schema schema : schemas) {
+			schemaFactory.addCreateSchema(schema, sqlList);
+		}
+		// 2. Emit object collections across schemas in phase order, sorting all
+		// Types and Domains together across schema boundaries.
+		final String typesLabel = SchemaObjectProperties.TYPES.getLabel();
+		final String domainsLabel = SchemaObjectProperties.DOMAINS.getLabel();
+		final String projectionsLabel = SchemaObjectProperties.PROJECTIONS.getLabel();
+		final List<SqlOperation> projections = list();
+		boolean typesAndDomainsEmitted = false;
+		for (final String name : schemaFactory.getCreateCollectionOrder()) {
+			if (typesLabel.equals(name) || domainsLabel.equals(name)) {
+				if (!typesAndDomainsEmitted) {
+					final List<AbstractSchemaObject<?>> combined = list();
+					for (final String phase : schemaFactory.getCreateCollectionOrder()) {
+						if (!typesLabel.equals(phase) && !domainsLabel.equals(phase)) {
+							continue;
+						}
+						for (final Schema schema : schemas) {
+							final AbstractSchemaObjectCollection<?> col = (AbstractSchemaObjectCollection<?>) schema
+									.toMap().get(phase);
+							if (col == null || col.isEmpty()) {
+								continue;
+							}
+							final AbstractSchemaObject<?> first = CommonUtils.first(col);
+							final SqlFactory<?> factory = this.getSqlFactoryRegistry().getSqlFactory(first,
+									SqlType.CREATE);
+							List<AbstractSchemaObject<?>> sorted = CommonUtils
+									.list((List<AbstractSchemaObject<?>>) col);
+							if (factory instanceof AbstractSqlFactory) {
+								sorted = ((AbstractSqlFactory) factory).sort(sorted);
+							}
+							combined.addAll(sorted);
+						}
+					}
+					final List<AbstractSchemaObject<?>> ordered = NamedTypeDependencyOrder.sortForCreate(combined);
+					for (final AbstractSchemaObject<?> obj : ordered) {
+						final SqlFactory factory = this.getSqlFactoryRegistry().getSqlFactory(obj, SqlType.CREATE);
+						sqlList.addAll(factory.createSql(obj));
+					}
+					typesAndDomainsEmitted = true;
+				}
+				continue;
+			}
+			for (final Schema schema : schemas) {
+				final AbstractSchemaObjectCollection<?> col = (AbstractSchemaObjectCollection<?>) schema.toMap()
+						.get(name);
+				if (col == null || col.isEmpty()) {
+					continue;
+				}
+				final List<SqlOperation> targetList = projectionsLabel.equals(name) ? projections : sqlList;
+				schemaFactory.addCreateSchemaObjectCollection(name, col, targetList);
+			}
+		}
 		sqlList.addAll(projections);
 	}
 

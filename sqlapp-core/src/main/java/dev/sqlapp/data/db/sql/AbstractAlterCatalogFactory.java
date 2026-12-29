@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.DbObjectDifference;
 import dev.sqlapp.data.schemas.DbObjectDifferenceCollection;
 import dev.sqlapp.data.schemas.Difference;
@@ -44,7 +45,7 @@ import dev.sqlapp.util.CommonUtils;
 public abstract class AbstractAlterCatalogFactory<S extends AbstractSqlBuilder<?>>
 		extends SimpleAlterSqlFactory<Schema, S> {
 
-	private Set<String> ALTER_COLLECTION_ORDERS = CommonUtils.set();
+	private Set<String> ALTER_COLLECTION_ORDERS = CommonUtils.linkedSet();
 
 	public AbstractAlterCatalogFactory() {
 		initialize();
@@ -86,6 +87,9 @@ public abstract class AbstractAlterCatalogFactory<S extends AbstractSqlBuilder<?
 			if (collectionDiff != null) {
 				addAlterObjects(name, collectionDiff, sqlList);
 			}
+		}
+		if (difference.getOriginal() instanceof Catalog orig && difference.getTarget() instanceof Catalog tgt) {
+			sqlList = NamedTypeDependencyOrder.orderDiffOperations(orig, tgt, sqlList);
 		}
 		return sqlList;
 	}

@@ -121,6 +121,8 @@ public final class ClickHouseTypeStructures {
 		}
 		case ARRAY, UNION -> throw new UnsupportedOperationException(
 				"ClickHouse has no direct fixed-array or named-union TypeStructure mapping; use an exact native type");
+		case TYPE -> throw new UnsupportedOperationException(
+				"ClickHouse does not support named TypeStructure references");
 		};
 	}
 }

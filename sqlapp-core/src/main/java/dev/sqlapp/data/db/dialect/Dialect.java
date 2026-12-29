@@ -413,6 +413,14 @@ public class Dialect implements Comparable<Dialect> {
 		return null;
 	}
 
+	/**
+	 * Returns the dialect's default usage semantics for a column or type-attribute
+	 * Domain reference, or {@code null} when unknown or not established.
+	 */
+	public dev.sqlapp.data.schemas.DomainReferenceSemantics getDefaultDomainReferenceSemantics() {
+		return null;
+	}
+
 	public boolean setDbType(final int sqlType, final String productDataType, final Long lengthOrPrecision,
 			final Integer scale, final DataTypeLengthProperties<?> column) {
 		return setDbType(DataType.valueOf(sqlType), productDataType, lengthOrPrecision, scale, column);

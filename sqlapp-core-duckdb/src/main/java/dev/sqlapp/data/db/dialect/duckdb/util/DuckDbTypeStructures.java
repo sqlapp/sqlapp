@@ -24,6 +24,7 @@ public final class DuckDbTypeStructures {
 				throw new UnsupportedOperationException("DuckDB nested fields do not support explicit nullability");
 			return "\"" + f.name().replace("\"", "\"\"") + "\" " + render(f.type());
 		}).collect(java.util.stream.Collectors.joining(", ")) + ")";
+		case TYPE -> throw new UnsupportedOperationException("DuckDB does not support named TypeStructure references");
 		};
 	}
 

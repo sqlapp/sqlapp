@@ -96,6 +96,8 @@ public abstract class AbstractAlterSchemaFactory<S extends AbstractSqlBuilder<?>
 				addAlterSchemaObjects(name, collectionDiff, sqlList);
 			}
 		}
+		sqlList = orderNamedTypeDiffOperations((Schema) difference.getOriginal(), (Schema) difference.getTarget(),
+				sqlList);
 		SqlFactory<Schema> setPathOperationOperation = this.getSqlFactoryRegistry()
 				.getSqlFactory((Schema) difference.getTarget(), SqlType.SET_SEARCH_PATH_TO_SCHEMA);
 		if (setPathOperationOperation != null && !CommonUtils.isEmpty(sqlList)) {
@@ -106,6 +108,11 @@ public abstract class AbstractAlterSchemaFactory<S extends AbstractSqlBuilder<?>
 			}
 		}
 		return sqlList;
+	}
+
+	protected List<SqlOperation> orderNamedTypeDiffOperations(final Schema original, final Schema target,
+			final List<SqlOperation> sqlList) {
+		return NamedTypeDependencyOrder.orderDiffOperations(original, target, sqlList);
 	}
 
 	/**

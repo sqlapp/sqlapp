@@ -96,7 +96,113 @@ final class NamedReferenceRenames {
 					projection.setTableSchemaName(name);
 				}
 			}
+			forEachNamedTypeColumn(owner, col -> {
+				final TypeStructure structure = col.getTypeStructure();
+				if (structure != null && structure.kind() == TypeStructure.Kind.TYPE
+						&& schemaMatches(owner, structure.namedType().schemaName(), originalName)) {
+					col.setTypeStructure(TypeStructure.namedType(name, structure.namedType().name()));
+				}
+				final DomainReferenceState domain = NamedTypeReferences.domainState(col);
+				if (domain != null && domain.getDomainSchemaName() != null
+						&& schemaMatches(owner, domain.getDomainSchemaName(), originalName)) {
+					domain.rewriteIdentity(name, domain.getDomainName());
+				}
+			});
 		}
+	}
+
+	/** Called before {@code type} gets its new name. */
+	static void typeRenamed(final Type type, final String originalName, final String name) {
+		final Schema typeSchema = type.getAncestor(Schema.class);
+		final String targetSchemaName = type.getSchemaName();
+		final boolean caseSensitive = typeSchema == null || typeSchema.getTypes().isCaseSensitive();
+		for (final Schema owner : schemas(typeSchema)) {
+			forEachNamedTypeColumn(owner, col -> {
+				final TypeStructure structure = col.getTypeStructure();
+				if (structure == null || structure.kind() != TypeStructure.Kind.TYPE) {
+					return;
+				}
+				final String writtenSchema = structure.namedType().schemaName();
+				final String effectiveSchema = writtenSchema == null ? owner.getName() : writtenSchema;
+				if (schemaMatches(owner, effectiveSchema, targetSchemaName)
+						&& nameMatches(structure.namedType().name(), originalName, caseSensitive)) {
+					col.setTypeStructure(TypeStructure.namedType(writtenSchema, name));
+				}
+			});
+		}
+	}
+
+	/** Called before {@code domain} gets its new name. */
+	static void domainRenamed(final Domain domain, final String originalName, final String name) {
+		final Schema domainSchema = domain.getAncestor(Schema.class);
+		final String targetSchemaName = domain.getSchemaName();
+		final boolean caseSensitive = domainSchema == null || domainSchema.getDomains().isCaseSensitive();
+		for (final Schema owner : schemas(domainSchema)) {
+			forEachNamedTypeColumn(owner, col -> {
+				final DomainReferenceState state = NamedTypeReferences.domainState(col);
+				if (state == null || state.getDomainName() == null) {
+					return;
+				}
+				final String writtenSchema = state.getDomainSchemaName();
+				final String effectiveSchema = writtenSchema == null ? owner.getName() : writtenSchema;
+				if (schemaMatches(owner, effectiveSchema, targetSchemaName)
+						&& nameMatches(state.getDomainName(), originalName, caseSensitive)) {
+					state.rewriteIdentity(writtenSchema, name);
+				}
+			});
+		}
+	}
+
+	/** Called before {@code domainColumn} gets its new name. */
+	static void domainColumnRenamed(final DomainColumn domainColumn, final String originalName, final String name) {
+		final Domain domain = domainColumn.getAncestor(Domain.class);
+		if (domain == null) {
+			return;
+		}
+		final Schema domainSchema = domain.getAncestor(Schema.class);
+		final String targetSchemaName = domain.getSchemaName();
+		final String targetDomainName = domain.getName();
+		final boolean domainCaseSensitive = domainSchema == null || domainSchema.getDomains().isCaseSensitive();
+		final boolean colCaseSensitive = domain.getColumns().isCaseSensitive();
+		for (final Schema owner : schemas(domainSchema)) {
+			forEachNamedTypeColumn(owner, col -> {
+				final DomainReferenceState state = NamedTypeReferences.domainState(col);
+				if (state == null || state.getDomainName() == null || state.getDomainColumnName() == null) {
+					return;
+				}
+				final String writtenSchema = state.getDomainSchemaName();
+				final String effectiveSchema = writtenSchema == null ? owner.getName() : writtenSchema;
+				if (schemaMatches(owner, effectiveSchema, targetSchemaName)
+						&& nameMatches(state.getDomainName(), targetDomainName, domainCaseSensitive)
+						&& nameMatches(state.getDomainColumnName(), originalName, colCaseSensitive)) {
+					state.setDomainColumnName(name);
+				}
+			});
+		}
+	}
+
+	private static void forEachNamedTypeColumn(final Schema owner, final Consumer<AbstractColumn<?>> consumer) {
+		for (final Table table : owner.getTables()) {
+			for (final Column column : table.getColumns()) {
+				consumer.accept(column);
+			}
+		}
+		for (final Type type : owner.getTypes()) {
+			for (final TypeColumn column : type.getColumns()) {
+				consumer.accept(column);
+			}
+		}
+	}
+
+	private static boolean schemaMatches(final Schema context, final String candidate, final String target) {
+		final Catalog catalog = context == null ? null : context.getAncestor(Catalog.class);
+		final boolean caseSensitive = catalog != null ? catalog.getSchemas().isCaseSensitive()
+				: (context == null || context.isCaseSensitive());
+		return nameMatches(candidate, target, caseSensitive);
+	}
+
+	private static boolean nameMatches(final String candidate, final String target, final boolean caseSensitive) {
+		return caseSensitive ? CommonUtils.eq(candidate, target) : CommonUtils.eqIgnoreCase(candidate, target);
 	}
 
 	/**

@@ -19,6 +19,18 @@ public final class DomainColumn extends AbstractColumn<DomainColumn> implements 
 	}
 
 	@Override
+	public DomainColumn setName(final String name) {
+		final String originalName = this.getName();
+		if (dev.sqlapp.util.CommonUtils.eq(originalName, name)) {
+			return this;
+		}
+		if (originalName != null) {
+			NamedReferenceRenames.domainColumnRenamed(this, originalName, name);
+		}
+		return super.setName(name);
+	}
+
+	@Override
 	public DomainColumnCollection getParent() {
 		return (DomainColumnCollection) super.getParent();
 	}

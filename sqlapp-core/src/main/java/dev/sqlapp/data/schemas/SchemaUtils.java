@@ -934,6 +934,14 @@ public class SchemaUtils {
 		return getSchemaObjectFromParentInternal(obj, dbObject, (name, schema) -> schema.getDomains().get(name));
 	}
 
+	/**
+	 * Inspects all named Type and Domain references within the given schema-model
+	 * root without mutating the model.
+	 */
+	public static List<NamedTypeReferenceResolution> inspectNamedTypeReferences(final DbCommonObject<?> root) {
+		return NamedTypeReferences.inspectAll(root);
+	}
+
 	public static Index getIndexFromParent(final Index obj, final DbCommonObject<?> dbObject) {
 		return getTableObjectFromParentInternal(obj, dbObject, (name, table) -> table.getIndexes().get(name));
 	}

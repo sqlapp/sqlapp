@@ -44,6 +44,10 @@ class DatabricksAnalyticalSchemaTest {
 		assertThrows(IllegalArgumentException.class, () -> dialect.createSqlBuilder().definition(nested, false));
 		assertThrows(UnsupportedOperationException.class,
 				() -> DatabricksTypes.render(TypeStructure.array(TypeStructure.scalar("INT"), 2)));
+		assertThrows(UnsupportedOperationException.class,
+				() -> DatabricksTypes.render(TypeStructure.namedType("sales", "address")));
+		assertThrows(UnsupportedOperationException.class,
+				() -> DatabricksTypes.containsVariant(TypeStructure.namedType("sales", "address")));
 	}
 
 	@Test

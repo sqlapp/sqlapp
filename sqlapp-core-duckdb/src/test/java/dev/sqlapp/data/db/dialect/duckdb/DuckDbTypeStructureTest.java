@@ -20,6 +20,8 @@ class DuckDbTypeStructureTest {
 		TypeStructure type = DuckDbTypeStructures.parse("INTEGER[3][]");
 		assertEquals(TypeStructure.Kind.LIST, type.kind());
 		assertEquals(3, type.elementType().cardinality());
+		assertThrows(UnsupportedOperationException.class,
+				() -> DuckDbTypeStructures.render(TypeStructure.namedType("sales", "address")));
 	}
 
 	@Test
