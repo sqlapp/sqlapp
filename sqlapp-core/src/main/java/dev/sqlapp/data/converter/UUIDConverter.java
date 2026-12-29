@@ -23,6 +23,7 @@ import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -52,10 +53,14 @@ public class UUIDConverter extends AbstractConverter<UUID> implements Supplier<U
 			return parse((String) value);
 		} else if (value instanceof byte[]) {
 			final byte[] bytes = (byte[]) value;
-			if (bytes.length != 16) {
-				throw new ConverterException("Cannot convert " + bytes.length + " bytes to UUID (16 bytes expected)");
+			if (bytes.length == 16) {
+				return BinaryUtils.toUUID(bytes);
 			}
-			return BinaryUtils.toUUID(bytes);
+			final UUID parsed = tryParseAsciiBytes(bytes);
+			if (parsed != null) {
+				return parsed;
+			}
+			throw new ConverterException("Cannot convert " + bytes.length + " bytes to UUID (16 bytes expected)");
 		} else if (value instanceof long[]) {
 			long[] vals = cast(value);
 			if (vals.length > 1) {
@@ -64,6 +69,22 @@ public class UUIDConverter extends AbstractConverter<UUID> implements Supplier<U
 			}
 		}
 		throw new ConverterException(value.getClass().getCanonicalName() + " can't convert UUID.");
+	}
+
+	private static UUID tryParseAsciiBytes(final byte[] bytes) {
+		if (bytes.length < 32 || bytes.length > 64) {
+			return null;
+		}
+		for (final byte b : bytes) {
+			if (b < 0x20 || b > 0x7E) {
+				return null;
+			}
+		}
+		try {
+			return parse(new String(bytes, StandardCharsets.US_ASCII));
+		} catch (final ConverterException e) {
+			return null;
+		}
 	}
 
 	/**
