@@ -84,8 +84,17 @@ public class BigIntegerConverter extends AbstractNumberConverter<BigInteger> {
 		}
 	}
 
+	@Override
+	public void setNumberFormat(final java.text.NumberFormat numberFormat) {
+		super.setNumberFormat(numberFormat);
+		if (getNumberFormatInternal() instanceof DecimalFormat format) {
+			format.setParseBigDecimal(true);
+		}
+	}
+
 	private BigInteger convert(final String value) {
-		if (getNumberFormat() == null) {
+		final java.text.NumberFormat format = getNumberFormatInternal();
+		if (format == null) {
 			try {
 				return new BigInteger(value);
 			} catch (final NumberFormatException e) {
@@ -97,9 +106,10 @@ public class BigIntegerConverter extends AbstractNumberConverter<BigInteger> {
 				}
 			}
 		}
-		final DecimalFormat format = (DecimalFormat) getNumberFormat();
-		format.setParseBigDecimal(true);
-		return ((BigDecimal) parse(value)).toBigInteger();
+		if (format instanceof DecimalFormat) {
+			return ((BigDecimal) parse(value)).toBigInteger();
+		}
+		return new BigDecimal(parse(value).toString()).toBigInteger();
 	}
 
 	@Override
@@ -107,7 +117,7 @@ public class BigIntegerConverter extends AbstractNumberConverter<BigInteger> {
 		if (value == null) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return value.toString();
 		}
 		return super.format((Number) value);

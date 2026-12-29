@@ -54,8 +54,16 @@ public class StringConverter extends AbstractConverter<String> {
 	 * @param converters the converters to set
 	 */
 	public StringConverter setConverters(final Converters converters) {
+		checkMutable();
 		this.converters = converters;
 		return this;
+	}
+
+	@Override
+	protected void freezeDelegates() {
+		if (converters != null) {
+			converters.freeze();
+		}
 	}
 
 	/**
@@ -133,6 +141,7 @@ public class StringConverter extends AbstractConverter<String> {
 	}
 
 	public void setUseIntern(final boolean useIntern) {
+		checkMutable();
 		this.useIntern = useIntern;
 	}
 

@@ -45,8 +45,36 @@ public abstract class AbstractArrayConverter<T, S> implements Converter<T> {
 
 	private Supplier<T> defaultObject = null;
 
+	private boolean frozen = false;
+
 	protected AbstractArrayConverter(final Converter<S> unitConverter) {
 		this.unitConverter = unitConverter;
+	}
+
+	public final boolean isFrozen() {
+		return frozen;
+	}
+
+	public final void freeze() {
+		if (this.frozen) {
+			return;
+		}
+		this.frozen = true;
+		freezeDelegates();
+	}
+
+	protected void freezeDelegates() {
+		Converters.freezeConverter(unitConverter);
+	}
+
+	protected final void checkMutable() {
+		if (this.frozen) {
+			throw new UnsupportedOperationException(getClass().getSimpleName() + " is frozen and cannot be modified");
+		}
+	}
+
+	protected final void unfreeze() {
+		this.frozen = false;
 	}
 
 	@Override
@@ -130,6 +158,7 @@ public abstract class AbstractArrayConverter<T, S> implements Converter<T> {
 
 	@Override
 	public Converter<T> setDefaultValue(final Supplier<T> defaultObject) {
+		checkMutable();
 		this.defaultObject = defaultObject;
 		return this;
 	}

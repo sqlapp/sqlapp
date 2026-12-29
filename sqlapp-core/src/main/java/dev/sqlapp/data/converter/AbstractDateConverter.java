@@ -39,8 +39,14 @@ public abstract class AbstractDateConverter<T, S> extends AbstractConverter<T> {
 	}
 
 	public S setZonedDateTimeConverter(ZonedDateTimeConverter zonedDateTimeConverter) {
+		checkMutable();
 		this.zonedDateTimeConverter = zonedDateTimeConverter;
 		return instance();
+	}
+
+	@Override
+	protected void freezeDelegates() {
+		Converters.freezeConverter(zonedDateTimeConverter);
 	}
 
 	@SuppressWarnings("unchecked")

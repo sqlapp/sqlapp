@@ -144,7 +144,13 @@ public abstract class AbstractBinaryConverter extends AbstractConverter<byte[]> 
 	}
 
 	public void setUnitConverter(final ByteConverter unitConverter) {
+		checkMutable();
 		this.unitConverter = unitConverter;
+	}
+
+	@Override
+	protected void freezeDelegates() {
+		Converters.freezeConverter(unitConverter);
 	}
 
 	/*

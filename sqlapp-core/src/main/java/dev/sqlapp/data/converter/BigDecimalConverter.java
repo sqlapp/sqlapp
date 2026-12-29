@@ -89,16 +89,24 @@ public class BigDecimalConverter extends AbstractNumberConverter<BigDecimal> {
 		}
 	}
 
+	@Override
+	public void setNumberFormat(final java.text.NumberFormat numberFormat) {
+		super.setNumberFormat(numberFormat);
+		if (getNumberFormatInternal() instanceof DecimalFormat format) {
+			format.setParseBigDecimal(true);
+		}
+	}
+
 	private BigDecimal convert(final String value) {
-		if (getNumberFormat() == null) {
+		final java.text.NumberFormat format = getNumberFormatInternal();
+		if (format == null) {
 			try {
 				return new BigDecimal(value);
 			} catch (final NumberFormatException e) {
 				throw new ConverterException("Cannot convert to BigDecimal: " + value, e);
 			}
 		}
-		if (getNumberFormat() instanceof DecimalFormat format) {
-			format.setParseBigDecimal(true);
+		if (format instanceof DecimalFormat) {
 			return (BigDecimal) parse(value);
 		}
 		return toBigDecimal(parse(value));
@@ -109,7 +117,7 @@ public class BigDecimalConverter extends AbstractNumberConverter<BigDecimal> {
 		if (value == null) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return value.toPlainString();
 		}
 		return super.format((Number) value);

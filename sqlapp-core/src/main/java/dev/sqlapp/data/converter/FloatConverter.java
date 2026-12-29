@@ -70,7 +70,7 @@ public class FloatConverter extends AbstractNumberConverter<Float> {
 		if (CommonUtils.isEmpty(value)) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			try {
 				return toFloat(Double.parseDouble(value), value);
 			} catch (final NumberFormatException e) {
@@ -97,7 +97,7 @@ public class FloatConverter extends AbstractNumberConverter<Float> {
 		if (value == null) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return value.toString();
 		}
 		return super.format((Number) value);

@@ -53,8 +53,16 @@ public class NumberConverter extends AbstractConverter<Number> {
 	 * @param converters the converters to set
 	 */
 	public NumberConverter setConverters(Converters converters) {
+		checkMutable();
 		this.converters = converters;
 		return this;
+	}
+
+	@Override
+	protected void freezeDelegates() {
+		if (converters != null) {
+			converters.freeze();
+		}
 	}
 
 	@Override
@@ -83,6 +91,7 @@ public class NumberConverter extends AbstractConverter<Number> {
 	 * @param defaultClass the defaultClass to set
 	 */
 	public NumberConverter setDefaultClass(Class<? extends Number> defaultClass) {
+		checkMutable();
 		this.defaultClass = defaultClass;
 		return this;
 	}

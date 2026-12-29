@@ -68,7 +68,7 @@ public class LongConverter extends AbstractNumberConverter<Long> {
 		if (CommonUtils.isEmpty(value)) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return convertLong(value);
 		}
 		return toLong(parse(value), value);
@@ -87,7 +87,7 @@ public class LongConverter extends AbstractNumberConverter<Long> {
 		if (value == null) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return value.toString();
 		}
 		return super.format((Number) value);

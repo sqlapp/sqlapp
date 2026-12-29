@@ -66,7 +66,7 @@ public class ShortConverter extends AbstractNumberConverter<Short> {
 		if (CommonUtils.isEmpty(value)) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return (short) IntegralNumbers.parse(value, "Short", Short.MIN_VALUE, Short.MAX_VALUE);
 		}
 		return toShort(parse(value), value);
@@ -81,7 +81,7 @@ public class ShortConverter extends AbstractNumberConverter<Short> {
 		if (value == null) {
 			return null;
 		}
-		if (getNumberFormat() == null) {
+		if (getNumberFormatInternal() == null) {
 			return value.toString();
 		}
 		return super.format((Number) value);

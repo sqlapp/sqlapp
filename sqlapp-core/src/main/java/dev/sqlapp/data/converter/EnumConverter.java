@@ -157,6 +157,7 @@ public class EnumConverter<T extends Enum<?>> extends AbstractConverter<T> {
 	 * @param emptyToNull the emptyToNull to set
 	 */
 	public void setEmptyToNull(boolean emptyToNull) {
+		checkMutable();
 		this.emptyToNull = emptyToNull;
 	}
 

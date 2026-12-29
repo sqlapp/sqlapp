@@ -203,6 +203,7 @@ public class BooleanConverter extends AbstractConverter<Boolean> {
 
 	/** Sets both output representations without inferring a partner. Input parsing is unchanged. */
 	public BooleanConverter setStrings(final String trueString, final String falseString) {
+		checkMutable();
 		this.trueString = java.util.Objects.requireNonNull(trueString, "trueString");
 		this.falseString = java.util.Objects.requireNonNull(falseString, "falseString");
 		return this;
@@ -213,6 +214,7 @@ public class BooleanConverter extends AbstractConverter<Boolean> {
 	}
 
 	public BooleanConverter setTrueString(String trueString) {
+		checkMutable();
 		if (BOOL_TRUE_PARE_MAP.containsKey(trueString)) {
 			this.falseString = BOOL_TRUE_PARE_MAP.get(trueString);
 		}
@@ -225,6 +227,7 @@ public class BooleanConverter extends AbstractConverter<Boolean> {
 	}
 
 	public BooleanConverter setFalseString(String falseString) {
+		checkMutable();
 		if (BOOL_FALSE_PARE_MAP.containsKey(falseString)) {
 			this.trueString = BOOL_FALSE_PARE_MAP.get(falseString);
 		}
