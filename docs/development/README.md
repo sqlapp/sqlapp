@@ -13,6 +13,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Refresh the generated product previews | [Demo previews](build-and-test.md#refresh-readme-demo-previews) |
 | Check copied HTML and SVG navigation | [Generated example checks](build-and-test.md#check-the-saved-gradle-html-example) |
 | Review planned work | [Roadmap](roadmap.md) |
+| Review completed roadmap scope and past decisions | [Roadmap history](roadmap-history.md) |
 | Review shared constraint states and migration | [Constraint lifecycle](constraint-lifecycle-state-spec.md) |
 | Review SQL-first persistence reuse and implemented experimental APIs | [sqlapp-jdbc specification](sqlapp-jdbc-spec.md) |
 | Review entity JSON conversion, Map support and unknown properties | [Entity JSON property mapping](sqlapp-jdbc-json-mapping-spec.md) |

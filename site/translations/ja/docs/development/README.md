@@ -13,6 +13,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | 生成された製品プレビューを更新する | [デモのプレビュー](build-and-test.md#refresh-readme-demo-previews) |
 | コピーされたHTMLとSVGのナビゲーションを確認する | [生成済みの例のチェック](build-and-test.md#check-the-saved-gradle-html-example) |
 | 計画中の作業を確認する | [ロードマップ](roadmap.md) |
+| ロードマップの完了範囲と過去の判断を確認する | [ロードマップ履歴](roadmap-history.md) |
 | 制約状態の共通化と移行を確認する | [制約ライフサイクル](constraint-lifecycle-state-spec.md) |
 | SQLファーストな永続化の再利用と、実装済みの実験的APIを確認する | [sqlapp-jdbc仕様](sqlapp-jdbc-spec.md) |
 | EntityのJSON自動変換、Map対応、未知プロパティ制御を確認する | [Entity JSONプロパティマッピング](sqlapp-jdbc-json-mapping-spec.md) |
