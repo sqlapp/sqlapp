@@ -18,6 +18,10 @@ objects. This is a recommendation pending design agreement, not a new approval
 or a release schedule. Destructive-copy verification and advanced Oracle work
 are separate workstreams; neither is a prerequisite for that shared-model work.
 
+The first workstream is detailed in the approved (A/B, not implemented)
+[named-type references specification](named-type-references-spec.md), covering
+Type/Domain identity, explicit rename behavior and DDL dependencies.
+
 ## Collation schema objects
 
 A portable shared collation-definition model and dedicated HTML object pages

@@ -32,6 +32,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | `MigrationModelExecutorProvider` の対応状況と次の強化対象を確認する | [TransformのDialect対応状況](transform-dialect-status.md) |
 | Dialectの実装と検証を続ける | [Dialect強化の継続](dialect-enhancement-continuation.md) |
 | H2、SAP HANA、Cloud Spanner、Verticaの共有設計の提案を確認する | [対応の少ないDialectの共有設計](less-covered-dialects-shared-design.md) |
+| 名前付きType/Domainの識別、名前変更、DDL依存関係の承認済み仕様を確認する（A/B、未実装） | [名前付き型参照の仕様](named-type-references-spec.md) |
 | データ型の解決、範囲、実DBでの再作成を検証する | [Dialectのデータ型](dialect-data-types.md) |
 | タイムゾーン値の扱いとZonedDateTimeのメモを確認する | [タイムゾーンの値](time-zone-values.md) |
 | 分析用DBの制約・入れ子型・ストレージのメタデータを理解する | [分析用Schemaメタデータ](analytical-schema.md) |

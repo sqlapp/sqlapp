@@ -32,6 +32,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review `MigrationModelExecutorProvider` coverage and next enhancement targets | [Transform dialect support status](transform-dialect-status.md) |
 | Continue dialect implementation and verification | [Dialect enhancement continuation](dialect-enhancement-continuation.md) |
 | Review the proposed shared design for H2, SAP HANA, Cloud Spanner and Vertica | [Less-covered dialects shared design](less-covered-dialects-shared-design.md) |
+| Read approved named Type/Domain identity, rename behavior and DDL dependencies (A/B, not implemented) | [Named-type references specification](named-type-references-spec.md) |
 | Verify data type resolution, ranges and real-engine recreation | [Dialect data types](dialect-data-types.md) |
 | Review time zone value handling and the ZonedDateTime memo | [Time zone values](time-zone-values.md) |
 | Understand analytical constraint, nested-type and storage metadata | [Analytical schema metadata](analytical-schema.md) |
