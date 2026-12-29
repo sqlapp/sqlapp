@@ -34,7 +34,7 @@ public class LsegType extends AbstractNoSizeType<LsegType> {
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Lseg> converter = Converters.getDefault().getConverter(Lseg.class);
+	protected Converter<Lseg> converter = Converters.standard().getConverter(Lseg.class);
 
 	/**
 	 * コンストラクタ

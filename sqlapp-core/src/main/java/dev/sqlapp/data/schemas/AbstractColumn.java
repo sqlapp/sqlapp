@@ -381,7 +381,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	 */
 	@Override
 	public T setLength(Number maxLength) {
-		this.length = Converters.getDefault().convertObject(maxLength, Long.class);
+		this.length = Converters.standard().convertObject(maxLength, Long.class);
 		return instance();
 	}
 
@@ -414,7 +414,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	 */
 	@Override
 	public T setOctetLength(Number octetLength) {
-		this.octetLength = Converters.getDefault().convertObject(octetLength, Long.class);
+		this.octetLength = Converters.standard().convertObject(octetLength, Long.class);
 		return instance();
 	}
 
@@ -679,7 +679,7 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	 */
 	@Override
 	public T setScale(Number scale) {
-		this.scale = Converters.getDefault().convertObject(scale, Integer.class);
+		this.scale = Converters.standard().convertObject(scale, Integer.class);
 		return instance();
 	}
 

@@ -52,7 +52,7 @@ public interface Difference<T> {
 		if (DbCommonObject.class.isInstance(obj)) {
 			return null;
 		}
-		return Converters.getDefault().convertObject(obj, clazz);
+		return Converters.standard().convertObject(obj, clazz);
 	}
 
 	/**
@@ -77,7 +77,7 @@ public interface Difference<T> {
 		if (DbCommonObject.class.isInstance(obj)) {
 			return null;
 		}
-		return Converters.getDefault().convertObject(obj, clazz);
+		return Converters.standard().convertObject(obj, clazz);
 	}
 
 	/**
@@ -99,7 +99,7 @@ public interface Difference<T> {
 		if (DbCommonObject.class.isInstance(obj)) {
 			return null;
 		}
-		return Converters.getDefault().convertObject(obj, clazz);
+		return Converters.standard().convertObject(obj, clazz);
 	}
 
 	/**
@@ -121,7 +121,7 @@ public interface Difference<T> {
 		if (DbCommonObject.class.isInstance(obj)) {
 			return null;
 		}
-		return Converters.getDefault().convertObject(obj, clazz);
+		return Converters.standard().convertObject(obj, clazz);
 	}
 
 	/**

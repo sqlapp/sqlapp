@@ -55,7 +55,7 @@ public class SqlServer2005CreateTriggerFactory extends AbstractCreateTriggerFact
 		builder.name(obj.getTableName());
 		addEventManipulationText(obj, builder);
 		String val = obj.getSpecifics().get("is_not_for_replication");
-		Boolean bool = Converters.getDefault().convertObject(val, Boolean.class);
+		Boolean bool = Converters.standard().convertObject(val, Boolean.class);
 		if (bool != null && bool.booleanValue()) {
 			builder.lineBreak();
 			builder.not().for_().replication();

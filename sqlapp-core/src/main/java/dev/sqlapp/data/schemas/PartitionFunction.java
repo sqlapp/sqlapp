@@ -217,7 +217,7 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 	 */
 	@Override
 	public PartitionFunction setLength(final Number maxLength) {
-		this.maxLength = Converters.getDefault().convertObject(maxLength, Long.class);
+		this.maxLength = Converters.standard().convertObject(maxLength, Long.class);
 		return instance();
 	}
 
@@ -250,7 +250,7 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 	 */
 	@Override
 	public PartitionFunction setOctetLength(final Number octetLength) {
-		this.octetLength = Converters.getDefault().convertObject(octetLength, Long.class);
+		this.octetLength = Converters.standard().convertObject(octetLength, Long.class);
 		return instance();
 	}
 
@@ -307,7 +307,7 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 	 */
 	@Override
 	public PartitionFunction setScale(final Number scale) {
-		this.scale = Converters.getDefault().convertObject(scale, Integer.class);
+		this.scale = Converters.standard().convertObject(scale, Integer.class);
 		return instance();
 	}
 
@@ -429,8 +429,8 @@ public final class PartitionFunction extends AbstractNamedObject<PartitionFuncti
 						return null1 == null2 ? 0 : null1 ? -1 : 1;
 					if (partitionFunction != null && partitionFunction.getDataType() != null) {
 						final Class<?> clazz = partitionFunction.getDataType().getDefaultClass();
-						final Object conv1 = Converters.getDefault().convertObject(o1, clazz);
-						final Object conv2 = Converters.getDefault().convertObject(o2, clazz);
+						final Object conv1 = Converters.standard().convertObject(o1, clazz);
+						final Object conv2 = Converters.standard().convertObject(o2, clazz);
 						return CommonUtils.compare(conv1, conv2);
 					}
 					return CommonUtils.compare(o1, o2);

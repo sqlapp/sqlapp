@@ -151,7 +151,7 @@ public class Mdb extends Dialect {
 			// UCanAccess exposes Access Date/Time columns as JDBC TIMESTAMP.
 			type.addColumnTypeMatcher("TIMESTAMP");
 			type.setLiteral("#", "#").setJdbcTypeHandler(new DateTimeTypeHandler(DataType.DATETIME.getJdbcType(),
-					Converters.getDefault().getConverter(java.util.Date.class)));
+					Converters.standard().getConverter(java.util.Date.class)));
 		});
 		// Time
 		getDbDataTypes().addTime("TIME", type -> {

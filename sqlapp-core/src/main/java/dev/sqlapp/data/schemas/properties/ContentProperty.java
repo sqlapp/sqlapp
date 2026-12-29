@@ -34,7 +34,7 @@ public interface ContentProperty<T> {
 	T setContent(byte... value);
 
 	default T setContent(String value) {
-		return setContent(Converters.getDefault().convertObject(value, byte[].class));
+		return setContent(Converters.standard().convertObject(value, byte[].class));
 	}
 
 }

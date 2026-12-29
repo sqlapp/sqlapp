@@ -47,7 +47,7 @@ public final class DbInfo implements Map<String, String>, Cloneable {
 	}
 
 	public <T> T get(String key, Class<T> clazz) {
-		return Converters.getDefault().convertObject(get(key), clazz);
+		return Converters.standard().convertObject(get(key), clazz);
 	}
 
 	/**

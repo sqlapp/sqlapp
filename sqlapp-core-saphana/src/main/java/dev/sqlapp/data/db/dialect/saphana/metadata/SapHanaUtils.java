@@ -90,7 +90,7 @@ public class SapHanaUtils {
 			throws SQLException {
 		Object val = rs.getObject(columnName);
 		if (!isEmpty(val)) {
-			String text = Converters.getDefault().convertString(val, val.getClass());
+			String text = Converters.standard().convertString(val, val.getClass());
 			obj.getSpecifics().put(columnName, text);
 		}
 	}

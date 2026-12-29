@@ -62,7 +62,7 @@ public class H2GeometryJdbcTypeHandler implements JdbcTypeHandler {
 			stmt.setBytes(parameterIndex, null);
 			return;
 		}
-		Geometry<?> geometry = Converters.getDefault().convertObject(x, org.geolatte.geom.Geometry.class);
+		Geometry<?> geometry = Converters.standard().convertObject(x, org.geolatte.geom.Geometry.class);
 		WkbEncoder encoder = Wkb.newEncoder(Wkb.Dialect.POSTGIS_EWKB_1);
 		ByteBuffer buffer = encoder.encode(geometry, ByteOrder.NDR);
 		stmt.setBytes(parameterIndex, buffer.toByteArray());

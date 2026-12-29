@@ -255,7 +255,7 @@ public class Oracle extends Dialect {
 		// DATETIME
 		getDbDataTypes().addDateTime("DATE", type -> {
 			// Oracle DATE holds whole seconds.
-			final DateConverter dates = Converters.getDefault().getConverter(java.util.Date.class);
+			final DateConverter dates = Converters.standard().getConverter(java.util.Date.class);
 			final DateConverter converter = DateConverter.newInstance().setZonedDateTimeConverter(
 					dates.getZonedDateTimeConverter().clone().setFormat("uuuu-MM-dd HH:mm:ss"));
 			type.setLiteral("TO_DATE('", "', 'YYYY-MM-DD HH24:MI:SS')").setFormatter(converter)

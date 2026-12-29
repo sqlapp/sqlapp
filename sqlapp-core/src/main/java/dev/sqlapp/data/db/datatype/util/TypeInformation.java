@@ -273,7 +273,7 @@ public class TypeInformation {
 	 */
 	public void setLength(Object value) {
 		setDefaultLength = false;
-		Long val = Converters.getDefault().convertObject(value, Long.class);
+		Long val = Converters.standard().convertObject(value, Long.class);
 		length = Optional.ofNullable(val);
 	}
 
@@ -289,7 +289,7 @@ public class TypeInformation {
 	 *                                  例外時は長さを変更しません
 	 */
 	public void setLength(String value, String multi) {
-		final Long val = Converters.getDefault().convertObject(value, Long.class);
+		final Long val = Converters.standard().convertObject(value, Long.class);
 		final Long expanded;
 		if (CommonUtils.isEmpty(multi)) {
 			expanded = val;
@@ -386,7 +386,7 @@ public class TypeInformation {
 	 * @param value octetLength
 	 */
 	public void setOctetLength(Object value) {
-		Long val = Converters.getDefault().convertObject(value, Long.class);
+		Long val = Converters.standard().convertObject(value, Long.class);
 		octetLength = Optional.ofNullable(val);
 	}
 
@@ -406,7 +406,7 @@ public class TypeInformation {
 	 */
 	public void setScale(Object value) {
 		setDefaultScale = false;
-		Integer val = Converters.getDefault().convertObject(value, Integer.class);
+		Integer val = Converters.standard().convertObject(value, Integer.class);
 		scale = Optional.ofNullable(getCaluculatedScale(val));
 	}
 

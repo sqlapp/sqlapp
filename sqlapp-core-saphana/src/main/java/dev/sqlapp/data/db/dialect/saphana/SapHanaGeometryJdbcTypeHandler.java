@@ -55,7 +55,7 @@ public class SapHanaGeometryJdbcTypeHandler implements JdbcTypeHandler {
 
 	@Override
 	public void setObject(final PreparedStatement stmt, final int parameterIndex, final Object x) throws SQLException {
-		final Geometry<?> geometry = x == null ? null : Converters.getDefault().convertObject(x, Geometry.class);
+		final Geometry<?> geometry = x == null ? null : Converters.standard().convertObject(x, Geometry.class);
 		if (geometry == null) {
 			stmt.setNull(parameterIndex, Types.VARBINARY);
 			return;

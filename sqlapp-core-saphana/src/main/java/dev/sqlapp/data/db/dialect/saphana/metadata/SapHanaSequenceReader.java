@@ -82,7 +82,7 @@ public class SapHanaSequenceReader extends SequenceReader {
 		setSpecifics(rs, "RESET_BY_QUERY", sequence);
 		// M_SEQUENCES.CURRENT_VALUE is the highest value handed out on any host (no
 		// row before the sequence is first loaded). The model holds the next value.
-		var current = dev.sqlapp.data.converter.Converters.getDefault().convertObject(rs.getObject("CURRENT_VALUE"),
+		var current = dev.sqlapp.data.converter.Converters.standard().convertObject(rs.getObject("CURRENT_VALUE"),
 				java.math.BigDecimal.class);
 		if (current != null) {
 			var next = dev.sqlapp.data.db.metadata.SequenceNextValues.after(current, rs.getBigDecimal("INCREMENT_BY"),

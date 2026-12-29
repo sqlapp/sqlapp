@@ -56,7 +56,7 @@ public enum SapHanaIndexOptions {
 
 		@Override
 		protected void setSpecificsProperty(SpecificsProperty<?> obj, final Object value) {
-			Integer val = Converters.getDefault().convertObject(value, Integer.class);
+			Integer val = Converters.standard().convertObject(value, Integer.class);
 			if (val == null) {
 				obj.getSpecifics().remove(getColumnKey());
 				obj.getSpecifics().remove(toString());

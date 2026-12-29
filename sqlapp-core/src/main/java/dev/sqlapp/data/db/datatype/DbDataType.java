@@ -1076,7 +1076,7 @@ public abstract class DbDataType<T extends DbDataType<? super T>> implements Clo
 	}
 
 	protected Integer getProperNumber(final Integer maxNum, final Integer defaultNum, final Number num) {
-		return getProperNumber(maxNum, defaultNum, Converters.getDefault().convertObject(num, Integer.class));
+		return getProperNumber(maxNum, defaultNum, Converters.standard().convertObject(num, Integer.class));
 	}
 
 	/**

@@ -36,13 +36,13 @@ public interface MaxValueProperty<T> {
 
 	@SuppressWarnings("unchecked")
 	default T setMaxValue(Number value) {
-		setMaxValue(Converters.getDefault().convertObject(value, BigInteger.class));
+		setMaxValue(Converters.standard().convertObject(value, BigInteger.class));
 		return (T) this;
 	}
 
 	@SuppressWarnings("unchecked")
 	default T setMaxValue(long value) {
-		setMaxValue(Converters.getDefault().convertObject(value, BigInteger.class));
+		setMaxValue(Converters.standard().convertObject(value, BigInteger.class));
 		return (T) this;
 	}
 

@@ -134,7 +134,7 @@ public abstract class AbstractLengthType<T extends DbDataType<T>> extends DbData
 	}
 
 	public T setDefaultLength(Number defaultLength) {
-		this.defaultLength = Converters.getDefault().convertObject(defaultLength, Long.class);
+		this.defaultLength = Converters.standard().convertObject(defaultLength, Long.class);
 		return this.instance();
 	}
 

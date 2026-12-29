@@ -278,7 +278,7 @@ public class DuckDb extends Dialect {
 				return new DefaultConverter();
 			}
 			if (column.getDataType() == DataType.TIME) {
-				return Converters.getDefault().getConverter(LocalTime.class);
+				return Converters.standard().getConverter(LocalTime.class);
 			}
 		}
 		return null;

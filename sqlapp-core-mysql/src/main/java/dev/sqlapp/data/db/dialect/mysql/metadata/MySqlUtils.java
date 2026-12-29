@@ -79,7 +79,7 @@ public class MySqlUtils extends ReaderUtils {
 		routine.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATED")));
 		routine.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("LAST_ALTERED")));
 		routine.setDeterministic(
-				Converters.getDefault().convertObject(rs.getString("IS_DETERMINISTIC"), Boolean.class));
+				Converters.standard().convertObject(rs.getString("IS_DETERMINISTIC"), Boolean.class));
 		routine.setStatement(rs.getString("ROUTINE_DEFINITION"));
 		routine.setSqlDataAccess(rs.getString(MetadataReader.SQL_DATA_ACCESS));
 		routine.setSqlSecurity(rs.getString(MetadataReader.SECURITY_TYPE));

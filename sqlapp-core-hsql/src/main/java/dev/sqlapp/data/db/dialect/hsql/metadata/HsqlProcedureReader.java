@@ -116,7 +116,7 @@ public class HsqlProcedureReader extends ProcedureReader {
 		}
 		Matcher matcher = DYNAMIC_RESULTSET.matcher(dynamic);
 		if (matcher.matches()) {
-			return Converters.getDefault().convertObject(matcher.group(1), Integer.class);
+			return Converters.standard().convertObject(matcher.group(1), Integer.class);
 		}
 		return null;
 	}

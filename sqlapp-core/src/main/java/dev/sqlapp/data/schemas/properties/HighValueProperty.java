@@ -42,7 +42,7 @@ public interface HighValueProperty<T> {
 	T setHighValue(String highValue);
 
 	default T setHighValue(Number highValue) {
-		return setHighValue(Converters.getDefault().convertString(highValue));
+		return setHighValue(Converters.standard().convertString(highValue));
 	}
 
 }

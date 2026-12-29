@@ -80,7 +80,7 @@ public class NumberConverter extends AbstractConverter<Number> {
 	 */
 	/** A NumberConverter created on its own uses the shared default converters. */
 	private Converters getConvertersOrDefault() {
-		return converters != null ? converters : Converters.getDefault();
+		return converters != null ? converters : Converters.standard();
 	}
 
 	public Class<? extends Number> getDefaultClass() {

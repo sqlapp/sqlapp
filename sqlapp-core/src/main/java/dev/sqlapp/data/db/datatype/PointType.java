@@ -34,7 +34,7 @@ public class PointType extends AbstractNoSizeType<PointType> {
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Point> converter = Converters.getDefault().getConverter(Point.class);
+	protected Converter<Point> converter = Converters.standard().getConverter(Point.class);
 
 	/**
 	 * コンストラクタ

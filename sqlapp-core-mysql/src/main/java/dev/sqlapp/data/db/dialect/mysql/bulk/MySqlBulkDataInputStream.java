@@ -198,7 +198,7 @@ public class MySqlBulkDataInputStream extends InputStream {
 		if (column.getDataType() == DataType.GEOMETRY) {
 			// the same MySQL internal format that the regular INSERT binds, sent as hex and
 			// decoded by UNHEX
-			final org.geolatte.geom.Geometry<?> geometry = dev.sqlapp.data.converter.Converters.getDefault()
+			final org.geolatte.geom.Geometry<?> geometry = dev.sqlapp.data.converter.Converters.standard()
 					.convertObject(value, org.geolatte.geom.Geometry.class);
 			return java.util.HexFormat.of()
 					.formatHex(dev.sqlapp.data.db.dialect.mysql.MySqlGeometryJdbcTypeHandler.toMySqlBytes(geometry));

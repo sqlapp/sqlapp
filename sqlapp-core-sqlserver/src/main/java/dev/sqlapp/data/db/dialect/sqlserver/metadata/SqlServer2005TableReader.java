@@ -188,7 +188,7 @@ public class SqlServer2005TableReader extends SqlServer2000TableReader {
 			table.setTableSpace((TableSpace) null);
 		}
 		setSpecifics(rs, "large_value_types_out_of_row", table);
-		Boolean bool = Converters.getDefault().convertObject(rs.getObject("has_var_decimal"), Boolean.class);
+		Boolean bool = Converters.standard().convertObject(rs.getObject("has_var_decimal"), Boolean.class);
 		if (bool != null && bool.booleanValue()) {
 			table.getSpecifics().put("has_var_decimal", bool);
 		}

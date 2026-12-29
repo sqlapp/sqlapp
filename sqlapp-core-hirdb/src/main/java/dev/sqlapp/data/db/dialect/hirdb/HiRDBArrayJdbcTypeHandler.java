@@ -134,7 +134,7 @@ public final class HiRDBArrayJdbcTypeHandler implements JdbcTypeHandler {
 			for (int n = 0; n < values.length; n++) {
 				Object converted;
 				try {
-					converted = dev.sqlapp.data.converter.Converters.getDefault().convertObject(values[n], component);
+					converted = dev.sqlapp.data.converter.Converters.standard().convertObject(values[n], component);
 					if (converted instanceof Float floatValue && !Float.isFinite(floatValue)
 							|| converted instanceof Double doubleValue && !Double.isFinite(doubleValue))
 						throw new IllegalArgumentException("HiRDB floating-point arrays require finite values");

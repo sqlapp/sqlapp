@@ -34,7 +34,7 @@ public class CircleType extends AbstractNoSizeType<CircleType> {
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Circle> converter = Converters.getDefault().getConverter(Circle.class);
+	protected Converter<Circle> converter = Converters.standard().getConverter(Circle.class);
 
 	/**
 	 * コンストラクタ

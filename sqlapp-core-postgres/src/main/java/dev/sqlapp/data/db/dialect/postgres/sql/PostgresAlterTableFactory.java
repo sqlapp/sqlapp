@@ -273,7 +273,7 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 			PostgresSqlBuilder builder = this.createSqlBuilder();
 			builder.alter().table();
 			builder.name(table, this.getOptions().isDecorateSchemaName());
-			Boolean bool = Converters.getDefault().convertObject(diff.getTarget(), Boolean.class);
+			Boolean bool = Converters.standard().convertObject(diff.getTarget(), Boolean.class);
 			if (bool != null && bool.booleanValue()) {
 				builder.set().with().oids();
 			} else {

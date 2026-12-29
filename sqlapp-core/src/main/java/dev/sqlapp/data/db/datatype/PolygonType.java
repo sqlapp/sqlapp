@@ -34,7 +34,7 @@ public class PolygonType extends AbstractNoSizeType<PolygonType> {
 	/**
 	 * コンバータ
 	 */
-	protected Converter<Polygon> converter = Converters.getDefault().getConverter(Polygon.class);
+	protected Converter<Polygon> converter = Converters.standard().getConverter(Polygon.class);
 
 	/**
 	 * コンストラクタ
