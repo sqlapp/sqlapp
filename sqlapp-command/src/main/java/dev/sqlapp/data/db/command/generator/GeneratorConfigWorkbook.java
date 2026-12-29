@@ -40,6 +40,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.ss.util.CellRangeAddressList;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.command.generator.config.ColumnGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.FileGeneratorConfig;
@@ -241,7 +242,7 @@ public enum GeneratorConfigWorkbook {
 					if (CommonUtils.isEmpty(val)) {
 						break;
 					}
-					Object obj = Converters.getDefault().convertObject(val, def.getDataType().getDefaultClass());
+					Object obj = SqlappConfig.getDefault().getConverters().convertObject(val, def.getDataType().getDefaultClass());
 					if (def.getValues() == null) {
 						def.setValues(CommonUtils.list());
 					}

@@ -40,6 +40,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.PrecisionProperties;
@@ -273,7 +274,7 @@ final class ImportValues {
 			throw invalid();
 		}
 		if ((converted instanceof LocalDateTime || converted instanceof LocalTime)
-				&& !converted.equals(Converters.getDefault().convertObject(stored, converted.getClass()))) {
+				&& !converted.equals(SqlappConfig.getDefault().getConverters().convertObject(stored, converted.getClass()))) {
 			throw new InvalidException(ImportError.Code.OUT_OF_RANGE,
 					"The time cannot be kept exactly as " + typeName());
 		}

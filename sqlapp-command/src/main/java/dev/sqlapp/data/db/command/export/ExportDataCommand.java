@@ -41,6 +41,7 @@ import org.apache.poi.ss.usermodel.CreationHelper;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.command.properties.ConvertersProperty;
 import dev.sqlapp.data.db.command.properties.FetchSizeProperty;
@@ -90,15 +91,14 @@ public class ExportDataCommand extends AbstractExportCommand implements OutputFi
 
 	private int fetchSize = 10000;
 
-	private Converters converters = new Converters();
-
 	@Getter(lombok.AccessLevel.NONE)
 	@Setter(lombok.AccessLevel.NONE)
 	private boolean customConverters;
 
 	/** Explicit converters also control CSV/TSV text output. */
+	@Override
 	public void setConverters(final Converters converters) {
-		this.converters = java.util.Objects.requireNonNull(converters, "converters");
+		super.setConverters(java.util.Objects.requireNonNull(converters, "converters"));
 		this.customConverters = true;
 	}
 
@@ -221,7 +221,8 @@ public class ExportDataCommand extends AbstractExportCommand implements OutputFi
 				int i = 0;
 				for (final Column column : table.getColumns()) {
 					final Object value = row.get(column);
-					values[i++] = (customConverters ? converters.convertString(value) : column.getFormatter().format(value));
+					values[i++] = (customConverters ? getConverters().convertString(value)
+							: column.getFormatter(SqlappConfig.getDefault().getConverters()).format(value));
 				}
 				csvWriter.writeRow(values);
 				counter++;
@@ -349,7 +350,7 @@ public class ExportDataCommand extends AbstractExportCommand implements OutputFi
 			final CreationHelper helper = workbook.getCreationHelper();
 			for (final Column column : table.getColumns()) {
 				final Cell cell = ExcelUtils.getOrCreateCell(headerRow, cellnum++);
-				ExcelUtils.setCell(converters, workbook, cell, column.getName());
+				ExcelUtils.setCell(getConverters(), workbook, cell, column.getName());
 			}
 			for (final Row row : table.getRows()) {
 				final org.apache.poi.ss.usermodel.Row dataRow = ExcelUtils.getOrCreateRow(sheet, rownum++);
@@ -358,7 +359,7 @@ public class ExportDataCommand extends AbstractExportCommand implements OutputFi
 					final Object obj = row.get(column);
 					if (obj != null) {
 						final Cell cell = ExcelUtils.getOrCreateCell(dataRow, cellnum);
-						ExcelUtils.setCell(converters, workbook, cell, obj);
+						ExcelUtils.setCell(getConverters(), workbook, cell, obj);
 					}
 					cellnum++;
 				}

@@ -44,6 +44,7 @@ import org.apache.poi.ss.usermodel.CreationHelper;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.command.AbstractCommand;
 import dev.sqlapp.data.db.command.properties.CsvEncodingProperty;
@@ -108,15 +109,14 @@ public class ConvertDataCommand extends AbstractCommand implements FilesProperty
 	 */
 	private DataFormat outputFileType = DataFormat.EXCEL;
 
-	private Converters converters = new Converters();
-
 	@Getter(lombok.AccessLevel.NONE)
 	@Setter(lombok.AccessLevel.NONE)
 	private boolean customConverters;
 
 	/** Explicit converters also control CSV/TSV text output. */
+	@Override
 	public void setConverters(final Converters converters) {
-		this.converters = java.util.Objects.requireNonNull(converters, "converters");
+		super.setConverters(java.util.Objects.requireNonNull(converters, "converters"));
 		this.customConverters = true;
 	}
 
@@ -332,7 +332,8 @@ public class ConvertDataCommand extends AbstractCommand implements FilesProperty
 				boolean set = false;
 				for (Column column : table.getColumns()) {
 					Object value = row.get(column);
-					String text = (customConverters ? converters.convertString(value) : column.getFormatter().format(value));
+					String text = (customConverters ? getConverters().convertString(value)
+							: column.getFormatter(SqlappConfig.getDefault().getConverters()).format(value));
 					values[i++] = text;
 					if (!CommonUtils.isEmpty(text)) {
 						set = true;

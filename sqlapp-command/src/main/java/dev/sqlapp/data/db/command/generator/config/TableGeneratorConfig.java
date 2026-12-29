@@ -32,6 +32,7 @@ import java.util.stream.Collectors;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.command.dataconfig.ConfigFileType;
 import dev.sqlapp.data.db.command.exceptions.InvalidExpressionResultTypeException;
@@ -489,7 +490,7 @@ public class TableGeneratorConfig {
 			if (typeSample == null) {
 				continue;
 			}
-			final Object converted = Converters.getDefault().convertObject(obj, typeSample.getClass());
+			final Object converted = SqlappConfig.getDefault().getConverters().convertObject(obj, typeSample.getClass());
 			colConfig.setStartValueObject(converted);
 			startValues.put(key, converted);
 		}
@@ -751,7 +752,7 @@ public class TableGeneratorConfig {
 					return ((Comparable) o1).compareTo(o2);
 				}
 			}
-			Object o2conv = Converters.getDefault().convertObject(o2, o1.getClass());
+			Object o2conv = SqlappConfig.getDefault().getConverters().convertObject(o2, o1.getClass());
 			return ((Comparable) o1).compareTo(o2conv);
 		}
 	}

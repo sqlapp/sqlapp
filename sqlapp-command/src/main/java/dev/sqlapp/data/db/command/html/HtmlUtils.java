@@ -266,7 +266,7 @@ public class HtmlUtils {
 		if (obj == null) {
 			return "";
 		}
-		Long val = Converters.getDefault().convertObject(obj, Long.class);
+		Long val = Converters.standard().convertObject(obj, Long.class);
 		if (val.longValue() == 0) {
 			return "";
 		}

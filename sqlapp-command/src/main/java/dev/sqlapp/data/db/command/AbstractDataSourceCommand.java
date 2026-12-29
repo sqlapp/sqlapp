@@ -25,6 +25,7 @@ import java.sql.Timestamp;
 
 import javax.sql.DataSource;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.converter.TimestampConverter;
 import dev.sqlapp.data.db.command.properties.CommitLogEnabledProperty;
@@ -45,16 +46,15 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 
 	private final Converters outputTextBuilderConverters = newConverters();
 
-	private ReleaseConnectionHandler releaseConnectionAndCloseDataSourceHandler = CommandDefaultUtils
-			.getReleaseConnectionAndCloseDataSourceHandler();
+	private ReleaseConnectionHandler releaseConnectionAndCloseDataSourceHandler = null;
 
-	private ReleaseConnectionHandler releaseConnectionHandler = CommandDefaultUtils.getReleaseConnectionHandler();
+	private ReleaseConnectionHandler releaseConnectionHandler = null;
 
-	private SQLConsumer<Connection> commitHandler = CommandDefaultUtils.getCommitHandler();
+	private SQLConsumer<Connection> commitHandler = null;
 
-	private SQLConsumer<Connection> lastCommitHandler = CommandDefaultUtils.getLastCommitHandler();
+	private SQLConsumer<Connection> lastCommitHandler = null;
 
-	private SQLConsumer<Connection> rollbackHandler = CommandDefaultUtils.getRollbackHandler();
+	private SQLConsumer<Connection> rollbackHandler = null;
 
 	private boolean commitLogEnabled = false;
 
@@ -79,9 +79,9 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	 */
 	protected void execute(DataSource dataSource, ExceptionConsumer<Connection> cons) {
 		if (this.isCloseDataSource()) {
-			executeTranInternal(dataSource, cons, releaseConnectionAndCloseDataSourceHandler);
+			executeTranInternal(dataSource, cons, getReleaseConnectionAndCloseDataSourceHandler());
 		} else {
-			executeTranInternal(dataSource, cons, releaseConnectionHandler);
+			executeTranInternal(dataSource, cons, getReleaseConnectionHandler());
 		}
 	}
 
@@ -98,7 +98,7 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 		try {
 			connection.setAutoCommit(false);
 			cons.accept(connection);
-			commit(connection, lastCommitHandler);
+			commit(connection, getLastCommitHandler());
 		} catch (Exception e) {
 			logger.error(e.getMessage(), e);
 			try {
@@ -126,7 +126,7 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	 * {@code closeDataSource}, use {@link #executeNoTranAndClose}.
 	 */
 	protected void executeNoTran(DataSource dataSource, ExceptionConsumer<Connection> cons) {
-		executeInternal(dataSource, cons, releaseConnectionHandler);
+		executeInternal(dataSource, cons, getReleaseConnectionHandler());
 	}
 
 	/**
@@ -143,7 +143,7 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 			connection.setAutoCommit(false);
 			try {
 				cons.accept(connection);
-				commit(connection, lastCommitHandler);
+				commit(connection, getLastCommitHandler());
 			} catch (Exception failure) {
 				try {
 					rollback(connection);
@@ -162,9 +162,9 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	 */
 	protected void executeNoTranAndClose(DataSource dataSource, ExceptionConsumer<Connection> cons) {
 		if (this.isCloseDataSource()) {
-			executeInternal(dataSource, cons, releaseConnectionAndCloseDataSourceHandler);
+			executeInternal(dataSource, cons, getReleaseConnectionAndCloseDataSourceHandler());
 		} else {
-			executeInternal(dataSource, cons, releaseConnectionHandler);
+			executeInternal(dataSource, cons, getReleaseConnectionHandler());
 		}
 	}
 
@@ -213,7 +213,7 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	}
 
 	protected void commit(Connection connection) {
-		commit(connection, commitHandler);
+		commit(connection, getCommitHandler());
 	}
 
 	private void commit(Connection connection, SQLConsumer<Connection> commitHandler) {
@@ -231,8 +231,9 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 
 	protected void rollback(Connection connection) {
 		execute(() -> {
-			if (rollbackHandler != null) {
-				rollbackHandler.accept(connection);
+			final SQLConsumer<Connection> handler = getRollbackHandler();
+			if (handler != null) {
+				handler.accept(connection);
 				this.info("rollback");
 			}
 		});
@@ -281,14 +282,16 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 	 * @return the handler that releases a connection and closes the DataSource
 	 */
 	protected ReleaseConnectionHandler getReleaseConnectionAndCloseDataSourceHandler() {
-		return releaseConnectionAndCloseDataSourceHandler;
+		return releaseConnectionAndCloseDataSourceHandler != null ? releaseConnectionAndCloseDataSourceHandler
+				: SqlappConfig.getDefault().getReleaseConnectionAndCloseDataSourceHandler();
 	}
 
 	/**
 	 * @return the handler that releases a connection
 	 */
 	protected ReleaseConnectionHandler getReleaseConnectionHandler() {
-		return releaseConnectionHandler;
+		return releaseConnectionHandler != null ? releaseConnectionHandler
+				: SqlappConfig.getDefault().getReleaseConnectionHandler();
 	}
 
 	/**
@@ -298,6 +301,10 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 		this.releaseConnectionHandler = releaseConnectionHandler;
 	}
 
+	protected SQLConsumer<Connection> getCommitHandler() {
+		return commitHandler != null ? commitHandler : SqlappConfig.getDefault().getCommitHandler();
+	}
+
 	/**
 	 * @param commitHandler the commitHandler to set
 	 */
@@ -305,11 +312,19 @@ public abstract class AbstractDataSourceCommand extends AbstractCommand
 		this.commitHandler = commitHandler;
 	}
 
+	protected SQLConsumer<Connection> getLastCommitHandler() {
+		return lastCommitHandler != null ? lastCommitHandler : SqlappConfig.getDefault().getLastCommitHandler();
+	}
+
 	/**
 	 * @param lastCommitHandler the commitHandler to set
 	 */
 	public void setLastCommitHandler(SQLConsumer<Connection> lastCommitHandler) {
 		this.lastCommitHandler = lastCommitHandler;
+	}
+
+	protected SQLConsumer<Connection> getRollbackHandler() {
+		return rollbackHandler != null ? rollbackHandler : SqlappConfig.getDefault().getRollbackHandler();
 	}
 
 	/**

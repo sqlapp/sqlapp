@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.CharacterSemantics;
@@ -196,7 +197,7 @@ final class GeneratorPreviewValidator {
 			return;
 		}
 		try {
-			final Object converted = Converters.getDefault().convertObject(value, targetClass);
+			final Object converted = SqlappConfig.getDefault().getConverters().convertObject(value, targetClass);
 			if (converted == null) {
 				diagnostics.add(new GeneratorPreviewDiagnostic(row, column.getName(), INCOMPATIBLE_VALUE_TYPE,
 						"Value of type " + value.getClass().getSimpleName() + " could not be converted to "

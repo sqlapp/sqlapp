@@ -44,6 +44,7 @@ import java.util.function.Function;
 
 import javax.sql.DataSource;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
@@ -167,8 +168,11 @@ public final class SqlappJdbcClient {
 		this.cacheSqlResources = builder.cacheSqlResources;
 		this.textNodes = new SqlTextCache(builder.sqlTextCacheSize);
 		this.includeRegistry = builder.includeRegistry;
-		this.converters = builder.converters;
-		this.auditValues = new AuditValues(builder.auditClock, builder.auditActorProvider, builder.converters);
+		final Converters resolvedConverters = builder.converters != null
+				? builder.converters
+				: SqlappConfig.getDefault().getConverters();
+		this.converters = resolvedConverters;
+		this.auditValues = new AuditValues(builder.auditClock, builder.auditActorProvider, resolvedConverters);
 		this.exceptionTranslator = builder.exceptionTranslator;
 		this.sqlLog = new SqlLog(builder.logParameterValues);
 		this.allowNonAtomicWrites = builder.allowNonAtomicWrites;
@@ -1551,7 +1555,7 @@ public final class SqlappJdbcClient {
 		private boolean cacheSqlResources = true;
 		private int sqlTextCacheSize = DEFAULT_SQL_TEXT_CACHE_SIZE;
 		private SqlRegistry includeRegistry;
-		private Converters converters = Converters.getDefault();
+		private Converters converters = null;
 		private ExceptionTranslator exceptionTranslator = ExceptionTranslator.NONE;
 		private java.time.Clock auditClock = java.time.Clock.systemDefaultZone();
 		private java.util.function.Supplier<?> auditActorProvider;

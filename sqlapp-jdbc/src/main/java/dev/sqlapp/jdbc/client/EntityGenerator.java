@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.diagnostics.FingerprintBuilder;
@@ -66,7 +67,7 @@ public final class EntityGenerator {
 		private final Map<TableIdentity, Long> identityCounts = new HashMap<>();
 		private final EntityGenerationOptions options;
 		private final Map<DataType, String> types = new EnumMap<>(DataType.class);
-		private final Set<Class<?>> converterTypes = Converters.getDefault().getConverterMap().keySet();
+		private final Set<Class<?>> converterTypes = SqlappConfig.getDefault().getConverters().getConverterMap().keySet();
 		private final Map<Table, TableOverride> overrides = new java.util.IdentityHashMap<>();
 		private final Set<Table> selected = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 		private final List<SourceUnit> sources = new ArrayList<>();

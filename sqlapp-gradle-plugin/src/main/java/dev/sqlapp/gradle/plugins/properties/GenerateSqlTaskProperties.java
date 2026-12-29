@@ -56,7 +56,7 @@ public interface GenerateSqlTaskProperties {
 	@Internal
 	public default Long getOrElseLastChangeNumber() {
 		if (getLastChangeNumber().isPresent()) {
-			return Converters.getDefault().convertObject(getLastChangeNumber().get(), long.class);
+			return Converters.standard().convertObject(getLastChangeNumber().get(), long.class);
 		}
 		return null;
 	}
@@ -64,7 +64,7 @@ public interface GenerateSqlTaskProperties {
 	@Internal
 	public default long getOrElseChangeNumberStep() {
 		if (getChangeNumberStep().isPresent()) {
-			return Converters.getDefault().convertObject(getChangeNumberStep().get(), long.class);
+			return Converters.standard().convertObject(getChangeNumberStep().get(), long.class);
 		}
 		return 10;
 	}
@@ -72,7 +72,7 @@ public interface GenerateSqlTaskProperties {
 	@Internal
 	public default int getOrElseNumberOfDigits() {
 		if (getNumberOfDigits().isPresent()) {
-			return Converters.getDefault().convertObject(getNumberOfDigits().get(), int.class);
+			return Converters.standard().convertObject(getNumberOfDigits().get(), int.class);
 		}
 		return 19;
 	}
