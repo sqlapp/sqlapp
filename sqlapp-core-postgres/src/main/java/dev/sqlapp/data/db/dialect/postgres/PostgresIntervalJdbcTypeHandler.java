@@ -126,11 +126,12 @@ public final class PostgresIntervalJdbcTypeHandler extends DefaultJdbcTypeHandle
 
 	@Override
 	public void setObject(PreparedStatement statement, int index, Object value) throws SQLException {
-		if (!(statementConverter instanceof ToPGIntervalConverter)) {
+		final var converter = resolveStatementConverter();
+		if (!(converter instanceof ToPGIntervalConverter)) {
 			super.setObject(statement, index, value);
 			return;
 		}
-		var converted = (org.postgresql.util.PGobject) statementConverter.convertObject(value);
+		var converted = (org.postgresql.util.PGobject) converter.convertObject(value);
 		var interval = PostgresIntervalCodec.decode(converted);
 		if (interval != null && PostgresIntervalBinary.required(interval))
 			PostgresIntervalBinary.bind(statement, index, interval, false);
@@ -149,7 +150,7 @@ public final class PostgresIntervalJdbcTypeHandler extends DefaultJdbcTypeHandle
 		}
 		if (dev.sqlapp.data.db.datatype.IntervalArrays.array(result, column))
 			return readArray(result.getArray(column), result.getString(column));
-		return resultSetconverter.convertObject(result.getString(column));
+		return resolveResultSetConverter().convertObject(result.getString(column));
 	}
 
 	@Override
@@ -159,7 +160,7 @@ public final class PostgresIntervalJdbcTypeHandler extends DefaultJdbcTypeHandle
 		if (result.getMetaData() != null
 				&& dev.sqlapp.data.db.datatype.IntervalArrays.array(result, result.findColumn(column)))
 			return readArray(result.getArray(column), result.getString(column));
-		return resultSetconverter.convertObject(result.getString(column));
+		return resolveResultSetConverter().convertObject(result.getString(column));
 	}
 
 	private Object readArray(java.sql.Array array, String text) throws SQLException {

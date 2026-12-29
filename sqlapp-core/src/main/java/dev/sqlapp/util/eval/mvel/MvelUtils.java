@@ -59,6 +59,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import org.apache.commons.text.RandomStringGenerator;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.util.CommonUtils;
 import dev.sqlapp.util.DateUtils;
@@ -465,7 +466,7 @@ public final class MvelUtils {
 		} else if (date instanceof Calendar) {
 			return DateUtils.beginningOfQuarter((Calendar) date, accountingPeriod);
 		} else if (date instanceof Temporal) {
-			ZonedDateTime zonedDateTime = Converters.getDefault().convertObject(date, ZonedDateTime.class);
+			ZonedDateTime zonedDateTime = SqlappConfig.getDefault().getConverters().convertObject(date, ZonedDateTime.class);
 			return JavaTimeUtils.beginningOfQuarter(zonedDateTime, accountingPeriod);
 		}
 		throw new IllegalArgumentException("date is not valid. " + date.getClass());

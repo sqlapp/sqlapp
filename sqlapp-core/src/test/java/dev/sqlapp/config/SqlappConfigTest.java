@@ -27,7 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.sql.Connection;
+import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.util.Date;
 import java.util.Locale;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -37,9 +39,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.converter.Converters;
+import dev.sqlapp.data.converter.IntegerConverter;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.datatype.DefaultJdbcTypeHandler;
+import dev.sqlapp.data.db.datatype.IntType;
 import dev.sqlapp.data.db.sql.DefaultSqlExecutor;
 import dev.sqlapp.data.db.sql.SqlExecutor;
 import dev.sqlapp.jdbc.DataSourceConnectionUtils;
+import dev.sqlapp.util.JsonConverter;
+import dev.sqlapp.util.SimpleBeanUtils;
 
 class SqlappConfigTest {
 
@@ -138,5 +146,39 @@ class SqlappConfigTest {
 		assertEquals(2, releaseCount.get());
 		assertEquals(1, closeCount.get());
 		assertEquals(1, errorCount.get());
+	}
+
+	@Test
+	void lateSqlappConfigUpdateReachesCoreConfiguredCallers() {
+		// Force class initialization / handler construction BEFORE setDefault
+		final Converters beforeSimpleBean = SimpleBeanUtils.getConverters();
+		assertSame(Converters.standard(), beforeSimpleBean);
+		final JsonConverter jsonConverter = new JsonConverter();
+		final DefaultJdbcTypeHandler timestampHandler = new DefaultJdbcTypeHandler(DataType.TIMESTAMP);
+		final IntType intType = new IntType();
+		final DefaultJdbcTypeHandler intHandler = (DefaultJdbcTypeHandler) intType.getJdbcTypeHandler();
+
+		assertSame(Converters.standard().getConverter(Timestamp.class), timestampHandler.getStatementConverter());
+		assertSame(Converters.standard().getConverter(Integer.class), intHandler.getStatementConverter());
+
+		final IntegerConverter customIntConverter = new IntegerConverter();
+		customIntConverter.setDefaultValue(() -> 42);
+
+		SqlappConfig.setDefault(SqlappConfig.builder()
+				.converters(c -> {
+					c.toIsoDateFormat();
+					c.put(Integer.class, customIntConverter);
+				})
+				.build());
+
+		final Converters configured = SqlappConfig.getDefault().getConverters();
+		assertSame(configured, SimpleBeanUtils.getConverters());
+		assertSame(configured.getConverter(Timestamp.class), timestampHandler.getStatementConverter());
+		assertSame(customIntConverter, intHandler.getStatementConverter());
+		assertEquals(42, intHandler.getStatementConverter().convertObject(null));
+
+		// AbstractJsonConverter uses configured converters at use time
+		final Date parsed = jsonConverter.fromJsonString("\"2026-12-29T10:15:30Z\"", Date.class);
+		assertEquals(configured.convertObject("2026-12-29T10:15:30Z", Date.class), parsed);
 	}
 }

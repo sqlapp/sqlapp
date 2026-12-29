@@ -87,7 +87,7 @@ public class ClobType extends AbstractLengthType<ClobType> {
 				stmt.setClob(parameterIndex, (Reader) x);
 				return;
 			}
-			String val = cast(this.statementConverter.convertObject(x));
+			String val = cast(this.resolveStatementConverter().convertObject(x));
 			stmt.setObject(parameterIndex, val, java.sql.Types.CLOB);
 		}
 	}

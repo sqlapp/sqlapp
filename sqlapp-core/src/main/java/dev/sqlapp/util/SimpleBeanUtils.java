@@ -48,6 +48,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
@@ -64,11 +65,6 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
 public class SimpleBeanUtils {
 
 	private static final Map<Class<?>, SimpleBeanWrapper> INSTANCE_CACHE = concurrentMap();
-	/**
-	 * 既定のコンバーター
-	 */
-	private static Converters converters = Converters.getDefault();
-
 	private SimpleBeanUtils() {
 	}
 
@@ -76,7 +72,7 @@ public class SimpleBeanUtils {
 	 * @return the converters
 	 */
 	public static Converters getConverters() {
-		return converters;
+		return SqlappConfig.getDefault().getConverters();
 	}
 
 	/**

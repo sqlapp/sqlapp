@@ -94,7 +94,7 @@ public class BooleanType extends AbstractNoSizeType<BooleanType> {
 				stmt.setNull(parameterIndex, java.sql.Types.VARCHAR);
 				return;
 			}
-			Boolean bool = cast(this.statementConverter.convertObject(x));
+			Boolean bool = cast(this.resolveStatementConverter().convertObject(x));
 			if (bool.booleanValue()) {
 				stmt.setString(parameterIndex, "1");
 			} else {
@@ -119,7 +119,7 @@ public class BooleanType extends AbstractNoSizeType<BooleanType> {
 				stmt.setNull(parameterIndex, java.sql.Types.TINYINT);
 				return;
 			}
-			Boolean bool = cast(this.statementConverter.convertObject(x));
+			Boolean bool = cast(this.resolveStatementConverter().convertObject(x));
 			if (bool.booleanValue()) {
 				byte s = 1;
 				stmt.setByte(parameterIndex, s);

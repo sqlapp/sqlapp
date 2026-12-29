@@ -48,8 +48,9 @@ public class StringTypeHandler extends DefaultJdbcTypeHandler {
 			return;
 		}
 		String val;
-		if (this.statementConverter instanceof Formatter) {
-			val = ((Formatter) this.statementConverter).format(x);
+		final var converter = this.resolveStatementConverter();
+		if (converter instanceof Formatter) {
+			val = ((Formatter) converter).format(x);
 			stmt.setObject(parameterIndex, val, jdbcType);
 		} else {
 			stmt.setObject(parameterIndex, x, jdbcType);

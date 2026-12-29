@@ -22,12 +22,11 @@ package dev.sqlapp.jdbc.sql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.jdbc.ExResultSet;
 
 public abstract class ResultSetNextHandler implements ResultSetNext {
-
-	private final Converters converters = Converters.getDefault();
 
 	/**
 	 * ResultSetから指定したカラムの文字列値を取得します。
@@ -67,7 +66,7 @@ public abstract class ResultSetNextHandler implements ResultSetNext {
 	 * @return the converters
 	 */
 	protected Converters getConverters() {
-		return converters;
+		return SqlappConfig.getDefault().getConverters();
 	}
 
 	protected boolean useNString() {

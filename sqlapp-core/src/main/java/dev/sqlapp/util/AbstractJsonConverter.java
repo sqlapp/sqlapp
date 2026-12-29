@@ -35,6 +35,7 @@ import java.util.Date;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converter;
 import dev.sqlapp.data.converter.Converters;
 
@@ -74,7 +75,9 @@ public abstract class AbstractJsonConverter<T> {
 		return dateTime.withZoneSameInstant(UTC_ZONE_ID);
 	}
 
-	private static Converters converters = Converters.getDefault();
+	private static Converters getConverters() {
+		return SqlappConfig.getDefault().getConverters();
+	}
 
 	/**
 	 * JacksonのObjectMapperを取得します
@@ -114,7 +117,7 @@ public abstract class AbstractJsonConverter<T> {
 	 * @return 日付の文字列形式
 	 */
 	protected String format(final Date date) {
-		final ZonedDateTime dateTime = converters.convertObject(date, ZonedDateTime.class);
+		final ZonedDateTime dateTime = getConverters().convertObject(date, ZonedDateTime.class);
 		return formatUtc(dateTime);
 	}
 
@@ -125,7 +128,7 @@ public abstract class AbstractJsonConverter<T> {
 	 * @return 日付の文字列形式
 	 */
 	protected <S extends Temporal> String format(final S date) {
-		final ZonedDateTime dateTime = converters.convertObject(date, ZonedDateTime.class);
+		final ZonedDateTime dateTime = getConverters().convertObject(date, ZonedDateTime.class);
 		return formatUtc(dateTime);
 	}
 
@@ -136,7 +139,7 @@ public abstract class AbstractJsonConverter<T> {
 	 * @return カレンダーの文字列形式
 	 */
 	protected String format(final Calendar calendar) {
-		final ZonedDateTime dateTime = converters.convertObject(calendar, ZonedDateTime.class);
+		final ZonedDateTime dateTime = getConverters().convertObject(calendar, ZonedDateTime.class);
 		return format(dateTime);
 	}
 
@@ -151,7 +154,7 @@ public abstract class AbstractJsonConverter<T> {
 			return null;
 		}
 		final ZonedDateTime dateTime = toDateTime(text);
-		final Date date = converters.convertObject(dateTime, Date.class);
+		final Date date = getConverters().convertObject(dateTime, Date.class);
 		return date;
 	}
 
@@ -166,7 +169,7 @@ public abstract class AbstractJsonConverter<T> {
 			return null;
 		}
 		final ZonedDateTime dateTime = toDateTime(text);
-		final Calendar date = converters.convertObject(dateTime, Calendar.class);
+		final Calendar date = getConverters().convertObject(dateTime, Calendar.class);
 		return date;
 	}
 

@@ -1527,7 +1527,7 @@ public class Dialect implements Comparable<Dialect> {
 				stmt.setNull(parameterIndex, java.sql.JDBCType.TIMESTAMP.getVendorTypeNumber());
 				return;
 			}
-			final java.util.Date val = cast(this.statementConverter.convertObject(x));
+			final java.util.Date val = cast(this.resolveStatementConverter().convertObject(x));
 			stmt.setObject(parameterIndex, truncateMillisecond(val), java.sql.JDBCType.TIMESTAMP);
 		}
 	}

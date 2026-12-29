@@ -37,7 +37,6 @@ public class IntType extends AbstractNoSizeType<IntType> {
 	protected IntType(String dataTypeName) {
 		this.setDataType(DataType.INT);
 		this.initialize(dataTypeName);
-		this.setJdbcTypeHandler(new DefaultJdbcTypeHandler(this.getDataType().getJdbcType(), this.getConverter()));
 		this.setOctetSize(4L);
 		setDefaultValueLiteral("0");
 		setColumnTypeMatcher("INT", "INTEGER");

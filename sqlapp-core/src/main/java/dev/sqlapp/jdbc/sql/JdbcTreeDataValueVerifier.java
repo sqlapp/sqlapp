@@ -24,6 +24,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.BiPredicate;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
@@ -721,7 +722,7 @@ public class JdbcTreeDataValueVerifier implements AutoCloseable {
 			Object converted = value;
 			if (dataType != null && dataType.getDefaultClass() != null) {
 				try {
-					converted = Converters.getDefault().convertObject(value, dataType.getDefaultClass());
+					converted = SqlappConfig.getDefault().getConverters().convertObject(value, dataType.getDefaultClass());
 				} catch (final RuntimeException ignored) {
 					converted = value;
 				}

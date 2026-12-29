@@ -25,6 +25,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.Set;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
@@ -54,7 +55,7 @@ public class ParametersContext implements javax.script.Bindings, Cloneable {
 		for (Map.Entry<String, Object> entry : map.entrySet()) {
 			Column column = table.getColumns().get(entry.getKey());
 			if (column != null) {
-				Object val = Converters.getDefault().convertObject(entry.getValue(),
+				Object val = SqlappConfig.getDefault().getConverters().convertObject(entry.getValue(),
 						column.getDataType().getDefaultClass());
 				put(entry.getKey(), val);
 			} else {

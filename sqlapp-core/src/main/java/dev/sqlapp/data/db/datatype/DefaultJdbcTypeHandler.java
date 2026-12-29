@@ -23,6 +23,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 
+import dev.sqlapp.config.SqlappConfig;
 import dev.sqlapp.data.converter.ConvertObject;
 import dev.sqlapp.data.converter.Converter;
 import dev.sqlapp.data.converter.Converters;
@@ -30,15 +31,22 @@ import dev.sqlapp.data.converter.DefaultConverter;
 import dev.sqlapp.data.converter.JdbcConvertObject;
 
 public class DefaultJdbcTypeHandler implements JdbcTypeHandler {
+	private static final DefaultConverter DEFAULT_CONVERTER = new DefaultConverter();
+
+	private record ConfiguredConverterCache(Converters source, Converter<?> converter) {
+	}
+
 	/**
 	 * 取得するオブジェクトのjava.sql.Types
 	 */
 	protected java.sql.JDBCType jdbcType = java.sql.JDBCType.VARCHAR;
 
 	@SuppressWarnings("rawtypes")
-	protected ConvertObject statementConverter = new DefaultConverter();
+	private ConvertObject statementConverter = DEFAULT_CONVERTER;
 	@SuppressWarnings("rawtypes")
-	protected ConvertObject resultSetconverter = new DefaultConverter();
+	private ConvertObject resultSetconverter = DEFAULT_CONVERTER;
+	private Class<?> configuredTargetClass = null;
+	private volatile ConfiguredConverterCache configuredConverterCache = null;
 
 	/**
 	 * コンストラクタ
@@ -52,9 +60,9 @@ public class DefaultJdbcTypeHandler implements JdbcTypeHandler {
 			this.statementConverter = converter;
 			this.resultSetconverter = converter;
 		} else if (types.getDefaultClass() != null) {
-			Converter<?> converter = Converters.getDefault().getConverter(types.getDefaultClass());
-			this.statementConverter = converter;
-			this.resultSetconverter = converter;
+			this.configuredTargetClass = types.getDefaultClass();
+			this.statementConverter = null;
+			this.resultSetconverter = null;
 		}
 	}
 
@@ -107,6 +115,28 @@ public class DefaultJdbcTypeHandler implements JdbcTypeHandler {
 		this.resultSetconverter = resultSetconverter;
 	}
 
+	private ConvertObject<?> getConfiguredConverter() {
+		if (configuredTargetClass == null) {
+			return DEFAULT_CONVERTER;
+		}
+		final Converters current = SqlappConfig.getDefault().getConverters();
+		final ConfiguredConverterCache cached = configuredConverterCache;
+		if (cached != null && cached.source() == current) {
+			return cached.converter();
+		}
+		final Converter<?> resolved = current.getConverter(configuredTargetClass);
+		configuredConverterCache = new ConfiguredConverterCache(current, resolved);
+		return resolved;
+	}
+
+	protected ConvertObject<?> resolveStatementConverter() {
+		return statementConverter != null ? statementConverter : getConfiguredConverter();
+	}
+
+	protected ConvertObject<?> resolveResultSetConverter() {
+		return resultSetconverter != null ? resultSetconverter : getConfiguredConverter();
+	}
+
 	/**
 	 * ResultSetからの値の取得
 	 * 
@@ -116,7 +146,7 @@ public class DefaultJdbcTypeHandler implements JdbcTypeHandler {
 	 */
 	@Override
 	public Object getObject(ResultSet rs, int columnIndex) throws SQLException {
-		return resultSetconverter.convertObject(rs.getObject(columnIndex));
+		return resolveResultSetConverter().convertObject(rs.getObject(columnIndex));
 	}
 
 	/**
@@ -128,7 +158,7 @@ public class DefaultJdbcTypeHandler implements JdbcTypeHandler {
 	 */
 	@Override
 	public Object getObject(ResultSet rs, String columnLabel) throws SQLException {
-		return resultSetconverter.convertObject(rs.getObject(columnLabel));
+		return resolveResultSetConverter().convertObject(rs.getObject(columnLabel));
 	}
 
 	/**
@@ -144,12 +174,13 @@ public class DefaultJdbcTypeHandler implements JdbcTypeHandler {
 		if (x == null) {
 			stmt.setNull(parameterIndex, jdbcType.getVendorTypeNumber());
 		} else {
-			if (statementConverter instanceof JdbcConvertObject) {
+			final ConvertObject<?> converter = resolveStatementConverter();
+			if (converter instanceof JdbcConvertObject) {
 				stmt.setObject(parameterIndex,
-						((JdbcConvertObject<?>) statementConverter).convertObject(x, stmt.getConnection()),
+						((JdbcConvertObject<?>) converter).convertObject(x, stmt.getConnection()),
 						jdbcType.getVendorTypeNumber());
 			} else {
-				stmt.setObject(parameterIndex, statementConverter.convertObject(x), jdbcType.getVendorTypeNumber());
+				stmt.setObject(parameterIndex, converter.convertObject(x), jdbcType.getVendorTypeNumber());
 			}
 		}
 	}
@@ -162,7 +193,7 @@ public class DefaultJdbcTypeHandler implements JdbcTypeHandler {
 	 * @return the statement converter
 	 */
 	public ConvertObject<?> getStatementConverter() {
-		return statementConverter;
+		return resolveStatementConverter();
 	}
 
 	/**

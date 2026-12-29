@@ -25,12 +25,12 @@ final class DolphinBinaryJdbcTypeHandler extends DefaultJdbcTypeHandler {
 
 	@Override
 	public Object getObject(final ResultSet rows, final int index) throws SQLException {
-		return resultSetconverter.convertObject(decode(rows.getString(index)));
+		return resolveResultSetConverter().convertObject(decode(rows.getString(index)));
 	}
 
 	@Override
 	public Object getObject(final ResultSet rows, final String label) throws SQLException {
-		return resultSetconverter.convertObject(decode(rows.getString(label)));
+		return resolveResultSetConverter().convertObject(decode(rows.getString(label)));
 	}
 
 	/**
