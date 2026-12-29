@@ -176,6 +176,19 @@ class SchemaComparisonPanelTest {
 		});
 	}
 
+	@Test
+	void sqlDraftChooserDefaultsToProjectMigrationUpDirectory() throws Exception {
+		final var design = java.nio.file.Files.createDirectories(directory.resolve("schemas/design"))
+				.resolve("catalog.xml");
+		final var upDir = java.nio.file.Files.createDirectories(directory.resolve("src/main/sql/migration/up"));
+		SwingUtilities.invokeAndWait(() -> {
+			final var panel = new SchemaComparisonPanel();
+			panel.target.setText(design.toString());
+			assertEquals(upDir.toFile(), panel.outputChooser(true).getCurrentDirectory());
+			assertEquals(design.getParent().toFile(), panel.outputChooser(false).getCurrentDirectory());
+		});
+	}
+
 	private static void onEnabled(final javax.swing.JButton button, final java.util.concurrent.CountDownLatch latch) {
 		button.addPropertyChangeListener("enabled", event -> {
 			if (Boolean.TRUE.equals(event.getNewValue()))

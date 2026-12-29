@@ -577,6 +577,52 @@ class DesignerPanelTest {
 	}
 
 	@Test
+	void catalogTableAndColumnRenamesAreRecordedAndHandedToComparison() throws Exception {
+		final var catalog = new dev.sqlapp.data.schemas.Catalog();
+		catalog.setProductName("HSQL Database Engine");
+		catalog.setProductMajorVersion(2);
+		catalog.setProductMinorVersion(7);
+		final var schema = new Schema("PUBLIC");
+		final var table = new Table("CUSTOMER");
+		table.getColumns().add(new dev.sqlapp.data.schemas.Column("ID").setDataType(DataType.INT));
+		table.getColumns().add(new dev.sqlapp.data.schemas.Column("FAX_NUMBER").setDataType(DataType.INT));
+		schema.getTables().add(table);
+		catalog.getSchemas().add(schema);
+
+		final Path baseline = directory.resolve("schemas/baseline/catalog.xml");
+		final Path design = directory.resolve("schemas/design/catalog.xml");
+		Files.createDirectories(baseline.getParent());
+		Files.createDirectories(design.getParent());
+		catalog.writeXml(baseline.toFile());
+		catalog.writeXml(design.toFile());
+		final Path renames = design.resolveSibling("catalog.renames.yaml");
+
+		final var panel = opened(design);
+		final List<Path> compared = new ArrayList<>();
+		swing(() -> {
+			panel.comparison = (before, after, declared) -> {
+				compared.addAll(java.util.Arrays.asList(before, after, declared));
+				return true;
+			};
+			select(panel, "CUSTOMER");
+			panel.properties.name.setText("CUSTOMERS");
+			panel.properties.name.postActionEvent();
+			cell(panel, 1, TablePropertiesPanel.NAME, "FAX");
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
+		final String yaml = Files.readString(renames);
+		assertTrue(yaml.contains("from: \"CUSTOMER\"") && yaml.contains("to: \"CUSTOMERS\""), yaml);
+		assertTrue(yaml.contains("from: \"FAX_NUMBER\"") && yaml.contains("to: \"FAX\""), yaml);
+		swing(() -> {
+			panel.compare.doClick(0);
+			return null;
+		});
+		assertEquals(List.of(baseline, design, renames), compared);
+	}
+
+	@Test
 	void decliningTheRenameFileSavesTheSchemaOnlyAndAsksOnce() throws Exception {
 		final Path file = file();
 		final var panel = opened(file);

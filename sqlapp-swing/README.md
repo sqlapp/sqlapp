@@ -1206,7 +1206,9 @@ does not connect to a database.
   table** removes the selected tables. When foreign keys, constraints or indexes use a
   table or column, they are listed and deleted with it after a confirmation.
 - Enter a type with or without its length, such as `VARCHAR(30)`. Other names than the
-  offered ones are accepted.
+  offered ones are accepted. Columns that refer to a named Type or Domain show the
+  referenced name in the table properties and on the diagram; entering a plain type
+  clears the reference and **Undo** restores it.
 - **Connect** adds a foreign key: click the referencing table and then the referenced
   table, or drag between them. The form proposes the primary key and matching columns;
   *(new column)* creates the referencing column. A logical foreign key documents a relation
@@ -1242,7 +1244,9 @@ A comparison treats a rename as DROP and ADD unless it is
 - A name that is used before and after the change, such as two swapped columns, cannot be
   declared. The designer names it; rename through a temporary name in a separate change.
 - **Compare…** opens [Schema comparison](#schema-comparison) with the baseline, the saved
-  design and the rename file.
+  design and the rename file. From there, **Save SQL draft…** proposes
+  `src/main/sql/migration/up` when it exists in the project, and **Use saved SQL directory**
+  hands the saved draft straight to **Schema migration plan**.
 
 The positions are stored beside the Schema XML, for example
 `catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the

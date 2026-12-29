@@ -29,7 +29,9 @@ Schemaデザイナーで**Open project**を選び、このディレクトリを�
 `./gradlew generateDesignDiffSql` で、DBに接続せずにベースラインから設計への差分SQLを
 `src/main/sql/generated` に出力します。テーブルや列の名前変更は、宣言しない限り
 DROPとADDになります。デザイナーは名前変更を `schemas/design/catalog.renames.yaml` に
-記録しますが、このタスクは自動ではそのファイルを読みません。
+記録します。そのファイルが存在し、選択したプラグインが `renameDetection` と
+`renamesFile` を備えている場合、`generateDesignDiffSql` は自動的に `EXPLICIT`
+でそのファイルを読み込みます。
 [名前変更の宣言](../../docs/gradle-plugin/column-renames.md)を参照してください。
 
 スキーマ変更のリスク診断は `diagnoseDdlRisk` で試せます。DBに接続せず、架空の

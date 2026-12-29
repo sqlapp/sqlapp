@@ -25,6 +25,9 @@ import java.util.function.Function;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TypeStructure;
 import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.util.CommonUtils;
 
@@ -99,15 +102,53 @@ public class ColumnBuilder {
 	}
 
 	private void createDataType(StringBuilder builder, final Column column) {
-		Dialect dialect = column.getDialect();
-		if (dialect == null) {
-			dialect = DialectResolver.getInstance().getDefaultDialect();
+		String type = namedTypeText(column);
+		if (type == null) {
+			Dialect dialect = column.getDialect();
+			if (dialect == null) {
+				dialect = DialectResolver.getInstance().getDefaultDialect();
+			}
+			AbstractSqlBuilder<?> sqlBuilder = dialect.createSqlBuilder();
+			try {
+				sqlBuilder.addTypeDefinition(column);
+				type = sqlBuilder.toString();
+			} catch (UnsupportedOperationException e) {
+				type = column.getDataTypeName() != null ? column.getDataTypeName()
+						: column.getTypeStructure() != null ? column.getTypeStructure().toString() : "";
+			}
 		}
-		AbstractSqlBuilder<?> sqlBuilder = dialect.createSqlBuilder();
-		sqlBuilder.addTypeDefinition(column);
-		String type = sqlBuilder.toString();
 		String value = dataType.apply(column, type);
 		append(builder, value);
+	}
+
+	private static String namedTypeText(final Column column) {
+		final String base;
+		final TypeStructure structure = column.getTypeStructure();
+		if (structure != null && structure.kind() == TypeStructure.Kind.TYPE) {
+			final TypeStructure.NamedTypeName ref = structure.namedType();
+			base = qualifyIfOtherSchema(column, ref.schemaName(), ref.name());
+		} else if (!CommonUtils.isEmpty(column.getDomainName())) {
+			final String domain = qualifyIfOtherSchema(column, column.getDomainSchemaName(), column.getDomainName());
+			base = CommonUtils.isEmpty(column.getDomainColumnName()) ? domain
+					: domain + "." + column.getDomainColumnName();
+		} else {
+			return null;
+		}
+		return base + (base.contains("[") ? "" : "[]".repeat(Math.max(0, column.getArrayDimension())));
+	}
+
+	private static String qualifyIfOtherSchema(final Column column, final String targetSchema, final String name) {
+		if (CommonUtils.isEmpty(targetSchema)) {
+			return name;
+		}
+		final Table table = column.getTable();
+		final Schema owner = table == null ? null : table.getAncestor(Schema.class);
+		final String ownerSchema = owner != null ? owner.getName()
+				: table != null ? table.getSchemaName() : column.getSchemaName();
+		if (targetSchema.equals(ownerSchema)) {
+			return name;
+		}
+		return targetSchema + "." + name;
 	}
 
 	private void createIdentity(StringBuilder builder, Column column) {

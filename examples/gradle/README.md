@@ -51,7 +51,9 @@ baseline to the design, without a database connection:
 
 Review the files in `src/main/sql/generated`. A renamed table or column appears as DROP
 and ADD unless it is declared. The designer records renames in
-`schemas/design/catalog.renames.yaml`; this task does not read the file by itself, see
+`schemas/design/catalog.renames.yaml`; when that file exists and the selected plugin
+exposes `renameDetection` and `renamesFile`, `generateDesignDiffSql` enables `EXPLICIT`
+rename detection with it automatically. See
 [rename declarations](../../docs/gradle-plugin/column-renames.md).
 
 ## Check a schema change

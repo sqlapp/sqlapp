@@ -228,6 +228,61 @@ class SchemaComparisonServiceTest {
 		assertThrows(IllegalArgumentException.class, () -> service.save(result, directory.resolve("empty.sql"), true));
 	}
 
+	@Test
+	void catalogTableAndColumnRenamesReachMigrationPlanAndKeepRowsInHsqldb() throws Exception {
+		final var before = schema();
+		final var after = schema();
+		table(before, "CUSTOMER", "FAX_NUMBER");
+		table(after, "CUSTOMERS", "FAX");
+		final Path baseline = write("baseline.xml", before, true);
+		final Path design = write("design.xml", after, true);
+		final Path renames = Files.writeString(directory.resolve("design.renames.yaml"), """
+				formatVersion: 1
+				tables:
+				  - {schema: PUBLIC, from: CUSTOMER, to: CUSTOMERS}
+				columns:
+				  - {table: {schema: PUBLIC, name: CUSTOMER}, from: FAX_NUMBER, to: FAX}
+				""");
+
+		final var comparison = new SchemaComparisonService();
+		final var compared = comparison.inspect(new SchemaComparisonService.Request(baseline, design, renames, false));
+		assertTrue(compared.sqlDraft().contains("RENAME"), compared.sqlDraft());
+		assertFalse(compared.sqlDraft().contains("DROP TABLE") || compared.sqlDraft().contains("CREATE TABLE"),
+				compared.sqlDraft());
+
+		final Path upDir = Files.createDirectories(directory.resolve("src/main/sql/migration/up"));
+		final Path draftFile = upDir.resolve("1_rename_customer.sql");
+		comparison.save(compared, draftFile, true);
+		final Path migrationDir = comparison.migrationDirectory(compared, draftFile);
+		assertEquals(upDir.toAbsolutePath().normalize(), migrationDir);
+
+		final String jdbcUrl = "jdbc:hsqldb:mem:designer_handover_" + java.util.UUID.randomUUID();
+		final var connectionSpec = new PlanningJdbc.Spec(jdbcUrl, "SA", null);
+		try (var keepAlive = java.sql.DriverManager.getConnection(jdbcUrl, "SA", "");
+				var statement = keepAlive.createStatement()) {
+			statement.execute("CREATE TABLE PUBLIC.CUSTOMER (ID INT, FAX_NUMBER INT)");
+			statement.execute("INSERT INTO PUBLIC.CUSTOMER VALUES (1, 12345)");
+
+			final var request = new SchemaMigrationPlanningService.Request(migrationDir, null, null, null, null,
+					"changelog", true, true, true, false, false, false);
+			final var planning = new SchemaMigrationPlanningService();
+			final var planned = planning.plan(request, connectionSpec, new char[0]);
+			assertEquals(1, planned.artifact().plan().pending().size());
+			assertFalse(planned.artifact().plan().hasBlockers());
+
+			final var outcome = new SchemaMigrationExecutionService().execute(request, connectionSpec, planned,
+					new char[0]);
+			assertTrue(outcome.successful(), String.valueOf(outcome.failureMessage()));
+
+			try (var rs = statement.executeQuery("SELECT ID, FAX FROM PUBLIC.CUSTOMERS")) {
+				assertTrue(rs.next());
+				assertEquals(1, rs.getInt(1));
+				assertEquals(12345, rs.getInt(2));
+				assertFalse(rs.next());
+			}
+		}
+	}
+
 	private Schema schema() {
 		final var schema = new Schema("PUBLIC");
 		schema.setProductName("HSQL Database Engine");

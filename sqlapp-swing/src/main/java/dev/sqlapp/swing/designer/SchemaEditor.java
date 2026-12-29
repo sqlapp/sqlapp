@@ -27,6 +27,7 @@ import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.DbObject;
+import dev.sqlapp.data.schemas.DomainReferenceSemantics;
 import dev.sqlapp.data.schemas.ExcludeConstraint;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Index;
@@ -38,6 +39,7 @@ import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TypeStructure;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.data.schemas.properties.DefinitionGetter;
 import dev.sqlapp.data.schemas.properties.StatementGetter;
@@ -531,7 +533,7 @@ final class SchemaEditor {
 		if (text.strip().equals(typeName(column)))
 			return;
 		final Table table = column.getTable();
-		final Map<SchemaProperties, Object> before = typeProperties(column);
+		final TypeSnapshot before = typeSnapshot(column);
 		run("Change type of " + column.getName(), step -> {
 			step.tables.add(table);
 			// Setting a type converts the values of the rows, so they are put back after it.
@@ -559,26 +561,43 @@ final class SchemaEditor {
 			SchemaProperties.DATA_TYPE, SchemaProperties.LENGTH, SchemaProperties.OCTET_LENGTH, SchemaProperties.SCALE,
 			SchemaProperties.IDENTITY, SchemaProperties.CHARACTER_SEMANTICS, SchemaProperties.ARRAY_DIMENSION,
 			SchemaProperties.ARRAY_DIMENSION_LOWER_BOUND, SchemaProperties.ARRAY_DIMENSION_UPPER_BOUND,
-			SchemaProperties.VALUES);
+			SchemaProperties.VALUES, SchemaProperties.TYPE_STRUCTURE, SchemaProperties.VECTOR_ELEMENT_DATA_TYPE,
+			SchemaProperties.VECTOR_DIMENSION);
 
-	private static Map<SchemaProperties, Object> typeProperties(final Column column) {
-		final Map<SchemaProperties, Object> result = new LinkedHashMap<>();
-		TYPE_PROPERTIES.forEach(property -> result.put(property, property.getValue(column)));
-		return result;
+	private record TypeSnapshot(Map<SchemaProperties, Object> properties, String domainSchemaName, String domainName,
+			String domainColumnName, DomainReferenceSemantics domainReferenceSemantics) {
 	}
 
-	private static void restore(final Column column, final Map<SchemaProperties, Object> values) {
+	private static TypeSnapshot typeSnapshot(final Column column) {
+		final Map<SchemaProperties, Object> result = new LinkedHashMap<>();
+		TYPE_PROPERTIES.forEach(property -> result.put(property, property.getValue(column)));
+		return new TypeSnapshot(result, column.getDomainSchemaName(), column.getDomainName(),
+				column.getDomainColumnName(), column.getDomainReferenceSemantics());
+	}
+
+	private static void restore(final Column column, final TypeSnapshot snapshot) {
 		// Setting the name can derive the other properties, so it comes first.
-		values.forEach((property, value) -> {
+		snapshot.properties().forEach((property, value) -> {
 			if (!Objects.equals(property.getValue(column), value))
 				property.setValue(column, value);
 		});
+		column.setDomainSchemaName(snapshot.domainSchemaName());
+		column.setDomainName(snapshot.domainName());
+		column.setDomainColumnName(snapshot.domainColumnName());
+		column.setDomainReferenceSemantics(snapshot.domainReferenceSemantics());
 	}
 
 	private static void setType(final Column column, final String text, final Dialect dialect) {
 		final DataType before = column.getDataType();
 		final Long length = column.getLength();
 		final Integer scale = column.getScale();
+		// Replacing a Type or Domain reference with a plain type clears the reference
+		// so that the column does not keep conflicting bindings.
+		column.setTypeStructure(null);
+		column.setDomain(null);
+		column.setDomainReferenceSemantics(null);
+		column.setVectorElementDataType(null);
+		column.setVectorDimension(null);
 		column.setArrayDimension(0);
 		column.setLength((Number) null);
 		column.setScale((Number) null);
@@ -598,11 +617,38 @@ final class SchemaEditor {
 		}
 	}
 
-	/** @return the type without length, such as VARCHAR or INT[] */
+	/** @return the type without length, such as VARCHAR, INT[] or a referenced Type/Domain name */
 	static String typeName(final Column column) {
-		final String name = column.getDataTypeName() != null ? column.getDataTypeName()
-				: column.getDataType() == null ? "" : column.getDataType().getTypeName();
+		final String referenced = namedTypeName(column);
+		final String name = referenced != null ? referenced
+				: column.getDataTypeName() != null ? column.getDataTypeName()
+						: column.getDataType() != null ? column.getDataType().getTypeName()
+								: column.getTypeStructure() != null ? column.getTypeStructure().toString() : "";
 		return name + (name.contains("[") ? "" : "[]".repeat(Math.max(0, column.getArrayDimension())));
+	}
+
+	private static String namedTypeName(final Column column) {
+		final TypeStructure structure = column.getTypeStructure();
+		if (structure != null && structure.kind() == TypeStructure.Kind.TYPE) {
+			final TypeStructure.NamedTypeName ref = structure.namedType();
+			return qualifyIfOtherSchema(column, ref.schemaName(), ref.name());
+		}
+		if (column.getDomainName() != null && !column.getDomainName().isEmpty()) {
+			final String domain = qualifyIfOtherSchema(column, column.getDomainSchemaName(), column.getDomainName());
+			return column.getDomainColumnName() == null || column.getDomainColumnName().isEmpty() ? domain
+					: domain + "." + column.getDomainColumnName();
+		}
+		return null;
+	}
+
+	private static String qualifyIfOtherSchema(final Column column, final String targetSchema, final String name) {
+		if (targetSchema == null || targetSchema.isEmpty())
+			return name;
+		final Table table = column.getTable();
+		final Schema owner = table == null ? null : table.getAncestor(Schema.class);
+		final String ownerSchema = owner != null ? owner.getName()
+				: table != null ? table.getSchemaName() : column.getSchemaName();
+		return targetSchema.equals(ownerSchema) ? name : targetSchema + "." + name;
 	}
 
 	/** @return the types to offer, for the database product of the Schema if known */
@@ -718,7 +764,8 @@ final class SchemaEditor {
 			final Column column = key.columns().get(i);
 			final Column related = key.relatedColumns().get(i);
 			if (column != null && related != null && (column.getDataType() != related.getDataType()
-					|| !Objects.equals(column.getLength(), related.getLength())))
+					|| !Objects.equals(column.getLength(), related.getLength())
+					|| !Objects.equals(namedTypeName(column), namedTypeName(related))))
 				result.add(column.getName() + " and " + related.getName() + " have different types.");
 		}
 		return result;
@@ -750,7 +797,7 @@ final class SchemaEditor {
 				if (column == null) {
 					final Column related = key.relatedColumns().get(i);
 					column = new Column(newColumnName(child, related));
-					restore(column, typeProperties(related));
+					restore(column, typeSnapshot(related));
 					column.setIdentity(false);
 					add(step, child.getColumns(), child.getColumns().size(), column);
 				}

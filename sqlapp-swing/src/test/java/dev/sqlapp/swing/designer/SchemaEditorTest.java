@@ -21,10 +21,14 @@ import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.data.schemas.Domain;
+import dev.sqlapp.data.schemas.DomainReferenceSemantics;
 import dev.sqlapp.data.schemas.Row;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.Type;
+import dev.sqlapp.data.schemas.TypeStructure;
 import dev.sqlapp.data.schemas.View;
 import dev.sqlapp.swing.designer.SchemaEditor.ForeignKey;
 
@@ -345,5 +349,78 @@ class SchemaEditorTest {
 		final String xml = xml(plain);
 		assertEquals(xml, xml(read(xml)));
 		assertEquals(3, column.getScale());
+	}
+
+	@Test
+	void typeAndDomainReferencesAreShownClearedOnPlainTypeAndRestoredByUndo() throws Exception {
+		final Domain email = new Domain("EMAIL");
+		email.setDataType(DataType.VARCHAR);
+		email.setLength(255);
+		schema.getDomains().add(email);
+		final Type address = new Type("ADDRESS");
+		catalog.getSchemas().get("S2").getTypes().add(address);
+
+		final Table customers = table("CUSTOMERS");
+		final Column emailColumn = new Column("MAIL");
+		emailColumn.setDomain(email);
+		emailColumn.setDomainSchemaName("S");
+		emailColumn.setDomainReferenceSemantics(DomainReferenceSemantics.TYPE_NAME);
+		emailColumn.setDataType(DataType.DOMAIN);
+		customers.getColumns().add(emailColumn);
+
+		final Column addressColumn = new Column("ADDR");
+		addressColumn.setDataType(DataType.STRUCT);
+		addressColumn.setTypeStructure(TypeStructure.namedType("S2", "ADDRESS"));
+		addressColumn.setArrayDimension(1);
+		customers.getColumns().add(addressColumn);
+
+		// Round-trip through XML before editing, as the designer does when opening a file.
+		catalog = (Catalog) read(xml(catalog));
+		schema = catalog.getSchemas().get("S");
+		editor = new SchemaEditor(catalog);
+
+		final Column mail = column("CUSTOMERS", "MAIL");
+		final Column addr = column("CUSTOMERS", "ADDR");
+		assertEquals("EMAIL", SchemaEditor.typeName(mail));
+		assertEquals("S2.ADDRESS[]", SchemaEditor.typeName(addr));
+
+		// Entering the same displayed name is a no-op and preserves the reference.
+		editor.setType(mail, "EMAIL");
+		editor.setType(addr, "S2.ADDRESS[]");
+		assertFalse(editor.isModified());
+		assertEquals("EMAIL", mail.getDomainName());
+		assertEquals(TypeStructure.namedType("S2", "ADDRESS"), addr.getTypeStructure());
+
+		// Replacing with a plain type clears the reference, survives save/reopen, and undo restores it.
+		final String after = check(() -> {
+			editor.setType(mail, "VARCHAR(120)");
+			assertNull(mail.getDomainName());
+			assertNull(mail.getDomainSchemaName());
+			assertNull(mail.getDomainReferenceSemantics());
+			assertEquals(DataType.VARCHAR, mail.getDataType());
+			assertEquals(120L, mail.getLength());
+			assertEquals("VARCHAR", SchemaEditor.typeName(mail));
+
+			editor.setType(addr, "BIGINT");
+			assertNull(addr.getTypeStructure());
+			assertEquals(0, addr.getArrayDimension());
+			assertEquals(DataType.BIGINT, addr.getDataType());
+		});
+		assertFalse(after.contains("domainName=\"EMAIL\""), after);
+		assertFalse(after.contains("TYPE&lt;"), after);
+
+		// Undo restores both references completely, and save/reopen keeps them.
+		while (editor.canUndo())
+			editor.undo();
+		final Column restoredMail = column("CUSTOMERS", "MAIL");
+		final Column restoredAddr = column("CUSTOMERS", "ADDR");
+		assertEquals("EMAIL", restoredMail.getDomainName());
+		assertEquals("S", restoredMail.getDomainSchemaName());
+		assertEquals("EMAIL", SchemaEditor.typeName(restoredMail));
+		assertEquals(TypeStructure.namedType("S2", "ADDRESS"), restoredAddr.getTypeStructure());
+		assertEquals(1, restoredAddr.getArrayDimension());
+		assertEquals("S2.ADDRESS[]", SchemaEditor.typeName(restoredAddr));
+		final String restoredXml = xml(catalog);
+		assertEquals(restoredXml, xml(read(restoredXml)));
 	}
 }

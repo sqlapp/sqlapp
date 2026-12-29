@@ -15,8 +15,12 @@ import java.util.concurrent.CancellationException;
 
 import org.junit.jupiter.api.Test;
 
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Domain;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TypeStructure;
 import dev.sqlapp.elk.NameMode;
 import dev.sqlapp.swing.designer.DiagramModel.Node;
 import dev.sqlapp.swing.designer.DiagramModel.Options;
@@ -134,5 +138,33 @@ class DiagramModelTest {
 		final Schema schema = DesignerFixture.schema();
 		assertThrows(CancellationException.class,
 				() -> DiagramModel.create(DiagramModel.tables(schema), Map.of(), Options.DEFAULT, () -> true));
+	}
+
+	@Test
+	void diagramShowsReferencedTypeAndDomainNames() {
+		final Schema schema = DesignerFixture.schema();
+		final Domain email = new Domain("EMAIL");
+		email.setDataType(DataType.VARCHAR);
+		schema.getDomains().add(email);
+		final Table customers = schema.getTable("CUSTOMERS");
+		final Column mail = new Column("MAIL");
+		mail.setDomain(email);
+		mail.setDomainSchemaName("S");
+		mail.setNotNull(true);
+		customers.getColumns().add(mail);
+		final Column addr = new Column("ADDR");
+		addr.setDataType(DataType.STRUCT);
+		addr.setTypeStructure(TypeStructure.namedType("OTHER", "ADDRESS"));
+		addr.setArrayDimension(1);
+		customers.getColumns().add(addr);
+
+		final var model = model(schema, Map.of());
+		final var rows = model.node(key("CUSTOMERS")).box.rows();
+		final String mailType = rows.stream().filter(r -> "MAIL".equals(r.column().getName())).findFirst()
+				.orElseThrow().type();
+		final String addrType = rows.stream().filter(r -> "ADDR".equals(r.column().getName())).findFirst()
+				.orElseThrow().type();
+		assertEquals("EMAIL (NN)", mailType);
+		assertEquals("OTHER.ADDRESS[]", addrType);
 	}
 }

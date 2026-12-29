@@ -197,6 +197,7 @@ tasks.register<Zip>("zipHtml") {
 val latestSchema = layout.projectDirectory.file("schemas/latest/$schemaLevel.xml")
 val baselineSchema = layout.projectDirectory.file("schemas/baseline/$schemaLevel.xml")
 val designSchema = layout.projectDirectory.file("schemas/design/$schemaLevel.xml")
+val designRenames = layout.projectDirectory.file("schemas/design/$schemaLevel.renames.yaml")
 
 tasks.register("mvSchemaXml") {
     doLast {
@@ -245,6 +246,14 @@ tasks.register<GenerateDiffSqlTask>("generateDesignDiffSql") {
     description = "Generates SQL from the reviewed baseline to the design."
     originalFile.set(baselineSchema)
     targetFile.set(designSchema)
+    if (
+        designRenames.asFile.isFile &&
+            hasProperty("renameDetection") &&
+            hasProperty("renamesFile")
+    ) {
+        @Suppress("UNCHECKED_CAST") (property("renameDetection") as Property<String>).set("EXPLICIT")
+        (property("renamesFile") as RegularFileProperty).set(designRenames)
+    }
     encoding.set("UTF8")
     outputAsMultiFiles.set(false)
     withVersionDown.set(true)
