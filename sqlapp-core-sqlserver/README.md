@@ -295,6 +295,17 @@ No SQL is executed by generation. Callers manage transactions and propagate any
 execution errors. Opt-in database tests cover boundary changes, scheme dependency
 failure, scheme/function deletion and repeated guarded DROP.
 
+### Partition scheme of a table
+
+A table diff that adds, removes or changes the partition scheme or partitioning
+column is applied only through the clustered index: give the target table a
+clustered index (not a primary key or unique constraint) with the same scheme and
+column, and the index difference creates that index there. To make a table nonpartitioned, the
+clustered index must name its filegroup. Any other change of the placement fails
+with an `IllegalArgumentException` instead of being ignored;
+`setSkipPartitionChanges(true)` of `DefaultSchemaEqualsHandler` leaves it out with a
+warning comment. Constraint changes in the same table diff are always generated.
+
 ### NEXT USED for Partition Schemes
 
 Use explicit settings in the existing PartitionScheme model:

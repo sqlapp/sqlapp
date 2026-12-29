@@ -50,6 +50,7 @@ public class SqlServerSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Table.class, SqlType.IDENTITY_OFF, SqlServerIdentityOffFactory.class);
 		// Index
 		registerSqlFactory(Index.class, SqlType.CREATE, SqlServerCreateIndexFactory.class);
+		registerSqlFactory(Index.class, SqlType.DROP, SqlServerDropIndexFactory.class);
 	}
 
 	@Override
