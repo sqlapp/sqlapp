@@ -73,7 +73,7 @@ class DiagramModelTest {
 	@Test
 	void aViewpointHidesTablesAndCountsTheirRelations() {
 		final var model = model(DesignerFixture.schema(), Map.of());
-		model.show(Set.of(key("ORDERS")));
+		model.show(Set.of(model.node(key("ORDERS")).box.table()));
 		assertEquals(1, model.shownNodes().size());
 		assertEquals(0, model.edges().size());
 		assertEquals(2, model.node(key("ORDERS")).hiddenRelations);

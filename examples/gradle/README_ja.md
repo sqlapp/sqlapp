@@ -23,6 +23,13 @@ DBタスクはこのディレクトリから実行してください。接続設
 `migrationDown` はテーブルを削除し、`mvSchemaXml` はベースラインを置換します。
 入力を確認して必要なタスクだけ実行してください。変換タスクは元ファイルを保持します。
 
+スキーマ変更を設計するには、[sqlapp Desktop](../../sqlapp-swing/README.md#schema-designer)の
+Schemaデザイナーで**Open project**を選び、このディレクトリを開きます。ベースラインが
+`schemas/design/catalog.xml` にコピーされるので、それを編集します。
+`./gradlew generateDesignDiffSql` で、DBに接続せずにベースラインから設計への差分SQLを
+`src/main/sql/generated` に出力します。テーブルや列の名前変更は、宣言しない限り
+DROPとADDになります。
+
 スキーマ変更のリスク診断は `diagnoseDdlRisk` で試せます。DBに接続せず、架空の
 `src/main/ddl-risk/before.xml` と `after.xml` を比較し、
 `build/reports/ddl-risk/` に JSON と Markdown のレポートを出力します。

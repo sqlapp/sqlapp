@@ -31,7 +31,7 @@ public final class SchemaDesigner {
 					close();
 				}
 			});
-			frame.setSize(1200, 840);
+			frame.setSize(1340, 860);
 			frame.setLocationByPlatform(true);
 		}
 		frame.setVisible(true);

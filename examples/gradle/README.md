@@ -38,6 +38,20 @@ sample inputs; database snapshots and exported data must be generated locally.
 MySQL diagnostic tasks (`showConnections`, `showErrors`, `showWarnings`) require
 an explicitly configured MySQL connection.
 
+## Design a schema change
+
+Open this directory with **Open project** in the Schema designer of
+[sqlapp Desktop](../../sqlapp-swing/README.md#schema-designer). It copies the baseline to
+`schemas/design/catalog.xml`, where you change it. Then generate the SQL from the
+baseline to the design, without a database connection:
+
+```shell
+./gradlew generateDesignDiffSql
+```
+
+Review the files in `src/main/sql/generated`. A renamed table or column appears as DROP
+and ADD unless it is declared.
+
 ## Check a schema change
 
 `diagnoseDdlRisk` compares the fictional `src/main/ddl-risk/before.xml` and

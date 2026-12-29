@@ -5,7 +5,9 @@ import static dev.sqlapp.swing.designer.DesignerFixture.key;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.awt.Point;
@@ -15,15 +17,27 @@ import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
+import java.util.function.Consumer;
 
+import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.schemas.CascadeRule;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.swing.designer.LayoutFile.Position;
 
 class DesignerPanelTest {
@@ -32,15 +46,35 @@ class DesignerPanelTest {
 
 	private final Answers answers = new Answers();
 
-	private static final class Answers implements DesignerPanel.Prompts {
+	/** Files of projects without the usual folders. */
+	private final Map<Path, Path> remembered = new HashMap<>();
+
+	private static final class Answers implements DesignerPrompts {
 		boolean confirm = true;
 		int questions;
+		final List<String> messages = new ArrayList<>();
 		Boolean create = Boolean.TRUE;
+		Start start;
+		Path file;
+		Path saveFile;
+		Path proposal;
+		String tableName;
+		SaveReview review;
+		int reviews;
+		/** Changes the proposal of the form; null cancels. */
+		Consumer<ForeignKeyPanel> form = panel -> {
+		};
 
 		@Override
 		public boolean confirm(final String message, final String title) {
 			questions++;
+			messages.add(message);
 			return confirm;
+		}
+
+		@Override
+		public void show(final String title, final List<String> lines) {
+			messages.addAll(lines);
 		}
 
 		@Override
@@ -51,6 +85,55 @@ class DesignerPanelTest {
 		@Override
 		public Boolean createDesign(final DesignerProject.Source source, final Path design) {
 			return create;
+		}
+
+		@Override
+		public Start startProject(final Path project) {
+			questions++;
+			return start;
+		}
+
+		@Override
+		public Path chooseFile(final Path folder) {
+			return file;
+		}
+
+		@Override
+		public Path chooseSaveFile(final Path path) {
+			proposal = path;
+			return saveFile;
+		}
+
+		@Override
+		public Schema newSchema() {
+			return DesignerPrompts.schema("APP", "PostgreSQL", "16");
+		}
+
+		@Override
+		public Schema chooseSchema(final List<Schema> schemas) {
+			return schemas.getLast();
+		}
+
+		@Override
+		public String tableName(final String name) {
+			return tableName;
+		}
+
+		@Override
+		public boolean review(final SaveReview shown) {
+			review = shown;
+			reviews++;
+			return confirm;
+		}
+
+		@Override
+		public ForeignKeyPanel.Choice foreignKey(final SchemaEditor editor, final Table child, final Table parent,
+				final ForeignKeyConstraint existing) {
+			if (form == null)
+				return null;
+			final var panel = new ForeignKeyPanel(editor, child, parent, existing);
+			form.accept(panel);
+			return panel.value();
 		}
 	}
 
@@ -63,7 +146,17 @@ class DesignerPanelTest {
 	private DesignerPanel panel() throws Exception {
 		return swing(() -> {
 			final var panel = new DesignerPanel();
-			panel.setPrompts(answers);
+			panel.setPrompts(answers, new ProjectFiles() {
+				@Override
+				public Path get(final Path project) {
+					return remembered.get(project);
+				}
+
+				@Override
+				public void put(final Path project, final Path file) {
+					remembered.put(project, file);
+				}
+			});
 			panel.setSize(1000, 700);
 			panel.canvas.setSize(1000, 600);
 			return panel;
@@ -204,7 +297,7 @@ class DesignerPanelTest {
 		final Path design = directory.resolve("schemas/design/app.xml");
 		assertEquals(-1, Files.mismatch(baseline, design));
 		swing(() -> {
-			assertEquals(design.toAbsolutePath().normalize(), panel.document().input().file());
+			assertEquals(design.toAbsolutePath().normalize(), panel.document().file());
 			assertEquals(2, panel.viewpoint.getItemCount());
 			assertTrue(panel.status.getText().contains("broken"), panel.status.getText());
 			panel.viewpoint.setSelectedItem("受注");
@@ -236,7 +329,7 @@ class DesignerPanelTest {
 		swing(() -> {
 			panel.search.setText("orders");
 			panel.search.postActionEvent();
-			assertEquals(java.util.Set.of(key("ORDERS")), panel.canvas.selection());
+			assertEquals(Set.of(key("ORDERS")), panel.canvas.selection());
 			final var image = new BufferedImage(1000, 600, BufferedImage.TYPE_INT_RGB);
 			final var graphics = image.createGraphics();
 			panel.canvas.paint(graphics);
@@ -245,5 +338,328 @@ class DesignerPanelTest {
 			assertNotEquals(image.getRGB(0, 0), image.getRGB((int) area.getX() + 4, (int) area.getY() + 4));
 			return null;
 		});
+	}
+
+	private static Table table(final DesignerPanel panel, final String name) {
+		return panel.document().editor().schemas().getFirst().getTable(name);
+	}
+
+	private static void select(final DesignerPanel panel, final String... names) {
+		panel.canvas.select(Arrays.stream(names).map(name -> panel.document().diagram().node(table(panel, name)).key)
+				.toList());
+	}
+
+	private static void cell(final DesignerPanel panel, final int row, final int column, final Object value) {
+		panel.properties.grid.setValueAt(value, row, column);
+	}
+
+	private static Schema read(final Path file) throws Exception {
+		return (Schema) dev.sqlapp.swing.SchemaXmlInput.read(file).root();
+	}
+
+	@Test
+	void aNewSchemaIsDesignedSavedInTheProjectAndReopened() throws Exception {
+		final var panel = panel();
+		answers.start = DesignerPrompts.Start.NEW;
+		final Path design = directory.toAbsolutePath().normalize().resolve("schemas/design/APP.xml");
+		answers.saveFile = design;
+		swing(() -> {
+			panel.openProject(directory);
+			assertFalse(panel.isDirty());
+			answers.tableName = "customers";
+			panel.addTable.doClick(0);
+			assertEquals("customers", panel.properties.table().getName());
+			panel.properties.addColumn.doClick(0);
+			assertTrue(panel.properties.grid.isEditing(), "the name can be entered at once");
+			((JTextField) panel.properties.grid.getEditorComponent()).setText("id");
+			assertTrue(panel.properties.commit());
+			cell(panel, 0, TablePropertiesPanel.TYPE, "bigint");
+			cell(panel, 0, TablePropertiesPanel.PRIMARY_KEY, true);
+			answers.tableName = "orders";
+			panel.addTable.doClick(0);
+			// A table without any column gets the referencing column.
+			panel.canvas.connected.accept(panel.document().diagram().node(table(panel, "orders")),
+					panel.document().diagram().node(table(panel, "customers")));
+			assertEquals(1, panel.document().diagram().edges().size(), panel.status.getText());
+			panel.save.doClick(0);
+			assertEquals(design, answers.proposal);
+			assertFalse(panel.isDirty(), panel.status.getText());
+			return null;
+		});
+		assertTrue(Files.exists(LayoutFile.of(design)));
+		final Schema schema = read(design);
+		assertEquals("PostgreSQL", schema.getProductName());
+		assertEquals(16, schema.getProductMajorVersion());
+		final var key = schema.getTable("orders").getConstraints().getForeignKeyConstraints().getFirst();
+		assertEquals("customers", key.getRelatedTableName());
+		assertEquals(DataType.BIGINT, key.getColumns().getFirst().getDataType());
+		assertTrue(schema.getTable("customers").getColumns().get("id").isPrimaryKey());
+		final var again = opened(design);
+		assertEquals(1, swing(() -> again.document().diagram().edges().size()));
+	}
+
+	@Test
+	void theFirstSaveShowsTheUsersChangesAndWhatIsLost() throws Exception {
+		final Path file = file();
+		Files.writeString(file, Files.readString(file).replace("\r\n", "\n")
+				.replaceFirst("<table ", "<!-- my note -->\n<table unknown=\"1\" ").replace("\n", "\r\n"));
+		final String original = Files.readString(file);
+		final var panel = opened(file);
+		swing(() -> {
+			select(panel, "SETTINGS");
+			panel.properties.remarks.setText("changed here");
+			return null;
+		});
+		answers.confirm = false;
+		swing(() -> {
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
+		assertEquals(original, Files.readString(file), "not saved without consent");
+		assertTrue(answers.review.lost().contains("Comment"), answers.review.lost().toString());
+		assertTrue(answers.review.lost().contains("Attribute unknown of table"), answers.review.lost().toString());
+		assertTrue(answers.review.changes().stream().anyMatch(line -> line.startsWith("+") && line.contains("changed here")));
+		assertTrue(answers.review.changes().stream().noneMatch(line -> line.contains("my note")));
+		assertTrue(answers.review.rewriting().stream().anyMatch(line -> line.contains("my note")));
+		answers.confirm = true;
+		swing(() -> {
+			assertTrue(panel.isDirty());
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
+		swing(() -> {
+			assertFalse(panel.isDirty());
+			panel.properties.remarks.setText("second");
+			panel.save.doClick(0);
+			assertFalse(panel.isBusy(), "the review is shown only once");
+			assertFalse(panel.isDirty());
+			return null;
+		});
+		assertEquals(2, answers.reviews);
+		assertTrue(Files.exists(LayoutFile.of(file)), "the automatic arrangement is kept");
+		assertEquals("second", read(file).getTable("SETTINGS").getRemarks());
+		final String saved = Files.readString(file);
+		assertEquals(saved.replace("\r\n", "\n").replace("\n", "\r\n"), saved, "the line ends are kept");
+	}
+
+	@Test
+	void aFileChangedOnDiskIsReplacedOnlyAfterAQuestion() throws Exception {
+		final Path file = file();
+		final var panel = opened(file);
+		swing(() -> {
+			select(panel, "ORDERS");
+			panel.properties.displayName.setText("受注");
+			assertTrue(panel.properties.commit());
+			return null;
+		});
+		final String other = Files.readString(file) + "\n";
+		Files.writeString(file, other);
+		answers.confirm = false;
+		swing(() -> {
+			panel.save.doClick(0);
+			return null;
+		});
+		assertTrue(answers.messages.getLast().contains("changed on disk"));
+		assertEquals(other, Files.readString(file));
+		assertTrue(swing(panel::isDirty));
+	}
+
+	@Test
+	void savingInTheBaselineNeedsAConfirmation() throws Exception {
+		final Path file = DesignerFixture.write(DesignerFixture.schema(),
+				directory.resolve("schemas/baseline/app.xml"));
+		final var panel = opened(file);
+		answers.confirm = false;
+		answers.saveFile = directory.resolve("schemas/design/app.xml");
+		swing(() -> {
+			select(panel, "ORDERS");
+			panel.properties.displayName.setText("受注");
+			panel.save.doClick(0);
+			assertTrue(answers.messages.getLast().contains("state to compare with"));
+			assertTrue(panel.isDirty());
+			panel.saveAs.doClick(0);
+			assertFalse(panel.isDirty(), panel.status.getText());
+			assertEquals(answers.saveFile.toAbsolutePath().normalize(), panel.document().file());
+			return null;
+		});
+		assertNull(read(file).getTable("ORDERS").getDisplayName());
+		assertEquals("受注", read(answers.saveFile).getTable("ORDERS").getDisplayName());
+	}
+
+	@Test
+	void renamingATableMovesItsPositionAndUpdatesTheViewpoints() throws Exception {
+		final Path file = DesignerFixture.write(DesignerFixture.schema(), directory.resolve("schemas/design/app.xml"));
+		final Path viewpoints = directory.resolve("src/main/viewpoint/viewpoint.yaml");
+		Files.createDirectories(viewpoints.getParent());
+		Files.writeString(viewpoints, """
+				format: sqlapp-schema-viewpoints
+				version: 1
+				viewpoints:
+				  - {id: order, tables: [CUSTOMERS, S.ORDERS]}
+				""");
+		final var panel = opened(file);
+		final Position position = moveOrders(panel);
+		swing(() -> {
+			panel.saveLayout();
+			panel.viewpoint.setSelectedItem("order");
+			select(panel, "ORDERS");
+			panel.properties.name.setText("SALES");
+			panel.properties.name.postActionEvent();
+			assertEquals(Set.of(key("SALES")), panel.canvas.selection());
+			assertEquals(2, panel.document().diagram().shownNodes().size());
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
+		assertFalse(swing(panel::isDirty));
+		final var layout = LayoutFile.read(LayoutFile.of(file)).positions();
+		assertEquals(position, layout.get(key("SALES")));
+		assertFalse(layout.containsKey(key("ORDERS")));
+		assertTrue(Files.readString(viewpoints).contains("S.SALES"), Files.readString(viewpoints));
+		final var again = opened(file);
+		assertTrue(swing(() -> again.document().problems()).isEmpty());
+	}
+
+	@Test
+	void deletingListsTheDependentsAndUndoRestoresThePosition() throws Exception {
+		final var panel = opened(file());
+		final Position position = moveOrders(panel);
+		swing(() -> {
+			answers.confirm = false;
+			select(panel, "ORDERS");
+			panel.deleteTable.doClick(0);
+			assertTrue(answers.messages.getLast().contains("Foreign key FK_DETAILS of DETAILS"));
+			assertEquals(4, panel.document().diagram().size());
+			answers.confirm = true;
+			panel.deleteTable.doClick(0);
+			assertEquals(3, panel.document().diagram().size());
+			assertNull(panel.properties.table());
+			assertTrue(panel.document().diagram().edges().isEmpty());
+			panel.undo.doClick(0);
+			assertEquals(position, panel.document().diagram().positions().get(key("ORDERS")));
+			assertEquals(2, panel.document().diagram().edges().size());
+			panel.undo.doClick(0);
+			assertFalse(panel.isDirty());
+			panel.redo.doClick(0);
+			panel.redo.doClick(0);
+			assertEquals(3, panel.document().diagram().size());
+			return null;
+		});
+	}
+
+	@Test
+	void invalidValuesAreRefusedWithAReason() throws Exception {
+		final var panel = opened(file());
+		swing(() -> {
+			select(panel, "ORDERS");
+			cell(panel, 2, TablePropertiesPanel.LENGTH, "ten");
+			assertTrue(panel.status.getText().contains("Enter a number"), panel.status.getText());
+			cell(panel, 1, TablePropertiesPanel.NAME, "ID");
+			assertTrue(panel.status.getText().contains("already exists"), panel.status.getText());
+			panel.properties.name.setText("CUSTOMERS");
+			assertFalse(panel.canDiscardChanges(), "invalid text is not dropped silently");
+			assertEquals("ORDERS", panel.properties.name.getText());
+			assertFalse(panel.isDirty());
+			return null;
+		});
+	}
+
+	@Test
+	void textOfTheOldTableIsStoredWhenAnotherOneIsSelected() throws Exception {
+		final var panel = opened(file());
+		swing(() -> {
+			select(panel, "ORDERS");
+			panel.properties.name.setText("SALES");
+			select(panel, "DETAILS");
+			assertEquals("DETAILS", panel.properties.name.getText());
+			assertEquals(Set.of(key("DETAILS")), panel.canvas.selection());
+			assertNotNull(table(panel, "SALES"));
+			assertNull(table(panel, "SALES").getDisplayName());
+			return null;
+		});
+	}
+
+	@Test
+	void aRelationIsDrawnByTwoClicksOrADrag() throws Exception {
+		final var panel = opened(file());
+		swing(() -> {
+			final Point settings = center(panel, "SETTINGS");
+			final Point customers = center(panel, "CUSTOMERS");
+			panel.connect.doClick(0);
+			mouse(panel.canvas, MouseEvent.MOUSE_PRESSED, settings.x, settings.y);
+			mouse(panel.canvas, MouseEvent.MOUSE_RELEASED, settings.x, settings.y);
+			assertTrue(panel.connect.isSelected());
+			mouse(panel.canvas, MouseEvent.MOUSE_PRESSED, customers.x, customers.y);
+			mouse(panel.canvas, MouseEvent.MOUSE_RELEASED, customers.x, customers.y);
+			assertFalse(panel.connect.isSelected());
+			final var keys = table(panel, "SETTINGS").getConstraints().getForeignKeyConstraints();
+			assertEquals("CUSTOMER_ID", keys.getFirst().getColumns().getFirst().getName());
+			panel.connect.doClick(0);
+			answers.form = form -> form.pairs.setValueAt("PARENT", 0, 0);
+			drag(panel.canvas, settings, customers.x - settings.x, customers.y - settings.y);
+			assertEquals(2, table(panel, "SETTINGS").getConstraints().getForeignKeyConstraints().size());
+			panel.undo.doClick(0);
+			panel.undo.doClick(0);
+			assertFalse(panel.isDirty(), "the tables did not move");
+			assertNull(table(panel, "SETTINGS").getColumns().get("CUSTOMER_ID"));
+			return null;
+		});
+	}
+
+	private static Point center(final DesignerPanel panel, final String name) {
+		final var area = panel.canvas.toScreen(panel.document().diagram().node(table(panel, name)).bounds());
+		return new Point((int) area.getCenterX(), (int) area.getCenterY());
+	}
+
+	@Test
+	void aForeignKeyIsEditedInTheForm() throws Exception {
+		final var panel = opened(file());
+		swing(() -> {
+			select(panel, "ORDERS");
+			panel.properties.keys.setSelectedIndex(0);
+			answers.form = form -> {
+				form.name.setText("FK_NEW");
+				form.pairs.setValueAt("REMARK", 0, 0);
+				assertTrue(form.message.getText().contains("different types"));
+				form.virtual.setSelected(true);
+				form.deleteRule.setSelectedItem(CascadeRule.SetNull);
+			};
+			panel.properties.editKey.doClick(0);
+			final var key = table(panel, "ORDERS").getConstraints().getForeignKeyConstraints().getFirst();
+			assertEquals("FK_NEW: REMARK \u2192 CUSTOMERS (ID), logical", TablePropertiesPanel.describe(key));
+			assertEquals(CascadeRule.SetNull, key.getDeleteRule());
+			assertEquals(1, panel.properties.keyModel.size());
+			answers.messages.clear();
+			panel.check.doClick(0);
+			assertTrue(answers.messages.toString().contains("different types"), answers.messages.toString());
+			return null;
+		});
+	}
+
+	@Test
+	void aProjectWithOtherFoldersRemembersTheChosenFile() throws Exception {
+		answers.start = DesignerPrompts.Start.CHOOSE_FILE;
+		answers.file = DesignerFixture.write(DesignerFixture.schema(), directory.resolve("other/model.xml"));
+		for (int i = 0; i < 2; i++) {
+			final var panel = panel();
+			swing(() -> {
+				panel.openProject(directory);
+				return null;
+			});
+			await(panel);
+			assertEquals(answers.file.toAbsolutePath().normalize(), swing(() -> panel.document().file()));
+		}
+		assertEquals(1, answers.questions, "asked only the first time");
+	}
+
+	@Test
+	void versionsAreChecked() {
+		assertEquals(4, DesignerPrompts.schema("A", "MySQL", "8.4").getProductMinorVersion());
+		assertNull(DesignerPrompts.schema("A", "", "").getProductName());
+		assertThrows(IllegalArgumentException.class, () -> DesignerPrompts.schema(" ", "", ""));
+		assertThrows(IllegalArgumentException.class, () -> DesignerPrompts.schema("A", "", "8"));
+		assertThrows(IllegalArgumentException.class, () -> DesignerPrompts.schema("A", "MySQL", "eight"));
 	}
 }

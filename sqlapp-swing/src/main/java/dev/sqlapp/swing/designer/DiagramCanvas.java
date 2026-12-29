@@ -21,10 +21,12 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import javax.accessibility.AccessibleContext;
@@ -77,11 +79,23 @@ final class DiagramCanvas extends JComponent {
 	};
 	transient Runnable viewChanged = () -> {
 	};
+	/** Receives the referencing and the referenced table of a drawn relation. */
+	transient BiConsumer<Node, Node> connected = (child, parent) -> {
+	};
+	/** Called for a double click on a table. */
+	transient Runnable opened = () -> {
+	};
+	/** Called when drawing a relation starts or ends. */
+	transient Runnable connectingChanged = () -> {
+	};
+	private boolean connecting;
+	private transient Node connectFrom;
+	private transient Point2D connectTo;
 
 	DiagramCanvas() {
 		setOpaque(true);
 		setFocusable(true);
-		setPreferredSize(new Dimension(1000, 700));
+		setPreferredSize(new Dimension(760, 700));
 		getAccessibleContext().setAccessibleName("Schema diagram");
 		final var mouse = new Mouse();
 		addMouseListener(mouse);
@@ -91,6 +105,15 @@ final class DiagramCanvas extends JComponent {
 		pan("RIGHT", -60, 0);
 		pan("UP", 0, 60);
 		pan("DOWN", 0, -60);
+		getInputMap().put(KeyStroke.getKeyStroke("ESCAPE"), "stopConnecting");
+		getActionMap().put("stopConnecting", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(final ActionEvent event) {
+				setConnecting(false);
+			}
+		});
 	}
 
 	@Override
@@ -136,6 +159,37 @@ final class DiagramCanvas extends JComponent {
 
 	Set<TableKey> selection() {
 		return Set.copyOf(selection);
+	}
+
+	/** The next two tables that are clicked, or a drag between them, are connected. */
+	void setConnecting(final boolean value) {
+		if (connecting == value)
+			return;
+		connecting = value;
+		connectFrom = null;
+		connectTo = null;
+		setCursor(Cursor.getPredefinedCursor(value ? Cursor.CROSSHAIR_CURSOR : Cursor.DEFAULT_CURSOR));
+		connectingChanged.run();
+		repaint();
+	}
+
+	boolean isConnecting() {
+		return connecting;
+	}
+
+	private void finishConnection(final Node parent) {
+		final Node child = connectFrom;
+		setConnecting(false);
+		if (child != null && parent != null)
+			connected.accept(child, parent);
+	}
+
+	/** Replaces the selection. */
+	void select(final Collection<TableKey> keys) {
+		selection.clear();
+		selection.addAll(keys);
+		repaint();
+		viewChanged.run();
 	}
 
 	void select(final TableKey key) {
@@ -245,6 +299,13 @@ final class DiagramCanvas extends JComponent {
 			for (final Node node : model.shownNodes())
 				if (selection.contains(node.key) && visible.intersects(node.bounds()))
 					paintNode(g, node, true);
+			if (connectFrom != null && connectTo != null) {
+				final Rectangle2D from = connectFrom.bounds();
+				g.setColor(SELECTED);
+				g.setStroke(new BasicStroke((float) (2 / scale)));
+				g.draw(from);
+				g.draw(new Line2D.Double(from.getCenterX(), from.getCenterY(), connectTo.getX(), connectTo.getY()));
+			}
 		} finally {
 			g.dispose();
 		}
@@ -404,6 +465,18 @@ final class DiagramCanvas extends JComponent {
 			dragged = false;
 			before = null;
 			final Point2D point = toDiagram(last);
+			if (connecting && isEnabled() && SwingUtilities.isLeftMouseButton(event)) {
+				final Node pressed = model.nodeAt(point.getX(), point.getY());
+				if (connectFrom != null) {
+					last = null;
+					finishConnection(pressed);
+				} else if (pressed != null) {
+					connectFrom = pressed;
+					connectTo = point;
+					repaint();
+				}
+				return;
+			}
 			// While a file is read or arranged, only the view moves.
 			final Node node = isEnabled() && SwingUtilities.isLeftMouseButton(event)
 					? model.nodeAt(point.getX(), point.getY())
@@ -419,10 +492,13 @@ final class DiagramCanvas extends JComponent {
 				selection.clear();
 				selection.add(node.key);
 			}
-			before = model.positions();
 			start = point;
 			repaint();
 			viewChanged.run();
+			// After the callback, which can rename the table that was edited before.
+			before = model.positions();
+			if (event.getClickCount() == 2)
+				opened.run();
 		}
 
 		@Override
@@ -432,6 +508,11 @@ final class DiagramCanvas extends JComponent {
 			if (!dragged && last.distance(event.getPoint()) < 3)
 				return;
 			dragged = true;
+			if (connectFrom != null) {
+				connectTo = toDiagram(event.getPoint());
+				repaint();
+				return;
+			}
 			if (before == null) {
 				scroll(event.getX() - last.x, event.getY() - last.y);
 				last = event.getPoint();
@@ -450,7 +531,24 @@ final class DiagramCanvas extends JComponent {
 		}
 
 		@Override
+		public void mouseMoved(final MouseEvent event) {
+			if (connectFrom != null) {
+				connectTo = toDiagram(event.getPoint());
+				repaint();
+			}
+		}
+
+		@Override
 		public void mouseReleased(final MouseEvent event) {
+			if (connecting) {
+				// Without a drag, the second click chooses the referenced table.
+				if (connectFrom != null && dragged && last != null) {
+					final Point2D point = toDiagram(event.getPoint());
+					finishConnection(model.nodeAt(point.getX(), point.getY()));
+				}
+				last = null;
+				return;
+			}
 			setCursor(Cursor.getDefaultCursor());
 			if (last == null)
 				return;

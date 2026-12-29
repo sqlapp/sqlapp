@@ -1174,13 +1174,16 @@ The designer shows Schema XML as an ER diagram in its own window. Open it from
 ./gradlew :sqlapp-swing:run --args="/path/to/catalog.xml"
 ```
 
-This version displays a Schema and arranges its tables. It does not change the
-Schema XML and does not connect to a database.
+It changes tables, columns, primary keys and foreign keys and saves the Schema XML. It
+does not connect to a database.
 
 - **Open project** takes a Gradle project folder and offers the files in
   `schemas/design`, `schemas/baseline` and `schemas/latest`. For a baseline or an
   export without a design, it offers to copy the file to `schemas/design`. Gradle is
-  not started.
+  not started. For a project without these files, create a new Schema or choose a file in
+  another folder; the choice is remembered on this computer.
+- **New Schema** asks for a name and, optionally, the database product and version. The
+  product decides which data types are offered.
 - **Open file** opens one Schema XML file with a Catalog or Schema root, in any folder.
 - Drag the background, or use the wheel or the arrow keys, to move the view. Hold Ctrl
   (Cmd on macOS) with the wheel to zoom. **Fit** shows the whole diagram.
@@ -1195,12 +1198,45 @@ Schema XML and does not connect to a database.
 - Logical foreign keys are dashed. Lines can cross tables. When zoomed out, only the
   table names are drawn.
 
-**Save layout** writes the positions beside the Schema XML, for example
+### Edit a Schema
+
+- Select one table to edit it in the panel on the right: names, remarks, columns and
+  foreign keys. Double-click a table to go to its name.
+- **Add table** places a table in the middle of the view. The Delete key or **Delete
+  table** removes the selected tables. When foreign keys, constraints or indexes use a
+  table or column, they are listed and deleted with it after a confirmation.
+- Enter a type with or without its length, such as `VARCHAR(30)`. Other names than the
+  offered ones are accepted.
+- **Connect** adds a foreign key: click the referencing table and then the referenced
+  table, or drag between them. The form proposes the primary key and matching columns;
+  *(new column)* creates the referencing column. A logical foreign key documents a relation
+  and produces no constraint.
+- **Undo** and **Redo** cover the last 200 changes and moves.
+- **Check** lists incomplete definitions, for example a table without a primary key or a
+  foreign key with different types. They can still be saved.
+- Renaming updates keys, indexes and foreign keys, but not SQL text in views, routines
+  and check expressions. The designer names the objects to check.
+- Partitions, views, routines, indexes and unique constraints cannot be edited here. They
+  stay in the Schema.
+
+### Save
+
+**Save** writes the Schema XML and the table positions. The file is written completely
+from the model, so comments and attributes that sqlapp does not read are lost. The first
+save of a file shows your changes, the differences that come only from rewriting, and
+what is lost. **Save as** writes another file and proposes `schemas/design` in a project.
+Saving in `schemas/baseline` or `schemas/latest` needs a confirmation. After a table was
+renamed, the designer offers to change the viewpoint file of the project.
+
+The schema comparison treats a rename as DROP and ADD unless it is declared. The
+designer does not write [declarations](../docs/gradle-plugin/column-renames.md) yet.
+
+The positions are stored beside the Schema XML, for example
 `catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the
 arrangement. Tables without a stored position are placed near a related table, and
 positions of tables that are not in the file are kept. The designer asks before it
 replaces a layout file that was changed on disk or could not be read, and before it
-discards positions that are not saved.
+discards changes that are not saved.
 
 ## Schema comparison
 

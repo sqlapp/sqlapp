@@ -6,6 +6,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -45,7 +46,7 @@ final class DiagramModel {
 
 	/** A table in the diagram. */
 	static final class Node {
-		final TableKey key;
+		TableKey key;
 		TableBox box;
 		double x;
 		double y;
@@ -119,7 +120,9 @@ final class DiagramModel {
 	/** Positions of the layout file whose tables are not in the Schema. */
 	private final Map<TableKey, Position> unused = new LinkedHashMap<>();
 	private Options options;
-	private Set<TableKey> shown;
+	private Set<Table> shown;
+	/** Positions of deleted tables, for undo. */
+	private final Map<Table, Position> removed = new IdentityHashMap<>();
 	private List<Edge> edges = List.of();
 
 	private DiagramModel(final Options options) {
@@ -237,20 +240,25 @@ final class DiagramModel {
 			node.y = placed.stream().mapToDouble(other -> other.y + other.box.height() + GAP).max().orElse(0);
 			return;
 		}
+		placeAround(node, anchor.bounds(), placed);
+	}
+
+	/** Takes the nearest free place around an area. */
+	private static void placeAround(final Node node, final Rectangle2D anchor, final List<Node> placed) {
 		final double stepX = node.box.width() + GAP;
 		final double stepY = node.box.height() + GAP;
-		// Growing squares around the related table; ends below or beside every table.
+		// Growing squares around the area; ends below or beside every table.
 		for (int ring = 1;; ring++) {
 			double best = Double.MAX_VALUE;
 			for (int column = -ring; column <= ring; column++) {
 				for (int row = -ring; row <= ring; row++) {
 					if (Math.max(Math.abs(column), Math.abs(row)) != ring)
 						continue;
-					final double x = column > 0 ? anchor.x + anchor.box.width() + GAP + (column - 1) * stepX
-							: anchor.x + column * stepX;
-					final double y = row > 0 ? anchor.y + anchor.box.height() + GAP + (row - 1) * stepY
-							: anchor.y + row * stepY;
-					final double distance = Math.hypot(x - anchor.x, y - anchor.y);
+					final double x = column > 0 ? anchor.getMaxX() + GAP + (column - 1) * stepX
+							: anchor.getX() + column * stepX;
+					final double y = row > 0 ? anchor.getMaxY() + GAP + (row - 1) * stepY
+							: anchor.getY() + row * stepY;
+					final double distance = Math.hypot(x - anchor.getX(), y - anchor.getY());
 					if (distance < best && isFree(x, y, node, placed)) {
 						best = distance;
 						node.x = Math.rint(x);
@@ -293,13 +301,72 @@ final class DiagramModel {
 	}
 
 	/** @param tables tables to show, or {@code null} for all */
-	void show(final Set<TableKey> tables) {
-		shown = tables == null ? null : Set.copyOf(tables);
+	void show(final Set<Table> tables) {
+		if (tables == null) {
+			shown = null;
+		} else {
+			shown = SchemaEditor.identitySet();
+			shown.addAll(tables);
+		}
 		connect();
 	}
 
+	/**
+	 * Follows a change of the Schema. Tables keep their positions; a new table is
+	 * placed near a point.
+	 *
+	 * @param tables  all tables of the Schema
+	 * @param changed tables to measure again
+	 * @param at      where to place a new table
+	 */
+	void refresh(final Collection<Table> tables, final Set<Table> changed, final Point2D at) {
+		final Map<Table, Node> before = new IdentityHashMap<>();
+		nodes.values().forEach(node -> before.put(node.box.table(), node));
+		nodes.clear();
+		final TableSvgCreator creator = creator(options);
+		final List<Node> added = new ArrayList<>();
+		for (final Table table : tables) {
+			Node node = before.remove(table);
+			if (node == null) {
+				node = new Node(creator.measure(table));
+				final Position position = removed.remove(table);
+				if (position == null) {
+					added.add(node);
+				} else {
+					node.x = position.x();
+					node.y = position.y();
+				}
+				if (shown != null)
+					shown.add(table);
+			} else if (changed.contains(table)) {
+				node.box = creator.measure(table);
+			}
+			node.key = TableKey.of(table);
+			nodes.put(node.key, node);
+		}
+		before.forEach((table, node) -> removed.put(table,
+				new Position((int) Math.rint(node.x), (int) Math.rint(node.y))));
+		final List<Node> placed = new ArrayList<>(nodes.values());
+		placed.removeAll(added);
+		for (final Node node : added) {
+			node.x = Math.rint(at.getX());
+			node.y = Math.rint(at.getY());
+			if (!isFree(node.x, node.y, node, placed))
+				placeAround(node, new Rectangle2D.Double(node.x, node.y, 0, 0), placed);
+			placed.add(node);
+		}
+		connect();
+	}
+
+	Node node(final Table table) {
+		for (final Node node : nodes.values())
+			if (node.box.table() == table)
+				return node;
+		return null;
+	}
+
 	boolean isShown(final Node node) {
-		return shown == null || shown.contains(node.key);
+		return shown == null || shown.contains(node.box.table());
 	}
 
 	List<Node> shownNodes() {

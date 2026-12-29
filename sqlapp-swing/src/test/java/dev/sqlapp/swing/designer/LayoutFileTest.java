@@ -33,7 +33,7 @@ class LayoutFileTest {
 		final var content = LayoutFile.read(file);
 		assertEquals(positions, content.positions());
 		assertEquals(hash, content.fingerprint());
-		assertEquals(hash, LayoutFile.fingerprint(file));
+		assertEquals(hash, DesignerFiles.fingerprint(file));
 		final Map<TableKey, Position> reversed = new LinkedHashMap<>();
 		List.copyOf(positions.keySet()).reversed().forEach(key -> reversed.put(key, positions.get(key)));
 		final String text = Files.readString(file);

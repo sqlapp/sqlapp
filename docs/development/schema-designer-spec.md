@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Design principles](design-principles.md) · [Schema viewpoints](../schema/viewpoints.md)
 
-Status: stage 1 (view) is implemented; stages 2 to 4 are not. Updated: 2026-12-29.
+Status: stages 1 (view) and 2 (edit) are implemented; stages 3 and 4 are not. Updated: 2026-12-29.
 
 Agreed with the maintainer on 2026-12-28:
 
@@ -155,8 +155,9 @@ Rules:
   has the old name fails to resolve. Offer to update the viewpoint file of the project
   together with the Schema. For logical foreign key, dictionary and generator files,
   tell the user to check them.
-- **Names** are checked for duplicates by the designer, with the case rules of the
-  dialect. The model accepts two tables with the same name.
+- **Names** are checked for duplicates by the designer, with the case rule of the
+  model. The model accepts two tables with the same name. Names that differ only in case
+  are allowed and listed by **Check**.
 - **Delete** lists the foreign keys, indexes and constraints that use the object and
   removes them together after confirmation. The model does not do this: removing a
   referenced table leaves the foreign key pointing to a missing table, and removing the
@@ -165,12 +166,18 @@ Rules:
   for it: a check with HSQLDB produced none. Say that an existing table may keep its
   order.
 - **Draw a foreign key** proposes the referenced primary key and columns with matching
-  names. A type mismatch is a warning, not a refusal.
+  names. A type mismatch is a warning, not a refusal. When no column fits, the designer
+  creates one with the type of the referenced column.
 - **Logical foreign keys** (`virtual` in the model) are shown with a different line. They
   document a relationship and produce no constraint SQL. A new foreign key is physical
   unless the user chooses otherwise.
 - **Data types** are offered for the dialect recorded in the Schema. Other type names
-  may be entered. Without a dialect, offer the shared types.
+  may be entered. Without a dialect, offer the shared types. Schema XML does not store
+  the length of an unknown type, so it is written in the type name, such as `T(10)`.
+- **Row data** in the Schema XML follows its columns. A type change that cannot convert
+  the values is rejected.
+- **Not supported yet:** deleting a table that is partitioned or inherited from, and
+  deleting a column that is a partition key or belongs to a period.
 - **Invalid input** that cannot be represented is rejected at once. Incomplete work,
   such as a table without a primary key, is allowed and reported.
 - **Undo and redo** cover model changes and table moves. A rename and every reference
@@ -178,7 +185,9 @@ Rules:
 
 Record operations for undo. Copies of the whole model made by `clone()` were the first
 idea, but [the measurement](#measurements-of-stage-1) shows that they are too slow and
-too large. A step keeps copies of only the tables that it changes.
+too large. A step records each change together with its opposite, so it needs no copy of
+a table. Only the row values of a removed or converted column are kept. The history has
+200 steps.
 
 ## Large schemas
 

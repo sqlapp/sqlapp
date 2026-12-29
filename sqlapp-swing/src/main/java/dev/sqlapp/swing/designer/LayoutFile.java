@@ -3,10 +3,8 @@ package dev.sqlapp.swing.designer;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -140,23 +138,6 @@ final class LayoutFile {
 		// The writer quotes the key y, which is a boolean in YAML 1.1.
 		final byte[] bytes = MAPPER.writeValueAsString(root).replace("\r\n", "\n")
 				.replaceAll("(?m)^  \"y\": (-?\\d+)$", "  y: $1").getBytes(StandardCharsets.UTF_8);
-		final Path target = file.toAbsolutePath();
-		final Path temporary = Files.createTempFile(target.getParent(), ".sqlapp-layout-", ".tmp");
-		try {
-			Files.write(temporary, bytes);
-			try {
-				Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-			} catch (final AtomicMoveNotSupportedException e) {
-				Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-			}
-		} finally {
-			Files.deleteIfExists(temporary);
-		}
-		return SchemaXmlInput.fingerprint(bytes);
-	}
-
-	/** @return the hash of the current file, or {@code null} when there is none */
-	static String fingerprint(final Path file) throws IOException {
-		return Files.exists(file) ? SchemaXmlInput.fingerprint(Files.readAllBytes(file)) : null;
+		return DesignerFiles.write(file, bytes);
 	}
 }

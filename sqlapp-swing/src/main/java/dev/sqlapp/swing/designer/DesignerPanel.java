@@ -6,11 +6,11 @@ import java.awt.event.ActionEvent;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -24,21 +24,24 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
+import javax.swing.JSplitPane;
 import javax.swing.JTextField;
+import javax.swing.JToggleButton;
 import javax.swing.JToolBar;
 import javax.swing.SwingWorker;
-import javax.swing.filechooser.FileNameExtensionFilter;
 
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.elk.NameMode;
 import dev.sqlapp.swing.MenuShortcuts;
 import dev.sqlapp.swing.designer.LayoutFile.Position;
 
-/** Opens a Schema XML file as a diagram and stores the table positions. */
-final class DesignerPanel extends JPanel {
+/** Shows a Schema XML file as a diagram, changes it and saves it. */
+final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions {
 	private static final long serialVersionUID = 1L;
-	private static final int HISTORY = 100;
 	private static final String ALL_TABLES = "All tables";
 
 	/** Work outside the event thread; the argument tells whether it was cancelled. */
@@ -47,20 +50,16 @@ final class DesignerPanel extends JPanel {
 		T run(BooleanSupplier cancelled) throws Exception;
 	}
 
-	/** Questions to the user; replaced in tests. */
-	interface Prompts {
-		boolean confirm(String message, String title);
-
-		DesignerProject.Source chooseSource(List<DesignerProject.Source> sources);
-
-		/** @return true to copy to the design folder, false to view, null to cancel */
-		Boolean createDesign(DesignerProject.Source source, Path design);
-	}
-
 	final DiagramCanvas canvas = new DiagramCanvas();
 	final JButton openProject = new JButton("Open project\u2026");
 	final JButton openFile = new JButton("Open file\u2026");
-	final JButton save = new JButton("Save layout");
+	final JButton newSchema = new JButton("New Schema\u2026");
+	final JButton save = new JButton("Save");
+	final JButton saveAs = new JButton("Save as\u2026");
+	final JButton addTable = new JButton("Add table\u2026");
+	final JButton deleteTable = new JButton("Delete table");
+	final JToggleButton connect = new JToggleButton("Connect");
+	final JButton check = new JButton("Check");
 	final JButton undo = new JButton("Undo");
 	final JButton redo = new JButton("Redo");
 	final JButton arrange = new JButton("Arrange all");
@@ -75,13 +74,11 @@ final class DesignerPanel extends JPanel {
 	final JLabel status = new JLabel("Open a project folder or a Schema XML file.");
 	final JLabel zoom = new JLabel("100%");
 
-	private transient Prompts prompts = new Dialogs();
+	final TablePropertiesPanel properties = new TablePropertiesPanel(this::edit, this);
+
+	private transient DesignerPrompts prompts = new DesignerPrompts.Dialogs(this);
+	private transient ProjectFiles projectFiles = ProjectFiles.PREFERENCES;
 	private transient DesignerDocument document;
-	private transient String layoutFingerprint;
-	private transient boolean overwriteUnreadable;
-	private transient Map<TableKey, Position> savedPositions = Map.of();
-	private final transient Deque<Map<TableKey, Position>> undoStack = new ArrayDeque<>();
-	private final transient Deque<Map<TableKey, Position>> redoStack = new ArrayDeque<>();
 	private transient AtomicBoolean cancelled;
 	private transient Path folder;
 	private int searchIndex = -1;
@@ -92,13 +89,19 @@ final class DesignerPanel extends JPanel {
 
 	DesignerPanel() {
 		super(new BorderLayout());
-		final var files = bar(openProject, openFile, save, null, undo, redo, arrange, null, zoomOut, zoomIn, fit, zoom);
-		final var view = bar(viewpoint, names, columns, null, new JLabel("Search "), search);
+		final var files = bar(openProject, openFile, newSchema, save, saveAs, null, undo, redo, null, addTable,
+				deleteTable, connect, check);
+		final var view = bar(viewpoint, names, columns, null, new JLabel("Search "), search, null, arrange, zoomOut,
+				zoomIn, fit, zoom);
 		final var bars = new JPanel(new BorderLayout());
 		bars.add(files, BorderLayout.NORTH);
 		bars.add(view, BorderLayout.SOUTH);
 		add(bars, BorderLayout.NORTH);
-		add(canvas, BorderLayout.CENTER);
+		final var split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, canvas, properties);
+		split.setResizeWeight(1);
+		split.setContinuousLayout(true);
+		canvas.setMinimumSize(new java.awt.Dimension(200, 200));
+		add(split, BorderLayout.CENTER);
 		final var bottom = new JPanel(new BorderLayout(8, 0));
 		bottom.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
 		bottom.add(status, BorderLayout.CENTER);
@@ -108,7 +111,14 @@ final class DesignerPanel extends JPanel {
 
 		openProject.setToolTipText("Open a Gradle project folder with schemas/design, baseline or latest");
 		openFile.setToolTipText("Open one Schema XML file");
-		save.setToolTipText("Save the table positions beside the Schema XML file");
+		newSchema.setToolTipText("Start with an empty Schema");
+		save.setToolTipText("Save the Schema XML, and the table positions beside it");
+		saveAs.setToolTipText("Save the Schema XML and the table positions as another file");
+		addTable.setToolTipText("Add a table in the middle of the view");
+		deleteTable.setToolTipText("Delete the selected tables");
+		connect.setToolTipText(
+				"Add a foreign key: click the referencing table, then the referenced table, or drag between them");
+		check.setToolTipText("List incomplete definitions, such as tables without a primary key");
 		arrange.setToolTipText("Arrange all shown tables again; this can be undone");
 		viewpoint.setToolTipText("Show only the tables of a viewpoint of the project");
 		search.setToolTipText("Table or column name; press Enter for the next match");
@@ -122,9 +132,18 @@ final class DesignerPanel extends JPanel {
 
 		openProject.addActionListener(event -> chooseProject());
 		openFile.addActionListener(event -> chooseFile());
-		save.addActionListener(event -> saveLayout());
-		undo.addActionListener(event -> undo(undoStack, redoStack));
-		redo.addActionListener(event -> undo(redoStack, undoStack));
+		newSchema.addActionListener(event -> {
+			if (!isBusy() && canDiscardChanges())
+				createSchema(null);
+		});
+		save.addActionListener(event -> save());
+		saveAs.addActionListener(event -> saveAs());
+		undo.addActionListener(event -> undo());
+		redo.addActionListener(event -> redo());
+		addTable.addActionListener(event -> addTable());
+		deleteTable.addActionListener(event -> deleteTables());
+		connect.addActionListener(event -> canvas.setConnecting(connect.isSelected()));
+		check.addActionListener(event -> check());
 		arrange.addActionListener(event -> arrangeAll());
 		cancel.addActionListener(event -> cancelTask());
 		zoomOut.addActionListener(event -> canvas.zoom(1 / 1.25));
@@ -151,8 +170,28 @@ final class DesignerPanel extends JPanel {
 			}
 		});
 		canvas.moved = this::record;
-		canvas.viewChanged = () -> zoom.setText(Math.max(1, Math.round(canvas.scale() * 100)) + "%");
+		canvas.viewChanged = () -> {
+			zoom.setText(Math.max(1, Math.round(canvas.scale() * 100)) + "%");
+			showSelection();
+		};
+		canvas.connected = (child, parent) -> addForeignKey(child.box.table(), parent.box.table());
+		canvas.opened = properties::editName;
+		canvas.connectingChanged = () -> {
+			connect.setSelected(canvas.isConnecting());
+			if (canvas.isConnecting())
+				status.setText("Click the referencing table, then the referenced table. Press Esc to stop.");
+		};
+		canvas.getInputMap().put(javax.swing.KeyStroke.getKeyStroke("DELETE"), "deleteTables");
+		canvas.getActionMap().put("deleteTables", new AbstractAction() {
+			private static final long serialVersionUID = 1L;
+
+			@Override
+			public void actionPerformed(final ActionEvent event) {
+				deleteTable.doClick(0);
+			}
+		});
 		shortcut("S", save);
+		shortcut("shift S", saveAs);
 		shortcut("Z", undo);
 		shortcut("shift Z", redo);
 		shortcut("Y", redo);
@@ -201,8 +240,9 @@ final class DesignerPanel extends JPanel {
 		});
 	}
 
-	void setPrompts(final Prompts prompts) {
+	void setPrompts(final DesignerPrompts prompts, final ProjectFiles projectFiles) {
 		this.prompts = Objects.requireNonNull(prompts);
+		this.projectFiles = Objects.requireNonNull(projectFiles);
 	}
 
 	DesignerDocument document() {
@@ -214,13 +254,15 @@ final class DesignerPanel extends JPanel {
 	}
 
 	boolean isDirty() {
-		return document != null && !document.diagram().positions().equals(savedPositions);
+		return document != null && document.isModified();
 	}
 
-	/** Asks when positions are not saved. */
+	/** Asks when changes are not saved. */
 	boolean canDiscardChanges() {
-		return !isDirty() || prompts.confirm("The table positions of " + document.input().file().getFileName()
-				+ " are not saved. Discard them?", "Unsaved layout");
+		if (!properties.commit())
+			return false;
+		return !isDirty() || prompts.confirm((document.editor().isModified() ? "The changes to " : "The table positions of ")
+				+ document.name() + " are not saved. Discard them?", "Unsaved changes");
 	}
 
 	private void chooseProject() {
@@ -232,10 +274,9 @@ final class DesignerPanel extends JPanel {
 	}
 
 	private void chooseFile() {
-		final var chooser = new JFileChooser(folder == null ? null : folder.toFile());
-		chooser.setFileFilter(new FileNameExtensionFilter("Schema XML", "xml"));
-		if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION)
-			open(chooser.getSelectedFile().toPath());
+		final Path file = prompts.chooseFile(folder);
+		if (file != null)
+			open(file);
 	}
 
 	void openProject(final Path directory) {
@@ -246,8 +287,7 @@ final class DesignerPanel extends JPanel {
 		try {
 			final var sources = project.sources();
 			if (sources.isEmpty()) {
-				status.setText("No Schema XML in schemas/design, schemas/baseline or schemas/latest of " + directory
-						+ ". Use Open file for another location.");
+				startProject(project);
 				return;
 			}
 			final var source = sources.size() == 1 ? sources.getFirst() : prompts.chooseSource(sources);
@@ -271,26 +311,54 @@ final class DesignerPanel extends JPanel {
 		}
 	}
 
-	/** Opens a file after asking about unsaved positions. */
+	/** A project that uses other folders, or has no Schema yet. */
+	private void startProject(final DesignerProject project) {
+		Path file = projectFiles.get(project.folder());
+		if (file == null || !Files.isRegularFile(file)) {
+			final var start = prompts.startProject(project.folder());
+			if (start == DesignerPrompts.Start.NEW && canDiscardChanges())
+				createSchema(project);
+			if (start != DesignerPrompts.Start.CHOOSE_FILE)
+				return;
+			file = prompts.chooseFile(project.folder());
+			if (file == null)
+				return;
+			projectFiles.put(project.folder(), file);
+		}
+		if (canDiscardChanges())
+			load(file, project);
+	}
+
+	private void createSchema(final DesignerProject project) {
+		final Schema schema = prompts.newSchema();
+		if (schema != null) {
+			show(DesignerDocument.create(schema, project, options()));
+			status.setText("New Schema " + schema.getName() + ". Use Add table to start.");
+			update();
+		}
+	}
+
+	/** Opens a file after asking about unsaved changes. */
 	void open(final Path file) {
 		if (!isBusy() && canDiscardChanges())
 			load(file);
 	}
 
 	private void load(final Path file) {
+		load(file, null);
+	}
+
+	private void load(final Path file, final DesignerProject project) {
 		final var options = options();
 		folder = file.toAbsolutePath().getParent();
 		run("Opening " + file.getFileName() + "\u2026",
-				isCancelled -> DesignerDocument.open(file, options, isCancelled), this::show, "The file cannot be opened");
+				isCancelled -> DesignerDocument.open(file, project, options, isCancelled), this::show, "The file cannot be opened");
 	}
 
 	private void show(final DesignerDocument opened) {
 		document = opened;
-		layoutFingerprint = opened.layoutFingerprint();
-		overwriteUnreadable = false;
-		savedPositions = opened.diagram().positions();
-		undoStack.clear();
-		redoStack.clear();
+		opened.editor().changed = this::changed;
+		canvas.setConnecting(false);
 		searchIndex = -1;
 		updating = true;
 		viewpoint.removeAllItems();
@@ -344,22 +412,191 @@ final class DesignerPanel extends JPanel {
 	}
 
 	private void record(final Map<TableKey, Position> before) {
-		if (!before.equals(document.diagram().positions())) {
-			undoStack.push(before);
-			if (undoStack.size() > HISTORY)
-				undoStack.removeLast();
-			redoStack.clear();
-		}
+		final var diagram = document.diagram();
+		final var after = diagram.positions();
+		if (!before.equals(after))
+			document.editor().moved("Move tables", () -> diagram.setPositions(after),
+					() -> diagram.setPositions(before));
 		update();
 	}
 
-	private void undo(final Deque<Map<TableKey, Position>> from, final Deque<Map<TableKey, Position>> to) {
-		if (from.isEmpty())
-			return;
-		to.push(document.diagram().positions());
-		document.diagram().setPositions(from.pop());
-		canvas.repaint();
+	private void undo() {
+		if (document != null && !isBusy() && properties.commit() && document.editor().canUndo())
+			status.setText("Undone: " + document.editor().undo().label);
+	}
+
+	private void redo() {
+		if (document != null && !isBusy() && properties.commit() && document.editor().canRedo())
+			status.setText("Redone: " + document.editor().redo().label);
+	}
+
+	/** Shows the model after a change, an undo or a redo. */
+	private void changed(final Set<Table> tables) {
+		final var diagram = document.diagram();
+		// Names are the keys of the selection, so it is kept by table.
+		final List<Table> selected = selectedTables();
+		if (!tables.isEmpty())
+			diagram.refresh(document.editor().tables(), tables,
+					canvas.toDiagram(new java.awt.Point(canvas.getWidth() / 2, canvas.getHeight() / 3)));
+		canvas.select(selected.stream().map(diagram::node).filter(Objects::nonNull).map(node -> node.key).toList());
 		update();
+	}
+
+	private List<Table> selectedTables() {
+		return canvas.selection().stream().map(document.diagram()::node).filter(Objects::nonNull)
+				.map(node -> node.box.table()).toList();
+	}
+
+	private void showSelection() {
+		if (document == null)
+			return;
+		final var selected = selectedTables();
+		properties.show(document.editor(), selected.size() == 1 ? selected.getFirst() : null, selected.size());
+		deleteTable.setEnabled(!selected.isEmpty() && !isBusy());
+	}
+
+	/**
+	 * Runs a change of the model.
+	 *
+	 * @return false when it was refused; the reason is shown
+	 */
+	private boolean edit(final Runnable change) {
+		if (document == null || isBusy())
+			return false;
+		try {
+			status.setText(" ");
+			status.setToolTipText(null);
+			change.run();
+			return true;
+		} catch (final IllegalArgumentException e) {
+			getToolkit().beep();
+			fail("Not changed", e);
+			return false;
+		}
+	}
+
+	private void addTable() {
+		if (!properties.commit())
+			return;
+		final var editor = document.editor();
+		final var schemas = editor.schemas();
+		if (schemas.isEmpty()) {
+			status.setText("The Catalog has no Schema for a table.");
+			return;
+		}
+		final var selected = selectedTables();
+		final Schema schema = selected.size() == 1 ? selected.getFirst().getSchema()
+				: schemas.size() == 1 ? schemas.getFirst() : prompts.chooseSchema(schemas);
+		if (schema == null)
+			return;
+		final String name = prompts.tableName(SchemaEditor.newTableName(schema));
+		if (name == null)
+			return;
+		edit(() -> {
+			final Table table = editor.addTable(schema, name);
+			canvas.select(document.diagram().node(table).key);
+			status.setText("Added " + table.getName() + ". Add its columns in the panel on the right.");
+		});
+	}
+
+	private void deleteTables() {
+		final var selected = selectedTables();
+		if (selected.isEmpty() || !properties.commit())
+			return;
+		edit(() -> {
+			final var editor = document.editor();
+			final List<String> dependents = selected.stream()
+					.flatMap(table -> editor.dependents(table).describe().stream()).distinct().toList();
+			if (!dependents.isEmpty() && !confirmDependents(dependents))
+				return;
+			editor.deleteTables(selected);
+			status.setText("Deleted " + (selected.size() == 1 ? selected.getFirst().getName() : selected.size() + " tables")
+					+ "." + sqlText(selected.stream().map(Table::getName).toList()));
+		});
+	}
+
+	private boolean confirmDependents(final List<String> dependents) {
+		final int shown = Math.min(15, dependents.size());
+		return prompts.confirm("These objects use it and are deleted too:\n\n"
+				+ String.join("\n", dependents.subList(0, shown))
+				+ (shown < dependents.size() ? "\nand " + (dependents.size() - shown) + " more" : "") + "\n\nDelete all?",
+				"Delete");
+	}
+
+	/** @return a hint about SQL that still has the names */
+	private String sqlText(final Collection<String> names) {
+		final List<String> objects = names.stream().flatMap(name -> document.editor().sqlTextWith(name).stream())
+				.distinct().toList();
+		if (objects.isEmpty())
+			return "";
+		return " SQL text is not changed; check " + String.join(", ", objects.subList(0, Math.min(5, objects.size())))
+				+ (objects.size() > 5 ? " and " + (objects.size() - 5) + " more." : ".");
+	}
+
+	@Override
+	public void renameTable(final Table table, final String name) {
+		final String before = table.getName();
+		edit(() -> {
+			document.editor().renameTable(table, name);
+			if (!before.equals(table.getName()))
+				status.setText("Renamed " + before + " to " + table.getName() + "." + sqlText(List.of(before))
+						+ (document.project() == null ? ""
+								: " Also check logical foreign key, dictionary and generator files that name it."));
+		});
+	}
+
+	@Override
+	public void renameColumn(final Column column, final String name) {
+		final String before = column.getName();
+		document.editor().renameColumn(column, name);
+		if (!before.equals(column.getName()))
+			status.setText("Renamed " + before + " to " + column.getName() + "." + sqlText(List.of(before)));
+	}
+
+	@Override
+	public void deleteColumns(final List<Column> columns) {
+		edit(() -> {
+			final var dependents = document.editor().dependents(columns);
+			if (!dependents.isEmpty() && !confirmDependents(dependents.describe()))
+				return;
+			final List<String> names = columns.stream().map(Column::getName).toList();
+			document.editor().deleteColumns(columns);
+			status.setText("Deleted " + String.join(", ", names) + "." + sqlText(names));
+		});
+	}
+
+	@Override
+	public void addForeignKey(final Table table) {
+		addForeignKey(table, null);
+	}
+
+	private void addForeignKey(final Table child, final Table parent) {
+		if (isBusy() || !properties.commit())
+			return;
+		final var choice = prompts.foreignKey(document.editor(), child, parent, null);
+		if (choice != null)
+			edit(() -> document.editor().addForeignKey(child, choice.parent(), choice.key()));
+	}
+
+	@Override
+	public void editForeignKey(final ForeignKeyConstraint key) {
+		if (key.getRelatedTable() == null) {
+			status.setText("The referenced table " + key.getRelatedTableName() + " is not in the Schema.");
+			return;
+		}
+		final var choice = prompts.foreignKey(document.editor(), key.getTable(), key.getRelatedTable(), key);
+		if (choice != null)
+			edit(() -> document.editor().changeForeignKey(key, choice.key()));
+	}
+
+	private void check() {
+		if (!properties.commit())
+			return;
+		final var problems = document.editor().problems();
+		if (problems.isEmpty())
+			status.setText("No incomplete definitions were found.");
+		else
+			prompts.show(problems.size() + " incomplete definition(s). They can still be saved.", problems);
 	}
 
 	private void findNext() {
@@ -375,23 +612,122 @@ final class DesignerPanel extends JPanel {
 		status.setText("Match " + (searchIndex + 1) + " of " + found.size() + ": " + found.get(searchIndex).key);
 	}
 
+	/** Saves the Schema XML when it was changed, and the positions. */
+	void save() {
+		if (document == null || isBusy() || !properties.commit())
+			return;
+		if (document.file() == null) {
+			saveAs();
+			return;
+		}
+		if (!document.editor().isModified()) {
+			saveLayout();
+			return;
+		}
+		final Path file = document.file();
+		try {
+			if (!confirmOrigin(file) || document.isChangedOnDisk() && !prompts.confirm(
+					file.getFileName() + " was changed on disk since it was opened. Replace it?", "Schema XML changed"))
+				return;
+			final byte[] content = document.content();
+			if (document.isReviewed() || !Files.exists(file)) {
+				write(file, content);
+				return;
+			}
+			run("Comparing with " + file.getFileName() + "\u2026", isCancelled -> SaveReview.of(file, content),
+					review -> {
+						if (prompts.review(review))
+							write(file, content);
+						else
+							status.setText("Not saved.");
+					}, "The changes cannot be compared with the file");
+		} catch (final IOException e) {
+			fail("The Schema cannot be saved", e);
+		}
+	}
+
+	private void saveAs() {
+		if (document == null || isBusy() || !properties.commit())
+			return;
+		final var project = document.project();
+		final Path directory = project != null ? project.designFolder()
+				: document.file() != null ? document.file().getParent()
+						: folder != null ? folder : Path.of(System.getProperty("user.home"));
+		final Path file = prompts.chooseSaveFile(directory.resolve(document.proposedFileName()));
+		if (file == null || !confirmOrigin(file))
+			return;
+		try {
+			write(file, document.content());
+		} catch (final IOException e) {
+			fail("The Schema cannot be saved", e);
+		}
+	}
+
+	/** The baseline and an export have another purpose than a design. */
+	private boolean confirmOrigin(final Path file) {
+		final var kind = DesignerProject.kind(file);
+		if (kind == DesignerProject.Kind.LATEST)
+			return prompts.confirm("The next export from the database replaces " + file
+					+ ".\nUse Save as to store a design in schemas/design. Save here anyway?", "Save in latest");
+		return kind != DesignerProject.Kind.BASELINE || prompts.confirm(file
+				+ " is the state to compare with. After saving, the changes no longer show up as a difference."
+				+ "\nUse Save as to store a design in schemas/design. Save here anyway?", "Save in baseline");
+	}
+
+	private void write(final Path file, final byte[] content) {
+		try {
+			document.saveSchema(file, content);
+		} catch (final IOException e) {
+			fail("The Schema cannot be saved", e);
+			return;
+		}
+		folder = document.file().getParent();
+		boolean layoutSaved = true;
+		// Without a layout file, a changed Schema could be arranged differently next time.
+		if (document.isPositionsModified() || !Files.exists(LayoutFile.of(document.file())))
+			layoutSaved = saveLayout();
+		if (layoutSaved)
+			status.setText("Saved " + document.file());
+		updateViewpoints();
+		update();
+	}
+
+	private void updateViewpoints() {
+		final var renames = document.renamedViewpointReferences();
+		final var deleted = document.deletedViewpointReferences();
+		if (!renames.isEmpty()) {
+			final var lines = renames.entrySet().stream().map(entry -> entry.getKey() + " \u2192 " + entry.getValue())
+					.toList();
+			if (prompts.confirm("The viewpoint file of the project has the old names of renamed tables:\n\n"
+					+ String.join("\n", lines) + "\n\nChange them? Comments in that file are not kept.",
+					"Update viewpoints")) {
+				try {
+					document.renameViewpointReferences(renames);
+				} catch (final IOException e) {
+					fail("The Schema was saved, but the viewpoints were not updated", e);
+					return;
+				}
+			}
+		}
+		if (!deleted.isEmpty())
+			status.setText(status.getText() + ". The viewpoint file still names deleted tables: "
+					+ String.join(", ", deleted));
+	}
+
 	/** @return whether the positions are stored */
 	boolean saveLayout() {
-		if (document == null || isBusy())
-			return false;
-		final Path file = document.layoutFile();
+		final Path layout = LayoutFile.of(document.file());
 		try {
-			if (document.layoutUnreadable() && !overwriteUnreadable) {
-				if (!prompts.confirm(file.getFileName() + " could not be read. Replace it with the current positions?",
+			if (document.isLayoutUnreadable()) {
+				if (!prompts.confirm(layout.getFileName() + " could not be read. Replace it with the current positions?",
 						"Replace layout file"))
 					return false;
-			} else if (!Objects.equals(layoutFingerprint, LayoutFile.fingerprint(file)) && !prompts.confirm(
-					file.getFileName() + " was changed on disk since it was opened. Replace it?", "Layout file changed"))
+			} else if (document.isLayoutChangedOnDisk() && !prompts.confirm(
+					layout.getFileName() + " was changed on disk since it was opened. Replace it?",
+					"Layout file changed"))
 				return false;
-			layoutFingerprint = LayoutFile.write(file, document.diagram().storedPositions());
-			overwriteUnreadable = true;
-			savedPositions = document.diagram().positions();
-			status.setText("Saved " + file);
+			document.saveLayout();
+			status.setText("Saved " + layout);
 			update();
 			return true;
 		} catch (final IOException e) {
@@ -452,40 +788,21 @@ final class DesignerPanel extends JPanel {
 		final boolean ready = document != null && !isBusy();
 		openProject.setEnabled(!isBusy());
 		openFile.setEnabled(!isBusy());
-		save.setEnabled(ready);
+		newSchema.setEnabled(!isBusy());
+		for (final var component : List.of(save, saveAs, addTable, connect, check, properties))
+			component.setEnabled(ready);
+		deleteTable.setEnabled(ready && !canvas.selection().isEmpty());
 		arrange.setEnabled(ready && document.diagram().size() > 0);
-		undo.setEnabled(ready && !undoStack.isEmpty());
-		redo.setEnabled(ready && !redoStack.isEmpty());
+		undo.setEnabled(ready && document.editor().canUndo());
+		redo.setEnabled(ready && document.editor().canRedo());
+		undo.setToolTipText(document == null ? null : document.editor().undoLabel());
+		redo.setToolTipText(document == null ? null : document.editor().redoLabel());
 		for (final var component : List.of(zoomOut, zoomIn, fit, names, columns, viewpoint, search))
 			component.setEnabled(ready);
 		canvas.setEnabled(ready);
 		cancel.setVisible(isBusy());
 		title.accept(document == null ? null
-				: (isDirty() ? "*" : "") + document.input().file().getFileName() + " - "
-						+ document.input().file().getParent());
-	}
-
-	private final class Dialogs implements Prompts {
-		@Override
-		public boolean confirm(final String message, final String title) {
-			return JOptionPane.showConfirmDialog(DesignerPanel.this, message, title, JOptionPane.YES_NO_OPTION,
-					JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
-		}
-
-		@Override
-		public DesignerProject.Source chooseSource(final List<DesignerProject.Source> sources) {
-			return (DesignerProject.Source) JOptionPane.showInputDialog(DesignerPanel.this, "Schema to open:",
-					"Open project", JOptionPane.QUESTION_MESSAGE, null, sources.toArray(), sources.getFirst());
-		}
-
-		@Override
-		public Boolean createDesign(final DesignerProject.Source source, final Path design) {
-			final Object[] choices = { "Create design", "View only", "Cancel" };
-			final int answer = JOptionPane.showOptionDialog(DesignerPanel.this,
-					"There is no design for this Schema yet.\nCopy " + source.file().getFileName() + " to\n" + design
-							+ " and open the copy?",
-					"Open project", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
-			return answer == 0 ? Boolean.TRUE : answer == 1 ? Boolean.FALSE : null;
-		}
+				: (isDirty() ? "*" : "") + document.name()
+						+ (document.file() == null ? "" : " - " + document.file().getParent()));
 	}
 }

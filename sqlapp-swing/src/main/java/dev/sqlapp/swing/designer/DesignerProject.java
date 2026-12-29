@@ -92,6 +92,21 @@ record DesignerProject(Path folder) {
 		return Files.copy(source.file(), design);
 	}
 
+	/** @return the origin of a file, or {@code null} for another folder */
+	static Kind kind(final Path file) {
+		if (containing(file) == null)
+			return null;
+		final String directory = file.toAbsolutePath().normalize().getParent().getFileName().toString();
+		for (final Kind kind : Kind.values())
+			if (kind.directory.equals(directory))
+				return kind;
+		return null;
+	}
+
+	Path designFolder() {
+		return folder.resolve("schemas").resolve(Kind.DESIGN.directory);
+	}
+
 	Path viewpointFile() {
 		return folder.resolve("src/main/viewpoint/viewpoint.yaml");
 	}
