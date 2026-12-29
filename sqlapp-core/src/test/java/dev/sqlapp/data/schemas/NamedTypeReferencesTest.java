@@ -324,4 +324,40 @@ class NamedTypeReferencesTest {
 		assertEquals(NamedTypeReferenceStatus.UNRESOLVED, cAddr.inspectNamedTypeReference().status());
 		assertEquals(TypeStructure.namedType("core", "postal_address"), cAddr.getTypeStructure());
 	}
+
+	@Test
+	void converterAndFormatterDeriveFromResolvedTypeNameDomainAndPreserveOracleAssociation() throws Exception {
+		final Schema schema = new Schema("s");
+		final Domain mood = new Domain("mood").setDataType(DataType.ENUM);
+		mood.getValues().addAll(List.of("HAPPY", "SAD"));
+		final Domain amount = new Domain("amount").setDataType(DataType.INT);
+		schema.getDomains().add(mood);
+		schema.getDomains().add(amount);
+
+		final Table table = new Table("t");
+		final Column enumCol = new Column("m").setDataType(DataType.DOMAIN).setDomainName("mood")
+				.setDomainReferenceSemantics(DomainReferenceSemantics.TYPE_NAME);
+		final Column intDomCol = new Column("a").setDataType(DataType.DOMAIN).setDomainName("amount")
+				.setDomainReferenceSemantics(DomainReferenceSemantics.TYPE_NAME);
+		final Column assocCol = new Column("o").setDataType(DataType.INT).setDomainName("mood")
+				.setDomainReferenceSemantics(DomainReferenceSemantics.ASSOCIATION);
+		table.getColumns().add(enumCol);
+		table.getColumns().add(intDomCol);
+		table.getColumns().add(assocCol);
+		schema.getTables().add(table);
+
+		// TYPE_NAME named enum Domain uses String conversion/formatting even after dialect-free XML reload
+		final Schema restored = SchemaUtils.readXml(new StringReader(schema.asXml()));
+		final Column rEnum = restored.getTables().get("t").getColumns().get("m");
+		assertEquals("123", rEnum.getConverter().convertObject(123));
+		assertEquals("HAPPY", rEnum.getFormatter().format("HAPPY"));
+
+		// TYPE_NAME scalar INT Domain uses Integer conversion
+		final Column rInt = restored.getTables().get("t").getColumns().get("a");
+		assertEquals(42, rInt.getConverter().convertObject("42"));
+
+		// ASSOCIATION preserves physical INT column conversion
+		final Column rAssoc = restored.getTables().get("t").getColumns().get("o");
+		assertEquals(99, rAssoc.getConverter().convertObject("99"));
+	}
 }

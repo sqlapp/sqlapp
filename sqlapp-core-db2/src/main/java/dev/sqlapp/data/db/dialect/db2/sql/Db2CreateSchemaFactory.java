@@ -36,6 +36,15 @@ public class Db2CreateSchemaFactory extends CreateSchemaFactory {
 	}
 
 	@Override
+	protected List<AbstractSchemaObject<?>> sortTypesAndDomains(final Schema schema,
+			final List<AbstractSchemaObject<?>> combined) {
+		if (getDialect() instanceof dev.sqlapp.data.db.dialect.db2.Db2_1110) {
+			return Db2TypeCreateOrder.sort(combined);
+		}
+		return super.sortTypesAndDomains(schema, combined);
+	}
+
+	@Override
 	protected Set<String> getCreateCollectionOrder() {
 		Set<String> order = new LinkedHashSet<>();
 		for (String collection : super.getCreateCollectionOrder()) {

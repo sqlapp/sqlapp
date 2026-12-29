@@ -98,6 +98,9 @@ public abstract class ColumnReader extends TableObjectReader<Column> {
 			}
 		}
 		for (Column column : list) {
+			if (column.inspectNamedTypeReference().isValidBinding()) {
+				continue;
+			}
 			if (column.getDataType() != DataType.OTHER) {
 				continue;
 			}

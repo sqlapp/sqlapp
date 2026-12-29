@@ -68,6 +68,12 @@ public class Db2CreateCatalogFactory extends CreateCatalogFactory {
 			result.addAll(Db2DatabasePrivilegePlan.create((dev.sqlapp.data.schemas.UserPrivilegeCollection) collection,
 					getSqlFactoryRegistry()));
 		} else if (SchemaObjectProperties.SCHEMAS.getLabel().equals(propertyName)) {
+			Catalog catalog = collection.getAncestor(Catalog.class);
+			if (catalog != null
+					&& dev.sqlapp.data.db.sql.NamedTypeDependencyOrder.hasCrossSchemaNamedTypeReferences(catalog)) {
+				super.addCreateDbObjectCollection(propertyName, collection, result);
+				return;
+			}
 			List<Schema> schemas = new java.util.ArrayList<>();
 			for (var object : collection)
 				schemas.add((Schema) object);

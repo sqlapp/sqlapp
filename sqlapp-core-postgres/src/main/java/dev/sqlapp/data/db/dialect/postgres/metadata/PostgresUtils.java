@@ -136,13 +136,18 @@ public class PostgresUtils extends ReaderUtils {
 	}
 
 	public static void setColumnMetadata(ResultSet rs, Dialect dialect, AbstractColumn<?> column) throws SQLException {
+		String ownerSchema = rs.getString("nspname");
 		column.setName(rs.getString("attname"));
-		column.setSchemaName(rs.getString("nspname"));
+		column.setSchemaName(ownerSchema);
 		String productDataType = rs.getString("typname");
-		int arrayDimension = rs.getInt("attndims");
+		int attndims = rs.getInt("attndims");
+		Integer isArrayFlag = optionalInt(rs, "is_array_type");
+		boolean isArray = isArrayFlag != null ? isArrayFlag > 0 : attndims > 0;
+		int arrayDimension = isArray ? Math.max(attndims, 1) : 0;
 		String intervalTypeName = rs.getString("interval_type_name");
-		if (arrayDimension > 0) {
-			productDataType = ltrim(productDataType, '_');
+		if (isArray) {
+			String elemName = optionalString(rs, "element_type_name");
+			productDataType = !isEmpty(elemName) ? elemName : ltrim(productDataType, '_');
 		}
 		productDataType = notEmpty(intervalTypeName, productDataType);
 		Long maxLength = getLong(rs, "max_length");
@@ -189,9 +194,82 @@ public class PostgresUtils extends ReaderUtils {
 		}
 		setIdentityState(rs, column);
 		column.setArrayDimension(arrayDimension);
+		applyNamedTypeReference(rs, column, ownerSchema, kind, isArray, arrayDimension);
 		String expression = rs.getString("adsrc");
 		setGeneratedExpression(column, expression, generatedType);
 		column.setRemarks(rs.getString("remarks"));
+	}
+
+	private static void applyNamedTypeReference(final ResultSet rs, final AbstractColumn<?> column,
+			final String ownerSchema, final String declaredKind, final boolean isArray, final int arrayDimension)
+			throws SQLException {
+		final String declaredSchema = optionalString(rs, "declared_type_schema");
+		final String declaredName = rs.getString("typname");
+		// A declared Domain (including a domain-of-array) is bound directly at arrayDimension 0.
+		if ("d".equals(declaredKind) && !isEmpty(declaredName) && !"pg_catalog".equals(declaredSchema)) {
+			bindDomain(column, ownerSchema, declaredSchema, declaredName, 0);
+			return;
+		}
+		final String effKind = isArray ? optionalString(rs, "element_typtype") : declaredKind;
+		final String effSchema = isArray ? optionalString(rs, "element_type_schema") : declaredSchema;
+		final String effName = isArray ? optionalString(rs, "element_type_name") : declaredName;
+		final String effRelkind = optionalString(rs, "element_relkind");
+		if (isEmpty(effName) || "pg_catalog".equals(effSchema)) {
+			return;
+		}
+		if ("d".equals(effKind) || "e".equals(effKind)) {
+			bindDomain(column, ownerSchema, effSchema, effName, isArray ? arrayDimension : 0);
+		} else if ("c".equals(effKind) && "c".equals(effRelkind)) {
+			final String writtenSchema = java.util.Objects.equals(ownerSchema, effSchema) ? null : effSchema;
+			column.setTypeStructure(dev.sqlapp.data.schemas.TypeStructure.namedType(writtenSchema, effName));
+			column.setDataType(dev.sqlapp.data.db.datatype.DataType.OTHER);
+			column.setLength((Long) null).setOctetLength((Long) null).setScale(null);
+			column.setArrayDimension(isArray ? arrayDimension : 0);
+		}
+	}
+
+	private static void bindDomain(final AbstractColumn<?> column, final String ownerSchema, final String targetSchema,
+			final String targetName, final int arrayDimension) {
+		final String writtenSchema = java.util.Objects.equals(ownerSchema, targetSchema) ? null : targetSchema;
+		if (column instanceof dev.sqlapp.data.schemas.Column c) {
+			c.setDomainName(targetName).setDomainSchemaName(writtenSchema)
+					.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME);
+		} else if (column instanceof dev.sqlapp.data.schemas.TypeColumn tc) {
+			tc.setDomainName(targetName).setDomainSchemaName(writtenSchema)
+					.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME);
+		} else {
+			return;
+		}
+		column.setDataType(dev.sqlapp.data.db.datatype.DataType.DOMAIN);
+		column.setLength((Long) null).setOctetLength((Long) null).setScale(null);
+		column.setArrayDimension(arrayDimension);
+	}
+
+	private static String optionalString(final ResultSet rs, final String columnName) throws SQLException {
+		if (rs instanceof dev.sqlapp.jdbc.ExResultSet ex) {
+			return ex.contains(columnName) ? ex.getString(columnName) : null;
+		}
+		try {
+			return rs.getString(columnName);
+		} catch (SQLException e) {
+			return null;
+		}
+	}
+
+	private static Integer optionalInt(final ResultSet rs, final String columnName) throws SQLException {
+		if (rs instanceof dev.sqlapp.jdbc.ExResultSet ex) {
+			if (!ex.contains(columnName)) {
+				return null;
+			}
+			final int v = ex.getInt(columnName);
+			return ex.wasNull() ? null : v;
+		}
+		try {
+			final int v = rs.getInt(columnName);
+			return rs.wasNull() ? null : v;
+		} catch (SQLException e) {
+			return null;
+		}
 	}
 
 	static Long typePrecision(Long maxLength, Long numericPrecision, Integer datetimePrecision,

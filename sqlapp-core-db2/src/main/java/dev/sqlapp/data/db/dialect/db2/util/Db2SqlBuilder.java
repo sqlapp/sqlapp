@@ -99,6 +99,30 @@ public class Db2SqlBuilder extends AbstractSqlBuilder<Db2SqlBuilder> {
 	protected Db2SqlBuilder typeDefinition(final Column original) {
 		// A character-counted length from another product is declared as CODEUNITS32.
 		final Column column = dev.sqlapp.data.db.dialect.CharacterLengths.forDefinition(original, getDialect());
+		if (column.getTypeStructure() != null
+				&& column.getTypeStructure().kind() == dev.sqlapp.data.schemas.TypeStructure.Kind.TYPE) {
+			if (column.getDomainName() != null || column.getDomainSchemaName() != null) {
+				throw new IllegalArgumentException(
+						"Column cannot simultaneously bind a root TYPE and a Domain: " + column.getName());
+			}
+			final var nt = column.getTypeStructure().namedType();
+			final var res = original.inspectNamedTypeReference();
+			final String effSchema = res.identity() != null && res.identity().effectiveSchemaName() != null
+					? res.identity().effectiveSchemaName()
+					: nt.schemaName();
+			_add(effSchema != null ? Db2CreationContext.qualified(effSchema, nt.name())
+					: Db2CreationContext.identifier(nt.name()));
+			return instance();
+		}
+		if (column.getDomainName() != null) {
+			final var res = original.inspectNamedTypeReference();
+			final String effSchema = res.identity() != null && res.identity().effectiveSchemaName() != null
+					? res.identity().effectiveSchemaName()
+					: column.getDomainSchemaName();
+			_add(effSchema != null ? Db2CreationContext.qualified(effSchema, column.getDomainName())
+					: Db2CreationContext.identifier(column.getDomainName()));
+			return instance();
+		}
 		if (column.getDomain() != null)
 			return super.typeDefinition(column);
 		if (column.getDataType() == DataType.SQLXML

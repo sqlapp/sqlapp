@@ -19,9 +19,12 @@
 
 package dev.sqlapp.data.db.sql;
 
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.function.Predicate;
 
 import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.data.schemas.NamedTypeReferenceIdentity;
 
 import lombok.Data;
 import lombok.EqualsAndHashCode;
@@ -82,6 +85,16 @@ public class Options extends AbstractBean {
 	 * Set Search Path to Schema
 	 */
 	private boolean setSearchPathToSchema = true;
+	/**
+	 * When true, DDL generation rejects unresolved named-type references unless
+	 * declared in {@link #externalNamedTypePrerequisites}.
+	 */
+	private boolean requireResolvedNamedTypeReferences = false;
+	/**
+	 * Named Type/Domain identities supplied outside the current DDL generation
+	 * scope.
+	 */
+	private Set<NamedTypeReferenceIdentity> externalNamedTypePrerequisites = new LinkedHashSet<>();
 
 	/*
 	 * (non-Javadoc)
@@ -100,6 +113,10 @@ public class Options extends AbstractBean {
 		clone.setCreateIfNotExists(createIfNotExists);
 		clone.setDecorateSchemaName(decorateSchemaName);
 		clone.setSetSearchPathToSchema(setSearchPathToSchema);
+		clone.setRequireResolvedNamedTypeReferences(requireResolvedNamedTypeReferences);
+		clone.setExternalNamedTypePrerequisites(
+				externalNamedTypePrerequisites == null ? new LinkedHashSet<>()
+						: new LinkedHashSet<>(externalNamedTypePrerequisites));
 		return clone;
 	}
 }

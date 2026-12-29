@@ -106,7 +106,8 @@ public abstract class AbstractCreateSchemaFactory<S extends AbstractSqlBuilder<?
 				addCreateSchemaObjectCollection(name, sc, sqlList);
 			}
 		}
-		return sqlList;
+		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(schema, getOptions());
+		return NamedTypeDdlValidator.appendTrailingWarnings(sqlList, warnings);
 	}
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })

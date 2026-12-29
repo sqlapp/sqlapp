@@ -123,14 +123,7 @@ public class GenerateDiffSqlCommand extends AbstractSqlGenerateCommand
 				sqlFactoryRegistry.setOptions(this.getSchemaOptions());
 			}
 			sqlOperations.addAll(TableRenameSql.create(sqlFactoryRegistry, tableRenames));
-			for (final DbObjectDifference difference : differences.getList(State.Deleted)) {
-				final SqlFactory<?> sqlFactory = getSqlFactory(sqlFactoryRegistry, difference);
-				sqlOperations.addAll(sqlFactory.createDiffSql(difference));
-			}
-			for (final DbObjectDifference difference : differences.getList(State.Added, State.Modified)) {
-				final SqlFactory<?> sqlFactory = getSqlFactory(sqlFactoryRegistry, difference);
-				sqlOperations.addAll(sqlFactory.createDiffSql(difference));
-			}
+			sqlOperations.addAll(sqlFactoryRegistry.createDdlDiffSql(differences));
 		}
 	}
 

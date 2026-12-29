@@ -3514,7 +3514,8 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 * @param withRemarks
 	 */
 	public T definition(final Column column, final boolean withRemarks) {
-		if (column.getDataType() == DataType.DOMAIN) {
+		if (column.getDataType() == DataType.DOMAIN && column.getDomainName() == null
+				&& column.getTypeStructure() == null) {
 			this._add(column.getDataTypeName());
 		} else {
 			typeDefinition(column);
@@ -3569,7 +3570,8 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 * @param column カラム
 	 */
 	public T definitionForAlterColumn(final Column column) {
-		if (column.getDataType() == DataType.DOMAIN) {
+		if (column.getDataType() == DataType.DOMAIN && column.getDomainName() == null
+				&& column.getTypeStructure() == null) {
 			this._add(column.getDataTypeName());
 		} else {
 			typeDefinition(column);

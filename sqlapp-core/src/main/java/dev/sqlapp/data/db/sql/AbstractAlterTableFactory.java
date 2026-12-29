@@ -62,7 +62,15 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 		}
 		final DbObjectDifferenceCollection colsDiff = (DbObjectDifferenceCollection) allDiff
 				.get(SchemaObjectProperties.COLUMNS.getLabel());
+		final List<SqlOperation> namedTypeWarnings = new java.util.ArrayList<>();
 		if (colsDiff != null) {
+			final List<dev.sqlapp.data.schemas.DbCommonObject<?>> changedCols = new java.util.ArrayList<>();
+			for (final DbObjectDifference colDiff : colsDiff.getList(State.Added, State.Modified)) {
+				if (colDiff.getTarget() instanceof Column tgtCol) {
+					changedCols.add(tgtCol);
+				}
+			}
+			namedTypeWarnings.addAll(NamedTypeDdlValidator.validateAndCollectWarnings(changedCols, getOptions()));
 			addColumnDefinitions(allDiff, originalTable, table, colsDiff, result);
 		}
 		if (consDiff != null) {
@@ -78,7 +86,7 @@ public abstract class AbstractAlterTableFactory<S extends AbstractSqlBuilder<?>>
 			addPartitionDefinition(allDiff, originalTable, table, (DbObjectDifference) tableProp, result);
 		}
 		addOtherDefinitions(allDiff, originalTable, table, result);
-		return result;
+		return NamedTypeDdlValidator.appendTrailingWarnings(result, namedTypeWarnings);
 	}
 
 	/**

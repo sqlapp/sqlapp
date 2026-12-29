@@ -83,6 +83,11 @@ public class Postgres extends Dialect {
 	}
 
 	@Override
+	public dev.sqlapp.data.schemas.DomainReferenceSemantics getDefaultDomainReferenceSemantics() {
+		return dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME;
+	}
+
+	@Override
 	protected ColumnMigration.Result convertColumnForMigration(final Column source) {
 		if (source.getDataType() != DataType.TIMESTAMPVERSION
 				|| !"TIMESTAMP".equalsIgnoreCase(source.getDataTypeName())) {

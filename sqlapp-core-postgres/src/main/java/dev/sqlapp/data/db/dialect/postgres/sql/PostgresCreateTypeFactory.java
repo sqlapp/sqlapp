@@ -15,6 +15,13 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class PostgresCreateTypeFactory extends AbstractCreateNamedObjectFactory<Type, PostgresSqlBuilder> {
 	@Override
+	public List<SqlOperation> createSql(final Type obj) {
+		final List<SqlOperation> warnings = dev.sqlapp.data.db.sql.NamedTypeDdlValidator
+				.validateAndCollectWarnings(obj, getOptions());
+		return dev.sqlapp.data.db.sql.NamedTypeDdlValidator.appendTrailingWarnings(super.createSql(obj), warnings);
+	}
+
+	@Override
 	protected void addCreateObject(final Type obj, PostgresSqlBuilder builder) {
 		if (!CommonUtils.isEmpty(obj.getDefinition())) {
 			builder._add(obj.getDefinition());
@@ -24,10 +31,7 @@ public class PostgresCreateTypeFactory extends AbstractCreateNamedObjectFactory<
 				._add("(");
 		boolean first = true;
 		for (var column : obj.getColumns()) {
-			builder.comma(!first).name(column).space().typeDefinition(column.getDataType(), column.getDataTypeName(),
-					column.getLength(), column.getScale());
-			if (column.getArrayDimension() > 0)
-				builder._add("[]".repeat(column.getArrayDimension()));
+			builder.comma(!first).name(column).space().typeDefinition(column);
 			first = false;
 		}
 		builder._add(")");

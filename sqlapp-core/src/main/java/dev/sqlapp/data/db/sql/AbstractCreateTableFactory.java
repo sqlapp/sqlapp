@@ -49,6 +49,7 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 	@Override
 	public List<SqlOperation> createSql(final Table table) {
 		validateTableDefinition(table);
+		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(table, getOptions());
 		final List<SqlOperation> sqlList = list();
 		final S builder = createSqlBuilder();
 		addCreateObject(table, builder);
@@ -70,7 +71,7 @@ public abstract class AbstractCreateTableFactory<S extends AbstractSqlBuilder<?>
 		addSql(sqlList, builder, SqlType.CREATE, table);
 		addIndexDefinitions(table, sqlList);
 		addOtherDefinitions(table, sqlList);
-		return sqlList;
+		return NamedTypeDdlValidator.appendTrailingWarnings(sqlList, warnings);
 	}
 
 	/**

@@ -136,7 +136,14 @@ public final class NamedTypeDependencyOrder {
 				target == null ? List.of() : target.getSchemas(), operations);
 	}
 
-	private static List<SqlOperation> orderDiffOperations(final List<Schema> originalSchemas,
+	public static List<SqlOperation> orderDiffOperations(final java.util.Collection<Schema> originalSchemas,
+			final java.util.Collection<Schema> targetSchemas, final List<SqlOperation> operations) {
+		return orderDiffOperationsInternal(
+				originalSchemas == null ? List.of() : new ArrayList<>(originalSchemas),
+				targetSchemas == null ? List.of() : new ArrayList<>(targetSchemas), operations);
+	}
+
+	private static List<SqlOperation> orderDiffOperationsInternal(final List<Schema> originalSchemas,
 			final List<Schema> targetSchemas, final List<SqlOperation> operations) {
 		if (operations == null || operations.isEmpty()) {
 			return operations == null ? List.of() : operations;

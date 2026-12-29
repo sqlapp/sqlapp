@@ -19,6 +19,12 @@ SELECT
 	,dsc.description
 	,t.typbasetype
 	,t.typtype
+	,tn.nspname AS declared_type_schema
+	,en.nspname AS element_type_schema
+	,et.typname AS element_type_name
+	,et.typtype AS element_typtype
+	,ec.relkind AS element_relkind
+	,CASE WHEN t.typelem <> 0 AND t.typinput = 'pg_catalog.array_in'::regproc THEN 1 ELSE 0 END AS is_array_type
 	,seqcls.relname AS sequence_name
 	,seq.seqstart AS identity_start
 	,seq.seqincrement AS identity_increment
@@ -92,6 +98,10 @@ INNER JOIN pg_catalog.pg_type et
   ON (et.oid = CASE WHEN t.typelem <> 0 AND t.typinput = 'pg_catalog.array_in'::regproc THEN t.typelem ELSE t.oid END)
 INNER JOIN pg_catalog.pg_namespace en
   ON (et.typnamespace = en.oid)
+INNER JOIN pg_catalog.pg_namespace tn
+  ON (t.typnamespace = tn.oid)
+LEFT OUTER JOIN pg_catalog.pg_class ec
+  ON (et.typrelid = ec.oid)
 LEFT OUTER JOIN pg_catalog.pg_attrdef def
   ON (a.attrelid=def.adrelid AND a.attnum = def.adnum)
 LEFT OUTER JOIN pg_catalog.pg_description dsc

@@ -120,6 +120,103 @@ public interface SqlFactoryRegistry {
 	}
 
 	/**
+	 * Batch DDL generation for a complete collection of schema objects, sharing
+	 * dependency ordering and named-type validation across the full selection.
+	 */
+	@SuppressWarnings({ "rawtypes", "unchecked" })
+	default List<SqlOperation> createDdlSql(java.util.Collection<? extends dev.sqlapp.data.schemas.DbObject<?>> objects,
+			SqlType ddlType) {
+		if (!NamedTypeDdlValidator.isDdlType(ddlType)) {
+			throw new IllegalArgumentException("createDdlSql requires a DDL SqlType (CREATE, ALTER or DROP): " + ddlType);
+		}
+		if (objects == null || objects.isEmpty()) {
+			return Collections.emptyList();
+		}
+		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(objects, getOptions());
+		final List<dev.sqlapp.data.schemas.DbObject<?>> ordered = new java.util.ArrayList<>(objects);
+		if (ddlType == SqlType.CREATE || ddlType == SqlType.DROP) {
+			final List<dev.sqlapp.data.schemas.AbstractSchemaObject<?>> schemaObjects = new java.util.ArrayList<>();
+			boolean allSchemaObjects = true;
+			for (final var obj : ordered) {
+				if (obj instanceof dev.sqlapp.data.schemas.AbstractSchemaObject<?> so) {
+					schemaObjects.add(so);
+				} else {
+					allSchemaObjects = false;
+					break;
+				}
+			}
+			if (allSchemaObjects && !schemaObjects.isEmpty()) {
+				final List<dev.sqlapp.data.schemas.AbstractSchemaObject<?>> sorted = NamedTypeDependencyOrder
+						.sortForCreate(schemaObjects);
+				if (ddlType == SqlType.DROP) {
+					java.util.Collections.reverse(sorted);
+				}
+				ordered.clear();
+				ordered.addAll(sorted);
+			}
+		}
+		final List<SqlOperation> result = CommonUtils.list();
+		for (final var dbObject : ordered) {
+			final SqlFactory sqlFactory = getSqlFactory(dbObject, ddlType);
+			if (sqlFactory != null) {
+				result.addAll(sqlFactory.createSql(dbObject));
+			}
+		}
+		return NamedTypeDdlValidator.appendTrailingWarnings(result, warnings);
+	}
+
+	/**
+	 * Batch DDL diff generation for a complete difference collection, validating
+	 * and ordering operations across the full selection.
+	 */
+	default List<SqlOperation> createDdlDiffSql(DbObjectDifferenceCollection differences) {
+		if (differences == null || differences.getList().isEmpty()) {
+			return Collections.emptyList();
+		}
+		List<SqlOperation> result = CommonUtils.list();
+		final List<dev.sqlapp.data.schemas.DbCommonObject<?>> targetRoots = new java.util.ArrayList<>();
+		final java.util.Set<dev.sqlapp.data.schemas.Schema> origSchemas = new java.util.LinkedHashSet<>();
+		final java.util.Set<dev.sqlapp.data.schemas.Schema> tgtSchemas = new java.util.LinkedHashSet<>();
+		for (final DbObjectDifference difference : differences.getList(State.Deleted)) {
+			collectSchemaRoot(difference.getOriginal(), origSchemas);
+			final SqlFactory<?> sqlFactory = getSqlFactory(difference);
+			if (sqlFactory != null) {
+				result.addAll(sqlFactory.createDiffSql(difference));
+			}
+		}
+		for (final DbObjectDifference difference : differences.getList(State.Added, State.Modified)) {
+			collectSchemaRoot(difference.getOriginal(), origSchemas);
+			collectSchemaRoot(difference.getTarget(), tgtSchemas);
+			if (difference.getTarget() instanceof dev.sqlapp.data.schemas.DbCommonObject<?> tgt) {
+				targetRoots.add(tgt);
+			}
+			final SqlFactory<?> sqlFactory = getSqlFactory(difference);
+			if (sqlFactory != null) {
+				result.addAll(sqlFactory.createDiffSql(difference));
+			}
+		}
+		if (!origSchemas.isEmpty() || !tgtSchemas.isEmpty()) {
+			result = NamedTypeDependencyOrder.orderDiffOperations(origSchemas, tgtSchemas, result);
+		}
+		final List<SqlOperation> warnings = NamedTypeDdlValidator.validateAndCollectWarnings(targetRoots, getOptions());
+		return NamedTypeDdlValidator.appendTrailingWarnings(result, warnings);
+	}
+
+	private static void collectSchemaRoot(final Object obj,
+			final java.util.Set<dev.sqlapp.data.schemas.Schema> schemas) {
+		if (obj instanceof dev.sqlapp.data.schemas.Schema s) {
+			schemas.add(s);
+		} else if (obj instanceof dev.sqlapp.data.schemas.Catalog c) {
+			schemas.addAll(c.getSchemas());
+		} else if (obj instanceof dev.sqlapp.data.schemas.DbCommonObject<?> d) {
+			final dev.sqlapp.data.schemas.Schema ancestor = d.getAncestor(dev.sqlapp.data.schemas.Schema.class);
+			if (ancestor != null) {
+				schemas.add(ancestor);
+			}
+		}
+	}
+
+	/**
 	 * Difference用Operationを取得します
 	 * 
 	 * @return Operation

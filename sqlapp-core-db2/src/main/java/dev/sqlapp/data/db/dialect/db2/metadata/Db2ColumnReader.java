@@ -182,6 +182,18 @@ public class Db2ColumnReader extends ColumnReader {
 				obj.setDataTypeName(
 						dev.sqlapp.data.db.dialect.db2.util.Db2CreationContext.qualified(typeSchema, productDataType));
 				obj.setLength((Long) null).setScale(null);
+				String metatype = rs.contains("type_metatype") ? trim(getString(rs, "type_metatype")) : null;
+				String writtenSchema = java.util.Objects.equals(obj.getSchemaName(), typeSchema) ? null : typeSchema;
+				if ("A".equals(metatype) || "L".equals(metatype) || "T".equals(metatype)) {
+					obj.setDomainName(productDataType).setDomainSchemaName(writtenSchema)
+							.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME);
+					obj.setDataType(dev.sqlapp.data.db.datatype.DataType.DOMAIN);
+					obj.setOctetLength((Long) null);
+				} else if ("C".equals(metatype) || "F".equals(metatype) || "R".equals(metatype)) {
+					obj.setTypeStructure(
+							dev.sqlapp.data.schemas.TypeStructure.namedType(writtenSchema, productDataType));
+					obj.setOctetLength((Long) null);
+				}
 			}
 			String codepage = getString(rs, "CODEPAGE");
 			if (codepage != null)

@@ -1,4 +1,4 @@
-SELECT * FROM (
+SELECT fields.*, dt.METATYPE AS type_metatype FROM (
   SELECT a.TYPESCHEMA AS schema_name, a.TYPENAME AS type_name, a.ATTR_NAME AS column_name,
          a.ATTR_TYPENAME AS data_type, a.ATTR_TYPESCHEMA AS data_type_schema,
          a.ATTR_TYPEMODULENAME AS data_type_module,
@@ -25,5 +25,10 @@ SELECT * FROM (
     AND a.TYPENAME IN /*typeName*/('%')
     /*end*/
 ) fields
+LEFT OUTER JOIN SYSCAT.DATATYPES dt
+  ON (fields.data_type_schema = dt.TYPESCHEMA
+  AND fields.data_type = dt.TYPENAME
+  AND fields.data_type_module IS NULL
+  AND dt.TYPEMODULENAME IS NULL)
 ORDER BY fields.schema_name, fields.type_name, fields.ORDINAL
 WITH UR

@@ -238,12 +238,20 @@ public final class Column extends AbstractColumn<Column>
 		if (this.getArrayDimension() > 0) {
 			return DEFAULT_CONVERTER;
 		}
-		if (this.getDataType() != null) {
-			if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
-				return new IntervalColumnConverter(this.getDataType());
+		final AbstractColumn<?> valueTypeSource = effectiveValueTypeSource();
+		if (valueTypeSource == null) {
+			return DEFAULT_CONVERTER;
+		}
+		if (valueTypeSource.getArrayDimension() > 0) {
+			return DEFAULT_CONVERTER;
+		}
+		final DataType effectiveDataType = valueTypeSource.getDataType();
+		if (effectiveDataType != null && effectiveDataType != DataType.DOMAIN) {
+			if (effectiveDataType.getMetaTtype() == MetaType.INTERVAL) {
+				return new IntervalColumnConverter(effectiveDataType);
 			}
 			final Converters registry = fallback != null ? fallback : Converters.standard();
-			final ConvertObject<?> resolved = registry.getConverter(this.getDataType().getDefaultClass());
+			final ConvertObject<?> resolved = registry.getConverter(effectiveDataType.getDefaultClass());
 			if (resolved != null) {
 				return resolved;
 			}
@@ -271,16 +279,53 @@ public final class Column extends AbstractColumn<Column>
 		if (this.getArrayDimension() > 0) {
 			return (Formatter<Object>) registry::convertString;
 		}
-		if (this.getDataType() != null) {
-			if (this.getDataType().getMetaTtype() == MetaType.INTERVAL) {
-				return new IntervalColumnConverter(this.getDataType());
+		final AbstractColumn<?> valueTypeSource = effectiveValueTypeSource();
+		if (valueTypeSource == null) {
+			return DEFAULT_CONVERTER;
+		}
+		if (valueTypeSource.getArrayDimension() > 0) {
+			return (Formatter<Object>) registry::convertString;
+		}
+		final DataType effectiveDataType = valueTypeSource.getDataType();
+		if (effectiveDataType != null && effectiveDataType != DataType.DOMAIN) {
+			if (effectiveDataType.getMetaTtype() == MetaType.INTERVAL) {
+				return new IntervalColumnConverter(effectiveDataType);
 			}
-			final Formatter<?> resolved = registry.getConverter(this.getDataType().getDefaultClass());
+			final Formatter<?> resolved = registry.getConverter(effectiveDataType.getDefaultClass());
 			if (resolved != null) {
 				return resolved;
 			}
 		}
 		return DEFAULT_CONVERTER;
+	}
+
+	/**
+	 * For a valid resolved TYPE_NAME Domain binding, derives value conversion from
+	 * the target Domain (or selected component) rather than the column's DOMAIN
+	 * marker. ASSOCIATION and unknown usage semantics keep the physical column.
+	 */
+	private AbstractColumn<?> effectiveValueTypeSource() {
+		final NamedTypeReferenceResolution res = inspectNamedTypeReference();
+		if (!res.isValidBinding()) {
+			return this;
+		}
+		if (res.effectiveSemantics() != DomainReferenceSemantics.TYPE_NAME) {
+			// ASSOCIATION and unknown usage semantics keep physical column conversion.
+			return this;
+		}
+		if (res.identity().kind() != NamedTypeReferenceKind.DOMAIN) {
+			return null;
+		}
+		if (res.status() != NamedTypeReferenceStatus.RESOLVED) {
+			return null;
+		}
+		if (res.targetComponent() != null) {
+			return res.targetComponent();
+		}
+		if (res.target() instanceof Domain domain) {
+			return domain;
+		}
+		return null;
 	}
 
 	public Column setConverter(final ConvertObject<?> converter) {

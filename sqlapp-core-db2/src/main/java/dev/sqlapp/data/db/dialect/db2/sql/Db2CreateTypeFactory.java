@@ -23,6 +23,8 @@ public class Db2CreateTypeFactory extends SimpleSqlFactory<Type, Db2SqlBuilder> 
 	@Override
 	public List<SqlOperation> createSql(Type type) {
 		validate(type, getDialect());
+		final List<SqlOperation> warnings = dev.sqlapp.data.db.sql.NamedTypeDdlValidator
+				.validateAndCollectWarnings(type, getOptions());
 		List<SqlOperation> result = new ArrayList<>();
 		String name = Db2CreationContext.qualified(type.getSchemaName(), type.getName());
 		if (!type.getDefinition().isEmpty()) {
@@ -77,7 +79,7 @@ public class Db2CreateTypeFactory extends SimpleSqlFactory<Type, Db2SqlBuilder> 
 					createSqlBuilder()
 							._add("COMMENT ON TYPE " + name + " IS '" + type.getRemarks().replace("'", "''") + "'"),
 					SqlType.SET_COMMENT, type);
-		return result;
+		return dev.sqlapp.data.db.sql.NamedTypeDdlValidator.appendTrailingWarnings(result, warnings);
 	}
 
 	@Override
@@ -101,9 +103,21 @@ public class Db2CreateTypeFactory extends SimpleSqlFactory<Type, Db2SqlBuilder> 
 	/** Module members may resolve an earlier published local type here. */
 	protected String renderFieldType(Type type, TypeColumn field) {
 		var fields = field.getSpecifics();
-		String schema = fields.get("DB2_TYPE_SCHEMA");
 		if (fields.containsKey("DB2_TYPE_MODULE"))
 			throw unsupported(type);
+		if (field.getTypeStructure() != null
+				&& field.getTypeStructure().kind() == dev.sqlapp.data.schemas.TypeStructure.Kind.TYPE) {
+			var nt = field.getTypeStructure().namedType();
+			String effSchema = nt.schemaName() != null ? nt.schemaName() : type.getSchemaName();
+			return effSchema != null ? Db2CreationContext.qualified(effSchema, nt.name())
+					: Db2CreationContext.identifier(nt.name());
+		}
+		if (field.getDomainName() != null) {
+			String effSchema = field.getDomainSchemaName() != null ? field.getDomainSchemaName() : type.getSchemaName();
+			return effSchema != null ? Db2CreationContext.qualified(effSchema, field.getDomainName())
+					: Db2CreationContext.identifier(field.getDomainName());
+		}
+		String schema = fields.get("DB2_TYPE_SCHEMA");
 		if (schema != null && !"SYSIBM".equals(schema))
 			return Db2CreationContext.qualified(schema, fields.get("TYPENAME"));
 		var components = new HashMap<String, String>(field.getSpecifics());

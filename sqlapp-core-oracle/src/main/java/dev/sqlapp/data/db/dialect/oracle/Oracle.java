@@ -64,6 +64,11 @@ public class Oracle extends Dialect {
 		return migrateNativeTimestamp(source, 6, false, "SYSTIMESTAMP");
 	}
 
+	@Override
+	public dev.sqlapp.data.schemas.DomainReferenceSemantics getDefaultDomainReferenceSemantics() {
+		return dev.sqlapp.data.schemas.DomainReferenceSemantics.ASSOCIATION;
+	}
+
 	/**
 	 * serialVersionUID
 	 */

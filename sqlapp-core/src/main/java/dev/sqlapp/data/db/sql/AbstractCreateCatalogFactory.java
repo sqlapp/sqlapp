@@ -170,7 +170,7 @@ public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<
 							combined.addAll(sorted);
 						}
 					}
-					final List<AbstractSchemaObject<?>> ordered = NamedTypeDependencyOrder.sortForCreate(combined);
+					final List<AbstractSchemaObject<?>> ordered = schemaFactory.sortTypesAndDomains(null, combined);
 					for (final AbstractSchemaObject<?> obj : ordered) {
 						final SqlFactory factory = this.getSqlFactoryRegistry().getSqlFactory(obj, SqlType.CREATE);
 						sqlList.addAll(factory.createSql(obj));

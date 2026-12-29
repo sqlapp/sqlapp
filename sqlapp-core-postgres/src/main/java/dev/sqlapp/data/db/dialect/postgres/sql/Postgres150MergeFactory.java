@@ -37,6 +37,16 @@ public class Postgres150MergeFactory extends AbstractMergeFactory<PostgresSqlBui
 	 */
 	@Override
 	protected String getSourceValueType(final Column column) {
+		final var res = column.inspectNamedTypeReference();
+		if (res.isValidBinding()) {
+			if (res.effectiveSemantics() != dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME) {
+				return null;
+			}
+			final PostgresSqlBuilder builder = createSqlBuilder();
+			builder.typeDefinition(column);
+			final String rendered = builder.toString().trim();
+			return rendered.isEmpty() ? null : rendered;
+		}
 		final DataType dataType = column.getDataType();
 		if (dataType == null || dataType == DataType.DOMAIN || column.getDomainName() != null
 				|| column.getTypeStructure() != null
