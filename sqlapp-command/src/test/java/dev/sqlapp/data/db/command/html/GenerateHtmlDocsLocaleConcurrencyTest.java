@@ -169,4 +169,54 @@ class GenerateHtmlDocsLocaleConcurrencyTest {
 			Locale.setDefault(originalDefault);
 		}
 	}
+
+	@Test
+	void erDiagramVirtualForeignKeyLabelFollowsLocale(@TempDir final Path tempDir) throws Exception {
+		final Catalog catalog = new Catalog("demo");
+		final Schema schema = new Schema("public");
+		final Table customers = new Table("customers");
+		final Column customerId = new Column("id").setDataType(DataType.INT);
+		customers.getColumns().add(customerId);
+		customers.setPrimaryKey(customerId);
+		final Table orders = new Table("orders");
+		final Column orderId = new Column("id").setDataType(DataType.INT);
+		final Column orderCustomerId = new Column("customer_id").setDataType(DataType.INT);
+		orders.getColumns().add(orderId);
+		orders.getColumns().add(orderCustomerId);
+		orders.setPrimaryKey(orderId);
+		orders.getConstraints().addForeignKeyConstraint("fk_orders_customers", orderCustomerId, customerId)
+				.setVirtual(true);
+		schema.getTables().add(customers);
+		schema.getTables().add(orders);
+		catalog.getSchemas().add(schema);
+
+		final Path schemaXml = tempDir.resolve("catalog.xml");
+		catalog.writeXml(schemaXml.toFile());
+
+		final Path enDir = Files.createDirectories(tempDir.resolve("en"));
+		final GenerateHtmlDocsCommand enCmd = new GenerateHtmlDocsCommand();
+		enCmd.setTargetFile(schemaXml.toFile());
+		enCmd.setOutputDirectory(enDir.toFile());
+		enCmd.setMultiThread(false);
+		enCmd.setLocale(Locale.ENGLISH);
+		enCmd.run();
+
+		final Path jaDir = Files.createDirectories(tempDir.resolve("ja"));
+		final GenerateHtmlDocsCommand jaCmd = new GenerateHtmlDocsCommand();
+		jaCmd.setTargetFile(schemaXml.toFile());
+		jaCmd.setOutputDirectory(jaDir.toFile());
+		jaCmd.setMultiThread(false);
+		jaCmd.setLocale(Locale.JAPANESE);
+		jaCmd.run();
+
+		for (final String diagram : List.of("_summary_relations_large.svg", "_summary_relations_small.svg",
+				"public_orders.svg")) {
+			final String enSvg = Files.readString(enDir.resolve("diagrams").resolve(diagram), StandardCharsets.UTF_8);
+			final String jaSvg = Files.readString(jaDir.resolve("diagrams").resolve(diagram), StandardCharsets.UTF_8);
+			assertTrue(enSvg.contains(">Virtual<"), diagram + ": " + enSvg);
+			assertFalse(enSvg.contains(">仮想<"), diagram + ": " + enSvg);
+			assertTrue(jaSvg.contains(">仮想<"), diagram + ": " + jaSvg);
+			assertFalse(jaSvg.contains(">Virtual<"), diagram + ": " + jaSvg);
+		}
+	}
 }

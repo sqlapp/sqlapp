@@ -197,7 +197,7 @@ tasks.named('generateHtmlDocs') {
  | `foreignKeyDefinitionDirectory` | `DirectoryProperty` | オプションの仮想外部キー定義 | 
  | `viewpointsFile` | `RegularFileProperty` | オプションの外部視点の定義 | 
  | `viewpointId` | `Property<String>` | 名前付きビューポイントを選択します | 
- | `locale` | `Property<String>` | 見出しとメニューラベルに使う BCP 47 言語タグ（既定は JVM の既定ロケール。対応バンドル: `en`、`ja`、`de`、`fr`、`zh-CN`。未対応の言語は基底の英語バンドルにフォールバックします） | 
+ | `locale` | `Property<String>` | 見出し・メニューラベル・ER 図の仮想外部キーラベルに使う BCP 47 言語タグ（既定は JVM の既定ロケール。対応バンドル: `en`、`ja`、`de`、`fr`、`zh-CN`。未対応の言語は基底の英語バンドルにフォールバックします） | 
  | `multiThread` | `Property<Boolean>` | オプションのコマンドスレッドオーバーライド | 
  | `renderOptions` | `Property<RenderOptionExtension>` | 高度なレンダリング設定 | 
 

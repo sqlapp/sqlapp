@@ -42,9 +42,9 @@ Two behavior changes apply even when `SqlappConfig` is not customized:
   ClickHouse columns without a native type name now display booleans as `true`
   instead of `1`, timestamps with a trailing `.0`, `DATE` columns given a
   `Timestamp` with the time component included, and `TIME` values as `10:15:30`
-  instead of `1970-01-01 10:15:30`. On the `standard` dialect,
-  displaying a `java.sql.Time` for a `TIME WITH TIME ZONE` column or a `byte[]`
-  for a `UUID` column now throws instead of producing a fallback string.
+  instead of `1970-01-01 10:15:30`. On the `standard` dialect, passing a
+  non-UUID `byte[]` (neither 16 binary bytes nor ASCII UUID text) for a `UUID`
+  column now throws instead of producing a Base64 fallback string.
 
 ## Logical names of tables in Schema XML
 

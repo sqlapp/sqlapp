@@ -75,6 +75,7 @@ import dev.sqlapp.elk.NameMode;
 import dev.sqlapp.elk.SVGDrawMode;
 import dev.sqlapp.elk.TableSvgCreator;
 import dev.sqlapp.elk.TableSvgCreator.SVGResult;
+import dev.sqlapp.elk.schemas.ForeignKeyConstraintBuilder;
 import dev.sqlapp.elk.schemas.TableNode;
 import dev.sqlapp.elk.util.SchemaElkUtils;
 import dev.sqlapp.util.CommonUtils;
@@ -580,7 +581,16 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 		svgCreator.setUrlFunction(t -> {
 			return FileUtils.combinePath(CommonUtils.coalesce(path, ""), TABLE_HTML_FUNCTION.apply(t) + ".html");
 		});
-		svgCreator.setTableNodeConsumer(consumer);
+		final String virtualLabel = HtmlUtils.getMessage("Virtual");
+		svgCreator.setTableNodeConsumer(tableNode -> {
+			if (consumer != null) {
+				consumer.accept(tableNode);
+			}
+			final ForeignKeyConstraintBuilder fkBuilder = tableNode.getForeignKeyBuilder();
+			if (fkBuilder != null) {
+				fkBuilder.setVirtual(fk -> fk.isVirtual() ? virtualLabel : null);
+			}
+		});
 		return svgCreator;
 	}
 
