@@ -19,6 +19,7 @@
 
 package dev.sqlapp.data.db.command.html;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -135,6 +137,36 @@ class GenerateHtmlDocsLocaleConcurrencyTest {
 			assertFalse(callerPool.isShutdown());
 		} finally {
 			callerPool.shutdownNow();
+		}
+	}
+
+	@Test
+	void unsupportedLocaleFallsBackToBaseBundleRegardlessOfJvmDefault(@TempDir final Path tempDir) throws Exception {
+		final Locale originalDefault = Locale.getDefault();
+		Locale.setDefault(Locale.JAPANESE);
+		try {
+			final Path schemaXml = tempDir.resolve("catalog.xml");
+			sampleCatalog().writeXml(schemaXml.toFile());
+
+			for (final Locale unsupported : List.of(Locale.ITALIAN, Locale.forLanguageTag("zh-TW"))) {
+				final Path outDir = Files.createDirectories(tempDir.resolve(unsupported.toLanguageTag()));
+				final GenerateHtmlDocsCommand cmd = new GenerateHtmlDocsCommand();
+				cmd.setTargetFile(schemaXml.toFile());
+				cmd.setOutputDirectory(outDir.toFile());
+				cmd.setMultiThread(false);
+				cmd.setLocale(unsupported);
+				cmd.run();
+
+				final String tablesHtml = Files.readString(outDir.resolve("tables.html"), StandardCharsets.UTF_8);
+				assertTrue(tablesHtml.contains("Tables"), unsupported + ": " + tablesHtml);
+				assertFalse(tablesHtml.contains("テーブル"), unsupported + ": " + tablesHtml);
+			}
+
+			final String zhCnTables = ScopedValue.where(HtmlUtils.ACTIVE_LOCALE, Locale.forLanguageTag("zh-CN"))
+					.call(() -> HtmlUtils.getMessage("Tables"));
+			assertEquals("表", zhCnTables);
+		} finally {
+			Locale.setDefault(originalDefault);
 		}
 	}
 }

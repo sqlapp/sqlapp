@@ -115,8 +115,9 @@ Open `index.html` in the configured output directory. The minimum configuration
 needs only `targetFile` and `outputDirectory`; all enrichment inputs are
 optional. Generation reads the saved XML and does not connect to the database.
 
-`locale` selects the BCP 47 language tag used for headings, menu labels and
-virtual foreign-key labels (for example `en`, `ja`, `de`, `fr`, `zh-CN`). In
+`locale` selects the BCP 47 language tag used for headings and menu labels.
+Bundled translations are `en`, `ja`, `de`, `fr` and `zh-CN`; unsupported locales
+fall back to the base English bundle regardless of the JVM default locale. In
 Gradle it defaults to the JVM default locale as a task input and rejects
 malformed tags. In Java, set `GenerateHtmlDocsCommand.setLocale(Locale)` per
 command or `SqlappConfig.builder().locale(Locale)` as the process-wide default

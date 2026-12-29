@@ -306,12 +306,15 @@ public class HtmlUtils {
 
 	static final ScopedValue<Locale> ACTIVE_LOCALE = ScopedValue.newInstance();
 
+	private static final ResourceBundle.Control NO_FALLBACK_CONTROL = ResourceBundle.Control
+			.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT);
+
 	protected static ResourceBundle getResourceBundle() {
 		final Locale activeLocale = ACTIVE_LOCALE.isBound()
 				? ACTIVE_LOCALE.get()
 				: SqlappConfig.getDefault().getEffectiveLocale();
 		final String path = HtmlUtils.class.getPackageName();
-		return ResourceBundle.getBundle(path + ".resources.messages", activeLocale);
+		return ResourceBundle.getBundle(path + ".resources.messages", activeLocale, NO_FALLBACK_CONTROL);
 	}
 
 	public static String getMessage(String key) {

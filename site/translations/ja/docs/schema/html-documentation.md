@@ -70,7 +70,7 @@ tasks.named('generateHtmlDocs') {
 
 構成された出力ディレクトリで `index.html` を開きます。最小構成には `targetFile` と `outputDirectory` のみが必要です。すべてのエンリッチメント入力はオプションです。生成は保存された XML を読み取り、データベースには接続しません。
 
-`locale` は、見出し・メニューラベル・仮想外部キーラベルに使う BCP 47 言語タグ（例: `en`, `ja`, `de`, `fr`, `zh-CN`）を指定します。Gradle では JVM の既定ロケールがタスク入力の既定値になり、不正なタグはエラーになります。Java からはコマンド単位で `GenerateHtmlDocsCommand.setLocale(Locale)` を設定するか、HTML ドキュメントのプロセス既定値として `SqlappConfig.builder().locale(Locale)` を設定できます。異なるロケールの複数コマンドを同時に実行できます。
+`locale` は、見出しとメニューラベルに使う BCP 47 言語タグを指定します。同梱されている対応言語は `en`、`ja`、`de`、`fr`、`zh-CN` で、未対応の言語を指定した場合は JVM の既定ロケールに関わらず基底の英語バンドルにフォールバックします。Gradle では JVM の既定ロケールがタスク入力の既定値になり、不正なタグはエラーになります。Java からはコマンド単位で `GenerateHtmlDocsCommand.setLocale(Locale)` を設定するか、HTML ドキュメントのプロセス既定値として `SqlappConfig.builder().locale(Locale)` を設定できます。異なるロケールの複数コマンドを同時に実行できます。
 
 完全な Gradle プロパティ テーブルについては [Schema XML、SQL、および HTML タスク](../gradle-plugin/schema-sql-and-html.md) を、Java の直接使用については [コマンド API の開始](../getting-started/command-api.md#generate-html-without-a-database-connection) を参照してください。
 

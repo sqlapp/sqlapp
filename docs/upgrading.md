@@ -20,6 +20,8 @@ and process-wide `dev.sqlapp.config.SqlappConfig`:
 | `CommandDefaultUtils` | `SqlappConfig.builder()` connection/commit/rollback handlers, or per-command setters on `AbstractDataSourceCommand` |
 | `DataSourceConnectionUtils.set*Handler(...)` | `SqlappConfig.builder()` connection/release/exception handlers |
 | `HtmlUtils.setLocale(Locale)` | `GenerateHtmlDocsCommand.setLocale(Locale)`, Gradle `generateHtmlDocs.locale`, or `SqlappConfig.builder().locale(...)` |
+| `GenerateHtmlDocsCommand.virtualForeignKeyLabel` / `GenerateHtmlDocsTask.virtualForeignKeyLabel` | Removed (the property had no effect on generated HTML or ER diagrams) |
+| `GenerateHtmlDocsCommand.getMessage(...)` / `getResourceBundle(Locale)` | Use `HtmlUtils.getMessage(...)` |
 | `MvelUtils.setDefaultEncoding(String)` | Pass the encoding explicitly to `MvelUtils.readFileAsText(path, encoding)` or `MvelUtils.getReader(path, encoding)` |
 
 `SqlappConfig.locale` currently applies to HTML documentation generation.
@@ -38,7 +40,9 @@ Two behavior changes apply even when `SqlappConfig` is not customized:
   Pass an explicit no-op lambda such as `conn -> {}` to disable a handler.
 - **Display formatting differences in `Dialect.getValueForDisplay`.**
   ClickHouse columns without a native type name now display booleans as `true`
-  instead of `1` and timestamps with a trailing `.0`. On the `standard` dialect,
+  instead of `1`, timestamps with a trailing `.0`, `DATE` columns given a
+  `Timestamp` with the time component included, and `TIME` values as `10:15:30`
+  instead of `1970-01-01 10:15:30`. On the `standard` dialect,
   displaying a `java.sql.Time` for a `TIME WITH TIME ZONE` column or a `byte[]`
   for a `UUID` column now throws instead of producing a fallback string.
 

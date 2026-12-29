@@ -287,6 +287,7 @@ site's pages, table details, ER navigation and output layout.
 | `foreignKeyDefinitionDirectory` | `DirectoryProperty` | Optional virtual foreign-key definitions |
 | `viewpointsFile` | `RegularFileProperty` | Optional external viewpoint definitions |
 | `viewpointId` | `Property<String>` | Select a named viewpoint |
+| `locale` | `Property<String>` | BCP 47 language tag for headings and menu labels (defaults to the JVM default locale; supported bundles: `en`, `ja`, `de`, `fr`, `zh-CN`; unsupported locales fall back to the base English bundle) |
 | `multiThread` | `Property<Boolean>` | Optional command threading override |
 | `renderOptions` | `Property<RenderOptionExtension>` | Advanced rendering configuration |
 

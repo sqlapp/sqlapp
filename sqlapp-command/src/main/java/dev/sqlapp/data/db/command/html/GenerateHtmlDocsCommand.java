@@ -29,7 +29,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Properties;
-import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -62,7 +61,6 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.AbstractDbObject;
 import dev.sqlapp.data.schemas.Catalog;
-import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.SchemaUtils;
@@ -131,9 +129,6 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 
 	private Locale locale;
 
-	private Function<ForeignKeyConstraint, String> virtualForeignKeyLabel = fk -> getMessage(resolveEffectiveLocale(),
-			"Virtual");
-
 	private int cpu;
 
 	private StyleRenderer styleRenderer = new StyleRenderer();
@@ -146,26 +141,8 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 
 	private List<ViewpointDocument> viewpointDocuments = CommonUtils.list();
 
-	public static ResourceBundle getResourceBundle(Locale locale) {
-		String path = GenerateHtmlDocsCommand.class.getPackageName();
-		ResourceBundle resourceBundle = ResourceBundle.getBundle(path + ".messages", locale);
-		return resourceBundle;
-	}
-
 	private Locale resolveEffectiveLocale() {
 		return locale != null ? locale : SqlappConfig.getDefault().getEffectiveLocale();
-	}
-
-	public static String getMessage(String key) {
-		final Locale activeLocale = HtmlUtils.ACTIVE_LOCALE.isBound()
-				? HtmlUtils.ACTIVE_LOCALE.get()
-				: SqlappConfig.getDefault().getEffectiveLocale();
-		return getMessage(activeLocale, key);
-	}
-
-	public static String getMessage(Locale locale, String key) {
-		String value = getResourceBundle(locale).getString(key);
-		return value;
 	}
 
 	TableFileReader createTableFileReader() {
@@ -925,17 +902,6 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 			}
 		}
 		FileUtils.writeText(file, "UTF8", texts.toArray(new String[0]));
-	}
-
-	public void setVirtualForeignKeyLabel(Function<ForeignKeyConstraint, String> virtualForeignKeyLabel) {
-		this.virtualForeignKeyLabel = virtualForeignKeyLabel;
-	}
-
-	/**
-	 * @param virtualForeignKeyLabel the virtualForeignKeyLabel to set
-	 */
-	public void setVirtualForeignKeyLabel(String virtualForeignKeyLabel) {
-		this.virtualForeignKeyLabel = fk -> virtualForeignKeyLabel;
 	}
 
 }
