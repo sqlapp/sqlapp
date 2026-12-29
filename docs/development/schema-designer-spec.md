@@ -5,6 +5,7 @@
 Status: stages 1 (view) and 2 (edit) are implemented. Of stage 3, the rename file and the
 comparison inputs are implemented; the hand-over to the migration plan follows after
 [named type references](named-type-references-spec.md). Stage 4 is open. Updated: 2026-12-29.
+Open tasks and working notes: [continuation](schema-designer-continuation.md).
 
 Agreed with the maintainer on 2026-12-28:
 
