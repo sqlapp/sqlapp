@@ -98,6 +98,13 @@ release checklist must record which integration suites were actually run.
 | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 image (`vertica-jdbc:25.3.0-0`), including retention-based partition maintenance (`DROP_PARTITION` and `MOVE`) | Partition maintenance requires 25.1+ (`Vertica25_1`; older versions are `UNSUPPORTED`). Projection, segmentation, KSAFE, flex-table, and external-table work remains deferred. |
 
 
+SQL Server synonym CREATE/DROP and target replacement support 2005 and later.
+On 2026-12-30, `SqlServerSynonymDockerTest` passed on disposable 2017 and 2025
+containers, covering metadata recreation, quoted names, target changes,
+missing CREATE permission, lost grants and rollback. SQL Server 2005–2016,
+remote linked-server target access and Azure services were not run for this
+feature. See the [synonym scope](../sqlapp-core-sqlserver/README.md#synonyms-sql-server-2005-and-later).
+
 ## YSQL completion scope
 
 The ordinary relational metadata/recreation and COPY/UPSERT migration scope is

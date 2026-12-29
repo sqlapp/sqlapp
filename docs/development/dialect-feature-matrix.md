@@ -23,6 +23,8 @@ The working tree contained uncommitted work, which is counted: openGauss synonym
 
 Source review on 2026-12-29 corrected openGauss Package to `OK`; the rest of the compiled inventory above was not rerun.
 
+SQL Server Synonym was updated to `OK` on 2026-12-30 after adding CREATE, DROP and target replacement for SQL Server 2005 and later. See the [module scope and limitations](../../sqlapp-core-sqlserver/README.md#synonyms-sql-server-2005-and-later). This object is excluded from the summary counts.
+
 ## Summary
 
 Number of features by mark, without the table of objects that PostgreSQL does not have. `N/A` includes `—`. Because the features are chosen from the PostgreSQL side, the numbers do not measure the quality of a dialect.
@@ -155,7 +157,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
-| SQL Server | N/A | Read | N/A | Read | TODO | N/A |
+| SQL Server | N/A | OK | N/A | Read | TODO | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
 | Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |

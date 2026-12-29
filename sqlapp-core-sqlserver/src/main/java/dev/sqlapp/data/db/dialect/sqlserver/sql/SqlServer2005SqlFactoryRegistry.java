@@ -30,6 +30,8 @@ import dev.sqlapp.data.schemas.PartitionFunction;
 import dev.sqlapp.data.schemas.PartitionScheme;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.Procedure;
+import dev.sqlapp.data.schemas.State;
+import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.Trigger;
 import dev.sqlapp.data.schemas.View;
@@ -53,6 +55,9 @@ public class SqlServer2005SqlFactoryRegistry extends SqlServerSqlFactoryRegistry
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(Synonym.class, SqlType.CREATE, SqlServer2005CreateSynonymFactory.class);
+		registerSqlFactory(Synonym.class, SqlType.ALTER, SqlServer2005AlterSynonymFactory.class);
+		registerSqlFactory(Synonym.class, SqlType.DROP, SqlServer2005DropSynonymFactory.class);
 		registerSqlFactory(CheckConstraint.class, SqlType.CREATE, SqlServer2005CreateCheckConstraintFactory.class);
 		registerSqlFactory(ForeignKeyConstraint.class, SqlType.CREATE,
 				SqlServer2005CreateForeignKeyConstraintFactory.class);
@@ -84,4 +89,11 @@ public class SqlServer2005SqlFactoryRegistry extends SqlServerSqlFactoryRegistry
 		registerSqlFactory(PartitionFunction.class, SqlType.ALTER, SqlServer2005AlterPartitionFunctionFactory.class);
 	}
 
+	@Override
+	protected void initializeAllStateSqls() {
+		super.initializeAllStateSqls();
+		registerSqlFactory(Synonym.class, State.Added, SqlType.CREATE);
+		registerSqlFactory(Synonym.class, State.Deleted, SqlType.DROP);
+		registerSqlFactory(Synonym.class, State.Modified, SqlType.ALTER);
+	}
 }

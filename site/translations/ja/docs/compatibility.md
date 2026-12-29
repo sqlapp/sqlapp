@@ -87,6 +87,13 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 イメージ（`vertica-jdbc:25.3.0-0`）。保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を含む | パーティション保守には 25.1 以降（`Vertica25_1`）が必要で、旧バージョンは `UNSUPPORTED`。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 
 
 
+SQL Server のシノニムの CREATE／DROP と参照先の置換は 2005 以降に対応します。
+2026-12-30 に使い捨ての 2017／2025 コンテナで `SqlServerSynonymDockerTest` が成功し、
+メタデータからの再作成、引用符付きの名前、参照先変更、CREATE 権限不足、
+付与済み権限の消失とロールバックを確認しました。この機能では SQL Server
+2005～2016、リンクサーバー上の参照先へのアクセス、Azure サービスは実行していません。
+[シノニムの対応範囲](../sqlapp-core-sqlserver/README.md#synonyms-sql-server-2005-and-later)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。

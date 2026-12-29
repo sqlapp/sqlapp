@@ -23,6 +23,8 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 
 2026-12-29 のソース確認で、openGauss のパッケージを `OK` に修正しました。上記のコンパイル済みコードからの一覧取得は再実行していません。
 
+2026-12-30 に SQL Server 2005 以降の CREATE・DROP・参照先の置換を追加し、SQL Server のシノニムを `OK` に更新しました。[モジュールの対応範囲と制限](../../sqlapp-core-sqlserver/README.md#synonyms-sql-server-2005-and-later)を参照してください。このオブジェクトは集計対象外です。
+
 ## 集計 {#summary}
 
 記号ごとの機能数です。「PostgreSQL にないオブジェクト」の表は含みません。`N/A` には `—` を含みます。機能は PostgreSQL 側から選んでいるため、この数は Dialect の品質を示すものではありません。
@@ -155,7 +157,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
-| SQL Server | N/A | Read | N/A | Read | TODO | N/A |
+| SQL Server | N/A | OK | N/A | Read | TODO | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
 | Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
