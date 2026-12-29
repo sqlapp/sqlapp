@@ -41,7 +41,7 @@ import dev.sqlapp.util.CommonUtils;
 public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<?>>
 		extends SimpleSqlFactory<Catalog, S> {
 
-	private static final Set<String> createCollectionOrder = CommonUtils.linkedSet();
+	private final Set<String> createCollectionOrder = CommonUtils.linkedSet();
 
 	public AbstractCreateCatalogFactory() {
 		initialize();

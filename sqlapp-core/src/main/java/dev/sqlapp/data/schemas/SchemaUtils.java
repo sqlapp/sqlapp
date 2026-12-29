@@ -38,7 +38,9 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -348,8 +350,17 @@ public class SchemaUtils {
 		}
 	}
 
-	private static final Map<String, Factory<? extends DbCommonObject<?>>> FACTORYS = CommonUtils.upperMap();
-	private static final Set<Class<?>> CLASSES = CommonUtils.set();
+	private static final class FactoryHolder {
+		static final Map<String, Factory<? extends DbCommonObject<?>>> FACTORYS = createFactories();
+
+		private static Map<String, Factory<? extends DbCommonObject<?>>> createFactories() {
+			final Map<String, Factory<? extends DbCommonObject<?>>> factories = new HashMap<>();
+			for (final DbObjects enm : DbObjects.values()) {
+				registerFactory(factories, enm.getType());
+			}
+			return Map.copyOf(factories);
+		}
+	}
 
 	/**
 	 * 指定した名称のオブジェクトを作成します
@@ -358,50 +369,26 @@ public class SchemaUtils {
 	 */
 	@SuppressWarnings("unchecked")
 	public static <V extends DbCommonObject<?>> V createInstance(final String name) {
-		if (FACTORYS.size() == 0) {
-			loadFactories();
-		}
-		final Factory<? extends DbCommonObject<?>> factory = FACTORYS.get(name);
+		final Factory<? extends DbCommonObject<?>> factory = name == null ? null
+				: FactoryHolder.FACTORYS.get(name.toUpperCase(Locale.ROOT));
 		if (factory == null) {
 			throw new UnsupportedOperationException(name + " does not support.");
 		}
 		return (V) factory.newInstance();
 	}
 
-	protected static void registerFactory(final String name, final Factory<? extends DbCommonObject<?>> factory) {
-		FACTORYS.put(name, factory);
-	}
-
-	private static synchronized void loadFactories() {
-		// final Set<Class<?>> clazzes = getSubClasses(DbCommonObject.class);
-		// for (final Class<?> clazz : clazzes) {
-		// registerFactory((Class<DbCommonObject<?>>) clazz);
-		// }
-		for (DbObjects enm : DbObjects.values()) {
-			registerFactory(enm.getType());
-			CLASSES.add(enm.getType());
-		}
-	}
-
 	@SuppressWarnings("rawtypes")
-	protected static void registerFactory(final Class<? extends DbCommonObject> clazz) {
-		if (clazz.getSimpleName().endsWith("Collection")) {
-			registerFactory(StringUtils.uncapitalize(getPluralName(clazz)), new Factory<DbCommonObject<?>>() {
-				@Override
-				public DbCommonObject<?> newInstance() {
-					return newInstanceAtSchemas(clazz);
-				}
-			});
-		} else {
-			registerFactory(StringUtils.uncapitalize(clazz.getSimpleName()), new Factory<DbCommonObject<?>>() {
-
-				@Override
-				public DbCommonObject<?> newInstance() {
-					return newInstanceAtSchemas(clazz);
-				}
-
-			});
-		}
+	private static void registerFactory(final Map<String, Factory<? extends DbCommonObject<?>>> factories,
+			final Class<? extends DbCommonObject> clazz) {
+		final String name = clazz.getSimpleName().endsWith("Collection")
+				? StringUtils.uncapitalize(getPluralName(clazz))
+				: StringUtils.uncapitalize(clazz.getSimpleName());
+		factories.put(name.toUpperCase(Locale.ROOT), new Factory<DbCommonObject<?>>() {
+			@Override
+			public DbCommonObject<?> newInstance() {
+				return newInstanceAtSchemas(clazz);
+			}
+		});
 	}
 
 	/**

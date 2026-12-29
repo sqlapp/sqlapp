@@ -24,11 +24,11 @@ import static dev.sqlapp.util.CommonUtils.map;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
-import dev.sqlapp.util.CommonUtils;
 
 /**
  * インデックスの種類
@@ -221,7 +221,7 @@ public enum IndexType implements EnumProperties {
 		pattern = Pattern.compile(pattenText, Pattern.CASE_INSENSITIVE);
 	}
 
-	private static Map<String, IndexType> typeCache = CommonUtils.upperMap();
+	private static final Map<String, IndexType> TYPE_CACHE = new ConcurrentHashMap<>();
 
 	/**
 	 * インデックスタイプを文字列から取得します
@@ -233,21 +233,22 @@ public enum IndexType implements EnumProperties {
 		if (isEmpty(text)) {
 			return null;
 		}
-		final IndexType type = typeCache.get(text);
+		final String key = text.toUpperCase(Locale.ROOT);
+		final IndexType type = TYPE_CACHE.get(key);
 		if (type != null) {
 			return type;
 		}
 		// XML stores enum names; vendor display-name patterns do not cover every name.
 		for (final IndexType enm : IndexType.values()) {
 			if (enm.name().equalsIgnoreCase(text)) {
-				typeCache.put(text, enm);
+				TYPE_CACHE.putIfAbsent(key, enm);
 				return enm;
 			}
 		}
 		for (final IndexType enm : IndexType.values()) {
 			final Matcher matcher = enm.pattern.matcher(text);
 			if (matcher.matches()) {
-				typeCache.put(text, enm);
+				TYPE_CACHE.putIfAbsent(key, enm);
 				return enm;
 			}
 		}

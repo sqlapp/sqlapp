@@ -37,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -722,14 +723,14 @@ public class SimpleBeanUtils {
 				Array.set(clone, i, cloneValue(element));
 			}
 			return clone;
-		} else if (doesNotCloneClasses.contains(clazz)) {
+		} else if (DOES_NOT_CLONE_CLASSES.contains(clazz)) {
 			return obj;
 		} else if (obj instanceof Cloneable) {
 			try {
 				final Method method = clazz.getMethod("clone");
 				return method.invoke(obj);
 			} catch (final NoSuchMethodException e) {
-				doesNotCloneClasses.add(clazz);
+				DOES_NOT_CLONE_CLASSES.add(clazz);
 				return obj;
 			} catch (final SecurityException e) {
 				throw new RuntimeException(e);
@@ -745,7 +746,7 @@ public class SimpleBeanUtils {
 		}
 	}
 
-	private static Set<Class<?>> doesNotCloneClasses = CommonUtils.set();
+	private static final Set<Class<?>> DOES_NOT_CLONE_CLASSES = ConcurrentHashMap.newKeySet();
 
 	protected static RuntimeException throwInvocationTargetException(final InvocationTargetException e) {
 		if (e.getCause() instanceof RuntimeException) {
