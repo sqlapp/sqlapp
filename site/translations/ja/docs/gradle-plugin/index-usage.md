@@ -15,11 +15,14 @@
   製品には対応していません。
 - **SQL Server 2016 以降と Azure SQL。** SQL Server 2017 と 2022 で試験済みです。SQL Server 2016 と
   Azure SQL では試験していません。
-- **MySQL 5.7 以降。** MySQL 5.7、8.0、8.4、9 で試験済みです。Aurora MySQL、TiDB、OceanBase には
+- **MySQL 5.7 以降。** MySQL 5.7、8.0、8.4、9 で試験済みです。Aurora MySQL、OceanBase には
   対応していません。
 - **MariaDB 10.5 以降。** MariaDB 10.5、11.4、11.8 で試験済みです。パフォーマンススキーマは既定で無効です。
   無効のままでは、重複と冗長な索引だけを報告します。読み取りを数えるには、`performance_schema=ON` で
   サーバーを起動してください。
+- **TiDB 7.5 以降(7.x と 8.x)。** v7.5.6 と v8.5.4 で試験済みです。TiDB 7.5 では重複と冗長な索引だけを
+  報告します。TiDB 8.0 以降では、`information_schema.CLUSTER_TIDB_INDEX_USAGE` からクラスタ全体の
+  読み取り回数と最終アクセス時刻を取得します。索引ごとのサイズと書き込み回数は取得できないため不明のままです。
 - **Oracle Database 12.2 以降。** 18c XE と 23ai Free で試験済みです。サーバーの既定では実行の一部だけを標本として
   記録するため、どの索引も未使用とはしません。[カウンターから分からないこと](#what-the-counters-do-not-show)を
   参照してください。12.1 は試験しておらず、報告できるのは冗長な索引だけです。Diagnostics Pack が必要な
@@ -105,3 +108,7 @@ reportIndexUsage {
 - **MySQL と MariaDB:** 調べるデータベースに対する `SELECT`。`*.*` に対する `SELECT` がない場合は、索引が欠けることがあると
   レポートに書きます。ロールから得た権限は認識しません。カウンターには `performance_schema.*` に対する `SELECT`、
   サイズには `mysql.innodb_index_stats` に対する `SELECT` が必要です。なくても、残りは報告します。
+- **TiDB:** 調べるデータベースに対する `SELECT`。`*.*` に対する `SELECT` がない場合は、索引が欠けることがあると
+  レポートに書きます。TiDB 8.0 以降でカウンターを読むには `information_schema.CLUSTER_TIDB_INDEX_USAGE`
+  (およびクラスタノード起動時刻用の `information_schema.CLUSTER_INFO`)の参照権限が必要です。なくても、
+  重複と冗長な索引は報告します。

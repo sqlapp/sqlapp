@@ -10,9 +10,9 @@ change the database only after the user agrees.
 
 | Question | Use | Databases |
 |---|---|---|
-| Is something about to fail? Sequences that run out, invalid indexes, unvalidated constraints, transaction ID wraparound | `checkDatabaseHealth` | PostgreSQL, SQL Server, MySQL, MariaDB, Oracle |
+| Is something about to fail? Sequences that run out, invalid indexes, unvalidated constraints, transaction ID wraparound | `checkDatabaseHealth` | PostgreSQL, SQL Server, MySQL, MariaDB, TiDB, Oracle |
 | Which statements take the time? Did a release make them slower? | `reportSlowQueries` | PostgreSQL, MySQL, Oracle, SQL Server, TiDB |
-| Which indexes are duplicate or unused? | `reportIndexUsage` | PostgreSQL, SQL Server, MySQL, MariaDB, Oracle |
+| Which indexes are duplicate or unused? | `reportIndexUsage` | PostgreSQL, SQL Server, MySQL, MariaDB, TiDB, Oracle |
 | Does the database still match the expected schema? | `checkSchemaDrift` | Those that `exportSchemaXml` reads |
 
 Minimum versions are in the guides. Products built on another one, such as Aurora or

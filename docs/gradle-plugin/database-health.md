@@ -20,8 +20,11 @@ Supported databases:
 - **SQL Server 2016 and later and Azure SQL.** Tested on SQL Server 2017 and 2022;
   not tested on SQL Server 2016 or Azure SQL.
 - **MySQL 5.7 and later.** Tested on 5.7, 8.0, 8.4 and 9. Products compatible with
-  MySQL, such as Aurora MySQL, TiDB and OceanBase, are not supported.
+  MySQL, such as Aurora MySQL and OceanBase, are not supported.
 - **MariaDB 10.5 and later.** Tested on 10.5, 11.4 and 11.8.
+- **TiDB 7.5 and later (7.x and 8.x).** Tested on v7.5.6 and v8.5.4. Checks
+  `AUTO_INCREMENT` usage (`HLT001`, `HLT002`); user sequences are reported as
+  indeterminate because TiDB does not expose sequence positions in the catalog.
 - **Oracle Database 12c and later.** Tested on 18c XE and 23ai Free; not tested on 12c,
   19c, 21c or a standby. No view of the Diagnostics Pack is read.
 
@@ -58,7 +61,7 @@ written before the task fails. They never contain the connection URL or the user
 | `HLT006` | At least `wraparoundWarnAtPercent` of the transaction IDs or multixact IDs are used | `WARNING` | PostgreSQL |
 | `HLT007` | At least `wraparoundErrorAtPercent` of them are used | `ERROR` | PostgreSQL |
 | `HLT008` | A constraint is not validated: existing rows can violate it | `WARNING` | PostgreSQL, SQL Server, Oracle |
-| `HLT009` | A constraint is disabled or `NOT ENFORCED`: no row is checked | `INFO` | All except MariaDB; on MySQL check constraints from 8.0.16 |
+| `HLT009` | A constraint is disabled or `NOT ENFORCED`: no row is checked | `INFO` | All except MariaDB and TiDB; on MySQL check constraints from 8.0.16 |
 
 The limit of a sequence is the narrowest of its own range and the types of the
 columns that it fills. A `bigint` sequence that fills an `integer` column is
@@ -162,8 +165,9 @@ default, unlike in `checkSchemaDrift` and `diagnoseDdlRisk`.
   needed.
 - **SQL Server:** when a column default names a sequence without a schema and several
   schemas have a sequence of that name, these sequences are indeterminate.
-- **MySQL and MariaDB:** the server leaves out tables without a privilege, without an error. Grant
+- **MySQL, MariaDB and TiDB:** the server leaves out tables without a privilege, without an error. Grant
   `SELECT` on `*.*`, directly or through a default role.
+- **TiDB:** `information_schema.SEQUENCES` does not expose the current sequence position, so user sequences are reported as indeterminate. Leave them out with `excludeObjects` or set `failOnIndeterminate = false` if needed.
 - **MySQL and MariaDB:** a MyISAM or Aria table that numbers its rows separately for each
   value of a leading column has no next value in the catalog, so the column is
   indeterminate.

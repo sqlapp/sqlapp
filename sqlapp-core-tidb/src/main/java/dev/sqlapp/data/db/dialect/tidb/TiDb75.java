@@ -170,6 +170,16 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 	}
 
 	@Override
+	public dev.sqlapp.data.db.health.HealthCatalogReader createHealthCatalogReader() {
+		return new dev.sqlapp.data.db.dialect.tidb.health.TiDbHealthCatalogReader();
+	}
+
+	@Override
+	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {
+		return new dev.sqlapp.data.db.dialect.tidb.indexusage.TiDbIndexUsageReader();
+	}
+
+	@Override
 	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
 		return new dev.sqlapp.data.db.dialect.tidb.slowquery.TiDbSlowQueryReader(this);
 	}
@@ -234,6 +244,6 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 
 	@Override
 	public boolean supportsTableRename() {
-		return false;
+		return true;
 	}
 }

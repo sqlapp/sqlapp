@@ -66,21 +66,24 @@ class DerivedProductHealthCheckTest {
 	void productsCompatibleWithMySqlAreNotSupported() {
 		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createIndexUsageReader());
 		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createHealthCatalogReader());
-		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new TiDb75(),
+		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(),
 				new OceanBaseMySql43())) {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
 		}
-		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new TiDb75(),
+		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(),
 				new OceanBaseMySql43())) {
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
+		// TiDB has its own health check and index usage readers instead of inheriting MySQL's.
+		assertNotEquals("MySqlHealthCatalogReader", new TiDb75().createHealthCatalogReader().getClass().getSimpleName());
+		assertNotEquals("MySqlIndexUsageReader", new TiDb75().createIndexUsageReader().getClass().getSimpleName());
 	}
 
 	@Test
 	void slowQueryReportOfMySqlIsNotInherited() {
 		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createSlowQueryReader());
 		// Products with a reader of their own do not use the one of MySQL
-		for (final Dialect dialect : List.of(new OceanBaseMySql43(),
+		for (final Dialect dialect : List.of(new OceanBaseMySql43(), new TiDb75(),
 				DialectResolver.getInstance().getDialect("MariaDB", 11, 8, null))) {
 			assertNotEquals("MySqlSlowQueryReader", dialect.createSlowQueryReader().getClass().getSimpleName());
 		}
