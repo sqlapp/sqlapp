@@ -1410,9 +1410,10 @@ public class PartitionPlanner {
 					List.of());
 		}
 		List<SqlOperation> sql = ddlFactory.initializeTable(parent, policy, key, initialPartitions);
+		List<String> auxiliaryObjects = ddlFactory.initializationAuxiliaryObjects(parent, policy);
 		PlannedInitialization init = new PlannedInitialization(schemaName, parent.getName(), key,
 				policy.subpartitionBy(), initialPartitions, sql, ddlFactory.isCreateTransactional(), preconditions,
-				List.of());
+				auxiliaryObjects);
 		return new PartitionPlan(policy, now, current, key, false, List.of(), null, List.of(), List.of(), 0, issues,
 				List.of(), init);
 	}

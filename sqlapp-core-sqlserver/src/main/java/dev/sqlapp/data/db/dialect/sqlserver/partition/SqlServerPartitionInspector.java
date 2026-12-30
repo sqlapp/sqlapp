@@ -19,13 +19,18 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Severity;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.IndexType;
 import dev.sqlapp.data.schemas.PartitionFunction;
 import dev.sqlapp.data.schemas.PartitionScheme;
 import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -102,6 +107,115 @@ public class SqlServerPartitionInspector implements PartitionInspector {
 			}
 		}
 		return issues;
+	}
+
+	@Override
+	public List<PartitionPlanIssue> validateInitialization(Table table, PartitionPolicy policy,
+			Collection<Table> tables) {
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (policy.subpartitionBy() != null) {
+			issues.add(error(Code.UNSUPPORTED_OPERATION, "SQL Server does not support subpartitioning"));
+			return issues;
+		}
+		Column keyCol = findColumn(table, policy.partitionBy());
+		if (keyCol != null) {
+			if (!CommonUtils.isEmpty(keyCol.getFormula())) {
+				issues.add(error(Code.UNSUPPORTED_KEY,
+						"Computed partition key columns are not supported on SQL Server: " + keyCol.getName()));
+			}
+			String typeName = keyCol.getDataTypeName();
+			if (typeName != null) {
+				String base = typeName.trim().toLowerCase(Locale.ROOT);
+				int paren = base.indexOf('(');
+				if (paren >= 0) {
+					base = base.substring(0, paren).trim();
+				}
+				if (!SUPPORTED_TYPES.contains(base)) {
+					issues.add(error(Code.UNSUPPORTED_KEY, "SQL Server partition key type is not supported: "
+							+ typeName + " on " + keyCol.getName()));
+				}
+			}
+		}
+		boolean hasClustered = false;
+		for (Constraint constraint : table.getConstraints()) {
+			if (constraint instanceof UniqueConstraint uc) {
+				if (uc.getIndexType() == IndexType.Clustered || (uc.isPrimaryKey() && uc.getIndexType() == null)) {
+					hasClustered = true;
+				}
+				checkUniqueIncludesKey(uc.isPrimaryKey() ? "PRIMARY KEY" : "UNIQUE constraint " + uc.getName(),
+						uc.getColumns(), policy.partitionBy(), table.getName(), issues);
+			}
+		}
+		for (Index index : table.getIndexes()) {
+			if (index.getIndexType() != null && index.getIndexType().isClusterd()) {
+				hasClustered = true;
+			}
+			if (index.isUnique()) {
+				checkUniqueIncludesKey("UNIQUE index " + index.getName(), index.getColumns(), policy.partitionBy(),
+						table.getName(), issues);
+			}
+		}
+		if (!hasClustered) {
+			issues.add(error(Code.INITIALIZATION_BLOCKED,
+					"SQL Server empty-table partition initialization requires a clustered index or clustered PRIMARY KEY on "
+							+ table.getName()));
+		}
+		String pfName = SqlServerPartitionDdlFactory.defaultFunctionName(table);
+		String psName = SqlServerPartitionDdlFactory.defaultSchemeName(table);
+		if (pfName.length() > MAX_IDENTIFIER_CHARACTERS) {
+			issues.add(new PartitionPlanIssue(Severity.ERROR, Code.NAME_TOO_LONG, pfName, null,
+					"Partition function name exceeds 128 characters: " + pfName));
+		}
+		if (psName.length() > MAX_IDENTIFIER_CHARACTERS) {
+			issues.add(new PartitionPlanIssue(Severity.ERROR, Code.NAME_TOO_LONG, psName, null,
+					"Partition scheme name exceeds 128 characters: " + psName));
+		}
+		Catalog catalog = catalogOf(table);
+		if (catalog != null) {
+			if (catalog.getPartitionFunctions().get(pfName) != null) {
+				issues.add(new PartitionPlanIssue(Severity.ERROR, Code.NAME_IN_USE, pfName, null,
+						"Partition function already exists in catalog: " + pfName));
+			}
+			if (catalog.getPartitionSchemes().get(psName) != null) {
+				issues.add(new PartitionPlanIssue(Severity.ERROR, Code.NAME_IN_USE, psName, null,
+						"Partition scheme already exists in catalog: " + psName));
+			}
+		}
+		return issues;
+	}
+
+	private static void checkUniqueIncludesKey(String label, Iterable<ReferenceColumn> columns, String keyColumn,
+			String tableName, List<PartitionPlanIssue> issues) {
+		List<String> present = new ArrayList<>();
+		boolean found = false;
+		for (ReferenceColumn rc : columns) {
+			if (rc.getName() != null) {
+				present.add(rc.getName());
+				if (rc.getName().equalsIgnoreCase(keyColumn)) {
+					found = true;
+				}
+			}
+		}
+		if (!found) {
+			List<String> suggested = new ArrayList<>(present);
+			suggested.add(keyColumn);
+			issues.add(error(Code.INITIALIZATION_BLOCKED,
+					label + " on " + tableName + " must include partition key column " + keyColumn
+							+ " for aligned partitioning; suggested key: (" + String.join(", ", suggested) + ")"));
+		}
+	}
+
+	private static Column findColumn(Table table, String name) {
+		Column col = table.getColumns().get(name);
+		if (col != null) {
+			return col;
+		}
+		for (Column candidate : table.getColumns()) {
+			if (candidate.getName() != null && candidate.getName().equalsIgnoreCase(name)) {
+				return candidate;
+			}
+		}
+		return null;
 	}
 
 	@Override

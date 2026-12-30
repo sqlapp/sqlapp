@@ -23,6 +23,9 @@ import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.partition.DefaultPartitionRows;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -135,8 +138,6 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 		}
 		try (PreparedStatement ps = connection.prepareStatement("SELECT t.object_id, s.name, t.name FROM sys.tables t"
 				+ " JOIN sys.schemas s ON s.schema_id = t.schema_id"
-				+ " JOIN sys.indexes i ON i.object_id = t.object_id AND i.index_id IN (0, 1)"
-				+ " JOIN sys.partition_schemes ps ON ps.data_space_id = i.data_space_id"
 				+ " WHERE s.name = ? AND t.name = ?")) {
 			ps.setString(1, schemaName);
 			ps.setString(2, tableName);
@@ -147,6 +148,63 @@ public class SqlServerPartitionApplySupport implements PartitionApplySupport {
 				return new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
 			}
 		}
+	}
+
+	@Override
+	public EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		String qualified = CommonUtils.isEmpty(schemaName) ? SqlServerPartitionDdlFactory.quote(tableName)
+				: SqlServerPartitionDdlFactory.quote(schemaName) + "." + SqlServerPartitionDdlFactory.quote(tableName);
+		boolean hasRow;
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery("SELECT TOP (1) 1 FROM " + qualified)) {
+			hasRow = rs.next();
+		}
+		if (!hasRow) {
+			return EmptyTableCheck.ofEmpty();
+		}
+		Long approxRows = null;
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT SUM(ps.row_count) FROM sys.dm_db_partition_stats ps "
+						+ "JOIN sys.tables t ON t.object_id = ps.object_id "
+						+ "JOIN sys.schemas s ON s.schema_id = t.schema_id "
+						+ "WHERE s.name = ? AND t.name = ? AND ps.index_id IN (0, 1)")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					long rows = rs.getLong(1);
+					if (!rs.wasNull()) {
+						approxRows = rows;
+					}
+				}
+			}
+		}
+		return EmptyTableCheck.notEmpty(approxRows);
+	}
+
+	/**
+	 * Prior to SQL Server 2016 SP1, table partitioning is restricted to Enterprise /
+	 * Developer / Evaluation editions ({@code EngineEdition == 3}).
+	 */
+	@Override
+	public List<PartitionPlanIssue> checkInitializeBlockers(Connection connection, Table table, PartitionPolicy policy)
+			throws SQLException {
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery(
+						"SELECT CAST(SERVERPROPERTY('EngineEdition') AS int), CAST(SERVERPROPERTY('ProductVersion') AS nvarchar(64))")) {
+			if (rs.next()) {
+				int edition = rs.getInt(1);
+				String version = rs.getString(2);
+				if (!isAzureSql(edition) && !isAtLeast2016Sp1(version) && edition != 3) {
+					return List.of(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+							"Table partitioning on SQL Server prior to 2016 SP1 requires Enterprise/Developer/Evaluation edition"
+									+ " (version=" + version + ", EngineEdition=" + edition + ")"));
+				}
+			}
+		}
+		return List.of();
 	}
 
 	@Override

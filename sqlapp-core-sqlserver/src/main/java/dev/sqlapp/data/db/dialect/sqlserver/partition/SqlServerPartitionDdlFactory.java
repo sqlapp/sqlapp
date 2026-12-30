@@ -19,14 +19,21 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.IndexType;
+import dev.sqlapp.data.schemas.Order;
 import dev.sqlapp.data.schemas.PartitionFunction;
 import dev.sqlapp.data.schemas.PartitionScheme;
+import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.TableSpace;
+import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -60,7 +67,151 @@ public class SqlServerPartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
-				PartitionOperation.DETACH, PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE);
+				PartitionOperation.DETACH, PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE,
+				PartitionOperation.INITIALIZE);
+	}
+
+	/** Default dedicated partition function name {@code pf_<schema>_<table>}. */
+	public static String defaultFunctionName(Table table) {
+		return CommonUtils.isEmpty(table.getSchemaName()) ? "pf_" + table.getName()
+				: "pf_" + table.getSchemaName() + "_" + table.getName();
+	}
+
+	/** Default dedicated partition scheme name {@code ps_<schema>_<table>}. */
+	public static String defaultSchemeName(Table table) {
+		return CommonUtils.isEmpty(table.getSchemaName()) ? "ps_" + table.getName()
+				: "ps_" + table.getSchemaName() + "_" + table.getName();
+	}
+
+	@Override
+	public List<String> initializationAuxiliaryObjects(Table table, PartitionPolicy policy) {
+		return List.of(defaultFunctionName(table), defaultSchemeName(table));
+	}
+
+	@Override
+	public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey key,
+			List<PlannedPartition> initialPartitions) {
+		if (policy.subpartitionBy() != null) {
+			throw new IllegalArgumentException("SQL Server does not support subpartitioning");
+		}
+		String pfName = defaultFunctionName(table);
+		String psName = defaultSchemeName(table);
+		String fileGroup = !CommonUtils.isEmpty(policy.fileGroup()) ? policy.fileGroup() : "PRIMARY";
+		Column keyCol = table.getColumns().get(key.columnName());
+		String sqlType = sqlServerKeyType(keyCol, key);
+		List<String> boundaries = new ArrayList<>();
+		if (!initialPartitions.isEmpty()) {
+			boundaries.add(formatLiteral(initialPartitions.getFirst().bound().lower().get(0)));
+			for (PlannedPartition p : initialPartitions) {
+				boundaries.add(formatLiteral(p.bound().upper().get(0)));
+			}
+		}
+		List<SqlOperation> ops = new ArrayList<>();
+		// 1. Dedicated RANGE RIGHT partition function
+		ops.add(new SqlOperation("CREATE PARTITION FUNCTION " + quote(pfName) + " (" + sqlType
+				+ ") AS RANGE RIGHT FOR VALUES (" + String.join(", ", boundaries) + ")", SqlType.CREATE, table));
+		// 2. Dedicated partition scheme
+		ops.add(new SqlOperation("CREATE PARTITION SCHEME " + quote(psName) + " AS PARTITION " + quote(pfName)
+				+ " ALL TO (" + quote(fileGroup) + ")", SqlType.CREATE, table));
+
+		String schemeClause = " ON " + quote(psName) + "(" + quote(key.columnName()) + ")";
+		String qualifiedTable = qualified(table);
+
+		// 3. Rebuild clustered PK/UNIQUE or clustered index onto the partition scheme
+		List<UniqueConstraint> uniqueConstraints = new ArrayList<>();
+		UniqueConstraint clusteredConstraint = null;
+		for (Constraint c : table.getConstraints()) {
+			if (c instanceof UniqueConstraint uc) {
+				if (clusteredConstraint == null
+						&& (uc.getIndexType() == IndexType.Clustered || (uc.isPrimaryKey() && uc.getIndexType() == null))) {
+					clusteredConstraint = uc;
+				} else {
+					uniqueConstraints.add(uc);
+				}
+			}
+		}
+		if (clusteredConstraint != null) {
+			ops.add(new SqlOperation(
+					"ALTER TABLE " + qualifiedTable + " DROP CONSTRAINT " + quote(clusteredConstraint.getName()),
+					SqlType.ALTER, table));
+			ops.add(new SqlOperation("ALTER TABLE " + qualifiedTable + " ADD CONSTRAINT "
+					+ quote(clusteredConstraint.getName())
+					+ (clusteredConstraint.isPrimaryKey() ? " PRIMARY KEY CLUSTERED (" : " UNIQUE CLUSTERED (")
+					+ formatColumns(clusteredConstraint.getColumns()) + ")" + schemeClause, SqlType.ALTER, table));
+		}
+		for (Index idx : table.getIndexes()) {
+			if (idx.getIndexType() != null && idx.getIndexType().isClusterd()) {
+				ops.add(new SqlOperation(rebuildIndexSql(qualifiedTable, idx, schemeClause), SqlType.CREATE, table));
+			}
+		}
+		// 4. Rebuild all non-clustered unique constraints and non-clustered indexes onto the same scheme for full alignment
+		for (UniqueConstraint uc : uniqueConstraints) {
+			ops.add(new SqlOperation("ALTER TABLE " + qualifiedTable + " DROP CONSTRAINT " + quote(uc.getName()),
+					SqlType.ALTER, table));
+			ops.add(new SqlOperation("ALTER TABLE " + qualifiedTable + " ADD CONSTRAINT " + quote(uc.getName())
+					+ (uc.isPrimaryKey() ? " PRIMARY KEY NONCLUSTERED (" : " UNIQUE NONCLUSTERED (")
+					+ formatColumns(uc.getColumns()) + ")" + schemeClause, SqlType.ALTER, table));
+		}
+		for (Index idx : table.getIndexes()) {
+			if (idx.getIndexType() == null || !idx.getIndexType().isClusterd()) {
+				ops.add(new SqlOperation(rebuildIndexSql(qualifiedTable, idx, schemeClause), SqlType.CREATE, table));
+			}
+		}
+		return ops;
+	}
+
+	private static String rebuildIndexSql(String qualifiedTable, Index idx, String schemeClause) {
+		StringBuilder sb = new StringBuilder("CREATE ");
+		if (idx.isUnique()) {
+			sb.append("UNIQUE ");
+		}
+		if (idx.getIndexType() != null && idx.getIndexType().isClusterd()) {
+			sb.append("CLUSTERED ");
+		} else {
+			sb.append("NONCLUSTERED ");
+		}
+		sb.append("INDEX ").append(quote(idx.getName())).append(" ON ").append(qualifiedTable).append(" (")
+				.append(formatColumns(idx.getColumns())).append(")");
+		if (!CommonUtils.isEmpty(idx.getIncludedColumns())) {
+			sb.append(" INCLUDE (").append(formatColumns(idx.getIncludedColumns())).append(")");
+		}
+		if (!CommonUtils.isEmpty(idx.getWhere())) {
+			sb.append(" WHERE ").append(idx.getWhere());
+		}
+		sb.append(" WITH (DROP_EXISTING = ON)").append(schemeClause);
+		return sb.toString();
+	}
+
+	private static String formatColumns(Iterable<ReferenceColumn> columns) {
+		List<String> parts = new ArrayList<>();
+		for (ReferenceColumn col : columns) {
+			String part = quote(col.getName());
+			if (col.getOrder() == Order.Desc) {
+				part += " DESC";
+			}
+			parts.add(part);
+		}
+		return String.join(", ", parts);
+	}
+
+	private static String sqlServerKeyType(Column col, PartitionKey key) {
+		if (col != null && !CommonUtils.isEmpty(col.getDataTypeName())) {
+			String base = col.getDataTypeName().trim();
+			if (base.equalsIgnoreCase("datetime2") && col.getScale() != null && !base.contains("(")) {
+				return "datetime2(" + col.getScale() + ")";
+			}
+			if (base.equalsIgnoreCase("datetimeoffset") && col.getScale() != null && !base.contains("(")) {
+				return "datetimeoffset(" + col.getScale() + ")";
+			}
+			return base;
+		}
+		if (key.valueClass() == LocalDate.class) {
+			return "date";
+		}
+		if (key.valueClass() == OffsetDateTime.class) {
+			return "datetimeoffset(7)";
+		}
+		return "datetime2(7)";
 	}
 
 	@Override

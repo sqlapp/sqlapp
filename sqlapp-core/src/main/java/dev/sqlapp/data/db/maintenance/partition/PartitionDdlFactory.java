@@ -64,6 +64,15 @@ public interface PartitionDdlFactory {
 	}
 
 	/**
+	 * Returns dialect auxiliary object names created during initialization (for
+	 * example SQL Server partition function and partition scheme names) to record
+	 * in {@link PlannedInitialization#auxiliaryObjects()} and approval fingerprints.
+	 */
+	default List<String> initializationAuxiliaryObjects(Table table, PartitionPolicy policy) {
+		return List.of();
+	}
+
+	/**
 	 * @return the operations supported on this dialect version
 	 */
 	Set<PartitionOperation> supportedOperations();
