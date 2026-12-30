@@ -38,7 +38,10 @@ and [completed partition maintenance history](TODO-history.md#partition-maintena
     - [x] PostgreSQL: period `DETACH` (including `CONCURRENTLY`) and post-detach
       `DROP` (`ARCHIVE` remains rejected with `UNSUPPORTED_OPERATION` because
       `SET SCHEMA` does not move child leaves; verified in Docker on PostgreSQL 16).
-    - [ ] MySQL / MariaDB: direct `DROP_PARTITION` (no automatic fallback from `DETACH`).
+    - [x] MySQL / MariaDB: direct `DROP_PARTITION` (no automatic fallback from
+      `DETACH`; unit-tested across MySQL / MariaDB / TiDB / OceanBase / Aurora
+      MySQL; Docker tests added in `MySqlPartitionMaintenanceTest` and
+      `MariadbPartitionMaintenanceDockerTest`).
     - [ ] Oracle: period `EXCHANGE PARTITION` / `DROP_PARTITION` (requires real-DB
       verification).
   - Deferred (revisit when a concrete use case emerges): `LIST` subpartitioning

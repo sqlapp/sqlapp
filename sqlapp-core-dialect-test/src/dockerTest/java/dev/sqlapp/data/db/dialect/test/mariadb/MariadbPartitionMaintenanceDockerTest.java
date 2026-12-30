@@ -914,4 +914,113 @@ class MariadbPartitionMaintenanceDockerTest {
 			assertEquals(16, rs.getInt(3));
 		}
 	}
+
+	@Test
+	void dropsExpiredSubpartitionedPeriodWithDropPartitionAndRejectsDetach() throws Exception {
+		MariaDbDataSource ds = root(main);
+		String table = "drop_sub_events_" + (++tables);
+		LocalDate month = thisMonth();
+		LocalDate oldMonth = month.minusMonths(2);
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("CREATE TABLE test." + table + " (id BIGINT NOT NULL, created_at DATETIME NOT NULL,"
+					+ " tenant_id UUID NOT NULL, PRIMARY KEY (id, created_at, tenant_id)) ENGINE=InnoDB");
+		}
+		File runsDir = directory.resolve("mariadb-drop-sub-runs").toFile();
+		File initPolicy = writePolicy("""
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    start: %s
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				""".formatted(table, table, oldMonth));
+		ApplyMaintenanceCommand initCmd = new ApplyMaintenanceCommand();
+		initCmd.setDataSource(ds);
+		initCmd.setPolicyFile(initPolicy);
+		initCmd.setRunDirectory(runsDir);
+		initCmd.run();
+		assertEquals(Status.APPLIED, initCmd.getPartitionResult().results().getFirst().status());
+
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("INSERT INTO test." + table + " VALUES (1, '" + oldMonth
+					+ " 12:00:00', '11111111-1111-1111-1111-111111111111')");
+			sql.execute("INSERT INTO test." + table + " VALUES (2, '" + month
+					+ " 12:00:00', '22222222-2222-2222-2222-222222222222')");
+		}
+
+		// DETACH on subpartitioned table is rejected with UNSUPPORTED_OPERATION
+		File detachPolicy = writePolicy("""
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				""".formatted(table, table));
+		PlanMaintenanceCommand detachPlan = new PlanMaintenanceCommand();
+		detachPlan.setDataSource(ds);
+		detachPlan.setPolicyFile(detachPolicy);
+		detachPlan.setRunDirectory(runsDir);
+		assertThrows(CommandException.class, detachPlan::run);
+		assertTrue(detachPlan.getPartitionResult().results().getFirst().issues().stream()
+				.anyMatch(i -> i.code() == PartitionPlanIssue.Code.UNSUPPORTED_OPERATION));
+
+		// DROP_PARTITION drops the expired period + all 4 subpartitions
+		File dropPolicy = writePolicy("""
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DROP_PARTITION
+				      maxPerRun: 1
+				""".formatted(table, table));
+		ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
+		dropCmd.setDataSource(ds);
+		dropCmd.setPolicyFile(dropPolicy);
+		dropCmd.setRunDirectory(runsDir);
+		dropCmd.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DROP));
+		dropCmd.run();
+		assertEquals(PartitionExpiryResult.Status.APPLIED,
+				dropCmd.getPartitionResult().results().getFirst().expiry().status());
+
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			try (ResultSet rs = st.executeQuery("SELECT COUNT(DISTINCT PARTITION_NAME), COUNT(*) "
+					+ "FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = 'test' AND TABLE_NAME = '"
+					+ table + "' AND SUBPARTITION_NAME IS NOT NULL")) {
+				assertTrue(rs.next());
+				assertEquals(2, rs.getInt(1));
+				assertEquals(8, rs.getInt(2));
+			}
+			try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM test." + table)) {
+				assertTrue(rs.next());
+				assertEquals(1, rs.getInt(1));
+			}
+		}
+	}
 }

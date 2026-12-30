@@ -139,7 +139,7 @@ partitions:
 - **キーと制約の整合**: 主キーや一意制約・一意インデックスは `partitionBy`（および設定時は `subpartitionBy.column`）を含んでいる必要があります。
 - **スキーマ差分の維持**: 初期化後は、定義側のスキーマが通常の `CREATE TABLE` のままでも、スキーマ比較（`diffSchemaXml`、`generateDiffSql`）は既定で DB 側のパーティション構成を維持します（[アップグレード](../upgrading.md)を参照）。
 - **Dialect ごとの対応**:
-  - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)`（整数列には `HASH`、対応する非整数列には `KEY` を使用し、既存の `HASH` / `KEY` サブパーティション表をどちらも受け入れます）。
+  - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)`（整数列には `HASH`、対応する非整数列には `KEY` を使用し、既存の `HASH` / `KEY` サブパーティション表をどちらも受け入れます）。期限切れのサブパーティション付き期間は期間単位の `DROP_PARTITION`（`PARTITION_DROP` の許可が必要）に対応します。`DETACH` は自動フォールバックせず `UNSUPPORTED_OPERATION` として拒否されます。
   - **TiDB 7.5+ / OceanBase 4.2+ MySQL**: 空テーブルに対する `ALTER TABLE ... PARTITION BY RANGE ... (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
   - **PostgreSQL 11+**（および `yb_ddl_transaction_block_enabled` と `enable_object_locking_for_table_locks` を有効にした YugabyteDB 15+、実験的対応の Aurora PostgreSQL、AlloyDB、EDB Oracle）: トランザクション内での再作成と入れ替えにより初期化し、`HASH` サブパーティションのリーフ（`<period>_h<i>`）作成とカタログ上のブロッカー検査（ビュー、ルール、トリガー、外部キー、パブリケーション）を行います。期限切れのサブパーティション付き期間は期間単位の `DETACH`（`CONCURRENTLY` を含む）と切り離し後の `drop` に対応します。`ALTER TABLE ... SET SCHEMA` は子リーフを移動しないため、`archive` は `UNSUPPORTED_OPERATION` として拒否されます。
   - **SQL Server 2016 SP1+**: 専用の `PARTITION FUNCTION`（`pf_<schema>_<table>`）と `PARTITION SCHEME`（`ps_<schema>_<table>`）を作成し、クラスター化・非クラスター化の全インデックスと PK/UNIQUE 制約をスキームへ揃えます。`subpartitionBy` は `UNSUPPORTED_OPERATION` として報告します。

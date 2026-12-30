@@ -803,4 +803,114 @@ class MySqlPartitionMaintenanceTest {
 			assertEquals(16, rs.getInt(3));
 		}
 	}
+
+	@Test
+	void dropsExpiredSubpartitionedPeriodWithDropPartitionAndRejectsDetach() throws Exception {
+		MysqlDataSource ds = dataSource(main);
+		String table = "drop_sub_events_" + (++tables);
+		LocalDate month = thisMonth();
+		LocalDate oldMonth = month.minusMonths(2);
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("CREATE TABLE " + table + " (id BIGINT NOT NULL, created_at DATETIME NOT NULL,"
+					+ " tenant_id VARCHAR(36) NOT NULL, PRIMARY KEY (id, created_at, tenant_id)) ENGINE=InnoDB");
+		}
+		File runsDir = directory.resolve("drop-sub-runs").toFile();
+		File initPolicy = directory.resolve("drop-sub-init.yaml").toFile();
+		Files.writeString(initPolicy.toPath(), """
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    start: %s
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				""".formatted(table, table, oldMonth), StandardCharsets.UTF_8);
+		ApplyMaintenanceCommand initCmd = new ApplyMaintenanceCommand();
+		initCmd.setDataSource(ds);
+		initCmd.setPolicyFile(initPolicy);
+		initCmd.setRunDirectory(runsDir);
+		initCmd.run();
+		assertEquals(Status.APPLIED, initCmd.getPartitionResult().results().getFirst().status());
+
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("INSERT INTO " + table + " VALUES (1, '" + oldMonth + " 12:00:00', 'tenant-a')");
+			sql.execute("INSERT INTO " + table + " VALUES (2, '" + month + " 12:00:00', 'tenant-b')");
+		}
+
+		// DETACH on subpartitioned table is rejected with UNSUPPORTED_OPERATION
+		File detachPolicy = directory.resolve("drop-sub-detach.yaml").toFile();
+		Files.writeString(detachPolicy.toPath(), """
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				""".formatted(table, table), StandardCharsets.UTF_8);
+		PlanMaintenanceCommand detachPlan = new PlanMaintenanceCommand();
+		detachPlan.setDataSource(ds);
+		detachPlan.setPolicyFile(detachPolicy);
+		detachPlan.setRunDirectory(runsDir);
+		assertThrows(dev.sqlapp.data.db.command.exceptions.CommandException.class, detachPlan::run);
+		assertTrue(detachPlan.getPartitionResult().results().getFirst().issues().stream()
+				.anyMatch(i -> i.code() == dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code.UNSUPPORTED_OPERATION));
+
+		// DROP_PARTITION drops the expired period + all 4 subpartitions
+		File dropPolicy = directory.resolve("drop-sub-drop.yaml").toFile();
+		Files.writeString(dropPolicy.toPath(), """
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DROP_PARTITION
+				      maxPerRun: 1
+				""".formatted(table, table), StandardCharsets.UTF_8);
+		ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
+		dropCmd.setDataSource(ds);
+		dropCmd.setPolicyFile(dropPolicy);
+		dropCmd.setRunDirectory(runsDir);
+		dropCmd.setAllowedOperations(java.util.Set.of(dev.sqlapp.data.db.maintenance.MaintenanceOperation.PARTITION_DROP));
+		dropCmd.run();
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult.Status.APPLIED,
+				dropCmd.getPartitionResult().results().getFirst().expiry().status());
+
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			try (ResultSet rs = st.executeQuery("SELECT COUNT(DISTINCT PARTITION_NAME), COUNT(*) "
+					+ "FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '"
+					+ table + "' AND SUBPARTITION_NAME IS NOT NULL")) {
+				assertTrue(rs.next());
+				assertEquals(2, rs.getInt(1));
+				assertEquals(8, rs.getInt(2));
+			}
+			try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + table)) {
+				assertTrue(rs.next());
+				assertEquals(1, rs.getInt(1));
+			}
+		}
+	}
 }
