@@ -163,7 +163,7 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
 | MySQL | N/A | N/A | OK | N/A | N/A | N/A |
 | Aurora MySQL | N/A | N/A | OK | N/A | N/A | N/A |
-| MariaDB | TODO | N/A | OK | N/A | N/A | N/A |
+| MariaDB | OK | N/A | OK | N/A | N/A | N/A |
 | TiDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | OceanBase (MySQL) | N/A | N/A | OK | N/A | N/A | N/A |
 | SAP HANA | N/A | OK | TODO | TODO | TODO | N/A |
@@ -186,6 +186,8 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 `Note 1`: 外部サーバー、ユーザーマッピング、外部テーブル（FDW）は `DbLink` モデルではなく [PostgreSQL スキーマオブジェクト](postgresql-schema-objects.md)として扱います。`Note 2`: Db2 LUW のフェデレーションは `DbLink` モデルではなく専用の型付きリーダーで扱います。SQL Server と SAP ASE のリンクサーバーは公開 DB リンクとして、H2 のリンク表はテーブルリンクとして読み取ります。
 
 openGauss のパッケージは Oracle 互換（`A`）データベースで対応しています。仕様と本体（初期化ブロックを含む）を `gs_package` から読み取り、完全な CREATE 文として `definition` に保持して再作成します。[モジュールの対応範囲と制限](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated)を参照してください。この表は集計対象外なので、今回の修正で集計値は変わりません。
+
+2026-12-30 に MariaDB のPackageを `OK` に更新しました。10.3.5以降で、仕様と本体の完全な実行可能定義、SQLモード、照合順序を保持します。ネイティブの置換では添付された対象本体を再作成し、権限を保持します。11.4より前はOracleモードが必須で、11.4以降はSQL/PSMにも対応します。リーダーは一括取得で、パッケージごとのSHOWは実行しません。この表は集計対象外です。[利用方法、必要権限、制限](../../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
 
 ## 権限・表領域・設定 {#security-tablespaces-and-settings}
 
@@ -227,7 +229,7 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 
 PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文と `ALTER` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承します。`OK` は製品側で確認したもので、ほかは `Read` のままです。Aurora MySQL のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
 
-2026-12-30 に MariaDB のルーチン権限を `OK` に更新しました。FUNCTION／PROCEDURE の付与を1クエリで読み取り、ユーザーアカウントとホストを持たないロール向けに、付与オプションを保持して生成します。PACKAGE／PACKAGE BODY の付与は省略せず明示エラーにします。[対応範囲と必要なSELECT権限](../../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
+2026-12-30 に MariaDB のルーチン権限を `OK` に更新しました。FUNCTION／PROCEDURE の付与を1クエリで読み取り、ユーザーアカウントとホストを持たないロール向けに、付与オプションを保持して生成します。10.3.5以降ではPACKAGE／PACKAGE BODYの権限も読み取り・生成します。該当する権限がある場合だけ実体名を一括照合し、曖昧・孤立した権限は再適用しません。[対応範囲と必要なSELECT権限](../../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
 
 2026-12-30 に MariaDB のロール所属を `OK` に更新しました。10.0.5以降で、ユーザー／ロールへの直接の所属とADMIN OPTIONを1クエリで読み取り、生成します。既定ロールは10.1.1以降で、追加のGRANTとは分けて明示的に復元します。ロール作成は現在 `OK` です。[ロールの作成・削除の対応範囲](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。[所属の対応範囲と制限](../../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
 

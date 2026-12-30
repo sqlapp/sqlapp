@@ -1,5 +1,103 @@
 # MariaDB dialect enhancement
 
+## Packages and package bodies
+
+MariaDB 10.3.5+ reads Package and PackageBody objects into the existing Schema
+collections and generates native CREATE, replacement and DROP SQL. Before 11.4,
+packages use Oracle SQL mode (PL/SQL); 11.4+ also supports SQL/PSM in ordinary
+mode. The new Mariadb10_35 branch preserves older readers: 10.3.0–10.3.4 and
+an offline 10.3 without a patch do not enable packages. Supply the exact patch
+for offline resolution. Numeric TINYINT(1) variants use the same boundary.
+
+Use the existing schema readers and the context-aware high-level entry point:
+
+```java
+var dialect = DialectResolver.getInstance().getDialect(sourceConnection);
+var reader = dialect.getCatalogReader().getSchemaReader();
+reader.setSchemaName("app");
+var schema = reader.getAllFull(sourceConnection).getFirst();
+var specification = schema.getPackages().get("tools");
+MariadbPackages.create(targetConnection, specification);
+// MariadbPackages.replace(targetConnection, specification);
+// MariadbPackages.replaceBody(targetConnection, schema.getPackageBodies().get("tools"));
+// MariadbPackages.drop(targetConnection, specification);
+```
+
+Import MariadbPackages from dev.sqlapp.data.db.dialect.mariadb.util. CREATE needs
+the destination package to be absent. A specification finds its body through
+the containing Schema, so keep both collections attached. Replacement checks
+all target definitions before modifying the specification. Replacing a
+specification drops the native body; the helper refuses an omitted target body
+when one already exists and restores an attached target body afterwards.
+Native OR REPLACE retains grants; DROP removes native package grants.
+
+Each reader uses two set-based queries regardless of object count: the server's
+charset inventory and the selected mysql.proc rows. It reads raw body rather
+than relying on body_utf8, which is empty for packages on affected older
+releases, and converts each source using its recorded client charset on the
+server. No per-package SHOW CREATE is used. Reading requires SELECT on db,
+name, type, definer, security_type, comment, sql_mode, character_set_client,
+collation_connection, db_collation, created, modified and body in mysql.proc.
+With readStatement disabled, body and charset conversion are omitted and the
+metadata is not sufficient for recreation. Missing permission/source/charset
+fails explicitly. A raw definer with ambiguous multiple @ separators is refused
+rather than assigned to a guessed account.
+
+The complete executable CREATE text is authoritative in definition; private
+variables, routines and initialization blocks remain inside it. Package routines
+are not duplicated as standalone Function or Procedure objects. SQL mode,
+connection collation and creation database collation are retained in specifics.
+An explicit mariadb_sql_mode_empty marker retains empty SQL mode through XML;
+nonempty mysql_sql_mode overrides it. The helper composes MySqlStoredObjectContext
+with collation preservation,
+restoring SQL mode, current database and connection collation even on failure.
+The target database collation must match the recorded creation collation.
+Source text travels through the JDBC connection encoding, so the recreated
+client-charset label can be normalized; this does not promise byte-identical
+mysql.proc metadata. Raw factory SQL must run under the recorded creation
+context; SET STATEMENT cannot safely change parser mode or client encoding.
+
+Use a dedicated auto-commit connection with a selected current database. Active
+transactions are refused before DDL. DDL commits independently: body creation
+can fail after the specification succeeds, and earlier DDL is not rolled back.
+Keep the target Schema and inspect both database objects before retrying.
+Required CREATE ROUTINE / ALTER ROUTINE and definer privileges are checked by
+the server. Coordinate concurrent DDL and package calls; replacement resets
+session package state. Cross-version PL/SQL-to-SQL/PSM translation, automatic
+renaming and preserving in-memory package state are outside this scope.
+Change source/comments in definition; shadowed statement/remarks changes and
+implicit rename/move are refused.
+
+PACKAGE and PACKAGE BODY routine grants are read and generated from 10.3.5,
+using ROUTINE_KIND in specifics, preserving user/role identity and grant options.
+Use MariadbPackages.grant / revoke to apply the existing privilege factories
+under a parse-compatible mode, also before 11.4. Native package grants can store
+UTF-8 identifiers interpreted as latin1 in mysql.procs_priv. The reader resolves
+both native and legacy-encoded identities against mysql.proc in one additional
+bulk query, retaining raw names in specifics when they differ. Multiple native
+matches fail; unmatched grants retain an ORPHAN diagnostic and cannot be replayed.
+No system-table repair or unverified decoding is performed. Package grant reads
+therefore also require SELECT on mysql.proc (db, name, type).
+Older MariaDB and MySQL continue to reject these kinds. Schema XML and shared
+model APIs are unchanged; only the MySQL privilege reader/factory extension
+hooks are shared. See [CREATE PACKAGE](https://mariadb.com/docs/server/reference/sql-statements/data-definition/create/create-package),
+[CREATE PACKAGE BODY](https://mariadb.com/docs/server/reference/sql-statements/data-definition/create/create-package-body)
+and [mysql.proc](https://mariadb.com/docs/server/reference/system-tables/the-mysql-database-tables/mysql-proc-table).
+
+On 2026-12-30, MariadbPackageLifecycleDockerTest passed on test-owned MariaDB
+10.3.39, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. Oracle
+mode is covered on all five; SQL/PSM and opposite ambient SQL mode on 11.4+.
+Coverage includes quoted Japanese identities, private variables/initialization,
+XML recreation, specification/body replacement, body retention safeguards,
+context restoration after failure, native encoded grant identities and replay,
+constant metadata query counts, and missing metadata SELECT. A sixth test on
+12.1.2 seeds latin1 source bytes with the container's native client, verifies
+recreation through UTF-8 JDBC, and checks active-transaction, schema-collation
+and denied-CREATE guards. Exact 10.3.5 introduction is unit-tested only.
+No external/production database was used; crash, replication, Galera and failover
+were not tested. MySQL 5.7 and 8.4 native DDL/context recreation regression tests
+also passed; their package support remains disabled.
+
 ## Index maintenance
 
 MariaDB 10.5+ supports explicit, whole-table InnoDB rebuilds through the normal
@@ -417,7 +515,9 @@ MariaDB 10.0+ reads explicit FUNCTION and PROCEDURE privileges through
 `dialect.getCatalogReader().getRoutinePrivilegeReader()`; a full Catalog read
 also loads them into `catalog.getRoutinePrivileges()`. Generate each privilege
 with the ordinary SQL registry using `SqlType.GRANT` or `SqlType.REVOKE`.
-The reader fetches all requested routines in one query from `mysql.procs_priv`.
+The reader fetches all requested grants in one query from `mysql.procs_priv`.
+When package grants exist, one additional bulk mysql.proc lookup resolves native
+identities; FUNCTION/PROCEDURE-only reads retain the original one-query path.
 It preserves EXECUTE, ALTER ROUTINE, WITH GRANT OPTION and standalone GRANT
 OPTION, and distinguishes a function and procedure with the same name.
 
@@ -436,8 +536,8 @@ is_role columns of `mysql.user`. No password, authentication plugin or hash
 column is selected. An inaccessible catalog fails explicitly rather than
 returning an empty or partial privilege list. Global/database-level inherited
 privileges and grantor provenance are not replayed by this reader.
-PACKAGE/PACKAGE BODY grants remain unsupported and fail with an explicit error
-if encountered; they are not silently omitted.
+PACKAGE/PACKAGE BODY grants are supported from 10.3.5; earlier versions fail
+explicitly. See the [package scope](#packages-and-package-bodies).
 
 The model and Schema XML format are unchanged. A full MariaDB Catalog read now
 includes routine privileges and requires the SELECT permissions above. MySQL,

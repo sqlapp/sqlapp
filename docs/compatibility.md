@@ -76,7 +76,7 @@ release checklist must record which integration suites were actually run.
 | HiRDB (experimental) | `sqlapp-core-hirdb` | HiRDB Version 10 only; Version 9 and later major versions are not selected | Local HiRDB 10-00 / Type4 JDBC 10-00, including Transform VIEW/TABLE/INCREMENTAL (2026-12-26) | Supply the JDBC driver from a licensed HiRDB installation. Transform publishes per model; VIEW replacement is non-atomic and refuses changed views with dependents or grants. See [scope and limits](../sqlapp-core-hirdb/README.md). |
 | Informix | `sqlapp-core-informix` | Generic Informix resolver | Informix Developer Database 14.10.FC9W1DE image | Older server-version boundaries are not expressed as separate dialect classes. |
 | Microsoft Access / MDB | `sqlapp-core-mdb` | Generic Access/MDB resolver through UCanAccess 5.4.0 | Access 2000/2010 database creation and metadata tests are documented; row purge run on a local Access 2010 file through UCanAccess 5.4.0 | Japanese index collation in the supplied sample is read-only with the current Jackcess path. Row purge needs that nothing else writes the file during the run. |
-| MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.1.1, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 10.6.1, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5, 11.4, and 11.8 test images | MariaDB inherits compatible MySQL behavior and overrides version-specific differences. The index usage report (`reportIndexUsage`) requires 10.5+ and is verified on 10.5, 11.4 and 11.8. Slow query reporting (`reportSlowQueries`) and the health check (`checkDatabaseHealth`) have the same range and verification. |
+| MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.1.1, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.3.5, 10.5.0, 10.6.1, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5, 11.4, and 11.8 test images | MariaDB inherits compatible MySQL behavior and overrides version-specific differences. The index usage report (`reportIndexUsage`) requires 10.5+ and is verified on 10.5, 11.4 and 11.8. Slow query reporting (`reportSlowQueries`) and the health check (`checkDatabaseHealth`) have the same range and verification. |
 | MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.0.16, 8.0.19, 8.4, 9.0 | MySQL 5.7, 8.0, and 8.4 test images | MySQL 9.0 is resolver/module coverage without a current listed container run. The index usage report (`reportIndexUsage`) requires 5.7+, is verified on 5.7, 8.0, 8.4 and 9, and is not enabled on other MySQL-compatible products except MariaDB and TiDB. Slow query reporting (`reportSlowQueries`) has the same range and verification and is not enabled on Aurora MySQL. The health check (`checkDatabaseHealth`) has the same range and verification and is not enabled on MySQL-compatible products other than MariaDB and TiDB. CHECK enforcement and `ALTER CHECK` have an 8.0.16 boundary covered by unit tests; this change was not run on a live MySQL 8.0.16 server. |
 | Oracle Database | `sqlapp-core-oracle` | 10g, 11g, 11g R2, 12c, 18c, 19c, 21c, 23ai, 26ai | Oracle Database Free 23ai image; optional pinned 26ai image | Oracle 26ai reports product version `23.26.x`; older branches are not all container-tested. Dialect support does not imply that the current test JDBC driver is certified for every server version; verify the exact driver/JDK/database combination for legacy sources. The index usage report (`reportIndexUsage`) requires 12.2+ and is verified on 18c XE and 23ai Free; with the default sampling of the server it calls no index unused. Slow query reporting (`reportSlowQueries`) requires 12c+, reads no Diagnostics Pack view and is verified on 18c XE and 23ai Free. The health check (`checkDatabaseHealth`) has the same range and verification. |
 | Apache Phoenix | `sqlapp-core-phoenix` | Generic resolver plus a 5.3.1 feature boundary | Module SQL, resolver, and sequence-block tests | Phoenix 5.3.1 multi-row UPSERT still requires verification against a real cluster. Row purge (4.7 and later) is built from the documentation and not run on a cluster. |
@@ -184,6 +184,18 @@ and data, one operation per table, permissions, offline authorization, temporary
 shadows, locks/timeouts, IDs and bounded catalog query counts. The exact 10.5.0
 boundary is unit-tested only; crash, replication and failover are untested.
 See [scope and external DDL coordination](gradle-plugin/index-maintenance.md#mariadb).
+
+MariaDB package reading/recreation supports 10.3.5+ in Oracle mode and 11.4+
+also in SQL/PSM mode. On 2026-12-30, MariadbPackageLifecycleDockerTest passed on
+local 10.3.39, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0,
+including both modes on 11.4+, quoted Japanese names, XML/context restoration,
+private initialization, specification/body replacement, grants, permissions and
+set-based query counts. An additional 12.1.2 test covers native latin1 source
+recreation through UTF-8 JDBC, transaction guards and collation mismatch.
+The exact introduction patch is unit-tested only. DDL is nontransactional;
+crash, replication and failover were not tested. Existing MySQL 5.7/8.4 context
+recreation regression tests also passed. See the
+[package entry point and replay limits](../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
 
 ## YSQL completion scope
 

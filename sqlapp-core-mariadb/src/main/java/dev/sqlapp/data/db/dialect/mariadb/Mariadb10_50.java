@@ -14,7 +14,7 @@ import dev.sqlapp.data.schemas.Table;
 /**
  * MariaDB 10.5 dialect.
  */
-public class Mariadb10_50 extends Mariadb10_30 {
+public class Mariadb10_50 extends Mariadb10_35 {
 
 	private static final long serialVersionUID = 1L;
 

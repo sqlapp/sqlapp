@@ -4,6 +4,20 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## MariaDBパッケージ対応と10.3.5の境界 {#mariadb-package-support-and-the-1035-boundary}
+
+MariaDB 10.3.5～10.4はMariadb10_30から新しいMariadb10_35へ解決先が変わり、後続版は
+パッケージ対応を継承します。10.3.0～10.3.4と、パッチ番号なしのオフライン10.3は
+Mariadb10_30を維持します。数値型のTINYINT(1)派生系統も同じ境界です。
+MySqlStoredObjectContextに、CREATEと同じコンテキスト復元を使うexecuteを追加しました。
+Package／PackageBodyは完全なCREATE定義と作成時のSQLモード・照合順序を保持し、
+コンテキスト付きの作成・置換にはMariadbPackagesを使います。11.4より前はOracleモードが
+必須で、11.4以降はSQL/PSMも使えます。仕様を置換すると本体が削除されるため、
+同じSchemaに対象の本体も含めてください。10.3.5以降はPACKAGE／PACKAGE BODYの
+権限を拒否せずに読み取り・生成します。共有SchemaモデルとXML形式は変わりません。
+ネイティブDDLはジョブ全体のトランザクションにはなりません。
+[対応範囲、必要権限、制限](../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
+
 ## 明示的な索引再構築方式 {#explicit-index-rebuild-strategy}
 
 IndexPolicyにstrategyレコード成分とStrategy列挙型を追加しました。既存コンストラクターと

@@ -26,7 +26,7 @@ public class MySqlGrantRoutinePrivilegeFactory extends SimpleSqlFactory<RoutineP
 	public List<SqlOperation> createSql(RoutinePrivilege obj) {
 		String kind = obj.getSpecifics().get("ROUTINE_KIND");
 		String privilege = obj.getPrivilege();
-		if (kind == null || !Set.of("FUNCTION", "PROCEDURE").contains(kind.toUpperCase(Locale.ROOT)))
+		if (!supportsRoutineKind(kind))
 			throw new IllegalArgumentException("MySQL routine privilege requires ROUTINE_KIND=FUNCTION or PROCEDURE");
 		if (privilege == null
 				|| !Set.of("EXECUTE", "ALTER ROUTINE", "GRANT OPTION").contains(privilege.toUpperCase(Locale.ROOT)))
@@ -49,6 +49,11 @@ public class MySqlGrantRoutinePrivilegeFactory extends SimpleSqlFactory<RoutineP
 		List<SqlOperation> result = new ArrayList<>();
 		addSql(result, builder, isGrant() ? SqlType.GRANT : SqlType.REVOKE, obj);
 		return result;
+	}
+
+	/** Derived products may add routine object kinds without duplicating grant validation. */
+	protected boolean supportsRoutineKind(String kind) {
+		return kind != null && Set.of("FUNCTION", "PROCEDURE").contains(kind.toUpperCase(Locale.ROOT));
 	}
 
 	/** Account syntax can differ for a derived product's roles. */

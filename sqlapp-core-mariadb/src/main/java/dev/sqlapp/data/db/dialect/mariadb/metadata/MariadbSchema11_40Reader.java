@@ -8,7 +8,7 @@ package dev.sqlapp.data.db.dialect.mariadb.metadata;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.TableReader;
 
-class MariadbSchema11_40Reader extends MariadbSchema10_27Reader {
+class MariadbSchema11_40Reader extends MariadbSchema10_35Reader {
 
 	MariadbSchema11_40Reader(Dialect dialect) {
 		super(dialect);

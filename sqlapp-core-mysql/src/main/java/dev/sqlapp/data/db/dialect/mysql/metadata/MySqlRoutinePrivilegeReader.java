@@ -41,9 +41,14 @@ public class MySqlRoutinePrivilegeReader extends RoutinePrivilegeReader {
 		return result;
 	}
 
+	/** Derived products may support additional routine object kinds. */
+	protected boolean supportsRoutineKind(String kind) {
+		return "FUNCTION".equalsIgnoreCase(kind) || "PROCEDURE".equalsIgnoreCase(kind);
+	}
+
 	protected List<RoutinePrivilege> createPrivileges(ExResultSet rs) throws SQLException {
 		String kind = getString(rs, "Routine_type");
-		if (!"FUNCTION".equalsIgnoreCase(kind) && !"PROCEDURE".equalsIgnoreCase(kind))
+		if (!supportsRoutineKind(kind))
 			throw new IllegalArgumentException("Unsupported MySQL routine kind: " + kind);
 		Set<String> privileges = new LinkedHashSet<>();
 		String raw = getString(rs, "Proc_priv");

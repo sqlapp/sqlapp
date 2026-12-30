@@ -7,6 +7,20 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## MariaDB package support and the 10.3.5 boundary
+
+MariaDB 10.3.5–10.4 now resolves to Mariadb10_35 instead of Mariadb10_30;
+later branches inherit package support. 10.3.0–10.3.4 and offline 10.3 without
+a patch retain Mariadb10_30. Numeric TINYINT(1) variants have the same boundary.
+MySqlStoredObjectContext adds an execute entry point sharing CREATE context
+restoration. Package / PackageBody use complete CREATE definitions and saved SQL mode and
+collation context; use MariadbPackages for context-aware creation/replacement.
+Pre-11.4 packages require Oracle mode; 11.4+ also supports SQL/PSM. Specification
+replacement removes its body, so provide the target body in the same Schema.
+PACKAGE and PACKAGE BODY grants are no longer rejected from 10.3.5.
+The shared Schema model and XML format are unchanged. Native DDL is not a
+whole-job transaction. See the [scope, privileges and limits](../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
+
 ## Explicit index rebuild strategy
 
 IndexPolicy adds a strategy record component and a Strategy enum. Existing

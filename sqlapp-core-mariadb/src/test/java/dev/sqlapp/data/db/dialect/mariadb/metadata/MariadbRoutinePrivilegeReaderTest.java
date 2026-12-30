@@ -80,7 +80,7 @@ class MariadbRoutinePrivilegeReaderTest {
 		final var d = dialect(11, 8, 0);
 		final var reader = new MariadbRoutinePrivilegeReader(d);
 		final var catalog = new Catalog();
-		for (final String kind : List.of("FUNCTION", "PROCEDURE")) {
+		for (final String kind : List.of("FUNCTION", "PROCEDURE", "PACKAGE", "PACKAGE BODY")) {
 			for (final String host : List.of("%", "localhost")) {
 				final var privileges = reader.createPrivileges(row(kind, "O'Reilly`reader", host, "N", "Execute,Alter Routine,Grant"));
 				assertEquals(2, privileges.size());
@@ -99,7 +99,7 @@ class MariadbRoutinePrivilegeReaderTest {
 					.endsWith("TO `reader``role`"));
 			catalog.getRoutinePrivileges().add(role);
 		}
-		assertEquals(10, catalog.getRoutinePrivileges().size());
+		assertEquals(20, catalog.getRoutinePrivileges().size());
 		final var grantOnly = reader.createPrivileges(row("FUNCTION", "reader", "%", "N", "Grant")).getFirst();
 		assertEquals("GRANT OPTION", grantOnly.getPrivilege());
 		assertFalse(grantOnly.isGrantable());
@@ -111,7 +111,7 @@ class MariadbRoutinePrivilegeReaderTest {
 	void rejectsUnknownPrivilegesKindsAndUnresolvedGrantees() {
 		final var reader = new MariadbRoutinePrivilegeReader(dialect(11, 8, 0));
 		for (final var invalid : List.of(row("FUNCTION", "r", "%", "N", "unknown"),
-				row("PACKAGE", "r", "%", "N", "Execute"), row("FUNCTION", "r", "", null, "Execute"),
+				row("UNKNOWN", "r", "%", "N", "Execute"), row("FUNCTION", "r", "", null, "Execute"),
 				row("FUNCTION", "r", "%", "Y", "Execute")))
 			assertThrows(IllegalArgumentException.class, () -> reader.createPrivileges(invalid));
 		final var d = dialect(11, 8, 0);
@@ -122,6 +122,41 @@ class MariadbRoutinePrivilegeReaderTest {
 			p.getSpecifics().put("GRANTEE_KIND", invalid);
 			assertThrows(IllegalArgumentException.class, () -> d.createSqlFactoryRegistry().createSqlRequired(p, SqlType.GRANT));
 		}
+	}
+
+	@Test
+	void resolvesLegacyPackageGrantEncodingOnlyAgainstUniqueNativeIdentities() throws Exception {
+		var reader=new MariadbRoutinePrivilegeReader(dialect(11,8,0));
+		String schema="schema日本語", name="package日本語";
+		String legacySchema=new String(schema.getBytes(java.nio.charset.StandardCharsets.UTF_8),java.nio.charset.Charset.forName("windows-1252"));
+		String legacyName=new String(name.getBytes(java.nio.charset.StandardCharsets.UTF_8),java.nio.charset.Charset.forName("windows-1252"));
+		var grant=reader.createPrivileges(row("PACKAGE","reader","%","N","Execute")).getFirst();
+		grant.setSchemaName(legacySchema);grant.setObjectName(legacyName);
+		var ids=new java.util.ArrayList<String[]>();ids.add(new String[]{schema,name,"PACKAGE",legacySchema,legacyName});
+		reader.resolvePackageGrants(identityConnection(ids),List.of(grant));
+		assertEquals(schema,grant.getSchemaName());assertEquals(name,grant.getObjectName());
+		assertEquals(legacyName,grant.getSpecifics().get("mariadb_raw_grant_name"));
+		assertTrue(dialect(11,8,0).createSqlFactoryRegistry().createSqlRequired(grant,SqlType.GRANT).getFirst().getSqlText().contains(name));
+		var orphan=grant.clone().setObjectName("missing");reader.resolvePackageGrants(identityConnection(ids),List.of(orphan));
+		assertThrows(IllegalArgumentException.class,()->dialect(11,8,0).createSqlFactoryRegistry().createSqlRequired(orphan,SqlType.GRANT));
+		ids.add(new String[]{legacySchema,legacyName,"PACKAGE","other","other"});
+		var ambiguous=grant.clone().setSchemaName(legacySchema).setObjectName(legacyName);
+		assertThrows(IllegalArgumentException.class,()->reader.resolvePackageGrants(identityConnection(ids),List.of(ambiguous)));
+		assertThrows(IllegalArgumentException.class,()->new MariadbRoutinePrivilegeReader(dialect(10,3,4)).createPrivileges(row("PACKAGE","r","%","N","Execute")));
+	}
+
+	private static Connection identityConnection(List<String[]> rows) {
+		int[] offset={-1};
+		var loader=Connection.class.getClassLoader();
+		var result=(java.sql.ResultSet)java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{java.sql.ResultSet.class},(p,m,a)->switch(m.getName()) {
+			case "next"->++offset[0]<rows.size();case "getString"->rows.get(offset[0])[(int)a[0]-1];case "close"->null;default->throw new UnsupportedOperationException(m.getName());
+		});
+		var statement=(java.sql.Statement)java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{java.sql.Statement.class},(p,m,a)->switch(m.getName()) {
+			case "executeQuery"->result;case "close"->null;default->throw new UnsupportedOperationException(m.getName());
+		});
+		return (Connection)java.lang.reflect.Proxy.newProxyInstance(loader,new Class<?>[]{Connection.class},(p,m,a)->switch(m.getName()) {
+			case "createStatement"->statement;default->throw new UnsupportedOperationException(m.getName());
+		});
 	}
 
 	@Test

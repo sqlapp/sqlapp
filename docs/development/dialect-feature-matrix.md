@@ -163,7 +163,7 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
 | MySQL | N/A | N/A | OK | N/A | N/A | N/A |
 | Aurora MySQL | N/A | N/A | OK | N/A | N/A | N/A |
-| MariaDB | TODO | N/A | OK | N/A | N/A | N/A |
+| MariaDB | OK | N/A | OK | N/A | N/A | N/A |
 | TiDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | OceanBase (MySQL) | N/A | N/A | OK | N/A | N/A | N/A |
 | SAP HANA | N/A | OK | TODO | TODO | TODO | N/A |
@@ -186,6 +186,8 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 `Note 1`: foreign servers, user mappings and foreign tables (FDW) are handled as [PostgreSQL schema objects](postgresql-schema-objects.md) instead of the `DbLink` model. `Note 2`: Db2 LUW federation has its own typed readers instead of the `DbLink` model. SQL Server and SAP ASE linked servers are read as public database links, and H2 linked tables as table links.
 
 openGauss packages are supported in Oracle-compatible (`A`) databases. Specifications and bodies, including initialization blocks, are read from `gs_package` into complete CREATE statements in `definition` and recreated from them. See the [module scope and limitations](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated). This table is excluded from the summary counts, so this correction does not change them.
+
+MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications and bodies retain complete executable definitions, SQL mode and collation context; native replacement restores the attached target body and retains grants. Oracle mode is required before 11.4; 11.4+ also supports SQL/PSM. Set-based readers do not issue SHOW per package. This table is excluded from the summary counts. See the [entry point, permissions and limits](../../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
 
 ## Security, tablespaces and settings
 
@@ -227,7 +229,7 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 
 On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL routine privileges means that the inherited MySQL generator exists without a reader.
 
-MariaDB routine privileges were updated to `OK` on 2026-12-30: FUNCTION/PROCEDURE grants are read in one batch and generated for user accounts and hostless roles, retaining grant options. PACKAGE/PACKAGE BODY grants fail explicitly rather than being omitted. See the [scope and required SELECT permissions](../../sqlapp-core-mariadb/README.md#routine-privileges).
+MariaDB routine privileges were updated to `OK` on 2026-12-30: FUNCTION/PROCEDURE grants are read in one batch and generated for user accounts and hostless roles, retaining grant options. PACKAGE/PACKAGE BODY grants are also read/generated from 10.3.5, with one extra bulk native-identity lookup when present; ambiguous or orphaned grants are not replayed. See the [scope and required SELECT permissions](../../sqlapp-core-mariadb/README.md#routine-privileges).
 
 MariaDB role membership was updated to `OK` on 2026-12-30. Direct user/role edges and ADMIN OPTION are read in one batch and generated from 10.0.5. Default roles require 10.1.1 and are restored explicitly, separately from additive grants. Role creation is now `OK`; see the [role lifecycle scope](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion). See the [membership scope and limits](../../sqlapp-core-mariadb/README.md#role-memberships).
 
