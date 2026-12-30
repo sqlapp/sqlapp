@@ -343,18 +343,20 @@ public class PartitionApplier {
 		return unchanged(context, policy, planned, parent);
 	}
 
-	/** The plan has partitions to create. */
+	/** The plan has an initialization or partitions to create. */
 	private static boolean hasCreates(PartitionPolicyResult planned) {
-		return planned.status() == PartitionPolicyResult.Status.CHANGES && !planned.plan().creates().isEmpty();
+		return planned.status() == PartitionPolicyResult.Status.CHANGES
+				&& (planned.plan().initialization() != null || !planned.plan().creates().isEmpty());
 	}
 
 	/**
-	 * The plan has nothing to create and no problem; it may have partitions to
-	 * detach.
+	 * The plan has nothing to initialize or create and no problem; it may have
+	 * partitions to detach.
 	 */
 	private static boolean isUnchanged(PartitionPolicyResult planned) {
 		return planned.status() == PartitionPolicyResult.Status.NO_CHANGE
-				|| planned.status() == PartitionPolicyResult.Status.CHANGES && planned.plan().creates().isEmpty();
+				|| planned.status() == PartitionPolicyResult.Status.CHANGES && planned.plan().initialization() == null
+						&& planned.plan().creates().isEmpty();
 	}
 
 	private PartitionParentApplyResult unchanged(Context context, PartitionPolicy policy, PartitionPolicyResult planned,
@@ -407,52 +409,45 @@ public class PartitionApplier {
 				return rollback(context,
 						result(policy, current, parent, Status.NOT_APPLIED, null, null, mismatch, executed));
 			}
-			for (PlannedPartition create : current.plan().creates()) {
-				if (!create.isReady()) {
-					String condition = create.sql().isEmpty() ? "there is no SQL"
-							: create.preconditions().stream().filter(p -> !p.allowsApply())
+			if (current.plan().initialization() != null) {
+				PlannedInitialization init = current.plan().initialization();
+				if (!init.isReady()) {
+					String condition = init.sql().isEmpty() ? "there is no SQL"
+							: init.preconditions().stream().filter(p -> !p.allowsApply())
 									.map(PartitionPrecondition::description).findFirst().orElse("not ready");
 					return rollback(context, result(policy, current, parent, Status.NOT_APPLIED, null, null,
-							"The operation for " + create.name() + " is not ready: " + condition, executed));
+							"The initialization for " + init.tableName() + " is not ready: " + condition, executed));
 				}
-			}
-			if (!context.options.allowDefaultRowMove()
-					&& current.plan().creates().stream().anyMatch(c -> c.defaultRowMove() != null)) {
-				return rollback(context,
-						result(policy, current, parent, Status.NOT_ALLOWED, null, null,
-								"The plan moves rows out of the default partition, which the apply does not allow "
-										+ "(allowDefaultRowMove); nothing is created for the table",
-								executed));
-			}
-			Set<String> schemas = new LinkedHashSet<>();
-			current.plan().creates().forEach(c -> schemas.add(c.schemaName()));
-			for (String schema : schemas) {
-				PermissionCheck permission = support.checkPermissions(connection, parent, schema);
+				PermissionCheck permission = support.checkInitializePermissions(connection, parent, init.schemaName());
 				if (permission == null || permission.result() != PermissionCheck.Result.GRANTED) {
 					String reason = permission == null || permission.message() == null ? "Permissions are not granted"
 							: permission.message();
 					return rollback(context,
 							result(policy, current, parent, Status.NOT_APPLIED, null, null, reason, executed));
 				}
-			}
-			try {
-				context.recorder.parentStarted(context.run, current, parent);
-			} catch (IOException e) {
-				context.stopReason = "The start of " + policy.id() + " could not be recorded; the run was stopped";
-				return rollback(context,
-						result(policy, current, parent, Status.NOT_APPLIED, null, null, context.stopReason, executed));
-			}
-			for (PlannedPartition create : current.plan().creates()) {
-				if (create.defaultRowMove() != null && create.defaultRowMove().sql() != null) {
-					String problem = moveDefaultRows(context, current, create, executed, movedRows);
-					if (problem != null) {
-						return rollback(context, result(policy, current, parent, Status.FAILED, FailureKind.OTHER, null,
-								problem, executed));
-					}
-					continue;
+				support.lockTable(connection, parent.schemaName(), parent.tableName());
+				PartitionApplySupport.EmptyTableCheck emptyCheck = support.checkTableEmpty(connection,
+						parent.schemaName(), parent.tableName());
+				if (!emptyCheck.empty()) {
+					String approx = emptyCheck.approximateRows() != null
+							? " (approximate rows: " + emptyCheck.approximateRows() + ")"
+							: "";
+					return rollback(context,
+							result(policy, current, parent, Status.NOT_APPLIED, null, null,
+									"TABLE_NOT_EMPTY: table " + parent.tableName()
+											+ " is not empty under exclusive lock" + approx,
+									executed));
+				}
+				try {
+					context.recorder.parentStarted(context.run, current, parent);
+				} catch (IOException e) {
+					context.stopReason = "The start of " + policy.id() + " could not be recorded; the run was stopped";
+					return rollback(context,
+							result(policy, current, parent, Status.NOT_APPLIED, null, null, context.stopReason,
+									executed));
 				}
 				int queryTimeout = context.support.queryTimeoutSeconds(context.options.statementTimeout());
-				for (SqlOperation operation : create.sql()) {
+				for (SqlOperation operation : init.sql()) {
 					try (Statement statement = connection.createStatement()) {
 						if (queryTimeout > 0) {
 							statement.setQueryTimeout(queryTimeout);
@@ -461,7 +456,64 @@ public class PartitionApplier {
 					}
 					executed.add(operation.getSqlText());
 				}
-				created.add(create.name());
+			} else {
+				for (PlannedPartition create : current.plan().creates()) {
+					if (!create.isReady()) {
+						String condition = create.sql().isEmpty() ? "there is no SQL"
+								: create.preconditions().stream().filter(p -> !p.allowsApply())
+										.map(PartitionPrecondition::description).findFirst().orElse("not ready");
+						return rollback(context, result(policy, current, parent, Status.NOT_APPLIED, null, null,
+								"The operation for " + create.name() + " is not ready: " + condition, executed));
+					}
+				}
+				if (!context.options.allowDefaultRowMove()
+						&& current.plan().creates().stream().anyMatch(c -> c.defaultRowMove() != null)) {
+					return rollback(context,
+							result(policy, current, parent, Status.NOT_ALLOWED, null, null,
+									"The plan moves rows out of the default partition, which the apply does not allow "
+											+ "(allowDefaultRowMove); nothing is created for the table",
+									executed));
+				}
+				Set<String> schemas = new LinkedHashSet<>();
+				current.plan().creates().forEach(c -> schemas.add(c.schemaName()));
+				for (String schema : schemas) {
+					PermissionCheck permission = support.checkPermissions(connection, parent, schema);
+					if (permission == null || permission.result() != PermissionCheck.Result.GRANTED) {
+						String reason = permission == null || permission.message() == null
+								? "Permissions are not granted"
+								: permission.message();
+						return rollback(context,
+								result(policy, current, parent, Status.NOT_APPLIED, null, null, reason, executed));
+					}
+				}
+				try {
+					context.recorder.parentStarted(context.run, current, parent);
+				} catch (IOException e) {
+					context.stopReason = "The start of " + policy.id() + " could not be recorded; the run was stopped";
+					return rollback(context, result(policy, current, parent, Status.NOT_APPLIED, null, null,
+							context.stopReason, executed));
+				}
+				for (PlannedPartition create : current.plan().creates()) {
+					if (create.defaultRowMove() != null && create.defaultRowMove().sql() != null) {
+						String problem = moveDefaultRows(context, current, create, executed, movedRows);
+						if (problem != null) {
+							return rollback(context, result(policy, current, parent, Status.FAILED, FailureKind.OTHER,
+									null, problem, executed));
+						}
+						continue;
+					}
+					int queryTimeout = context.support.queryTimeoutSeconds(context.options.statementTimeout());
+					for (SqlOperation operation : create.sql()) {
+						try (Statement statement = connection.createStatement()) {
+							if (queryTimeout > 0) {
+								statement.setQueryTimeout(queryTimeout);
+							}
+							statement.execute(operation.getSqlText());
+						}
+						executed.add(operation.getSqlText());
+					}
+					created.add(create.name());
+				}
 			}
 		} catch (SQLException e) {
 			if (!transactional && parent != null && (!executed.isEmpty() || isBroken(context, e))) {
@@ -611,7 +663,8 @@ public class PartitionApplier {
 	private static PartitionPlanOptions planOptions(Context context, Connection connection) {
 		return new PartitionPlanOptions(context.dialect, context.environment, context.run.baseTime(),
 				DefaultPartitionRows.reader(connection, context.support, context.dialect.createPartitionDdlFactory()),
-				PartitionKey.resolver(connection, context.support));
+				PartitionKey.resolver(connection, context.support),
+				PartitionPlanOptions.TableEmptyChecker.of(connection, context.support));
 	}
 
 	private static String approvalMismatch(Context context, PartitionPolicy policy, PartitionPolicyResult current,

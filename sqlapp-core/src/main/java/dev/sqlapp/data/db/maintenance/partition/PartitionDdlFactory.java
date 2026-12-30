@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -26,6 +27,40 @@ public interface PartitionDdlFactory {
 	 */
 	default Integer manyPartitionsWarning() {
 		return null;
+	}
+
+	/**
+	 * @return hard limit on total partitions + subpartitions per table enforced by
+	 *         the database (for example 8192 on MySQL/MariaDB), or {@code null}
+	 */
+	default Integer maxTotalPartitions() {
+		return null;
+	}
+
+	/**
+	 * Resolves the {@link PartitionKey} that empty-table initialization will create
+	 * for {@code column} on {@code table}, or {@code null} when the column type is
+	 * not supported for RANGE partitioning.
+	 */
+	default PartitionKey resolveInitializationKey(Table table, Column column) {
+		if (column == null) {
+			return null;
+		}
+		Class<?> keyClass = PartitionKeyTypes.valueClassOf(column.getDataType());
+		if (keyClass == null) {
+			return null;
+		}
+		return PartitionKey.column(column.getName(), keyClass);
+	}
+
+	/**
+	 * Creates the SQL that initializes an empty non-partitioned table as a
+	 * RANGE-partitioned table together with its initial partitions (and optional
+	 * subpartitioning).
+	 */
+	default List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey key,
+			List<PlannedPartition> initialPartitions) {
+		throw new IllegalArgumentException("Empty-table partition initialization is not supported");
 	}
 
 	/**

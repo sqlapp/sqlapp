@@ -96,6 +96,19 @@ public final class PartitionPlanReport {
 		map.put("planId", result.planId());
 		Map<String, Object> resolved = new LinkedHashMap<>();
 		resolved.put("table", PartitionMaintenance.qualified(policy.schemaName(), policy.tableName()));
+		if (policy.partitionBy() != null) {
+			resolved.put("partitionBy", policy.partitionBy());
+		}
+		if (policy.start() != null) {
+			resolved.put("start", policy.start().toString());
+		}
+		if (policy.subpartitionBy() != null) {
+			Map<String, Object> sub = new LinkedHashMap<>();
+			sub.put("type", policy.subpartitionBy().type().name());
+			sub.put("column", policy.subpartitionBy().column());
+			sub.put("count", policy.subpartitionBy().count());
+			resolved.put("subpartitionBy", sub);
+		}
 		resolved.put("interval", policy.interval().unit().name());
 		if (policy.interval().unit() == PartitionInterval.Unit.YEAR) {
 			resolved.put("yearStartMonth", policy.interval().yearStartMonth());
@@ -170,6 +183,9 @@ public final class PartitionPlanReport {
 		map.put("target", target);
 		List<Object> operations = new ArrayList<>();
 		if (plan != null) {
+			if (plan.initialization() != null) {
+				operations.add(initializationOperation(plan.initialization()));
+			}
 			int order = 1;
 			for (PlannedPartition finalize : plan.finalizes()) {
 				operations.add(operation("FINALIZE_PARTITION", order++, finalize));
@@ -243,6 +259,46 @@ public final class PartitionPlanReport {
 		map.put("preconditions", List.of());
 		map.put("ready", !operation.sql().isEmpty());
 		return map;
+	}
+
+	private static Map<String, Object> initializationOperation(PlannedInitialization init) {
+		Map<String, Object> operation = new LinkedHashMap<>();
+		operation.put("order", 1);
+		operation.put("operation", PartitionApprovedPlan.Operation.INITIALIZE_TABLE.name());
+		operation.put("partition", PartitionMaintenance.qualified(init.schemaName(), init.tableName()));
+		operation.put("schemaName", init.schemaName());
+		operation.put("name", init.tableName());
+		operation.put("key", init.key().describe());
+		if (init.subpartitionBy() != null) {
+			Map<String, Object> sub = new LinkedHashMap<>();
+			sub.put("type", init.subpartitionBy().type().name());
+			sub.put("column", init.subpartitionBy().column());
+			sub.put("count", init.subpartitionBy().count());
+			operation.put("subpartitionBy", sub);
+		}
+		operation.put("lowerTyped", init.lowerTyped());
+		operation.put("upperTyped", init.upperTyped());
+		operation.put("initialPartitions", init.initialPartitions().stream().map(p -> {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("name", p.name());
+			m.put("periodStart", p.periodStart() == null ? null : p.periodStart().toString());
+			m.put("lowerTyped", PartitionApprovedPlan.canonical(p.bound().lower()));
+			m.put("upperTyped", PartitionApprovedPlan.canonical(p.bound().upper()));
+			return m;
+		}).toList());
+		if (!init.auxiliaryObjects().isEmpty()) {
+			operation.put("auxiliaryObjects", init.auxiliaryObjects());
+		}
+		operation.put("sql", init.sql().stream().map(s -> s.getSqlText()).toList());
+		operation.put("transactional", init.transactional());
+		operation.put("preconditions", init.preconditions().stream().map(p -> {
+			Map<String, Object> m = new LinkedHashMap<>();
+			m.put("description", p.description());
+			m.put("status", p.status().name());
+			return m;
+		}).toList());
+		operation.put("ready", init.isReady());
+		return operation;
 	}
 
 	private static Map<String, Object> operation(String kind, int order, PlannedPartition partition) {
@@ -321,6 +377,25 @@ public final class PartitionPlanReport {
 			if (plan != null) {
 				if (plan.stopped()) {
 					builder.append("  Stopped: nothing is planned for this table.\n");
+				}
+				if (plan.initialization() != null) {
+					PlannedInitialization init = plan.initialization();
+					builder.append("  initialize ").append(PartitionMaintenance.qualified(init.schemaName(), init.tableName()))
+							.append(" by ").append(init.key().describe());
+					if (init.subpartitionBy() != null) {
+						builder.append(" subpartitioned by ").append(init.subpartitionBy().type()).append('(')
+								.append(init.subpartitionBy().column()).append(") x ")
+								.append(init.subpartitionBy().count());
+					}
+					builder.append(" with ").append(init.initialPartitions().size()).append(" initial partition(s)");
+					if (!init.isReady()) {
+						builder.append(" (not ready)");
+					}
+					builder.append('\n');
+					for (PartitionPrecondition precondition : init.preconditions()) {
+						builder.append("    ").append(precondition.status()).append(": ")
+								.append(precondition.description()).append('\n');
+					}
 				}
 				for (PlannedPartition create : plan.creates()) {
 					builder.append("  create ").append(create.name()).append(" ").append(create.bound().lower())

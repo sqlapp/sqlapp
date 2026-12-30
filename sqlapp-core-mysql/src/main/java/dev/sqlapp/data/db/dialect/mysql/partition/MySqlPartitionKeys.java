@@ -211,13 +211,24 @@ public final class MySqlPartitionKeys {
 	 *                                              not one that is kept
 	 */
 	public static Key recognize(Table table) {
+		return recognize(table, false);
+	}
+
+	/**
+	 * Recognizes the key of a table, optionally permitting {@code HASH}
+	 * subpartitioning when the caller verifies subpartitioning separately.
+	 */
+	public static Key recognize(Table table, boolean allowHashSubpartition) {
 		Partitioning partitioning = table.getPartitioning();
 		if (partitioning == null || partitioning.getPartitioningType() != PartitioningType.Range
 				&& partitioning.getPartitioningType() != PartitioningType.RangeColumns) {
 			throw new PartitionKey.UnsupportedKeyException("the table is not partitioned by RANGE");
 		}
 		if (partitioning.getSubPartitioningType() != null) {
-			throw new PartitionKey.UnsupportedKeyException("the table has subpartitions");
+			if (!allowHashSubpartition || partitioning.getSubPartitioningType() != PartitioningType.Hash) {
+				throw new PartitionKey.UnsupportedKeyException(
+						"the table has subpartitions; specify subpartitionBy in the policy to manage HASH subpartitions");
+			}
 		}
 		if (partitioning.getPartitioningColumns().size() != 1) {
 			throw new PartitionKey.UnsupportedKeyException("the key has more than one element");
@@ -293,6 +304,56 @@ public final class MySqlPartitionKeys {
 	 *         such as {@code datetime}; the data type of the model does not tell
 	 *         {@code DATETIME} from {@code TIMESTAMP}
 	 */
+	/**
+	 * Resolves the initialization key for a non-partitioned column on MySQL /
+	 * MariaDB: {@code RANGE COLUMNS (col)} for {@code DATE} / {@code DATETIME}, or
+	 * {@code RANGE (UNIX_TIMESTAMP(col))} for {@code TIMESTAMP}.
+	 *
+	 * @return recognized key, or {@code null} when the column type is unsupported
+	 */
+	public static Key forInitialization(Column column) {
+		if (column == null) {
+			return null;
+		}
+		String type = typeName(column);
+		if ("date".equals(type) || (type.isEmpty() && column.getDataType() == DataType.DATE)) {
+			return new Key(Function.COLUMN, column, LocalDate.class, null);
+		}
+		if ("datetime".equals(type) || (type.isEmpty() && column.getDataType() == DataType.DATETIME)) {
+			return new Key(Function.COLUMN, column, LocalDateTime.class, null);
+		}
+		if ("timestamp".equals(type)
+				|| (type.isEmpty() && (column.getDataType() == DataType.TIMESTAMP
+						|| column.getDataType() == DataType.TIMESTAMP_WITH_TIMEZONE))) {
+			return new Key(Function.UNIX_TIMESTAMP, column, OffsetDateTime.class,
+					"unix_timestamp(`" + column.getName() + "`)");
+		}
+		return null;
+	}
+
+	/**
+	 * @return {@code true} when {@code column} is an integer column supported by
+	 *         MySQL / MariaDB {@code SUBPARTITION BY HASH}
+	 */
+	public static boolean isSupportedHashSubpartitionColumn(Column column) {
+		if (column == null) {
+			return false;
+		}
+		String type = typeName(column);
+		int space = type.indexOf(' ');
+		String base = space < 0 ? type : type.substring(0, space);
+		if (!base.isEmpty()) {
+			return switch (base) {
+			case "tinyint", "smallint", "mediumint", "int", "integer", "bigint" -> true;
+			default -> false;
+			};
+		}
+		DataType dt = column.getDataType();
+		return dt == DataType.TINYINT || dt == DataType.SMALLINT || dt == DataType.MEDIUMINT || dt == DataType.INT
+				|| dt == DataType.BIGINT || dt == DataType.UTINYINT || dt == DataType.USMALLINT
+				|| dt == DataType.UMEDIUMINT || dt == DataType.UINT || dt == DataType.UBIGINT;
+	}
+
 	static String typeName(Column column) {
 		String name = column.getDataTypeName();
 		if (name == null) {

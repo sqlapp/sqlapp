@@ -138,8 +138,8 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 			return null;
 		}
 		try (PreparedStatement statement = connection.prepareStatement(
-				"SELECT COUNT(*) FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? "
-						+ "AND PARTITION_NAME IS NOT NULL")) {
+				"SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? "
+						+ "AND TABLE_TYPE = 'BASE TABLE'")) {
 			statement.setString(1, schemaName);
 			statement.setString(2, tableName);
 			try (ResultSet rs = statement.executeQuery()) {
@@ -150,6 +150,36 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		}
 		// no id of a partitioned table lasts: see the class comment
 		return new TableIdentity(0, schemaName, tableName);
+	}
+
+	@Override
+	public EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		String qualified = schemaName == null ? MySqlPartitionDdlFactory.quote(tableName)
+				: MySqlPartitionDdlFactory.quote(schemaName) + "." + MySqlPartitionDdlFactory.quote(tableName);
+		boolean hasRow;
+		try (Statement statement = connection.createStatement();
+				ResultSet rs = statement.executeQuery("SELECT 1 FROM " + qualified + " LIMIT 1")) {
+			hasRow = rs.next();
+		}
+		if (!hasRow) {
+			return EmptyTableCheck.ofEmpty();
+		}
+		Long approxRows = null;
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT TABLE_ROWS FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?")) {
+			statement.setString(1, schemaName);
+			statement.setString(2, tableName);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (rs.next()) {
+					long rows = rs.getLong(1);
+					if (!rs.wasNull()) {
+						approxRows = rows;
+					}
+				}
+			}
+		}
+		return EmptyTableCheck.notEmpty(approxRows);
 	}
 
 	/**
@@ -1081,7 +1111,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 				}
 			}
 		}
-		return MySqlPartitionKeys.recognize(table);
+		return MySqlPartitionKeys.recognize(table, true);
 	}
 
 	@Override

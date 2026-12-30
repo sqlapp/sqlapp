@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 public record PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval,
 		ZoneId timeZone, Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
 		DefaultRowMovePolicy defaultPartition, Integer maxPartitions, String fileGroup, boolean aheadExplicit,
-		boolean nameTemplateExplicit) {
+		boolean nameTemplateExplicit, String partitionBy, LocalDateTime start, SubpartitionPolicy subpartitionBy) {
 
 	/** Default of {@link #ahead()}. */
 	public static final int DEFAULT_AHEAD = 1;
@@ -87,6 +87,45 @@ public record PartitionPolicy(String id, String schemaName, String tableName, Pa
 		if (fileGroup != null && fileGroup.isBlank()) {
 			fileGroup = null;
 		}
+		if (partitionBy != null) {
+			partitionBy = partitionBy.trim();
+			if (partitionBy.isEmpty()) {
+				partitionBy = null;
+			}
+		}
+		if (start != null && partitionBy == null) {
+			throw new IllegalArgumentException("start requires partitionBy: " + id);
+		}
+		if (subpartitionBy != null && partitionBy == null) {
+			throw new IllegalArgumentException("subpartitionBy requires partitionBy: " + id);
+		}
+		if (subpartitionBy != null && partitionBy != null && subpartitionBy.column().equalsIgnoreCase(partitionBy)) {
+			throw new IllegalArgumentException(
+					"subpartitionBy.column must differ from partitionBy (" + partitionBy + "): " + id);
+		}
+	}
+
+	/**
+	 * Policy constructor without initialization options, preserving explicit flags.
+	 */
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
+			Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
+			DefaultRowMovePolicy defaultPartition, Integer maxPartitions, String fileGroup, boolean aheadExplicit,
+			boolean nameTemplateExplicit) {
+		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, defaultPartition,
+				maxPartitions, fileGroup, aheadExplicit, nameTemplateExplicit, null, null, null);
+	}
+
+	/**
+	 * Full policy constructor with initialization options that records whether
+	 * {@code ahead} and {@code nameTemplate} were specified explicitly.
+	 */
+	public PartitionPolicy(String id, String schemaName, String tableName, PartitionInterval interval, ZoneId timeZone,
+			Integer ahead, Integer retention, String nameTemplate, PartitionExpiry expiry,
+			DefaultRowMovePolicy defaultPartition, Integer maxPartitions, String fileGroup, String partitionBy,
+			LocalDateTime start, SubpartitionPolicy subpartitionBy) {
+		this(id, schemaName, tableName, interval, timeZone, ahead, retention, nameTemplate, expiry, defaultPartition,
+				maxPartitions, fileGroup, ahead != null, nameTemplate != null, partitionBy, start, subpartitionBy);
 	}
 
 	/**

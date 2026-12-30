@@ -34,7 +34,7 @@ import java.util.List;
 public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart, PartitionKey key,
 		boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
 		List<PlannedPartition> expired, List<PlannedPartition> expiries, int expiryDeferred,
-		List<PartitionPlanIssue> issues, List<PlannedPartition> finalizes) {
+		List<PartitionPlanIssue> issues, List<PlannedPartition> finalizes, PlannedInitialization initialization) {
 
 	public PartitionPlan {
 		finalizes = finalizes == null ? List.of() : List.copyOf(finalizes);
@@ -42,6 +42,15 @@ public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime c
 		expired = expired == null ? List.of() : List.copyOf(expired);
 		expiries = expiries == null ? List.of() : List.copyOf(expiries);
 		issues = issues == null ? List.of() : List.copyOf(issues);
+	}
+
+	/** Plan without initialization. */
+	public PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime currentPeriodStart, PartitionKey key,
+			boolean stopped, List<PlannedPartition> creates, PartitionBoundValue retentionBoundary,
+			List<PlannedPartition> expired, List<PlannedPartition> expiries, int expiryDeferred,
+			List<PartitionPlanIssue> issues, List<PlannedPartition> finalizes) {
+		this(policy, now, currentPeriodStart, key, stopped, creates, retentionBoundary, expired, expiries,
+				expiryDeferred, issues, finalizes, null);
 	}
 
 	/**
@@ -66,9 +75,11 @@ public record PartitionPlan(PartitionPolicy policy, Instant now, LocalDateTime c
 	}
 
 	/**
-	 * @return {@code true} when nothing is to be created and nothing expired
+	 * @return {@code true} when nothing is to be initialized, created, finalized, or
+	 *         expired
 	 */
 	public boolean isEmpty() {
-		return creates.isEmpty() && expired.isEmpty() && expiries.isEmpty() && finalizes.isEmpty();
+		return initialization == null && creates.isEmpty() && expired.isEmpty() && expiries.isEmpty()
+				&& finalizes.isEmpty();
 	}
 }

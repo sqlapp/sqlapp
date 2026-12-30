@@ -86,34 +86,45 @@ public final class PartitionMaintenance {
 						table.getSchemaName(), table.getName(), null, issues, policyFingerprint, null, null));
 				continue;
 			}
-			List<PartitionPlanIssue> tableIssues = inspector.validateTable(table, allTables);
-			if (tableIssues.stream().anyMatch(PartitionPlanIssue::isError)) {
+			boolean initializing = table.getPartitioning() == null && policy.partitionBy() != null;
+			if (!initializing) {
+				List<PartitionPlanIssue> tableIssues = inspector.validateTable(table, allTables);
+				if (tableIssues.stream().anyMatch(PartitionPlanIssue::isError)) {
+					issues.addAll(tableIssues);
+					results.add(new PartitionPolicyResult(policy, PartitionPolicyResult.Status.UNSUPPORTED,
+							table.getSchemaName(), table.getName(), null, issues, policyFingerprint, null, null));
+					continue;
+				}
 				issues.addAll(tableIssues);
-				results.add(new PartitionPolicyResult(policy, PartitionPolicyResult.Status.UNSUPPORTED,
-						table.getSchemaName(), table.getName(), null, issues, policyFingerprint, null, null));
-				continue;
 			}
-			issues.addAll(tableIssues);
-			List<ExistingPartition> partitions = inspector.partitionsOf(table, allTables);
+			List<ExistingPartition> partitions = initializing ? List.of() : inspector.partitionsOf(table, allTables);
 			String schemaName = policy.schemaName() != null ? policy.schemaName() : table.getSchemaName();
 			Schema schema = schemaName == null ? null : catalog.getSchemas().get(schemaName);
 			List<String> otherNames = new ArrayList<>();
 			if (schema != null) {
 				schema.getTables().forEach(t -> otherNames.add(t.getName()));
 			}
-			List<PartitionPlanIssue> expiryIssues = policy.expiry() != null
-					? inspector.validateExpiry(table, policy, allTables)
-					: List.of();
-			boolean autoPartitioned = inspector.isAutoPartitioned(table);
+			List<PartitionPlanIssue> expiryIssues;
+			if (policy.expiry() != null && policy.subpartitionBy() != null) {
+				expiryIssues = List.of(error(Code.UNSUPPORTED_OPERATION,
+						"Expiry is not supported on subpartitioned tables; remove expiry from the policy "
+								+ policy.id()));
+			} else if (policy.expiry() != null && !initializing) {
+				expiryIssues = inspector.validateExpiry(table, policy, allTables);
+			} else {
+				expiryIssues = List.of();
+			}
+			boolean autoPartitioned = !initializing && inspector.isAutoPartitioned(table);
 			PartitionPolicy effectivePolicy = expiryIssues.stream().anyMatch(PartitionPlanIssue::isError)
 					? new PartitionPolicy(policy.id(), policy.schemaName(), policy.tableName(), policy.interval(),
 							policy.timeZone(), policy.ahead(), policy.retention(), policy.nameTemplate(), null,
 							policy.defaultPartition(), policy.maxPartitions(), policy.fileGroup(),
-							policy.aheadExplicit(), policy.nameTemplateExplicit())
+							policy.aheadExplicit(), policy.nameTemplateExplicit(), policy.partitionBy(), policy.start(),
+							policy.subpartitionBy())
 					: policy;
 			PartitionPlan plan = planner.plan(effectivePolicy, table, partitions, otherNames, ddlFactory,
 					environment.identifierLimit(), baseTime, resolved.defaultRows(), resolved.keys(), autoPartitioned,
-					inspector.partitionExpression(table));
+					inspector.partitionExpression(table), inspector, allTables, resolved.emptyChecker());
 			List<PartitionPlanIssue> planIssues = new ArrayList<>(issues);
 			planIssues.addAll(plan.issues());
 			issues.addAll(expiryIssues);
@@ -173,7 +184,7 @@ public final class PartitionMaintenance {
 		if (planError != null) {
 			return planError;
 		}
-		if (!plan.creates().isEmpty()) {
+		if (plan.initialization() != null || !plan.creates().isEmpty()) {
 			return PartitionPolicyResult.Status.CHANGES;
 		}
 		PartitionPolicyResult.Status expiryError = errorStatus(expiryIssues);
@@ -225,7 +236,11 @@ public final class PartitionMaintenance {
 				String.valueOf(policy.ahead()), String.valueOf(policy.retentionText()), policy.nameTemplate(),
 				expiryText, String.valueOf(policy.defaultPartition()))
 				+ (policy.maxPartitions() == null ? "" : "\nmaxPartitions=" + policy.maxPartitions())
-				+ (policy.fileGroup() == null ? "" : "\nfileGroup=" + policy.fileGroup()));
+				+ (policy.fileGroup() == null ? "" : "\nfileGroup=" + policy.fileGroup())
+				+ (policy.partitionBy() == null ? "" : "\npartitionBy=" + policy.partitionBy())
+				+ (policy.start() == null ? "" : "\nstart=" + policy.start())
+				+ (policy.subpartitionBy() == null ? ""
+						: "\nsubpartitionBy=" + policy.subpartitionBy().fingerprintText()));
 	}
 
 	private static String stateFingerprint(PartitionEnvironment environment, Dialect dialect, Table table,
@@ -236,7 +251,21 @@ public final class PartitionMaintenance {
 				.append(environment.identifierLimit() == null ? null : environment.identifierLimit().describe())
 				.append('\n').append(qualified(table.getSchemaName(), table.getName())).append('\n')
 				.append(plan.key() == null ? plan.keyColumn() + "\nnull" : plan.key().fingerprint()).append('\n');
-		if (autoPartitioned) {
+		if (plan.initialization() != null) {
+			PlannedInitialization init = plan.initialization();
+			builder.append("initialize=true\n");
+			builder.append("initKey=").append(init.key().fingerprint()).append('\n');
+			builder.append("initSubpartition=")
+					.append(init.subpartitionBy() == null ? "null" : init.subpartitionBy().fingerprintText())
+					.append('\n');
+			for (PlannedPartition p : init.initialPartitions()) {
+				builder.append("initPeriod|").append(p.name()).append('|').append(p.bound().lower()).append('|')
+						.append(p.bound().upper()).append('\n');
+			}
+			for (String aux : init.auxiliaryObjects()) {
+				builder.append("initAux|").append(aux).append('\n');
+			}
+		} else if (autoPartitioned) {
 			builder.append("autoPartitioned=true\n");
 			if (plan.policy().expiry() != null && plan.policy().expiry().targetTable() != null) {
 				builder.append("targetTable=").append(plan.policy().expiry().targetTable()).append('\n');
@@ -266,6 +295,16 @@ public final class PartitionMaintenance {
 
 	private static String periods(PartitionPlan plan) {
 		StringBuilder builder = new StringBuilder();
+		if (plan.initialization() != null) {
+			PlannedInitialization init = plan.initialization();
+			builder.append("initialize|").append(init.key().describe()).append('|')
+					.append(init.subpartitionBy() == null ? "null" : init.subpartitionBy().fingerprintText())
+					.append('\n');
+			for (PlannedPartition p : init.initialPartitions()) {
+				builder.append("init|").append(p.name()).append('|').append(p.bound().lower()).append('|')
+						.append(p.bound().upper()).append('\n');
+			}
+		}
 		for (PlannedPartition create : plan.creates()) {
 			builder.append(create.name()).append('|').append(create.bound().lower()).append('|')
 					.append(create.bound().upper());

@@ -91,4 +91,45 @@ class ApprovedPlanFileTest {
 		assertThrows(CommandException.class, () -> ApprovedPlanFile.read("not json"));
 		assertThrows(CommandException.class, () -> ApprovedPlanFile.read("[]"));
 	}
+
+	@Test
+	void roundTripsInitializeTableOperationInApprovedPlan() {
+		Table plain = new Table("events");
+		plain.setSchemaName("shop");
+		plain.getColumns().add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true));
+		plain.getColumns().add(new Column("created_at").setDataType(DataType.DATETIME).setDataTypeName("datetime")
+				.setNotNull(true));
+		plain.getColumns().add(new Column("tenant_id").setDataType(DataType.INT).setDataTypeName("int")
+				.setNotNull(true));
+		plain.getConstraints().add(new dev.sqlapp.data.schemas.UniqueConstraint("PRIMARY", true,
+				plain.getColumns().get("id"), plain.getColumns().get("created_at"),
+				plain.getColumns().get("tenant_id")));
+		Catalog catalog = new Catalog();
+		Schema schema = new Schema("shop");
+		schema.getTables().add(plain);
+		catalog.getSchemas().add(schema);
+		PartitionPolicy policy = new PartitionPolicy("events-init", "shop", "events", PartitionInterval.MONTH,
+				ZoneId.of("Asia/Tokyo"), 1, null, null, null, null, null, null, "created_at",
+				java.time.LocalDateTime.of(2026, 5, 1, 0, 0),
+				new dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy(
+						dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		var mysql = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect("mysql", 8, 0, 36);
+		PartitionMaintenanceResult result = PartitionMaintenance.plan(catalog, List.of(policy),
+				new PartitionPlanOptions(mysql,
+						new PartitionEnvironment("MySQL", "8.0.36", IdentifierLimit.characters(64)),
+						Instant.parse("2026-06-15T00:00:00Z"), null, null,
+						t -> dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.EmptyTableCheck.ofEmpty()));
+		TableIdentity parent = new TableIdentity(0, "shop", "events");
+		String json = PartitionPlanReport.toJson(result,
+				new PartitionPlanTargets(IDENTITY, Map.of("events-init", parent)));
+		PartitionApprovedPlan approved = ApprovedPlanFile.read(json);
+		PartitionPolicyResult policyResult = result.results().getFirst();
+		ApprovedParent approvedParent = approved.parent("events-init");
+		assertEquals(policyResult.policyFingerprint(), approvedParent.policyFingerprint());
+		assertEquals(policyResult.stateFingerprint(), approvedParent.stateFingerprint());
+		assertEquals(PartitionApprovedPlan.operations(policyResult.plan()), approvedParent.operations());
+		assertEquals(1, approvedParent.operations().size());
+		assertEquals(PartitionApprovedPlan.Operation.INITIALIZE_TABLE,
+				approvedParent.operations().getFirst().operation());
+	}
 }

@@ -8,9 +8,13 @@ import java.util.Set;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -24,15 +28,71 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 	/** Partitions of one table above which the plan warns. */
 	public static final int MANY_PARTITIONS_WARNING = 1000;
 
+	/** Hard limit on total partitions + subpartitions per table in MySQL / MariaDB. */
+	public static final int MAX_TOTAL_PARTITIONS = 8192;
+
 	@Override
 	public Integer manyPartitionsWarning() {
 		return MANY_PARTITIONS_WARNING;
 	}
 
 	@Override
+	public Integer maxTotalPartitions() {
+		return MAX_TOTAL_PARTITIONS;
+	}
+
+	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
-				PartitionOperation.DETACH, PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE);
+				PartitionOperation.DETACH, PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE,
+				PartitionOperation.INITIALIZE, PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
+	}
+
+	@Override
+	public PartitionKey resolveInitializationKey(Table table, Column column) {
+		MySqlPartitionKeys.Key key = MySqlPartitionKeys.forInitialization(column);
+		return key == null ? null : key.toPartitionKey();
+	}
+
+	@Override
+	public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey key,
+			List<PlannedPartition> initialPartitions) {
+		Column col = table.getColumns().get(policy.partitionBy());
+		if (col == null) {
+			for (Column c : table.getColumns()) {
+				if (c.getName() != null && c.getName().equalsIgnoreCase(policy.partitionBy())) {
+					col = c;
+					break;
+				}
+			}
+		}
+		MySqlPartitionKeys.Key mysqlKey = MySqlPartitionKeys.forInitialization(col);
+		if (mysqlKey == null) {
+			throw new IllegalArgumentException(
+					"Unsupported partitionBy column for MySQL/MariaDB initialization: " + policy.partitionBy());
+		}
+		StringBuilder sql = new StringBuilder("ALTER TABLE ").append(name(table));
+		if (mysqlKey.function() == MySqlPartitionKeys.Function.UNIX_TIMESTAMP) {
+			sql.append(" PARTITION BY RANGE (UNIX_TIMESTAMP(").append(quote(col.getName())).append("))");
+		} else {
+			sql.append(" PARTITION BY RANGE COLUMNS (").append(quote(col.getName())).append(")");
+		}
+		if (policy.subpartitionBy() != null) {
+			sql.append(" SUBPARTITION BY HASH (").append(quote(policy.subpartitionBy().column()))
+					.append(") SUBPARTITIONS ").append(policy.subpartitionBy().count());
+		}
+		sql.append(" (");
+		for (int i = 0; i < initialPartitions.size(); i++) {
+			if (i > 0) {
+				sql.append(", ");
+			}
+			PlannedPartition p = initialPartitions.get(i);
+			PartitionBoundValue upper = p.bound().upper().get(0);
+			sql.append("PARTITION ").append(quote(p.name())).append(" VALUES LESS THAN (")
+					.append(mysqlKey.toSql(upper.value())).append(")");
+		}
+		sql.append(")");
+		return List.of(new SqlOperation(sql.toString(), SqlType.ALTER, table));
 	}
 
 	/**
@@ -156,7 +216,7 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 		}
 		MySqlPartitionKeys.Key key;
 		try {
-			key = MySqlPartitionKeys.recognize(parent);
+			key = MySqlPartitionKeys.recognize(parent, true);
 		} catch (dev.sqlapp.data.db.maintenance.partition.PartitionKey.UnsupportedKeyException e) {
 			throw new IllegalArgumentException(
 					"The partition key of " + parent.getName() + " is not supported: " + e.getMessage(), e);

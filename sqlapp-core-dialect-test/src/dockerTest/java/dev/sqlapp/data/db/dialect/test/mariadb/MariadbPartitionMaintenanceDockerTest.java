@@ -774,4 +774,70 @@ class MariadbPartitionMaintenanceDockerTest {
 			}
 		}
 	}
+
+	@Test
+	void initializesEmptyTableWithHashSubpartitionsAndAddsAheadPartition() throws Exception {
+		MariaDbDataSource ds = root(main);
+		String table = "init_events_" + (++tables);
+		LocalDate month = thisMonth();
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("CREATE TABLE test." + table + " (id BIGINT NOT NULL, created_at DATETIME NOT NULL,"
+					+ " tenant_id INT NOT NULL, PRIMARY KEY (id, created_at, tenant_id)) ENGINE=InnoDB");
+		}
+		File policyFile = writePolicy("""
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    start: %s
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 1
+				""".formatted(table, table, month.minusMonths(1)));
+		File planFile = directory.resolve("mariadb-init-plan.json").toFile();
+		File runsDir = directory.resolve("mariadb-init-runs").toFile();
+
+		PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
+		planCmd.setDataSource(ds);
+		planCmd.setPolicyFile(policyFile);
+		planCmd.setOutputFile(planFile);
+		planCmd.setRunDirectory(runsDir);
+		planCmd.run();
+
+		ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
+		applyCmd.setDataSource(ds);
+		applyCmd.setPolicyFile(policyFile);
+		applyCmd.setApprovedPlanFile(planFile);
+		applyCmd.setRunDirectory(runsDir);
+		applyCmd.run();
+		assertEquals(Status.APPLIED, applyCmd.getPartitionResult().results().getFirst().status());
+
+		// Non-empty table initialization is rejected with TABLE_NOT_EMPTY
+		String nonEmpty = "non_empty_" + (++tables);
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("CREATE TABLE test." + nonEmpty + " (id BIGINT NOT NULL, created_at DATETIME NOT NULL,"
+					+ " PRIMARY KEY (id, created_at)) ENGINE=InnoDB");
+			sql.execute("INSERT INTO test." + nonEmpty + " VALUES (1, '2026-06-01 00:00:00')");
+		}
+		File nonEmptyPolicy = writePolicy("""
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 1
+				""".formatted(nonEmpty, nonEmpty));
+		PlanMaintenanceCommand failPlan = new PlanMaintenanceCommand();
+		failPlan.setDataSource(ds);
+		failPlan.setPolicyFile(nonEmptyPolicy);
+		failPlan.setRunDirectory(runsDir);
+		assertThrows(CommandException.class, failPlan::run);
+		assertTrue(failPlan.getPartitionResult().results().getFirst().issues().stream()
+				.anyMatch(i -> i.code() == PartitionPlanIssue.Code.TABLE_NOT_EMPTY));
+	}
 }

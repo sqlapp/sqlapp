@@ -57,6 +57,9 @@ public class MySqlCreatePartitioningFactory extends AbstractCreatePartitioningFa
 			builder._add("(");
 			builder.names(obj.getSubPartitioningColumns());
 			builder._add(" )");
+			if (obj.getSubPartitionSize() != null && obj.getSubPartitionSize() > 0) {
+				builder.space().subpartitions().space()._add(obj.getSubPartitionSize());
+			}
 		}
 		appendPartitionDefinition(false, obj, obj.getPartitions(), builder);
 	}
@@ -89,17 +92,17 @@ public class MySqlCreatePartitioningFactory extends AbstractCreatePartitioningFa
 		if (partitionInfo.getSubPartitioningType() == null || subpartition) {
 			return;
 		}
-		builder.lineBreak()._add("(");
-		builder.appendIndent(1);
-		if (partition instanceof Partition) {
-			for (int j = 0; j < ((Partition) partition).getSubPartitions().size(); j++) {
-				SubPartition subPartition = ((Partition) partition).getSubPartitions().get(j);
+		if (partition instanceof Partition p && !p.getSubPartitions().isEmpty()) {
+			builder.lineBreak()._add("(");
+			builder.appendIndent(1);
+			for (int j = 0; j < p.getSubPartitions().size(); j++) {
+				SubPartition subPartition = p.getSubPartitions().get(j);
 				builder.lineBreak().comma(j > 0);
 				appendPartitionDefinition(true, partitionInfo, subPartition, builder);
 			}
+			builder.appendIndent(-1);
+			builder.lineBreak()._add(")");
 		}
-		builder.appendIndent(-1);
-		builder.lineBreak()._add(")");
 	}
 
 	protected void appendPartitionDefinition(PartitioningType partitioningType, AbstractPartition<?> partition,
