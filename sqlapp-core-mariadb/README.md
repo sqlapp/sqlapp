@@ -1,5 +1,83 @@
 # MariaDB dialect enhancement
 
+## Verified table replacement
+
+MariaDB 10.6.1+ supports the existing JDBC_DIRECT transfer path with:
+
+```yaml
+targetPreparation: TABLE_REPLACE
+schemaMode: REQUIRE_EXISTING
+verify: true
+```
+
+Use an existing permanent, unpartitioned InnoDB target, with all selected
+tables in one schema. The target connection must select a default database for
+the transfer checkpoint table. The standard transfer entry point reviews the
+originals and random stage names, creates native LIKE clones, copies and
+verifies every stage, then publishes one table at a time. No new configuration
+or API is required. STAGED_REPLACE retains its transactional meaning.
+
+Publication exchanges target and stage using one three-leg RENAME TABLE
+statement; the original table is retained under the stage name. InnoDB table
+IDs and normalized native CREATE definitions are checked before/after the
+exchange. Only the table name and dynamic AUTO_INCREMENT counter are excluded
+from the definition fingerprint; columns, indexes, generated columns, CHECKs
+and table options remain checked. Clones whose definition differs are rejected.
+After every table is published, the shared workflow removes the old stages
+with recorded-ID guards. Native name-bound privileges remain name-bound.
+Views referencing the unchanged target name continue to resolve to that name.
+
+Incoming/outgoing foreign keys, triggers, partitions, temporary tables (including
+shadows), views as targets, system-versioned tables and other engines are
+rejected. Operations require auto-commit and no active transaction, including
+one started manually while auto-commit is enabled. SELECT and TRIGGER must be
+granted directly at global/schema/table scope to prove complete metadata
+visibility; role-only grants for those two permissions are not accepted.
+PROCESS is required for the InnoDB identity/dependency catalogs. Normal CREATE,
+ALTER, DROP and INSERT permissions are also needed for cloning/exchange/cleanup.
+Grant permissions on the selected schema so random stage names are covered.
+
+Object/dependency/permission inspections are batched. One SHOW CREATE TABLE per
+existing object is the exception: MariaDB has no bulk equivalent containing all
+engine options, and pre-11.2 catalogs do not expose temporary-table shadows.
+For existing objects, inspection uses eight fixed queries plus one definition query per
+table; no extra queries are issued for individual columns or indexes.
+SHOW CREATE temporarily pins its own quoting/SQL mode using SET STATEMENT;
+session settings are restored by the server. DDL metadata-lock waits are bounded
+to five seconds; cooperative publishers use nonblocking, sorted advisory locks.
+
+These are optimistic ID/DDL guards, not exclusion of arbitrary writers or DDL.
+Quiesce external writes and schema changes through publication AND cleanup.
+Use a pinned single-server connection endpoint: IDs are server-local, and
+failover/load-balanced/Galera or replicated publication is not qualified.
+Locks coordinate this provider only. Late noncooperating DDL can change the
+object between checks and RENAME/DROP; no compare-and-swap guarantee is claimed.
+An uncertain publication retains evidence rather than rolling back or deleting
+old stages automatically. A job is atomic per table, never across all tables.
+Copy/verification failure preserves original targets. On publication/cleanup
+failure, inspect retained names, IDs, Outcome and publication-state.json before
+fresh review/retry; do not assume earlier publications were rolled back.
+
+The 10.6.1 dialect boundary is explicit: include the patch version when resolving
+10.6 offline. 10.6.0 and unqualified 10.6 retain the previous 10.5 branch; 10.7+
+inherits the new branch without changing its partition capabilities. Numeric
+TINYINT(1) variants use the same boundary. MySQL and other products do not
+inherit this provider. Shared interfaces, Schema XML and YAML formats are unchanged.
+See [RENAME TABLE](https://mariadb.com/docs/server/reference/sql-statements/data-definition/rename-table)
+and [atomic DDL](https://mariadb.com/docs/server/reference/sql-statements/data-definition/atomic-ddl).
+
+On 2026-12-30, `MariadbTablePublicationLifecycleDockerTest` passed on disposable
+10.6.28, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0; 10.6.28 was also
+run with lower_case_table_names=1, and 10.5.29 was verified to reject publication.
+Tests cover quoted/Unicode names, auto-increment/generated/CHECK/index clones,
+views, ID/DDL drift, query counts, temporary shadows, unsupported dependencies
+and engines, transaction rejection, permissions, cooperative races, lock-wait
+failure and detection of late noncooperating DDL with retained old rows.
+The standard transfer command completes verified publication and guarded cleanup
+on 10.6/12.1, and retains originals/stages after an injected copy failure.
+The exact 10.6.1 introduction boundary is unit-tested only. No server-crash,
+replication, Galera or failover test was run, and no external database was used.
+
 ## Sequence batch fetch
 
 MariaDB's 10.3+ sequence-capable dialects support batch fetch through the

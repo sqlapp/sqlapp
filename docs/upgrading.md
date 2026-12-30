@@ -7,6 +7,23 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## MariaDB table publication and the 10.6.1 boundary
+
+MariaDB 10.6.1+ resolves to the new Mariadb10_61 dialect branch for atomic table
+publication. 10.6.0 and offline 10.6 without a patch retain Mariadb10_50; supply
+the patch version to enable TABLE_REPLACE offline. Numeric TINYINT(1) variants
+and later releases use the same boundary. Other capabilities remain inherited.
+
+Verified JDBC_DIRECT TABLE_REPLACE now supports existing, same-schema permanent
+unpartitioned InnoDB tables without foreign keys or triggers. It is per-table,
+not a whole-job transaction. Direct SELECT/TRIGGER metadata visibility and
+PROCESS are required in addition to publication DDL permissions. Quiesce writes
+and DDL externally through cleanup; optimistic identity/structure checks do not
+exclude noncooperating changes. Inspect retained stages and the publication
+journal after uncertain/partial failure before a fresh review/retry.
+Shared APIs, Schema XML and YAML formats are unchanged. See the
+[scope and limits](../sqlapp-core-mariadb/README.md#verified-table-replacement).
+
 ## TIMESTAMP, DATETIME and SMALLDATETIME values are LocalDateTime
 
 The Java class of `DataType.TIMESTAMP`, `DataType.DATETIME` and `DataType.SMALLDATETIME`

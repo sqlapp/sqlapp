@@ -4,6 +4,22 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## MariaDBのテーブル公開と10.6.1の境界 {#mariadb-table-publication-and-the-1061-boundary}
+
+MariaDB 10.6.1以降は、原子的なテーブル公開に対応する新しいMariadb10_61系統へ解決します。
+10.6.0と、パッチ番号なしのオフライン10.6はMariadb10_50を維持します。
+オフラインでTABLE_REPLACEを有効にするにはパッチ番号を指定してください。
+数値型のTINYINT(1)派生系統と後続版も同じ境界を使い、ほかの機能は引き続き継承します。
+
+検証付きJDBC_DIRECT TABLE_REPLACEが、外部キー・トリガーのない、同一スキーマ内の
+既存の永続・非パーティションInnoDB表に対応しました。表単位の公開であり、ジョブ全体の
+トランザクションではありません。公開用DDL権限に加え、直接付与されたSELECT／TRIGGERによる
+メタデータの可視性とPROCESSが必要です。楽観的な識別・構造検査では協調しない変更を排除できないため、
+後処理まで書き込みとDDLを外部で調整してください。不確定・部分失敗の後は、保持されたステージと
+公開ジャーナルを確認してから改めてレビューし、再実行します。
+共有API、Schema XML、YAML形式は変わりません。
+[対応範囲と制限](../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
+
 ## TIMESTAMP、DATETIME、SMALLDATETIMEの値はLocalDateTime {#timestamp-datetime-and-smalldatetime-values-are-localdatetime}
 
 `DataType.TIMESTAMP`、`DataType.DATETIME`、`DataType.SMALLDATETIME` のJavaクラスを

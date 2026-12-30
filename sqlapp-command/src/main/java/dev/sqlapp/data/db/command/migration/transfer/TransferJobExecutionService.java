@@ -126,7 +126,7 @@ public final class TransferJobExecutionService {
 							: outcome.failureDiagnostic().reason() + " "
 									+ outcome.failureDiagnostic().technicalDetails() + ". ")
 					+ (outcome.tableReplacement() != null
-							? "Per-table publications may remain; inspect table states and UUIDs before retry. "
+						? "Per-table publications may remain; inspect table states and object IDs before retry. "
 									+ (outcome.tableReplacement().journalCurrent() ? ""
 											: "Publication journal is unavailable or stale; inspect the retained outcome. ")
 							: outcome.staging() != null ? outcome.staging().state().summary() + " "
