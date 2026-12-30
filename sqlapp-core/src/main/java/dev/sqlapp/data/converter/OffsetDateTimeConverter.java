@@ -43,7 +43,9 @@ public class OffsetDateTimeConverter extends AbstractJava8OffsetConverter<Offset
 
 	@Override
 	public OffsetDateTime convertObject(Object value) {
-		if (isEmpty(value)) {
+		if (isSupplier(value)) {
+			return convertObject(getSupplierValue(value));
+		} else if (isEmpty(value)) {
 			return getDefaultValue();
 		}
 		if (value instanceof OffsetDateTime) {
@@ -62,6 +64,9 @@ public class OffsetDateTimeConverter extends AbstractJava8OffsetConverter<Offset
 			return toZonedDateTime((Calendar) value).toOffsetDateTime();
 		} else if (value instanceof java.sql.Date) {
 			java.sql.Date dt = java.sql.Date.class.cast(value);
+			return toZonedDateTime(Instant.ofEpochMilli(dt.getTime())).toOffsetDateTime();
+		} else if (value instanceof java.sql.Time) {
+			java.sql.Time dt = java.sql.Time.class.cast(value);
 			return toZonedDateTime(Instant.ofEpochMilli(dt.getTime())).toOffsetDateTime();
 		} else if (value instanceof java.util.Date) {
 			java.util.Date dt = java.util.Date.class.cast(value);
@@ -83,10 +88,6 @@ public class OffsetDateTimeConverter extends AbstractJava8OffsetConverter<Offset
 			}
 		}
 		return parseDate(value.toString());
-	}
-
-	protected ZoneOffset getDefaultZoneOffset() {
-		return ZoneId.systemDefault().getRules().getOffset(Instant.now());
 	}
 
 	@Override

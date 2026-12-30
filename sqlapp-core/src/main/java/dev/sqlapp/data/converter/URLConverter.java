@@ -47,26 +47,32 @@ public class URLConverter extends AbstractConverter<URL> {
 		} else if (value instanceof URI) {
 			try {
 				return ((URI) value).toURL();
-			} catch (MalformedURLException e) {
+			} catch (MalformedURLException | IllegalArgumentException e) {
+				throw new ConverterException(e.getMessage(), e);
+			}
+		} else if (value instanceof java.nio.file.Path) {
+			try {
+				return ((java.nio.file.Path) value).toUri().toURL();
+			} catch (MalformedURLException | IllegalArgumentException e) {
 				throw new ConverterException(e.getMessage(), e);
 			}
 		} else if (value instanceof File) {
 			try {
 				return ((File) value).toURI().toURL();
-			} catch (MalformedURLException e) {
+			} catch (MalformedURLException | IllegalArgumentException e) {
 				throw new ConverterException(e.getMessage(), e);
 			}
 		} else if (value instanceof String) {
 			try {
 				URL url = new URI((String) value).toURL();
 				return url;
-			} catch (MalformedURLException | URISyntaxException e) {
+			} catch (MalformedURLException | URISyntaxException | IllegalArgumentException e) {
 				throw new ConverterException(e.getMessage(), e);
 			}
 		}
 		try {
 			return new URI(value.toString()).toURL();
-		} catch (MalformedURLException | URISyntaxException e) {
+		} catch (MalformedURLException | URISyntaxException | IllegalArgumentException e) {
 			throw new ConverterException(e.getMessage(), e);
 		}
 	}

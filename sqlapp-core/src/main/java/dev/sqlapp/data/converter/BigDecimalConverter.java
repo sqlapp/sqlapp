@@ -98,6 +98,9 @@ public class BigDecimalConverter extends AbstractNumberConverter<BigDecimal> {
 	}
 
 	private BigDecimal convert(final String value) {
+		if (isEmpty(value)) {
+			return getDefaultValue();
+		}
 		final java.text.NumberFormat format = getNumberFormatInternal();
 		if (format == null) {
 			try {
@@ -106,10 +109,11 @@ public class BigDecimalConverter extends AbstractNumberConverter<BigDecimal> {
 				throw new ConverterException("Cannot convert to BigDecimal: " + value, e);
 			}
 		}
-		if (format instanceof DecimalFormat) {
-			return (BigDecimal) parse(value);
+		final Number parsed = parse(value);
+		if (parsed instanceof BigDecimal bd) {
+			return bd;
 		}
-		return toBigDecimal(parse(value));
+		return toBigDecimal(parsed);
 	}
 
 	@Override

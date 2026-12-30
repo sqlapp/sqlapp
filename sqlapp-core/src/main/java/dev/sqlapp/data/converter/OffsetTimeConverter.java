@@ -45,7 +45,9 @@ public class OffsetTimeConverter extends AbstractJava8OffsetConverter<OffsetTime
 
 	@Override
 	public OffsetTime convertObject(Object value) {
-		if (isEmpty(value)) {
+		if (isSupplier(value)) {
+			return convertObject(getSupplierValue(value));
+		} else if (isEmpty(value)) {
 			return getDefaultValue();
 		}
 		if (value instanceof OffsetTime) {

@@ -35,9 +35,10 @@ public class UpperStringConverter extends StringConverter {
 	@Override
 	public String convertObject(Object value) {
 		if (value == null) {
-			return null;
+			return getDefaultValue();
 		}
-		return super.convertObject(value).toUpperCase();
+		final String converted = super.convertObject(value);
+		return converted == null ? null : super.format(converted.toUpperCase());
 	}
 
 	@Override
@@ -45,7 +46,7 @@ public class UpperStringConverter extends StringConverter {
 		if (value == null) {
 			return null;
 		}
-		return value.toUpperCase();
+		return super.format(value.toUpperCase());
 	}
 
 	/*

@@ -49,25 +49,33 @@ public class OptionalIntConverter extends AbstractNumberConverter<OptionalInt> {
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			int val = (int) op.getAsDouble();
-			return OptionalInt.of(val);
+			return OptionalInt.of((int) IntegralNumbers.toLong(op.getAsDouble(), value, "Integer", Integer.MIN_VALUE,
+					Integer.MAX_VALUE));
 		} else if (value instanceof OptionalLong) {
 			final OptionalLong op = (OptionalLong) value;
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			int val = (int) op.getAsLong();
-			return OptionalInt.of(val);
+			return OptionalInt.of((int) IntegralNumbers.toLong(op.getAsLong(), value, "Integer", Integer.MIN_VALUE,
+					Integer.MAX_VALUE));
 		} else if (value instanceof Optional<?>) {
 			final Optional<?> op = (Optional<?>) value;
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			Integer val = INTERNAL_CONVERTER.convertObject(op);
-			return OptionalInt.of(val);
+			return convertObject(op.get());
 		}
-		Integer val = INTERNAL_CONVERTER.convertObject(value);
-		return OptionalInt.of(val);
+		final Integer val;
+		if (value instanceof String str && getNumberFormatInternal() != null) {
+			final String trimmed = trim(str);
+			if (isEmpty(trimmed)) {
+				return getDefaultValue();
+			}
+			val = (int) IntegralNumbers.toLong(parse(trimmed), value, "Integer", Integer.MIN_VALUE, Integer.MAX_VALUE);
+		} else {
+			val = INTERNAL_CONVERTER.convertObject(value);
+		}
+		return val == null ? getDefaultValue() : OptionalInt.of(val);
 	}
 
 	@Override

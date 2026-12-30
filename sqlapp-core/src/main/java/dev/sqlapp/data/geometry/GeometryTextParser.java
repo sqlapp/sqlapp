@@ -268,7 +268,7 @@ final class GeometryTextParser {
 			pos++;
 		}
 		if (pos > bodyStart) {
-			final String word = text.substring(bodyStart, pos).toLowerCase();
+			final String word = text.substring(bodyStart, pos).toLowerCase(java.util.Locale.ROOT);
 			final boolean negative = text.charAt(start) == '-';
 			switch (word) {
 			case "nan":

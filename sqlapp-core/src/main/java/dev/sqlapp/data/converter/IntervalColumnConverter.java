@@ -15,6 +15,7 @@ import dev.sqlapp.data.interval.IntervalValue;
  * by the dialect JDBC handlers, not here.
  */
 public final class IntervalColumnConverter extends AbstractConverter<IntervalValue> {
+	private static final IntervalValueConverter INTERVAL_CONVERTER = new IntervalValueConverter();
 	private final DataType type;
 	private final StandardIntervalCodec codec;
 
@@ -52,7 +53,7 @@ public final class IntervalColumnConverter extends AbstractConverter<IntervalVal
 			}
 			return IntervalValueConverter.parse(trimmed);
 		}
-		return new IntervalValueConverter().convertObject(value);
+		return INTERVAL_CONVERTER.convertObject(value);
 	}
 
 	@Override

@@ -63,6 +63,9 @@ public class CalendarConverter extends AbstractDateConverter<Calendar, CalendarC
 	}
 
 	private Calendar toCalender(ZonedDateTime zonedDateTime) {
+		if (zonedDateTime == null) {
+			return null;
+		}
 		Calendar cal = GregorianCalendar.from(zonedDateTime);
 		return cal;
 	}

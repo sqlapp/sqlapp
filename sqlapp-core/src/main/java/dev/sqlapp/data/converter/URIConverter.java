@@ -55,10 +55,17 @@ public class URIConverter extends AbstractConverter<URI> {
 		} else if (value instanceof File) {
 			return ((File) value).toURI();
 		} else if (value instanceof String) {
-			URI url = URI.create((String) value);
-			return url;
+			try {
+				return URI.create((String) value);
+			} catch (IllegalArgumentException e) {
+				throw new ConverterException(e.getMessage(), e);
+			}
 		}
-		return URI.create(value.toString());
+		try {
+			return URI.create(value.toString());
+		} catch (IllegalArgumentException e) {
+			throw new ConverterException(e.getMessage(), e);
+		}
 	}
 
 	@Override

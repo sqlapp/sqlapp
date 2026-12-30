@@ -39,7 +39,9 @@ public class OptionalConverter extends AbstractConverter<Optional<?>> {
 
 	@Override
 	public Optional<?> convertObject(Object value) {
-		if (isEmpty(value)) {
+		if (isSupplier(value)) {
+			return convertObject(getSupplierValue(value));
+		} else if (value == null) {
 			return getDefaultValue();
 		} else if (value instanceof Optional) {
 			return (Optional<?>) value;
@@ -100,16 +102,14 @@ public class OptionalConverter extends AbstractConverter<Optional<?>> {
 
 	@Override
 	public Optional<?> copy(Object value) {
-		if (isEmpty(value)) {
-			return getDefaultValue();
-		} else if (value instanceof Optional) {
-			Optional<?> op = Optional.class.cast(value);
-			if (op.isEmpty()) {
-				return getDefaultValue();
-			}
-			return Optional.of(op.get());
+		if (value == null) {
+			return null;
 		}
-		return Optional.of(value);
+		final Optional<?> converted = convertObject(value);
+		if (converted == null || converted.isEmpty()) {
+			return getDefaultValue();
+		}
+		return Optional.of(converted.get());
 	}
 
 }

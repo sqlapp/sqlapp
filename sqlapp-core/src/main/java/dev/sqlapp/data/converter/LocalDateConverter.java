@@ -52,7 +52,9 @@ public class LocalDateConverter extends AbstractJava8DateConverter<LocalDate, Lo
 		} else if (value instanceof Clock) {
 			return LocalDate.now((Clock) value);
 		} else if (value instanceof TemporalAccessor) {
-			if (value instanceof YearMonth) {
+			if (value instanceof java.time.Instant) {
+				return toZonedDateTime((java.time.Instant) value).toLocalDate();
+			} else if (value instanceof YearMonth) {
 				final YearMonth cst = YearMonth.class.cast(value);
 				return LocalDate.of(cst.getYear(), cst.getMonthValue(), 1);
 			} else if (value instanceof Year) {
@@ -68,6 +70,9 @@ public class LocalDateConverter extends AbstractJava8DateConverter<LocalDate, Lo
 		} else if (value instanceof java.sql.Date) {
 			final java.sql.Date dt = java.sql.Date.class.cast(value);
 			return dt.toLocalDate();
+		} else if (value instanceof java.sql.Time) {
+			final java.sql.Time dt = java.sql.Time.class.cast(value);
+			return toZonedDateTime(java.time.Instant.ofEpochMilli(dt.getTime())).toLocalDate();
 		} else if (value instanceof java.util.Date) {
 			final java.util.Date dt = java.util.Date.class.cast(value);
 			return toZonedDateTime(dt.toInstant()).toLocalDate();
@@ -103,6 +108,12 @@ public class LocalDateConverter extends AbstractJava8DateConverter<LocalDate, Lo
 	public boolean equals(final Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
+		}
+		if (!(obj instanceof LocalDateConverter)) {
+			return false;
 		}
 		return true;
 	}

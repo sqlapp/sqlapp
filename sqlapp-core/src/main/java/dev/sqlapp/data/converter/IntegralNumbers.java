@@ -62,7 +62,11 @@ final class IntegralNumbers {
 	/** Parses text the same way as the converters: integer first, then decimal. */
 	static long parse(final String value, final String type, final long min, final long max) {
 		try {
-			return toLong(Long.valueOf(value), value, type, min, max);
+			final long result = Long.parseLong(value);
+			if (result < min || result > max) {
+				throw outOfRange(value, type);
+			}
+			return result;
 		} catch (NumberFormatException e) {
 			try {
 				return toLong(new BigDecimal(value), value, type, min, max);

@@ -104,6 +104,7 @@ public class TimeZoneConverter extends AbstractConverter<TimeZone> {
 		if (obj == null) {
 			return null;
 		}
-		return (TimeZone) convertObject(obj);
+		final TimeZone tz = convertObject(obj);
+		return tz == null ? null : (TimeZone) tz.clone();
 	}
 }

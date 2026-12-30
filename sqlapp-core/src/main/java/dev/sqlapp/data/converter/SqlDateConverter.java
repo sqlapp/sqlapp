@@ -100,6 +100,9 @@ public class SqlDateConverter extends AbstractDateConverter<java.sql.Date, SqlDa
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof SqlDateConverter)) {
 			return false;
 		}

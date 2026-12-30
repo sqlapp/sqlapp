@@ -52,12 +52,15 @@ public class JsonStringConverter extends AbstractConverter<String> {
 		} else if (value instanceof String) {
 			return (String) value;
 		} else if (value instanceof Reader) {
-			final Reader reader = cast(value);
-			return read(reader);
+			return readReader(cast(value));
 		} else if (value instanceof Clob) {
 			final Clob lob = (Clob) value;
 			try {
-				return lob.getSubString(1, (int) lob.length());
+				final long length = lob.length();
+				if (length > Integer.MAX_VALUE) {
+					throw new ConverterException("Clob is too large for String: " + length + " characters");
+				}
+				return lob.getSubString(1, (int) length);
 			} catch (final SQLException e) {
 				throw new ConverterException(e.getMessage(), e);
 			}
@@ -79,6 +82,16 @@ public class JsonStringConverter extends AbstractConverter<String> {
 		return toJsonString(value);
 	}
 
+	private static String readReader(final Reader source) {
+		try (Reader reader = source) {
+			final java.io.StringWriter writer = new java.io.StringWriter();
+			reader.transferTo(writer);
+			return writer.toString();
+		} catch (final java.io.IOException e) {
+			throw new ConverterException(e.getMessage(), e);
+		}
+	}
+
 	private String toJsonString(Object obj) {
 		return jsonConverter.toJsonString(obj);
 	}
@@ -97,6 +110,9 @@ public class JsonStringConverter extends AbstractConverter<String> {
 	public boolean equals(final Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof JsonStringConverter)) {
 			return false;

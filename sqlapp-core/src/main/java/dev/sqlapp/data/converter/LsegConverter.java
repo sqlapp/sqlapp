@@ -74,6 +74,9 @@ public class LsegConverter extends AbstractConverter<Lseg> implements Supplier<L
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof LsegConverter)) {
 			return false;
 		}
@@ -89,7 +92,8 @@ public class LsegConverter extends AbstractConverter<Lseg> implements Supplier<L
 		if (obj == null) {
 			return null;
 		}
-		return (Lseg) convertObject(obj);
+		final Lseg converted = convertObject(obj);
+		return converted == null ? null : converted.clone();
 	}
 
 	@Override

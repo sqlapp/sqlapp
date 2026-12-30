@@ -54,14 +54,20 @@ public class EnumConverter<T extends Enum<?>> extends AbstractConverter<T> {
 
 	@Override
 	public T convertObject(Object value) {
-		if (value == null) {
-			return null;
-		}
-		if ("".equals(value) && this.isEmptyToNull()) {
-			return null;
-		}
 		if (isSupplier(value)) {
 			return convertObject(getSupplierValue(value));
+		}
+		if (isOptional(value)) {
+			return convertObject(getOptionalValue(value));
+		}
+		if (value == null) {
+			return getDefaultValue();
+		}
+		if ("".equals(value) && this.isEmptyToNull()) {
+			return getDefaultValue();
+		}
+		if (clazz.isInstance(value)) {
+			return clazz.cast(value);
 		}
 		T result = invoke("parse", value);
 		if (result != null) {
@@ -95,10 +101,32 @@ public class EnumConverter<T extends Enum<?>> extends AbstractConverter<T> {
 		return value.toString();
 	}
 
-	@SuppressWarnings("unchecked")
 	@Override
 	public T copy(Object value) {
-		return (T) value;
+		if (value == null) {
+			return null;
+		}
+		return convertObject(value);
+	}
+
+	@Override
+	public boolean equals(Object obj) {
+		if (obj == this) {
+			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
+		}
+		if (obj == null || getClass() != obj.getClass()) {
+			return false;
+		}
+		EnumConverter<?> other = (EnumConverter<?>) obj;
+		return java.util.Objects.equals(this.clazz, other.clazz) && this.emptyToNull == other.emptyToNull;
+	}
+
+	@Override
+	public int hashCode() {
+		return java.util.Objects.hash(getClass(), clazz, emptyToNull);
 	}
 
 	private Method getStaticMethod(String methodName, Class<?> arg) {
@@ -114,6 +142,8 @@ public class EnumConverter<T extends Enum<?>> extends AbstractConverter<T> {
 				if ((method.getModifiers() & Modifier.STATIC) == 0) {
 					method = null;
 				} else if ((method.getModifiers() & Modifier.PUBLIC) == 0) {
+					method = null;
+				} else if (!clazz.isAssignableFrom(method.getReturnType())) {
 					method = null;
 				}
 			}

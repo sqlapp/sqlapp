@@ -32,7 +32,7 @@ public abstract class AbstractConverter<T> implements Converter<T> {
 
 	private Supplier<T> defaultValue = null;
 
-	private boolean frozen = false;
+	private volatile boolean frozen = false;
 
 	public final boolean isFrozen() {
 		return frozen;

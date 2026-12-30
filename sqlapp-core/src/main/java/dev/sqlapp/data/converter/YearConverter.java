@@ -107,6 +107,9 @@ public class YearConverter extends AbstractJava8DateConverter<Year, YearConverte
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof YearConverter)) {
 			return false;
 		}

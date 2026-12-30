@@ -71,6 +71,9 @@ public class PathConverter extends AbstractConverter<Path> implements Supplier<P
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof PathConverter)) {
 			return false;
 		}
@@ -86,7 +89,8 @@ public class PathConverter extends AbstractConverter<Path> implements Supplier<P
 		if (obj == null) {
 			return null;
 		}
-		return (Path) convertObject(obj);
+		final Path converted = convertObject(obj);
+		return converted == null ? null : converted.clone();
 	}
 
 	@Override

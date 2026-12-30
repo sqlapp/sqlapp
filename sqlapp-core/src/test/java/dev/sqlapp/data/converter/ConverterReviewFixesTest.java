@@ -512,4 +512,227 @@ class ConverterReviewFixesTest {
 			TimeZone.setDefault(original);
 		}
 	}
+
+	@Test
+	void durationPeriodAndJapaneseEraFormatToText() {
+		final Converters converters = Converters.standard();
+		assertEquals("PT2H", converters.convertString(java.time.Duration.ofHours(2)));
+		assertEquals("P5D", converters.convertString(java.time.Period.ofDays(5)));
+		assertEquals("Reiwa", converters.convertString(java.time.chrono.JapaneseEra.REIWA));
+	}
+
+	@Test
+	void japaneseDatePreservesIsoYearAcrossConverters() {
+		final Converters converters = Converters.standard();
+		final java.time.chrono.JapaneseDate jd = java.time.chrono.JapaneseDate.of(2026, 5, 1);
+		assertEquals(LocalDateTime.of(2026, 5, 1, 0, 0), converters.convertObject(jd, LocalDateTime.class));
+		assertEquals(2026, converters.convertObject(jd, java.time.ZonedDateTime.class).getYear());
+		assertEquals(java.time.Year.of(2026), converters.convertObject(jd, java.time.Year.class));
+		assertEquals(java.time.YearMonth.of(2026, 5), converters.convertObject(jd, java.time.YearMonth.class));
+		assertEquals(java.time.chrono.JapaneseDate.of(java.time.chrono.JapaneseEra.REIWA, 5, 1, 1),
+				converters.convertObject("R05/01/01", java.time.chrono.JapaneseDate.class));
+		assertEquals(java.time.chrono.JapaneseDate.of(java.time.chrono.JapaneseEra.REIWA, 1, 5, 1),
+				converters.convertObject("令和元年5月1日", java.time.chrono.JapaneseDate.class));
+		assertEquals(java.time.chrono.JapaneseEra.REIWA,
+				converters.convertObject(" reiwa ", java.time.chrono.JapaneseEra.class));
+	}
+
+	@Test
+	void sqlTimeConversionPreservesMillisDstAndCallerCalendar() {
+		final TimeZone original = TimeZone.getDefault();
+		try {
+			TimeZone.setDefault(TimeZone.getTimeZone("America/New_York"));
+			final Converters converters = new Converters();
+			assertEquals("12:00:00.000", converters
+					.convertString(converters.convertObject("2026-07-01T12:00:00-04:00", java.sql.Time.class)));
+
+			TimeZone.setDefault(TimeZone.getTimeZone("Asia/Tokyo"));
+			final java.sql.Time withMillis = new java.sql.Time(java.sql.Time.valueOf("12:34:56").getTime() + 789);
+			assertEquals("12:34:56.789", converters.convertString(withMillis));
+			assertEquals(789_000_000, converters.convertObject(withMillis, java.time.ZonedDateTime.class).getNano());
+			assertEquals(java.sql.Time.valueOf("01:00:00"), converters.convertObject("01:00:00", java.sql.Time.class));
+
+			final java.util.Calendar cal = java.util.Calendar.getInstance();
+			cal.set(2026, java.util.Calendar.JULY, 15, 10, 20, 30);
+			converters.convertObject(cal, java.sql.Time.class);
+			assertEquals(2026, cal.get(java.util.Calendar.YEAR));
+			assertEquals(java.util.Calendar.JULY, cal.get(java.util.Calendar.MONTH));
+			assertEquals(15, cal.get(java.util.Calendar.DAY_OF_MONTH));
+
+			// java.sql.Time accepted without UnsupportedOperationException
+			assertTrue(converters.convertObject(withMillis, java.time.Instant.class) != null);
+			assertTrue(converters.convertObject(withMillis, java.time.LocalDate.class) != null);
+			assertTrue(converters.convertObject(withMillis, LocalDateTime.class) != null);
+			assertTrue(converters.convertObject(withMillis, OffsetDateTime.class) != null);
+			assertTrue(converters.convertObject(withMillis, java.time.chrono.JapaneseDate.class) != null);
+			assertTrue(converters.convertObject(withMillis, java.time.chrono.JapaneseEra.class) != null);
+		} finally {
+			TimeZone.setDefault(original);
+		}
+	}
+
+	@Test
+	void temporalAccessorAndYearMonthConversions() {
+		final Converters converters = Converters.standard();
+		assertTrue(converters.convertObject(java.time.LocalDate.of(2026, 5, 1), java.time.Instant.class) != null);
+		assertTrue(converters.convertObject(java.time.Instant.now(), java.time.LocalDate.class) != null);
+		assertTrue(converters.convertObject(java.time.Instant.now(), java.time.chrono.JapaneseDate.class) != null);
+		assertTrue(converters.convertObject(java.time.Instant.now(), java.time.chrono.JapaneseEra.class) != null);
+		assertEquals(2026,
+				ZonedDateTimeConverter.newInstance().setParseFormats("uuuu-MM").convertObject("2026-05").getYear());
+		assertEquals(java.time.Period.ofDays(10),
+				converters.convertObject("INTERVAL '10 00:00:00' DAY TO SECOND", java.time.Period.class));
+		assertEquals(java.time.Month.MAY, converters.convertObject(" 5 ", java.time.Month.class));
+		assertEquals(java.time.DayOfWeek.FRIDAY, converters.convertObject(" 5 ", java.time.DayOfWeek.class));
+		assertEquals(dev.sqlapp.data.interval.IntervalValue.parse("PT1H"),
+				new StandardIntervalConverter(dev.sqlapp.data.db.datatype.DataType.INTERVAL_DAY_TO_SECOND)
+						.convertObject(" PT1H "));
+		assertTrue(DateConverter.newInstance().convertObject("2026-01-01 00:00:00") != null);
+		final TimeZone tz = TimeZone.getTimeZone("Asia/Tokyo");
+		assertTrue(new TimeZoneConverter().copy(tz) != tz);
+	}
+
+	@Test
+	void optionalNumericAndOptionalConvertersHandleEdgeCases() {
+		assertEquals(java.util.OptionalInt.empty(), new OptionalIntConverter().convertObject("   "));
+		assertEquals(java.util.OptionalInt.empty(),
+				new OptionalIntConverter().convertObject(java.util.Optional.of("")));
+		assertEquals(java.util.OptionalLong.empty(), new OptionalLongConverter().convertObject("   "));
+		assertEquals(java.util.OptionalDouble.empty(), new OptionalDoubleConverter().convertObject("   "));
+		assertThrows(ConverterException.class,
+				() -> new OptionalIntConverter().convertObject(java.util.OptionalLong.of(Long.MAX_VALUE)));
+		assertThrows(ConverterException.class,
+				() -> new OptionalIntConverter().convertObject(java.util.OptionalDouble.of(Double.NaN)));
+		assertThrows(ConverterException.class,
+				() -> new OptionalLongConverter().convertObject(java.util.OptionalDouble.of(Double.POSITIVE_INFINITY)));
+		final OptionalIntConverter formatted = new OptionalIntConverter();
+		formatted.setNumberFormat(NumberFormat.getIntegerInstance(Locale.US));
+		assertEquals(java.util.OptionalInt.of(1234), formatted.convertObject("1,234"));
+		assertEquals(java.util.Optional.of(""), new OptionalConverter().convertObject(""));
+		assertEquals(java.util.Optional.of(List.of()), new OptionalConverter().convertObject(List.of()));
+	}
+
+	enum DisplayStatus {
+		ACTIVE;
+
+		@Override
+		public String toString() {
+			return "Active Label";
+		}
+	}
+
+	enum BodyOp implements EnumConvertable<Integer> {
+		PLUS {
+			@Override
+			public Integer getValue() {
+				return 1;
+			}
+		}
+	}
+
+	@Test
+	void enumStringLocaleAndUrlConverterFixes() {
+		assertEquals(DisplayStatus.ACTIVE, new EnumConverter<>(DisplayStatus.class).convertObject(DisplayStatus.ACTIVE));
+		assertEquals(1, Converters.standard().convertObject(BodyOp.PLUS, Integer.class));
+		final Converters c = new Converters();
+		c.getConverter(DisplayStatus.class);
+		c.setEnumEmptyToNull(true);
+		assertEquals(null, c.convertObject("", DisplayStatus.class));
+
+		assertEquals("{\"a\":1}", new JsonStringConverter().convertObject(new java.io.StringReader("{\"a\":1}")));
+		assertEquals(null, new TrimStringConverter().convertObject((java.util.function.Supplier<?>) () -> null));
+		assertEquals(null, new UpperStringConverter().convertObject((java.util.function.Supplier<?>) () -> null));
+		assertEquals("x", new UpperStringConverter().setDefaultValue(() -> "x").convertObject(null));
+		assertThrows(IllegalArgumentException.class, () -> new TrimModeStringConverter(null));
+
+		final Locale ext = new LocaleConverter().convertObject("en-US-u-ca-gregory");
+		assertEquals("en-US-u-ca-gregory", new LocaleConverter().format(ext));
+		assertThrows(ConverterException.class, () -> new LocaleConverter().convertObject("!!!invalid!!!"));
+		assertThrows(ConverterException.class, () -> new URLConverter().convertObject("/relative/path"));
+		assertThrows(ConverterException.class, () -> new URIConverter().convertObject("not a uri"));
+		assertTrue(new URLConverter().convertObject(java.nio.file.Path.of("build.gradle")) != null);
+	}
+
+	@Test
+	void numericAndArrayConverterFixes() throws Exception {
+		assertThrows(ConverterException.class,
+				() -> new FloatConverter().convertObject(new java.math.BigDecimal("1e400")));
+		assertThrows(ConverterException.class, () -> new FloatConverter().convertObject("1e400"));
+		assertThrows(ConverterException.class,
+				() -> FloatConverter.toFloat(java.nio.ByteBuffer.allocate(8).putDouble(1e40).array()));
+
+		final BigDecimalConverter bdc = new BigDecimalConverter();
+		bdc.setNumberFormat(NumberFormat.getInstance(Locale.US));
+		assertThrows(ConverterException.class, () -> bdc.convertObject("NaN"));
+		final BigIntegerConverter bic = new BigIntegerConverter();
+		bic.setNumberFormat(NumberFormat.getInstance(Locale.US));
+		assertThrows(ConverterException.class, () -> bic.convertObject("NaN"));
+
+		final Locale prevLocale = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+			assertEquals(Double.POSITIVE_INFINITY, new DoubleConverter().convertObject("Infinity"));
+			assertEquals(Double.POSITIVE_INFINITY,
+					new PointConverter().convertObject("(1,INFINITY)").getY());
+		} finally {
+			Locale.setDefault(prevLocale);
+		}
+
+		assertThrows(ConverterException.class, () -> new IntegerConverter().convertObject("+"));
+		assertThrows(ConverterException.class, () -> new IntegerConverter().convertObject("++1"));
+		assertThrows(ConverterException.class, () -> new IntegerConverter().convertObject("+-1"));
+		assertEquals(0, (int) Converters.standard().getConverter(int.class).convertObject("   "));
+
+		final Number[] nums = Converters.standard().convertObject(java.util.Arrays.asList(1, null, 3), Number[].class);
+		assertArrayEquals(new Number[] { 1, null, 3 }, nums);
+		assertArrayEquals(new Character[] { 'a', 'b', 'c' },
+				Converters.standard().convertObject("abc", Character[].class));
+
+		final java.sql.Array nullSqlArray = (java.sql.Array) java.lang.reflect.Proxy.newProxyInstance(
+				java.sql.Array.class.getClassLoader(), new Class<?>[] { java.sql.Array.class },
+				(proxy, method, args) -> "getArray".equals(method.getName()) ? null : null);
+		assertEquals(null, Converters.standard().convertObject(nullSqlArray, Integer[].class));
+	}
+
+	@Test
+	void geometryCopyNestingAndBoxFixes() {
+		final dev.sqlapp.data.geometry.Point p = new dev.sqlapp.data.geometry.Point(1, 2);
+		final dev.sqlapp.data.geometry.Point pCopy = new PointConverter().copy(p);
+		pCopy.setX(99);
+		assertEquals(1.0, p.getX());
+
+		final dev.sqlapp.data.geometry.Box[] boxes = new dev.sqlapp.data.geometry.Box[] {
+				new dev.sqlapp.data.geometry.Box(0, 0, 1, 1) };
+		final dev.sqlapp.data.geometry.Box[] boxesCopy = new BoxArrayConverter(new BoxConverter()).copy(boxes);
+		boxesCopy[0].getPoints()[0].setX(99);
+		assertEquals(0.0, boxes[0].getPoints()[0].getX());
+
+		assertEquals(new dev.sqlapp.data.geometry.Circle(0, 0, 1),
+				new CircleConverter().convertObject(new StringBuilder("<(0,0),1>")));
+
+		assertThrows(IllegalArgumentException.class, () -> new GeometryConverter()
+				.convertObject("POINT" + "(".repeat(300) + "1 2" + ")".repeat(300)));
+		assertThrows(IllegalArgumentException.class, () -> new GeometryConverter()
+				.convertObject("010700000001000000".repeat(300) + "010700000000000000"));
+		assertThrows(IllegalArgumentException.class, () -> SpatialGeometryConversions
+				.fromSpatial(org.geolatte.geom.codec.Wkt.fromWkt("POLYGON((0 0, 1 0, 1 1, 1 0, 0 0))"),
+						dev.sqlapp.data.geometry.Box.class));
+	}
+
+	@Test
+	void equalsAndFreezeContractFixes() {
+		assertFalse(new LocalDateConverter().equals(null));
+		assertFalse(new YearMonthConverter().equals("other"));
+		assertFalse(new StringConverter().equals(new TrimStringConverter()));
+		assertFalse(new TrimStringConverter().equals(new StringConverter()));
+		assertNotEquals((Object) Converters.standard().getConverter(Byte.class),
+				(Object) Converters.standard().getConverter(byte.class));
+		assertEquals(new IntArrayConverter(new IntegerConverter()), new IntArrayConverter(new IntegerConverter()));
+		assertNotEquals(new EnumConverter<>(Color.class), new EnumConverter<>(DisplayStatus.class));
+		final IntegerConverter child = new IntegerConverter();
+		final PipeConverter pipe = new PipeConverter(child);
+		pipe.freeze();
+		assertTrue(child.isFrozen());
+		assertEquals("x", new PipeConverter().format("x"));
+	}
 }

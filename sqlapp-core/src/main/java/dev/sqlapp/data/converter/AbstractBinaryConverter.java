@@ -136,7 +136,8 @@ public abstract class AbstractBinaryConverter extends AbstractConverter<byte[]> 
 		if (!(obj instanceof AbstractBinaryConverter)) {
 			return false;
 		}
-		return true;
+		final AbstractBinaryConverter other = (AbstractBinaryConverter) obj;
+		return java.util.Objects.equals(this.unitConverter, other.unitConverter);
 	}
 
 	public ByteConverter getUnitConverter() {
@@ -164,6 +165,9 @@ public abstract class AbstractBinaryConverter extends AbstractConverter<byte[]> 
 			return null;
 		}
 		final byte[] cnv = convertObject(obj);
+		if (cnv == null) {
+			return null;
+		}
 		final byte[] result = new byte[cnv.length];
 		System.arraycopy(cnv, 0, result, 0, cnv.length);
 		return result;

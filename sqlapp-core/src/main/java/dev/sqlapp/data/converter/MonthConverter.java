@@ -28,6 +28,11 @@ import java.time.temporal.TemporalAccessor;
  */
 public class MonthConverter extends EnumConverter<Month> {
 
+	private static final java.util.regex.Pattern INTEGER_PATTERN = java.util.regex.Pattern.compile("[+-]?[0-9]+");
+	private static final java.util.Locale[] NAME_LOCALES = new java.util.Locale[] { java.util.Locale.ENGLISH,
+			java.util.Locale.JAPANESE };
+	private static final java.time.format.TextStyle[] NAME_STYLES = new java.time.format.TextStyle[] {
+			java.time.format.TextStyle.FULL, java.time.format.TextStyle.SHORT };
 
 	public MonthConverter() {
 		super(Month.class);
@@ -47,10 +52,12 @@ public class MonthConverter extends EnumConverter<Month> {
 			return Month.from(((java.sql.Date) value).toLocalDate());
 		} else if (value instanceof TemporalAccessor) {
 			return Month.from((TemporalAccessor) value);
-		} else if (value instanceof CharSequence && value.toString().matches("[+-]?[0-9]+")) {
-			return Month.of(Integer.parseInt(value.toString()));
 		} else if (value instanceof CharSequence) {
-			final Month byName = byName(value.toString().trim());
+			final String trimmed = value.toString().trim();
+			if (INTEGER_PATTERN.matcher(trimmed).matches()) {
+				return Month.of(Integer.parseInt(trimmed));
+			}
+			final Month byName = byName(trimmed);
 			if (byName != null) {
 				return byName;
 			}
@@ -64,10 +71,8 @@ public class MonthConverter extends EnumConverter<Month> {
 	 */
 	private static Month byName(final String text) {
 		for (final Month candidate : Month.values()) {
-			for (final java.util.Locale locale : new java.util.Locale[] { java.util.Locale.ENGLISH,
-					java.util.Locale.JAPANESE }) {
-				for (final java.time.format.TextStyle style : new java.time.format.TextStyle[] {
-						java.time.format.TextStyle.FULL, java.time.format.TextStyle.SHORT }) {
+			for (final java.util.Locale locale : NAME_LOCALES) {
+				for (final java.time.format.TextStyle style : NAME_STYLES) {
 					if (candidate.getDisplayName(style, locale).equalsIgnoreCase(text)) {
 						return candidate;
 					}

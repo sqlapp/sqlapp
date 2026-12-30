@@ -76,11 +76,10 @@ public class BoxConverter extends AbstractConverter<Box> implements Supplier<Box
 		if (obj == this) {
 			return true;
 		}
-		if (!(obj instanceof BoxConverter)) {
+		if (!super.equals(obj)) {
 			return false;
 		}
-		BoxConverter con = cast(obj);
-		if (!eq(this.getDefaultValue(), con.getDefaultValue())) {
+		if (!(obj instanceof BoxConverter)) {
 			return false;
 		}
 		return true;
@@ -95,7 +94,8 @@ public class BoxConverter extends AbstractConverter<Box> implements Supplier<Box
 		if (obj == null) {
 			return null;
 		}
-		return (Box) convertObject(obj);
+		final Box converted = convertObject(obj);
+		return converted == null ? null : converted.clone();
 	}
 
 	@Override

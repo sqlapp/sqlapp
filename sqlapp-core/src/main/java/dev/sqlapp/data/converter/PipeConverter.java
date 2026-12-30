@@ -33,7 +33,14 @@ public class PipeConverter extends AbstractConverter<Object> {
 	private Converter<?>[] converters = null;
 
 	public PipeConverter(final Converter<?>... converters) {
-		this.converters = converters;
+		this.converters = converters == null ? new Converter<?>[0] : converters.clone();
+	}
+
+	@Override
+	protected void freezeDelegates() {
+		for (final Converter<?> converter : converters) {
+			Converters.freezeConverter(converter);
+		}
 	}
 
 	/*
@@ -70,6 +77,9 @@ public class PipeConverter extends AbstractConverter<Object> {
 	@Override
 	public String format(final Object value) {
 		final Converter<?> converter = last(converters);
+		if (converter == null) {
+			return value == null ? null : value.toString();
+		}
 		return ((Converter<Object>) converter).format(value);
 	}
 
@@ -83,6 +93,29 @@ public class PipeConverter extends AbstractConverter<Object> {
 		if (obj == null) {
 			return null;
 		}
-		return last(converters).copy(convertObject(obj));
+		final Converter<?> converter = last(converters);
+		if (converter == null) {
+			return obj;
+		}
+		return converter.copy(convertObject(obj));
+	}
+
+	@Override
+	public boolean equals(final Object obj) {
+		if (obj == this) {
+			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
+		}
+		if (!(obj instanceof PipeConverter other)) {
+			return false;
+		}
+		return java.util.Arrays.equals(this.converters, other.converters);
+	}
+
+	@Override
+	public int hashCode() {
+		return java.util.Arrays.hashCode(this.converters);
 	}
 }

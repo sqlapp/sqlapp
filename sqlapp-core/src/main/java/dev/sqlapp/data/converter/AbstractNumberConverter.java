@@ -82,6 +82,9 @@ public abstract class AbstractNumberConverter<T> extends AbstractConverter<T> {
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof AbstractNumberConverter)) {
 			return false;
 		}
@@ -96,7 +99,8 @@ public abstract class AbstractNumberConverter<T> extends AbstractConverter<T> {
 
 	protected String trim(String text) {
 		String val = text.trim();
-		if (val.startsWith("+")) {
+		if (val.length() > 1 && val.charAt(0) == '+'
+				&& ((val.charAt(1) >= '0' && val.charAt(1) <= '9') || val.charAt(1) == '.')) {
 			return val.substring(1);
 		}
 		return val;

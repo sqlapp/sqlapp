@@ -285,15 +285,19 @@ public final class SpatialGeometryConversions {
 			maxX = Math.max(maxX, p[0]);
 			maxY = Math.max(maxY, p[1]);
 		}
-		boolean rectangle = n == 5;
+		boolean rectangle = n == 5 && minX < maxX && minY < maxY;
 		if (rectangle) {
+			int corners = 0;
 			for (int i = 0; i < 4; i++) {
 				final double[] p = points.get(i);
 				final double[] q = points.get(i + 1);
-				// 各頂点が外接矩形の角にあり、各辺が軸に平行であること
+				// 各頂点が外接矩形の相異なる4角にあり、各辺が軸に平行であること
 				rectangle &= (p[0] == minX || p[0] == maxX) && (p[1] == minY || p[1] == maxY)
 						&& (p[0] == q[0] || p[1] == q[1]);
+				final int cornerBit = 1 << ((p[0] == maxX ? 1 : 0) | (p[1] == maxY ? 2 : 0));
+				corners |= cornerBit;
 			}
+			rectangle &= corners == 0b1111;
 		}
 		if (!rectangle) {
 			throw new IllegalArgumentException("Box needs an axis-aligned rectangle POLYGON. value=" + wkt(value));

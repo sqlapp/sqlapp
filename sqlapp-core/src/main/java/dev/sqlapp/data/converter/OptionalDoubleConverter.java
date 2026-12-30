@@ -49,25 +49,31 @@ public class OptionalDoubleConverter extends AbstractNumberConverter<OptionalDou
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			int val = op.getAsInt();
-			return OptionalDouble.of(val);
+			return OptionalDouble.of(op.getAsInt());
 		} else if (value instanceof OptionalLong) {
 			final OptionalLong op = (OptionalLong) value;
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			long val = op.getAsLong();
-			return OptionalDouble.of(val);
+			return OptionalDouble.of(op.getAsLong());
 		} else if (value instanceof Optional<?>) {
 			final Optional<?> op = (Optional<?>) value;
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			double val = INTERNAL_CONVERTER.convertObject(op);
-			return OptionalDouble.of(val);
+			return convertObject(op.get());
 		}
-		double val = INTERNAL_CONVERTER.convertObject(value);
-		return OptionalDouble.of(val);
+		final Double val;
+		if (value instanceof String str && getNumberFormatInternal() != null) {
+			final String trimmed = trim(str);
+			if (isEmpty(trimmed)) {
+				return getDefaultValue();
+			}
+			val = INTERNAL_CONVERTER.convertObject(parse(trimmed));
+		} else {
+			val = INTERNAL_CONVERTER.convertObject(value);
+		}
+		return val == null ? getDefaultValue() : OptionalDouble.of(val);
 	}
 
 	@Override

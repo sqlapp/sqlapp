@@ -39,12 +39,13 @@ public class TrimStringConverter extends StringConverter {
 		if (value == null) {
 			return getDefaultValue();
 		}
-		return trim(super.convertObject(value).trim());
+		final String converted = super.convertObject(value);
+		return converted == null ? null : super.format(trim(converted));
 	}
 
 	@Override
 	public String format(String value) {
-		return trim(value);
+		return super.format(trim(value));
 	}
 
 	/*

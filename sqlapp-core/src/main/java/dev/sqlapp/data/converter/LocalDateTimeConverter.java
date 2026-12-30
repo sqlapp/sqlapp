@@ -68,6 +68,9 @@ public class LocalDateTimeConverter extends AbstractJava8DateConverter<LocalDate
 		} else if (value instanceof java.sql.Date) {
 			java.sql.Date dt = java.sql.Date.class.cast(value);
 			return toZonedDateTime(Instant.ofEpochMilli(dt.getTime())).toLocalDateTime();
+		} else if (value instanceof java.sql.Time) {
+			java.sql.Time dt = java.sql.Time.class.cast(value);
+			return toZonedDateTime(Instant.ofEpochMilli(dt.getTime())).toLocalDateTime();
 		} else if (value instanceof java.util.Date) {
 			java.util.Date dt = java.util.Date.class.cast(value);
 			return toZonedDateTime(dt.toInstant()).toLocalDateTime();
@@ -103,6 +106,9 @@ public class LocalDateTimeConverter extends AbstractJava8DateConverter<LocalDate
 	public boolean equals(Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof LocalDateTimeConverter)) {
 			return false;

@@ -74,6 +74,9 @@ public class LineConverter extends AbstractConverter<Line> implements Supplier<L
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof LineConverter)) {
 			return false;
 		}
@@ -89,7 +92,8 @@ public class LineConverter extends AbstractConverter<Line> implements Supplier<L
 		if (obj == null) {
 			return null;
 		}
-		return (Line) convertObject(obj);
+		final Line converted = convertObject(obj);
+		return converted == null ? null : converted.clone();
 	}
 
 	@Override

@@ -170,6 +170,14 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 		return duration;
 	}
 
+	@Override
+	public String format(final Duration value) {
+		if (value == null) {
+			return null;
+		}
+		return value.toString();
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -179,6 +187,9 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 	public boolean equals(final Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof DurationConverter)) {
 			return false;

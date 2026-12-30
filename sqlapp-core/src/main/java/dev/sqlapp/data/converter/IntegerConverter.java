@@ -71,7 +71,7 @@ public class IntegerConverter extends AbstractNumberConverter<Integer> {
 
 	private Integer convert(final String value) {
 		if (CommonUtils.isEmpty(value)) {
-			return null;
+			return getDefaultValue();
 		}
 		if (getNumberFormatInternal() == null) {
 			return (int) IntegralNumbers.parse(value, "Integer", Integer.MIN_VALUE, Integer.MAX_VALUE);

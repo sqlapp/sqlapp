@@ -81,7 +81,7 @@ public class Converters {
 	 */
 	private boolean enumEmptyToNull = false;
 
-	private boolean frozen = false;
+	private volatile boolean frozen = false;
 
 	/**
 	 * Output formats with an optional fraction of a second: nothing when it is zero
@@ -475,8 +475,8 @@ public class Converters {
 	@SuppressWarnings("unchecked")
 	public <T> T convertObject(final Object src, final Class<T> clazz) {
 		if (src != null) {
-			if (src.getClass().isEnum()) {
-				if (clazz.equals(src.getClass())) {
+			if (src instanceof Enum<?>) {
+				if (clazz.isInstance(src)) {
 					return (T) src;
 				} else if (src instanceof EnumConvertable) {
 					@SuppressWarnings("rawtypes")
@@ -813,5 +813,6 @@ public class Converters {
 	public void setEnumEmptyToNull(final boolean enumEmptyToNull) {
 		checkMutable();
 		this.enumEmptyToNull = enumEmptyToNull;
+		this.enumConverters.clear();
 	}
 }

@@ -71,7 +71,8 @@ public class ZonedDateTimeConverter extends AbstractJava8OffsetConverter<ZonedDa
 			return toZonedDateTime(Instant.ofEpochMilli(dt.getTime()));
 		} else if (value instanceof java.sql.Time) {
 			final java.sql.Time dt = java.sql.Time.class.cast(value);
-			return toZonedDateTime(dt.toLocalTime());
+			return toZonedDateTime(dt.toLocalTime().with(java.time.temporal.ChronoField.MILLI_OF_SECOND,
+					Math.floorMod(dt.getTime(), 1000L)));
 		} else if (value instanceof java.util.Date) {
 			final java.util.Date dt = java.util.Date.class.cast(value);
 			return toZonedDateTime(dt.toInstant());

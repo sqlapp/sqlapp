@@ -39,11 +39,7 @@ public class NumberArrayConverter extends AbstractArrayConverter<Number[], Numbe
 
 	@Override
 	protected void setArray(Number[] array, int i, Number value) {
-		if (value != null) {
-			array[i] = value;
-		} else {
-			array[i] = 0;
-		}
+		array[i] = value;
 	}
 
 }

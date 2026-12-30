@@ -49,7 +49,9 @@ public class CircleConverter extends AbstractConverter<Circle> implements Suppli
 			obj.setValue((String) value);
 			return obj;
 		}
-		throw new UnsupportedOperationException(value.getClass().getName() + " can't convert Point.");
+		Circle obj = new Circle();
+		obj.setValue(value.toString());
+		return obj;
 	}
 
 	@Override
@@ -85,7 +87,8 @@ public class CircleConverter extends AbstractConverter<Circle> implements Suppli
 		if (obj == null) {
 			return null;
 		}
-		return (Circle) convertObject(obj);
+		final Circle converted = convertObject(obj);
+		return converted == null ? null : converted.clone();
 	}
 
 	@Override

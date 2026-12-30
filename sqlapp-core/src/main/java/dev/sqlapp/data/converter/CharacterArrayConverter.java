@@ -30,8 +30,26 @@ public class CharacterArrayConverter extends AbstractArrayConverter<Character[],
 	}
 
 	@Override
+	public Character[] convertObject(final Object value, final java.sql.Connection conn) {
+		if (value instanceof CharSequence cs) {
+			final int len = cs.length();
+			final Character[] array = new Character[len];
+			for (int i = 0; i < len; i++) {
+				array[i] = cs.charAt(i);
+			}
+			return array;
+		}
+		return super.convertObject(value, conn);
+	}
+
+	@Override
 	protected Character[] newArrayInstance(final int size) {
 		return new Character[size];
+	}
+
+	@Override
+	protected void setArray(final Character[] array, final int i, final Character value) {
+		array[i] = value;
 	}
 
 }

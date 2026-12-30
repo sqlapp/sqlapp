@@ -66,7 +66,7 @@ public class LongConverter extends AbstractNumberConverter<Long> {
 
 	private Long convert(final String value) {
 		if (CommonUtils.isEmpty(value)) {
-			return null;
+			return getDefaultValue();
 		}
 		if (getNumberFormatInternal() == null) {
 			return convertLong(value);

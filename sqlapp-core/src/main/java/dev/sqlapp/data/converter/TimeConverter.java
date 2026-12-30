@@ -96,10 +96,7 @@ public class TimeConverter extends AbstractDateConverter<java.sql.Time, TimeConv
 		if (dateTime == null) {
 			return null;
 		}
-		final java.sql.Time time = new java.sql.Time(
-				dateTime.withZoneSameInstant(AbstractJava8DateConverter.INSTANT_ZONE_ID).withYear(1970).withMonth(1)
-						.withDayOfMonth(1).toInstant().toEpochMilli());
-		return time;
+		return toTime(dateTime.toLocalTime());
 	}
 
 	/*
@@ -111,6 +108,9 @@ public class TimeConverter extends AbstractDateConverter<java.sql.Time, TimeConv
 	public boolean equals(final Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof TimeConverter)) {
 			return false;

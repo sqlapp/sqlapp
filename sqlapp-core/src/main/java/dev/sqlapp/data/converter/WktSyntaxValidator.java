@@ -39,8 +39,11 @@ final class WktSyntaxValidator {
 			"MULTILINESTRING", "MULTIPOLYGON", "GEOMETRYCOLLECTION", "CIRCULARSTRING", "COMPOUNDCURVE", "CURVEPOLYGON",
 			"MULTICURVE", "MULTISURFACE", "POLYHEDRALSURFACE", "TIN", "TRIANGLE", "LINEARRING");
 
+	private static final int MAX_DEPTH = 128;
+
 	private final String text;
 	private int pos;
+	private int depth;
 
 	private WktSyntaxValidator(final String text) {
 		this.text = text;
@@ -78,6 +81,17 @@ final class WktSyntaxValidator {
 	}
 
 	private void geometry(final String inheritedDimension) {
+		if (++depth > MAX_DEPTH) {
+			throw error("nesting too deep");
+		}
+		try {
+			geometryInternal(inheritedDimension);
+		} finally {
+			depth--;
+		}
+	}
+
+	private void geometryInternal(final String inheritedDimension) {
 		final int start = pos;
 		final String word = readWord();
 		if (word.isEmpty()) {
@@ -141,31 +155,38 @@ final class WktSyntaxValidator {
 			expect(')');
 			return;
 		}
-		list(tupleSize);
+		list(tupleSize, dimension);
 	}
 
 	/**
 	 * "(" 要素 ("," 要素)* ")" を読みます。要素は座標、括弧で囲んだ列、EMPTY、または種類付きの図形(曲線の構成要素など)。
 	 */
-	private void list(final TupleSize tupleSize) {
-		expect('(');
-		do {
-			skipWhitespace();
-			final char c = peek();
-			if (c == '(') {
-				list(tupleSize);
-			} else if (Character.isLetter(c)) {
-				if ("EMPTY".equals(peekWord())) {
-					readWord();
+	private void list(final TupleSize tupleSize, final String inheritedDimension) {
+		if (++depth > MAX_DEPTH) {
+			throw error("nesting too deep");
+		}
+		try {
+			expect('(');
+			do {
+				skipWhitespace();
+				final char c = peek();
+				if (c == '(') {
+					list(tupleSize, inheritedDimension);
+				} else if (Character.isLetter(c)) {
+					if ("EMPTY".equals(peekWord())) {
+						readWord();
+					} else {
+						geometry(inheritedDimension);
+					}
 				} else {
-					geometry(null);
+					tuple(tupleSize);
 				}
-			} else {
-				tuple(tupleSize);
-			}
-			skipWhitespace();
-		} while (tryConsume(','));
-		expect(')');
+				skipWhitespace();
+			} while (tryConsume(','));
+			expect(')');
+		} finally {
+			depth--;
+		}
 	}
 
 	private void tuple(final TupleSize tupleSize) {

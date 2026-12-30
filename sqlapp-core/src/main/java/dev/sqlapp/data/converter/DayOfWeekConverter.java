@@ -28,6 +28,11 @@ import java.time.temporal.TemporalAccessor;
  */
 public class DayOfWeekConverter extends EnumConverter<DayOfWeek> {
 
+	private static final java.util.regex.Pattern INTEGER_PATTERN = java.util.regex.Pattern.compile("[+-]?[0-9]+");
+	private static final java.util.Locale[] NAME_LOCALES = new java.util.Locale[] { java.util.Locale.ENGLISH,
+			java.util.Locale.JAPANESE };
+	private static final java.time.format.TextStyle[] NAME_STYLES = new java.time.format.TextStyle[] {
+			java.time.format.TextStyle.FULL, java.time.format.TextStyle.SHORT };
 
 	public DayOfWeekConverter() {
 		super(DayOfWeek.class);
@@ -47,10 +52,12 @@ public class DayOfWeekConverter extends EnumConverter<DayOfWeek> {
 			return DayOfWeek.from(((java.sql.Date) value).toLocalDate());
 		} else if (value instanceof TemporalAccessor) {
 			return DayOfWeek.from((TemporalAccessor) value);
-		} else if (value instanceof CharSequence && value.toString().matches("[+-]?[0-9]+")) {
-			return DayOfWeek.of(Integer.parseInt(value.toString()));
 		} else if (value instanceof CharSequence) {
-			final DayOfWeek byName = byName(value.toString().trim());
+			final String trimmed = value.toString().trim();
+			if (INTEGER_PATTERN.matcher(trimmed).matches()) {
+				return DayOfWeek.of(Integer.parseInt(trimmed));
+			}
+			final DayOfWeek byName = byName(trimmed);
 			if (byName != null) {
 				return byName;
 			}
@@ -64,10 +71,8 @@ public class DayOfWeekConverter extends EnumConverter<DayOfWeek> {
 	 */
 	private static DayOfWeek byName(final String text) {
 		for (final DayOfWeek candidate : DayOfWeek.values()) {
-			for (final java.util.Locale locale : new java.util.Locale[] { java.util.Locale.ENGLISH,
-					java.util.Locale.JAPANESE }) {
-				for (final java.time.format.TextStyle style : new java.time.format.TextStyle[] {
-						java.time.format.TextStyle.FULL, java.time.format.TextStyle.SHORT }) {
+			for (final java.util.Locale locale : NAME_LOCALES) {
+				for (final java.time.format.TextStyle style : NAME_STYLES) {
 					if (candidate.getDisplayName(style, locale).equalsIgnoreCase(text)) {
 						return candidate;
 					}

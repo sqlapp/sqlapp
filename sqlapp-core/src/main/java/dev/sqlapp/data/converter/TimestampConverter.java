@@ -42,7 +42,7 @@ public class TimestampConverter extends AbstractDateConverter<Timestamp, Timesta
 
 
 	private static final Pattern TIMESTAMP_PATTERN = Pattern
-			.compile("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]+");
+			.compile("[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{1,9}");
 
 	@Override
 	public Timestamp convertObject(Object value) {
@@ -108,6 +108,9 @@ public class TimestampConverter extends AbstractDateConverter<Timestamp, Timesta
 	public boolean equals(Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof TimestampConverter)) {
 			return false;
