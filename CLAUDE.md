@@ -13,5 +13,7 @@ Instructions for Claude Code. The shared rules for every AI agent live in
   records agreed decisions and the compatibility policy before 1.0.
 - Use `docs/development/ai-guide.md` for reading order and the implementation and
   test map.
-- Skills: `.agents/skills/` is the source. `.claude/skills/` holds copies for
-  Claude Code; when a skill changes, update both copies in the same change.
+- Skills: `.agents/skills/` is the source, also read by Codex and Antigravity.
+  `.claude/skills/` holds copies for Claude Code; do not edit them. When a skill
+  changes, run `python -B scripts/sync_claude_skills.py --write` in the same change.
+  Without `--write` it only checks; CI runs that check.
