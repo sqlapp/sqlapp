@@ -86,6 +86,15 @@ class TimestampRoundTripDockerTest {
 		}
 	}
 
+	@Test
+	void oracle() throws Exception {
+		try (var container = new org.testcontainers.oracle.OracleContainer("gvenzl/oracle-free:23-slim-faststart");
+				var connection = connect(container)) {
+			verify(connection, DataType.DATETIME, "DATE", 1_000_000_000, false);
+			verify(connection, DataType.TIMESTAMP, "TIMESTAMP(9)", 1, false);
+		}
+	}
+
 	private static Connection connect(final JdbcDatabaseContainer<?> container) throws SQLException {
 		container.start();
 		return container.createConnection("");
