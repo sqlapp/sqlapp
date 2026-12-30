@@ -1,5 +1,58 @@
 # MySQL dialect
 
+## User creation and deletion
+
+MySQL 5.6.4+ has object-level CREATE/DROP factories for `User`. The common
+entry points are `MySqlUsers.create(connection, user)` and
+`MySqlUsers.drop(connection, user)` in
+`dev.sqlapp.data.db.dialect.mysql.util`. They resolve the actual server dialect
+and session SQL mode, execute the shared factories and return their operations.
+Use a UTF-8 JDBC connection with character_set_client and
+character_set_connection set to utf8mb4. Session settings and the input object
+are unchanged. Account DDL implicitly commits; it is not transactionally undone
+with application data. Duplicate creation, missing accounts and permission
+failures propagate instead of being hidden by IF EXISTS/IF NOT EXISTS.
+
+```java
+User user = new User(MySqlAccount.name("application", "%"))
+    .setPassword(runtimePassword);
+MySqlUsers.create(connection, user);
+// Supply runtimePassword from the application's credential provider.
+// MySqlUsers.drop(connection, new User(user.getName()));
+```
+
+Both user and host must be explicit; backtick quoting preserves apostrophes,
+backticks, backslashes, Unicode and anonymous accounts. Host-specific accounts
+remain distinct. CREATE requires an explicit nonempty runtime password through
+`User.setPassword`; it uses IDENTIFIED BY and the server's default authentication
+plugin rather than hardcoding mysql_native_password. Server password policy and
+authentication configuration still apply. It does not recreate external
+authentication, account locks, expiry, admin/default-schema options or plugin
+configuration: unsupported requested options fail and require separate explicit
+DDL. Required privileges are CREATE USER (or the server's corresponding mysql
+system-schema privileges); read-only configurations can require additional
+administrative privileges. Metadata reading still needs SELECT on mysql.user.
+
+For offline generation use the existing SQL factory registry. If the password
+contains a backslash, set `user.getSpecifics().put("mysql_sql_mode", targetSqlMode)`
+to the exact execution session mode, including an empty string when appropriate;
+there is no safe mode to guess. Use the same mode and UTF-8 connection at replay.
+The high-level API resolves that value automatically. Generated/returned SQL
+contains plaintext credentials: do not log it, place it in Schema XML, source
+control or ordinary migration artifacts. Metadata readers do not retrieve
+passwords; default XML and toString omit credentials. A metadata/XML round trip
+needs fresh runtime credentials before CREATE; grants are separate operations.
+MySQL accounts and roles share a namespace, so the user reader does not claim
+to distinguish every locked/expired account from a role.
+
+This capability is enabled only for MySQL. MariaDB and TiDB keep their own
+factories; Aurora MySQL and OceanBase do not inherit this implementation.
+Docker verified 5.6.51, 5.7.44, 8.0.46, 8.4.13 and 9.7.4 on 2026-12-31,
+using Connector/J 26.10.0 in owned disposable containers;
+5.6.4 itself is covered by resolver/unit tests, not an exact-version container.
+See [CREATE USER](https://dev.mysql.com/doc/refman/8.4/en/create-user.html) and
+[native authentication changes](https://dev.mysql.com/doc/refman/8.4/en/native-pluggable-authentication.html).
+
 ## Transform models
 
 MySQL 8.0.19+ has a `MigrationModelExecutor` provider for VIEW, TABLE and

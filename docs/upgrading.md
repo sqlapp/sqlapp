@@ -7,6 +7,17 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## MySQL user provisioning
+
+MySQL 5.6.4+ now generates CREATE/DROP for User objects. Supply explicitly
+host-qualified account names and fresh runtime credentials; metadata and default
+XML do not provide passwords. The MySqlUsers entry point reads the live SQL mode
+and uses the server default authentication plugin. Generated SQL contains
+plaintext credentials and account DDL implicitly commits. Offline generation of
+passwords containing backslashes requires the actual target SQL mode. This is an
+additive API with no Schema/XML changes and no automatic enablement on derived
+products. See [scope, permissions and usage](../sqlapp-core-mysql/README.md#user-creation-and-deletion).
+
 ## MariaDB package support and the 10.3.5 boundary
 
 MariaDB 10.3.5–10.4 now resolves to Mariadb10_35 instead of Mariadb10_30;

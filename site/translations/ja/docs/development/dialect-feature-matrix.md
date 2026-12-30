@@ -43,7 +43,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
-| MySQL | 34 | 1 | 3 | 12 | 0 |
+| MySQL | 35 | 0 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
@@ -205,7 +205,7 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
-| MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
+| MySQL | OK | OK | OK | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | TiDB | Partial | OK | OK | OK | Partial | N/A | N/A | OK |
@@ -226,6 +226,8 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+MySQLのユーザー対応は5.6.4以降で`OK`です。ホストを明示したCREATE/DROPで実行時のパスワードとサーバー既定の認証プラグインを使います。接続を受け取るAPIはSQLモードを解決し、オフラインでモード依存のパスワードを扱う場合は明示的なコンテキストが必要です。メタデータと既定のXMLには認証情報を含めません。外部認証、ロック・有効期限・プラグインの指定は別のDDLが必要です。派生製品は各製品の対応を維持します。[対応範囲と使用例](../../sqlapp-core-mysql/README.md#user-creation-and-deletion)を参照してください。
 
 PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文と `ALTER` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承します。`OK` は製品側で確認したもので、ほかは `Read` のままです。Aurora MySQL のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
 

@@ -21,6 +21,7 @@ package dev.sqlapp.data.db.dialect.mysql.sql;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.mysql.MySql800;
+import dev.sqlapp.data.db.dialect.mysql.MySql564;
 import dev.sqlapp.data.db.sql.SimpleSqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Event;
@@ -52,6 +53,10 @@ public class MySqlSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
 		if ("MySQL".equalsIgnoreCase(getDialect().getProductName())) {
+			if (getDialect() instanceof MySql564) {
+				registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.CREATE, MySqlCreateUserFactory.class);
+				registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.DROP, MySqlDropUserFactory.class);
+			}
 			registerSqlFactory(dev.sqlapp.data.schemas.SchemaPrivilege.class, SqlType.GRANT,
 					MySqlGrantSchemaPrivilegeFactory.class);
 			registerSqlFactory(dev.sqlapp.data.schemas.SchemaPrivilege.class, SqlType.REVOKE,
