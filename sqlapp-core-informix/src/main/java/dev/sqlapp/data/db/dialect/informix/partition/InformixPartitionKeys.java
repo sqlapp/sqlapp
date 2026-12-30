@@ -290,6 +290,41 @@ public final class InformixPartitionKeys {
 	}
 
 	/**
+	 * Resolves a single-column RANGE partition key for initializing an ordinary
+	 * Informix table with {@code ALTER FRAGMENT ON TABLE ... INIT FRAGMENT BY EXPRESSION}.
+	 *
+	 * @param table      ordinary table
+	 * @param columnName partition key column name
+	 * @return recognized key
+	 * @throws PartitionKey.UnsupportedKeyException when the column is missing or
+	 *                                              has an unsupported type
+	 */
+	public static Key forInitialization(Table table, String columnName) {
+		if (table == null || columnName == null || columnName.isBlank()) {
+			throw new PartitionKey.UnsupportedKeyException("partitionBy column is required");
+		}
+		Column column = table.getColumns().get(columnName);
+		if (column == null) {
+			throw new PartitionKey.UnsupportedKeyException("partition key column not found: " + columnName);
+		}
+		DataType type = column.getDataType();
+		if (type == DataType.DATE) {
+			return new Key(Key.Kind.DATE, column.getName(), null);
+		}
+		if (type == DataType.DATETIME || type == DataType.TIMESTAMP) {
+			String typeName = column.getDataTypeName();
+			if (typeName != null && typeName.toUpperCase(Locale.ROOT).startsWith("DATETIME")
+					&& !QUALIFIER_PATTERN.matcher(typeName.trim().replaceAll("\\s+", " ")).matches()) {
+				throw new PartitionKey.UnsupportedKeyException(
+						"unsupported Informix DATETIME qualifier on column " + column.getName() + ": " + typeName);
+			}
+			return new Key(Key.Kind.DATETIME, column.getName(), DateTimeQualifier.fromColumn(column));
+		}
+		throw new PartitionKey.UnsupportedKeyException(
+				"unsupported Informix partition key type " + type + " on column " + column.getName());
+	}
+
+	/**
 	 * Recognizes the partition key of {@code parent}.
 	 *
 	 * @param parent partitioned table

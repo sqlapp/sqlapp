@@ -1,6 +1,9 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.db2.partition;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -12,8 +15,16 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
+import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.Partition;
+import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.util.CommonUtils;
 
@@ -51,7 +62,65 @@ public class Db2PartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_UNBOUNDED,
-				PartitionOperation.DETACH, PartitionOperation.DROP_TABLE);
+				PartitionOperation.DETACH, PartitionOperation.DROP_TABLE, PartitionOperation.INITIALIZE);
+	}
+
+	@Override
+	public PartitionKey resolveInitializationKey(Table table, Column column) {
+		Db2PartitionKeys.Key key = Db2PartitionKeys.forInitialization(table, column == null ? null : column.getName());
+		Class<?> valueClass = key.kind() == Db2PartitionKeys.Key.Kind.DATE ? LocalDate.class : LocalDateTime.class;
+		return PartitionKey.column(key.columnName(), valueClass);
+	}
+
+	@Override
+	public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey partitionKey,
+			List<PlannedPartition> initialPartitions) {
+		if (initialPartitions == null || initialPartitions.isEmpty()) {
+			throw new IllegalArgumentException("At least one initial partition is required for " + table.getName());
+		}
+		Db2PartitionKeys.Key key = Db2PartitionKeys.forInitialization(table, policy.partitionBy());
+		String tmpName = table.getName() + "_sqlapp_init_tmp";
+		Table tmpTable = table.clone();
+		tmpTable.setName(tmpName);
+		List<Index> standaloneIndexes = new ArrayList<>();
+		for (Index idx : table.getIndexes()) {
+			standaloneIndexes.add(idx);
+		}
+		tmpTable.getIndexes().clear();
+
+		Partitioning partitioning = new Partitioning();
+		partitioning.setPartitioningType(PartitioningType.Range);
+		partitioning.getPartitioningColumns().add(key.columnName());
+		for (PlannedPartition planned : initialPartitions) {
+			PartitionBound bound = planned.bound();
+			Partition part = new Partition(planned.name());
+			PartitionBoundValue low = bound.lower().get(0);
+			PartitionBoundValue high = bound.upper().get(0);
+			part.setLowValue(low.kind() == PartitionBoundValue.Kind.MINVALUE ? "MINVALUE" : key.toSql(low.value()));
+			part.setLowValueInclusive(true);
+			part.setHighValue(high.kind() == PartitionBoundValue.Kind.MAXVALUE ? "MAXVALUE" : key.toSql(high.value()));
+			part.setHighValueInclusive(false);
+			partitioning.getPartitions().add(part);
+		}
+		tmpTable.setPartitioning(partitioning);
+
+		SqlFactoryRegistry registry = dialect.createSqlFactoryRegistry();
+		registry.getOptions().setDecorateSchemaName(true);
+		List<SqlOperation> ops = new ArrayList<>();
+		ops.addAll(registry.createSql(tmpTable, SqlType.CREATE));
+
+		Db2SqlBuilder drop = builder();
+		drop.drop().table().space().name(table, true);
+		ops.add(new SqlOperation(drop.toString(), SqlType.DROP, table));
+
+		Db2SqlBuilder rename = builder();
+		rename._add("RENAME TABLE ").name(tmpTable, true)._add(" TO ")._add(quote(table.getName()));
+		ops.add(new SqlOperation(rename.toString(), SqlType.ALTER, table));
+
+		for (Index idx : standaloneIndexes) {
+			ops.addAll(registry.createSql(idx, SqlType.CREATE));
+		}
+		return ops;
 	}
 
 	@Override

@@ -34,6 +34,9 @@ import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.RunLockHolders;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -130,9 +133,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 			return null;
 		}
 		String sql = "SELECT TRIM(t.TABSCHEMA), TRIM(t.TABNAME), t.TBSPACEID, t.TABLEID, t.CREATE_TIME"
-				+ " FROM SYSCAT.TABLES t" + " WHERE t.TABSCHEMA = ? AND t.TABNAME = ? AND t.TYPE = 'T'"
-				+ " AND EXISTS (SELECT 1 FROM SYSCAT.DATAPARTITIONEXPRESSION e"
-				+ " WHERE e.TABSCHEMA = t.TABSCHEMA AND e.TABNAME = t.TABNAME)";
+				+ " FROM SYSCAT.TABLES t" + " WHERE t.TABSCHEMA = ? AND t.TABNAME = ? AND t.TYPE = 'T'";
 		try (PreparedStatement ps = connection.prepareStatement(sql)) {
 			ps.setString(1, schemaName);
 			ps.setString(2, tableName);
@@ -150,6 +151,72 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 				return new TableIdentity(id, resolvedSchema, resolvedTable);
 			}
 		}
+	}
+
+	@Override
+	public EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		String qualified = CommonUtils.isEmpty(schemaName) ? Db2PartitionDdlFactory.quote(tableName)
+				: Db2PartitionDdlFactory.quote(schemaName) + "." + Db2PartitionDdlFactory.quote(tableName);
+		boolean hasRow;
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery("SELECT 1 FROM " + qualified + " FETCH FIRST 1 ROW ONLY")) {
+			hasRow = rs.next();
+		}
+		if (!hasRow) {
+			return EmptyTableCheck.ofEmpty();
+		}
+		Long approxRows = null;
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT CARD FROM SYSCAT.TABLES WHERE TABSCHEMA = ? AND TABNAME = ?")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					long card = rs.getLong(1);
+					if (!rs.wasNull() && card >= 0) {
+						approxRows = card;
+					}
+				}
+			}
+		} catch (SQLException ignored) {
+		}
+		return EmptyTableCheck.notEmpty(approxRows);
+	}
+
+	@Override
+	public List<PartitionPlanIssue> checkInitializeBlockers(Connection connection, Table table, PartitionPolicy policy)
+			throws SQLException {
+		List<PartitionPlanIssue> blockers = new ArrayList<>();
+		String schemaName = table.getSchemaName();
+		String tableName = table.getName();
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT TRIM(TRIGSCHEMA), TRIM(TRIGNAME) FROM SYSCAT.TRIGGERS WHERE TABSCHEMA = ? AND TABNAME = ?")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					blockers.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+							"Db2 empty-table initialization is blocked by trigger " + rs.getString(1) + "."
+									+ rs.getString(2)));
+				}
+			}
+		}
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT TRIM(TABSCHEMA), TRIM(TABNAME), DTYPE FROM SYSCAT.TABDEP WHERE BSCHEMA = ? AND BNAME = ? AND BTYPE = 'T'")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					blockers.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+							"Db2 empty-table initialization is blocked by dependent object (" + rs.getString(3) + ") "
+									+ rs.getString(1) + "." + rs.getString(2)));
+				}
+			}
+		}
+		return blockers;
 	}
 
 	@Override

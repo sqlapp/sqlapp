@@ -103,6 +103,35 @@ public final class Db2PartitionKeys {
 	}
 
 	/**
+	 * Resolves a single-column RANGE partition key for initializing a non-partitioned
+	 * Db2 LUW table.
+	 *
+	 * @param table      ordinary table
+	 * @param columnName partition key column name
+	 * @return recognized key
+	 * @throws PartitionKey.UnsupportedKeyException when the column is missing or
+	 *                                              has an unsupported type
+	 */
+	public static Key forInitialization(Table table, String columnName) {
+		if (table == null || columnName == null || columnName.isBlank()) {
+			throw new PartitionKey.UnsupportedKeyException("partitionBy column is required");
+		}
+		Column column = table.getColumns().get(columnName);
+		if (column == null) {
+			throw new PartitionKey.UnsupportedKeyException("partition key column not found: " + columnName);
+		}
+		DataType type = column.getDataType();
+		if (type == DataType.DATE) {
+			return new Key(Key.Kind.DATE, column.getName());
+		}
+		if (type == DataType.TIMESTAMP || type == DataType.DATETIME) {
+			return new Key(Key.Kind.TIMESTAMP, column.getName());
+		}
+		throw new PartitionKey.UnsupportedKeyException(
+				"unsupported Db2 partition key type " + type + " on column " + column.getName());
+	}
+
+	/**
 	 * Recognizes the partition key of {@code parent}.
 	 *
 	 * @param parent partitioned table

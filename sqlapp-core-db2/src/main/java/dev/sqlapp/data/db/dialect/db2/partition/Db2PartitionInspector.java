@@ -18,6 +18,8 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.Table;
@@ -44,6 +46,41 @@ public class Db2PartitionInspector implements PartitionInspector {
 	 * detach cleanup is in progress (the partition is already logically detached).
 	 */
 	private static final Set<String> DETACHING_STATUSES = Set.of("L", "D", "I");
+
+	@Override
+	public List<PartitionPlanIssue> validateInitialization(Table table, PartitionPolicy policy,
+			Collection<Table> tables) {
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if ("C".equalsIgnoreCase(table.getSpecifics().get("TABLEORG"))) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+					"Db2 partition maintenance does not support column-organized tables"));
+		}
+		if (!table.getConstraints().getForeignKeyConstraints().isEmpty()) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+					"Db2 empty-table initialization recreates the table and cannot proceed when outgoing foreign keys exist on "
+							+ table.getName()));
+		}
+		if (tables != null) {
+			for (Table other : tables) {
+				if (other == table) {
+					continue;
+				}
+				for (ForeignKeyConstraint fk : other.getConstraints().getForeignKeyConstraints()) {
+					if (fk.getRelatedTable() != null && table.getName().equalsIgnoreCase(fk.getRelatedTable().getName())
+							&& (table.getSchemaName() == null || fk.getRelatedTable().getSchemaName() == null
+									|| table.getSchemaName().equalsIgnoreCase(fk.getRelatedTable().getSchemaName()))) {
+						issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+								PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+								"Db2 empty-table initialization cannot proceed while foreign key " + fk.getName()
+										+ " on " + other.getName() + " references " + table.getName()));
+					}
+				}
+			}
+		}
+		return issues;
+	}
 
 	@Override
 	public List<PartitionPlanIssue> validateTable(Table parent, Collection<Table> tables) {

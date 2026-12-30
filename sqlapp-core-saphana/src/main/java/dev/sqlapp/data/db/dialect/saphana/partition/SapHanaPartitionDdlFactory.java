@@ -18,8 +18,11 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -61,7 +64,37 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
-		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS);
+		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
+				PartitionOperation.INITIALIZE);
+	}
+
+	@Override
+	public PartitionKey resolveInitializationKey(Table table, Column column) {
+		return SapHanaPartitionKeys.forInitialization(table, column == null ? null : column.getName()).toPartitionKey();
+	}
+
+	@Override
+	public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey partitionKey,
+			List<PlannedPartition> initialPartitions) {
+		if (initialPartitions == null || initialPartitions.isEmpty()) {
+			throw new IllegalArgumentException("At least one initial partition is required for " + table.getName());
+		}
+		SapHanaPartitionKeys.Key key = SapHanaPartitionKeys.forInitialization(table, policy.partitionBy());
+		SapHanaSqlBuilder builder = builder();
+		builder.alter().table().space().name(table, true)._add(" PARTITION BY RANGE (")
+				._add(dialect.quote(key.column().getName()))._add(") (");
+		for (int i = 0; i < initialPartitions.size(); i++) {
+			if (i > 0) {
+				builder._add(", ");
+			}
+			PartitionBound bound = initialPartitions.get(i).bound();
+			validateRangeBound(bound);
+			String lower = key.toSql(bound.lower().get(0).value());
+			String upper = key.toSql(bound.upper().get(0).value());
+			builder._add("PARTITION ")._add(lower)._add(" <= VALUES < ")._add(upper);
+		}
+		builder._add(")");
+		return List.of(new SqlOperation(builder.toString(), SqlType.ALTER, table));
 	}
 
 	@Override

@@ -120,9 +120,7 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 			return null;
 		}
 		String sql = "SELECT t.tabid, TRIM(t.owner), t.tabname" + " FROM \"informix\".systables t"
-				+ " WHERE t.owner = ? AND t.tabname = ? AND t.tabtype = 'T'"
-				+ " AND EXISTS (SELECT 1 FROM \"informix\".sysfragments f"
-				+ " WHERE f.tabid = t.tabid AND f.fragtype = 'T')";
+				+ " WHERE t.owner = ? AND t.tabname = ? AND t.tabtype = 'T'";
 		try (PreparedStatement ps = connection.prepareStatement(sql)) {
 			ps.setString(1, schemaName);
 			ps.setString(2, tableName);
@@ -133,6 +131,37 @@ public class InformixPartitionApplySupport implements PartitionApplySupport {
 				return new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
 			}
 		}
+	}
+
+	@Override
+	public EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		String qualified = CommonUtils.isEmpty(schemaName) ? InformixPartitionDdlFactory.quote(tableName)
+				: InformixPartitionDdlFactory.quote(schemaName) + "." + InformixPartitionDdlFactory.quote(tableName);
+		boolean hasRow;
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery("SELECT FIRST 1 1 FROM " + qualified)) {
+			hasRow = rs.next();
+		}
+		if (!hasRow) {
+			return EmptyTableCheck.ofEmpty();
+		}
+		Long approxRows = null;
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT nrows FROM \"informix\".systables WHERE owner = ? AND tabname = ?")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					long rows = rs.getLong(1);
+					if (!rs.wasNull() && rows >= 0) {
+						approxRows = rows;
+					}
+				}
+			}
+		} catch (SQLException ignored) {
+		}
+		return EmptyTableCheck.notEmpty(approxRows);
 	}
 
 	/**
