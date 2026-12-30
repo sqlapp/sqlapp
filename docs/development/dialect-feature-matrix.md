@@ -45,7 +45,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 35 | 1 | 3 | 11 | 0 |
+| MariaDB | 36 | 0 | 3 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
@@ -205,7 +205,7 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
-| MariaDB | OK | OK | Read | OK | OK | OK | N/A | OK |
+| MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -234,6 +234,8 @@ MariaDB role membership was updated to `OK` on 2026-12-30. Direct user/role edge
 MariaDB table/view and column privileges were updated to `OK` on 2026-12-30. Direct grants are read in one batch per reader and generated for users and roles. Column grant options have table-wide scope. See the [permissions and replay limits](../../sqlapp-core-mariadb/README.md#table-view-and-column-privileges).
 
 MariaDB Role was updated to `OK` on 2026-12-30. CREATE/DROP use hostless identifiers from 10.0.5. CREATE adds the native creator admin membership; memberships and privileges are restored separately. Reserved PUBLIC/NONE names are rejected. See the [creation, deletion and replay limits](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
+
+MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qualified identities and CREATE/DROP supports native-password provisioning with explicit runtime credentials. Roles are excluded from user metadata from 10.0.5. Authentication configuration/policy restoration remains outside the scope. See the [user scope and permissions](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
 
 ## Data transfer and Transform
 

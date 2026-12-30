@@ -141,6 +141,16 @@ creator admin edges, duplicate/missing roles, NO_BACKSLASH_ESCAPES and
 permission boundaries. The exact introduction patch is unit-tested only.
 See the [role lifecycle scope](../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
 
+MariaDB user metadata and CREATE/DROP support 10.0+ with explicit runtime
+credentials for native-password provisioning. On 2026-12-30,
+`MariadbUserDockerTest` passed on disposable 10.0.38, 10.1.48, 10.3.39,
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. It covers
+creation/login, host-qualified and anonymous accounts, role exclusion,
+credential-free XML, deletion/recreation, membership/default/privilege replay,
+quoting, SQL modes and permission boundaries. The pre-role catalog path is
+unit-tested only. Authentication plugins/policies are not restored; see the
+[user scope](../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
+
 ## YSQL completion scope
 
 The ordinary relational metadata/recreation and COPY/UPSERT migration scope is

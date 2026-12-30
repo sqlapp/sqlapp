@@ -7,6 +7,7 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.RoutinePrivilege;
 import dev.sqlapp.data.schemas.RoleMember;
 import dev.sqlapp.data.schemas.Role;
+import dev.sqlapp.data.schemas.User;
 import dev.sqlapp.data.schemas.ObjectPrivilege;
 import dev.sqlapp.data.schemas.ColumnPrivilege;
 
@@ -19,6 +20,8 @@ public class Mariadb10_00SqlFactoryRegistry extends MySqlSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(User.class, SqlType.CREATE, MariadbCreateUserFactory.class);
+		registerSqlFactory(User.class, SqlType.DROP, MariadbDropUserFactory.class);
 		registerSqlFactory(ObjectPrivilege.class, SqlType.GRANT, MariadbGrantObjectPrivilegeFactory.class);
 		registerSqlFactory(ObjectPrivilege.class, SqlType.REVOKE, MariadbRevokeObjectPrivilegeFactory.class);
 		registerSqlFactory(ColumnPrivilege.class, SqlType.GRANT, MariadbGrantColumnPrivilegeFactory.class);

@@ -45,7 +45,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 35 | 1 | 3 | 11 | 0 |
+| MariaDB | 36 | 0 | 3 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
@@ -205,7 +205,7 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
-| MariaDB | OK | OK | Read | OK | OK | OK | N/A | OK |
+| MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -234,6 +234,8 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 2026-12-30 に MariaDB のテーブル／ビュー・列権限を `OK` に更新しました。リーダーごとに1クエリで直接の付与を読み取り、ユーザーとロール向けに生成します。列の付与オプションは表全体に作用します。[必要権限と再生の制限](../../sqlapp-core-mariadb/README.md#table-view-and-column-privileges)を参照してください。
 
 2026-12-30 に MariaDB のRoleを `OK` に更新しました。10.0.5以降でホストを持たない識別子によるCREATE／DROPに対応します。CREATEはDBの仕様により作成者へのadmin付き所属を追加し、所属・権限は別途復元します。予約名のPUBLIC／NONEは拒否します。[作成・削除・再生の制限](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
+
+2026-12-30 に MariaDB のUserを `OK` に更新しました。10.0以降でホストを含むユーザー識別を保持し、実行時の資格情報を明示してネイティブパスワード認証のCREATE／DROPに対応します。10.0.5以降はユーザーメタデータからロールを除外します。認証設定・ポリシーの復元は対応範囲外です。[ユーザーの対応範囲と必要権限](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 

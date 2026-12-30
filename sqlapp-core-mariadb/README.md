@@ -1,5 +1,71 @@
 # MariaDB dialect enhancement
 
+## User creation and deletion
+
+MariaDB 10.0+ generates CREATE/DROP for User. Supply an explicitly quoted user
+and host, and a nonempty plaintext password at runtime for CREATE:
+
+```java
+var user = new User(MySqlAccount.name("reader", "localhost"));
+user.setPassword(runtimePassword);
+var registry = dialect.createSqlFactoryRegistry();
+var create = registry.createSqlRequired(user, SqlType.CREATE);
+var drop = registry.createSqlRequired(user, SqlType.DROP);
+```
+
+CREATE selects mysql_native_password explicitly and derives its native verifier
+from the supplied UTF-8 password using the JDK digest provider. The SQL contains
+the verifier, not plaintext, and is independent of NO_BACKSLASH_ESCAPES and
+old_passwords. The verifier and generated SQL are still credentials: protect
+them and do not publish or log them. A server requiring plaintext password
+validation may reject verifier-based creation; its error is propagated.
+Null/empty passwords, NUL and invalid Unicode fail without echoing the value.
+An existing hash passed to User.setPassword is treated as plaintext, not reused.
+
+This is provisioning with an explicitly supplied password, not authentication
+configuration restoration. Metadata and default Schema XML never supply
+passwords, verifiers, plugins or alternative authentication methods. Reattach
+runtime credentials to an XML-loaded User before CREATE. Socket/PAM/ed25519,
+multiple authentication methods, TLS requirements, resource limits, lock/expiry
+policy and password-policy round trips are outside this implementation.
+Admin, lock/expiry dates, external identity, default schema and specifics other
+than host are rejected on CREATE rather than silently ignored. Restore
+memberships and privileges separately after creating users and roles.
+
+The dedicated user reader uses one query on `mysql.user`, retaining quoted
+user-plus-host identities and host in `specifics`. Same-named accounts on
+different hosts remain distinct; anonymous users retain their empty user name.
+From 10.0.5 the query excludes roles with is_role; the earlier query does not
+reference that column. SELECT on User and Host is required, plus is_role from
+10.0.5. Neither credential columns nor one query per account is needed.
+Use the reader's setObjectName with a complete quoted account for one host,
+or a raw user name for all its hosts. Blank filters fail; quote an anonymous
+account explicitly. Missing SELECT permission fails the read.
+
+CREATE/DROP operate on one account, without OR REPLACE, IF EXISTS/IF NOT EXISTS,
+CASCADE or FORCE. Missing accounts on DROP and existing accounts on CREATE
+fail on the server. DROP needs no password and does not terminate existing
+sessions or remove schema objects owned by the user. CREATE requires global
+CREATE USER or INSERT on the mysql database; DROP requires global CREATE USER
+or DELETE on that database. Read-only metadata permissions do not authorize
+these operations. ALTER/rename, automatic grant reconciliation and one-call
+Catalog provisioning are outside this scope. Other products and the shared
+model/XML format are unchanged.
+See [CREATE USER](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/create-user),
+[native password authentication](https://mariadb.com/docs/server/reference/plugins/authentication-plugins/authentication-plugin-mysql_native_password)
+and [DROP USER](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/drop-user).
+
+On 2026-12-30, `MariadbUserDockerTest` passed on disposable 10.0.38, 10.1.48,
+10.3.39, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0.
+It covers native creation/login with quoted, Unicode, backslash and newline
+passwords; old_passwords=1 and NO_BACKSLASH_ESCAPES; host-specific and anonymous
+accounts; role exclusion; XML without credentials; deletion/recreation and
+membership/default/privilege replay; duplicate/missing accounts; filters;
+column-limited metadata SELECT; and denied CREATE/DROP. The pre-10.0.5 catalog
+path and numeric dialect variants are unit-tested only. No external or
+production database was used. Password-validation plugins and external or
+alternative authentication methods were not tested.
+
 ## Table, view and column privileges
 
 MariaDB 10.0+ reads explicit table/view and column grants through the Catalog

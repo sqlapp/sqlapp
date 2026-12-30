@@ -8,6 +8,29 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## MariaDB user identities and provisioning
+
+MariaDB 10.0+ now reads users with quoted user-plus-host names, preserving
+same-named accounts on separate hosts and anonymous accounts. From 10.0.5 the
+user query excludes roles and needs SELECT on is_role as well as User and Host
+in `mysql.user`. The earlier query omits is_role. Existing metadata names,
+exports and fingerprints may change. To convert an older raw name, combine it
+with the retained host using MySqlAccount.name; never infer a host.
+
+Native User CREATE/DROP factories are registered from 10.0. CREATE requires
+an explicit nonempty plaintext User.password supplied at runtime and selects
+mysql_native_password. Generated SQL contains a native verifier and must be
+protected as a credential. A server requiring plaintext validation can reject
+this form. Metadata/default XML carries no reusable credentials; inject the
+password again after loading XML. The shared model and XML format are unchanged.
+
+CREATE rejects unsupported account settings rather than silently discarding
+them. This provisions password accounts; it does not reproduce authentication
+plugins, TLS/resource/password policies or lock/expiry state. DROP needs only
+the complete account identity and leaves existing sessions active. Restore
+memberships and privileges separately. See the
+[user scope and permissions](../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
+
 ## MariaDB role creation and deletion
 
 MariaDB 10.0.5+ now registers native CREATE/DROP factories for Role. Earlier

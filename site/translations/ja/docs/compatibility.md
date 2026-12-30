@@ -126,6 +126,15 @@ MariaDBの10.0.5以降のロールメタデータにCREATE／DROP生成を追加
 導入直後の正確なパッチ番号は単体テストのみです。
 [ロールの作成・削除の対応範囲](../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
 
+MariaDBのユーザーメタデータとCREATE／DROPは10.0以降に対応し、ネイティブパスワード認証の
+作成には実行時の資格情報を明示します。2026-12-30にConnector/J 4.0.0と一時コンテナの
+10.0.38・10.1.48・10.3.39・10.5.29・11.4.14・11.8.10・12.1.2で
+`MariadbUserDockerTest` が成功しました。作成・ログイン、ホストを含む識別と匿名アカウント、
+ロールの除外、資格情報なしのXML、削除・再作成、所属・既定ロール・権限の再生、引用、
+SQLモード、権限の境界を確認しました。ロール導入前のカタログ処理は単体テストのみです。
+認証プラグイン・ポリシーは復元しません。
+[ユーザーの対応範囲](../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。
