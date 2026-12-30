@@ -12,8 +12,10 @@
 データベースに渡り、データベース自身の規則で丸めまたは切り捨てが行われます。
 
 Db2、Dr.Sum、HiRDB、Informix、MDB、SAP ASE、SAP HANA、Verticaでは、引き続きドライバーと
-`java.sql.Time` で受け渡すため、ミリ秒より下の桁は失われます。MySQLの `TIME` のうち
-00:00:00から23:59:59.999999の範囲外の値は、`LocalTime` では保持できません。
+`java.sql.Time` で受け渡すため、ミリ秒より下の桁は失われます。MySQLとMariaDBの
+`TIME` のうち00:00:00から23:59:59.999999の範囲外の値は、`LocalTime` で保持できないため、
+読み取り時にエラーになります。SQL Serverの `TIME` パラメーターは文字列で送ります。
+そうしないとドライバーが `DATETIME` として丸めるためです。
 
 Parquetの入出力で `TIME` の小数秒を保持するようになりました。`DataType.valueOf(Class)` は
 `OffsetTime`、`OffsetDateTime`、`ZonedDateTime` を `VARCHAR` ではなくタイムゾーン付きの型に

@@ -16,8 +16,10 @@ longer lost when a `TIME` value is written or read, and a value with more digits
 column holds now reaches the database, which rounds or truncates it by its own rules.
 
 Db2, Dr.Sum, HiRDB, Informix, MDB, SAP ASE, SAP HANA and Vertica still exchange
-`java.sql.Time` with the driver, so digits below milliseconds are lost there. A MySQL
-`TIME` outside 00:00:00 to 23:59:59.999999 cannot be held as `LocalTime`.
+`java.sql.Time` with the driver, so digits below milliseconds are lost there. Reading a
+MySQL or MariaDB `TIME` outside 00:00:00 to 23:59:59.999999 now fails with an error,
+because `LocalTime` cannot hold it. SQL Server `TIME` parameters are sent as text, because
+the driver would otherwise round them as `DATETIME`.
 
 Parquet input and output now keep fractional `TIME` values. `DataType.valueOf(Class)`
 maps `OffsetTime`, `OffsetDateTime` and `ZonedDateTime` to the types with a time zone

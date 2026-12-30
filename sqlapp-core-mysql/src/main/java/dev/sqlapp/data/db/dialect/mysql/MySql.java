@@ -255,6 +255,7 @@ public class MySql extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {
+			type.setJdbcTypeHandler(new MySqlTimeJdbcTypeHandler());
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimeFunction()).setFixedPrecision(false);
 		});
 		// Timestamp
