@@ -19,6 +19,10 @@
 
 package dev.sqlapp.data.db.datatype;
 
+import java.time.LocalDate;
+
+import dev.sqlapp.data.converter.Converters;
+
 /**
  * DATEを表す型
  * 
@@ -41,6 +45,20 @@ public class DateType extends AbstractNoSizeType<DateType> {
 		this.setDataType(DataType.DATE);
 		initialize(dataTypeName);
 		setLiteral("{d '", "'}");
+		this.setJdbcTypeHandler(new JavaTimeJdbcTypeHandler<>(this.getDataType().getJdbcType(), LocalDate.class,
+				Converters.standard().getConverter(LocalDate.class)));
+	}
+
+	/**
+	 * Exchanges values with the driver as {@link java.sql.Date}, for drivers that
+	 * are not known to support {@link LocalDate}. Rows still hold {@link LocalDate}.
+	 *
+	 * @return this
+	 */
+	public DateType useSqlDate() {
+		this.setJdbcTypeHandler(Converters.standard().getConverter(java.sql.Date.class),
+				Converters.standard().getConverter(LocalDate.class));
+		return this;
 	}
 
 	/*

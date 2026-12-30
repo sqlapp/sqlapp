@@ -78,6 +78,7 @@ public class DataTypeTest {
 		try {
 			for (final String zone : new String[] { "UTC", "Asia/Tokyo", "America/New_York" }) {
 				java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zone));
+				assertEquals("1970-01-01", Converters.standard().convertString(DataType.DATE.getDefaultValue()), zone);
 				assertEquals("00:00:00", Converters.standard().convertString(DataType.TIME.getDefaultValue()), zone);
 				for (final DataType type : new DataType[] { DataType.TIMESTAMP, DataType.DATETIME,
 						DataType.SMALLDATETIME }) {
@@ -92,6 +93,8 @@ public class DataTypeTest {
 
 	@Test
 	public void testValueOfTemporalClasses() {
+		assertEquals(DataType.DATE, DataType.valueOf(java.time.LocalDate.class));
+		assertEquals(DataType.DATE, DataType.valueOf(java.sql.Date.class));
 		assertEquals(DataType.TIME, DataType.valueOf(java.time.LocalTime.class));
 		assertEquals(DataType.TIME, DataType.valueOf(java.sql.Time.class));
 		assertEquals(DataType.TIME_WITH_TIMEZONE, DataType.valueOf(java.time.OffsetTime.class));

@@ -127,7 +127,7 @@ class ExcelImportTest {
 		final var midnight = new ExcelReader.Cell("1", "display", date.toLocalDate().atStartOfDay());
 		final var row = table.newRow();
 		values.put(row, values.normalize(midnight));
-		assertEquals(java.sql.Date.valueOf(date.toLocalDate()), row.get("day"));
+		assertEquals(date.toLocalDate(), row.get("day"));
 	}
 
 	@Test

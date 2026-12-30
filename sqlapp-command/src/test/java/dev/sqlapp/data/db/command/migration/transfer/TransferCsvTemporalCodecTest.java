@@ -30,6 +30,15 @@ class TransferCsvTemporalCodecTest {
 	}
 
 	@Test
+	void roundTripsDatesAsLocalDate() {
+		final var date = new Column("D").setDataType(DataType.DATE);
+		final var value = java.time.LocalDate.of(2026, 3, 8);
+		assertEquals("2026-03-08", TransferCsvTemporalCodec.encode(date, value));
+		assertEquals(value, TransferCsvTemporalCodec.decode(date, "2026-03-08"));
+		assertNull(TransferCsvTemporalCodec.decode(date, null));
+	}
+
+	@Test
 	void roundTripsWholeSecondTimesAndRefusesAFraction() {
 		final var time = new Column("T").setDataType(DataType.TIME).setLength(0);
 		final var value = java.time.LocalTime.of(12, 34, 0);

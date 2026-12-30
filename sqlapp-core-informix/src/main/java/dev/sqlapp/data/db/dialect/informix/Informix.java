@@ -119,6 +119,7 @@ public class Informix extends Dialect {
 		});
 		// Date
 		getDbDataTypes().addDate(type -> {
+			type.useSqlDate();
 			type.setDefaultValueLiteral(getCurrentDateFunction());
 		});
 		// DateTime

@@ -82,8 +82,8 @@ class SqliteDateTimeTypeTest {
 					Timestamp.valueOf("2026-11-17 07:18:00"));
 			assertStored(connection, timestamp, Timestamp.valueOf("2026-11-17 07:18:00.123456789"),
 					"2026-11-17 07:18:00.123456789", Timestamp.valueOf("2026-11-17 07:18:00.123456789"));
-			assertStored(connection, new SqliteJdbcTypeHandlers.DateHandler(), java.sql.Date.valueOf("2026-11-17"),
-					"2026-11-17", java.sql.Date.valueOf("2026-11-17"));
+			assertStored(connection, new SqliteJdbcTypeHandlers.DateHandler(), java.time.LocalDate.of(2026, 11, 17),
+					"2026-11-17", java.time.LocalDate.of(2026, 11, 17));
 			assertStored(connection, new SqliteJdbcTypeHandlers.TimeHandler(), LocalTime.of(7, 18), "07:18:00",
 					LocalTime.of(7, 18));
 			var offset = OffsetDateTime.of(2026, 11, 17, 7, 18, 0, 0, ZoneOffset.ofHours(9));

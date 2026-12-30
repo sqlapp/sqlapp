@@ -211,7 +211,7 @@ final class ImportValues {
 				if (!(value instanceof TemporalAccessor temporal))
 					throw invalid();
 				final Class<?> target = type.getDefaultClass();
-				if (target == java.sql.Date.class && !(value instanceof LocalDate)
+				if (target == LocalDate.class && !(value instanceof LocalDate)
 						|| target == LocalTime.class && !(value instanceof LocalTime)
 						|| target == OffsetTime.class && !(value instanceof OffsetTime)
 						|| target == OffsetDateTime.class && !(value instanceof OffsetDateTime)
@@ -398,7 +398,7 @@ final class ImportValues {
 		if (javaType == LocalTime.class) {
 			return parse(text, DateTimeFormatter.ISO_LOCAL_TIME, LocalTime::from);
 		}
-		if (javaType == java.sql.Date.class) {
+		if (javaType == LocalDate.class) {
 			return parse(text, DateTimeFormatter.ISO_LOCAL_DATE, LocalDate::from);
 		}
 		// A date alone is the start of the day, as Oracle DATE columns are often used.

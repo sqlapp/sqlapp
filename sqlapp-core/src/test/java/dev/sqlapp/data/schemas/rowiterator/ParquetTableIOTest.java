@@ -155,7 +155,7 @@ class ParquetTableIOTest {
 		DataType[] types = { DataType.TINYINT, DataType.SMALLINT, DataType.INT, DataType.BIGINT, DataType.REAL,
 				DataType.DOUBLE, DataType.DATE, DataType.TIME, DataType.VARCHAR, DataType.VARBINARY };
 		Object[] values = { Byte.MIN_VALUE, Short.MIN_VALUE, Integer.MIN_VALUE, Long.MIN_VALUE, Float.NaN,
-				Double.POSITIVE_INFINITY, java.sql.Date.valueOf("1970-01-01"),
+				Double.POSITIVE_INFINITY, java.time.LocalDate.of(1970, 1, 1),
 				java.time.LocalTime.of(23, 59, 59, 123_456_789), "",
 				new byte[0] };
 		for (int i = 0; i < types.length; i++)

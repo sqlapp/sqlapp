@@ -194,7 +194,7 @@ public class HiRDB extends Dialect {
 			t.addColumnTypeMatcher("FLOAT");
 			t.setCreateFormat("FLOAT");
 		});
-		getDbDataTypes().addDate(t -> t.setLiteral("DATE('", "')"));
+		getDbDataTypes().addDate(t -> t.useSqlDate().setLiteral("DATE('", "')"));
 		getDbDataTypes().addTime(t -> t.useSqlTime().setLiteral("TIME('", "')").setCreateFormat("TIME"));
 		getDbDataTypes().addTimestamp(t -> t.setDefaultPrecision(0).setMaxPrecision(6).setLiteral("TIMESTAMP('", "')"));
 		getDbDataTypes().addVarBinary("BINARY", Integer.MAX_VALUE, t -> t.setLiteral("X'", "'"));
@@ -667,8 +667,8 @@ public class HiRDB extends Dialect {
 					// Validate before formatting so neither the server nor a formatter loses digits.
 					switch (column.getDataType()) {
 					case DATE:
-						var date = (java.sql.Date) getDbDataType(column).getConverter().convertObject(value);
-						return date == null ? "NULL" : toStringLiteral(date.toLocalDate().toString());
+						var date = (java.time.LocalDate) getDbDataType(column).getConverter().convertObject(value);
+						return date == null ? "NULL" : toStringLiteral(date.toString());
 					case TIME:
 						var time = (java.time.LocalTime) getDbDataType(column).getConverter().convertObject(value);
 						if (time == null)

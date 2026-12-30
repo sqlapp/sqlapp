@@ -159,6 +159,7 @@ public class Db2 extends Dialect {
 				.setDefaultPrecision(34).setCreateFormat("DECFLOAT(", ")").addColumnTypeMatcher("DECFLOAT");
 		// Date
 		getDbDataTypes().addDate(type -> {
+			type.useSqlDate();
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentDateFunction());
 		});
 		// Time

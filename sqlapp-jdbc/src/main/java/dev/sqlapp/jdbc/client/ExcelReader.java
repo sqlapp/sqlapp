@@ -61,7 +61,7 @@ final class ExcelReader implements ImportReader {
 			if (type == null || type.isCharacter())
 				return display;
 			if (date != null && type.isDateTime()) {
-				if (type.getDefaultClass() == java.sql.Date.class)
+				if (type.getDefaultClass() == java.time.LocalDate.class)
 					return date.toLocalTime().equals(java.time.LocalTime.MIDNIGHT) ? date.toLocalDate()
 							: date.toString();
 				if (type.getDefaultClass() == java.time.LocalTime.class)

@@ -7,6 +7,17 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## DATE values are LocalDate
+
+The Java class of `DataType.DATE` is now `java.time.LocalDate` instead of
+`java.sql.Date`. Row values, converted parameters, Parquet `DATE` values and values read
+through the type handler change accordingly; replace casts to `java.sql.Date`. `DATE`
+values and the default value of `DataType.DATE` no longer depend on the JVM time zone.
+
+Db2, Dr.Sum, HiRDB, Informix, SAP ASE, SAP HANA and Vertica still exchange
+`java.sql.Date` with the driver through `DateType.useSqlDate()`, while rows hold
+`LocalDate`. `DataType.valueOf(java.sql.Date.class)` continues to map to `DataType.DATE`.
+
 ## TIME values are LocalTime
 
 The Java class of `DataType.TIME` is now `java.time.LocalTime` instead of

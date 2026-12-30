@@ -856,7 +856,7 @@ public enum DataType {
 		}
 	},
 	/** 日付 */
-	DATE(java.sql.JDBCType.DATE, java.sql.Date.class, MetaType.DATETIME) {
+	DATE(java.sql.JDBCType.DATE, LocalDate.class, MetaType.DATETIME) {
 		@Override
 		public DataType getSurrogate() {
 			return DATETIME;
@@ -874,7 +874,7 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return java.sql.Date.valueOf(LocalDate.of(1970, 1, 1));
+			return LocalDate.of(1970, 1, 1);
 		}
 	},
 	/** 日付時刻 */
@@ -2366,7 +2366,7 @@ public enum DataType {
 			}
 		}
 		classTypeMap.put(Instant.class, DataType.DATETIME);
-		classTypeMap.put(LocalDate.class, DataType.DATE);
+		classTypeMap.put(java.sql.Date.class, DataType.DATE);
 		classTypeMap.put(java.sql.Time.class, DataType.TIME);
 		classTypeMap.put(OffsetTime.class, DataType.TIME_WITH_TIMEZONE);
 		classTypeMap.put(OffsetDateTime.class, DataType.TIMESTAMP_WITH_TIMEZONE);

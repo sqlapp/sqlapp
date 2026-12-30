@@ -75,6 +75,9 @@
   全Dialect共通のcoreで扱います。タイムゾーン情報のない値はUTC固定ではなくJVM既定の
   タイムゾーンで解釈し、その設定は変更できるようにしておきます。
   [タイムゾーンの値](time-zone-values.md)を参照してください。(2026-11)
+- `DATE`の値は`LocalDate`です。暦日に暗黙のタイムゾーンを含めないためです。
+  ドライバーの`LocalDate`対応を確認できないDialectは、`DateType.useSqlDate()`により
+  ドライバーと`java.sql.Date`で受け渡します。(2026-12)
 - `TIME`の値は`LocalTime`です。`java.sql.Time`では小数秒が失われるためです。
   ドライバーの`LocalTime`対応を確認できないDialectは、`TimeType.useSqlTime()`により
   ドライバーと`java.sql.Time`で受け渡します。(2026-12)

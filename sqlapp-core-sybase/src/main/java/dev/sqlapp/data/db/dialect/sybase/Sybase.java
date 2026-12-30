@@ -230,6 +230,7 @@ public class Sybase extends Dialect {
 		// DATE and TIME (ASE 12.5.1 and later), BIGTIME and BIGDATETIME (ASE 15.5 and
 		// later). TIME keeps 1/300 second, BIGTIME and BIGDATETIME microseconds.
 		getDbDataTypes().addDate(type -> {
+			type.useSqlDate();
 			type.setLiteral("'", "'").setDefaultValueLiteral("current_date()");
 		});
 		getDbDataTypes().addTime(type -> {

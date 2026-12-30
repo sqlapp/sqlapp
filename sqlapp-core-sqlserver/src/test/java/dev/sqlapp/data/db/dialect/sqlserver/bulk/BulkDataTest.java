@@ -50,6 +50,19 @@ class BulkDataTest {
 	}
 
 	@Test
+	void sendsDateAsIsoText() throws Exception {
+		final Table table = new Table("t");
+		table.getColumns().add(new Column("a").setDataType(DataType.DATE));
+		final var row = table.newRow();
+		row.put("a", java.time.LocalDate.of(2026, 3, 8));
+		table.getRows().add(row);
+		try (BulkData data = new BulkData(table, BulkOption.defaults())) {
+			assertTrue(data.next());
+			assertArrayEquals(new Object[] { "2026-03-08" }, data.getRowData());
+		}
+	}
+
+	@Test
 	void sendsTimeAsTextWithSecondsAndFraction() throws Exception {
 		final Table table = new Table("t");
 		table.getColumns().add(new Column("a").setDataType(DataType.TIME).setLength(7));

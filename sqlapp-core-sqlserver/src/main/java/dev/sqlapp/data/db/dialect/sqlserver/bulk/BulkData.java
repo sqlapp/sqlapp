@@ -182,6 +182,8 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			} else if (value instanceof final java.time.OffsetDateTime time
 					&& getColumnType(i + 1) == microsoft.sql.Types.DATETIMEOFFSET) {
 				values[i] = microsoft.sql.DateTimeOffset.valueOf(time);
+			} else if (value instanceof final java.time.LocalDate date) {
+				values[i] = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE.format(date);
 			} else if (value instanceof final java.time.LocalTime time) {
 				// The driver parses the text, and LocalTime#toString() omits zero seconds.
 				values[i] = TIME_TEXT.format(time);

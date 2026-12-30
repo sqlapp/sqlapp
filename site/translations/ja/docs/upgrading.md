@@ -4,6 +4,18 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## DATEの値はLocalDate {#date-values-are-localdate}
+
+`DataType.DATE` のJavaクラスを `java.sql.Date` から `java.time.LocalDate` に変更しました。
+行の値、変換後のパラメーター、Parquetの `DATE` の値、型ハンドラーで読む値も変わるため、
+`java.sql.Date` へのキャストを置き換えてください。`DATE` の値と `DataType.DATE` の既定値は、
+JVMのタイムゾーンに依存しなくなりました。
+
+Db2、Dr.Sum、HiRDB、Informix、SAP ASE、SAP HANA、Verticaでは、引き続き
+`DateType.useSqlDate()` によりドライバーと `java.sql.Date` で受け渡しますが、行の値は
+`LocalDate` を保持します。`DataType.valueOf(java.sql.Date.class)` は引き続き
+`DataType.DATE` に対応付けます。
+
 ## TIMEの値はLocalTime {#time-values-are-localtime}
 
 `DataType.TIME` のJavaクラスを `java.sql.Time` から `java.time.LocalTime` に変更しました。

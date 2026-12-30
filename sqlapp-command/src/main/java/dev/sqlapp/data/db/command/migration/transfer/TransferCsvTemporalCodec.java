@@ -77,8 +77,8 @@ final class TransferCsvTemporalCodec {
 		if (value == null)
 			return null;
 		final String result;
-		if (column.getDataType() == DataType.DATE && value instanceof java.sql.Date date)
-			result = date.toLocalDate().toString();
+		if (column.getDataType() == DataType.DATE && value instanceof LocalDate date)
+			result = date.toString();
 		else if (column.getDataType() == DataType.TIME && value instanceof LocalTime time && time.getNano() == 0)
 			result = TIME.format(time);
 		else if (column.getDataType() == DataType.TIMESTAMP && value instanceof java.sql.Timestamp timestamp)
@@ -99,10 +99,7 @@ final class TransferCsvTemporalCodec {
 			final var local = LocalDate.parse(text, DateTimeFormatter.ISO_LOCAL_DATE);
 			if (local.getYear() == 0)
 				throw invalid();
-			final var value = java.sql.Date.valueOf(local);
-			if (!value.toLocalDate().equals(local))
-				throw invalid();
-			return value;
+			return local;
 		}
 		if (column.getDataType() == DataType.TIME) {
 			if (!text.matches("[0-9]{2}:[0-9]{2}:[0-9]{2}"))

@@ -139,6 +139,7 @@ public class SapHana extends Dialect {
 		getDbDataTypes().addDecimalFloat("SMALLDECIMAL");
 		// Date
 		getDbDataTypes().addDate(type -> {
+			type.useSqlDate();
 			type.setDefaultValueLiteral(getCurrentDateFunction());
 		});
 		// DateTime

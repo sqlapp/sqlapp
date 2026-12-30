@@ -301,7 +301,7 @@ final class ParquetFiles {
 		if (annotation instanceof LogicalType.DecimalType)
 			return row.getDecimal(index);
 		if (annotation instanceof LogicalType.DateType)
-			return java.sql.Date.valueOf(row.getDate(index));
+			return row.getDate(index);
 		if (annotation instanceof LogicalType.TimeType)
 			return row.getTime(index);
 		if (annotation instanceof LogicalType.TimestampType)
@@ -335,7 +335,7 @@ final class ParquetFiles {
 						throw unsupported(c, "decimal precision exceeded");
 					record.setDecimal(i, decimal);
 				} else if (annotation instanceof LogicalType.DateType) {
-					LocalDate date = v instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) v;
+					LocalDate date = dev.sqlapp.data.converter.Converters.standard().convertObject(v, LocalDate.class);
 					record.setInt(i, Math.toIntExact(date.toEpochDay()));
 				} else if (annotation instanceof LogicalType.TimeType) {
 					LocalTime time = dev.sqlapp.data.converter.Converters.standard().convertObject(v, LocalTime.class);
