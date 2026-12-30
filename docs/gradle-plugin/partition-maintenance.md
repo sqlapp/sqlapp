@@ -94,7 +94,7 @@ by setting `partitionBy` (and optionally `start` and `subpartitionBy`); see
 | `defaultPartition` | Optional. `moveRows: true` with `maxRows: n` moves the rows of a new partition out of the default partition. See [Moving rows out of the default partition](#moving-rows-out-of-the-default-partition). |
 | `fileGroup` | Optional (SQL Server). Target filegroup for `ALTER PARTITION SCHEME ... NEXT USED` (and `ALL TO (...)` during initialization; defaults to `PRIMARY`). When omitted on an already partitioned table, the filegroup of the last partition is reused. |
 | `partitionBy` | Optional. Range partition key column name used to initialize an empty ordinary table (or verify the existing partition key; mismatch reports `KEY_MISMATCH`). See [Initializing an empty table](#initializing-an-empty-table). |
-| `start` | Optional. Earliest period to create when initializing an empty table (`YYYY-MM-DD`, `YYYY-MM`, `YYYY`, or ISO-8601 local date/time). Ignored on an already partitioned table. |
+| `start` | Optional. Earliest period to create when initializing an empty table (`YYYY-MM-DD` or ISO-8601 local date/time). Ignored on an already partitioned table. |
 | `subpartitionBy` | Optional. Composite `HASH` subpartitioning (`type: HASH`, `column`, `count`) for empty-table initialization and verification on MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+. Reported as `UNSUPPORTED_OPERATION` on SQL Server. |
 | `nameTemplate` | Optional. Name of a new partition. `{table}` is the table name and `{start:pattern}` is the start of the period in a `DateTimeFormatter` pattern. Default `{table}_p{start:yyyyMMddHH}` for `HOUR`, `{table}_p{start:yyyyMMdd}` for `DAY`, `{table}_p{start:yyyyMM}` for `MONTH` and `{table}_p{start:yyyy}` for `YEAR` (the year in which the period starts). The names of the current, `ahead` and retained periods must all differ (`NAME_IN_USE`). |
 
@@ -197,7 +197,7 @@ partitions:
     timeZone: Asia/Tokyo
     ahead: 2
     partitionBy: created_at
-    start: "2026-01"
+    start: "2026-01-01"
     subpartitionBy:
       type: HASH
       column: tenant_id

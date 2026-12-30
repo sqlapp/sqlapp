@@ -81,7 +81,7 @@ public class InformixPartitionDdlFactory implements PartitionDdlFactory {
 			throw new IllegalArgumentException("At least one initial partition is required for " + table.getName());
 		}
 		InformixPartitionKeys.Key key = InformixPartitionKeys.forInitialization(table, policy.partitionBy());
-		String dbspace = resolveDbspace(table, null);
+		String dbspace = resolveInitDbspace(table, policy);
 		InformixSqlBuilder builder = builder();
 		builder._add("ALTER FRAGMENT ON TABLE ").name(table, true)._add(" INIT FRAGMENT BY EXPRESSION ");
 		for (int i = 0; i < initialPartitions.size(); i++) {
@@ -221,6 +221,16 @@ public class InformixPartitionDdlFactory implements PartitionDdlFactory {
 			return key.toSql(value.value());
 		}
 		return "'" + value.literal().replace("'", "''") + "'";
+	}
+
+	private static String resolveInitDbspace(Table table, PartitionPolicy policy) {
+		if (policy != null && !CommonUtils.isEmpty(policy.fileGroup())) {
+			return policy.fileGroup();
+		}
+		if (table != null && !CommonUtils.isEmpty(table.getTableSpaceName())) {
+			return table.getTableSpaceName();
+		}
+		return "rootdbs";
 	}
 
 	private static String resolveDbspace(Table parent, Table partition) {

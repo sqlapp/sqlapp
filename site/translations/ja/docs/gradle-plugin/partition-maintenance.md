@@ -76,7 +76,7 @@ CREATE TABLE public.events (
 | `defaultPartition` | 任意。`moveRows: true` と `maxRows: n` で、新しいパーティションの行をデフォルトパーティションから移します。[デフォルトパーティションからの行の移動](#moving-rows-out-of-the-default-partition)を参照してください。 |
 | `fileGroup` | 任意（SQL Server）。`ALTER PARTITION SCHEME ... NEXT USED`（および初期化時の `ALL TO (...)`、既定は `PRIMARY`）に使うファイルグループです。すでにパーティション化されている表で省略した場合は、最後のパーティションと同じファイルグループを使います。 |
 | `partitionBy` | 任意。空の通常テーブルを初期化する際の RANGE パーティションキー列名です（すでにパーティション化されている表ではキー照合に使われ、不一致時は `KEY_MISMATCH` を報告します）。[空テーブルの初期化](#initializing-an-empty-table)を参照してください。 |
-| `start` | 任意。空テーブルを初期化する際に最初に作成する区間です（`YYYY-MM-DD`、`YYYY-MM`、`YYYY`、または ISO-8601 の地域日時）。すでにパーティション化されている表では無視されます。 |
+| `start` | 任意。空テーブルを初期化する際に最初に作成する区間です（`YYYY-MM-DD` または ISO-8601 の地域日時）。すでにパーティション化されている表では無視されます。 |
 | `subpartitionBy` | 任意。MySQL、MariaDB、PostgreSQL 11+、Oracle 18c+ における空テーブル初期化および照合用の複合 `HASH` サブパーティション設定（`type: HASH`、`column`、`count`）です。SQL Server では `UNSUPPORTED_OPERATION` として報告します。 |
 | `nameTemplate` | 任意。新しいパーティションの名前です。`{table}` は表の名前、`{start:pattern}` は区間の始まりを `DateTimeFormatter` のパターンで書いたものです。既定は、`HOUR` では `{table}_p{start:yyyyMMddHH}`、`DAY` では `{table}_p{start:yyyyMMdd}`、`MONTH` では `{table}_p{start:yyyyMM}`、`YEAR` では `{table}_p{start:yyyy}`（区間が始まる年）です。現在、`ahead`、保持する区間の名前はすべて違っていなければなりません（`NAME_IN_USE`）。 |
 
@@ -128,7 +128,7 @@ partitions:
     timeZone: Asia/Tokyo
     ahead: 2
     partitionBy: created_at
-    start: "2026-01"
+    start: "2026-01-01"
     subpartitionBy:
       type: HASH
       column: tenant_id

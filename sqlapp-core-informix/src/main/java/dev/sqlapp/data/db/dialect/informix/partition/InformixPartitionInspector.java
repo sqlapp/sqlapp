@@ -48,11 +48,6 @@ public class InformixPartitionInspector implements PartitionInspector {
 					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
 					"Informix partition maintenance does not support typed subtables (UNDER)"));
 		}
-		if (table.getTableSpaceName() == null || table.getTableSpaceName().isBlank()) {
-			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
-					PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
-					"Cannot determine target dbspace for Informix initialization on table: " + table.getName()));
-		}
 		return issues;
 	}
 
