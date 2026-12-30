@@ -7,7 +7,7 @@ import java.util.Set;
 public class TrimModeStringConverter extends StringConverter {
 	private final String mode;
 	public TrimModeStringConverter(String mode) {
-		if (!Set.of("NONE", "START", "END", "BOTH").contains(mode)) {
+		if (mode == null || !Set.of("NONE", "START", "END", "BOTH").contains(mode)) {
 			throw new IllegalArgumentException("trim must be NONE, START, END or BOTH");
 		}
 		this.mode = mode;

@@ -230,14 +230,17 @@ public class Sybase extends Dialect {
 		// DATE and TIME (ASE 12.5.1 and later), BIGTIME and BIGDATETIME (ASE 15.5 and
 		// later). TIME keeps 1/300 second, BIGTIME and BIGDATETIME microseconds.
 		getDbDataTypes().addDate(type -> {
+			type.useSqlDate();
 			type.setLiteral("'", "'").setDefaultValueLiteral("current_date()");
 		});
 		getDbDataTypes().addTime(type -> {
+			type.useSqlTime();
 			type.addColumnTypeMatcher("BIGTIME");
 			type.setLiteral("'", "'").setCreateFormat("TIME").setDefaultPrecision(3).setMaxPrecision(6)
 					.setDefaultValueLiteral("current_time()");
 		});
 		getDbDataTypes().addTimestamp("BIGDATETIME", type -> {
+			type.useSqlTimestamp();
 			// ASE TIMESTAMP is the row version type registered below.
 			type.clearColumnTypeMatchers().addColumnTypeMatcher("BIGDATETIME");
 			type.setLiteral("'", "'").setCreateFormat("BIGDATETIME").setDefaultPrecision(6).setMaxPrecision(6)
@@ -245,11 +248,13 @@ public class Sybase extends Dialect {
 		});
 		// SmallDateTime
 		getDbDataTypes().addSmallDateTime(type -> {
+			type.useSqlTimestamp();
 			type.setLiteral("{ts '", "'}").setCreateFormat("SMALLDATETIME")
 					.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});
 		// DateTime
 		getDbDataTypes().addDateTime(type -> {
+			type.useSqlTimestamp();
 			type.setLiteral("{ts '", "'}").setCreateFormat("DATETIME")
 					.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});

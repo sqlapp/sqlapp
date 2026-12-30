@@ -67,6 +67,7 @@ public class DateConverter extends AbstractDateConverter<Date, DateConverter> im
 
 	public static DateConverter newInstance() {
 		final DateConverter dateConverter = new DateConverter();
+		dateConverter.setZonedDateTimeConverter(ZonedDateTimeConverter.newInstance());
 		return dateConverter;
 	}
 

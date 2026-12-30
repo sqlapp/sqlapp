@@ -16,6 +16,7 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.Table;
@@ -31,6 +32,21 @@ public class SapHanaPartitionInspector implements PartitionInspector {
 
 	/** SAP HANA 2.0 identifiers are limited to 127 characters. */
 	public static final int MAX_IDENTIFIER_CHARACTERS = 127;
+
+	@Override
+	public List<PartitionPlanIssue> validateInitialization(Table table, PartitionPolicy policy,
+			Collection<Table> tables) {
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (table.getTableDataStoreType() != null && table.getTableDataStoreType().isRow()) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+					"SAP HANA partitioning requires a column table"));
+		}
+		issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.WARNING,
+				PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+				"SAP HANA ALTER TABLE ... PARTITION BY auto-commits before executing, releasing any preceding table lock; ensure concurrent writers are stopped during initialization"));
+		return issues;
+	}
 
 	@Override
 	public List<PartitionPlanIssue> validateTable(Table parent, Collection<Table> tables) {

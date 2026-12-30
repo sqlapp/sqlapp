@@ -64,7 +64,7 @@ public class ShortConverter extends AbstractNumberConverter<Short> {
 
 	private Short convert(final String value) {
 		if (CommonUtils.isEmpty(value)) {
-			return null;
+			return getDefaultValue();
 		}
 		if (getNumberFormatInternal() == null) {
 			return (short) IntegralNumbers.parse(value, "Short", Short.MIN_VALUE, Short.MAX_VALUE);

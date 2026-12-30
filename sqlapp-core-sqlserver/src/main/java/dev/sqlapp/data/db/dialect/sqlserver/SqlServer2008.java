@@ -70,6 +70,7 @@ public class SqlServer2008 extends SqlServer2005 {
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {
+			type.setJdbcTypeHandler(new SqlServerTimeJdbcTypeHandler());
 			type.setLiteral("'", "'")
 					.setDefaultValueLiteral("CONVERT (time, " + getCurrentTimestampFunction() + ")")
 					.setDefaultPrecision(7).setMaxPrecision(7);

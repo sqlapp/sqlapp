@@ -76,8 +76,8 @@ release checklist must record which integration suites were actually run.
 | HiRDB (experimental) | `sqlapp-core-hirdb` | HiRDB Version 10 only; Version 9 and later major versions are not selected | Local HiRDB 10-00 / Type4 JDBC 10-00, including Transform VIEW/TABLE/INCREMENTAL (2026-12-26) | Supply the JDBC driver from a licensed HiRDB installation. Transform publishes per model; VIEW replacement is non-atomic and refuses changed views with dependents or grants. See [scope and limits](../sqlapp-core-hirdb/README.md). |
 | Informix | `sqlapp-core-informix` | Generic Informix resolver | Informix Developer Database 14.10.FC9W1DE image | Older server-version boundaries are not expressed as separate dialect classes. |
 | Microsoft Access / MDB | `sqlapp-core-mdb` | Generic Access/MDB resolver through UCanAccess 5.4.0 | Access 2000/2010 database creation and metadata tests are documented; row purge run on a local Access 2010 file through UCanAccess 5.4.0 | Japanese index collation in the supplied sample is read-only with the current Jackcess path. Row purge needs that nothing else writes the file during the run. |
-| MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.1.1, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5, 11.4, and 11.8 test images | MariaDB inherits compatible MySQL behavior and overrides version-specific differences. The index usage report (`reportIndexUsage`) requires 10.5+ and is verified on 10.5, 11.4 and 11.8. Slow query reporting (`reportSlowQueries`) and the health check (`checkDatabaseHealth`) have the same range and verification. |
-| MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.0.16, 8.0.19, 8.4, 9.0 | MySQL 5.7, 8.0, and 8.4 test images | MySQL 9.0 is resolver/module coverage without a current listed container run. The index usage report (`reportIndexUsage`) requires 5.7+, is verified on 5.7, 8.0, 8.4 and 9, and is not enabled on other MySQL-compatible products except MariaDB. Slow query reporting (`reportSlowQueries`) has the same range and verification and is not enabled on Aurora MySQL. The health check (`checkDatabaseHealth`) has the same range and verification and is not enabled on MySQL-compatible products other than MariaDB. CHECK enforcement and `ALTER CHECK` have an 8.0.16 boundary covered by unit tests; this change was not run on a live MySQL 8.0.16 server. |
+| MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.1.1, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 10.6.1, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5, 11.4, and 11.8 test images | MariaDB inherits compatible MySQL behavior and overrides version-specific differences. The index usage report (`reportIndexUsage`) requires 10.5+ and is verified on 10.5, 11.4 and 11.8. Slow query reporting (`reportSlowQueries`) and the health check (`checkDatabaseHealth`) have the same range and verification. |
+| MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.0.16, 8.0.19, 8.4, 9.0 | MySQL 5.7, 8.0, and 8.4 test images | MySQL 9.0 is resolver/module coverage without a current listed container run. The index usage report (`reportIndexUsage`) requires 5.7+, is verified on 5.7, 8.0, 8.4 and 9, and is not enabled on other MySQL-compatible products except MariaDB and TiDB. Slow query reporting (`reportSlowQueries`) has the same range and verification and is not enabled on Aurora MySQL. The health check (`checkDatabaseHealth`) has the same range and verification and is not enabled on MySQL-compatible products other than MariaDB and TiDB. CHECK enforcement and `ALTER CHECK` have an 8.0.16 boundary covered by unit tests; this change was not run on a live MySQL 8.0.16 server. |
 | Oracle Database | `sqlapp-core-oracle` | 10g, 11g, 11g R2, 12c, 18c, 19c, 21c, 23ai, 26ai | Oracle Database Free 23ai image; optional pinned 26ai image | Oracle 26ai reports product version `23.26.x`; older branches are not all container-tested. Dialect support does not imply that the current test JDBC driver is certified for every server version; verify the exact driver/JDK/database combination for legacy sources. The index usage report (`reportIndexUsage`) requires 12.2+ and is verified on 18c XE and 23ai Free; with the default sampling of the server it calls no index unused. Slow query reporting (`reportSlowQueries`) requires 12c+, reads no Diagnostics Pack view and is verified on 18c XE and 23ai Free. The health check (`checkDatabaseHealth`) has the same range and verification. |
 | Apache Phoenix | `sqlapp-core-phoenix` | Generic resolver plus a 5.3.1 feature boundary | Module SQL, resolver, and sequence-block tests | Phoenix 5.3.1 multi-row UPSERT still requires verification against a real cluster. Row purge (4.7 and later) is built from the documentation and not run on a cluster. |
 | YugabyteDB YSQL | `sqlapp-core-yugabyte` | PostgreSQL engine 11 and 15 baselines | Module tests and local containers 2024.2.11.0-b36 / 2026.1.2.0-b137 | Supported relational compatibility scope: schema recreation, COPY/upsert, checkpoint/resume and conflict handling verified on both baselines. Physical/distributed extensions and multi-node failover excluded; see [scope and limits](../sqlapp-core-yugabyte/README.md). |
@@ -88,7 +88,7 @@ release checklist must record which integration suites were actually run.
 | Aurora PostgreSQL | `sqlapp-core-aurora-postgres` | PostgreSQL engine 14, 15, 16 and 17 | Upstream PostgreSQL compatibility matrix; no Aurora execution | Experimental; actual Aurora roles/extensions/service behavior remain unverified. See [scope and tests](../sqlapp-core-aurora-postgres/README.md). |
 | Aurora MySQL | `sqlapp-core-aurora-mysql` | Aurora 3.x (MySQL 8.0) and 8.4 | Upstream MySQL 8.0.46 / 8.4.11 containers; no Aurora execution | Experimental; [scope and tests](../sqlapp-core-aurora-mysql/README.md). |
 | OceanBase (MySQL mode) | `sqlapp-core-oceanbase-mysql` | OceanBase 4.2+ 4.x MySQL-mode tenants; 3.x, 5.x and Oracle mode rejected | OceanBase CE 4.3.5.6 (direct and through obproxy 4.3.5.0) and 4.2.5.5 single-observer containers, MySQL Connector/J and OceanBase Connector/J, 74 real-engine tests on 4.3.5 | Experimental; staging upsert, SCD2 snapshot, Transform (with execution control, structural rebuild and tree steps), materialized views, INVISIBLE columns, column groups and heap tables need 4.3+; sequences (with batch fetch and counter sync), roles/privileges, table storage options, partition maintenance (`ADD`/`DROP_PARTITION`), row purge and slow query report (`OB_SQL_AUDIT`) supported; multi-node and Enterprise unverified. See [scope and tests](../sqlapp-core-oceanbase-mysql/README.md). |
-| TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS and later 7.x and 8.x; earlier releases and 9.x rejected | TiDB v8.5.4 and v7.5.6: unistore and PD/TiKV with two SQL nodes and TiFlash | Experimental; no stored programs, INVISIBLE columns or spatial types; FULLTEXT, HASH and DESC index keys rejected because TiDB ignores them; CHECK needs `tidb_enable_check_constraint`; sequence position not read; direct partition expiry, row purge and Transform supported with documented safeguards; extended physical metadata is opt-in; detach/retirement and transactional staged replacement require `tidb.assumeWritesStopped=true` with external writes and DDL stopped; Cloud unverified. See [scope and tests](../sqlapp-core-tidb/README.md). |
+| TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS and later 7.x and 8.x; earlier releases and 9.x rejected | TiDB v8.5.4 and v7.5.6: unistore and PD/TiKV with two SQL nodes and TiFlash | Experimental; no stored programs, INVISIBLE columns or spatial types; FULLTEXT, HASH and DESC index keys rejected because TiDB ignores them; CHECK needs `tidb_enable_check_constraint`; sequence position not read; user creation/deletion, table rename, `checkDatabaseHealth` (7.5+; `HLT001`/`HLT002`, sequences reported indeterminate), `reportIndexUsage` (7.5+ redundant/duplicate; 8.0+ unused via `CLUSTER_TIDB_INDEX_USAGE`), direct partition expiry, row purge and Transform supported with documented safeguards (verified on v7.5.6 and v8.5.4); extended physical metadata is opt-in; detach/retirement and transactional staged replacement require `tidb.assumeWritesStopped=true` with external writes and DDL stopped; Cloud unverified. See [scope and tests](../sqlapp-core-tidb/README.md). |
 | PostgreSQL | `sqlapp-core-postgres` | Explicit branches from 8.2 through 18 | PostgreSQL 14 and 18.4 test images; slow query reporting verified on PostgreSQL 10 to 14, 16, 17 and 18.4 | Historical branches are preserved, but current containers do not rerun every major release. Slow query reporting (`reportSlowQueries`) requires 10+ and is not enabled on derived PostgreSQL dialects. The health check (`checkDatabaseHealth`) has the same range and is verified on 10, 11, 16 and 18.4. The index usage report (`reportIndexUsage`) has the same range and is verified on 10, 11, 16 and 18.4. |
 | SAP HANA | `sqlapp-core-saphana` | Platform and HANA Cloud split | SAP HANA Express 2.0 (`2.00.088`) image | HANA Cloud vector-index and fuzzy-search catalog behavior requires a HANA Cloud tenant. |
 | Google Cloud Spanner | `sqlapp-core-spanner` | Generic Cloud Spanner resolver | Cloud Spanner emulator | Search/vector index, locality/storage, and some service-only metadata require a real service environment. |
@@ -132,6 +132,58 @@ table-wide column grant options, standalone grant options, history deletion
 on 10.3+, XML/revoke/regrant, quoting, schema/object/column filters and
 column-limited metadata permissions. The pre-role query is unit-tested only.
 See the [privilege scope](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges).
+
+MariaDB role CREATE/DROP now accompanies role metadata from 10.0.5.
+On 2026-12-30, `MariadbRoleDockerTest` passed on disposable 10.0.38, 10.1.48,
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. It covers
+quoted hostless names, XML/deletion/recreation, membership/privilege replay,
+creator admin edges, duplicate/missing roles, NO_BACKSLASH_ESCAPES and
+permission boundaries. The exact introduction patch is unit-tested only.
+See the [role lifecycle scope](../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
+
+MariaDB user metadata and CREATE/DROP support 10.0+ with explicit runtime
+credentials for native-password provisioning. On 2026-12-30,
+`MariadbUserDockerTest` passed on disposable 10.0.38, 10.1.48, 10.3.39,
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. It covers
+creation/login, host-qualified and anonymous accounts, role exclusion,
+credential-free XML, deletion/recreation, membership/default/privilege replay,
+quoting, SQL modes and permission boundaries. The pre-role catalog path is
+unit-tested only. Authentication plugins/policies are not restored; see the
+[user scope](../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
+
+MariaDB sequence batch fetch is enabled on the 10.3+ sequence branch through
+the existing generator, at most 1,000 values per query. On 2026-12-30,
+`MariadbSequenceBatchDockerTest` passed on disposable 10.3.39, 10.5.29,
+11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. It covers ordered actual
+values, multi-query batches, positive/negative increments, CYCLE, exhaustion,
+large values, rollback, missing objects, privileges and concurrent callers,
+with recursion disabled. The early 10.3 boundary and numeric variants are
+unit-tested only. No contiguous/gap-free range is promised; replicated or
+failover deployments were not run. See the
+[batch-fetch scope](../sqlapp-core-mariadb/README.md#sequence-batch-fetch).
+
+MariaDB TABLE_REPLACE supports existing, same-schema permanent unpartitioned
+InnoDB tables from 10.6.1, without foreign keys or triggers. On 2026-12-30,
+`MariadbTablePublicationLifecycleDockerTest` passed on disposable 10.6.28,
+11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0, including
+lower_case_table_names=1 on 10.6.28 and rejection on 10.5.29. It covers
+native cloning/exchange, identity/structure drift, dependencies, permissions,
+temporary shadows, transactions, query counts, races and retained evidence.
+The normal transfer command completes copy/verification/publication/cleanup
+on 10.6/12.1 and preserves originals after an injected copy failure.
+The exact introduction patch is unit-tested only; crashes, replication and
+failover were not tested. Publication is per table, with externally coordinated
+writes and DDL. See the [permissions and limits](../sqlapp-core-mariadb/README.md#verified-table-replacement).
+
+MariaDB explicit index maintenance rebuilds permanent unpartitioned InnoDB tables
+from 10.5, with no inferred per-index fragmentation. On 2026-12-30,
+MariadbIndexMaintenanceDockerTest passed on local 10.5.29, 11.4.14, 11.8.10 and
+12.1.2 with Connector/J 4.0.0, plus lower_case_table_names=1 on 10.5.29.
+It verifies the ordinary plan/approved-apply path, preserved native definitions
+and data, one operation per table, permissions, offline authorization, temporary
+shadows, locks/timeouts, IDs and bounded catalog query counts. The exact 10.5.0
+boundary is unit-tested only; crash, replication and failover are untested.
+See [scope and external DDL coordination](gradle-plugin/index-maintenance.md#mariadb).
 
 ## YSQL completion scope
 
@@ -179,7 +231,7 @@ are not a declaration that applications must use exactly these versions.
 | Aurora PostgreSQL | `sqlapp-core-aurora-postgres` | PostgreSQL engine 14, 15, 16 and 17 | Upstream PostgreSQL compatibility matrix; no Aurora execution | Experimental; actual Aurora roles/extensions/service behavior remain unverified. See [scope and tests](../sqlapp-core-aurora-postgres/README.md). |
 | Aurora MySQL | `sqlapp-core-aurora-mysql` | Aurora 3.x (MySQL 8.0) and 8.4 | Upstream MySQL 8.0.46 / 8.4.11 containers; no Aurora execution | Experimental; [scope and tests](../sqlapp-core-aurora-mysql/README.md). |
 | OceanBase (MySQL mode) | `sqlapp-core-oceanbase-mysql` | OceanBase 4.2+ 4.x MySQL-mode tenants; 3.x, 5.x and Oracle mode rejected | OceanBase CE 4.3.5.6 (direct and through obproxy 4.3.5.0) and 4.2.5.5 single-observer containers, MySQL Connector/J and OceanBase Connector/J, 74 real-engine tests on 4.3.5 | Experimental; staging upsert, SCD2 snapshot, Transform (with execution control, structural rebuild and tree steps), materialized views, INVISIBLE columns, column groups and heap tables need 4.3+; sequences (with batch fetch and counter sync), roles/privileges, table storage options, partition maintenance (`ADD`/`DROP_PARTITION`), row purge and slow query report (`OB_SQL_AUDIT`) supported; multi-node and Enterprise unverified. See [scope and tests](../sqlapp-core-oceanbase-mysql/README.md). |
-| TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS and later 7.x and 8.x; earlier releases and 9.x rejected | TiDB v8.5.4 and v7.5.6: unistore and PD/TiKV with two SQL nodes and TiFlash | Experimental; no stored programs, INVISIBLE columns or spatial types; FULLTEXT, HASH and DESC index keys rejected because TiDB ignores them; CHECK needs `tidb_enable_check_constraint`; sequence position not read; direct partition expiry, row purge and Transform supported with documented safeguards; extended physical metadata is opt-in; detach/retirement and transactional staged replacement require `tidb.assumeWritesStopped=true` with external writes and DDL stopped; Cloud unverified. See [scope and tests](../sqlapp-core-tidb/README.md). |
+| TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS and later 7.x and 8.x; earlier releases and 9.x rejected | TiDB v8.5.4 and v7.5.6: unistore and PD/TiKV with two SQL nodes and TiFlash | Experimental; no stored programs, INVISIBLE columns or spatial types; FULLTEXT, HASH and DESC index keys rejected because TiDB ignores them; CHECK needs `tidb_enable_check_constraint`; sequence position not read; user creation/deletion, table rename, `checkDatabaseHealth` (7.5+; `HLT001`/`HLT002`, sequences reported indeterminate), `reportIndexUsage` (7.5+ redundant/duplicate; 8.0+ unused via `CLUSTER_TIDB_INDEX_USAGE`), direct partition expiry, row purge and Transform supported with documented safeguards (verified on v7.5.6 and v8.5.4); extended physical metadata is opt-in; detach/retirement and transactional staged replacement require `tidb.assumeWritesStopped=true` with external writes and DDL stopped; Cloud unverified. See [scope and tests](../sqlapp-core-tidb/README.md). |
 | PostgreSQL | `org.postgresql:postgresql:42.7.11` |
 | SAP HANA | `com.sap.cloud.db.jdbc:ngdbc:2.29.7` |
 | Cloud Spanner | `com.google.cloud:google-cloud-spanner-jdbc:2.41.0` |

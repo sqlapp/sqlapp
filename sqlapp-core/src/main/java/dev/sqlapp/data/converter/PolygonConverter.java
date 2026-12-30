@@ -71,6 +71,9 @@ public class PolygonConverter extends AbstractConverter<Polygon> implements Supp
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof PolygonConverter)) {
 			return false;
 		}
@@ -86,7 +89,8 @@ public class PolygonConverter extends AbstractConverter<Polygon> implements Supp
 		if (obj == null) {
 			return null;
 		}
-		return (Polygon) convertObject(obj);
+		final Polygon converted = convertObject(obj);
+		return converted == null ? null : converted.clone();
 	}
 
 	@Override

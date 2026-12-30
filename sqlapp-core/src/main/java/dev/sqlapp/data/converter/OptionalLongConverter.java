@@ -49,25 +49,31 @@ public class OptionalLongConverter extends AbstractNumberConverter<OptionalLong>
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			long val = (long) op.getAsDouble();
-			return OptionalLong.of(val);
+			return OptionalLong.of(IntegralNumbers.toLong(op.getAsDouble(), value, "Long", Long.MIN_VALUE, Long.MAX_VALUE));
 		} else if (value instanceof OptionalInt) {
 			final OptionalInt op = (OptionalInt) value;
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			long val = op.getAsInt();
-			return OptionalLong.of(val);
+			return OptionalLong.of(op.getAsInt());
 		} else if (value instanceof Optional<?>) {
 			final Optional<?> op = (Optional<?>) value;
 			if (!op.isPresent()) {
 				return getDefaultValue();
 			}
-			Long val = INTERNAL_CONVERTER.convertObject(op);
-			return OptionalLong.of(val);
+			return convertObject(op.get());
 		}
-		Long val = INTERNAL_CONVERTER.convertObject(value);
-		return OptionalLong.of(val);
+		final Long val;
+		if (value instanceof String str && getNumberFormatInternal() != null) {
+			final String trimmed = trim(str);
+			if (isEmpty(trimmed)) {
+				return getDefaultValue();
+			}
+			val = IntegralNumbers.toLong(parse(trimmed), value, "Long", Long.MIN_VALUE, Long.MAX_VALUE);
+		} else {
+			val = INTERNAL_CONVERTER.convertObject(value);
+		}
+		return val == null ? getDefaultValue() : OptionalLong.of(val);
 	}
 
 	@Override

@@ -65,7 +65,7 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
 | HiRDB(実験的) | `sqlapp-core-hirdb` | HiRDB Version 10のみ。Version 9や今後のメジャーバージョンは選択しない | ローカルの HiRDB 10-00 / Type4 JDBC 10-00。Transform VIEW/TABLE/INCREMENTAL を含む（2026-12-26） | JDBCドライバーはライセンスを持つHiRDB環境から用意する。Transform はモデル単位で公開。VIEW の置換は非原子的で、依存ビューや権限があるビューの変更は拒否する。[対応範囲と制限](../sqlapp-core-hirdb/README.md)を参照。 |
  | インフォミックス | `sqlapp-core-informix` | 汎用 Informix リゾルバー | Informix 開発者データベース 14.10.FC9W1DE イメージ | 古いサーバー バージョンの境界は、個別のDialectクラスとして表現されません。 | 
  | Microsoft Access / MDB | `sqlapp-core-mdb` | UCanAccess 5.3.0 を介した汎用アクセス/MDB リゾルバー | Access 2000/2010 データベースの作成とメタデータのテストが文書化されています。行パージは UCanAccess 5.4.0 を通してローカルの Access 2010 ファイルで実行しました | 提供されたサンプルの日本語インデックス照合は、現在の Jackcess パスでは読み取り専用です。行パージの実行中は、ほかに何もファイルへ書き込まないことが必要です。 |
- | MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.1.1, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5、11.4、および 11.8 テスト イメージ | MariaDB は、互換性のある MySQL の動作を継承し、バージョン固有の違いをオーバーライドします。 |
+ | MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.1.1, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.5.0, 10.6.1, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5、11.4、および 11.8 テスト イメージ | MariaDB は、互換性のある MySQL の動作を継承し、バージョン固有の違いをオーバーライドします。 |
  | MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.0.16, 8.0.19, 8.4, 9.0 | MySQL 5.7、8.0、および 8.4 テスト イメージ | MySQL 9.0 は、現在リストされているコンテナーが実行されていないリゾルバー/モジュール カバレッジです。 | 
  | Oracle データベース | `sqlapp-core-oracle` | 10g, 11g, 11g R2, 12c, 18c, 19c, 21c, 23ai, 26ai | Oracle データベース Free 23ai 画像;オプションの固定された 26ai 画像 | Oracle 26ai は製品バージョン `23.26.x` を報告します。古いブランチはすべてコンテナーでテストされているわけではありません。 Dialect のサポートは、現在のテスト JDBC ドライバーがすべてのサーバー バージョンに対して認定されていることを意味するものではありません。従来のソースのドライバー/JDK/データベースの正確な組み合わせを確認してください。 | 
  | アパッチフェニックス | `sqlapp-core-phoenix` | 汎用リゾルバーと 5.3.1 フィーチャ境界 | モジュール SQL、リゾルバ、およびシーケンス ブロックのテスト | Phoenix 5.3.1 複数行 UPSERT では、依然として実際のクラスターに対する検証が必要です。行パージ(4.7 以降)はドキュメントに基づいて作成し、クラスターでは実行していません。 | 
@@ -77,7 +77,7 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
  | Aurora PostgreSQL | `sqlapp-core-aurora-postgres` | PostgreSQL エンジン 14、15、16、17 | アップストリーム PostgreSQL 互換性マトリックス。 Aurora は実行されません | 実験的;実際の Aurora のロール/拡張機能/サービスの動作は未検証のままです。 [範囲とテスト](../sqlapp-core-aurora-postgres/README.md)を参照してください。 | 
  | Aurora MySQL | `sqlapp-core-aurora-mysql` | Aurora 3.x (MySQL 8.0) および 8.4 | 上流 MySQL 8.0.46 / 8.4.11 コンテナ。 Aurora は実行されません | 実験的; [範囲とテスト](../sqlapp-core-aurora-mysql/README.md)。 | 
  | OceanBase (MySQL モード) | `sqlapp-core-oceanbase-mysql` | OceanBase 4.2 以降の 4.x MySQL モードテナント。 3.x、 5.x、 Oracle モードは拒否 | OceanBase CE 4.3.5.6 (直接接続と obproxy 4.3.5.0 経由) と 4.2.5.5 の単一 observer コンテナ、 MySQL Connector/J と OceanBase Connector/J、 4.3.5 で実エンジンテスト 74 件 | 実験的; ステージング UPSERT、 SCD2 スナップショット、 Transform (実行制御・構造リビルド・ツリーステップ対応)、マテリアライズドビュー、 INVISIBLE 列、列グループ、ヒープテーブルは 4.3 以降が必要。シーケンス (バッチ取得・カウンタ同期対応)、ロール・権限、テーブルストレージオプション、パーティション保守 (`ADD`/`DROP_PARTITION`)、行パージ、スロークエリレポート (`OB_SQL_AUDIT`) に対応。複数ノード、 Enterprise 版は未検証。 [範囲とテスト](../sqlapp-core-oceanbase-mysql/README.md)。 | 
- | TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS 以降の 7.x と 8.x。それ以前と 9.x は拒否 | TiDB v8.5.4 と v7.5.6：unistore、および PD/TiKV・2 SQL ノード・TiFlash | 実験的。ストアドプログラム、 INVISIBLE 列、空間型は非対応。 TiDB が無視する FULLTEXT、 HASH、 DESC のインデックスキーは拒否。 CHECK には `tidb_enable_check_constraint` が必要。シーケンスの現在位置は読み取らない。直接のパーティション期限切れ削除、行パージ、Transform に記載の安全条件付きで対応。拡張物理メタデータは明示指定。切り離し・成果物処理・トランザクションによるステージング置換には、`tidb.assumeWritesStopped=true` と外部書込み・DDL の停止が必要。Cloud は未検証。 [範囲とテスト](../sqlapp-core-tidb/README.md) を参照 |
+ | TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS 以降の 7.x と 8.x。それ以前と 9.x は拒否 | TiDB v8.5.4 と v7.5.6：unistore、および PD/TiKV・2 SQL ノード・TiFlash | 実験的。ストアドプログラム、 INVISIBLE 列、空間型は非対応。 TiDB が無視する FULLTEXT、 HASH、 DESC のインデックスキーは拒否。 CHECK には `tidb_enable_check_constraint` が必要。シーケンスの現在位置は読み取らない。ユーザー作成・削除、テーブルリネーム、`checkDatabaseHealth`（7.5 以降、`HLT001`／`HLT002`、シーケンスは判定不能として報告）、`reportIndexUsage`（7.5 以降は重複・冗長、8.0 以降は `CLUSTER_TIDB_INDEX_USAGE` による未使用検出）、直接のパーティション期限切れ削除、行パージ、Transform に記載の安全条件付きで対応（v7.5.6 と v8.5.4 で検証済み）。拡張物理メタデータは明示指定。切り離し・成果物処理・トランザクションによるステージング置換には、`tidb.assumeWritesStopped=true` と外部書込み・DDL の停止が必要。Cloud は未検証。 [範囲とテスト](../sqlapp-core-tidb/README.md) を参照 |
  | PostgreSQL | `sqlapp-core-postgres` | 8.2 から 18 までの明示的な分岐 | PostgreSQL 14 および 18.4 テスト イメージ | 履歴ブランチは保存されますが、現在のコンテナーはメジャー リリースごとに再実行されるわけではありません。 | 
  | SAP HANA | `sqlapp-core-saphana` | プラットフォームとHANAクラウドの分割 | SAP HANA エクスプレス 2.0 (`2.00.088`) 画像 | HANA クラウド ベクトル インデックスおよびファジー検索カタログの動作には、HANA クラウド テナントが必要です。 | 
  | Google Cloud Spanner | `sqlapp-core-spanner` | 汎用 Cloud Spanner リゾルバ | Cloud Spannerエミュレータ | 検索/ベクトル インデックス、ローカリティ/ストレージ、および一部のサービス専用メタデータには、実際のサービス環境が必要です。 | 
@@ -118,6 +118,52 @@ MariaDBのテーブル／ビュー・列権限の読み取りとGRANT／REVOKE�
 メタデータの列単位SELECT権限を確認しました。ロール導入前のクエリは単体テストのみです。
 [権限の対応範囲](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges)を参照してください。
 
+MariaDBの10.0.5以降のロールメタデータにCREATE／DROP生成を追加しました。
+2026-12-30にConnector/J 4.0.0と一時コンテナの10.0.38・10.1.48・10.5.29・
+11.4.14・11.8.10・12.1.2で `MariadbRoleDockerTest` が成功しました。
+引用したホストを持たない名前、XML／削除／再作成、所属・権限の再生、作成者のadmin付き所属、
+重複・存在しないロール、NO_BACKSLASH_ESCAPES、権限の境界を確認しました。
+導入直後の正確なパッチ番号は単体テストのみです。
+[ロールの作成・削除の対応範囲](../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
+
+MariaDBのユーザーメタデータとCREATE／DROPは10.0以降に対応し、ネイティブパスワード認証の
+作成には実行時の資格情報を明示します。2026-12-30にConnector/J 4.0.0と一時コンテナの
+10.0.38・10.1.48・10.3.39・10.5.29・11.4.14・11.8.10・12.1.2で
+`MariadbUserDockerTest` が成功しました。作成・ログイン、ホストを含む識別と匿名アカウント、
+ロールの除外、資格情報なしのXML、削除・再作成、所属・既定ロール・権限の再生、引用、
+SQLモード、権限の境界を確認しました。ロール導入前のカタログ処理は単体テストのみです。
+認証プラグイン・ポリシーは復元しません。
+[ユーザーの対応範囲](../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
+
+MariaDBの10.3以降のシーケンス対応系統で、既存のジェネレーターによる最大1,000件ずつの
+一括取得を有効にしました。2026-12-30にConnector/J 4.0.0と一時コンテナの10.3.39・
+10.5.29・11.4.14・11.8.10・12.1.2で `MariadbSequenceBatchDockerTest` が成功しました。
+再帰を無効にした状態で、順序を保った実際の採番値、複数クエリへの分割、正負の増分、CYCLE、
+枯渇、大きな値、ロールバック、存在しないオブジェクト、権限、並行呼び出しを確認しました。
+10.3初期の境界と数値マッピングの派生系統は単体テストのみです。連続範囲や欠番なしは保証しません。
+レプリケーション・フェイルオーバー構成では未検証です。
+[一括取得の対応範囲](../sqlapp-core-mariadb/README.md#sequence-batch-fetch)を参照してください。
+
+MariaDBのTABLE_REPLACEは10.6.1以降で、外部キー・トリガーのない同一スキーマ内の既存の
+永続・非パーティションInnoDB表に対応します。2026-12-30にConnector/J 4.0.0と一時コンテナの
+10.6.28・11.4.14・11.8.10・12.1.2で `MariadbTablePublicationLifecycleDockerTest` が成功しました。
+10.6.28ではlower_case_table_names=1も検証し、10.5.29では拒否を確認しました。
+ネイティブ複製・交換、識別・構造の変更、依存関係、権限、一時表の隠蔽、トランザクション、
+クエリ数、競合、証拠の保持を確認しました。10.6／12.1では通常の転送コマンドで
+コピー・検証・公開・後処理が完了し、意図的なコピー失敗後に元の表を保持することも確認しました。
+導入直後の正確なパッチ番号は単体テストのみで、クラッシュ・レプリケーション・フェイルオーバーは未検証です。
+公開は表単位で、書き込みとDDLの外部調整が必要です。
+[必要権限と制限](../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
+
+MariaDBの明示的な索引保守は10.5以降の永続・非パーティションInnoDB表を再構築し、
+索引ごとの断片化率は推測しません。2026-12-30にMariadbIndexMaintenanceDockerTestが
+Connector/J 4.0.0とローカルの10.5.29、11.4.14、11.8.10、12.1.2、および10.5.29の
+lower_case_table_names=1で成功しました。通常の計画・承認済み適用、ネイティブ定義とデータの
+保持、表ごとに1回の処理、権限、オフライン許可、一時表、ロックとタイムアウト、ID、
+一括カタログクエリ数を確認しました。厳密な10.5.0境界は単体テストのみで、クラッシュ、
+レプリケーション、フェイルオーバーは未検証です。
+[対応範囲と外部DDLの調整](gradle-plugin/index-maintenance.md#mariadb)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。
@@ -145,7 +191,7 @@ MariaDBのテーブル／ビュー・列権限の読み取りとGRANT／REVOKE�
  | Aurora PostgreSQL | `sqlapp-core-aurora-postgres` | PostgreSQL エンジン 14、15、16、17 | アップストリーム PostgreSQL 互換性マトリックス。 Aurora は実行されません | 実験的;実際の Aurora のロール/拡張機能/サービスの動作は未検証のままです。 [範囲とテスト](../sqlapp-core-aurora-postgres/README.md)を参照してください。 | 
  | Aurora MySQL | `sqlapp-core-aurora-mysql` | Aurora 3.x (MySQL 8.0) および 8.4 | 上流 MySQL 8.0.46 / 8.4.11 コンテナ。 Aurora は実行されません | 実験的; [範囲とテスト](../sqlapp-core-aurora-mysql/README.md)。 | 
  | OceanBase (MySQL モード) | `sqlapp-core-oceanbase-mysql` | OceanBase 4.2 以降の 4.x MySQL モードテナント。 3.x、 5.x、 Oracle モードは拒否 | OceanBase CE 4.3.5.6 (直接接続と obproxy 4.3.5.0 経由) と 4.2.5.5 の単一 observer コンテナ、 MySQL Connector/J と OceanBase Connector/J、 4.3.5 で実エンジンテスト 74 件 | 実験的; ステージング UPSERT、 SCD2 スナップショット、 Transform (実行制御・構造リビルド・ツリーステップ対応)、マテリアライズドビュー、 INVISIBLE 列、列グループ、ヒープテーブルは 4.3 以降が必要。シーケンス (バッチ取得・カウンタ同期対応)、ロール・権限、テーブルストレージオプション、パーティション保守 (`ADD`/`DROP_PARTITION`)、行パージ、スロークエリレポート (`OB_SQL_AUDIT`) に対応。複数ノード、 Enterprise 版は未検証。 [範囲とテスト](../sqlapp-core-oceanbase-mysql/README.md)。 | 
- | TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS 以降の 7.x と 8.x。それ以前と 9.x は拒否 | TiDB v8.5.4 と v7.5.6：unistore、および PD/TiKV・2 SQL ノード・TiFlash | 実験的。ストアドプログラム、 INVISIBLE 列、空間型は非対応。 TiDB が無視する FULLTEXT、 HASH、 DESC のインデックスキーは拒否。 CHECK には `tidb_enable_check_constraint` が必要。シーケンスの現在位置は読み取らない。直接のパーティション期限切れ削除、行パージ、Transform に記載の安全条件付きで対応。拡張物理メタデータは明示指定。切り離し・成果物処理・トランザクションによるステージング置換には、`tidb.assumeWritesStopped=true` と外部書込み・DDL の停止が必要。Cloud は未検証。 [範囲とテスト](../sqlapp-core-tidb/README.md) を参照 |
+ | TiDB | `sqlapp-core-tidb` | TiDB 7.5 LTS 以降の 7.x と 8.x。それ以前と 9.x は拒否 | TiDB v8.5.4 と v7.5.6：unistore、および PD/TiKV・2 SQL ノード・TiFlash | 実験的。ストアドプログラム、 INVISIBLE 列、空間型は非対応。 TiDB が無視する FULLTEXT、 HASH、 DESC のインデックスキーは拒否。 CHECK には `tidb_enable_check_constraint` が必要。シーケンスの現在位置は読み取らない。ユーザー作成・削除、テーブルリネーム、`checkDatabaseHealth`（7.5 以降、`HLT001`／`HLT002`、シーケンスは判定不能として報告）、`reportIndexUsage`（7.5 以降は重複・冗長、8.0 以降は `CLUSTER_TIDB_INDEX_USAGE` による未使用検出）、直接のパーティション期限切れ削除、行パージ、Transform に記載の安全条件付きで対応（v7.5.6 と v8.5.4 で検証済み）。拡張物理メタデータは明示指定。切り離し・成果物処理・トランザクションによるステージング置換には、`tidb.assumeWritesStopped=true` と外部書込み・DDL の停止が必要。Cloud は未検証。 [範囲とテスト](../sqlapp-core-tidb/README.md) を参照 |
  | PostgreSQL | `org.postgresql:postgresql:42.7.11` | 
  | SAP HANA | `com.sap.cloud.db.jdbc:ngdbc:2.29.7` | 
  | Cloud Spanner | `com.google.cloud:google-cloud-spanner-jdbc:2.41.0` | 

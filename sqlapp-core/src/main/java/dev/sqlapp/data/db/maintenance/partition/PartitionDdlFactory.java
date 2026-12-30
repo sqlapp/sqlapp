@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 
 import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -26,6 +27,49 @@ public interface PartitionDdlFactory {
 	 */
 	default Integer manyPartitionsWarning() {
 		return null;
+	}
+
+	/**
+	 * @return hard limit on total partitions + subpartitions per table enforced by
+	 *         the database (for example 8192 on MySQL/MariaDB), or {@code null}
+	 */
+	default Integer maxTotalPartitions() {
+		return null;
+	}
+
+	/**
+	 * Resolves the {@link PartitionKey} that empty-table initialization will create
+	 * for {@code column} on {@code table}, or {@code null} when the column type is
+	 * not supported for RANGE partitioning.
+	 */
+	default PartitionKey resolveInitializationKey(Table table, Column column) {
+		if (column == null) {
+			return null;
+		}
+		Class<?> keyClass = PartitionKeyTypes.valueClassOf(column.getDataType());
+		if (keyClass == null) {
+			return null;
+		}
+		return PartitionKey.column(column.getName(), keyClass);
+	}
+
+	/**
+	 * Creates the SQL that initializes an empty non-partitioned table as a
+	 * RANGE-partitioned table together with its initial partitions (and optional
+	 * subpartitioning).
+	 */
+	default List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey key,
+			List<PlannedPartition> initialPartitions) {
+		throw new IllegalArgumentException("Empty-table partition initialization is not supported");
+	}
+
+	/**
+	 * Returns dialect auxiliary object names created during initialization (for
+	 * example SQL Server partition function and partition scheme names) to record
+	 * in {@link PlannedInitialization#auxiliaryObjects()} and approval fingerprints.
+	 */
+	default List<String> initializationAuxiliaryObjects(Table table, PartitionPolicy policy) {
+		return List.of();
 	}
 
 	/**
@@ -55,6 +99,25 @@ public interface PartitionDdlFactory {
 	 *                                  the operation is not supported
 	 */
 	List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound);
+
+	/**
+	 * Policy-aware overload of {@link #createPartition(Table, Table, PartitionBound)}
+	 * used when a dialect creates second-level subpartitions (for example
+	 * PostgreSQL {@code PARTITION BY HASH} leaf tables) as part of creating a period.
+	 */
+	default List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound,
+			PartitionPolicy policy) {
+		return createPartition(parent, partition, bound);
+	}
+
+	/**
+	 * Returns additional child/leaf partition names created for a period partition
+	 * (for example PostgreSQL {@code <period>_h0 .. <period>_h<n-1>}), so the
+	 * planner can check them against identifier length limits and name collisions.
+	 */
+	default List<String> subpartitionLeafNames(String periodPartitionName, SubpartitionPolicy subpartitionBy) {
+		return List.of();
+	}
 
 	/**
 	 * Creates the SQL that detaches a partition. The partition stays as an ordinary

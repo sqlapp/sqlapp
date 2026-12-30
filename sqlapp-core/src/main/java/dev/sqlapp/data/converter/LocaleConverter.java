@@ -45,7 +45,19 @@ public class LocaleConverter extends AbstractConverter<Locale> {
 		} else if (value instanceof Locale) {
 			return (Locale) value;
 		}
-		return CommonUtils.getLocale(value.toString());
+		final String trimmed = value.toString().trim();
+		if (trimmed.isEmpty()) {
+			return getDefaultValue();
+		}
+		final Locale locale = CommonUtils.getLocale(trimmed);
+		if (locale != null) {
+			return locale;
+		}
+		try {
+			return new Locale.Builder().setLanguageTag(trimmed.replace('_', '-')).build();
+		} catch (final java.util.IllformedLocaleException e) {
+			throw new ConverterException("Invalid locale: " + value, e);
+		}
 	}
 
 	@Override
@@ -81,7 +93,8 @@ public class LocaleConverter extends AbstractConverter<Locale> {
 		if (!(obj instanceof LocaleConverter)) {
 			return false;
 		}
-		return true;
+		final LocaleConverter other = (LocaleConverter) obj;
+		return this.toLanguageTag == other.toLanguageTag;
 	}
 
 	public boolean isToLanguageTag() {

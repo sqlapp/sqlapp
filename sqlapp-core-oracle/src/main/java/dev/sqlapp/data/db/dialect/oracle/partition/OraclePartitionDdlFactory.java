@@ -12,13 +12,19 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKeyTypes;
 import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Partition;
+import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -51,10 +57,67 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 		return MANY_PARTITIONS_WARNING;
 	}
 
+	/** Hard limit on total partitions + subpartitions per table in Oracle (1024K - 1). */
+	public static final int MAX_TOTAL_PARTITIONS = 1_048_575;
+
+	@Override
+	public Integer maxTotalPartitions() {
+		return MAX_TOTAL_PARTITIONS;
+	}
+
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
-				PartitionOperation.DETACH, PartitionOperation.DROP_TABLE);
+				PartitionOperation.DETACH, PartitionOperation.DROP_TABLE, PartitionOperation.INITIALIZE,
+				PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
+	}
+
+	@Override
+	public PartitionKey resolveInitializationKey(Table table, Column column) {
+		OraclePartitionKeys.Key key = OraclePartitionKeys.forInitialization(column);
+		if (key == null) {
+			return null;
+		}
+		Class<?> valueClass = PartitionKeyTypes.valueClassOf(column.getDataType());
+		return valueClass == null ? null : PartitionKey.column(column.getName(), valueClass);
+	}
+
+	@Override
+	public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey key,
+			List<PlannedPartition> initialPartitions) {
+		Column col = table.getColumns().get(key.columnName());
+		if (col == null) {
+			for (Column c : table.getColumns()) {
+				if (c.getName() != null && c.getName().equalsIgnoreCase(key.columnName())) {
+					col = c;
+					break;
+				}
+			}
+		}
+		OraclePartitionKeys.Key oracleKey = OraclePartitionKeys.forInitialization(col);
+		if (oracleKey == null) {
+			throw new IllegalArgumentException(
+					"Unsupported partitionBy column for Oracle initialization: " + policy.partitionBy());
+		}
+		OracleSqlBuilder sql = builder();
+		sql.alter().table().space().name(table, true)._add(" MODIFY PARTITION BY RANGE (")
+				._add(dialect.quote(col.getName()))._add(")");
+		if (policy.subpartitionBy() != null) {
+			sql._add(" SUBPARTITION BY HASH (")._add(dialect.quote(policy.subpartitionBy().column()))
+					._add(") SUBPARTITIONS ")._add(policy.subpartitionBy().count());
+		}
+		sql._add(" (");
+		for (int i = 0; i < initialPartitions.size(); i++) {
+			if (i > 0) {
+				sql._add(", ");
+			}
+			PlannedPartition p = initialPartitions.get(i);
+			PartitionBoundValue upper = p.bound().upper().get(0);
+			sql._add("PARTITION ")._add(dialect.quote(p.name()))._add(" VALUES LESS THAN (")
+					._add(oracleKey.toSql(upper.value()))._add(")");
+		}
+		sql._add(") UPDATE INDEXES");
+		return List.of(new SqlOperation(sql.toString(), SqlType.ALTER, table));
 	}
 
 	@Override
@@ -83,7 +146,28 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 	}
 
 	@Override
+	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound,
+			PartitionPolicy policy) {
+		if (hasHashSubpartition(parent)) {
+			String sqlBound = boundSql(parent, bound);
+			OracleSqlBuilder sql = builder();
+			sql.alter().table().space().name(parent, true)._add(" ADD PARTITION ").name(partition.getName())
+					._add(" VALUES LESS THAN (")._add(sqlBound)._add(")");
+			int subCount = resolveHashSubpartitionCount(parent, policy);
+			if (subCount > 0) {
+				sql._add(" SUBPARTITIONS ")._add(subCount);
+			}
+			sql._add(" UPDATE INDEXES");
+			return List.of(new SqlOperation(sql.toString(), SqlType.ADD_PARTITION, partition));
+		}
+		return createPartition(parent, partition, bound);
+	}
+
+	@Override
 	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound) {
+		if (hasHashSubpartition(parent)) {
+			return createPartition(parent, partition, bound, null);
+		}
 		String sqlBound = boundSql(parent, bound);
 		Table before = parent.clone();
 		Table after = parent.clone();
@@ -111,6 +195,13 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 	public List<SqlOperation> splitUnboundedPartition(Table parent, Table partition, PartitionBound bound,
 			String unbounded) {
 		String sqlBound = boundSql(parent, bound);
+		if (hasHashSubpartition(parent)) {
+			OracleSqlBuilder sql = builder();
+			sql.alter().table().space().name(parent, true)._add(" SPLIT PARTITION ").name(unbounded)._add(" AT (")
+					._add(sqlBound)._add(") INTO (PARTITION ").name(partition.getName())._add(", PARTITION ")
+					.name(unbounded)._add(") UPDATE INDEXES");
+			return List.of(new SqlOperation(sql.toString(), SqlType.ADD_PARTITION, partition));
+		}
 		Table before = parent.clone();
 		Table after = parent.clone();
 		before.setDialect(dialect);
@@ -196,7 +287,7 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 		before.setDialect(dialect);
 		after.setDialect(dialect);
 		int pos = findPartitionIndex(after.getPartitioning().getPartitions(), partition.getName());
-		if (pos >= 0 && after.getPartitioning().getPartitions().size() > 1) {
+		if (!hasHashSubpartition(parent) && pos >= 0 && after.getPartitioning().getPartitions().size() > 1) {
 			after.getPartitioning().getPartitions().remove(pos);
 			for (Index index : after.getIndexes()) {
 				if (isLocal(index) && index.getPartitioning() != null
@@ -242,7 +333,7 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 		}
 		OraclePartitionKeys.Key key;
 		try {
-			key = OraclePartitionKeys.recognize(parent);
+			key = OraclePartitionKeys.recognize(parent, true);
 		} catch (PartitionKey.UnsupportedKeyException e) {
 			throw new IllegalArgumentException(
 					"The partition key of " + parent.getName() + " is not supported: " + e.getMessage(), e);
@@ -256,6 +347,29 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 
 	private static boolean isLocal(Index index) {
 		return "LOCAL".equalsIgnoreCase(index.getSpecifics().get("oracle.index.locality"));
+	}
+
+	private static boolean hasHashSubpartition(Table parent) {
+		return parent != null && parent.getPartitioning() != null
+				&& parent.getPartitioning().getSubPartitioningType() == PartitioningType.Hash;
+	}
+
+	private static int resolveHashSubpartitionCount(Table parent, PartitionPolicy policy) {
+		if (policy != null && policy.subpartitionBy() != null && policy.subpartitionBy().count() > 0) {
+			return policy.subpartitionBy().count();
+		}
+		Partitioning part = parent.getPartitioning();
+		if (part != null && part.getSubPartitionSize() != null && part.getSubPartitionSize() > 0) {
+			return part.getSubPartitionSize();
+		}
+		if (part != null) {
+			for (Partition p : part.getPartitions()) {
+				if (!p.getSubPartitions().isEmpty()) {
+					return p.getSubPartitions().size();
+				}
+			}
+		}
+		return 0;
 	}
 
 	private static int findPartitionIndex(List<Partition> partitions, String name) {

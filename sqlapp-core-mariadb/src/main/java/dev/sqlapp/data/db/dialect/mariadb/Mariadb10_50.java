@@ -23,6 +23,11 @@ public class Mariadb10_50 extends Mariadb10_30 {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.mariadb.maintenance.MariadbIndexMaintenanceSupport();
+	}
+
+	@Override
 	public boolean supportsInsertReturningResultSet() {
 		return true;
 	}

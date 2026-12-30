@@ -19,6 +19,10 @@
 
 package dev.sqlapp.data.db.datatype;
 
+import java.time.Instant;
+
+import dev.sqlapp.data.converter.Converters;
+
 /**
  * MySQL TIMESTAMPを表す型
  * 
@@ -38,6 +42,8 @@ public class TimestampVersionType extends AbstractNoSizeType<TimestampVersionTyp
 		this.setDataType(DataType.TIMESTAMPVERSION);
 		initialize(dataTypeName);
 		setLiteral("TIMESTAMP '", "'");
+		this.setJdbcTypeHandler(Converters.standard().getConverter(java.sql.Timestamp.class),
+				Converters.standard().getConverter(Instant.class));
 	}
 
 	/*

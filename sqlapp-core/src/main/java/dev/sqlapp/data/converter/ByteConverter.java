@@ -63,7 +63,7 @@ public class ByteConverter extends AbstractNumberConverter<Byte> {
 
 	private Byte convert(final String value) {
 		if (CommonUtils.isEmpty(value)) {
-			return null;
+			return getDefaultValue();
 		}
 		if (getNumberFormatInternal() == null) {
 			return (byte) IntegralNumbers.parse(value, "Byte", Byte.MIN_VALUE, Byte.MAX_VALUE);

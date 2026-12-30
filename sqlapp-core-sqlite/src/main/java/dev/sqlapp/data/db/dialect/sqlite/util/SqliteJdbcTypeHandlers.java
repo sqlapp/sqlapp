@@ -151,7 +151,7 @@ public final class SqliteJdbcTypeHandlers {
 		}
 	}
 
-	/** DATE as {@code YYYY-MM-DD}, read as {@link java.sql.Date}. */
+	/** DATE as {@code YYYY-MM-DD}, read as {@link LocalDate}. */
 	public static class DateHandler extends AbstractHandler {
 
 		@Override
@@ -160,8 +160,8 @@ public final class SqliteJdbcTypeHandlers {
 			if (value == null)
 				return null;
 			if (value instanceof Number number)
-				return java.sql.Date.valueOf(local(instant(number)).toLocalDate());
-			return java.sql.Date.valueOf(parse("DATE", value.toString()).dateTime().toLocalDate());
+				return local(instant(number)).toLocalDate();
+			return parse("DATE", value.toString()).dateTime().toLocalDate();
 		}
 
 		@Override
@@ -242,7 +242,7 @@ public final class SqliteJdbcTypeHandlers {
 	}
 
 	/**
-	 * TIMESTAMP as {@code YYYY-MM-DD HH:MM:SS[.fff]}, read as {@link Timestamp}.
+	 * TIMESTAMP as {@code YYYY-MM-DD HH:MM:SS[.fff]}, read as {@link LocalDateTime}.
 	 * Text carrying a UTC offset, like a number, denotes an instant.
 	 */
 	public static class TimestampHandler extends AbstractHandler {
@@ -253,9 +253,9 @@ public final class SqliteJdbcTypeHandlers {
 			if (value == null)
 				return null;
 			if (value instanceof Number number)
-				return Timestamp.from(instant(number));
+				return local(instant(number));
 			final Parsed parsed = parse("TIMESTAMP", value.toString());
-			return parsed.offset() == null ? Timestamp.valueOf(parsed.dateTime()) : Timestamp.from(parsed.instant());
+			return parsed.offset() == null ? parsed.dateTime() : local(parsed.instant());
 		}
 
 		@Override

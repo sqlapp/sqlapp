@@ -93,6 +93,9 @@ public class BigIntegerConverter extends AbstractNumberConverter<BigInteger> {
 	}
 
 	private BigInteger convert(final String value) {
+		if (isEmpty(value)) {
+			return getDefaultValue();
+		}
 		final java.text.NumberFormat format = getNumberFormatInternal();
 		if (format == null) {
 			try {
@@ -106,10 +109,11 @@ public class BigIntegerConverter extends AbstractNumberConverter<BigInteger> {
 				}
 			}
 		}
-		if (format instanceof DecimalFormat) {
-			return ((BigDecimal) parse(value)).toBigInteger();
+		final Number parsed = parse(value);
+		if (parsed instanceof BigDecimal bd) {
+			return bd.toBigInteger();
 		}
-		return new BigDecimal(parse(value).toString()).toBigInteger();
+		return toBigInteger(parsed);
 	}
 
 	@Override

@@ -49,6 +49,36 @@ class BulkDataTest {
 		}
 	}
 
+	@Test
+	void sendsDateAsIsoText() throws Exception {
+		final Table table = new Table("t");
+		table.getColumns().add(new Column("a").setDataType(DataType.DATE));
+		final var row = table.newRow();
+		row.put("a", java.time.LocalDate.of(2026, 3, 8));
+		table.getRows().add(row);
+		try (BulkData data = new BulkData(table, BulkOption.defaults())) {
+			assertTrue(data.next());
+			assertArrayEquals(new Object[] { "2026-03-08" }, data.getRowData());
+		}
+	}
+
+	@Test
+	void sendsTimeAsTextWithSecondsAndFraction() throws Exception {
+		final Table table = new Table("t");
+		table.getColumns().add(new Column("a").setDataType(DataType.TIME).setLength(7));
+		for (final String text : new String[] { "03:04:00", "03:04:05.1234567" }) {
+			final var row = table.newRow();
+			row.put("a", java.time.LocalTime.parse(text));
+			table.getRows().add(row);
+		}
+		try (BulkData data = new BulkData(table, BulkOption.defaults())) {
+			assertTrue(data.next());
+			assertArrayEquals(new Object[] { "03:04:00.000000000" }, data.getRowData());
+			assertTrue(data.next());
+			assertArrayEquals(new Object[] { "03:04:05.123456700" }, data.getRowData());
+		}
+	}
+
 	/** The driver sends temporal values as text whose length is the precision. */
 	@Test
 	void sendsTemporalValuesInATextThatFits() throws Exception {
@@ -66,8 +96,7 @@ class BulkDataTest {
 			assertEquals(microsoft.sql.Types.DATETIMEOFFSET, data.getColumnType(3));
 			assertTrue(data.next());
 			assertArrayEquals(
-					new Object[] { java.sql.Timestamp.valueOf("2026-01-02 03:05:00"),
-							java.sql.Timestamp.valueOf("2026-01-02 03:04:59.987"),
+					new Object[] { "2026-01-02 03:05:00", "2026-01-02 03:04:59.987",
 							microsoft.sql.DateTimeOffset
 									.valueOf(java.time.OffsetDateTime.parse("2026-01-02T03:04:59+02:00")) },
 					data.getRowData());

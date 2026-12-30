@@ -37,6 +37,10 @@ public class TiDbSqlFactoryRegistry extends MySql565SqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.CREATE,
+				TiDbCreateUserFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.DROP,
+				TiDbDropUserFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.UserPrivilege.class, SqlType.GRANT,
 				TiDbGrantUserPrivilegeFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.UserPrivilege.class, SqlType.REVOKE,

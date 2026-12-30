@@ -16,11 +16,15 @@ Supported databases:
   AlloyDB, EDB, YugabyteDB and CockroachDB, are not supported.
 - **SQL Server 2016 and later and Azure SQL.** Tested on SQL Server 2017 and 2022;
   not tested on SQL Server 2016 or Azure SQL.
-- **MySQL 5.7 and later.** Tested on MySQL 5.7, 8.0, 8.4 and 9. Aurora MySQL, TiDB
+- **MySQL 5.7 and later.** Tested on MySQL 5.7, 8.0, 8.4 and 9. Aurora MySQL
   and OceanBase are not supported.
 - **MariaDB 10.5 and later.** Tested on MariaDB 10.5, 11.4 and 11.8. The performance
   schema is off by default; without it only duplicate and redundant indexes are
   reported. To count reads, start the server with `performance_schema=ON`.
+- **TiDB 7.5 and later (7.x and 8.x).** Tested on v7.5.6 and v8.5.4. On TiDB 7.5 only
+  duplicate and redundant indexes are reported. From TiDB 8.0,
+  `information_schema.CLUSTER_TIDB_INDEX_USAGE` provides cluster-wide read counts and
+  last access times. Per-index sizes and write counts are not available and remain unknown.
 - **Oracle Database 12.2 and later.** Tested on 18c XE and 23ai Free. By default the
   server tracks only a sample of the executions, so the report calls no index unused;
   see [What the counters do not show](#what-the-counters-do-not-show). On 12.1, which
@@ -120,3 +124,8 @@ it can still be the reason why another one is redundant.
   says that indexes can be missing; a privilege that comes from a role is not
   recognized. The counters need `SELECT` on `performance_schema.*` and the sizes
   `SELECT` on `mysql.innodb_index_stats`; without them the rest is still reported.
+- **TiDB:** `SELECT` on the databases to check. Without `SELECT` on `*.*` the report
+  says that indexes can be missing. On TiDB 8.0 and later, reading usage counters
+  needs privileges on `information_schema.CLUSTER_TIDB_INDEX_USAGE` (and
+  `information_schema.CLUSTER_INFO` for cluster node start times); without them
+  duplicate and redundant indexes are still reported.

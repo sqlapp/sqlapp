@@ -44,6 +44,35 @@ Existing YAML may omit the field, and the prior Java constructors remain
 available. `TransferJobConfiguration` adds an `insertMethod` record component;
 Java record deconstruction patterns must include the additional component.
 
+## MariaDB verified table replacement {#mariadb-verified-table-replacement}
+
+MariaDB 10.6.1+ supports verified per-table replacement with the existing
+JDBC_DIRECT path. Use an existing permanent, unpartitioned InnoDB target:
+
+```yaml
+targetPreparation: TABLE_REPLACE
+schemaMode: REQUIRE_EXISTING
+verify: true
+```
+
+Select a default database in the target connection for checkpoints. Selected
+targets and their stages must share one schema, without foreign keys or
+triggers. The workflow clones native definitions, copies and verifies every
+stage, then exchanges each target and stage in one RENAME TABLE statement.
+Generated columns, CHECKs and indexes are retained. Unsupported storage or
+dependency shapes fail before publication. PROCESS and directly granted SELECT
+and TRIGGER metadata visibility are required, plus normal CREATE/ALTER/DROP/
+INSERT permissions covering the random stage names.
+
+Publication is atomic per table, with no whole-job rollback. Coordinate writers
+and DDL externally through cleanup and use a pinned single-server endpoint.
+Advisory locks and optimistic ID/DDL checks do not exclude arbitrary DDL between
+inspection and execution. The existing publication journal and Outcome retain
+per-table states; after failure, keep and inspect retained names/IDs before
+fresh review/retry. Successful publication of all tables is followed by guarded
+cleanup. STAGED_REPLACE is unchanged. See the
+[scope, permissions and limits](../../sqlapp-core-mariadb/README.md#verified-table-replacement).
+
 ## ClickHouse initial copies {#clickhouse-initial-copies}
 
 Direct JDBC copies into ClickHouse support REQUIRE_EMPTY initial loads and

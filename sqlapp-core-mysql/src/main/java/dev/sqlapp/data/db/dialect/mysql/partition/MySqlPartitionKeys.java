@@ -211,13 +211,36 @@ public final class MySqlPartitionKeys {
 	 *                                              not one that is kept
 	 */
 	public static Key recognize(Table table) {
+		return recognize(table, false);
+	}
+
+	/**
+	 * Subpartitioning method chosen on MySQL / MariaDB for a policy with
+	 * {@code subpartitionBy.type = HASH}.
+	 */
+	public enum SubpartitionMethod {
+		/** {@code SUBPARTITION BY HASH (col)} for integer columns. */
+		HASH,
+		/** {@code SUBPARTITION BY KEY (col)} for supported non-integer columns. */
+		KEY
+	}
+
+	/**
+	 * Recognizes the key of a table, optionally permitting {@code HASH} or
+	 * {@code KEY} subpartitioning when the caller verifies subpartitioning
+	 * separately.
+	 */
+	public static Key recognize(Table table, boolean allowSubpartition) {
 		Partitioning partitioning = table.getPartitioning();
 		if (partitioning == null || partitioning.getPartitioningType() != PartitioningType.Range
 				&& partitioning.getPartitioningType() != PartitioningType.RangeColumns) {
 			throw new PartitionKey.UnsupportedKeyException("the table is not partitioned by RANGE");
 		}
 		if (partitioning.getSubPartitioningType() != null) {
-			throw new PartitionKey.UnsupportedKeyException("the table has subpartitions");
+			if (!allowSubpartition || !isSupportedSubpartitionType(partitioning.getSubPartitioningType())) {
+				throw new PartitionKey.UnsupportedKeyException(
+						"the table has subpartitions; specify subpartitionBy in the policy to manage HASH/KEY subpartitions");
+			}
 		}
 		if (partitioning.getPartitioningColumns().size() != 1) {
 			throw new PartitionKey.UnsupportedKeyException("the key has more than one element");
@@ -293,6 +316,90 @@ public final class MySqlPartitionKeys {
 	 *         such as {@code datetime}; the data type of the model does not tell
 	 *         {@code DATETIME} from {@code TIMESTAMP}
 	 */
+	/**
+	 * Resolves the initialization key for a non-partitioned column on MySQL /
+	 * MariaDB: {@code RANGE COLUMNS (col)} for {@code DATE} / {@code DATETIME}, or
+	 * {@code RANGE (UNIX_TIMESTAMP(col))} for {@code TIMESTAMP}.
+	 *
+	 * @return recognized key, or {@code null} when the column type is unsupported
+	 */
+	public static Key forInitialization(Column column) {
+		if (column == null) {
+			return null;
+		}
+		String type = typeName(column);
+		if ("date".equals(type) || (type.isEmpty() && column.getDataType() == DataType.DATE)) {
+			return new Key(Function.COLUMN, column, LocalDate.class, null);
+		}
+		if ("datetime".equals(type) || (type.isEmpty() && column.getDataType() == DataType.DATETIME)) {
+			return new Key(Function.COLUMN, column, LocalDateTime.class, null);
+		}
+		if ("timestamp".equals(type)
+				|| (type.isEmpty() && (column.getDataType() == DataType.TIMESTAMP
+						|| column.getDataType() == DataType.TIMESTAMP_WITH_TIMEZONE))) {
+			return new Key(Function.UNIX_TIMESTAMP, column, OffsetDateTime.class,
+					"unix_timestamp(`" + column.getName() + "`)");
+		}
+		return null;
+	}
+
+	/**
+	 * @return {@code true} when {@code type} is a MySQL / MariaDB subpartitioning
+	 *         type managed under {@code subpartitionBy.type = HASH}
+	 */
+	public static boolean isSupportedSubpartitionType(PartitioningType type) {
+		return type == PartitioningType.Hash || type == PartitioningType.Key;
+	}
+
+	/**
+	 * Resolves the MySQL / MariaDB subpartitioning method for {@code column}:
+	 * {@link SubpartitionMethod#HASH} for integer columns,
+	 * {@link SubpartitionMethod#KEY} for supported non-integer columns (such as
+	 * {@code VARCHAR}, {@code CHAR}, {@code BINARY}, {@code VARBINARY}, or MariaDB
+	 * {@code UUID}), or {@code null} for unsupported types ({@code TEXT},
+	 * {@code BLOB}, {@code JSON}, and spatial/geometry types).
+	 */
+	public static SubpartitionMethod resolveSubpartitionMethod(Column column) {
+		if (column == null) {
+			return null;
+		}
+		String type = typeName(column);
+		int space = type.indexOf(' ');
+		String base = space < 0 ? type : type.substring(0, space);
+		if (!base.isEmpty()) {
+			return switch (base) {
+			case "tinyint", "smallint", "mediumint", "int", "integer", "bigint" -> SubpartitionMethod.HASH;
+			case "tinytext", "text", "mediumtext", "longtext", "tinyblob", "blob", "mediumblob", "longblob", "json",
+					"geometry", "point", "linestring", "polygon", "multipoint", "multilinestring", "multipolygon",
+					"geometrycollection", "geomcollection", "geography" -> null;
+			default -> SubpartitionMethod.KEY;
+			};
+		}
+		DataType dt = column.getDataType();
+		if (dt == null) {
+			return null;
+		}
+		if (dt == DataType.TINYINT || dt == DataType.SMALLINT || dt == DataType.MEDIUMINT || dt == DataType.INT
+				|| dt == DataType.BIGINT || dt == DataType.UTINYINT || dt == DataType.USMALLINT
+				|| dt == DataType.UMEDIUMINT || dt == DataType.UINT || dt == DataType.UBIGINT) {
+			return SubpartitionMethod.HASH;
+		}
+		if (dt.isJson() || dt == DataType.BLOB || dt == DataType.LONGVARBINARY || dt == DataType.CLOB
+				|| dt == DataType.NCLOB || dt == DataType.LONGVARCHAR || dt == DataType.SEARCHABLE_TEXT
+				|| dt == DataType.SEARCHABLE_SHORTTEXT || dt == DataType.GEOMETRY) {
+			return null;
+		}
+		return SubpartitionMethod.KEY;
+	}
+
+	/**
+	 * @return {@code true} when {@code column} is an integer column supported by
+	 *         MySQL / MariaDB {@code SUBPARTITION BY HASH}
+	 */
+	public static boolean isSupportedHashSubpartitionColumn(Column column) {
+		return resolveSubpartitionMethod(column) == SubpartitionMethod.HASH;
+	}
+
 	static String typeName(Column column) {
 		String name = column.getDataTypeName();
 		if (name == null) {

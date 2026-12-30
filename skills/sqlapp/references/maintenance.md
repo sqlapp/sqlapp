@@ -16,10 +16,15 @@ restored.** The retention period is a decision of the user: never guess it.
 |---|---|
 | The table is partitioned by a date | A policy under **partitions**. Retiring a whole partition is faster than deleting its rows |
 | The table is not partitioned, or rows expire by a further condition | A policy under **rowPurge** |
+| Explicit InnoDB rebuild on MariaDB 10.5+ | An **indexes** policy with explicit tables and strategy REBUILD; no fragmentation estimate. Online failures never escalate locks; offline execution needs INDEX_REBUILD_OFFLINE |
 | Indexes are fragmented | A policy under **indexes**: [index maintenance](https://sqlapp.dev/docs/gradle-plugin/index-maintenance.html) |
 
-sqlapp does not turn an ordinary table into a partitioned one. Supported databases and
-their limits differ a lot; read the section of the user's database in the guide first.
+sqlapp can initialize an **empty** ordinary table into a partitioned table when `partitionBy`
+(and optionally `start` and `subpartitionBy`) is configured on supported databases (MySQL,
+MariaDB, TiDB 7.5+, OceanBase 4.2+ MySQL, PostgreSQL 11+, YugabyteDB 15+, SQL Server 2016
+SP1+, Oracle 18c+, SAP HANA 2.0+, IBM Db2 11.5+, IBM Informix 14.10+), but it never converts
+a non-empty table automatically. Supported databases and their limits differ a lot; read the
+section of the user's database in the guide first.
 
 ## 1. Write the policy
 

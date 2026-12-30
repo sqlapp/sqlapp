@@ -88,7 +88,7 @@ public class StringConverter extends AbstractConverter<String> {
 				if (length > Integer.MAX_VALUE) {
 					throw new ConverterException("Clob is too large for String: " + length + " characters");
 				}
-				return lob.getSubString(1, (int) length);
+				return internString(lob.getSubString(1, (int) length));
 			} catch (final SQLException e) {
 				throw new ConverterException(e.getMessage(), e);
 			}
@@ -96,7 +96,7 @@ public class StringConverter extends AbstractConverter<String> {
 			final SQLXML sqlxml = (SQLXML) value;
 			try {
 				try {
-					return sqlxml.getString();
+					return internString(sqlxml.getString());
 				} catch (final SQLException e) {
 					throw new ConverterException(e.getMessage(), e);
 				}
@@ -155,7 +155,7 @@ public class StringConverter extends AbstractConverter<String> {
 		if (obj == this) {
 			return true;
 		}
-		if (!(obj instanceof StringConverter)) {
+		if (obj == null || getClass() != obj.getClass()) {
 			return false;
 		}
 		final StringConverter con = cast(obj);

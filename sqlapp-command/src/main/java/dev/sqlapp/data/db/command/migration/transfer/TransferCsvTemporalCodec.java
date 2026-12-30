@@ -77,12 +77,12 @@ final class TransferCsvTemporalCodec {
 		if (value == null)
 			return null;
 		final String result;
-		if (column.getDataType() == DataType.DATE && value instanceof java.sql.Date date)
-			result = date.toLocalDate().toString();
-		else if (column.getDataType() == DataType.TIME && value instanceof java.sql.Time time)
-			result = TIME.format(time.toLocalTime());
-		else if (column.getDataType() == DataType.TIMESTAMP && value instanceof java.sql.Timestamp timestamp)
-			result = TIMESTAMP.format(timestamp.toLocalDateTime());
+		if (column.getDataType() == DataType.DATE && value instanceof LocalDate date)
+			result = date.toString();
+		else if (column.getDataType() == DataType.TIME && value instanceof LocalTime time && time.getNano() == 0)
+			result = TIME.format(time);
+		else if (column.getDataType() == DataType.TIMESTAMP && value instanceof LocalDateTime timestamp)
+			result = TIMESTAMP.format(timestamp);
 		else
 			throw new IllegalArgumentException("JDBC temporal value does not match its canonical Schema type.");
 		decode(column, result); // Ensure this runtime can represent the local fields without normalization.
@@ -99,16 +99,12 @@ final class TransferCsvTemporalCodec {
 			final var local = LocalDate.parse(text, DateTimeFormatter.ISO_LOCAL_DATE);
 			if (local.getYear() == 0)
 				throw invalid();
-			final var value = java.sql.Date.valueOf(local);
-			if (!value.toLocalDate().equals(local))
-				throw invalid();
-			return value;
+			return local;
 		}
 		if (column.getDataType() == DataType.TIME) {
 			if (!text.matches("[0-9]{2}:[0-9]{2}:[0-9]{2}"))
 				throw invalid();
-			final var local = LocalTime.parse(text, DateTimeFormatter.ISO_LOCAL_TIME);
-			return java.sql.Time.valueOf(local);
+			return LocalTime.parse(text, DateTimeFormatter.ISO_LOCAL_TIME);
 		}
 		if (!text.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]{1,9})?"))
 			throw invalid();
@@ -117,10 +113,7 @@ final class TransferCsvTemporalCodec {
 			throw invalid();
 		if (local.getNano() % (int) Math.pow(10, 9 - column.getLength()) != 0)
 			throw invalid();
-		final var value = java.sql.Timestamp.valueOf(local);
-		if (!value.toLocalDateTime().equals(local))
-			throw invalid();
-		return value;
+		return local;
 	}
 
 	private static IllegalArgumentException invalid() {

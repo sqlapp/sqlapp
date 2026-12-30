@@ -55,6 +55,7 @@ public final class IndexPlanReport {
 		for (IndexPolicyResult result : results) {
 			Map<String, Object> policy = new LinkedHashMap<>();
 			policy.put("id", result.policy().id());
+			policy.put("strategy", result.policy().strategy().name());
 			policy.put("status", result.status().name());
 			policy.put("tables", result.tables().stream().map(t -> t.schemaName() + "." + t.tableName()).toList());
 			policy.put("issues", issues(result.issues()));

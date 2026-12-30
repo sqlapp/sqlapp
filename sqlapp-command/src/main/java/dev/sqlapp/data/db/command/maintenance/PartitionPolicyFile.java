@@ -1,6 +1,8 @@
 package dev.sqlapp.data.db.command.maintenance;
 
 import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Period;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -13,6 +15,7 @@ import dev.sqlapp.data.db.maintenance.partition.DefaultRowMovePolicy;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
 import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy;
 
 import tools.jackson.databind.JsonNode;
 
@@ -59,9 +62,10 @@ import tools.jackson.databind.JsonNode;
  */
 public final class PartitionPolicyFile {
 
-	private static final Set<String> POLICY_KEYS = Set.of("id", "enabled", "table", "interval", "yearStartMonth",
-			"timeZone", "ahead", "retention", "maxPartitions", "nameTemplate", "fileGroup", "expiry",
-			"defaultPartition");
+	private static final Set<String> POLICY_KEYS = Set.of("id", "enabled", "table", "partitionBy", "start",
+			"subpartitionBy", "interval", "yearStartMonth", "timeZone", "ahead", "retention", "maxPartitions",
+			"nameTemplate", "fileGroup", "expiry", "defaultPartition");
+	private static final Set<String> SUBPARTITION_BY_KEYS = Set.of("type", "column", "count");
 	private static final Set<String> DEFAULT_PARTITION_KEYS = Set.of("moveRows", "maxRows");
 	private static final Set<String> EXPIRY_KEYS = Set.of("action", "mode", "maxPerRun", "finalizePending", "archive",
 			"drop", "targetTable");
@@ -189,6 +193,15 @@ public final class PartitionPolicyFile {
 		}
 		String nameTemplate = text(node, "nameTemplate", path, false, errors);
 		String fileGroup = text(node, "fileGroup", path, false, errors);
+		String partitionBy = text(node, "partitionBy", path, false, errors);
+		LocalDateTime start = parseStart(node.get("start"), path + ".start", errors);
+		SubpartitionPolicy subpartitionBy = subpartitionBy(node.get("subpartitionBy"), path + ".subpartitionBy", errors);
+		if (start != null && partitionBy == null) {
+			errors.add(path + ".start: requires partitionBy");
+		}
+		if (subpartitionBy != null && partitionBy == null) {
+			errors.add(path + ".subpartitionBy: requires partitionBy");
+		}
 		PartitionExpiry expiry = expiry(node.get("expiry"), path + ".expiry", errors);
 		if (expiry != null && retention == null && node.get("retention") == null) {
 			errors.add(path + ".expiry: an expiry operation needs a retention");
@@ -200,11 +213,62 @@ public final class PartitionPolicyFile {
 		}
 		try {
 			return new ParsedPolicy(new PartitionPolicy(id, schemaName, tableName, interval, timeZone, ahead,
-					retention, nameTemplate, expiry, defaultPartition, maxPartitions, fileGroup), enabled);
+					retention, nameTemplate, expiry, defaultPartition, maxPartitions, fileGroup, partitionBy, start,
+					subpartitionBy), enabled);
 		} catch (IllegalArgumentException e) {
 			errors.add(path + ": " + e.getMessage());
 			return null;
 		}
+	}
+
+	private static LocalDateTime parseStart(JsonNode node, String path, List<String> errors) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+		if (!node.isString()) {
+			errors.add(path + ": an ISO date or date-time string (such as 2026-01-01) is required: " + node);
+			return null;
+		}
+		String raw = node.asString().trim();
+		if (raw.isEmpty()) {
+			errors.add(path + ": an ISO date or date-time string is required");
+			return null;
+		}
+		try {
+			return raw.contains("T") || raw.contains(" ") ? LocalDateTime.parse(raw.replace(' ', 'T'))
+					: LocalDate.parse(raw).atStartOfDay();
+		} catch (DateTimeException e) {
+			errors.add(path + ": invalid ISO date or date-time: " + raw);
+			return null;
+		}
+	}
+
+	private static SubpartitionPolicy subpartitionBy(JsonNode node, String path, List<String> errors) {
+		if (node == null || node.isNull()) {
+			return null;
+		}
+		if (!node.isObject()) {
+			errors.add(path + ": a mapping with 'type', 'column' and 'count' is required");
+			return null;
+		}
+		int before = errors.size();
+		unknownKeys(node, SUBPARTITION_BY_KEYS, path, errors);
+		SubpartitionPolicy.Type type = enumValue(SubpartitionPolicy.Type.class,
+				text(node, "type", path, true, errors), path + ".type", errors);
+		String column = text(node, "column", path, true, errors);
+		Integer count = null;
+		JsonNode countNode = node.get("count");
+		if (countNode == null || countNode.isNull()) {
+			errors.add(path + ".count: required (2 or more)");
+		} else if (!countNode.isIntegralNumber() || !countNode.canConvertToInt() || countNode.asInt() < 2) {
+			errors.add(path + ".count: an integer of 2 or more is required: " + countNode);
+		} else {
+			count = countNode.asInt();
+		}
+		if (errors.size() > before || type == null || column == null || count == null) {
+			return null;
+		}
+		return new SubpartitionPolicy(type, column, count);
 	}
 
 	private static PartitionExpiry expiry(JsonNode node, String path, List<String> errors) {

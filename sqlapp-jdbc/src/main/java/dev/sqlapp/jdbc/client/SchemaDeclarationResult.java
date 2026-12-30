@@ -46,6 +46,11 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 		notes = List.copyOf(notes);
 	}
 
+	/** Resolved policies for the shared maintenance planner; no DDL is executed. */
+	public List<dev.sqlapp.data.db.maintenance.partition.PartitionPolicy> partitionPolicies() {
+		return EntityPartitionPolicies.resolve(tables);
+	}
+
 	/**
 	 * The resolved identity of a declared type.
 	 *
@@ -60,6 +65,8 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 
 	/** Reason of a {@link Note}. */
 	public enum Code {
+		/** A virtual FK lacked a supporting index; one was generated. */
+		VIRTUAL_FOREIGN_KEY_INDEX_CREATED,
 		/** Java does not state something that differs from the existing column. */
 		KEPT_FROM_BASELINE,
 		/** A managed object is no longer declared; it is kept and stays managed. */

@@ -75,6 +75,11 @@
   全Dialect共通のcoreで扱います。タイムゾーン情報のない値はUTC固定ではなくJVM既定の
   タイムゾーンで解釈し、その設定は変更できるようにしておきます。
   [タイムゾーンの値](time-zone-values.md)を参照してください。(2026-11)
+- `DATE`、`TIME`、`TIMESTAMP`、`DATETIME`、`SMALLDATETIME` の値は `LocalDate`、
+  `LocalTime`、`LocalDateTime` です。タイムゾーンのない日付や時刻に暗黙のタイムゾーンを含めず、
+  小数秒も落とさないためです。ドライバーの `java.time` クラス対応を確認できないDialectは、
+  `useSqlDate()`、`useSqlTime()`、`useSqlTimestamp()` によりドライバーと `java.sql.Date`、
+  `java.sql.Time`、`java.sql.Timestamp` で受け渡します。(2026-12)
 - `Sequence`の`nextValue`(identityの`nextValue`を含む)は、すべてのDialectで
   「次に払い出す値」を意味します。既定のスキーマ差分比較からは外し、完全比較では含められます。
   transfer後の採番カウンターの同期は既定で行い、Db2は移行設定で指定した場合だけ行います。(2026-11)

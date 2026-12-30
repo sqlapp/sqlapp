@@ -100,7 +100,8 @@ public final class RowPurgePlanReport {
 		Map<String, Object> operation = new LinkedHashMap<>();
 		operation.put("action", result.policy().action() == null ? null : result.policy().action().name());
 		operation.put("sqlTemplate", result.sqlTemplate());
-		operation.put("batchSize", result.policy().execution().batchSize());
+		operation.put("batchSize",
+				result.target() != null ? result.target().batchSize() : result.policy().execution().batchSize());
 		operation.put("maxRowsPerRun", result.policy().execution().maxRowsPerRun());
 		operation.put("ready", result.status() == RowPurgePolicyResult.Status.CHANGES);
 		map.put("operation", operation);
@@ -138,7 +139,7 @@ public final class RowPurgePlanReport {
 		map.put("filters", filters);
 		map.put("action", policy.action() == null ? null : policy.action().name());
 		RowPurgePolicy.Execution execution = policy.execution();
-		map.put("batchSize", execution.batchSize());
+		map.put("batchSize", execution.batchSize() == null ? "AUTO" : execution.batchSize());
 		map.put("maxRowsPerRun", execution.maxRowsPerRun());
 		map.put("maxDurationPerTable", execution.maxDurationPerTable().toString());
 		map.put("pauseBetweenBatches", execution.pauseBetweenBatches().toString());

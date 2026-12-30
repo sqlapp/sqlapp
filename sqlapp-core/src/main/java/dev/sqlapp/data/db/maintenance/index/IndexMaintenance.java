@@ -49,7 +49,8 @@ public final class IndexMaintenance {
 		IndexEnvironment environment = support.environment(connection);
 		String permission = support.readPermissionProblem(connection);
 		Map<String, List<IndexPlanIssue>> issues = new LinkedHashMap<>();
-		Map<String, List<TableIdentity>> selected = IndexPlanner.select(policies, support.tables(connection), issues);
+		Map<String, List<TableIdentity>> selected = permission == null
+				? IndexPlanner.select(policies, support.tables(connection), issues) : Map.of();
 		if (permission != null) {
 			for (IndexPolicy policy : policies) {
 				issues.computeIfAbsent(policy.id(), k -> new ArrayList<>())
@@ -66,9 +67,20 @@ public final class IndexMaintenance {
 			List<IndexMeasurement> measurements = new ArrayList<>();
 			tables.forEach(t -> measurements.addAll(byTable.getOrDefault(t.id(), List.of())));
 			results.add(IndexPlanner.plan(policy, environment, tables, measurements,
-					issues.getOrDefault(policy.id(), List.of())));
+					policyIssues(support, policy, issues.getOrDefault(policy.id(), List.of()))));
 		}
 		return new Plan(environment, results);
+	}
+
+	static List<IndexPlanIssue> policyIssues(IndexMaintenanceSupport support, IndexPolicy policy,
+			List<IndexPlanIssue> existing) {
+		String problem = support.policyProblem(policy);
+		if (problem == null) {
+			return existing;
+		}
+		List<IndexPlanIssue> result = new ArrayList<>(existing);
+		result.add(IndexPlanIssue.error(IndexPlanIssue.Code.INVALID_COMBINATION, problem));
+		return result;
 	}
 
 	private static Map<IndexPolicy.ScanMode, Map<Long, List<IndexMeasurement>>> measure(Connection connection,

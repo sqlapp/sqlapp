@@ -48,6 +48,23 @@ class IndexPlannerTest {
 	}
 
 	@Test
+	void explicitRebuildDoesNotInventMeasurementsOrUseThresholds() {
+		IndexPolicy policy = new IndexPolicy("p", List.of("app.orders"), IndexPolicy.Strategy.REBUILD);
+		IndexMeasurement table = new IndexMeasurement("app", "orders", 1, null, 0, IndexKind.TABLE,
+				1, 1, false, 0, 0, null, 1, false, false, false, false, false, false, null, null);
+		IndexPlanItem item = IndexPlanner.decide(policy, ENTERPRISE_2022, table);
+		assertEquals(Action.REBUILD, item.action());
+		assertTrue(item.online());
+		assertFalse(item.measurement().measured());
+		assertEquals(Action.EXCLUDED, IndexPlanner.decide(new IndexPolicy("default"), ENTERPRISE_2022, table).action());
+		assertEquals(Action.REBUILD, IndexPlanner.decide(policy, ENTERPRISE_2022, index(0, 1)).action());
+		assertThrows(IllegalArgumentException.class,
+				() -> new IndexPolicy("p", List.of(), IndexPolicy.Strategy.REBUILD));
+		assertThrows(IllegalArgumentException.class,
+				() -> new IndexPolicy("p", List.of("t"), List.of(), 1, 10, 30, null, null, null, IndexPolicy.Strategy.REBUILD));
+	}
+
+	@Test
 	void thresholdsAreHalfOpen() {
 		IndexPolicy policy = new IndexPolicy("p");
 		assertEquals(Action.NONE, IndexPlanner.decide(policy, ENTERPRISE_2022, index(9.99, 5000)).action());

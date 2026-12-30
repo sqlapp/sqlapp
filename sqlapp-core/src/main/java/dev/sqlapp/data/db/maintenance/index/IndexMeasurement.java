@@ -7,12 +7,14 @@ import java.util.Objects;
  * One index partition as the dialect measured it: the leaf level of its in-row
  * data, with the facts that decide whether and how it can be maintained. An
  * index that is not measured, such as a disabled one, has
- * {@code measured == false} and no fragmentation.
+ * {@code measured == false} and no fragmentation. Whole-table rebuild units also
+ * have no measurements; their primitive fragmentation and page-count values are placeholders, valid
+ * only when measured is true, and reports must emit null for unmeasured metrics.
  *
  * @param schemaName           schema of the table
  * @param tableName            table
  * @param tableId              object ID of the table
- * @param indexName            index, or {@code null} for a heap
+ * @param indexName            index, or {@code null} for a heap or whole-table unit
  * @param indexId              ID of the index in its table
  * @param kind                 kind of the index
  * @param partitionNumber      partition, from 1
@@ -80,7 +82,9 @@ public record IndexMeasurement(String schemaName, String tableName, long tableId
 
 	/** Kind of an index. */
 	public enum IndexKind {
-		HEAP, CLUSTERED, NONCLUSTERED, COLUMNSTORE, XML, SPATIAL, HASH, OTHER
+		HEAP, CLUSTERED, NONCLUSTERED, COLUMNSTORE, XML, SPATIAL, HASH, OTHER,
+		/** Whole-table rebuild unit; no per-index measurements are implied. */
+		TABLE
 	}
 
 	/**

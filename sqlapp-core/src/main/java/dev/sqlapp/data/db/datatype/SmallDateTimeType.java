@@ -19,6 +19,10 @@
 
 package dev.sqlapp.data.db.datatype;
 
+import java.time.LocalDateTime;
+
+import dev.sqlapp.data.converter.Converters;
+
 /**
  * SMALLDATETIMEを表す型
  * 
@@ -38,6 +42,21 @@ public class SmallDateTimeType extends AbstractNoSizeType<SmallDateTimeType> {
 		this.setDataType(DataType.SMALLDATETIME);
 		this.initialize(dataTypeName);
 		this.setLiteral("{ts '", "'}");
+		this.setJdbcTypeHandler(new JavaTimeJdbcTypeHandler<>(this.getDataType().getJdbcType(), LocalDateTime.class,
+				Converters.standard().getConverter(LocalDateTime.class)));
+	}
+
+	/**
+	 * Exchanges values with the driver as {@link java.sql.Timestamp}, for drivers
+	 * that are not known to support {@link LocalDateTime}. Rows still hold
+	 * {@link LocalDateTime}.
+	 *
+	 * @return this
+	 */
+	public SmallDateTimeType useSqlTimestamp() {
+		this.setJdbcTypeHandler(Converters.standard().getConverter(java.sql.Timestamp.class),
+				Converters.standard().getConverter(LocalDateTime.class));
+		return this;
 	}
 
 	/*

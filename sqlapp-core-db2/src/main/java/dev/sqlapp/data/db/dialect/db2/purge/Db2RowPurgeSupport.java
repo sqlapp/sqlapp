@@ -67,6 +67,12 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 	/** Tables of one catalog query. */
 	static final int CHUNK = 300;
 
+	/** Default auto batch size for row-organized tables. */
+	static final int ROW_ORGANIZED_BATCH_SIZE = 1000;
+
+	/** Default auto batch size for column-organized (BLU) tables. */
+	static final int COLUMN_ORGANIZED_BATCH_SIZE = 10000;
+
 	private static final int SQLCODE_DEADLOCK_OR_TIMEOUT = -911;
 	private static final int SQLCODE_DEADLOCK_OR_TIMEOUT_NO_ROLLBACK = -913;
 	private static final int SQLCODE_INTERRUPTED = -952;
@@ -91,13 +97,13 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 			List<Table> chunk = tables.subList(from, Math.min(tables.size(), from + CHUNK));
 			query(connection, "SELECT TRIM(t.TABSCHEMA), TRIM(t.TABNAME), t.TYPE, t.TEMPORALTYPE, t.TBSPACEID, "
 					+ "t.TABLEID, t.CREATE_TIME, CASE WHEN EXISTS (SELECT 1 FROM SYSCAT.DATAPARTITIONEXPRESSION e "
-					+ "WHERE e.TABSCHEMA = t.TABSCHEMA AND e.TABNAME = t.TABNAME) THEN 1 ELSE 0 END "
+					+ "WHERE e.TABSCHEMA = t.TABSCHEMA AND e.TABNAME = t.TABNAME) THEN 1 ELSE 0 END, t.TABLEORG "
 					+ "FROM SYSCAT.TABLES t WHERE " + names("t.TABSCHEMA", "t.TABNAME", chunk.size()), chunk,
 					rs -> found.put(key(rs.getString(1), rs.getString(2)),
 							new Object[] {
 									trim(rs.getString(3)), trim(rs.getString(4)), identity(rs.getString(1),
 											rs.getString(2), rs.getInt(5), rs.getInt(6), rs.getTimestamp(7)),
-									rs.getInt(8) == 1 }));
+									rs.getInt(8) == 1, trim(rs.getString(9)) }));
 			// regular and clustering B-tree indexes; block, dimension, XML and text
 			// indexes are not range indexes on a column
 			query(connection,
@@ -133,6 +139,8 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 			}
 			List<RowPurgePlanIssue> issues = new ArrayList<>();
 			RowPurgeTableMetadata.Kind kind = kind((String) row[0], (String) row[1], (Boolean) row[3], issues);
+			int recommendedBatchSize = kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? ROW_ORGANIZED_BATCH_SIZE
+					: recommendedBatchSize((String) row[4], issues);
 			Set<String> usable = indexes.getOrDefault(key, Set.of());
 			Set<String> rangeIndexes = new HashSet<>();
 			for (Index index : table.getIndexes()) {
@@ -142,7 +150,8 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 			}
 			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, kind,
 					kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
-					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()), issues);
+					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()), issues,
+					recommendedBatchSize);
 			result.add(
 					new Inspection(metadata, new TableIdentity((Long) row[2], table.getSchemaName(), table.getName())));
 		}
@@ -170,6 +179,23 @@ public class Db2RowPurgeSupport implements RowPurgeSupport {
 			return RowPurgeTableMetadata.Kind.UNSUPPORTED;
 		}
 		return partitioned ? RowPurgeTableMetadata.Kind.PARTITIONED : RowPurgeTableMetadata.Kind.REGULAR;
+	}
+
+	/**
+	 * @param tableOrg {@code SYSCAT.TABLES.TABLEORG} ({@code R} row-organized,
+	 *                 {@code C} column-organized)
+	 * @param issues   diagnostics to add to
+	 * @return the recommended batch size for automatic batch sizing
+	 */
+	public int recommendedBatchSize(String tableOrg, List<RowPurgePlanIssue> issues) {
+		if ("C".equalsIgnoreCase(tableOrg)) {
+			issues.add(new RowPurgePlanIssue(RowPurgePlanIssue.Severity.WARNING,
+					RowPurgePlanIssue.Code.COLUMN_STORE_TABLE,
+					"Db2 column-organized table (TABLEORG = 'C'): deletes do not immediately reclaim space; consider "
+							+ "REORG TABLE ... RECLAIM EXTENTS or detaching old partitions"));
+			return COLUMN_ORGANIZED_BATCH_SIZE;
+		}
+		return ROW_ORGANIZED_BATCH_SIZE;
 	}
 
 	/** The identity of partition maintenance, so that plans of both agree. */

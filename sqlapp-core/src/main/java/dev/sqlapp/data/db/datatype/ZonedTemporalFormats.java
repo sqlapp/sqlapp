@@ -56,6 +56,12 @@ final class ZonedTemporalFormats {
 				.appendOffset("+HH:MM", "+00:00").toFormatter(Locale.ROOT);
 	}
 
+	/** {@code uuuu-MM-dd HH:mm:ss[.fraction]} */
+	static DateTimeFormatter localDateTimeText() {
+		return new DateTimeFormatterBuilder().appendPattern("uuuu-MM-dd HH:mm:ss")
+				.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).toFormatter(Locale.ROOT);
+	}
+
 	/** {@code HH:mm:ss[.fraction]} */
 	static DateTimeFormatter localTimeText() {
 		return new DateTimeFormatterBuilder().appendPattern("HH:mm:ss")

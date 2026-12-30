@@ -158,6 +158,13 @@ class AuroraMySqlDialectTest {
 			assertInstanceOf(MySqlPartitionInspector.class, dialect.createPartitionInspector(), dialect.toString());
 			assertInstanceOf(MySqlPartitionApplySupport.class, dialect.createPartitionApplySupport(),
 					dialect.toString());
+			var ops = dialect.createPartitionDdlFactory().supportedOperations();
+			assertTrue(ops.contains(dev.sqlapp.data.db.maintenance.partition.PartitionOperation.INITIALIZE),
+					dialect.toString());
+			assertTrue(
+					ops.contains(
+							dev.sqlapp.data.db.maintenance.partition.PartitionOperation.INITIALIZE_HASH_SUBPARTITION),
+					dialect.toString());
 		}
 	}
 

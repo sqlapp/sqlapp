@@ -1701,7 +1701,7 @@ than implicit conversion to text. Text normalization and patterns apply to text
 values only; typed binary values do not need Base64.
 
 The shared reader refuses nested/repeated fields, unsupported logical types,
-unsigned integers, INT96, UTC-adjusted time/timestamp and fractional TIME. These
+unsigned integers, INT96 and UTC-adjusted time/timestamp. These
 restrictions apply even to ignored fields. Error positions are one-based data
 record numbers. Conversion errors omit raw typed values from `ImportError.value()`.
 Reading buffers Parquet row groups and metadata; memory depends

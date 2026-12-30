@@ -34,6 +34,7 @@ import dev.sqlapp.data.db.dialect.mariadb.Mariadb10_05;
 import dev.sqlapp.data.db.dialect.mariadb.Mariadb10_27;
 import dev.sqlapp.data.db.dialect.mariadb.Mariadb10_30;
 import dev.sqlapp.data.db.dialect.mariadb.Mariadb10_50;
+import dev.sqlapp.data.db.dialect.mariadb.Mariadb10_61;
 import dev.sqlapp.data.db.dialect.mariadb.Mariadb10_70;
 import dev.sqlapp.data.db.dialect.mariadb.Mariadb11_40;
 import dev.sqlapp.data.db.dialect.mariadb.Mariadb11_50;
@@ -60,7 +61,7 @@ public class DialectResolverTest {
 		dialect = DialectResolver.getInstance().getDialect("MariaDB", 10, 5, 0);
 		assertTrue(dialect instanceof Mariadb10_50);
 		dialect = DialectResolver.getInstance().getDialect("MariaDB", 10, 6, 18);
-		assertEquals(Mariadb10_50.class, dialect.getClass());
+		assertEquals(Mariadb10_61.class, dialect.getClass());
 		dialect = DialectResolver.getInstance().getDialect("MariaDB", 10, 7, 0);
 		assertEquals(Mariadb10_70.class, dialect.getClass());
 		dialect = DialectResolver.getInstance().getDialect("MariaDB", 10, 11, 8);

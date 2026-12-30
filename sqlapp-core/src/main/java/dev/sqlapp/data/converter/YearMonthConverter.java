@@ -103,6 +103,12 @@ public class YearMonthConverter extends AbstractJava8DateConverter<YearMonth, Ye
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
+		if (!(obj instanceof YearMonthConverter)) {
+			return false;
+		}
 		return true;
 	}
 

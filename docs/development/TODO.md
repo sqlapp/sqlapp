@@ -30,6 +30,18 @@ and [completed partition maintenance history](TODO-history.md#partition-maintena
 - Not verified, accepted by the maintainer: TCP failure and failover during
   apply (only JDBC-boundary fault injection was used) and OS clock changes.
   Detailed apply cases ran on PostgreSQL 18.4 only.
+- [ ] Partition initialization and subpartitioning follow-ups:
+  - [x] `KEY` subpartitioning on MySQL / MariaDB for non-integer columns (`type: HASH`
+    automatically generates `SUBPARTITION BY KEY` for non-integer columns; verified
+    in Docker on MySQL 8.4 and MariaDB 11.4).
+  - [ ] Period-level `expiry` on subpartitioned tables:
+    - PostgreSQL: period `DETACH` (and `DROP` after detach; `ARCHIVE` remains
+      unsupported because `SET SCHEMA` does not move child leaves).
+    - MySQL / MariaDB: direct `DROP_PARTITION` (no automatic fallback from `DETACH`).
+    - Oracle: period `EXCHANGE PARTITION` / `DROP_PARTITION` (requires real-DB
+      verification).
+  - Deferred (revisit when a concrete use case emerges): `LIST` subpartitioning
+    and per-subpartition retention/expiry.
 
 ## Access complex columns
 

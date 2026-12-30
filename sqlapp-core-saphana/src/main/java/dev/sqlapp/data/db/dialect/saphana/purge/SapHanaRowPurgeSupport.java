@@ -66,6 +66,12 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 	/** Tables of one catalog query. */
 	static final int CHUNK = 300;
 
+	/** Default auto batch size for ROW tables. */
+	static final int ROW_TABLE_BATCH_SIZE = 1000;
+
+	/** Default auto batch size for COLUMN tables. */
+	static final int COLUMN_TABLE_BATCH_SIZE = 10000;
+
 	private static final int HANA_UNIQUE_VIOLATED = 301;
 	private static final int HANA_FOREIGN_KEY_VIOLATED = 461;
 	/** A delete or update that a foreign key restricts, as a batch meets it. */
@@ -144,6 +150,8 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 			List<RowPurgePlanIssue> issues = new ArrayList<>();
 			RowPurgeTableMetadata.Kind kind = kind((String) row[1], (String) row[2], (String) row[3], (String) row[4],
 					(String) row[5], (Boolean) row[6], issues);
+			int recommendedBatchSize = kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? ROW_TABLE_BATCH_SIZE
+					: recommendedBatchSize((String) row[1], issues);
 			// primary and unique keys of SAP HANA are always enforced and never deferred
 			for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
 				constraint.setEnforced(Boolean.TRUE).setValidated(Boolean.TRUE);
@@ -159,7 +167,7 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, kind,
 					kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
 					List.copyOf(incoming.getOrDefault(key, Map.of()).values()), triggers.getOrDefault(key, List.of()),
-					issues);
+					issues, recommendedBatchSize);
 			// the id is TABLE_OID, as in partition maintenance, whose run lock it names
 			result.add(
 					new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
@@ -190,6 +198,22 @@ public class SapHanaRowPurgeSupport implements RowPurgeSupport {
 			return RowPurgeTableMetadata.Kind.UNSUPPORTED;
 		}
 		return partitioned ? RowPurgeTableMetadata.Kind.PARTITIONED : RowPurgeTableMetadata.Kind.REGULAR;
+	}
+
+	/**
+	 * @param tableType {@code SYS.TABLES.TABLE_TYPE} ({@code ROW} or {@code COLUMN})
+	 * @param issues    diagnostics to add to
+	 * @return the recommended batch size for automatic batch sizing
+	 */
+	public int recommendedBatchSize(String tableType, List<RowPurgePlanIssue> issues) {
+		if ("COLUMN".equalsIgnoreCase(tableType)) {
+			issues.add(new RowPurgePlanIssue(RowPurgePlanIssue.Severity.WARNING,
+					RowPurgePlanIssue.Code.COLUMN_STORE_TABLE,
+					"SAP HANA COLUMN table: deletes accumulate in delta/MVCC storage until merged; consider "
+							+ "MERGE DELTA after large purges or dropping old partitions"));
+			return COLUMN_TABLE_BATCH_SIZE;
+		}
+		return ROW_TABLE_BATCH_SIZE;
 	}
 
 	private static CascadeRule deleteRule(String rule) {

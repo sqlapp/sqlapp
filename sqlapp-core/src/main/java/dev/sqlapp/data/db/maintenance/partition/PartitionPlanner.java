@@ -148,6 +148,33 @@ public class PartitionPlanner {
 			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, IdentifierLimit identifierLimit,
 			Instant now, DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, boolean autoPartitioned,
 			String partitionExpression) {
+		return plan(policy, parent, partitions, otherTableNames, ddlFactory, identifierLimit, now, defaultRows, keys,
+				autoPartitioned, partitionExpression, null, List.of(), null);
+	}
+
+	/**
+	 * Full planning entry point supporting empty-table initialization and
+	 * subpartitioning validation.
+	 */
+	public PartitionPlan plan(PartitionPolicy policy, Table parent, List<ExistingPartition> partitions,
+			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, IdentifierLimit identifierLimit,
+			Instant now, DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, boolean autoPartitioned,
+			String partitionExpression, PartitionInspector inspector, Collection<Table> allTables,
+			PartitionPlanOptions.TableEmptyChecker emptyChecker) {
+		return plan(policy, parent, partitions, otherTableNames, ddlFactory, identifierLimit, now, defaultRows, keys,
+				autoPartitioned, partitionExpression, inspector, allTables, emptyChecker, null);
+	}
+
+	/**
+	 * Full planning entry point supporting empty-table initialization, live blocker
+	 * checks, and subpartitioning validation.
+	 */
+	public PartitionPlan plan(PartitionPolicy policy, Table parent, List<ExistingPartition> partitions,
+			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, IdentifierLimit identifierLimit,
+			Instant now, DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, boolean autoPartitioned,
+			String partitionExpression, PartitionInspector inspector, Collection<Table> allTables,
+			PartitionPlanOptions.TableEmptyChecker emptyChecker,
+			PartitionPlanOptions.TableBlockerChecker blockerChecker) {
 		Objects.requireNonNull(policy, "policy");
 		Objects.requireNonNull(parent, "parent");
 		Objects.requireNonNull(now, "now");
@@ -156,6 +183,25 @@ public class PartitionPlanner {
 				.thenComparing(ExistingPartition::name));
 		LocalDateTime current = policy.interval().floor(LocalDateTime.ofInstant(now, policy.timeZone()));
 		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (policy.subpartitionBy() != null) {
+			if (ddlFactory == null
+					|| !ddlFactory.supportedOperations().contains(PartitionOperation.INITIALIZE_HASH_SUBPARTITION)) {
+				issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
+						"Subpartitioning (" + policy.subpartitionBy().type() + ") is not supported on this database"));
+				return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0,
+						issues, List.of());
+			}
+			if (policy.defaultPartition() != null) {
+				issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
+						"Default partition row moves are not supported on subpartitioned tables"));
+				return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0,
+						issues, List.of());
+			}
+		}
+		if (!autoPartitioned && parent.getPartitioning() == null && policy.partitionBy() != null) {
+			return planInitialization(policy, parent, allTables == null ? List.of() : allTables, otherTableNames,
+					ddlFactory, inspector, identifierLimit, now, current, emptyChecker, blockerChecker, issues);
+		}
 		if (autoPartitioned && !checkAutoPartitionedPolicy(policy, issues)) {
 			return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0, issues,
 					List.of());
@@ -164,6 +210,22 @@ public class PartitionPlanner {
 		if (key == null) {
 			return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0, issues,
 					List.of());
+		}
+		if (policy.partitionBy() != null && !key.columnName().equalsIgnoreCase(policy.partitionBy())) {
+			issues.add(error(Code.KEY_MISMATCH, null, null,
+					"Table " + parent.getName() + " is partitioned on " + key.columnName()
+							+ ", but policy partitionBy specifies " + policy.partitionBy()));
+			return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0, issues,
+					List.of());
+		}
+		if (inspector != null) {
+			List<PartitionPlanIssue> existingIssues = inspector.validateExistingPartitioning(parent, policy, key,
+					allTables == null ? List.of() : allTables);
+			issues.addAll(existingIssues);
+			if (existingIssues.stream().anyMatch(PartitionPlanIssue::isError)) {
+				return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
+						issues, List.of());
+			}
 		}
 		Class<?> keyClass = key.valueClass();
 		if (!checkInterval(policy, key, now, ddlFactory, autoPartitioned, issues)) {
@@ -826,6 +888,26 @@ public class PartitionPlanner {
 				conditions.add(PartitionPrecondition
 						.unconfirmed("The name fits the identifier length limit of the database: " + period.name));
 			}
+			if (policy.subpartitionBy() != null && ddlFactory != null) {
+				boolean leafError = false;
+				for (String leafName : ddlFactory.subpartitionLeafNames(period.name, policy.subpartitionBy())) {
+					if (usedNames.contains(leafName)) {
+						issues.add(error(Code.NAME_IN_USE, leafName, period.start,
+								"The subpartition name is used by another table: " + leafName));
+						leafError = true;
+					} else if (limitKnown && identifierLimit.check(leafName) == IdentifierLimit.Result.TOO_LONG) {
+						issues.add(error(Code.NAME_TOO_LONG, leafName, period.start,
+								"The subpartition name is longer than " + identifierLimit.describe() + ": "
+										+ leafName));
+						leafError = true;
+					} else {
+						usedNames.add(leafName);
+					}
+				}
+				if (leafError) {
+					continue;
+				}
+			}
 			usedNames.add(period.name);
 			List<SqlOperation> sql = List.of();
 			if (supported) {
@@ -835,7 +917,7 @@ public class PartitionPlanner {
 					sql = unbounded != null
 							? ddlFactory.splitUnboundedPartition(parent, partition, period.bound, unbounded,
 									policy.fileGroup())
-							: ddlFactory.createPartition(parent, partition, period.bound);
+							: ddlFactory.createPartition(parent, partition, period.bound, policy);
 				} catch (IllegalArgumentException e) {
 					issues.add(error(Code.UNSUPPORTED_OPERATION, period.name, period.start, e.getMessage()));
 					continue;
@@ -949,10 +1031,19 @@ public class PartitionPlanner {
 					"The policy keeps " + kept + " periods, more than maxPartitions " + policy.maxPartitions()));
 			return false;
 		}
+		int subCount = policy.subpartitionBy() == null ? 1 : policy.subpartitionBy().count();
+		long totalLeaves = kept * subCount;
+		Integer hardLimit = ddlFactory == null ? null : ddlFactory.maxTotalPartitions();
+		if (hardLimit != null && totalLeaves > hardLimit) {
+			issues.add(error(Code.MANY_PARTITIONS, null, null,
+					"The policy keeps " + kept + " periods x " + subCount + " subpartitions (" + totalLeaves
+							+ "), exceeding the database limit of " + hardLimit));
+			return false;
+		}
 		Integer warning = ddlFactory == null ? null : ddlFactory.manyPartitionsWarning();
-		if (policy.maxPartitions() == null && warning != null && kept > warning) {
+		if (policy.maxPartitions() == null && warning != null && totalLeaves > warning) {
 			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.WARNING, Code.MANY_PARTITIONS, null, null,
-					"The policy keeps " + kept + " periods; with more than " + warning
+					"The policy keeps " + totalLeaves + " partition leaves; with more than " + warning
 							+ " partitions of one table the database may plan queries slowly"));
 		}
 		if (autoPartitioned) {
@@ -1139,6 +1230,205 @@ public class PartitionPlanner {
 			}
 		}
 		return values.size() == count || values.getLast().compareTo(values.getFirst()) < 0;
+	}
+
+	private static PartitionPlan planInitialization(PartitionPolicy policy, Table parent, Collection<Table> allTables,
+			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, PartitionInspector inspector,
+			IdentifierLimit identifierLimit, Instant now, LocalDateTime current,
+			PartitionPlanOptions.TableEmptyChecker emptyChecker,
+			PartitionPlanOptions.TableBlockerChecker blockerChecker, List<PartitionPlanIssue> issues) {
+		if (ddlFactory == null || !ddlFactory.supportedOperations().contains(PartitionOperation.INITIALIZE)) {
+			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
+					"Empty-table partition initialization is not supported for this database"));
+			return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0, issues,
+					List.of());
+		}
+		Column keyColumn = findColumn(parent, policy.partitionBy());
+		if (keyColumn == null) {
+			issues.add(error(Code.UNSUPPORTED_KEY, null, null,
+					"partitionBy column not found on " + parent.getName() + ": " + policy.partitionBy()));
+			return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0, issues,
+					List.of());
+		}
+		PartitionKey key = ddlFactory.resolveInitializationKey(parent, keyColumn);
+		if (key == null || !isDateTime(key.valueClass())) {
+			issues.add(error(Code.UNSUPPORTED_KEY, null, null,
+					"partitionBy column must be a supported date or date-time column: " + keyColumn.getName() + " "
+							+ keyColumn.getDataType()));
+			return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0, issues,
+					List.of());
+		}
+		if (policy.subpartitionBy() != null) {
+			Column subCol = findColumn(parent, policy.subpartitionBy().column());
+			if (subCol == null) {
+				issues.add(error(Code.UNSUPPORTED_KEY, null, null, "subpartitionBy column not found on "
+						+ parent.getName() + ": " + policy.subpartitionBy().column()));
+				return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
+						issues, List.of());
+			}
+		}
+		if (inspector != null) {
+			issues.addAll(inspector.validateInitialization(parent, policy, allTables));
+		}
+		if (blockerChecker != null) {
+			issues.addAll(blockerChecker.check(parent, policy));
+		}
+		if (!ddlFactory.supportedIntervalUnits(key).contains(policy.interval().unit())) {
+			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
+					"The dialect does not support " + policy.interval().unit() + " partition intervals"));
+		}
+		if (policy.interval().unit() == PartitionInterval.Unit.HOUR) {
+			if (key.valueClass() == LocalDate.class) {
+				issues.add(error(Code.UNSUPPORTED_KEY, null, null,
+						"An HOUR policy needs a date-time key, not a date: " + key.describe()));
+			} else if (key.valueClass() == OffsetDateTime.class
+					&& policy.timeZone().getRules().nextTransition(now) != null) {
+				issues.add(error(Code.TIME_ZONE_NOT_FIXED, null, null,
+						"The time zone " + policy.timeZone().getId() + " changes its offset after " + now
+								+ " (such as daylight saving time), which would fall on an hour boundary of "
+								+ key.describe()));
+			}
+		}
+		LocalDateTime startPeriod = policy.start() == null ? current : policy.interval().floor(policy.start());
+		if (startPeriod.isAfter(current)) {
+			issues.add(error(Code.INVALID_POLICY_OPTION, null, startPeriod,
+					"start (" + policy.start() + ") must not be after the current period (" + current + ")"));
+		}
+		if (policy.retention() != null) {
+			LocalDateTime cutoff = policy.interval().plus(current, -policy.retention());
+			if (startPeriod.isBefore(cutoff)) {
+				issues.add(error(Code.INVALID_POLICY_OPTION, null, startPeriod,
+						"start (" + policy.start() + ") is earlier than the retention cutoff (" + cutoff + ")"));
+			}
+		}
+		if (issues.stream().anyMatch(PartitionPlanIssue::isError)) {
+			return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0, issues,
+					List.of());
+		}
+		LocalDateTime lastStart = policy.interval().plus(current, policy.ahead());
+		List<LocalDateTime> periodStarts = new ArrayList<>();
+		int maxGuard = 100_000;
+		for (LocalDateTime cursor = startPeriod; !cursor.isAfter(lastStart); cursor = policy.interval().plus(cursor,
+				1)) {
+			periodStarts.add(cursor);
+			if (periodStarts.size() > maxGuard) {
+				issues.add(error(Code.MANY_PARTITIONS, null, startPeriod,
+						"Initial partition range from " + startPeriod + " to " + lastStart + " exceeds limit"));
+				return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
+						issues, List.of());
+			}
+		}
+		long effectivePeriods = Math.max(policy.keptPeriods(), periodStarts.size());
+		if (policy.maxPartitions() != null && effectivePeriods > policy.maxPartitions()) {
+			issues.add(error(Code.MANY_PARTITIONS, null, null, "Initialization requires " + effectivePeriods
+					+ " periods, more than maxPartitions " + policy.maxPartitions()));
+		}
+		int subCount = policy.subpartitionBy() == null ? 1 : policy.subpartitionBy().count();
+		long totalLeaves = effectivePeriods * subCount;
+		Integer hardLimit = ddlFactory.maxTotalPartitions();
+		if (hardLimit != null && totalLeaves > hardLimit) {
+			issues.add(error(Code.MANY_PARTITIONS, null, null,
+					"Initialization requires " + effectivePeriods + " periods x " + subCount + " subpartitions ("
+							+ totalLeaves + "), exceeding the database limit of " + hardLimit));
+		}
+		Integer warning = ddlFactory.manyPartitionsWarning();
+		if (policy.maxPartitions() == null && warning != null && totalLeaves > warning) {
+			issues.add(new PartitionPlanIssue(Severity.WARNING, Code.MANY_PARTITIONS, null, null,
+					"Initialization creates " + totalLeaves + " partition leaves; with more than " + warning
+							+ " partitions of one table the database may plan queries slowly"));
+		}
+		if (identifierLimit == null) {
+			issues.add(new PartitionPlanIssue(Severity.WARNING, Code.IDENTIFIER_LIMIT_UNKNOWN, null, null,
+					"The identifier length limit of the database is not known, so partition names are not checked"));
+		}
+		Set<String> existingNames = new HashSet<>(otherTableNames == null ? List.of() : otherTableNames);
+		Map<String, LocalDateTime> seenNames = new HashMap<>();
+		List<PlannedPartition> initialPartitions = new ArrayList<>();
+		Class<?> keyClass = key.valueClass();
+		String schemaName = parent.getSchemaName();
+		for (LocalDateTime periodStart : periodStarts) {
+			LocalDateTime periodEnd = policy.interval().plus(periodStart, 1);
+			String name = policy.partitionName(periodStart);
+			LocalDateTime duplicate = seenNames.put(name, periodStart);
+			if (duplicate != null) {
+				issues.add(error(Code.NAME_IN_USE, name, periodStart,
+						"The name template " + policy.nameTemplate() + " gives the same name to " + duplicate
+								+ " and " + periodStart));
+				continue;
+			}
+			if (existingNames.contains(name)) {
+				issues.add(error(Code.NAME_IN_USE, name, periodStart,
+						"The partition name " + name + " is already used by another table"));
+			}
+			if (identifierLimit != null && identifierLimit.check(name) == IdentifierLimit.Result.TOO_LONG) {
+				issues.add(error(Code.NAME_TOO_LONG, name, periodStart,
+						"The partition name " + name + " exceeds " + identifierLimit.describe()));
+			}
+			if (policy.subpartitionBy() != null) {
+				for (String leafName : ddlFactory.subpartitionLeafNames(name, policy.subpartitionBy())) {
+					if (existingNames.contains(leafName) || seenNames.containsKey(leafName)) {
+						issues.add(error(Code.NAME_IN_USE, leafName, periodStart,
+								"The subpartition name " + leafName + " is already in use"));
+					}
+					if (identifierLimit != null && identifierLimit.check(leafName) == IdentifierLimit.Result.TOO_LONG) {
+						issues.add(error(Code.NAME_TOO_LONG, leafName, periodStart,
+								"The subpartition name " + leafName + " exceeds " + identifierLimit.describe()));
+					}
+				}
+			}
+			PartitionBoundValue lower = value(periodStart, keyClass, policy);
+			PartitionBoundValue upper = value(periodEnd, keyClass, policy);
+			if (lower == null || upper == null) {
+				issues.add(error(Code.LOCAL_TIME_NOT_UNIQUE, name, periodStart,
+						"A boundary of the period from " + periodStart + " does not exist or exists twice in "
+								+ policy.timeZone()));
+				continue;
+			}
+			PartitionBound bound = PartitionBound.range(List.of(lower), List.of(upper), null);
+			initialPartitions.add(new PlannedPartition(schemaName, name, bound, periodStart, List.of(),
+					ddlFactory.isCreateTransactional(), List.of()));
+		}
+		List<PartitionPrecondition> preconditions = new ArrayList<>();
+		if (emptyChecker != null) {
+			PartitionApplySupport.EmptyTableCheck check = emptyChecker.check(parent);
+			if (!check.empty()) {
+				String approx = check.approximateRows() != null
+						? " (approximate rows: " + check.approximateRows() + ")"
+						: "";
+				issues.add(error(Code.TABLE_NOT_EMPTY, null, null, "Table " + parent.getName() + " is not empty"
+						+ approx + "; empty-table partition initialization requires an empty table"));
+			} else {
+				preconditions.add(PartitionPrecondition
+						.confirmed("Table is empty; verified again under exclusive lock before initialization."));
+			}
+		} else {
+			preconditions.add(PartitionPrecondition
+					.unconfirmed("Table must be empty; verified under exclusive lock before initialization."));
+		}
+		if (issues.stream().anyMatch(PartitionPlanIssue::isError)) {
+			return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0, issues,
+					List.of());
+		}
+		List<SqlOperation> sql = ddlFactory.initializeTable(parent, policy, key, initialPartitions);
+		List<String> auxiliaryObjects = ddlFactory.initializationAuxiliaryObjects(parent, policy);
+		PlannedInitialization init = new PlannedInitialization(schemaName, parent.getName(), key,
+				policy.subpartitionBy(), initialPartitions, sql, ddlFactory.isCreateTransactional(), preconditions,
+				auxiliaryObjects);
+		return new PartitionPlan(policy, now, current, key, false, List.of(), null, List.of(), List.of(), 0, issues,
+				List.of(), init);
+	}
+
+	private static Column findColumn(Table table, String name) {
+		Column col = table.getColumns().get(name);
+		if (col != null) {
+			return col;
+		}
+		for (Column candidate : table.getColumns()) {
+			if (candidate.getName() != null && candidate.getName().equalsIgnoreCase(name)) {
+				return candidate;
+			}
+		}
+		return null;
 	}
 
 	private static PartitionPlanIssue error(Code code, String partitionName, LocalDateTime periodStart,

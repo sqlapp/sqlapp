@@ -55,7 +55,9 @@ public class JapaneseDateConverter extends AbstractJava8DateConverter<JapaneseDa
 		} else if (value instanceof JapaneseDate) {
 			return (JapaneseDate) value;
 		} else if (value instanceof TemporalAccessor) {
-			if (value instanceof YearMonth) {
+			if (value instanceof java.time.Instant) {
+				return JapaneseDate.from(toZonedDateTime((java.time.Instant) value).toLocalDate());
+			} else if (value instanceof YearMonth) {
 				final YearMonth cst = YearMonth.class.cast(value);
 				return JapaneseDate.from(LocalDate.of(cst.getYear(), cst.getMonthValue(), 1));
 			} else if (value instanceof Year) {
@@ -71,6 +73,9 @@ public class JapaneseDateConverter extends AbstractJava8DateConverter<JapaneseDa
 		} else if (value instanceof java.sql.Date) {
 			final java.sql.Date dt = java.sql.Date.class.cast(value);
 			return JapaneseDate.from(dt.toLocalDate());
+		} else if (value instanceof java.sql.Time) {
+			final java.sql.Time dt = java.sql.Time.class.cast(value);
+			return JapaneseDate.from(toZonedDateTime(java.time.Instant.ofEpochMilli(dt.getTime())).toLocalDate());
 		} else if (value instanceof java.util.Date) {
 			final java.util.Date dt = java.util.Date.class.cast(value);
 			return JapaneseDate.from(toZonedDateTime(dt.toInstant()).toLocalDate());
@@ -104,6 +109,9 @@ public class JapaneseDateConverter extends AbstractJava8DateConverter<JapaneseDa
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof JapaneseDateConverter)) {
 			return false;
 		}
@@ -115,8 +123,8 @@ public class JapaneseDateConverter extends AbstractJava8DateConverter<JapaneseDa
 		return JapaneseDate.now();
 	}
 
-	private final Pattern PATTERN = Pattern.compile(
-			"(?<g>明治|明|M|大正|大|T|昭和|昭|S|平成|平|H|令和|令|R)(?<y>[1-9]?[0-9])(年|/|-)(?<m>[0-1]?[0-9])(月|/|-)(?<d>[0-3]?[0-9])(日)?");
+	private static final Pattern PATTERN = Pattern.compile(
+			"(?<g>明治|明|M|大正|大|T|昭和|昭|S|平成|平|H|令和|令|R)(?<y>元|[0-9]{1,2})(年|/|-)(?<m>[0-1]?[0-9])(月|/|-)(?<d>[0-3]?[0-9])(日)?");
 
 	@Override
 	protected JapaneseDate parseDate(final String value) {
@@ -140,14 +148,15 @@ public class JapaneseDateConverter extends AbstractJava8DateConverter<JapaneseDa
 	}
 
 	protected JapaneseDate parse(final String value) {
-		final Matcher matcher = PATTERN.matcher(value);
+		final Matcher matcher = PATTERN.matcher(value.trim());
 		if (matcher.matches()) {
 			final String g = matcher.group("g");
 			final JapaneseEra era = getEra(g);
 			final String y = matcher.group("y");
+			final int year = "元".equals(y) ? 1 : Integer.parseInt(y);
 			final String m = matcher.group("m");
 			final String d = matcher.group("d");
-			return JapaneseDate.of(era, Integer.valueOf(y), Integer.valueOf(m), Integer.valueOf(d));
+			return JapaneseDate.of(era, year, Integer.parseInt(m), Integer.parseInt(d));
 		}
 		return null;
 	}

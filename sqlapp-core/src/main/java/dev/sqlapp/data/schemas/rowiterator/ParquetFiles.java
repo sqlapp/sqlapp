@@ -301,11 +301,11 @@ final class ParquetFiles {
 		if (annotation instanceof LogicalType.DecimalType)
 			return row.getDecimal(index);
 		if (annotation instanceof LogicalType.DateType)
-			return java.sql.Date.valueOf(row.getDate(index));
+			return row.getDate(index);
 		if (annotation instanceof LogicalType.TimeType)
 			return row.getTime(index);
 		if (annotation instanceof LogicalType.TimestampType)
-			return java.sql.Timestamp.valueOf(row.getLocalTimestamp(index));
+			return row.getLocalTimestamp(index);
 		return row.getRawValue(index);
 	}
 
@@ -335,15 +335,14 @@ final class ParquetFiles {
 						throw unsupported(c, "decimal precision exceeded");
 					record.setDecimal(i, decimal);
 				} else if (annotation instanceof LogicalType.DateType) {
-					LocalDate date = v instanceof java.sql.Date d ? d.toLocalDate() : (LocalDate) v;
+					LocalDate date = dev.sqlapp.data.converter.Converters.standard().convertObject(v, LocalDate.class);
 					record.setInt(i, Math.toIntExact(date.toEpochDay()));
 				} else if (annotation instanceof LogicalType.TimeType) {
-					LocalTime time = v instanceof java.sql.Time t ? t.toLocalTime() : (LocalTime) v;
-					if (time.getNano() != 0 || (v instanceof java.sql.Time t && Math.floorMod(t.getTime(), 1000) != 0))
-						throw unsupported(c, "fractional TIME cannot be preserved by the Schema TIME model");
+					LocalTime time = dev.sqlapp.data.converter.Converters.standard().convertObject(v, LocalTime.class);
 					record.setLong(i, time.toNanoOfDay());
 				} else if (annotation instanceof LogicalType.TimestampType) {
-					LocalDateTime t = v instanceof java.sql.Timestamp ts ? ts.toLocalDateTime() : (LocalDateTime) v;
+					LocalDateTime t = dev.sqlapp.data.converter.Converters.standard().convertObject(v,
+							LocalDateTime.class);
 					record.setLong(i,
 							BigInteger.valueOf(t.toEpochSecond(ZoneOffset.UTC))
 									.multiply(BigInteger.valueOf(1_000_000_000L)).add(BigInteger.valueOf(t.getNano()))

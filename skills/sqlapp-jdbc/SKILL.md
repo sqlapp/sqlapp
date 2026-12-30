@@ -147,3 +147,21 @@ column still needs an explicit JSON/JSONB or textual storage declaration. See
 [JSON properties](https://sqlapp.dev/docs/data/sqlapp-jdbc.html#json-properties)
 for NULL semantics, builder overrides and limits. SQL parameters and file import
 do not automatically use entity JSON mappings.
+
+## Entity partition maintenance
+
+Use `@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo")` on an
+entity to declare a date/time RANGE policy. The property must be mapped; timestamp
+columns need explicit fractional precision, such as `@DbColumn(scale = 6)`.
+`generateJavaSchema` emits `maintenance.yaml` when policies exist. Apply reviewed
+schema SQL, then use `planMaintenance` and `applyMaintenance` with that file before
+inserting data. This initializes empty ordinary tables on supported databases;
+it does not rebuild populated tables. Retention never authorizes deletion.
+See [Java schema declarations](../../docs/gradle-plugin/java-schema.md#partition-maintenance).
+
+For HASH subpartitions of each range period, add
+`subpartitionBy = @DbSubpartitioning(property = "tenantId", count = 4)` inside
+`@DbPartitioning`. Both properties must be mapped and different; the bucket count
+must be explicit and at least 2. Include the partition keys in primary/unique keys
+as required by the database. The generated YAML uses resolved column names and
+`type: HASH`; the maintenance planner checks database/version support.

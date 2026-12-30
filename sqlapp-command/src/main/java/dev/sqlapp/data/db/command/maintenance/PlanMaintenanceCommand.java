@@ -254,11 +254,13 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 			final PartitionEnvironment environment = inspector != null ? inspector.observe(connection)
 					: observe(connection);
 			final Catalog catalog = readCatalog(connection, dialect, policies);
+			final PartitionApplySupport support = dialect.createPartitionApplySupport();
 			this.partitionResult = PartitionMaintenance.plan(catalog, policies,
 					new PartitionPlanOptions(dialect, environment, baseTime,
-							DefaultPartitionRows.reader(connection, dialect.createPartitionApplySupport(),
-									dialect.createPartitionDdlFactory()),
-							PartitionKey.resolver(connection, dialect.createPartitionApplySupport())));
+							DefaultPartitionRows.reader(connection, support, dialect.createPartitionDdlFactory()),
+							PartitionKey.resolver(connection, support),
+							PartitionPlanOptions.TableEmptyChecker.of(connection, support),
+							PartitionPlanOptions.TableBlockerChecker.of(connection, support)));
 			this.partitionTargets = targets(connection, dialect, partitionResult);
 		});
 	}

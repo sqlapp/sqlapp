@@ -30,17 +30,37 @@ class TransferCsvTemporalCodecTest {
 	}
 
 	@Test
-	void preservesNanosecondsAndRejectsLocalTimesNormalizedByTheRuntimeTimezone() {
+	void roundTripsDatesAsLocalDate() {
+		final var date = new Column("D").setDataType(DataType.DATE);
+		final var value = java.time.LocalDate.of(2026, 3, 8);
+		assertEquals("2026-03-08", TransferCsvTemporalCodec.encode(date, value));
+		assertEquals(value, TransferCsvTemporalCodec.decode(date, "2026-03-08"));
+		assertNull(TransferCsvTemporalCodec.decode(date, null));
+	}
+
+	@Test
+	void roundTripsWholeSecondTimesAndRefusesAFraction() {
+		final var time = new Column("T").setDataType(DataType.TIME).setLength(0);
+		final var value = java.time.LocalTime.of(12, 34, 0);
+		assertEquals("12:34:00", TransferCsvTemporalCodec.encode(time, value));
+		assertEquals(value, TransferCsvTemporalCodec.decode(time, "12:34:00"));
+		assertThrows(IllegalArgumentException.class, () -> TransferCsvTemporalCodec.encode(time, value.plusNanos(1)));
+	}
+
+	@Test
+	void preservesNanosecondsAndDstGapLocalTimesWithoutNormalization() {
 		final var timestamp = new Column("TS").setDataType(DataType.TIMESTAMP).setLength(9);
 		final var original = java.util.TimeZone.getDefault();
 		try {
 			java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"));
-			final var value = (java.sql.Timestamp) TransferCsvTemporalCodec.decode(timestamp,
+			final var value = (java.time.LocalDateTime) TransferCsvTemporalCodec.decode(timestamp,
 					"2024-02-29T23:59:59.123456789");
-			assertEquals(123456789, value.getNanos());
+			assertEquals(123456789, value.getNano());
 			assertEquals("2024-02-29T23:59:59.123456789", TransferCsvTemporalCodec.encode(timestamp, value));
-			assertThrows(IllegalArgumentException.class,
-					() -> TransferCsvTemporalCodec.decode(timestamp, "2024-03-10T02:30:00"));
+			final var dstGap = (java.time.LocalDateTime) TransferCsvTemporalCodec.decode(timestamp,
+					"2024-03-10T02:30:00");
+			assertEquals(java.time.LocalDateTime.of(2024, 3, 10, 2, 30, 0), dstGap);
+			assertEquals("2024-03-10T02:30:00", TransferCsvTemporalCodec.encode(timestamp, dstGap));
 			assertNull(TransferCsvTemporalCodec.decode(timestamp, null));
 		} finally {
 			java.util.TimeZone.setDefault(original);

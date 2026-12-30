@@ -22,7 +22,8 @@ class RowPurgePolicyTest {
 		assertNull(policy.action());
 		assertEquals(BoundaryAlignment.DAY_START, policy.boundaryAlignment());
 		assertTrue(policy.filters().isEmpty());
-		assertEquals(1000, policy.execution().batchSize());
+		assertNull(policy.execution().batchSize());
+		assertTrue(policy.execution().isAutoBatchSize());
 		assertEquals(100000, policy.execution().maxRowsPerRun());
 		assertEquals(Duration.ofMinutes(10), policy.execution().maxDurationPerTable());
 		assertEquals(ForeignKeyPolicy.DENY, policy.execution().foreignKeyPolicy());
@@ -63,6 +64,10 @@ class RowPurgePolicyTest {
 		RowPurgePolicy.Execution execution = new RowPurgePolicy.Execution(1000, 1, Duration.ofSeconds(1), Duration.ZERO,
 				true, ForeignKeyPolicy.DENY, false, 0);
 		assertEquals(1, execution.maxRowsPerRun());
+		assertEquals(1_000_000, new RowPurgePolicy.Execution(1_000_000, 1, Duration.ofSeconds(1), Duration.ZERO, true,
+				ForeignKeyPolicy.DENY, false, 0).batchSize());
+		assertThrows(IllegalArgumentException.class, () -> new RowPurgePolicy.Execution(1_000_001, 1,
+				Duration.ofSeconds(1), Duration.ZERO, true, ForeignKeyPolicy.DENY, false, 0));
 		assertThrows(IllegalArgumentException.class, () -> new RowPurgePolicy.Execution(1000, 0, Duration.ofSeconds(1),
 				Duration.ZERO, true, ForeignKeyPolicy.DENY, false, 0));
 		assertThrows(IllegalArgumentException.class, () -> new RowPurgePolicy.Execution(1000, 1, Duration.ZERO,

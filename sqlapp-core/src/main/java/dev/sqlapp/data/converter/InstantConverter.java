@@ -46,12 +46,16 @@ public class InstantConverter extends AbstractJava8DateConverter<Instant, Instan
 			return convertObject(getSupplierValue(value));
 		} else if (value instanceof Instant) {
 			return (Instant) value;
+		} else if (value instanceof Temporal) {
+			return toZonedDateTime((Temporal) value).toInstant();
 		} else if (value instanceof TemporalAccessor) {
 			return Instant.from((TemporalAccessor) value);
 		} else if (value instanceof Clock) {
 			return ((Clock) value).instant();
 		} else if (value instanceof java.sql.Date) {
 			return Instant.ofEpochMilli(((java.sql.Date) value).getTime());
+		} else if (value instanceof java.sql.Time) {
+			return Instant.ofEpochMilli(((java.sql.Time) value).getTime());
 		} else if (value instanceof Date) {
 			return ((Date) value).toInstant();
 		} else if (value instanceof Calendar) {
@@ -60,6 +64,17 @@ public class InstantConverter extends AbstractJava8DateConverter<Instant, Instan
 		} else if (value instanceof Number) {
 			final Instant ins = Instant.ofEpochMilli(((Number) value).longValue());
 			return ins;
+		} else if (value instanceof String) {
+			final String lowerVal = ((String) value).toLowerCase();
+			if (isCurrentText(lowerVal)) {
+				return Instant.now();
+			} else if (lowerVal.length() >= 2 && lowerVal.startsWith("'") && lowerVal.endsWith("'")) {
+				final String val = (String) value;
+				return parseDate(val.substring(1, val.length() - 1));
+			} else if (isNumberPattern(lowerVal)) {
+				return toInstant(lowerVal);
+			}
+			return parseDate((String) value);
 		}
 		return parseDate(value.toString());
 	}
@@ -113,7 +128,10 @@ public class InstantConverter extends AbstractJava8DateConverter<Instant, Instan
 		if (temporal == null) {
 			return null;
 		}
-		return Instant.from(temporal);
+		if (temporal instanceof Instant instant) {
+			return instant;
+		}
+		return toZonedDateTime(temporal).toInstant();
 	}
 
 	@Override

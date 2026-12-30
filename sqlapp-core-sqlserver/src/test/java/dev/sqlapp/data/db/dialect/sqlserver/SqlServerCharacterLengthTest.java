@@ -119,4 +119,18 @@ class SqlServerCharacterLengthTest {
 		assertEquals("CHAR(5000)", dialect.createSqlBuilder()
 				.addTypeDefinition(new Column("D").setDataType(DataType.CHAR).setLength(5000)).toString());
 	}
+
+	@Test
+	void nvarcharLengthsStayNational() {
+		final Column column = new Column("C").setDataType(DataType.NVARCHAR).setLength(10);
+		assertEquals("NVARCHAR(10)", dialect.createSqlBuilder().addTypeDefinition(column).toString());
+		column.setLength(4000);
+		assertEquals("NVARCHAR(4000)", dialect.createSqlBuilder().addTypeDefinition(column).toString());
+		assertEquals("NVARCHAR(4000)", DialectHolder.defaultDialect2000.createSqlBuilder().addTypeDefinition(column).toString());
+		column.setLength(5000);
+		assertEquals("NVARCHAR(MAX)", dialect.createSqlBuilder().addTypeDefinition(column).toString());
+		assertEquals("NTEXT", DialectHolder.defaultDialect2000.createSqlBuilder().addTypeDefinition(column).toString());
+		column.setLength(2_000_000_000L);
+		assertEquals("NVARCHAR(MAX)", dialect.createSqlBuilder().addTypeDefinition(column).toString());
+	}
 }

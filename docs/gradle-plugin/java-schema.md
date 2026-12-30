@@ -37,6 +37,63 @@ column a `scale` with its fractional seconds digits, because the default differs
 between databases. All problems are reported together. Use `@DbIndex` for
 indexes, and `typeName` for a database type such as `jsonb`.
 
+### Partition maintenance
+
+Declare a date/time RANGE policy on an entity:
+
+```java
+@DbTable(value = "events", schema = "public")
+@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo",
+    ahead = 3, retention = 12, start = "2026-01-01")
+public record Event(@DbId long id,
+    @DbId @DbColumn(value = "created_at", scale = 6) LocalDateTime createdAt) {}
+```
+
+The `property` is a mapped Java property; the generated `partitionBy` is its
+resolved database column name. `timeZone` is required. The default `interval`
+is MONTH; HOUR, DAY and YEAR are also available. `ahead` defaults to 1,
+`retention` to 0 (no expiry reporting), and `yearStartMonth` to 1.
+An optional `id` overrides the stable schema/table policy ID; `nameTemplate`
+overrides partition names, and `start` selects the first initialization period.
+Retention only reports expired partitions and never permits deletion.
+
+`generateJavaSchema` writes `maintenance.yaml` beside the schema artifacts when
+there are annotated policies. It removes that file when policies are removed,
+and after a compile or SQL generation failure. The report includes its hash.
+Apply the reviewed schema SQL first, then point `planMaintenance` and
+`applyMaintenance` at this file, as described in
+[Partition maintenance](partition-maintenance.md#initializing-an-empty-table).
+Initialize before inserting rows. The candidate Schema and schema SQL create an
+ordinary table; the existing maintenance planner validates database capabilities,
+keys and constraints and initializes only empty ordinary tables on supported
+databases. A populated ordinary table is not rebuilt. On an already partitioned
+table the policy verifies the key and maintains missing periods.
+
+Each range period can also have HASH subpartitions:
+
+```java
+@DbTable(value = "events", schema = "public")
+@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo",
+    subpartitionBy = @DbSubpartitioning(property = "tenantId", count = 4))
+public record TenantEvent(@DbId long id, @DbId int tenantId,
+    @DbId @DbColumn(scale = 6) LocalDateTime createdAt) {}
+```
+
+`subpartitionBy` is optional. When configured, `property` must name another mapped
+property and `count` must explicitly specify at least 2 hash buckets per period.
+The generated YAML resolves that property to `subpartitionBy.column` and writes
+`type: HASH`. The shared maintenance planner checks vendor-specific key types,
+constraints and version support; unsupported configurations are reported rather
+than ignored. MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+ support HASH
+subpartition initialization (on MySQL and MariaDB, supported non-integer columns
+automatically use `SUBPARTITION BY KEY`). Primary and unique keys must include the required
+partition keys; the example includes both keys in its primary key.
+
+Java callers can use `SchemaDeclarationResult.partitionPolicies()` with the shared
+maintenance API. This declaration supports one date/time range key; expression,
+list and top-level hash partition definitions remain supplemental Schema or
+advanced maintenance configuration.
+
 ### Indexes
 
 `@DbIndex` takes property names for the keys. `where` makes a partial or filtered
@@ -68,6 +125,36 @@ Firebird 5 and later, Spanner and Db2 for i, and included columns for PostgreSQL
 11 and later, SQL Server 2005 and later, Cockroach, Spanner, Phoenix and unique
 indexes of Db2 for z/OS, each with its own restrictions. On SQL Server an index with
 included columns and no stated kind is a nonclustered rowstore index.
+
+### Virtual foreign keys
+
+Use `@DbForeignKey(virtual = true)` to declare a relationship without enforcing
+it in the database:
+
+```java
+@DbForeignKey(name = "FK_EMP_DEPT", properties = "deptId",
+    references = Department.class, virtual = true)
+```
+
+The same property, type and referenced-key validation applies as for a physical
+FK. The candidate Schema XML retains the virtual relationship;
+`generateJavaSchema` excludes it from SQL and writes explicit table and column
+relationships to `foreignkey/java-schema.txt` under `outputDirectory`. Use that
+directory as `foreignKeyDefinitionDirectory` when working from a database export.
+The file is empty when there are no virtual relationships, and is removed after
+a compile or SQL-generation failure. The text format cannot quote identifiers;
+names containing dots, commas, parentheses, line breaks or relationship delimiters
+are rejected instead of generating an unreadable definition.
+
+When the referencing columns have no supporting index, sqlapp reports
+`VIRTUAL_FOREIGN_KEY_INDEX_CREATED` and generates a nonunique index named
+`ix_<constraint-name>` (with a numeric suffix on collision). The SQL creates the
+index. An existing PK, UNIQUE constraint or unfiltered ordinary B-tree index
+whose leading columns match the FK columns in order is reused; included columns,
+partial indexes and trailing key columns do not count. Automatically generated
+indexes are managed in the scope and reused on later runs. Physical FKs keep
+their existing behavior. `onDelete` and `onUpdate` rules require a physical FK;
+a virtual relationship cannot cascade database writes.
 
 ### CHECK constraints
 

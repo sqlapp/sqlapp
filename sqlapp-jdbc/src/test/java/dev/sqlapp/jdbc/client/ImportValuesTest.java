@@ -85,7 +85,9 @@ class ImportValuesTest {
 		put(DataType.TIMESTAMP, null, 0, "2026-01-02 03:04:05.000");
 		refused(DataType.TIMESTAMP, null, 3, "2026-01-02 03:04:05.1234");
 		refused(DataType.TIMESTAMP, null, 0, "2026-01-02 03:04:05.1");
-		refused(DataType.TIME, null, 3, "03:04:05.123");
+		put(DataType.TIME, null, 3, "03:04:05.123");
+		refused(DataType.TIME, null, 3, "03:04:05.1234");
+		refused(DataType.TIME, null, 0, "03:04:05.123");
 	}
 
 	@Test
@@ -116,7 +118,7 @@ class ImportValuesTest {
 	@Test
 	void rowFreeValidationRetainsTemporalRepresentabilityChecks() {
 		final Table table = new Table("t");
-		final Column column = new Column("a").setDataType(DataType.TIME).setScale(9);
+		final Column column = new Column("a").setDataType(DataType.TIME).setScale(0);
 		table.getColumns().add(column);
 		final var values = new ImportValues(column, null, false);
 		final var validation = assertThrows(ImportValues.InvalidException.class, () -> values.validate("03:04:05.123"));
@@ -124,5 +126,23 @@ class ImportValuesTest {
 				() -> values.put(table.newRow(), "03:04:05.123"));
 		assertEquals(ImportError.Code.OUT_OF_RANGE, validation.code());
 		assertEquals(insertion.code(), validation.code());
+	}
+
+	@Test
+	void useSqlTimeDialectRefusesSubMillisecondTimeValues() throws Exception {
+		final var dialect = new dev.sqlapp.data.db.dialect.Dialect(() -> null) {
+			private static final long serialVersionUID = 1L;
+			{
+				getDbDataTypes().addTime(type -> type.useSqlTime().setMaxPrecision(6));
+			}
+		};
+		final Table table = new Table("t");
+		final Column column = new Column("a").setDataType(DataType.TIME).setScale(6);
+		table.getColumns().add(column);
+		final var values = new ImportValues(column, null, dialect);
+		values.put(table.newRow(), "03:04:05.123");
+		final var refused = assertThrows(ImportValues.InvalidException.class,
+				() -> values.put(table.newRow(), "03:04:05.1234"));
+		assertEquals(ImportError.Code.OUT_OF_RANGE, refused.code());
 	}
 }

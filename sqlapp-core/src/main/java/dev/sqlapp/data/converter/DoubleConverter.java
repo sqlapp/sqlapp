@@ -73,12 +73,12 @@ public class DoubleConverter extends AbstractNumberConverter<Double> {
 
 	private Double convert(final String value) {
 		if (CommonUtils.isEmpty(value)) {
-			return null;
+			return getDefaultValue();
 		}
 		if (getNumberFormatInternal() == null) {
 			try {
 				final double number = Double.parseDouble(value);
-				if (Double.isInfinite(number) && !value.toLowerCase().contains("infinity")) {
+				if (Double.isInfinite(number) && !value.toLowerCase(java.util.Locale.ROOT).contains("infinity")) {
 					throw new ConverterException("Value out of range for Double: " + value);
 				}
 				return number;
@@ -86,7 +86,7 @@ public class DoubleConverter extends AbstractNumberConverter<Double> {
 				throw new ConverterException("Cannot convert to Double: " + value, e);
 			}
 		}
-		return parse(value).doubleValue();
+		return convertObject(parse(value));
 	}
 
 	@Override

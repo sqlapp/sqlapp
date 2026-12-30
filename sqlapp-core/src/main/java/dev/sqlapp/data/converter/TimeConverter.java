@@ -60,18 +60,18 @@ public class TimeConverter extends AbstractDateConverter<java.sql.Time, TimeConv
 			return java.sql.Time.valueOf(LocalTime.MIDNIGHT);
 		} else if (value instanceof LocalTime) {
 			final LocalTime localTime = LocalTime.class.cast(value);
-			return java.sql.Time.valueOf(localTime);
+			return toTime(localTime);
 		} else if (value instanceof LocalDateTime) {
 			final LocalDateTime localDateTime = LocalDateTime.class.cast(value);
-			return java.sql.Time.valueOf(localDateTime.toLocalTime());
+			return toTime(localDateTime.toLocalTime());
 		} else if (value instanceof Clock) {
 			return DateUtils.toTime(java.sql.Time.from(((Clock) value).instant()));
 		} else if (value instanceof OffsetDateTime) {
 			final LocalTime localTime = ((OffsetDateTime) value).toLocalTime();
-			return java.sql.Time.valueOf(localTime);
+			return toTime(localTime);
 		} else if (value instanceof ZonedDateTime) {
 			final LocalTime localTime = ((ZonedDateTime) value).toLocalTime();
-			return java.sql.Time.valueOf(localTime);
+			return toTime(localTime);
 		} else if (value instanceof Calendar) {
 			return DateUtils.toTime((Calendar) value);
 		} else if (value instanceof Long) {
@@ -87,14 +87,16 @@ public class TimeConverter extends AbstractDateConverter<java.sql.Time, TimeConv
 	 * @param dateTime
 	 * @return カレンダー型
 	 */
+	/** Time#valueOf(LocalTime) drops the milliseconds. */
+	private static java.sql.Time toTime(final LocalTime value) {
+		return new java.sql.Time(java.sql.Time.valueOf(value).getTime() + value.getNano() / 1_000_000);
+	}
+
 	private java.sql.Time toTime(final ZonedDateTime dateTime) {
 		if (dateTime == null) {
 			return null;
 		}
-		final java.sql.Time time = new java.sql.Time(
-				dateTime.withZoneSameInstant(AbstractJava8DateConverter.INSTANT_ZONE_ID).withYear(1970).withMonth(1)
-						.withDayOfMonth(1).toInstant().toEpochMilli());
-		return time;
+		return toTime(dateTime.toLocalTime());
 	}
 
 	/*
@@ -106,6 +108,9 @@ public class TimeConverter extends AbstractDateConverter<java.sql.Time, TimeConv
 	public boolean equals(final Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof TimeConverter)) {
 			return false;

@@ -114,8 +114,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 			return null;
 		}
 		try (PreparedStatement ps = connection.prepareStatement(
-				"SELECT t.TABLE_OID, t.SCHEMA_NAME, t.TABLE_NAME FROM TABLES t" + " JOIN PARTITIONED_TABLES pt"
-						+ " ON pt.SCHEMA_NAME = t.SCHEMA_NAME AND pt.TABLE_NAME = t.TABLE_NAME"
+				"SELECT t.TABLE_OID, t.SCHEMA_NAME, t.TABLE_NAME FROM TABLES t"
 						+ " WHERE t.SCHEMA_NAME = ? AND t.TABLE_NAME = ?")) {
 			ps.setString(1, schemaName);
 			ps.setString(2, tableName);
@@ -126,6 +125,48 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 				return new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
 			}
 		}
+	}
+
+	@Override
+	public EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		String qualified = quoteIdentifier(schemaName) + "." + quoteIdentifier(tableName);
+		boolean hasRow;
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery("SELECT 1 FROM " + qualified + " LIMIT 1")) {
+			hasRow = rs.next();
+		}
+		if (!hasRow) {
+			return EmptyTableCheck.ofEmpty();
+		}
+		Long approxRows = null;
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT RECORD_COUNT FROM M_TABLES WHERE SCHEMA_NAME = ? AND TABLE_NAME = ?")) {
+			ps.setString(1, schemaName);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					long rows = rs.getLong(1);
+					if (!rs.wasNull()) {
+						approxRows = rows;
+					}
+				}
+			}
+		} catch (SQLException ignored) {
+		}
+		return EmptyTableCheck.notEmpty(approxRows);
+	}
+
+	@Override
+	public void lockTable(Connection connection, String schemaName, String tableName) throws SQLException {
+		String qualified = quoteIdentifier(schemaName) + "." + quoteIdentifier(tableName);
+		try (Statement st = connection.createStatement()) {
+			st.execute("LOCK TABLE " + qualified + " IN EXCLUSIVE MODE");
+		}
+	}
+
+	private static String quoteIdentifier(String name) {
+		return "\"" + name.replace("\"", "\"\"") + "\"";
 	}
 
 	@Override

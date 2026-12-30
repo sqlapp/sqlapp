@@ -163,7 +163,13 @@ public class SqlServer2000 extends Dialect {
 		});
 		// DateTime
 		getDbDataTypes().addDateTime(type -> {
+			// Legacy DATETIME holds at most milliseconds (1/300 s); {ts '...'} rejects more than 3 fractional digits.
+			final java.time.format.DateTimeFormatter millis = new java.time.format.DateTimeFormatterBuilder()
+					.appendPattern("uuuu-MM-dd HH:mm:ss")
+					.appendFraction(java.time.temporal.ChronoField.MILLI_OF_SECOND, 0, 3, true)
+					.toFormatter(java.util.Locale.ROOT);
 			type.setLiteral("{ts '", "'}").setCreateFormat("DATETIME")
+					.setFormatter(dev.sqlapp.data.converter.LocalDateTimeConverter.newInstance().setFormat(millis))
 					.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});
 		// SmallMoney

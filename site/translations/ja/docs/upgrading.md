@@ -4,6 +4,119 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## 明示的な索引再構築方式 {#explicit-index-rebuild-strategy}
+
+IndexPolicyにstrategyレコード成分とStrategy列挙型を追加しました。既存コンストラクターと
+YAMLはFRAGMENTATIONの動作を保ちますが、レコードの分解パターンには成分の追加が必要です。
+REBUILDは対象表の明示を必須とし、測定専用の設定との併用を拒否します。
+IndexMeasurement.IndexKindに表全体の処理を表すTABLEを追加したため、網羅的なenumの
+switchは対応が必要です。共有IndexMaintenanceSupportに既定のポリシー検証と実行フックを
+追加し、既存実装の動作を維持しました。索引計画JSONにstrategyを追加し、TABLE項目は
+索引名と測定指標をnullにします。MariaDB 10.5以降は明示的なInnoDB表の再構築に対応します。
+[索引メンテナンスガイド](gradle-plugin/index-maintenance.md#mariadb)を参照してください。
+Schema XMLと既存のYAML設定は変わりません。
+
+## MariaDBのテーブル公開と10.6.1の境界 {#mariadb-table-publication-and-the-1061-boundary}
+
+MariaDB 10.6.1以降は、原子的なテーブル公開に対応する新しいMariadb10_61系統へ解決します。
+10.6.0と、パッチ番号なしのオフライン10.6はMariadb10_50を維持します。
+オフラインでTABLE_REPLACEを有効にするにはパッチ番号を指定してください。
+数値型のTINYINT(1)派生系統と後続版も同じ境界を使い、ほかの機能は引き続き継承します。
+
+検証付きJDBC_DIRECT TABLE_REPLACEが、外部キー・トリガーのない、同一スキーマ内の
+既存の永続・非パーティションInnoDB表に対応しました。表単位の公開であり、ジョブ全体の
+トランザクションではありません。公開用DDL権限に加え、直接付与されたSELECT／TRIGGERによる
+メタデータの可視性とPROCESSが必要です。楽観的な識別・構造検査では協調しない変更を排除できないため、
+後処理まで書き込みとDDLを外部で調整してください。不確定・部分失敗の後は、保持されたステージと
+公開ジャーナルを確認してから改めてレビューし、再実行します。
+共有API、Schema XML、YAML形式は変わりません。
+[対応範囲と制限](../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
+
+## TIMESTAMP、DATETIME、SMALLDATETIMEの値はLocalDateTime {#timestamp-datetime-and-smalldatetime-values-are-localdatetime}
+
+`DataType.TIMESTAMP`、`DataType.DATETIME`、`DataType.SMALLDATETIME` のJavaクラスを
+`java.sql.Timestamp` または `java.util.Date` から `java.time.LocalDateTime` に変更しました。
+行の値、変換後のパラメーター、Parquetの `TIMESTAMP` の値、型ハンドラーで読む値も変わるため、
+`java.sql.Timestamp` や `java.util.Date` へのキャストを置き換えてください。タイムゾーンのない
+日時は夏時間で存在しない時刻でもずれなくなり、`DATETIME` でミリ秒より下の桁が落ちなくなりました。
+
+Db2、Dr.Sum、HiRDB、Informix、Phoenix、SAP ASE、SAP HANA、Verticaでは、引き続き
+`useSqlTimestamp()` によりドライバーと `java.sql.Timestamp` で受け渡しますが、行の値は
+`LocalDateTime` を保持します。MySQLとMariaDBの `DATETIME` パラメーターは、JVMやセッションの
+タイムゾーンで壁時計時刻がずれないよう引き続き文字列で送ります。`DataType.TIMESTAMPVERSION` は
+`java.sql.Timestamp` から `java.time.Instant` に変更し、ドライバーとは `java.sql.Timestamp` で
+受け渡します。`DataType.valueOf(java.sql.Timestamp.class)` と
+`DataType.valueOf(java.util.Date.class)` は引き続き `DataType.TIMESTAMP` と
+`DataType.DATETIME` に対応付けます。
+
+## DATEの値はLocalDate {#date-values-are-localdate}
+
+`DataType.DATE` のJavaクラスを `java.sql.Date` から `java.time.LocalDate` に変更しました。
+行の値、変換後のパラメーター、Parquetの `DATE` の値、型ハンドラーで読む値も変わるため、
+`java.sql.Date` へのキャストを置き換えてください。`DATE` の値と `DataType.DATE` の既定値は、
+JVMのタイムゾーンに依存しなくなりました。
+
+Db2、Dr.Sum、HiRDB、Informix、SAP ASE、SAP HANA、Verticaでは、引き続き
+`DateType.useSqlDate()` によりドライバーと `java.sql.Date` で受け渡しますが、行の値は
+`LocalDate` を保持します。`DataType.valueOf(java.sql.Date.class)` は引き続き
+`DataType.DATE` に対応付けます。
+
+## TIMEの値はLocalTime {#time-values-are-localtime}
+
+`DataType.TIME` のJavaクラスを `java.sql.Time` から `java.time.LocalTime` に変更しました。
+行の値、変換後のパラメーター、型ハンドラーで読む値も変わるため、`java.sql.Time` へのキャストを
+置き換えてください。`TIME` の値を読み書きしても小数秒は失われません。列の桁数を超える値は
+データベースに渡り、データベース自身の規則で丸めまたは切り捨てが行われます。
+
+Db2、Dr.Sum、HiRDB、Informix、MDB、SAP ASE、SAP HANA、Verticaでは、引き続きドライバーと
+`java.sql.Time` で受け渡すため、ミリ秒より下の桁は失われます。これらのDialectでは `sqlapp-jdbc` の
+ファイル取り込みもミリ秒より下の `TIME` 値を切り捨てずにエラーにします。MySQLとMariaDBの
+`TIME` のうち00:00:00から23:59:59.999999の範囲外の値は、`LocalTime` で保持できないため、
+読み取り時にエラーになります。SQL Serverの `TIME` パラメーターは文字列で送ります。
+そうしないとドライバーが `DATETIME` として丸めるためです。
+
+Parquetの入出力で `TIME` の小数秒を保持するようになりました。`DataType.valueOf(Class)` は
+`OffsetTime`、`OffsetDateTime`、`ZonedDateTime` を `VARCHAR` ではなくタイムゾーン付きの型に
+対応付けます。`TIME`、`TIMESTAMP`、`DATETIME`、`SMALLDATETIME` の既定値は、
+JVMのタイムゾーンに依存しなくなりました。
+
+
+## MariaDBのユーザー識別と作成 {#mariadb-user-identities-and-provisioning}
+
+MariaDB 10.0以降のユーザー読み取りは、引用したユーザー名＋ホストを名前として保持し、
+同名・別ホストのアカウントと匿名アカウントを区別するようになりました。
+10.0.5以降はクエリからロールを除外し、`mysql.user` のUser・Hostに加えis_roleへの
+SELECT権限が必要です。それより前のクエリはis_roleを参照しません。
+既存のメタデータ名、エクスポート、フィンガープリントが変わる場合があります。
+旧形式の名前を変換するには、保持されたhostとMySqlAccount.nameで組み合わせ、ホストを推測しないでください。
+
+10.0以降でUser用のネイティブCREATE／DROPファクトリを登録します。
+CREATEは実行時に指定した空でない平文のUser.passwordを必要とし、mysql_native_passwordを選択します。
+生成SQLにはネイティブ認証用ハッシュが含まれるため、資格情報として保護してください。
+平文による検証が必要なサーバーでは、この形式を拒否する場合があります。
+メタデータと既定のXMLには再利用できる資格情報がないため、XMLの読み込み後にパスワードを再指定します。
+共有モデルとXML形式は変わりません。
+
+CREATEは未対応のアカウント設定を黙って捨てず、拒否します。
+パスワードアカウントの作成に対応するもので、認証プラグイン、TLS・リソース・パスワードのポリシー、
+ロック・有効期限の状態は復元しません。DROPは完全なアカウント識別だけを必要とし、
+既存セッションを終了しません。所属・権限は別途復元してください。
+[ユーザーの対応範囲と必要権限](../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
+
+## MariaDBのロール作成・削除 {#mariadb-role-creation-and-deletion}
+
+MariaDB 10.0.5以降で、Role用のネイティブCREATE／DROPファクトリを登録するようになりました。
+それより前のバージョンは未対応のままです。既存のレジストリからRoleごとにSQLを生成します。
+ロール名はユーザー／ホストのアカウントではなく、ホストを持たない識別子です。
+共有モデルとSchema XML形式は変わりません。CREATEではRole.grantable=trueを拒否し、
+委譲権限は各RoleMemberのadminフラグで表します。
+
+CREATEはWITH ADMIN CURRENT_USERを明示し、作成者への所属を追加します。
+所属・権限の復元前にロールを作成してください。正確に復元するには、必要な付与を適用した後で、
+元のスナップショットにない作成者の所属を明示的にREVOKEする必要もあります。
+DROPは権限・所属を削除しますが、保存された既定ロール名と既存セッションの状態は変えません。
+CREATE／DROPには対応するDB管理権限が必要で、メタデータのSELECT権限だけでは実行できません。
+[ロールの作成・削除の対応範囲](../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
 
 ## MariaDBのテーブル・列権限メタデータ {#mariadb-table-and-column-privilege-metadata}
 

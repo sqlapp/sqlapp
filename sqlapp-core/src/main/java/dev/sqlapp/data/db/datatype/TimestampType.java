@@ -19,6 +19,10 @@
 
 package dev.sqlapp.data.db.datatype;
 
+import java.time.LocalDateTime;
+
+import dev.sqlapp.data.converter.Converters;
+
 /**
  * TIMESTAMPを表す型
  * 
@@ -38,10 +42,25 @@ public class TimestampType extends AbstractPrecisionType<TimestampType> {
 		this.setDataType(DataType.TIMESTAMP);
 		initialize(dataTypeName);
 		setLiteral("{ts '", "'}");
+		this.setJdbcTypeHandler(new JavaTimeJdbcTypeHandler<>(this.getDataType().getJdbcType(), LocalDateTime.class,
+				Converters.standard().getConverter(LocalDateTime.class)));
 		this.setCreateFormat(this.getDataType().toString() + "(", ")");
 		if (this.getDataType().matchName(dataTypeName)) {
 			this.addColumnTypeMatcher("TIMESTAMP", "(\\s+WITHOUT\\s+TIME\\s*ZONE)?");
 		}
+	}
+
+	/**
+	 * Exchanges values with the driver as {@link java.sql.Timestamp}, for drivers
+	 * that are not known to support {@link LocalDateTime}. Rows still hold
+	 * {@link LocalDateTime}.
+	 *
+	 * @return this
+	 */
+	public TimestampType useSqlTimestamp() {
+		this.setJdbcTypeHandler(Converters.standard().getConverter(java.sql.Timestamp.class),
+				Converters.standard().getConverter(LocalDateTime.class));
+		return this;
 	}
 
 	/*

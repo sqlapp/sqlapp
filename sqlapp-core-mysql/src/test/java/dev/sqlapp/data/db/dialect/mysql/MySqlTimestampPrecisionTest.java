@@ -1,7 +1,7 @@
 package dev.sqlapp.data.db.dialect.mysql;
 
 import static org.junit.jupiter.api.Assertions.*;
-import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.datatype.DataType;
@@ -22,8 +22,8 @@ class MySqlTimestampPrecisionTest {
 				assertEquals("TIMESTAMP(" + precision + ")",
 						dialect.createSqlBuilder().addTypeDefinition(column).toString());
 				var value = column.getConverter().convertObject("2026-11-18 12:34:56.123456");
-				assertEquals(Timestamp.class, value.getClass());
-				assertEquals(123456000, ((Timestamp) value).getNanos());
+				assertEquals(Instant.class, value.getClass());
+				assertEquals(123456000, ((Instant) value).getNano());
 			}
 		}
 	}

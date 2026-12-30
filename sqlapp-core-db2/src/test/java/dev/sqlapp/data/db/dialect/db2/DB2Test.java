@@ -111,7 +111,14 @@ public class DB2Test {
 		assertEquals(DataType.VARCHAR, dbType.getDataType());
 		dbType = dialect.getDbDataTypes().getDbType(DataType.VARCHAR, 40000);
 		assertEquals(DataType.CLOB, dbType.getDataType());
-		// VARCHAR
+		// NVARCHAR
+		dbType = dialect.getDbDataTypes().getDbType(DataType.NVARCHAR, 100);
+		assertEquals(DataType.NVARCHAR, dbType.getDataType());
+		dbType = dialect.getDbDataTypes().getDbType(DataType.NVARCHAR, 16350);
+		assertEquals(DataType.NVARCHAR, dbType.getDataType());
+		dbType = dialect.getDbDataTypes().getDbType(DataType.NVARCHAR, 20000);
+		assertEquals(DataType.NCLOB, dbType.getDataType());
+		// NCLOB
 		dbType = dialect.getDbDataTypes().getDbType(DataType.NCLOB);
 		assertEquals(DataType.NCLOB, dbType.getDataType());
 		// LONGVARCHAR

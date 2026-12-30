@@ -65,6 +65,8 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 
 	/** Operation of a plan. */
 	public enum Operation {
+		/** Initialize an empty non-partitioned table as a RANGE-partitioned table. */
+		INITIALIZE_TABLE,
 		CREATE_PARTITION,
 		/**
 		 * Create a partition and move the rows of its range out of the default
@@ -159,7 +161,14 @@ public record PartitionApprovedPlan(DatabaseIdentity identity, List<ApprovedPare
 	 *         the partitions to detach
 	 */
 	public static List<ApprovedOperation> operations(PartitionPlan plan) {
-		List<ApprovedOperation> result = new ArrayList<>(finalizes(plan));
+		List<ApprovedOperation> result = new ArrayList<>();
+		if (plan.initialization() != null) {
+			PlannedInitialization init = plan.initialization();
+			result.add(new ApprovedOperation(Operation.INITIALIZE_TABLE, 1, init.schemaName(), init.tableName(),
+					init.lowerTyped(), init.upperTyped(),
+					init.preconditions().stream().map(PartitionPrecondition::status).toList()));
+		}
+		result.addAll(finalizes(plan));
 		result.addAll(creates(plan));
 		int order = 1;
 		for (PlannedPartition expiry : plan.expiries()) {

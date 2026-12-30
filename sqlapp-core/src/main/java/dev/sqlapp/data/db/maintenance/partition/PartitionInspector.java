@@ -84,6 +84,48 @@ public interface PartitionInspector {
 	}
 
 	/**
+	 * Checks dialect-specific preconditions for initializing an empty
+	 * non-partitioned table according to {@code policy} (key/subpartition column
+	 * types, PK/UK alignment, foreign keys, indexes, storage engine, etc.).
+	 *
+	 * @param table  non-partitioned table
+	 * @param policy policy with {@link PartitionPolicy#partitionBy()} set
+	 * @param tables tables read from the database
+	 * @return issues found, empty when initialization can proceed
+	 */
+	default List<PartitionPlanIssue> validateInitialization(Table table, PartitionPolicy policy,
+			Collection<Table> tables) {
+		return List.of(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+				PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+				"Empty-table partition initialization is not supported for this database"));
+	}
+
+	/**
+	 * Checks dialect-specific consistency of an already-partitioned table against
+	 * {@code policy}'s {@code partitionBy} and {@code subpartitionBy} settings.
+	 *
+	 * @param parent      already-partitioned table
+	 * @param policy      policy
+	 * @param resolvedKey resolved RANGE partition key
+	 * @return issues found, empty when the table matches the policy
+	 */
+	default List<PartitionPlanIssue> validateExistingPartitioning(Table parent, PartitionPolicy policy,
+			PartitionKey resolvedKey) {
+		return List.of();
+	}
+
+	/**
+	 * Catalog-aware overload of
+	 * {@link #validateExistingPartitioning(Table, PartitionPolicy, PartitionKey)}
+	 * for dialects (such as PostgreSQL) where child partitions and subpartitions
+	 * are separate {@link Table} entries in {@code tables}.
+	 */
+	default List<PartitionPlanIssue> validateExistingPartitioning(Table parent, PartitionPolicy policy,
+			PartitionKey resolvedKey, Collection<Table> tables) {
+		return validateExistingPartitioning(parent, policy, resolvedKey);
+	}
+
+	/**
 	 * @param parent partitioned table
 	 * @param tables tables read from the database. A dialect that keeps partitions
 	 *               inside {@code parent} may not use them.

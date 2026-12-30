@@ -62,4 +62,18 @@ class OracleDataTypeMatrixTest {
 			assertTrue(ddl.contains(expectedSql), context + "\n" + ddl);
 		}
 	}
+
+	@org.junit.jupiter.api.Test
+	void nvarcharLengthsStayNational() {
+		var dialect = DialectResolver.getInstance().getDialect("oracle", 19, 0, null);
+		assertEquals("NVARCHAR2(10)", dialect.createSqlBuilder()
+				.addTypeDefinition(new Column("C").setDataType(DataType.NVARCHAR).setLength(10)).toString()
+				.toUpperCase(Locale.ROOT));
+		assertEquals("NVARCHAR2(4000)", dialect.createSqlBuilder()
+				.addTypeDefinition(new Column("C").setDataType(DataType.NVARCHAR).setLength(4000)).toString()
+				.toUpperCase(Locale.ROOT));
+		assertEquals("NCLOB", dialect.createSqlBuilder()
+				.addTypeDefinition(new Column("C").setDataType(DataType.NVARCHAR).setLength(5000)).toString()
+				.toUpperCase(Locale.ROOT));
+	}
 }

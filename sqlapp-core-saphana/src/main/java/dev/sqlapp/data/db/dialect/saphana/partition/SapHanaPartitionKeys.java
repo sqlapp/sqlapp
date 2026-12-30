@@ -186,6 +186,29 @@ public final class SapHanaPartitionKeys {
 	}
 
 	/**
+	 * Resolves a single-column RANGE partition key for initializing a non-partitioned
+	 * SAP HANA column table.
+	 *
+	 * @param table      ordinary table
+	 * @param columnName partition key column name
+	 * @return the recognized column key
+	 * @throws PartitionKey.UnsupportedKeyException when the column is missing or
+	 *                                              has an unsupported type
+	 */
+	public static Key forInitialization(Table table, String columnName) {
+		if (table == null || columnName == null || columnName.isBlank()) {
+			throw new PartitionKey.UnsupportedKeyException("partitionBy column is required");
+		}
+		Column column = findColumn(table, unquote(columnName.trim()));
+		Class<?> colClass = columnValueClass(column);
+		if (colClass == null) {
+			throw new PartitionKey.UnsupportedKeyException(
+					"SAP HANA partition key must be a DATE, SECONDDATE or TIMESTAMP column: " + column.getName());
+		}
+		return new Key(Function.COLUMN, column, colClass, null);
+	}
+
+	/**
 	 * Recognizes the partition key of an SAP HANA RANGE-partitioned table.
 	 *
 	 * @param table table with its columns and partitioning

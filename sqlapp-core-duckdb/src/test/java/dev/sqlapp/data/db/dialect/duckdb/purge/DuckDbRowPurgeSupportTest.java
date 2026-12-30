@@ -44,4 +44,11 @@ class DuckDbRowPurgeSupportTest {
 		assertEquals(2, session.queryTimeoutSeconds(Duration.ofMillis(1500)));
 		assertEquals(0, session.queryTimeoutSeconds(Duration.ZERO));
 	}
+
+	@Test
+	void recommendsColumnarBatchSizeAndWarns() {
+		assertEquals(50000, DuckDbRowPurgeSupport.COLUMNAR_BATCH_SIZE);
+		assertEquals(dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue.Code.COLUMN_STORE_TABLE,
+				DuckDbRowPurgeSupport.COLUMN_STORE.code());
+	}
 }

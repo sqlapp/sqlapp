@@ -20,5 +20,7 @@ final class MySqlTimestampVersionType extends TimestampType {
 					info.setLength(precision == null ? "0" : precision);
 				}));
 		setCreateFormat("TIMESTAMP({p})").setLiteral("'", "'").setDefaultPrecision(0);
+		setJdbcTypeHandler(dev.sqlapp.data.converter.Converters.standard().getConverter(java.sql.Timestamp.class),
+				dev.sqlapp.data.converter.Converters.standard().getConverter(java.time.Instant.class));
 	}
 }

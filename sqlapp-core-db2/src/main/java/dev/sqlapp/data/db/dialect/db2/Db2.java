@@ -159,15 +159,18 @@ public class Db2 extends Dialect {
 				.setDefaultPrecision(34).setCreateFormat("DECFLOAT(", ")").addColumnTypeMatcher("DECFLOAT");
 		// Date
 		getDbDataTypes().addDate(type -> {
+			type.useSqlDate();
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentDateFunction());
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {
+			type.useSqlTime();
 			type.setCreateFormat("TIME");
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimeFunction());
 		});
 		// Timestamp
 		getDbDataTypes().addTimestamp(type -> {
+			type.useSqlTimestamp();
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimestampFunction());
 		});
 		// Decimal

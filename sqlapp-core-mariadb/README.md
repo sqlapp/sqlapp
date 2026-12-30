@@ -1,5 +1,247 @@
 # MariaDB dialect enhancement
 
+## Index maintenance
+
+MariaDB 10.5+ supports explicit, whole-table InnoDB rebuilds through the normal
+planMaintenance / applyMaintenance workflow:
+
+```yaml
+indexes:
+  - id: rebuild-orders
+    tables: [app.orders]
+    strategy: REBUILD
+```
+
+A permanent, unpartitioned InnoDB table is one operation covering its data and
+all indexes. Native ALTER TABLE FORCE with ALGORITHM=INPLACE and LOCK=NONE keeps
+the definition and refuses unsupported online shapes; there is no automatic
+lock escalation. Explicit offline execution needs INDEX_REBUILD_OFFLINE and
+uses LOCK=EXCLUSIVE. Short metadata locks are still required online. PROCESS,
+metadata visibility and effective ALTER privileges are required. MariaDB does
+not supply logical per-index fragmentation; reports leave these metrics null
+and threshold policies are rejected. No statistics-update operation is added.
+
+Catalog reads are set-based (two statements for inventory or selected IDs).
+A per-operation SHOW CREATE TABLE check detects session temporary shadows,
+which catalogs before 11.2 cannot expose. IDs are checked before execution;
+cooperative maintenance run locks do not fence external DDL. Coordinate DDL
+through completion and pin one server. DDL commits independently; a timeout or
+lost connection can have an uncertain outcome, so inspect the table and records
+before retrying. Replication, Galera, failover and crash behavior are untested.
+See the [guide](../docs/gradle-plugin/index-maintenance.md#mariadb) for policies,
+permissions and limits. Shared APIs add an optional strategy and TABLE unit;
+existing YAML retains its previous behavior. See [upgrade notes](../docs/upgrading.md#explicit-index-rebuild-strategy).
+
+Verification on 2026-12-30: MariadbIndexMaintenanceDockerTest passed on local
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 containers with Connector/J 4.0.0, plus
+lower_case_table_names=1 on 10.5.29. It covers command planning/approval/apply,
+one operation for multiple indexes, generated columns/CHECK/unique constraints,
+auto-increment state, quoted Japanese names, online/offline permission, PROCESS
+and ALTER denial, temporary shadows, metadata lock timeout, cooperative locks,
+identity drift and constant inventory query counts. Exact 10.5.0 gating is
+unit-tested only; no external database, crash, replication or failover was used.
+
+## Verified table replacement
+
+MariaDB 10.6.1+ supports the existing JDBC_DIRECT transfer path with:
+
+```yaml
+targetPreparation: TABLE_REPLACE
+schemaMode: REQUIRE_EXISTING
+verify: true
+```
+
+Use an existing permanent, unpartitioned InnoDB target, with all selected
+tables in one schema. The target connection must select a default database for
+the transfer checkpoint table. The standard transfer entry point reviews the
+originals and random stage names, creates native LIKE clones, copies and
+verifies every stage, then publishes one table at a time. No new configuration
+or API is required. STAGED_REPLACE retains its transactional meaning.
+
+Publication exchanges target and stage using one three-leg RENAME TABLE
+statement; the original table is retained under the stage name. InnoDB table
+IDs and normalized native CREATE definitions are checked before/after the
+exchange. Only the table name and dynamic AUTO_INCREMENT counter are excluded
+from the definition fingerprint; columns, indexes, generated columns, CHECKs
+and table options remain checked. Clones whose definition differs are rejected.
+After every table is published, the shared workflow removes the old stages
+with recorded-ID guards. Native name-bound privileges remain name-bound.
+Views referencing the unchanged target name continue to resolve to that name.
+
+Incoming/outgoing foreign keys, triggers, partitions, temporary tables (including
+shadows), views as targets, system-versioned tables and other engines are
+rejected. Operations require auto-commit and no active transaction, including
+one started manually while auto-commit is enabled. SELECT and TRIGGER must be
+granted directly at global/schema/table scope to prove complete metadata
+visibility; role-only grants for those two permissions are not accepted.
+PROCESS is required for the InnoDB identity/dependency catalogs. Normal CREATE,
+ALTER, DROP and INSERT permissions are also needed for cloning/exchange/cleanup.
+Grant permissions on the selected schema so random stage names are covered.
+
+Object/dependency/permission inspections are batched. One SHOW CREATE TABLE per
+existing object is the exception: MariaDB has no bulk equivalent containing all
+engine options, and pre-11.2 catalogs do not expose temporary-table shadows.
+For existing objects, inspection uses eight fixed queries plus one definition query per
+table; no extra queries are issued for individual columns or indexes.
+SHOW CREATE temporarily pins its own quoting/SQL mode using SET STATEMENT;
+session settings are restored by the server. DDL metadata-lock waits are bounded
+to five seconds; cooperative publishers use nonblocking, sorted advisory locks.
+
+These are optimistic ID/DDL guards, not exclusion of arbitrary writers or DDL.
+Quiesce external writes and schema changes through publication AND cleanup.
+Use a pinned single-server connection endpoint: IDs are server-local, and
+failover/load-balanced/Galera or replicated publication is not qualified.
+Locks coordinate this provider only. Late noncooperating DDL can change the
+object between checks and RENAME/DROP; no compare-and-swap guarantee is claimed.
+An uncertain publication retains evidence rather than rolling back or deleting
+old stages automatically. A job is atomic per table, never across all tables.
+Copy/verification failure preserves original targets. On publication/cleanup
+failure, inspect retained names, IDs, Outcome and publication-state.json before
+fresh review/retry; do not assume earlier publications were rolled back.
+
+The 10.6.1 dialect boundary is explicit: include the patch version when resolving
+10.6 offline. 10.6.0 and unqualified 10.6 retain the previous 10.5 branch; 10.7+
+inherits the new branch without changing its partition capabilities. Numeric
+TINYINT(1) variants use the same boundary. MySQL and other products do not
+inherit this provider. Shared interfaces, Schema XML and YAML formats are unchanged.
+See [RENAME TABLE](https://mariadb.com/docs/server/reference/sql-statements/data-definition/rename-table)
+and [atomic DDL](https://mariadb.com/docs/server/reference/sql-statements/data-definition/atomic-ddl).
+
+On 2026-12-30, `MariadbTablePublicationLifecycleDockerTest` passed on disposable
+10.6.28, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0; 10.6.28 was also
+run with lower_case_table_names=1, and 10.5.29 was verified to reject publication.
+Tests cover quoted/Unicode names, auto-increment/generated/CHECK/index clones,
+views, ID/DDL drift, query counts, temporary shadows, unsupported dependencies
+and engines, transaction rejection, permissions, cooperative races, lock-wait
+failure and detection of late noncooperating DDL with retained old rows.
+The standard transfer command completes verified publication and guarded cleanup
+on 10.6/12.1, and retains originals/stages after an injected copy failure.
+The exact 10.6.1 introduction boundary is unit-tested only. No server-crash,
+replication, Galera or failover test was run, and no external database was used.
+
+## Sequence batch fetch
+
+MariaDB's 10.3+ sequence-capable dialects support batch fetch through the
+existing high-level generator:
+
+```java
+var sequence = new Sequence("order_ids").setSchemaName("app");
+try (var generator = new SequenceValueGenerator(connection, dialect, sequence)) {
+    var values = generator.generateValues(2501);
+}
+```
+
+The generator uses at most 1,000 values per JDBC query, so 2,501 values use
+three queries. SequenceGetter is also supported for cached individual reads.
+The underlying SEQUENCE_NEXT_VALUES factory binds one integer count through
+context and fetches actual NEXT VALUE FOR results. Direct queries can exceed
+1,000; the row generator covers every positive Java int. Zero or negative
+direct SQL counts return no rows and consume no values. Use nonnegative int
+counts with the high-level APIs.
+
+The query uses constant rows, without recursive CTEs, helper tables, a selected
+default database when the schema is specified, or the separate SEQUENCE
+row-generator storage engine. It does not change session recursion settings.
+Rows are ordered and materialized before evaluating NEXT VALUE FOR, preserving
+the native sequence order within the returned batch. Names are always quoted;
+omitting the schema uses the connection's default database. INSERT on the
+sequence is required; SELECT alone is insufficient.
+
+Returned values are not extrapolated from model metadata, so non-unit/negative
+increments, CYCLE and large values retain server semantics. The generator checks
+the final count and rejects null/incomplete results. It does not change the
+Schema sequence's stored nextValue, cache, increment or bounds. Explicit
+sequence preallocation for non-identity columns is enabled; AUTO_INCREMENT and
+identity-sequence preallocation are unchanged. Other database products and
+shared API/XML formats are unchanged.
+
+A batch is not an atomic reservation of a contiguous range. Concurrent callers
+and server caches may produce gaps; CYCLE can repeat values. Rollback does not
+return consumed values. Exhaustion, permission errors, missing sequences and
+other server failures propagate; an unsuccessful batch may already have
+consumed values and must not be retried on the assumption that nothing changed.
+The factory does not read or alter sequence state before each request.
+See [NEXT VALUE FOR](https://mariadb.com/docs/server/reference/sql-structure/sequences/sequence-functions/next-value-for-sequence_name)
+and [sequence overview](https://mariadb.com/docs/server/reference/sql-structure/sequences/sequence-overview).
+
+On 2026-12-30, `MariadbSequenceBatchDockerTest` passed on disposable 10.3.39,
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. Coverage includes
+quoted cross-schema names without a default database, zero/negative direct
+counts, a direct 1,001-row query, 2,501 values in three queries, cached reads,
+non-unit/negative increments, ascending/descending CYCLE, exhaustion during a
+batch, signed 64-bit values, unsigned values beyond Long on 11.8/12.1,
+rollback, missing objects, INSERT versus SELECT permission, SQL modes and two
+concurrent cached connections. Recursion was disabled in the main connection.
+The early 10.3 dialect boundary and numeric variants are unit-tested only;
+replicated/multi-primary deployments and failover were not run. No external or
+production database was used.
+
+## User creation and deletion
+
+MariaDB 10.0+ generates CREATE/DROP for User. Supply an explicitly quoted user
+and host, and a nonempty plaintext password at runtime for CREATE:
+
+```java
+var user = new User(MySqlAccount.name("reader", "localhost"));
+user.setPassword(runtimePassword);
+var registry = dialect.createSqlFactoryRegistry();
+var create = registry.createSqlRequired(user, SqlType.CREATE);
+var drop = registry.createSqlRequired(user, SqlType.DROP);
+```
+
+CREATE selects mysql_native_password explicitly and derives its native verifier
+from the supplied UTF-8 password using the JDK digest provider. The SQL contains
+the verifier, not plaintext, and is independent of NO_BACKSLASH_ESCAPES and
+old_passwords. The verifier and generated SQL are still credentials: protect
+them and do not publish or log them. A server requiring plaintext password
+validation may reject verifier-based creation; its error is propagated.
+Null/empty passwords, NUL and invalid Unicode fail without echoing the value.
+An existing hash passed to User.setPassword is treated as plaintext, not reused.
+
+This is provisioning with an explicitly supplied password, not authentication
+configuration restoration. Metadata and default Schema XML never supply
+passwords, verifiers, plugins or alternative authentication methods. Reattach
+runtime credentials to an XML-loaded User before CREATE. Socket/PAM/ed25519,
+multiple authentication methods, TLS requirements, resource limits, lock/expiry
+policy and password-policy round trips are outside this implementation.
+Admin, lock/expiry dates, external identity, default schema and specifics other
+than host are rejected on CREATE rather than silently ignored. Restore
+memberships and privileges separately after creating users and roles.
+
+The dedicated user reader uses one query on `mysql.user`, retaining quoted
+user-plus-host identities and host in `specifics`. Same-named accounts on
+different hosts remain distinct; anonymous users retain their empty user name.
+From 10.0.5 the query excludes roles with is_role; the earlier query does not
+reference that column. SELECT on User and Host is required, plus is_role from
+10.0.5. Neither credential columns nor one query per account is needed.
+Use the reader's setObjectName with a complete quoted account for one host,
+or a raw user name for all its hosts. Blank filters fail; quote an anonymous
+account explicitly. Missing SELECT permission fails the read.
+
+CREATE/DROP operate on one account, without OR REPLACE, IF EXISTS/IF NOT EXISTS,
+CASCADE or FORCE. Missing accounts on DROP and existing accounts on CREATE
+fail on the server. DROP needs no password and does not terminate existing
+sessions or remove schema objects owned by the user. CREATE requires global
+CREATE USER or INSERT on the mysql database; DROP requires global CREATE USER
+or DELETE on that database. Read-only metadata permissions do not authorize
+these operations. ALTER/rename, automatic grant reconciliation and one-call
+Catalog provisioning are outside this scope. Other products and the shared
+model/XML format are unchanged.
+See [CREATE USER](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/create-user),
+[native password authentication](https://mariadb.com/docs/server/reference/plugins/authentication-plugins/authentication-plugin-mysql_native_password)
+and [DROP USER](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/drop-user).
+
+On 2026-12-30, `MariadbUserDockerTest` passed on disposable 10.0.38, 10.1.48,
+10.3.39, 10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0.
+It covers native creation/login with quoted, Unicode, backslash and newline
+passwords; old_passwords=1 and NO_BACKSLASH_ESCAPES; host-specific and anonymous
+accounts; role exclusion; XML without credentials; deletion/recreation and
+membership/default/privilege replay; duplicate/missing accounts; filters;
+column-limited metadata SELECT; and denied CREATE/DROP. The pre-10.0.5 catalog
+path and numeric dialect variants are unit-tested only. No external or
+production database was used. Password-validation plugins and external or
+alternative authentication methods were not tested.
+
 ## Table, view and column privileges
 
 MariaDB 10.0+ reads explicit table/view and column grants through the Catalog
@@ -48,6 +290,55 @@ grant options, column grant-option scope, history deletion on 10.3+,
 XML/revoke/regrant, NO_BACKSLASH_ESCAPES, filters and column-limited SELECT
 permissions. The pre-role catalog path is unit-tested only; no external or
 production database was used.
+
+## Role creation and deletion
+
+MariaDB 10.0.5+ generates CREATE/DROP for the existing Role model:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+var role = new Role("reader");
+var create = registry.createSqlRequired(role, SqlType.CREATE);
+var drop = registry.createSqlRequired(role, SqlType.DROP);
+```
+
+SQL uses the raw, hostless role name as one quoted identifier. An at-sign is
+part of the name, not a user/host separator. Blank names, NUL, and the reserved
+PUBLIC/NONE names fail explicitly. CREATE rejects Role.grantable=true: ADMIN
+OPTION belongs to each RoleMember edge. No shared model or XML format changes
+are required, and other database products retain their existing factories.
+
+Generated CREATE explicitly uses WITH ADMIN CURRENT_USER, MariaDB's default:
+the creator receives an ADMIN OPTION membership. Role definitions do not carry
+memberships or object privileges; restore those separately after creating all
+roles. For an exact snapshot, keep creator edges while applying the required
+grants, then explicitly revoke any automatically created creator edges absent
+from the source snapshot. No automatic privilege reconciliation is performed.
+Existing user accounts and target schema objects are still prerequisites.
+
+CREATE/DROP operate on one role and omit OR REPLACE and IF EXISTS/IF NOT EXISTS.
+An existing role on CREATE, missing role on DROP, or insufficient permission is
+a server error. CREATE needs global CREATE USER or INSERT on the mysql
+database; DROP needs global CREATE USER or DELETE on the mysql database.
+The existing role reader needs SELECT on User and is_role in `mysql.user` and
+retains its single-query implementation. Metadata permissions do not permit
+creation or deletion by themselves.
+
+DROP removes the role's privileges and membership edges. It does not clear
+saved default-role names or deactivate the role in existing sessions. Use the
+explicit default-role operation when a saved default must be cleared. Role
+renaming/ALTER and one-call Catalog provisioning are outside this scope.
+See [CREATE ROLE](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/create-role)
+and [DROP ROLE](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/drop-role).
+
+On 2026-12-30, `MariadbRoleDockerTest` passed on disposable 10.0.38, 10.1.48,
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. It covers
+hostless names with quotes, at-signs, non-ASCII characters and backslashes;
+creation, metadata/XML, deletion, recreation, nested/user memberships and
+privilege restoration; creator-edge reconciliation; duplicate/missing roles;
+NO_BACKSLASH_ESCAPES; metadata filters and column-limited SELECT; and denied
+CREATE/DROP. The exact 10.0.5 introduction boundary and numeric dialect
+variants are unit-tested only. No external or production database was used.
 
 ## Role memberships
 

@@ -16,9 +16,12 @@
   製品には対応していません。
 - **SQL Server 2016 以降と Azure SQL。** SQL Server 2017 と 2022 で試験済みです。SQL Server 2016 と
   Azure SQL では試験していません。
-- **MySQL 5.7 以降。** 5.7、8.0、8.4、9 で試験済みです。Aurora MySQL、TiDB、OceanBase など
+- **MySQL 5.7 以降。** 5.7、8.0、8.4、9 で試験済みです。Aurora MySQL、OceanBase など
   MySQL と互換の製品には対応していません。
 - **MariaDB 10.5 以降。** 10.5、11.4、11.8 で試験済みです。
+- **TiDB 7.5 以降(7.x と 8.x)。** v7.5.6 と v8.5.4 で試験済みです。`AUTO_INCREMENT` の
+  利用状況(`HLT001`、`HLT002`)を検査します。TiDB はカタログにシーケンスの現在位置を公開しないため、
+  ユーザーシーケンスは判定不能として報告されます。
 - **Oracle Database 12c 以降。** 18c XE と 23ai Free で試験済みです。12c、19c、21c とスタンバイでは
   試験していません。Diagnostics Pack のビューは読みません。
 
@@ -54,7 +57,7 @@ checkDatabaseHealth {
 | `HLT006` | トランザクション ID またはマルチトランザクション ID を `wraparoundWarnAtPercent` 以上使っている | `WARNING` | PostgreSQL |
 | `HLT007` | 同じく `wraparoundErrorAtPercent` 以上使っている | `ERROR` | PostgreSQL |
 | `HLT008` | 制約が検証されていない。既存の行が違反している可能性がある | `WARNING` | PostgreSQL、SQL Server、Oracle |
-| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | MariaDB 以外のすべて。MySQL では 8.0.16 以降の CHECK 制約 |
+| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | MariaDB と TiDB 以外のすべて。MySQL では 8.0.16 以降の CHECK 制約 |
 
 シーケンスの上限は、シーケンス自身の範囲と、値を入れる列の型の範囲のうち最も狭いものです。`integer` 列に
 値を入れる `bigint` シーケンスは、列の上限に近づいた時点で報告します。分かるのは `DEFAULT` がその
@@ -144,8 +147,9 @@ MySQL は、`foreign_key_checks = 0` でロードした後などに、既存の�
   `VIEW DEFINITION` を付与してください。ほかの権限は不要です。
 - **SQL Server:** 列のデフォルトがスキーマなしでシーケンスを参照し、同じ名前のシーケンスが複数の
   スキーマにある場合、それらのシーケンスは判定不能になります。
-- **MySQL と MariaDB:** サーバーは、権限のないテーブルをエラーなしで省きます。`*.*` の `SELECT` を、直接またはデフォルト
+- **MySQL、MariaDB、TiDB:** サーバーは、権限のないテーブルをエラーなしで省きます。`*.*` の `SELECT` を、直接またはデフォルト
   ロールで付与してください。
+- **TiDB:** `information_schema.SEQUENCES` は現在のシーケンス位置を公開しないため、ユーザーシーケンスは判定不能として報告されます。必要に応じて `excludeObjects` で除外するか、`failOnIndeterminate = false` を設定してください。
 - **MySQL と MariaDB:** 先頭の列の値ごとに行へ番号を振る MyISAM や Aria のテーブルは、次の値がカタログに
   ないため、その列は判定不能になります。
 - **MariaDB:** `SELECT` 権限のないシーケンスは判定不能になります。

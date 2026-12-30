@@ -44,6 +44,8 @@ class YugabytePartitionMaintenanceTest {
 		assertTrue(operations.contains(PartitionOperation.DROP_TABLE));
 		assertTrue(operations.contains(PartitionOperation.CREATE_HASH));
 		assertFalse(operations.contains(PartitionOperation.DETACH_CONCURRENTLY));
+		assertTrue(operations.contains(PartitionOperation.INITIALIZE));
+		assertTrue(operations.contains(PartitionOperation.INITIALIZE_HASH_SUBPARTITION));
 		// verified on 2025.2.0.0 and 2026.1.2.0 with table-level locks
 		assertTrue(operations.contains(PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS));
 		assertNotNull(dialect.createPartitionInspector());

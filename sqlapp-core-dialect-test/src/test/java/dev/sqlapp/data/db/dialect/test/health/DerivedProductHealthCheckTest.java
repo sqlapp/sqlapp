@@ -4,6 +4,7 @@ package dev.sqlapp.data.db.dialect.test.health;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 
@@ -30,6 +31,26 @@ import dev.sqlapp.data.db.dialect.yugabyte.Yugabyte15;
 class DerivedProductHealthCheckTest {
 
 	@Test
+	void mariaDbIndexMaintenanceDoesNotLeakToOtherMySqlProducts() {
+		assertNotNull(DialectResolver.getInstance().getDialect("MariaDB",10,5,0).createIndexMaintenanceSupport());
+		for (final var dialect : List.of(new AuroraMySql80(),new AuroraMySql84(),new TiDb75(),new OceanBaseMySql43(),
+				DialectResolver.getInstance().getDialect("MySQL",8,4,0),
+				DialectResolver.getInstance().getDialect("MariaDB",10,3,0)))
+			assertNull(dialect.createIndexMaintenanceSupport());
+	}
+
+	@Test
+	void mariaDbTablePublicationDoesNotLeakToOtherMySqlProducts() {
+		assertNotNull(dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.resolve(
+				DialectResolver.getInstance().getDialect("MariaDB",10,6,1)));
+		for (final var dialect : List.of(new AuroraMySql80(),new AuroraMySql84(),new TiDb75(),new OceanBaseMySql43(),
+				DialectResolver.getInstance().getDialect("MySQL",8,4,0),
+				DialectResolver.getInstance().getDialect("MariaDB",10,6,0)))
+			assertThrows(IllegalArgumentException.class,
+					() -> dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.resolve(dialect));
+	}
+
+	@Test
 	void derivedProductsAreNotSupported() {
 		assertNotNull(DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0, null).createHealthCatalogReader());
 		assertNotNull(DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0, null).createIndexUsageReader());
@@ -45,21 +66,24 @@ class DerivedProductHealthCheckTest {
 	void productsCompatibleWithMySqlAreNotSupported() {
 		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createIndexUsageReader());
 		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createHealthCatalogReader());
-		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new TiDb75(),
+		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(),
 				new OceanBaseMySql43())) {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
 		}
-		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new TiDb75(),
+		for (final Dialect dialect : List.of(new AuroraMySql80(), new AuroraMySql84(),
 				new OceanBaseMySql43())) {
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
+		// TiDB has its own health check and index usage readers instead of inheriting MySQL's.
+		assertNotEquals("MySqlHealthCatalogReader", new TiDb75().createHealthCatalogReader().getClass().getSimpleName());
+		assertNotEquals("MySqlIndexUsageReader", new TiDb75().createIndexUsageReader().getClass().getSimpleName());
 	}
 
 	@Test
 	void slowQueryReportOfMySqlIsNotInherited() {
 		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createSlowQueryReader());
 		// Products with a reader of their own do not use the one of MySQL
-		for (final Dialect dialect : List.of(new OceanBaseMySql43(),
+		for (final Dialect dialect : List.of(new OceanBaseMySql43(), new TiDb75(),
 				DialectResolver.getInstance().getDialect("MariaDB", 11, 8, null))) {
 			assertNotEquals("MySqlSlowQueryReader", dialect.createSlowQueryReader().getClass().getSimpleName());
 		}

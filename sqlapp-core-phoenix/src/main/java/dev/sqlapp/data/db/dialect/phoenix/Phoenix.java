@@ -185,6 +185,7 @@ public class Phoenix extends Dialect {
 		});
 		// Timestamp
 		getDbDataTypes().addTimestamp(type -> {
+			type.useSqlTimestamp();
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimestampFunction());
 		});
 		// Decimal

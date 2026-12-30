@@ -51,7 +51,7 @@ Empty untyped input and untyped all-NULL columns require explicit Schema types.
 | Binary types | BINARY; values must be byte arrays |
 | DECIMAL / NUMERIC | BINARY DECIMAL with explicit precision and scale |
 | DATE | Epoch-day DATE |
-| TIME | Local TIME(NANOS); fractional input TIME is rejected because the Schema TIME value cannot preserve it |
+| TIME | Local TIME(NANOS), including fractional seconds |
 | TIMESTAMP / DATETIME | Local TIMESTAMP(NANOS), with checked signed INT64 range (approximately 1677–2262) |
 
 NULL, empty text and empty binary remain distinct. Output fields are optional;

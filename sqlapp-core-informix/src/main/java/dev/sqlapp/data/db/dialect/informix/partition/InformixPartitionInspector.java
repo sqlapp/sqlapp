@@ -17,6 +17,7 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.Table;
@@ -37,6 +38,18 @@ public class InformixPartitionInspector implements PartitionInspector {
 
 	/** Informix 11.70+ / 12.10+ / 14.10+ identifiers are limited to 128 bytes. */
 	public static final int MAX_IDENTIFIER_BYTES = 128;
+
+	@Override
+	public List<PartitionPlanIssue> validateInitialization(Table table, PartitionPolicy policy,
+			Collection<Table> tables) {
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (!table.getInherits().isEmpty()) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+					"Informix partition maintenance does not support typed subtables (UNDER)"));
+		}
+		return issues;
+	}
 
 	@Override
 	public List<PartitionPlanIssue> validateTable(Table parent, Collection<Table> tables) {

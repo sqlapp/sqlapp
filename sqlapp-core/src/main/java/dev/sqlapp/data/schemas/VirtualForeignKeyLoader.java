@@ -104,7 +104,7 @@ public class VirtualForeignKeyLoader {
 		}, (pair, table) -> {
 			return getColumns(pair, pair.getFrom(), table);
 		}, (pair, table) -> {
-			return getColumns(pair, pair.getFrom(), table);
+			return getColumns(pair, pair.getTo(), table);
 		});
 	}
 

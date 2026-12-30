@@ -92,6 +92,9 @@ public class NumberConverter extends AbstractConverter<Number> {
 	 */
 	public NumberConverter setDefaultClass(Class<? extends Number> defaultClass) {
 		checkMutable();
+		if (Number.class.equals(defaultClass)) {
+			throw new IllegalArgumentException("defaultClass must be a concrete Number subclass, not Number.class");
+		}
 		this.defaultClass = defaultClass;
 		return this;
 	}
@@ -117,6 +120,9 @@ public class NumberConverter extends AbstractConverter<Number> {
 	public boolean equals(Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof NumberConverter)) {
 			return false;

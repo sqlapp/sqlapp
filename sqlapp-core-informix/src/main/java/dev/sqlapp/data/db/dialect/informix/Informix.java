@@ -119,19 +119,23 @@ public class Informix extends Dialect {
 		});
 		// Date
 		getDbDataTypes().addDate(type -> {
+			type.useSqlDate();
 			type.setDefaultValueLiteral(getCurrentDateFunction());
 		});
 		// DateTime
 		getDbDataTypes().addDateTime("DATETIME YEAR TO SECOND", type -> {
+			type.useSqlTimestamp();
 			type.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});
 		// Time
 		getDbDataTypes().addTime("DATETIME HOUR TO SECOND", type -> {
+			type.useSqlTime();
 			type.setCreateFormat("DATETIME HOUR TO SECOND");
 			type.setDefaultValueLiteral(getCurrentTimeFunction());
 		});
 		// Time
 		getDbDataTypes().addTimestamp("DATETIME YEAR TO FRACTION", type -> {
+			type.useSqlTimestamp();
 			type.setCreateFormat("DATETIME YEAR TO FRACTION(5)").setDefaultValueLiteral(getCurrentTimestampFunction())
 					.setDefaultPrecision(5).setMaxPrecision(5);
 		});

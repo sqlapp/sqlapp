@@ -127,7 +127,7 @@ class ExcelImportTest {
 		final var midnight = new ExcelReader.Cell("1", "display", date.toLocalDate().atStartOfDay());
 		final var row = table.newRow();
 		values.put(row, values.normalize(midnight));
-		assertEquals(java.sql.Date.valueOf(date.toLocalDate()), row.get("day"));
+		assertEquals(date.toLocalDate(), row.get("day"));
 	}
 
 	@Test
@@ -209,7 +209,7 @@ class ExcelImportTest {
 				() -> numbers.put(row, numbers.normalize(new ExcelReader.Cell("12.345", "12.3", null))));
 		final var time = LocalDateTime.of(2026, 12, 20, 1, 2, 3, 123_000_000);
 		dates.put(row, dates.normalize(new ExcelReader.Cell("0", "date", time)));
-		assertEquals(java.sql.Timestamp.valueOf(time), row.get("d"));
+		assertEquals(time, row.get("d"));
 		assertThrows(ImportValues.InvalidException.class,
 				() -> dates.put(row, dates.normalize(new ExcelReader.Cell("0", "date", time.plusNanos(1)))));
 	}

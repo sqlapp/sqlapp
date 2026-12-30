@@ -202,13 +202,17 @@ public final class IndexPlanner {
 	 * Decides for one index partition.
 	 */
 	public static IndexPlanItem decide(IndexPolicy policy, IndexEnvironment environment, IndexMeasurement m) {
-		String excluded = exclusion(m);
+		String excluded = exclusion(m, policy.strategy() == IndexPolicy.Strategy.REBUILD);
 		if (excluded != null) {
 			return new IndexPlanItem(m, Action.EXCLUDED, false, false, null, null, List.of(excluded));
 		}
 		if (m.measurementRows() != 1) {
 			return new IndexPlanItem(m, Action.INVALID, false, false, null, null,
 					List.of(m.measurementRows() + " leaf IN_ROW_DATA rows were measured; exactly 1 is expected"));
+		}
+		if (policy.strategy() == IndexPolicy.Strategy.REBUILD) {
+			return rebuild(policy, environment, m, "strategy: REBUILD (no fragmentation or page threshold)",
+					new ArrayList<>(), false);
 		}
 		if (m.pageCount() < policy.minPageCount()) {
 			return new IndexPlanItem(m, Action.NONE, false, false, null,
@@ -313,7 +317,7 @@ public final class IndexPlanner {
 		return null;
 	}
 
-	private static String exclusion(IndexMeasurement m) {
+	private static String exclusion(IndexMeasurement m, boolean explicitRebuild) {
 		if (m.hypothetical()) {
 			return "hypothetical index";
 		}
@@ -324,10 +328,11 @@ public final class IndexPlanner {
 			return "disabled or invalid index: REBUILD would enable it again";
 		}
 		return switch (m.kind()) {
+		case TABLE -> explicitRebuild ? null : "whole-table rebuild requires strategy: REBUILD";
 		case HEAP -> "heap: not an index";
 		case COLUMNSTORE -> "columnstore index: needs row-group rules";
 		case CLUSTERED, NONCLUSTERED -> m.measured() ? null : "not measured";
-		default -> m.kind().name().toLowerCase(Locale.ROOT) + " index: different maintenance rules";
+		case XML, SPATIAL, HASH, OTHER -> m.kind().name().toLowerCase(Locale.ROOT) + " index: different maintenance rules";
 		};
 	}
 
@@ -335,8 +340,11 @@ public final class IndexPlanner {
 		return String.format(Locale.ROOT, "%.1f", value);
 	}
 
-	/** The kinds of index that are maintained. */
+	/** The index kinds and whole-table units eligible for maintenance. */
 	public static boolean maintainable(IndexKind kind) {
-		return kind == IndexKind.CLUSTERED || kind == IndexKind.NONCLUSTERED;
+		return switch (kind) {
+		case CLUSTERED, NONCLUSTERED, TABLE -> true;
+		case HEAP, COLUMNSTORE, XML, SPATIAL, HASH, OTHER -> false;
+		};
 	}
 }

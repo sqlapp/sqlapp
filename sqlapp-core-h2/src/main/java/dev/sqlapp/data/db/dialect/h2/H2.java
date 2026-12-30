@@ -179,15 +179,11 @@ public class H2 extends Dialect {
 		});
 		// SamllDateTime(TIMESTAMPと同じ)
 		getDbDataTypes().addSmallDateTime(type -> {
-			type.setDefaultValueLiteral(getCurrentTimestampFunction())
-					.setStandardConverter(Converters.standard().getConverter(java.sql.Timestamp.class))
-					.setStandardFormatter(Converters.standard().getConverter(java.sql.Timestamp.class));
+			type.setDefaultValueLiteral(getCurrentTimestampFunction());
 		});
 		// DateTime(TIMESTAMPと同じ)
 		getDbDataTypes().addDateTime(type -> {
-			type.setDefaultValueLiteral(getCurrentTimestampFunction())
-					.setStandardConverter(Converters.standard().getConverter(java.sql.Timestamp.class))
-					.setStandardFormatter(Converters.standard().getConverter(java.sql.Timestamp.class));
+			type.setDefaultValueLiteral(getCurrentTimestampFunction());
 		});
 		// Timestamp
 		getDbDataTypes().addTimestamp(type -> {

@@ -1,6 +1,8 @@
 /* Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.informix.partition;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -12,8 +14,11 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.Table;
@@ -58,7 +63,37 @@ public class InformixPartitionDdlFactory implements PartitionDdlFactory {
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_UNBOUNDED,
 				PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS, PartitionOperation.DETACH,
-				PartitionOperation.DROP_TABLE);
+				PartitionOperation.DROP_TABLE, PartitionOperation.INITIALIZE);
+	}
+
+	@Override
+	public PartitionKey resolveInitializationKey(Table table, Column column) {
+		InformixPartitionKeys.Key key = InformixPartitionKeys.forInitialization(table,
+				column == null ? null : column.getName());
+		Class<?> valueClass = key.kind() == InformixPartitionKeys.Key.Kind.DATE ? LocalDate.class : LocalDateTime.class;
+		return PartitionKey.column(key.columnName(), valueClass);
+	}
+
+	@Override
+	public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey partitionKey,
+			List<PlannedPartition> initialPartitions) {
+		if (initialPartitions == null || initialPartitions.isEmpty()) {
+			throw new IllegalArgumentException("At least one initial partition is required for " + table.getName());
+		}
+		InformixPartitionKeys.Key key = InformixPartitionKeys.forInitialization(table, policy.partitionBy());
+		String dbspace = resolveInitDbspace(table, policy);
+		InformixSqlBuilder builder = builder();
+		builder._add("ALTER FRAGMENT ON TABLE ").name(table, true)._add(" INIT FRAGMENT BY EXPRESSION ");
+		for (int i = 0; i < initialPartitions.size(); i++) {
+			if (i > 0) {
+				builder._add(", ");
+			}
+			PlannedPartition planned = initialPartitions.get(i);
+			builder._add("PARTITION ")._add(quote(planned.name()))._add(" (");
+			appendRangePredicate(key, planned.bound(), builder);
+			builder._add(") IN ")._add(quote(dbspace));
+		}
+		return List.of(new SqlOperation(builder.toString(), SqlType.ALTER, table));
 	}
 
 	@Override
@@ -186,6 +221,16 @@ public class InformixPartitionDdlFactory implements PartitionDdlFactory {
 			return key.toSql(value.value());
 		}
 		return "'" + value.literal().replace("'", "''") + "'";
+	}
+
+	private static String resolveInitDbspace(Table table, PartitionPolicy policy) {
+		if (policy != null && !CommonUtils.isEmpty(policy.fileGroup())) {
+			return policy.fileGroup();
+		}
+		if (table != null && !CommonUtils.isEmpty(table.getTableSpaceName())) {
+			return table.getTableSpaceName();
+		}
+		return "rootdbs";
 	}
 
 	private static String resolveDbspace(Table parent, Table partition) {

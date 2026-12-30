@@ -4,6 +4,7 @@ package dev.sqlapp.data.db.command.javaschema;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,6 +39,126 @@ import dev.sqlapp.jdbc.client.SchemaDeclarationException;
 import dev.sqlapp.jdbc.client.SqlappJdbcClient;
 
 class GenerateJavaSchemaCommandTest {
+	@DbTable("EVENTS")
+	@dev.sqlapp.jdbc.client.DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo", ahead = 3, retention = 12)
+	public record PartitionedEvent(@DbId long id, @DbId @DbColumn(value = "EVENT_TIME", scale = 6) java.time.LocalDateTime createdAt) {}
+
+	@DbTable("EVENTS")
+	@dev.sqlapp.jdbc.client.DbPartitioning(property = "createdAt", timeZone = "UTC",
+		subpartitionBy = @dev.sqlapp.jdbc.client.DbSubpartitioning(property = "tenantId", count = 8))
+	public record SubpartitionedEvent(@DbId long id,
+		@DbId @DbColumn(value = "EVENT_TIME", scale = 6) java.time.LocalDateTime createdAt,
+		@DbId @DbColumn("TENANT_KEY") int tenantId) {}
+
+	@Test
+	void generatesReloadableHashSubpartitionPolicy() throws Exception {
+		var command = command("subpartitions", SubpartitionedEvent.class);
+		command.setDatabaseProduct("PostgreSQL");
+		command.setDatabaseVersion("17");
+		command.run();
+		var file = directory.resolve("subpartitions/maintenance.yaml");
+		var text = Files.readString(file);
+		var policies = dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile.read(file.toFile()).partitions();
+		assertEquals(command.getResult().partitionPolicies(), policies);
+		assertEquals("TENANT_KEY", policies.getFirst().subpartitionBy().column());
+		assertEquals(8, policies.getFirst().subpartitionBy().count());
+		command.run();
+		assertEquals(text, Files.readString(file));
+	}
+
+	@Test
+	void generatesReloadableMaintenanceAndRemovesObsoletePolicies() throws Exception {
+		var command = command("partitions", PartitionedEvent.class);
+		command.setDatabaseProduct("PostgreSQL");
+		command.setDatabaseVersion("17");
+		command.run();
+		var file = directory.resolve("partitions/maintenance.yaml");
+		var text = Files.readString(file);
+		var policies = dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile.read(file.toFile()).partitions();
+		assertEquals(command.getResult().partitionPolicies(), policies);
+		assertEquals("EVENT_TIME", policies.getFirst().partitionBy());
+		assertNull(policies.getFirst().expiry());
+		command.run();
+		assertEquals(text, Files.readString(file));
+		var ordinary = command("partitions", Department.class);
+		ordinary.setDatabaseProduct("PostgreSQL");
+		ordinary.setDatabaseVersion("17");
+		ordinary.run();
+		assertFalse(Files.exists(file));
+		command.run();
+		var invalid = command("partitions", InvalidVirtualInput.class);
+		assertThrows(SchemaDeclarationException.class, invalid::run);
+		assertFalse(Files.exists(file));
+	}
+
+	@DbTable("VIRTUAL_EMP")
+	@DbForeignKey(name = "FK_VIRTUAL_DEPT", properties = "deptId", references = Department.class, virtual = true)
+	public record VirtualEmployee(@DbId int id, int deptId) {}
+
+	@DbTable("VIRTUAL_EMP")
+	@DbForeignKey(name = "FK_VIRTUAL_DEPT", properties = "deptId", references = Department.class)
+	public record PhysicalEmployee(@DbId int id, int deptId) {}
+
+	@DbTable("INVALID")
+	public record InvalidVirtualInput(@DbId int id, String missingLength) {}
+
+	@Test
+	void switchingPhysicalAndVirtualKeysGeneratesOnlyTheRequiredDdl() throws Exception {
+		final var physical = command("physical", Department.class, PhysicalEmployee.class);
+		physical.setDatabaseProduct("HSQL Database Engine");
+		physical.setDatabaseVersion("2.7");
+		physical.run();
+		final var virtual = command("logical", Department.class, VirtualEmployee.class);
+		virtual.setBaselineFile(file("physical/candidate-schema.xml"));
+		virtual.setManagedScopeFile(file("physical/managed-scope.yaml"));
+		virtual.run();
+		final String drop = Files.readString(directory.resolve("logical/schema-changes.sql")).toUpperCase();
+		assertTrue(drop.contains("DROP CONSTRAINT"), drop);
+		assertFalse(drop.contains("ADD CONSTRAINT"), drop);
+		final var restored = command("restored", Department.class, PhysicalEmployee.class);
+		restored.setBaselineFile(file("logical/candidate-schema.xml"));
+		restored.setManagedScopeFile(file("logical/managed-scope.yaml"));
+		restored.run();
+		final String add = Files.readString(directory.resolve("restored/schema-changes.sql")).toUpperCase();
+		assertTrue(add.contains("FOREIGN KEY"), add);
+		assertFalse(add.contains("DROP CONSTRAINT"), add);
+	}
+
+	@Test
+	void virtualRelationshipsGenerateIndexesAndReloadableDefinitions() throws Exception {
+		final var command = command("virtual", Department.class, VirtualEmployee.class);
+		command.setDatabaseProduct("HSQL Database Engine");
+		command.setDatabaseVersion("2.7");
+		command.run();
+		final String sql = Files.readString(directory.resolve("virtual/schema-changes.sql"));
+		assertFalse(sql.toUpperCase().contains("FOREIGN KEY"), sql);
+		assertTrue(sql.toUpperCase().contains("CREATE INDEX"), sql);
+		final Path relationships = directory.resolve("virtual/foreignkey/java-schema.txt");
+		assertEquals("PUBLIC.VIRTUAL_EMP(DEPT_ID) -> PUBLIC.DEPT(ID)\n", Files.readString(relationships));
+		final var candidate = (dev.sqlapp.data.schemas.Catalog) command.getResult().candidate();
+		final var employee = candidate.getSchemas().get("PUBLIC").getTables().get("VIRTUAL_EMP");
+		assertTrue(employee.getConstraints().getForeignKeyConstraints().get(0).isVirtual());
+		employee.getConstraints().removeIf(c -> c instanceof dev.sqlapp.data.schemas.ForeignKeyConstraint);
+		new dev.sqlapp.data.schemas.VirtualForeignKeyLoader().load(candidate, relationships.getParent().toFile());
+		final var loaded = employee.getConstraints().getForeignKeyConstraints().get(0);
+		assertEquals("DEPT_ID", loaded.getColumns().get(0).getName());
+		assertEquals("ID", loaded.getRelatedColumns().get(0).getName());
+		assertTrue(loaded.isVirtual());
+		final var repeat = command("repeat", Department.class, VirtualEmployee.class);
+		repeat.setBaselineFile(file("virtual/candidate-schema.xml"));
+		repeat.setManagedScopeFile(file("virtual/managed-scope.yaml"));
+		repeat.run();
+		assertTrue(Files.readString(directory.resolve("repeat/schema-changes.sql")).isBlank());
+		assertEquals(Files.readString(relationships), Files.readString(directory.resolve("repeat/foreignkey/java-schema.txt")));
+		// Reusing an output directory must not leave obsolete virtual relationships.
+		final var physical = first("virtual");
+		physical.run();
+		assertEquals("", Files.readString(relationships));
+		command.run();
+		final var invalid = command("virtual", InvalidVirtualInput.class);
+		assertThrows(SchemaDeclarationException.class, invalid::run);
+		assertFalse(Files.exists(relationships));
+	}
 
 	@DbTable("DEPT")
 	public record Department(@DbId int id, @DbColumn(length = 30, nullable = DbNullability.NOT_NULL) String name) {

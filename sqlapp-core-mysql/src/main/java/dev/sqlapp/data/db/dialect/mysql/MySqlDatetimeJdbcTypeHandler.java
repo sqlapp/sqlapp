@@ -1,50 +1,37 @@
 package dev.sqlapp.data.db.dialect.mysql;
 
+import java.sql.JDBCType;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
-import java.sql.ResultSet;
-import java.sql.SQLDataException;
-import java.sql.Timestamp;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeFormatterBuilder;
+import java.time.temporal.ChronoField;
+import java.util.Locale;
 
-import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.data.db.datatype.DefaultJdbcTypeHandler;
+import dev.sqlapp.data.converter.Converters;
+import dev.sqlapp.data.db.datatype.JavaTimeJdbcTypeHandler;
 
-final class MySqlDatetimeJdbcTypeHandler extends DefaultJdbcTypeHandler {
-	private static final long serialVersionUID = 1L;
+/**
+ * Binds DATETIME as text so wall-clock fields are not shifted by the JVM or
+ * session time zone, and reads LocalDateTime directly.
+ */
+final class MySqlDatetimeJdbcTypeHandler extends JavaTimeJdbcTypeHandler<LocalDateTime> {
+	private static final DateTimeFormatter TEXT = new DateTimeFormatterBuilder().appendPattern("uuuu-MM-dd HH:mm:ss")
+			.appendFraction(ChronoField.NANO_OF_SECOND, 0, 9, true).toFormatter(Locale.ROOT);
 
 	MySqlDatetimeJdbcTypeHandler() {
-		super(DataType.TIMESTAMP);
-	}
-
-	@Override
-	public Object getObject(final ResultSet rows, final int index) throws SQLException {
-		return toTimestamp(rows.getObject(index, LocalDateTime.class));
-	}
-
-	@Override
-	public Object getObject(final ResultSet rows, final String label) throws SQLException {
-		return toTimestamp(rows.getObject(label, LocalDateTime.class));
-	}
-
-	private static Timestamp toTimestamp(final LocalDateTime value) throws SQLException {
-		if (value == null) {
-			return null;
-		}
-		final Timestamp timestamp = Timestamp.valueOf(value);
-		if (!timestamp.toLocalDateTime().equals(value)) {
-			throw new SQLDataException("DATETIME cannot be represented as a local JDBC Timestamp: " + value, "22007");
-		}
-		return timestamp;
+		super(JDBCType.TIMESTAMP, LocalDateTime.class, Converters.standard().getConverter(LocalDateTime.class));
 	}
 
 	@Override
 	public void setObject(final PreparedStatement statement, final int index, final Object value) throws SQLException {
-		if (value instanceof Timestamp timestamp) {
-			// DATETIME stores wall-clock fields. A JDBC TIMESTAMP bind can shift them.
-			statement.setString(index, timestamp.toString());
+		final LocalDateTime dateTime = value == null ? null : getConverter().convertObject(value);
+		if (dateTime == null) {
+			super.setObject(statement, index, null);
 		} else {
-			super.setObject(statement, index, value);
+			// DATETIME stores wall-clock fields. A JDBC TIMESTAMP bind can shift them.
+			statement.setString(index, TEXT.format(dateTime));
 		}
 	}
 }

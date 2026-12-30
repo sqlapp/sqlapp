@@ -194,9 +194,10 @@ public class HiRDB extends Dialect {
 			t.addColumnTypeMatcher("FLOAT");
 			t.setCreateFormat("FLOAT");
 		});
-		getDbDataTypes().addDate(t -> t.setLiteral("DATE('", "')"));
-		getDbDataTypes().addTime(t -> t.setLiteral("TIME('", "')").setCreateFormat("TIME"));
-		getDbDataTypes().addTimestamp(t -> t.setDefaultPrecision(0).setMaxPrecision(6).setLiteral("TIMESTAMP('", "')"));
+		getDbDataTypes().addDate(t -> t.useSqlDate().setLiteral("DATE('", "')"));
+		getDbDataTypes().addTime(t -> t.useSqlTime().setLiteral("TIME('", "')").setCreateFormat("TIME"));
+		getDbDataTypes().addTimestamp(
+				t -> t.useSqlTimestamp().setDefaultPrecision(0).setMaxPrecision(6).setLiteral("TIMESTAMP('", "')"));
 		getDbDataTypes().addVarBinary("BINARY", Integer.MAX_VALUE, t -> t.setLiteral("X'", "'"));
 		getDbDataTypes().addBlob(Integer.MAX_VALUE, t -> t.setLiteral("X'", "'"));
 		getDbDataTypes().addSqlXml("XML", t -> {
@@ -667,8 +668,8 @@ public class HiRDB extends Dialect {
 					// Validate before formatting so neither the server nor a formatter loses digits.
 					switch (column.getDataType()) {
 					case DATE:
-						var date = (java.sql.Date) getDbDataType(column).getConverter().convertObject(value);
-						return date == null ? "NULL" : toStringLiteral(date.toLocalDate().toString());
+						var date = (java.time.LocalDate) getDbDataType(column).getConverter().convertObject(value);
+						return date == null ? "NULL" : toStringLiteral(date.toString());
 					case TIME:
 						var time = (java.time.LocalTime) getDbDataType(column).getConverter().convertObject(value);
 						if (time == null)
@@ -682,10 +683,10 @@ public class HiRDB extends Dialect {
 						if (precision != 0 && precision != 2 && precision != 4 && precision != 6)
 							throw new IllegalArgumentException("HiRDB TIMESTAMP precision must be 0, 2, 4 or 6: column="
 									+ column.getName() + ", value=" + value + ", precision=" + precision);
-						var converted = (java.sql.Timestamp) getDbDataType(column).getConverter().convertObject(value);
-						if (converted == null)
+						var timestamp = (java.time.LocalDateTime) getDbDataType(column).getConverter()
+								.convertObject(value);
+						if (timestamp == null)
 							return "NULL";
-						var timestamp = converted.toLocalDateTime();
 						int unit = switch ((int) precision) {
 						case 0 -> 1_000_000_000;
 						case 2 -> 10_000_000;

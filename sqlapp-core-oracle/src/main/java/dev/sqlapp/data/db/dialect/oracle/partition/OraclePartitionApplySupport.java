@@ -132,7 +132,6 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 		String owner = resolveOwner(connection, schemaName);
 		try (PreparedStatement ps = connection
 				.prepareStatement("SELECT o.OBJECT_ID, o.OWNER, o.OBJECT_NAME FROM ALL_OBJECTS o"
-						+ " JOIN ALL_PART_TABLES p ON p.OWNER = o.OWNER AND p.TABLE_NAME = o.OBJECT_NAME"
 						+ " WHERE o.OBJECT_TYPE = 'TABLE' AND UPPER(o.OWNER) = UPPER(?) AND UPPER(o.OBJECT_NAME) = UPPER(?)")) {
 			ps.setString(1, owner);
 			ps.setString(2, tableName);
@@ -143,6 +142,36 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 				return new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3));
 			}
 		}
+	}
+
+	@Override
+	public EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		String owner = resolveOwner(connection, schemaName);
+		String qualified = quote(owner) + "." + quote(tableName);
+		boolean hasRow;
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery("SELECT 1 FROM " + qualified + " FETCH FIRST 1 ROW ONLY")) {
+			hasRow = rs.next();
+		}
+		if (!hasRow) {
+			return EmptyTableCheck.ofEmpty();
+		}
+		Long approxRows = null;
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT NUM_ROWS FROM ALL_TABLES WHERE UPPER(OWNER) = UPPER(?) AND UPPER(TABLE_NAME) = UPPER(?)")) {
+			ps.setString(1, owner);
+			ps.setString(2, tableName);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					long rows = rs.getLong(1);
+					if (!rs.wasNull()) {
+						approxRows = rows;
+					}
+				}
+			}
+		}
+		return EmptyTableCheck.notEmpty(approxRows);
 	}
 
 	@Override

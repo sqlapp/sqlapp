@@ -117,7 +117,7 @@ public final class RowPurgePolicyFile {
 		RowPurgePolicy.Execution defaults = RowPurgePolicy.Execution.DEFAULT;
 		try {
 			RowPurgePolicy.Execution execution = new RowPurgePolicy.Execution(
-					(int) integer(node, "batchSize", path, 1, 100000, defaults.batchSize()),
+					batchSize(node, path, defaults.batchSize()),
 					integer(node, "maxRowsPerRun", path, 1, Long.MAX_VALUE, defaults.maxRowsPerRun()),
 					duration(node, "maxDurationPerTable", path, defaults.maxDurationPerTable()),
 					duration(node, "pauseBetweenBatches", path, defaults.pauseBetweenBatches()),
@@ -223,6 +223,22 @@ public final class RowPurgePolicyFile {
 			throw error(path + "." + key, "non-blank text is required");
 		}
 		return value.asString();
+	}
+
+	private static Integer batchSize(JsonNode node, String path, Integer fallback) {
+		JsonNode value = node.get("batchSize");
+		if (value == null) {
+			return fallback;
+		}
+		if (value.isString() && "auto".equalsIgnoreCase(value.asString())) {
+			return null;
+		}
+		if (!value.isIntegralNumber() || !value.canConvertToLong() || value.asLong() < 1
+				|| value.asLong() > RowPurgePolicy.Execution.MAX_BATCH_SIZE) {
+			throw error(path + ".batchSize",
+					"auto or an integer between 1 and " + RowPurgePolicy.Execution.MAX_BATCH_SIZE + " is required");
+		}
+		return (int) value.asLong();
 	}
 
 	private static long integer(JsonNode node, String key, String path, long min, long max, long fallback) {

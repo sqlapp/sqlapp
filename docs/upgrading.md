@@ -7,6 +7,127 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Explicit index rebuild strategy
+
+IndexPolicy adds a strategy record component and a Strategy enum. Existing
+constructors and YAML retain FRAGMENTATION behavior; record deconstruction
+patterns must include the extra component. REBUILD requires explicit tables and
+rejects measurement-only settings. IndexMeasurement.IndexKind adds TABLE for
+whole-table work; exhaustive enum switches must account for it. The shared
+IndexMaintenanceSupport adds default policy validation and execution hooks;
+existing implementations retain their behavior. Index plan JSON adds strategy,
+and TABLE items use a null index name and null measurement metrics.
+MariaDB 10.5+ now supports explicit InnoDB table rebuilds; see the
+[index maintenance guide](gradle-plugin/index-maintenance.md#mariadb).
+Schema XML and existing YAML configurations are unchanged.
+
+## MariaDB table publication and the 10.6.1 boundary
+
+MariaDB 10.6.1+ resolves to the new Mariadb10_61 dialect branch for atomic table
+publication. 10.6.0 and offline 10.6 without a patch retain Mariadb10_50; supply
+the patch version to enable TABLE_REPLACE offline. Numeric TINYINT(1) variants
+and later releases use the same boundary. Other capabilities remain inherited.
+
+Verified JDBC_DIRECT TABLE_REPLACE now supports existing, same-schema permanent
+unpartitioned InnoDB tables without foreign keys or triggers. It is per-table,
+not a whole-job transaction. Direct SELECT/TRIGGER metadata visibility and
+PROCESS are required in addition to publication DDL permissions. Quiesce writes
+and DDL externally through cleanup; optimistic identity/structure checks do not
+exclude noncooperating changes. Inspect retained stages and the publication
+journal after uncertain/partial failure before a fresh review/retry.
+Shared APIs, Schema XML and YAML formats are unchanged. See the
+[scope and limits](../sqlapp-core-mariadb/README.md#verified-table-replacement).
+
+## TIMESTAMP, DATETIME and SMALLDATETIME values are LocalDateTime
+
+The Java class of `DataType.TIMESTAMP`, `DataType.DATETIME` and `DataType.SMALLDATETIME`
+is now `java.time.LocalDateTime` instead of `java.sql.Timestamp` or `java.util.Date`. Row
+values, converted parameters, Parquet `TIMESTAMP` values and values read through the type
+handler change accordingly; replace casts to `java.sql.Timestamp` or `java.util.Date`.
+Local date-time values without a time zone no longer shift on nonexistent daylight-saving
+times, and `DATETIME` values no longer drop digits below milliseconds.
+
+Db2, Dr.Sum, HiRDB, Informix, Phoenix, SAP ASE, SAP HANA and Vertica still exchange
+`java.sql.Timestamp` with the driver through `useSqlTimestamp()`, while rows hold
+`LocalDateTime`. MySQL and MariaDB `DATETIME` parameters continue to be sent as text so
+wall-clock fields are not shifted by the JVM or session time zone. `DataType.TIMESTAMPVERSION`
+is now `java.time.Instant` instead of `java.sql.Timestamp`, and exchanges `java.sql.Timestamp`
+with the driver. `DataType.valueOf(java.sql.Timestamp.class)` and
+`DataType.valueOf(java.util.Date.class)` continue to map to `DataType.TIMESTAMP` and
+`DataType.DATETIME`.
+
+## DATE values are LocalDate
+
+The Java class of `DataType.DATE` is now `java.time.LocalDate` instead of
+`java.sql.Date`. Row values, converted parameters, Parquet `DATE` values and values read
+through the type handler change accordingly; replace casts to `java.sql.Date`. `DATE`
+values and the default value of `DataType.DATE` no longer depend on the JVM time zone.
+
+Db2, Dr.Sum, HiRDB, Informix, SAP ASE, SAP HANA and Vertica still exchange
+`java.sql.Date` with the driver through `DateType.useSqlDate()`, while rows hold
+`LocalDate`. `DataType.valueOf(java.sql.Date.class)` continues to map to `DataType.DATE`.
+
+## TIME values are LocalTime
+
+The Java class of `DataType.TIME` is now `java.time.LocalTime` instead of
+`java.sql.Time`. Row values, converted parameters and values read through the type
+handler change accordingly; replace casts to `java.sql.Time`. Fractional seconds are no
+longer lost when a `TIME` value is written or read, and a value with more digits than the
+column holds now reaches the database, which rounds or truncates it by its own rules.
+
+Db2, Dr.Sum, HiRDB, Informix, MDB, SAP ASE, SAP HANA and Vertica still exchange
+`java.sql.Time` with the driver, so digits below milliseconds are lost there; `sqlapp-jdbc`
+file import refuses sub-millisecond `TIME` values for these dialects instead of truncating
+them. Reading a
+MySQL or MariaDB `TIME` outside 00:00:00 to 23:59:59.999999 now fails with an error,
+because `LocalTime` cannot hold it. SQL Server `TIME` parameters are sent as text, because
+the driver would otherwise round them as `DATETIME`.
+
+Parquet input and output now keep fractional `TIME` values. `DataType.valueOf(Class)`
+maps `OffsetTime`, `OffsetDateTime` and `ZonedDateTime` to the types with a time zone
+instead of `VARCHAR`. The default values of `TIME`, `TIMESTAMP`, `DATETIME` and
+`SMALLDATETIME` no longer depend on the JVM time zone.
+
+
+## MariaDB user identities and provisioning
+
+MariaDB 10.0+ now reads users with quoted user-plus-host names, preserving
+same-named accounts on separate hosts and anonymous accounts. From 10.0.5 the
+user query excludes roles and needs SELECT on is_role as well as User and Host
+in `mysql.user`. The earlier query omits is_role. Existing metadata names,
+exports and fingerprints may change. To convert an older raw name, combine it
+with the retained host using MySqlAccount.name; never infer a host.
+
+Native User CREATE/DROP factories are registered from 10.0. CREATE requires
+an explicit nonempty plaintext User.password supplied at runtime and selects
+mysql_native_password. Generated SQL contains a native verifier and must be
+protected as a credential. A server requiring plaintext validation can reject
+this form. Metadata/default XML carries no reusable credentials; inject the
+password again after loading XML. The shared model and XML format are unchanged.
+
+CREATE rejects unsupported account settings rather than silently discarding
+them. This provisions password accounts; it does not reproduce authentication
+plugins, TLS/resource/password policies or lock/expiry state. DROP needs only
+the complete account identity and leaves existing sessions active. Restore
+memberships and privileges separately. See the
+[user scope and permissions](../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
+
+## MariaDB role creation and deletion
+
+MariaDB 10.0.5+ now registers native CREATE/DROP factories for Role. Earlier
+versions remain unsupported. Generate SQL from each Role through the existing
+registry; role names are raw hostless identifiers, not user/host accounts.
+The shared model and Schema XML format are unchanged. CREATE rejects
+Role.grantable=true; represent delegation with each RoleMember admin flag.
+
+CREATE explicitly uses WITH ADMIN CURRENT_USER, which adds a membership for
+the creator. Create roles before restoring memberships and privileges. Exact
+restoration also requires explicitly revoking creator edges absent from the
+source snapshot after applying the required grants. DROP removes privileges
+and edges but leaves saved default-role names and active sessions unchanged.
+CREATE/DROP need the corresponding database administrative permissions;
+SELECT-only metadata access is insufficient. See the
+[role lifecycle scope](../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
 
 ## MariaDB table and column privilege metadata
 

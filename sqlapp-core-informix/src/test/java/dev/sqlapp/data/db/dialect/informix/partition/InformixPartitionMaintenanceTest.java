@@ -73,9 +73,11 @@ class InformixPartitionMaintenanceTest {
 		assertInstanceOf(InformixPartitionInspector.class, INFORMIX.createPartitionInspector());
 		assertInstanceOf(InformixPartitionDdlFactory.class, INFORMIX.createPartitionDdlFactory());
 		assertInstanceOf(InformixPartitionApplySupport.class, INFORMIX.createPartitionApplySupport());
-		assertEquals(Set.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_UNBOUNDED,
-				PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS, PartitionOperation.DETACH,
-				PartitionOperation.DROP_TABLE), INFORMIX.createPartitionDdlFactory().supportedOperations());
+		assertEquals(
+				Set.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_UNBOUNDED,
+						PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS, PartitionOperation.DETACH,
+						PartitionOperation.DROP_TABLE, PartitionOperation.INITIALIZE),
+				INFORMIX.createPartitionDdlFactory().supportedOperations());
 		assertTrue(INFORMIX.createPartitionDdlFactory().nativeDefaultRowMove());
 		assertTrue(INFORMIX.createPartitionDdlFactory().isCreateTransactional());
 		assertFalse(INFORMIX.createPartitionDdlFactory().requiresNoTransaction(PartitionDdlFactory.DetachMode.NORMAL));

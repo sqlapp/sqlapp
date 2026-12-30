@@ -85,7 +85,7 @@ class ColumnAndDbDataTypeInvarianceTest {
 		assertEquals(baselineCsvBinary, binColumn.getFormatter().format(bytes));
 		assertEquals(baselineDisplayBin, dialect.getValueForDisplay(binColumn, bytes));
 		assertEquals(baselineDisplayBlob, dialect.getValueForDisplay(blobColumn, bytes));
-		assertEquals(SqlappConfig.getDefault().getConverters().convertString(ts),
+		assertEquals(SqlappConfig.getDefault().getConverters().convertString(ts.toLocalDateTime()),
 				dialect.getValueForDisplay(tsColumn, ts));
 	}
 
@@ -100,7 +100,7 @@ class ColumnAndDbDataTypeInvarianceTest {
 		table.getColumns().add(populatedColumn);
 		table.setDialect(dialect);
 
-		final Timestamp ts = Timestamp.valueOf("2026-12-29 10:15:30");
+		final java.time.LocalDateTime ts = java.time.LocalDateTime.of(2026, 12, 29, 10, 15, 30);
 
 		// Trigger Row.put, getConverter(), and getFormatter() before configuring SqlappConfig
 		final Row row = table.newRow();

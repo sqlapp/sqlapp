@@ -205,11 +205,11 @@ class PostgresPartitionApplySupportTest {
 	}
 
 	@Test
-	void resolvesPartitionedTablesOnly() throws SQLException {
+	void resolvesPartitionedAndOrdinaryTables() throws SQLException {
 		Scripted scripted = new Scripted((sql, p) -> p.get(1).equals("events") ? Answer.row(16400L) : Answer.none());
 		assertEquals(new TableIdentity(16400, "public", "events"),
 				support.resolveTable(scripted.connection(), "public", "events"));
-		assertTrue(scripted.log.getFirst().contains("c.relkind = 'p'"));
+		assertTrue(scripted.log.getFirst().contains("c.relkind IN ('p', 'r')"));
 		assertNull(support.resolveTable(scripted.connection(), "public", "other"));
 		assertNull(support.resolveTable(scripted.connection(), null, "events"));
 	}

@@ -85,9 +85,18 @@ public class PeriodConverter extends AbstractConverter<Period> implements Suppli
 			return Period.parse(text);
 		} catch (final DateTimeParseException e) {
 			final IntervalValue interval = IntervalValueConverter.parse(text.trim());
+			final long days = Math.addExact(interval.days(), interval.timePart().toDays());
 			return Period.of(Math.toIntExact(interval.months() / 12), (int) (interval.months() % 12),
-					Math.toIntExact(interval.days()));
+					Math.toIntExact(days));
 		}
+	}
+
+	@Override
+	public String format(final Period value) {
+		if (value == null) {
+			return null;
+		}
+		return value.toString();
 	}
 
 	/*
@@ -99,6 +108,9 @@ public class PeriodConverter extends AbstractConverter<Period> implements Suppli
 	public boolean equals(final Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof PeriodConverter)) {
 			return false;

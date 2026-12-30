@@ -804,10 +804,11 @@ public final class DateUtils {
 	 * @return 時刻型
 	 */
 	public static java.sql.Time toTime(final Calendar cal) {
-		cal.set(Calendar.YEAR, 1970);
-		cal.set(Calendar.MONTH, Calendar.JANUARY);
-		cal.set(Calendar.DATE, 1);
-		java.sql.Time t = new java.sql.Time(cal.getTimeInMillis());
+		final Calendar copy = (Calendar) cal.clone();
+		copy.set(Calendar.YEAR, 1970);
+		copy.set(Calendar.MONTH, Calendar.JANUARY);
+		copy.set(Calendar.DATE, 1);
+		java.sql.Time t = new java.sql.Time(copy.getTimeInMillis());
 		return t;
 	}
 

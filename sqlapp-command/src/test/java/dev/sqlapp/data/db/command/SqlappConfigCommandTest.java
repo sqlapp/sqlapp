@@ -145,7 +145,7 @@ class SqlappConfigCommandTest {
 		cmdIso.setOutputFileType(DataFormat.CSV);
 		cmdIso.run();
 		final String isoCsv = Files.readString(csvOut, StandardCharsets.UTF_8);
-		final String expectedIso = SqlappConfig.getDefault().getConverters().convertString(ts);
+		final String expectedIso = SqlappConfig.getDefault().getConverters().convertString(ts.toLocalDateTime());
 		assertTrue(isoCsv.contains(expectedIso), isoCsv);
 		assertTrue(isoCsv.contains(Base64.getEncoder().encodeToString(bytes)), isoCsv);
 		Files.deleteIfExists(csvOut);

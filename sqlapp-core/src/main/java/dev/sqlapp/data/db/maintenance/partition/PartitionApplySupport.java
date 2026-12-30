@@ -9,6 +9,7 @@ import java.util.Map;
 
 import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
+import dev.sqlapp.data.schemas.Table;
 
 /**
  * Database operations of applying partition maintenance. Each dialect that
@@ -26,6 +27,53 @@ public interface PartitionApplySupport extends MaintenanceSessionSupport {
 	 */
 	PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String partitionSchemaName)
 			throws SQLException;
+
+	/**
+	 * Checks, for the user of the connection, the permissions to initialize a
+	 * non-partitioned table as a partitioned table. Defaults to
+	 * {@link #checkPermissions(Connection, TableIdentity, String)}.
+	 */
+	default PermissionCheck checkInitializePermissions(Connection connection, TableIdentity parent,
+			String partitionSchemaName) throws SQLException {
+		return checkPermissions(connection, parent, partitionSchemaName);
+	}
+
+	/**
+	 * Probes whether a table is empty using a single-row check (never
+	 * {@code COUNT(*)}), returning an approximate row count from catalog statistics
+	 * when non-empty.
+	 */
+	default EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		throw new UnsupportedOperationException("Empty-table probe is not supported");
+	}
+
+	/**
+	 * Checks live-database blockers for empty-table initialization (for example,
+	 * PostgreSQL dependent views, materialized views, rules, RLS policies,
+	 * publications, or user triggers).
+	 */
+	default List<PartitionPlanIssue> checkInitializeBlockers(Connection connection, Table table, PartitionPolicy policy)
+			throws SQLException {
+		return List.of();
+	}
+
+	/**
+	 * Result of a single-row emptiness probe on a table.
+	 *
+	 * @param empty           {@code true} when the table has no rows
+	 * @param approximateRows approximate row count from catalog statistics when
+	 *                        known, or {@code null}
+	 */
+	record EmptyTableCheck(boolean empty, Long approximateRows) {
+		public static EmptyTableCheck ofEmpty() {
+			return new EmptyTableCheck(true, 0L);
+		}
+
+		public static EmptyTableCheck notEmpty(Long approximateRows) {
+			return new EmptyTableCheck(false, approximateRows);
+		}
+	}
 
 	/**
 	 * Checks, for the user of the connection, the permissions to detach partitions

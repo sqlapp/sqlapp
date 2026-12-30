@@ -160,6 +160,9 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 		return scale == null ? 0 : scale;
 	}
 
+	private static final java.time.format.DateTimeFormatter TIME_TEXT = java.time.format.DateTimeFormatter
+			.ofPattern("HH:mm:ss.nnnnnnnnn", java.util.Locale.ROOT);
+
 	@Override
 	public Object[] getRowData() throws SQLException {
 		if (currentRow == null) {
@@ -179,6 +182,11 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			} else if (value instanceof final java.time.OffsetDateTime time
 					&& getColumnType(i + 1) == microsoft.sql.Types.DATETIMEOFFSET) {
 				values[i] = microsoft.sql.DateTimeOffset.valueOf(time);
+			} else if (value instanceof final java.time.LocalDate date) {
+				values[i] = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE.format(date);
+			} else if (value instanceof final java.time.LocalTime time) {
+				// The driver parses the text, and LocalTime#toString() omits zero seconds.
+				values[i] = TIME_TEXT.format(time);
 			} else {
 				values[i] = value;
 			}
@@ -186,10 +194,16 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 		return values;
 	}
 
+	private static final java.time.format.DateTimeFormatter TIMESTAMP_TEXT = new java.time.format.DateTimeFormatterBuilder()
+			.appendPattern("uuuu-MM-dd HH:mm:ss")
+			.appendFraction(java.time.temporal.ChronoField.NANO_OF_SECOND, 0, 9, true)
+			.toFormatter(java.util.Locale.ROOT);
+
 	/**
 	 * The driver sends the text of a date-time, so {@link java.util.Date} is not
-	 * usable. Fraction digits that the column does not have are rounded away, as
-	 * the server does for an INSERT; the legacy DATETIME rejects them in a text.
+	 * usable and {@link java.sql.Timestamp} can shift nonexistent DST times.
+	 * Fraction digits that the column does not have are rounded away, as the server
+	 * does for an INSERT; the legacy DATETIME rejects them in a text.
 	 */
 	static Object timestamp(final Object value, final Integer scale) {
 		if (!(value instanceof java.util.Date) && !(value instanceof java.time.LocalDateTime)) {
@@ -202,7 +216,7 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			final long unit = Math.round(Math.pow(10, 9 - scale));
 			time = time.withNano(0).plusNanos((time.getNano() + unit / 2) / unit * unit);
 		}
-		return java.sql.Timestamp.valueOf(time);
+		return TIMESTAMP_TEXT.format(time);
 	}
 
 	private microsoft.sql.Vector vectorValue(Object value, int ordinal) throws SQLException {

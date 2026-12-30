@@ -84,7 +84,6 @@ TiDB 7.6 and later need neither statement.
   definition but not the next value, so a recreated sequence starts at its start
   value. After copying data, set `nextValue` in the model (generated as
   `RESTART WITH`) or run `SELECT SETVAL(seq, n)`.
-- User creation remains read-only; supported role and privilege SQL is described below.
 - TiDB Cloud remains unverified without an explicitly authorized disposable cluster.
 
 ### Maintenance and Transform
@@ -208,14 +207,18 @@ requests are split into several queries. A zero-size request executes no SQL.
 The server's recursion limit must allow the requested batch; lowering it causes
 an error instead of returning fabricated values.
 
-The SQL factory registry generates role creation/deletion, additive role
-grants/revocations, table/view grants, and supported global grants. Accounts must
+The SQL factory registry generates native-password user creation/deletion,
+role creation/deletion, additive role grants/revocations, table/view grants,
+and supported global grants. Accounts must
 include both user and host; use `MySqlAccount.name(user, host)` to construct them.
 Account metadata now uses this complete identity rather than a bare user name.
 **This changes TiDB user names in Schema models and XML.** Update lookups and
 saved account names before replaying old models. Credentials are never read.
-User creation and password provisioning remain separate, explicit operations;
-the dialect does not generate passwordless login accounts from metadata.
+User creation requires an explicit nonempty plaintext password via
+`User.setPassword(...)` and generates `CREATE USER ... IDENTIFIED WITH
+mysql_native_password AS '<verifier>'`; metadata and XML never supply credentials,
+and authentication/lock/expiry/schema options require separate explicit DDL.
+Explicit table renames generate `ALTER TABLE ... RENAME TO ...`.
 
 Table privileges come from `mysql.tables_priv` in one query because TiDB's
 `TABLE_PRIVILEGES` compatibility view can be empty. Global privilege reading uses
@@ -241,6 +244,23 @@ privilege reader and reject column privilege SQL. JDBC resolution includes the
 patch version; offline resolution must supply it, for example
 `getDialect("TiDB", 8, 5, 6)`. An unspecified 8.5 patch conservatively keeps
 column privileges disabled. TRIGGER privileges are rejected on every release.
+
+## Health check and index usage reporting
+
+`checkDatabaseHealth` supports TiDB 7.5 and later for `HLT001` and `HLT002`.
+It reads `AUTO_INCREMENT` columns from `information_schema.COLUMNS` and
+`information_schema.TABLES`. User sequences from `information_schema.SEQUENCES`
+are reported as indeterminate because TiDB does not expose sequence positions in
+the catalog. TiDB has no `DISABLE KEYS` indexes and does not report
+`TABLE_CONSTRAINTS.ENFORCED`, so `HLT004` and `HLT009` are not supported.
+
+`reportIndexUsage` supports TiDB 7.5 and later. On TiDB 7.5, only duplicate and
+redundant indexes are reported because `information_schema.CLUSTER_TIDB_INDEX_USAGE`
+was introduced in TiDB 8.0. On TiDB 8.0 and later, `CLUSTER_TIDB_INDEX_USAGE`
+and `CLUSTER_INFO` provide cluster-wide read counts, last access times and node
+start times. Per-index sizes and write counts are unavailable and remain unknown;
+counters synchronize periodically (`performance.index-usage-sync-lease`) and
+reset on TiDB node restarts.
 
 ## Slow query reporting
 
@@ -408,5 +428,8 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
   再作成したシーケンスは開始値から始まります。データ移行後は`nextValue`(`RESTART WITH`)または
   `SETVAL`で進めてください。
 - **追加対応。** パーティション保守、行パージ、Transform、
-  `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカに対応します。詳細と制限は上の各節を参照してください。
-  ロール・対応する権限の生成を追加しました。TiDB Cloudの実機検証は対象外です。
+  `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカ、
+  ユーザー作成/削除(`CREATE USER`/`DROP USER`)、テーブルリネーム、
+  データベースヘルスチェック(`checkDatabaseHealth`)、
+  インデックス使用状況レポート(`reportIndexUsage`)に対応します。
+  詳細と制限は上の各節を参照してください。TiDB Cloudの実機検証は対象外です。

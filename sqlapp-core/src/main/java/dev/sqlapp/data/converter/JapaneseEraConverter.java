@@ -49,7 +49,9 @@ public class JapaneseEraConverter extends AbstractConverter<JapaneseEra> impleme
 		} else if (value instanceof JapaneseEra) {
 			return (JapaneseEra) value;
 		} else if (value instanceof TemporalAccessor) {
-			if (value instanceof YearMonth) {
+			if (value instanceof java.time.Instant) {
+				return JapaneseDate.from(LOCAL_DATE_CONVERTER.convertObject(value)).getEra();
+			} else if (value instanceof YearMonth) {
 				final YearMonth cst = YearMonth.class.cast(value);
 				return JapaneseDate.from(LocalDate.of(cst.getYear(), cst.getMonthValue(), 1)).getEra();
 			} else if (value instanceof Year) {
@@ -79,6 +81,14 @@ public class JapaneseEraConverter extends AbstractConverter<JapaneseEra> impleme
 		return dateConverter;
 	}
 
+	@Override
+	public String format(final JapaneseEra value) {
+		if (value == null) {
+			return null;
+		}
+		return value.toString();
+	}
+
 	/*
 	 * (non-Javadoc)
 	 * 
@@ -88,6 +98,9 @@ public class JapaneseEraConverter extends AbstractConverter<JapaneseEra> impleme
 	public boolean equals(final Object obj) {
 		if (obj == this) {
 			return true;
+		}
+		if (!super.equals(obj)) {
+			return false;
 		}
 		if (!(obj instanceof JapaneseEraConverter)) {
 			return false;
@@ -101,22 +114,28 @@ public class JapaneseEraConverter extends AbstractConverter<JapaneseEra> impleme
 	}
 
 	protected JapaneseEra parse(final String value) {
-		if ("明治".equals(value) || "明".equals(value) || "M".equalsIgnoreCase(value)) {
+		final String trimmed = value.trim();
+		if ("明治".equals(trimmed) || "明".equals(trimmed) || "M".equalsIgnoreCase(trimmed)) {
 			return JapaneseEra.MEIJI;
 		}
-		if ("大正".equals(value) || "大".equals(value) || "T".equalsIgnoreCase(value)) {
+		if ("大正".equals(trimmed) || "大".equals(trimmed) || "T".equalsIgnoreCase(trimmed)) {
 			return JapaneseEra.TAISHO;
 		}
-		if ("昭和".equals(value) || "昭".equals(value) || "S".equalsIgnoreCase(value)) {
+		if ("昭和".equals(trimmed) || "昭".equals(trimmed) || "S".equalsIgnoreCase(trimmed)) {
 			return JapaneseEra.SHOWA;
 		}
-		if ("平成".equals(value) || "平".equals(value) || "H".equalsIgnoreCase(value)) {
+		if ("平成".equals(trimmed) || "平".equals(trimmed) || "H".equalsIgnoreCase(trimmed)) {
 			return JapaneseEra.HEISEI;
 		}
-		if ("令和".equals(value) || "令".equals(value) || "R".equalsIgnoreCase(value)) {
-			return JapaneseEra.values()[4];
+		if ("令和".equals(trimmed) || "令".equals(trimmed) || "R".equalsIgnoreCase(trimmed)) {
+			return JapaneseEra.REIWA;
 		}
-		return JapaneseEra.valueOf(value);
+		for (final JapaneseEra era : JapaneseEra.values()) {
+			if (era.toString().equalsIgnoreCase(trimmed)) {
+				return era;
+			}
+		}
+		return JapaneseEra.valueOf(trimmed);
 	}
 
 	@Override

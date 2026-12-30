@@ -107,10 +107,12 @@ public class Vertica extends Dialect {
 		});
 		// Date
 		getDbDataTypes().addDate(type -> {
+			type.useSqlDate();
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentDateFunction());
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {
+			type.useSqlTime();
 			type.setDefaultPrecision(6).setMaxPrecision(6);
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimeFunction());
 		});
@@ -121,6 +123,7 @@ public class Vertica extends Dialect {
 		});
 		// Timestamp
 		getDbDataTypes().addTimestamp(type -> {
+			type.useSqlTimestamp();
 			type.setDefaultPrecision(6).setMaxPrecision(6);
 			type.addColumnTypeMatcher(
 					new dev.sqlapp.data.db.datatype.util.SimpleColumnTypeMatcher("DATETIME", "SMALLDATETIME"));

@@ -301,6 +301,9 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 		if (!eq(this.getFormat(), con.getFormat())) {
 			return false;
 		}
+		if (this.isUseSystemZone() != con.isUseSystemZone()) {
+			return false;
+		}
 		return true;
 	}
 
@@ -486,7 +489,7 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 		if (date instanceof LocalDate) {
 			return toZonedDateTime((LocalDate) date);
 		}
-		return toZonedDateTime(LocalDateTime.of(getYear(date), getMonth(date), getDayOfMonth(date), 0, 0));
+		return toZonedDateTime(LocalDate.ofEpochDay(date.toEpochDay()));
 	}
 
 	protected ZonedDateTime toZonedDateTime(final LocalTime time) {
@@ -547,6 +550,12 @@ public abstract class AbstractJava8DateConverter<T extends Temporal, S> extends 
 		}
 		if (temporal instanceof LocalDateTime) {
 			return toZonedDateTime((LocalDateTime) temporal);
+		}
+		if (temporal instanceof YearMonth) {
+			return toZonedDateTime((YearMonth) temporal);
+		}
+		if (temporal instanceof Year) {
+			return toZonedDateTime((Year) temporal);
 		}
 		if (temporal instanceof ChronoLocalDate) {
 			return toZonedDateTime((ChronoLocalDate) temporal);

@@ -30,5 +30,9 @@ public enum PartitionOperation {
 	/** Move a detached table to another schema. */
 	ARCHIVE_TABLE,
 	/** Drop a detached table. */
-	DROP_TABLE
+	DROP_TABLE,
+	/** Initialize an empty non-partitioned table as a RANGE-partitioned table. */
+	INITIALIZE,
+	/** Initialize and maintain a RANGE-partitioned table with HASH subpartitioning. */
+	INITIALIZE_HASH_SUBPARTITION
 }

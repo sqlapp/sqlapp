@@ -6,7 +6,8 @@ import java.util.Objects;
 
 /**
  * A policy of index maintenance: which tables, and when an index is reorganized
- * or rebuilt. Thresholds are half-open percentages of fragmentation: below
+ * or rebuilt. REBUILD explicitly rebuilds eligible units without thresholds.
+ * With the default FRAGMENTATION strategy, thresholds are half-open percentages of fragmentation: below
  * {@code reorganizeFrom} nothing is done, from {@code reorganizeFrom} up to
  * (not including) {@code rebuildFrom} the index is reorganized, and from
  * {@code rebuildFrom} it is rebuilt.
@@ -21,10 +22,11 @@ import java.util.Objects;
  * @param rebuildFrom      percent from which an index is rebuilt
  * @param scanMode         the mode of {@code dm_db_index_physical_stats}
  * @param rebuild          how a rebuild runs
+ * @param strategy         FRAGMENTATION (default) or explicit REBUILD without thresholds
  * @param statementTimeout longest time of one operation
  */
 public record IndexPolicy(String id, List<String> tables, List<String> excludeTables, long minPageCount,
-		double reorganizeFrom, double rebuildFrom, ScanMode scanMode, Rebuild rebuild, Duration statementTimeout) {
+		double reorganizeFrom, double rebuildFrom, ScanMode scanMode, Rebuild rebuild, Duration statementTimeout, Strategy strategy) {
 
 	/** Default {@code minPageCount}. */
 	public static final long DEFAULT_MIN_PAGE_COUNT = 1000;
@@ -55,11 +57,42 @@ public record IndexPolicy(String id, List<String> tables, List<String> excludeTa
 		}
 		scanMode = scanMode == null ? ScanMode.LIMITED : scanMode;
 		rebuild = rebuild == null ? Rebuild.DEFAULT : rebuild;
+		strategy = strategy == null ? Strategy.FRAGMENTATION : strategy;
+		if (strategy == Strategy.REBUILD) {
+			if (tables.isEmpty()) {
+				throw new IllegalArgumentException("tables: explicit table names are required for strategy REBUILD");
+			}
+			if (minPageCount != DEFAULT_MIN_PAGE_COUNT || reorganizeFrom != DEFAULT_REORGANIZE_FROM
+					|| rebuildFrom != DEFAULT_REBUILD_FROM || scanMode != ScanMode.LIMITED) {
+				throw new IllegalArgumentException("strategy: REBUILD cannot use measurement thresholds or scanMode");
+			}
+		}
 		statementTimeout = statementTimeout == null ? DEFAULT_STATEMENT_TIMEOUT : statementTimeout;
 		if (statementTimeout.compareTo(Duration.ofSeconds(1)) < 0
 				|| statementTimeout.compareTo(Duration.ofDays(1)) > 0) {
 			throw new IllegalArgumentException("statementTimeout: must be from PT1S to P1D");
 		}
+	}
+
+	/** Threshold-based policy; the original constructor retains its behavior. */
+	public IndexPolicy(String id, List<String> tables, List<String> excludeTables, long minPageCount,
+			double reorganizeFrom, double rebuildFrom, ScanMode scanMode, Rebuild rebuild, Duration statementTimeout) {
+		this(id, tables, excludeTables, minPageCount, reorganizeFrom, rebuildFrom, scanMode, rebuild,
+				statementTimeout, Strategy.FRAGMENTATION);
+	}
+
+	/** How maintenance is selected. */
+	public enum Strategy {
+		/** Use the measured fragmentation and page thresholds. */
+		FRAGMENTATION,
+		/** Rebuild eligible indexes (or the dialect's whole-table unit), regardless of measurements. */
+		REBUILD
+	}
+
+	/** A named set of tables with the default settings of the chosen strategy. */
+	public IndexPolicy(String id, List<String> tables, Strategy strategy) {
+		this(id, tables, List.of(), DEFAULT_MIN_PAGE_COUNT, DEFAULT_REORGANIZE_FROM, DEFAULT_REBUILD_FROM,
+				null, null, null, strategy);
 	}
 
 	/** A policy for every user table with the default settings. */

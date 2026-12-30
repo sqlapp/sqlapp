@@ -81,7 +81,7 @@ public class Converters {
 	 */
 	private boolean enumEmptyToNull = false;
 
-	private boolean frozen = false;
+	private volatile boolean frozen = false;
 
 	/**
 	 * Output formats with an optional fraction of a second: nothing when it is zero
@@ -92,6 +92,13 @@ public class Converters {
 	 */
 	private static final class Formats {
 		static final DateTimeFormatter DATE_TIME = withOptionalFraction("uuuu-MM-dd HH:mm:ss", "");
+
+		static final DateTimeFormatter DATE_TIME_PARSER = new java.time.format.DateTimeFormatterBuilder()
+				.appendPattern("uuuu-M-d").optionalStart().appendLiteral('T').optionalEnd().optionalStart()
+				.appendLiteral(' ').optionalEnd().appendPattern("H:m").optionalStart().appendLiteral(':')
+				.appendPattern("s").optionalStart()
+				.appendFraction(java.time.temporal.ChronoField.NANO_OF_SECOND, 1, 9, true).optionalEnd().optionalEnd()
+				.toFormatter();
 
 		static final DateTimeFormatter ZONED_DATE_TIME = withOptionalFraction("uuuu-MM-dd HH:mm:ss", " xxxxx'['zzz']'");
 
@@ -400,11 +407,13 @@ public class Converters {
 				java.time.OffsetDateTime[].class);
 		// Instant
 		put(java.time.Instant.class,
-				InstantConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
-						, DateTimeFormatter.RFC_1123_DATE_TIME, "uuuu-M-d'T'H:m:s.SSSXXXX", "uuuu-M-d H:m:s.SSS XXXX",
-						"uuuu-M-d H:m:s.SSSXXXXX", "uuuu-M-d H:m:s.SSSX", "uuuu-M-d H:m:sXXXXX", "uuuu-M-d H:m:sX",
-						"uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS",
-						"uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d").setFormat(Formats.DATE_TIME));
+				InstantConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_INSTANT,
+						DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
+						, DateTimeFormatter.RFC_1123_DATE_TIME, Formats.DATE_TIME_PARSER, "uuuu-M-d'T'H:m:s.SSSXXXX",
+						"uuuu-M-d H:m:s.SSS XXXX", "uuuu-M-d H:m:s.SSSXXXXX", "uuuu-M-d H:m:s.SSSX",
+						"uuuu-M-d H:m:sXXXXX", "uuuu-M-d H:m:sX", "uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s",
+						"uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS", "uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d")
+						.setFormat(Formats.DATE_TIME));
 		puts(new InstantArrayConverter(this.getConverter(java.time.Instant.class)), java.time.Instant[].class);
 		// LocalDate
 		put(java.time.LocalDate.class,
@@ -415,15 +424,17 @@ public class Converters {
 		puts(new LocalDateArrayConverter(this.getConverter(java.time.LocalDate.class)), java.time.LocalDate[].class);
 		// LocalDateTime
 		put(java.time.LocalDateTime.class,
-				LocalDateTimeConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
-						, DateTimeFormatter.RFC_1123_DATE_TIME, "uuuu-M-d'T'H:m:s.SSSXXXX", "uuuu-M-d H:m:s.SSS xxxx",
-						"uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS",
-						"uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d").setFormat(Formats.DATE_TIME));
+				LocalDateTimeConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_LOCAL_DATE_TIME,
+						DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
+						, DateTimeFormatter.RFC_1123_DATE_TIME, Formats.DATE_TIME_PARSER, "uuuu-M-d'T'H:m:s.SSSXXXX",
+						"uuuu-M-d H:m:s.SSS xxxx", "uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m",
+						"uuuu-M-d H:m:s.SSS", "uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d")
+						.setFormat(Formats.DATE_TIME));
 		puts(new LocalDateTimeArrayConverter(this.getConverter(java.time.LocalDateTime.class)),
 				java.time.LocalDateTime[].class);
 		// LocalTime
 		put(java.time.LocalTime.class,
-				LocalTimeConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
+				LocalTimeConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_LOCAL_TIME, DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
 						, DateTimeFormatter.ISO_OFFSET_TIME // 10:15:30+01:00
 						, "H:m:s.SSS xxxx", "H:m:s.SSS", "H:m:s xxxx", "H:m:s", "H:m").setFormat(Formats.TIME));
 		puts(new LocalTimeArrayConverter(this.getConverter(java.time.LocalTime.class)), java.time.LocalTime[].class);
@@ -464,8 +475,8 @@ public class Converters {
 	@SuppressWarnings("unchecked")
 	public <T> T convertObject(final Object src, final Class<T> clazz) {
 		if (src != null) {
-			if (src.getClass().isEnum()) {
-				if (clazz.equals(src.getClass())) {
+			if (src instanceof Enum<?>) {
+				if (clazz.isInstance(src)) {
 					return (T) src;
 				} else if (src instanceof EnumConvertable) {
 					@SuppressWarnings("rawtypes")
@@ -802,5 +813,6 @@ public class Converters {
 	public void setEnumEmptyToNull(final boolean enumEmptyToNull) {
 		checkMutable();
 		this.enumEmptyToNull = enumEmptyToNull;
+		this.enumConverters.clear();
 	}
 }

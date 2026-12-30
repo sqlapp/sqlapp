@@ -50,7 +50,7 @@ sqlapp 自身の実行記録の後片付けを追加します。新しい種類�
 |---|---|---|---|
 | パーティション | `partitions` | パーティションの DDL: 作成、切り離し、退避、削除、デフォルトパーティションからの行の移動 | 既存: PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、SAP HANA、Db2、Informix、ClickHouse、Vertica |
 | 行パージ | `rowPurge` | 期限切れの行を分割して `DELETE` | [行パージのメンテナンス](row-purge-maintenance.md)の仕様のとおり |
-| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD` | SQL Server 2005 以降 |
+| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、MariaDB 10.5以降（明示的なInnoDB再構築） |
 | 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS` | SQL Server 2008 R2 SP2、2012 SP1 以降 |
 | 後片付け | `housekeeping` | ローカルの実行記録ディレクトリから古い sqlapp の実行記録を削除 | すべてのデータベース(ローカルファイルのみ) |
 
@@ -323,6 +323,18 @@ indexes:
 - 記録を書けない場合は、これまでどおり、その手順はデータベースを変更する前に止まります。
 
 ## 索引メンテナンス {#index-maintenance}
+
+### 明示的再構築とMariaDB {#explicit-rebuilds-and-mariadb}
+
+実装済み: IndexPolicyの任意設定strategyにREBUILDを追加しました。断片化率を推測せず、
+対応する単位を再構築します。対象表の明示が必須で、測定専用の設定は拒否し、既定は
+FRAGMENTATIONのままです。MariaDB 10.5以降では、永続・非パーティションInnoDB表ごとに
+TABLE項目を1件作り、INPLACEとNONE／EXCLUSIVEを明示してALTER TABLE FORCEを実行します。
+このSQLはDialectに置き、共有プランナーは明示的な再構築と表単位の処理だけを扱います。
+カタログ取得は一括です。11.2より前の同名一時表の検出に必要な操作ごとのSHOW CREATE TABLEが
+文書化した例外です。IDの楽観的検査と協調ロックを使うため、外部DDLの調整が必要です。
+指標は未測定でnullとして出力します。必須の未対応設定は拒否し、自動ロック強化や再試行はしません。
+制限は[公開ガイド](../gradle-plugin/index-maintenance.md#mariadb)を参照してください。
 
 ### 索引の判定 {#index-decision}
 

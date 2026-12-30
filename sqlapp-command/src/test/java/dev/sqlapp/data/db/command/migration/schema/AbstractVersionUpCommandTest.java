@@ -77,7 +77,7 @@ public abstract class AbstractVersionUpCommandTest extends AbstractDbCommandTest
 			return;
 		}
 		for (final Row row : table.getRows()) {
-			final Date val = (Date) row.get(handler.getAppliedAtColumnName());
+			final Object val = row.get(handler.getAppliedAtColumnName());
 			if (val != null) {
 				row.put(handler.getAppliedAtColumnName(), date);
 			}

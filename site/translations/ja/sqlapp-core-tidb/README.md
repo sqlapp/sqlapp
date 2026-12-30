@@ -78,7 +78,6 @@ TiDB 7.6 以降では、どちらの文も不要です。
 - **シーケンスの現在位置は読み取りません。** `information_schema.SEQUENCES` は定義を持ちますが、次の値は持ちません。
   再作成すると開始値から始まります。データのコピー後にモデルの `nextValue`（`RESTART WITH` として生成）を設定するか、
   `SELECT SETVAL(seq, n)` を実行してください。
-- ユーザー作成は読み取りのみです。対応するロール・権限 SQL は後述します。
 - 明示的に許可された使い捨てクラスターがないため、TiDB Cloud は未検証です。
 
 ### 保守と Transform {#maintenance-and-transform}
@@ -184,14 +183,18 @@ TiDB 7.5 のネイティブロードは、ローカル一時テーブルへの�
 サーバーの再帰上限は要求するバッチ件数を許容する必要があります。
 上限を下げた場合は、値を捏造せずエラーになります。
 
-SQL ファクトリーレジストリーは、ロールの作成・削除、所属の追加・取り消し、テーブル／ビュー権限、
+SQL ファクトリーレジストリーは、ネイティブパスワードによるユーザーの作成・削除、
+ロールの作成・削除、所属の追加・取り消し、テーブル／ビュー権限、
 対応するグローバル権限の SQL を生成します。アカウントにはユーザー名とホスト名の両方が必要です。
 組み立てには `MySqlAccount.name(user, host)` を使えます。
 アカウントのメタデータも、ユーザー名だけでなくこの完全な識別子を使います。
 **TiDB の Schema モデルと XML のユーザー名が変わります。**
 古いモデルを再利用する前に、名前による検索と保存済みのアカウント名を更新してください。
-認証情報は読み取りません。ユーザーの作成とパスワードの設定は別途明示的に行います。
-メタデータからパスワードなしのログイン用アカウントを生成しません。
+認証情報は読み取りません。ユーザー作成には `User.setPassword(...)` で空でない平文パスワードを明示する必要があり、
+`CREATE USER ... IDENTIFIED WITH
+mysql_native_password AS '<verifier>'` を生成します。メタデータや XML は認証情報を供給せず、
+認証・ロック・有効期限・既定スキーマなどのオプションは別途明示的な DDL で指定します。
+明示的なテーブルリネームは `ALTER TABLE ... RENAME TO ...` を生成します。
 
 TiDB の `TABLE_PRIVILEGES` は空の互換表の場合があるため、テーブル権限は `mysql.tables_priv` から
 1 クエリで取得します。グローバル権限はアカウント数によらず 3 クエリです。
@@ -216,6 +219,20 @@ JDBC からはパッチ番号まで識別します。オフライン解決でも
 `getDialect("TiDB", 8, 5, 6)` のようにパッチ番号を渡してください。
 8.5 のパッチ番号が不明な場合、列権限は無効のままです。
 TRIGGER 権限はすべての版で拒否します。
+
+## 健全性検査と索引の利用状況レポート {#health-check-and-index-usage-reporting}
+
+`checkDatabaseHealth` は TiDB 7.5 以降で `HLT001` と `HLT002` に対応します。
+`information_schema.COLUMNS` と `information_schema.TABLES` から `AUTO_INCREMENT` 列を読み取ります。
+TiDB はカタログにシーケンスの現在位置を公開しないため、`information_schema.SEQUENCES` の
+ユーザーシーケンスは判定不能として報告されます。TiDB には `DISABLE KEYS` の索引がなく、
+`TABLE_CONSTRAINTS.ENFORCED` も報告しないため、`HLT004` と `HLT009` は非対応です。
+
+`reportIndexUsage` は TiDB 7.5 以降に対応します。`information_schema.CLUSTER_TIDB_INDEX_USAGE` は
+TiDB 8.0 で導入されたため、TiDB 7.5 では重複と冗長な索引だけを報告します。
+TiDB 8.0 以降では、`CLUSTER_TIDB_INDEX_USAGE` と `CLUSTER_INFO` からクラスター全体の読み取り回数、
+最終アクセス時刻、ノード起動時刻を取得します。索引ごとのサイズと書き込み回数は取得できないため不明のままです。
+カウンターは定期的に同期され（`performance.index-usage-sync-lease`）、TiDB ノードの再起動でリセットされます。
 
 ## スロークエリーレポート {#slow-query-reporting}
 
@@ -367,5 +384,8 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
   再作成したシーケンスは開始値から始まります。データ移行後は`nextValue`(`RESTART WITH`)または
   `SETVAL`で進めてください。
 - **追加対応。** パーティション保守、行パージ、Transform、
-  `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカに対応します。詳細と制限は上の各節を参照してください。
-  ロール・対応する権限の生成を追加しました。TiDB Cloudの実機検証は対象外です。
+  `PRE_SPLIT_REGIONS`・配置ポリシー・TTL・TiFlashレプリカ、
+  ユーザー作成/削除(`CREATE USER`/`DROP USER`)、テーブルリネーム、
+  データベースヘルスチェック(`checkDatabaseHealth`)、
+  インデックス使用状況レポート(`reportIndexUsage`)に対応します。
+  詳細と制限は上の各節を参照してください。TiDB Cloudの実機検証は対象外です。

@@ -68,6 +68,9 @@ public class PointConverter extends AbstractConverter<Point> implements Supplier
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof PointConverter)) {
 			return false;
 		}
@@ -83,7 +86,8 @@ public class PointConverter extends AbstractConverter<Point> implements Supplier
 		if (obj == null) {
 			return null;
 		}
-		return (Point) convertObject(obj);
+		final Point converted = convertObject(obj);
+		return converted == null ? null : converted.clone();
 	}
 
 	@Override

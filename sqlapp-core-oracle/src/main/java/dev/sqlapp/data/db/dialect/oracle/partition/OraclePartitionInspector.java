@@ -21,8 +21,13 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
+import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.util.CommonUtils;
 
@@ -44,10 +49,12 @@ public class OraclePartitionInspector implements PartitionInspector {
 			return List.of();
 		}
 		List<PartitionPlanIssue> issues = new ArrayList<>();
-		if (partitioning.getSubPartitioningType() != null) {
+		if (partitioning.getSubPartitioningType() != null
+				&& partitioning.getSubPartitioningType() != PartitioningType.Hash) {
 			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
 					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
-					"Oracle partition maintenance does not support composite partitioning"));
+					"Oracle partition maintenance does not support " + partitioning.getSubPartitioningType()
+							+ " subpartitioning"));
 		}
 		if (!CommonUtils.isEmpty(partitioning.getSpecifics().get("INTERVAL"))
 				|| !CommonUtils.isEmpty(partitioning.getSpecifics().get("oracle.partition.interval"))) {
@@ -64,6 +71,106 @@ public class OraclePartitionInspector implements PartitionInspector {
 	}
 
 	@Override
+	public List<PartitionPlanIssue> validateInitialization(Table table, PartitionPolicy policy,
+			Collection<Table> tables) {
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (table.isCompression()) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+					"Oracle partition maintenance does not support table-level compressed tables"));
+		}
+		Column keyCol = findColumn(table, policy.partitionBy());
+		if (keyCol != null && OraclePartitionKeys.forInitialization(keyCol) == null) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_KEY, null, null,
+					"Oracle empty-table initialization supports DATE and TIMESTAMP columns, not "
+							+ keyCol.getDataType() + " on " + keyCol.getName()));
+		}
+		issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.WARNING,
+				PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+				"Oracle ALTER TABLE ... MODIFY PARTITION BY performs an implicit COMMIT before executing, which "
+						+ "releases preceding table locks; ensure no concurrent writers insert into " + table.getName()
+						+ " during initialization."));
+		return issues;
+	}
+
+	@Override
+	public List<PartitionPlanIssue> validateExistingPartitioning(Table parent, PartitionPolicy policy,
+			PartitionKey resolvedKey) {
+		Partitioning partitioning = parent.getPartitioning();
+		if (partitioning == null) {
+			return List.of();
+		}
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		SubpartitionPolicy expected = policy.subpartitionBy();
+		PartitioningType actualSubType = partitioning.getSubPartitioningType();
+		if (expected == null) {
+			if (actualSubType != null) {
+				issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+						PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+						"Table " + parent.getName() + " has " + actualSubType
+								+ " subpartitions; specify subpartitionBy in the policy to manage HASH subpartitions"));
+			}
+			return issues;
+		}
+		if (actualSubType != PartitioningType.Hash) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR, PartitionPlanIssue.Code.KEY_MISMATCH,
+					null, null, "Policy subpartitionBy expects HASH on " + parent.getName() + ", but table has "
+							+ (actualSubType == null ? "no subpartitioning" : actualSubType)));
+			return issues;
+		}
+		String actualCol = null;
+		if (!partitioning.getSubPartitioningColumns().isEmpty()) {
+			ReferenceColumn rc = partitioning.getSubPartitioningColumns().get(0);
+			actualCol = rc.isExpression() ? rc.getExpression() : rc.getName();
+			if (actualCol != null) {
+				actualCol = actualCol.replace("\"", "").trim();
+			}
+		}
+		if (actualCol == null || !actualCol.equalsIgnoreCase(expected.column())) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR, PartitionPlanIssue.Code.KEY_MISMATCH,
+					null, null, "Policy subpartitionBy.column expects " + expected.column() + " on " + parent.getName()
+							+ ", but table subpartitions on " + actualCol));
+		}
+		Integer actualCount = null;
+		for (Partition p : partitioning.getPartitions()) {
+			if (!p.getSubPartitions().isEmpty()) {
+				int count = p.getSubPartitions().size();
+				if (actualCount == null) {
+					actualCount = count;
+				} else if (actualCount != count) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.KEY_MISMATCH, p.getName(), null,
+							"Partition " + p.getName() + " has " + count + " subpartitions, expected "
+									+ expected.count()));
+				}
+			}
+		}
+		if (actualCount == null && partitioning.getSubPartitionSize() != null) {
+			actualCount = partitioning.getSubPartitionSize();
+		}
+		if (actualCount != null && actualCount != expected.count()) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR, PartitionPlanIssue.Code.KEY_MISMATCH,
+					null, null, "Policy subpartitionBy.count expects " + expected.count() + " on " + parent.getName()
+							+ ", but table has " + actualCount + " subpartitions per partition"));
+		}
+		return issues;
+	}
+
+	private static Column findColumn(Table table, String name) {
+		Column col = table.getColumns().get(name);
+		if (col != null) {
+			return col;
+		}
+		for (Column candidate : table.getColumns()) {
+			if (candidate.getName() != null && candidate.getName().equalsIgnoreCase(name)) {
+				return candidate;
+			}
+		}
+		return null;
+	}
+
+	@Override
 	public List<ExistingPartition> partitionsOf(Table parent, Collection<Table> tables) {
 		Partitioning partitioning = parent.getPartitioning();
 		List<ExistingPartition> result = new ArrayList<>();
@@ -72,7 +179,7 @@ public class OraclePartitionInspector implements PartitionInspector {
 		}
 		OraclePartitionKeys.Key key;
 		try {
-			key = OraclePartitionKeys.recognize(parent);
+			key = OraclePartitionKeys.recognize(parent, true);
 		} catch (PartitionKey.UnsupportedKeyException e) {
 			key = null;
 		}

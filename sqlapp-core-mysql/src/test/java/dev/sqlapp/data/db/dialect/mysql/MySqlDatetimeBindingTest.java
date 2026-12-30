@@ -25,8 +25,8 @@ class MySqlDatetimeBindingTest {
 					assertEquals(LocalDateTime.class, args[1]);
 					return args[0].equals("missing") ? null : value;
 				});
-		assertEquals(value, ((Timestamp) handler.getObject(rows, 1)).toLocalDateTime());
-		assertEquals(value, ((Timestamp) handler.getObject(rows, "dt")).toLocalDateTime());
+		assertEquals(value, handler.getObject(rows, 1));
+		assertEquals(value, handler.getObject(rows, "dt"));
 		org.junit.jupiter.api.Assertions.assertNull(handler.getObject(rows, "missing"));
 	}
 

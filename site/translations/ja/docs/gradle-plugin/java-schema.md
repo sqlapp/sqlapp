@@ -33,6 +33,59 @@ public class Employee {
 必要です。時刻と日時の列には、小数秒の桁数を示す `scale` が必要です。既定の桁数がデータベースによって異なるためです。
 問題はまとめて報告します。索引には `@DbIndex`、`jsonb` などのデータベース固有の型には `typeName` を使います。
 
+### パーティションのメンテナンス {#partition-maintenance}
+
+Entityに日時のRANGEポリシーを宣言できます。
+
+```java
+@DbTable(value = "events", schema = "public")
+@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo",
+    ahead = 3, retention = 12, start = "2026-01-01")
+public record Event(@DbId long id,
+    @DbId @DbColumn(value = "created_at", scale = 6) LocalDateTime createdAt) {}
+```
+
+`property` はマッピング対象のJavaプロパティで、生成される `partitionBy` は
+解決後のDB列名です。`timeZone` は必須です。`interval` の既定値はMONTHで、
+HOUR、DAY、YEARも指定できます。`ahead` の既定値は1、
+`retention` は0（期限切れを報告しない）、`yearStartMonth` は1です。
+任意の `id` でスキーマとテーブルから決まる安定したポリシーIDを変更し、`nameTemplate`
+でパーティション名、`start` で初期化の開始期間を指定できます。
+保持期間は期限切れを報告するだけで、削除を許可しません。
+
+`generateJavaSchema` は宣言がある場合、スキーマ成果物と同じ場所に `maintenance.yaml`
+を出力します。宣言がなくなった場合やコンパイル・SQL生成に失敗した場合は削除します。
+レポートにはそのハッシュも記録します。レビュー済みのスキーマSQLを適用した後、
+[パーティションのメンテナンス](partition-maintenance.md#initializing-an-empty-table)
+に従い、このファイルを `planMaintenance` と `applyMaintenance` に渡してください。
+行を投入する前に初期化します。候補SchemaとスキーマSQLでは通常テーブルを作成します。
+既存のメンテナンスプランナーがDBの機能、キー、制約を検証し、対応DB上の空の通常テーブルだけを
+初期化します。データのある通常テーブルは再構築しません。既にパーティション化された
+テーブルではキーを検証し、不足期間を補います。
+
+各範囲期間をさらにHASHサブパーティションに分割できます。
+
+```java
+@DbTable(value = "events", schema = "public")
+@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo",
+    subpartitionBy = @DbSubpartitioning(property = "tenantId", count = 4))
+public record TenantEvent(@DbId long id, @DbId int tenantId,
+    @DbId @DbColumn(scale = 6) LocalDateTime createdAt) {}
+```
+
+`subpartitionBy` は任意です。指定する場合、`property` は別のマッピング済み
+プロパティを指し、`count` には各期間のHASH分割数を2以上で明示する必要があります。
+生成YAMLではプロパティを `subpartitionBy.column` に解決し、`type: HASH` を出力します。
+共有メンテナンスプランナーがDB固有のキー型、制約、対応バージョンを検証し、
+未対応の設定は無視せず報告します。MySQL、MariaDB、PostgreSQL 11以降、Oracle 18c以降で
+HASHサブパーティションの初期化に対応します（MySQLとMariaDBでは、対応する非整数列に自動で
+`SUBPARTITION BY KEY` を使います）。主キーと一意キーには必要な
+パーティションキーを含めます。この例では両方のキーを主キーに含めています。
+
+Javaからは `SchemaDeclarationResult.partitionPolicies()` を共有メンテナンスAPIに渡せます。
+この宣言が扱うのは単一日時列の範囲キーです。式、リスト、最上位のハッシュパーティションは
+引き続き補足Schemaや高度なメンテナンス設定で定義します。
+
 ### 索引 {#indexes}
 
 `@DbIndex` のキーはプロパティ名で指定します。`where` を指定すると部分索引（フィルター選択索引）になり、
@@ -60,6 +113,30 @@ PostgreSQL、SQL Server 2008以降、SQLite、Firebird 5以降、Spanner、Db2 f
 PostgreSQL 11以降、SQL Server 2005以降、Cockroach、Spanner、Phoenix、Db2 for z/OSの一意索引です。
 それぞれに固有の制限があります。SQL Serverでは、付加列があり種類を指定していない索引は、
 非クラスター化のrowstore索引になります。
+
+### Virtual FK {#virtual-foreign-keys}
+
+`@DbForeignKey(virtual = true)` で、データベース上では強制しない関係を宣言できます。
+
+```java
+@DbForeignKey(name = "FK_EMP_DEPT", properties = "deptId",
+    references = Department.class, virtual = true)
+```
+
+プロパティ、型、参照先キーは物理FKと同じ規則で検証します。候補のSchema XMLにはVirtual FKを保持し、
+`generateJavaSchema` ではSQLから除外して、解決したテーブルと列の関係を
+`outputDirectory` 配下の `foreignkey/java-schema.txt` に書き出します。
+データベースからエクスポートしたSchemaを使う場合は、そのディレクトリを
+`foreignKeyDefinitionDirectory` に指定できます。Virtual FKがなければ空のファイルになり、
+コンパイルまたはSQL生成に失敗した場合は削除します。テキスト形式は識別子の引用に対応しないため、
+ドット、カンマ、括弧、改行、関係の区切り文字を含む名前は、読み込めない定義を生成せずエラーにします。
+
+参照元の列をカバーする索引がなければ、`VIRTUAL_FOREIGN_KEY_INDEX_CREATED` を報告し、
+`ix_<constraint-name>` という名前の非一意索引を生成します。名前が衝突した場合は数値の接尾辞を付けます。
+SQLには索引の作成を含めます。既存のPK、UNIQUE制約、条件のない通常のB-tree索引の先頭列が、
+FKの列と順番どおり一致すれば再利用します。付加列、部分索引、キーの途中から一致する列は対象外です。
+自動生成した索引はスコープで管理し、次回以降も再利用します。物理FKの動作は従来どおりです。
+`onDelete` と `onUpdate` のルールは物理FKでのみ指定でき、Virtual FKはデータベースの書き込みを連鎖させません。
 
 ### CHECK制約 {#check-constraints}
 

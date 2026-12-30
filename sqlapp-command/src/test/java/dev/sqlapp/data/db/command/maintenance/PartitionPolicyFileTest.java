@@ -424,6 +424,50 @@ class PartitionPolicyFileTest {
 		assertEquals("\"My.Schema\".\"My.Tbl\"", quotedMove.getFirst().expiry().targetTable());
 	}
 
+	@Test
+	void readsPartitionByStartAndSubpartitionBy() {
+		List<PartitionPolicy> policies = read("""
+				partitions:
+				  - id: events-monthly
+				    table: shop.events
+				    partitionBy: created_at
+				    start: 2026-01-01
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 8
+				    interval: MONTH
+				    timeZone: Asia/Tokyo
+				    ahead: 3
+				""");
+		PartitionPolicy policy = policies.getFirst();
+		assertEquals("created_at", policy.partitionBy());
+		assertEquals(java.time.LocalDateTime.of(2026, 1, 1, 0, 0), policy.start());
+		assertEquals(new dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy(
+				dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy.Type.HASH, "tenant_id", 8),
+				policy.subpartitionBy());
+
+		CommandException errors = assertThrows(CommandException.class, () -> read("""
+				partitions:
+				  - id: bad-start
+				    table: shop.events
+				    start: 2026-01-01
+				    interval: MONTH
+				    timeZone: UTC
+				  - id: bad-sub
+				    table: shop.events2
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 1
+				    interval: MONTH
+				    timeZone: UTC
+				"""));
+		assertTrue(errors.getMessage().contains("partitions[0].start: requires partitionBy"), errors.getMessage());
+		assertTrue(errors.getMessage().contains("partitions[1].subpartitionBy.count"), errors.getMessage());
+	}
+
 	private static List<PartitionPolicy> read(String yaml) {
 		return MaintenancePolicyFile.read(yaml).partitions();
 	}

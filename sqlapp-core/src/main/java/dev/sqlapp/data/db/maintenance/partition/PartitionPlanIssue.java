@@ -207,7 +207,22 @@ public record PartitionPlanIssue(Severity severity, Code code, String partitionN
 		 * The target table of a {@code MOVE} expiry is missing or incompatible with the
 		 * source table.
 		 */
-		MOVE_TARGET_INCOMPATIBLE
+		MOVE_TARGET_INCOMPATIBLE,
+		/**
+		 * The table is not empty and cannot be initialized in v1.
+		 */
+		TABLE_NOT_EMPTY,
+		/**
+		 * The table's actual partition key or subpartitioning does not match the
+		 * policy's {@code partitionBy} or {@code subpartitionBy}.
+		 */
+		KEY_MISMATCH,
+		/**
+		 * A table blocker prevents empty-table partition initialization (such as a
+		 * primary key or unique constraint missing the partition key column, foreign
+		 * keys, FULLTEXT/SPATIAL indexes, or an unsupported storage engine).
+		 */
+		INITIALIZATION_BLOCKED
 	}
 
 	public PartitionPlanIssue {

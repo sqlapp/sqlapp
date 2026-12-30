@@ -20,7 +20,7 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
  * {@code ALTER TABLE ... CONVERT PARTITION ... TO TABLE} support for partition
  * maintenance.
  */
-public class Mariadb10_70 extends Mariadb10_50 {
+public class Mariadb10_70 extends Mariadb10_61 {
 
 	private static final long serialVersionUID = 1L;
 

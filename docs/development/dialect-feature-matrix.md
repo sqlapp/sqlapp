@@ -45,8 +45,8 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 34 | 2 | 3 | 11 | 0 |
-| TiDB | 27 | 8 | 0 | 15 | 0 |
+| MariaDB | 39 | 0 | 0 | 11 | 0 |
+| TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
@@ -205,8 +205,8 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
-| MariaDB | Read | OK | Read | OK | OK | OK | N/A | OK |
-| TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
+| MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
+| TiDB | Partial | OK | OK | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
@@ -229,9 +229,13 @@ On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of rol
 
 MariaDB routine privileges were updated to `OK` on 2026-12-30: FUNCTION/PROCEDURE grants are read in one batch and generated for user accounts and hostless roles, retaining grant options. PACKAGE/PACKAGE BODY grants fail explicitly rather than being omitted. See the [scope and required SELECT permissions](../../sqlapp-core-mariadb/README.md#routine-privileges).
 
-MariaDB role membership was updated to `OK` on 2026-12-30. Direct user/role edges and ADMIN OPTION are read in one batch and generated from 10.0.5. Default roles require 10.1.1 and are restored explicitly, separately from additive grants. Role creation remains `Read`. See the [membership scope and limits](../../sqlapp-core-mariadb/README.md#role-memberships).
+MariaDB role membership was updated to `OK` on 2026-12-30. Direct user/role edges and ADMIN OPTION are read in one batch and generated from 10.0.5. Default roles require 10.1.1 and are restored explicitly, separately from additive grants. Role creation is now `OK`; see the [role lifecycle scope](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion). See the [membership scope and limits](../../sqlapp-core-mariadb/README.md#role-memberships).
 
 MariaDB table/view and column privileges were updated to `OK` on 2026-12-30. Direct grants are read in one batch per reader and generated for users and roles. Column grant options have table-wide scope. See the [permissions and replay limits](../../sqlapp-core-mariadb/README.md#table-view-and-column-privileges).
+
+MariaDB Role was updated to `OK` on 2026-12-30. CREATE/DROP use hostless identifiers from 10.0.5. CREATE adds the native creator admin membership; memberships and privileges are restored separately. Reserved PUBLIC/NONE names are rejected. See the [creation, deletion and replay limits](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
+
+MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qualified identities and CREATE/DROP supports native-password provisioning with explicit runtime credentials. Roles are excluded from user metadata from 10.0.5. Authentication configuration/policy restoration remains outside the scope. See the [user scope and permissions](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
 
 ## Data transfer and Transform
 
@@ -251,7 +255,7 @@ MariaDB table/view and column privileges were updated to `OK` on 2026-12-30. Dir
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
-| MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
+| MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
@@ -273,7 +277,11 @@ MariaDB table/view and column privileges were updated to `OK` on 2026-12-30. Dir
 
 `Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
 
-TiDB role creation/deletion and membership grants are implemented; role discovery only finds assigned/default roles. Table/view and selected global grants are supported. Column grants and metadata require 8.5.6 or later, including the patch version for offline resolution; older versions reject generation. User provisioning remains separate. See the [TiDB security scope](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security).
+TiDB native-password user creation/deletion (with explicit runtime passwords), role creation/deletion and membership grants are implemented; role discovery only finds assigned/default roles. Table/view and selected global grants are supported. Column grants and metadata require 8.5.6 or later, including the patch version for offline resolution; older versions reject generation. See the [TiDB security scope](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security).
+
+MariaDB sequence block fetch was updated to `OK` on 2026-12-30 for the 10.3+ sequence branch. The existing generator fetches actual values in batches of at most 1,000, without recursive CTEs or arithmetic extrapolation. Counts, ordering and native CYCLE/exhaustion semantics are preserved; contiguous or gap-free reservation is not guaranteed. See the [entry point, permissions and limits](../../sqlapp-core-mariadb/README.md#sequence-batch-fetch).
+
+MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. The existing verified JDBC_DIRECT path clones and exchanges same-schema permanent, unpartitioned InnoDB tables without foreign keys or triggers. Publication is per table; optimistic ID/DDL guards require externally coordinated writes and DDL. See the [permissions, journal and limits](../../sqlapp-core-mariadb/README.md#verified-table-replacement).
 
 ## Partition, row, index and query maintenance
 
@@ -293,7 +301,7 @@ TiDB role creation/deletion and membership grants are implemented; role discover
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
@@ -314,6 +322,8 @@ TiDB role creation/deletion and membership grants are implemented; role discover
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
 `—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates. Databricks and Dr.Sum row purge is `N/A`: these analytical engines have no index for an expiry range, and a Delta `DELETE` on Databricks has no row limit and commits on its own; delete expired rows with one statement, or drop partitions. Row purge on Db2 for z/OS, Db2 for i and Phoenix is implemented from the vendor documentation and has not run on a server. HiRDB row purge stays `TODO`.
+
+MariaDB index maintenance was updated to `OK` on 2026-12-30 for 10.5+. Explicit REBUILD policies rebuild permanent, unpartitioned InnoDB tables once, through the existing plan/apply workflow. No logical per-index fragmentation is available; metrics stay unknown and threshold policies are rejected. Online INPLACE/NONE never falls back to stronger locks; explicit offline work requires permission. See the [scope and evidence](../gradle-plugin/index-maintenance.md#mariadb).
 
 TiDB slow query reports use completed retained intervals and are always incomplete. Detach, retirement and transactional staged replacement require `tidb.assumeWritesStopped=true`, with external writes and DDL stopped from planning through verification and recovery. Named locks do not exclude application writes. See the [TiDB limits](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 

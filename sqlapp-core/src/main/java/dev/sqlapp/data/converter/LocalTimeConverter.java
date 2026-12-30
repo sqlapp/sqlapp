@@ -114,6 +114,9 @@ public class LocalTimeConverter extends AbstractJava8DateConverter<LocalTime, Lo
 		if (obj == this) {
 			return true;
 		}
+		if (!super.equals(obj)) {
+			return false;
+		}
 		if (!(obj instanceof LocalTimeConverter)) {
 			return false;
 		}

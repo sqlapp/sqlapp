@@ -40,7 +40,7 @@ public class DefaultConverter implements Converter<Object> {
 
 	@Override
 	public Object convertObject(Object value, Connection conn) {
-		return value;
+		return convertObject(value);
 	}
 
 	@Override
@@ -57,6 +57,9 @@ public class DefaultConverter implements Converter<Object> {
 			return null;
 		} else if (value instanceof Supplier) {
 			value = ((Supplier<?>) value).get();
+			if (value == null) {
+				return null;
+			}
 		}
 		return value.toString();
 	}
@@ -89,6 +92,11 @@ public class DefaultConverter implements Converter<Object> {
 			return false;
 		}
 		return true;
+	}
+
+	@Override
+	public int hashCode() {
+		return DefaultConverter.class.hashCode();
 	}
 
 	/*

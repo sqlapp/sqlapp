@@ -45,8 +45,8 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 34 | 2 | 3 | 11 | 0 |
-| TiDB | 27 | 8 | 0 | 15 | 0 |
+| MariaDB | 39 | 0 | 0 | 11 | 0 |
+| TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
 | Informix | 34 | 1 | 6 | 8 | 1 |
@@ -205,8 +205,8 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
 | MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
-| MariaDB | Read | OK | Read | OK | OK | OK | N/A | OK |
-| TiDB | Partial | OK | Read | OK | Partial | N/A | N/A | OK |
+| MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
+| TiDB | Partial | OK | OK | OK | Partial | N/A | N/A | OK |
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
@@ -229,9 +229,13 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 
 2026-12-30 に MariaDB のルーチン権限を `OK` に更新しました。FUNCTION／PROCEDURE の付与を1クエリで読み取り、ユーザーアカウントとホストを持たないロール向けに、付与オプションを保持して生成します。PACKAGE／PACKAGE BODY の付与は省略せず明示エラーにします。[対応範囲と必要なSELECT権限](../../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
 
-2026-12-30 に MariaDB のロール所属を `OK` に更新しました。10.0.5以降で、ユーザー／ロールへの直接の所属とADMIN OPTIONを1クエリで読み取り、生成します。既定ロールは10.1.1以降で、追加のGRANTとは分けて明示的に復元します。ロール作成は引き続き `Read` です。[所属の対応範囲と制限](../../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
+2026-12-30 に MariaDB のロール所属を `OK` に更新しました。10.0.5以降で、ユーザー／ロールへの直接の所属とADMIN OPTIONを1クエリで読み取り、生成します。既定ロールは10.1.1以降で、追加のGRANTとは分けて明示的に復元します。ロール作成は現在 `OK` です。[ロールの作成・削除の対応範囲](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。[所属の対応範囲と制限](../../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
 
 2026-12-30 に MariaDB のテーブル／ビュー・列権限を `OK` に更新しました。リーダーごとに1クエリで直接の付与を読み取り、ユーザーとロール向けに生成します。列の付与オプションは表全体に作用します。[必要権限と再生の制限](../../sqlapp-core-mariadb/README.md#table-view-and-column-privileges)を参照してください。
+
+2026-12-30 に MariaDB のRoleを `OK` に更新しました。10.0.5以降でホストを持たない識別子によるCREATE／DROPに対応します。CREATEはDBの仕様により作成者へのadmin付き所属を追加し、所属・権限は別途復元します。予約名のPUBLIC／NONEは拒否します。[作成・削除・再生の制限](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
+
+2026-12-30 に MariaDB のUserを `OK` に更新しました。10.0以降でホストを含むユーザー識別を保持し、実行時の資格情報を明示してネイティブパスワード認証のCREATE／DROPに対応します。10.0.5以降はユーザーメタデータからロールを除外します。認証設定・ポリシーの復元は対応範囲外です。[ユーザーの対応範囲と必要権限](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 
@@ -251,7 +255,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
-| MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
+| MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
@@ -273,7 +277,11 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 
 `Note 3`: ClickHouse は `TablePublicationProvider` で 1 表ずつ置換します。ネイティブ bulk insert プロバイダーがない Dialect でも JDBC バッチは使えます。openGauss の bulk upsert は `MERGE` を使いますが、単一文の `SqlType.MERGE` ファクトリは有効になっていません。SQLite の upsert には 3.24 以降が必要です。HiRDB の Transform は `VIEW`・`TABLE`・`INCREMENTAL` に対応し、ビューの置換には制限があります。Transform の詳細は [Transform 機能の Dialect 対応状況](transform-dialect-status.md)を参照してください。
 
-TiDB はロールの作成・削除と所属の付与に対応します。ロールの検出は所属または既定のロールに使われたものに限ります。テーブル／ビュー権限と一部のグローバル権限に対応します。列権限の生成・読取りには 8.5.6 以降が必要で、オフライン解決でもパッチ番号を渡します。古い版では生成を拒否します。ユーザー作成は別途行います。[TiDB の権限対応範囲](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security)を参照してください。
+TiDB は実行時パスワードを明示するネイティブパスワードユーザーの作成・削除、ロールの作成・削除と所属の付与に対応します。ロールの検出は所属または既定のロールに使われたものに限ります。テーブル／ビュー権限と一部のグローバル権限に対応します。列権限の生成・読取りには 8.5.6 以降が必要で、オフライン解決でもパッチ番号を渡します。古い版では生成を拒否します。[TiDB の権限対応範囲](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security)を参照してください。
+
+2026-12-30 に MariaDB のシーケンス一括採番を `OK` に更新しました。10.3以降のシーケンス対応系統で、既存のジェネレーターが最大1,000件ずつ実際の採番値を取得します。再帰CTEや計算による補間は使いません。件数・順序とDBのCYCLE・枯渇時の動作を保持しますが、連続範囲や欠番なしの予約は保証しません。[利用方法、必要権限、制限](../../sqlapp-core-mariadb/README.md#sequence-batch-fetch)を参照してください。
+
+2026-12-30 に MariaDB の原子的テーブル置換を `OK` に更新しました。10.6.1以降で、外部キー・トリガーのない同一スキーマ内の永続・非パーティションInnoDB表を、既存の検証付きJDBC_DIRECT経路で複製・交換します。公開は表単位で、ID・DDLの楽観的検査を使うため、書き込みとDDLの外部調整が必要です。[必要権限、ジャーナル、制限](../../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
 
 ## パーティション・行・索引・クエリの保守 {#partition-row-index-and-query-maintenance}
 
@@ -293,7 +301,7 @@ TiDB はロールの作成・削除と所属の付与に対応します。ロー
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| MariaDB | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
@@ -314,6 +322,8 @@ TiDB はロールの作成・削除と所属の付与に対応します。ロー
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
 `—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。Cloud Spanner の行パージは `N/A` です。Spanner は行削除ポリシー（TTL）で期限の過ぎた行を削除し、Schema モデルはそれを読み取り、生成し、移行します。Databricks と Dr.Sum の行パージは `N/A` です。これらの分析用エンジンには期限の範囲に使うインデックスがなく、Databricks の Delta の `DELETE` には行数の上限がなく、それだけでコミットされます。期限の過ぎた行は 1 つの文で削除するか、パーティションを削除してください。Db2 for z/OS、Db2 for i、Phoenix の行パージはベンダーのドキュメントに基づいて実装し、サーバーでは実行していません。HiRDB の行パージは `TODO` のままです。
+
+2026-12-30 に MariaDB の索引保守を `OK` に更新しました。10.5以降で、明示的なREBUILDポリシーにより、永続・非パーティションInnoDB表を既存の計画・適用フローで1回だけ再構築します。索引ごとの論理断片化率は得られないため、指標は未測定とし、閾値方式は拒否します。オンラインはINPLACE／NONEを指定し、強いロックに自動切替しません。明示的なオフライン処理には許可が必要です。[対応範囲と検証](../gradle-plugin/index-maintenance.md#mariadb)を参照してください。
 
 TiDB のスロークエリーレポートは保存済み完了区間を使い、常に不完全として表示します。切り離し・成果物処理・ステージングからのトランザクション置換は、`tidb.assumeWritesStopped=true` と、計画から検証・復旧完了までの外部書込み・DDL の停止を前提に対応します。名前付きロックではアプリケーションの書込みを排除できません。[TiDB の制限](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 

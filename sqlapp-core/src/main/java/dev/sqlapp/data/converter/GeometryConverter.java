@@ -129,10 +129,19 @@ public class GeometryConverter extends AbstractConverter<org.geolatte.geom.Geome
 		return geometry;
 	}
 
+	private static final int MAX_WKB_DEPTH = 128;
+
 	/**
 	 * offset から始まる WKB / EWKB の図形1つ分の終端位置を返します。
 	 */
 	private static int wkbLength(final byte[] bytes, final int offset) {
+		return wkbLength(bytes, offset, 0);
+	}
+
+	private static int wkbLength(final byte[] bytes, final int offset, final int depth) {
+		if (depth > MAX_WKB_DEPTH) {
+			throw new IllegalArgumentException("Invalid EWKB: nesting too deep");
+		}
 		int pos = offset;
 		final boolean littleEndian;
 		if (bytes[pos] == 1) {
@@ -181,7 +190,7 @@ public class GeometryConverter extends AbstractConverter<org.geolatte.geom.Geome
 			final long count = readUInt(bytes, pos, littleEndian);
 			pos += 4;
 			for (long i = 0; i < count; i++) {
-				pos = wkbLength(bytes, pos);
+				pos = wkbLength(bytes, pos, depth + 1);
 			}
 			break;
 		}

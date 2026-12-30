@@ -53,7 +53,11 @@ public class FloatConverter extends AbstractNumberConverter<Float> {
 		} else if (value instanceof String) {
 			return convert(trim((String) value));
 		} else if (value instanceof Number) {
-			return toFloat(((Number) value).doubleValue(), value);
+			final double number = ((Number) value).doubleValue();
+			if (Double.isInfinite(number) && !(value instanceof Double)) {
+				throw new ConverterException("Value out of range for Float: " + value);
+			}
+			return toFloat(number, value);
 		} else if (value instanceof Boolean) {
 			if (((Boolean) value).booleanValue()) {
 				return ONE;
@@ -68,16 +72,20 @@ public class FloatConverter extends AbstractNumberConverter<Float> {
 
 	private Float convert(final String value) {
 		if (CommonUtils.isEmpty(value)) {
-			return null;
+			return getDefaultValue();
 		}
 		if (getNumberFormatInternal() == null) {
 			try {
-				return toFloat(Double.parseDouble(value), value);
+				final float result = Float.parseFloat(value);
+				if (Float.isInfinite(result) && !value.toLowerCase(java.util.Locale.ROOT).contains("infinity")) {
+					throw new ConverterException("Value out of range for Float: " + value);
+				}
+				return result;
 			} catch (final NumberFormatException e) {
 				throw new ConverterException("Cannot convert to Float: " + value, e);
 			}
 		}
-		return toFloat(parse(value).doubleValue(), value);
+		return convertObject(parse(value));
 	}
 
 	/**
@@ -109,7 +117,7 @@ public class FloatConverter extends AbstractNumberConverter<Float> {
 		if (bytes.length == Float.BYTES) {
 			return keyBuffer.getFloat();
 		} else if (bytes.length == Double.BYTES) {
-			return (float) keyBuffer.getDouble();
+			return toFloat(keyBuffer.getDouble(), bytes);
 		}
 		throw new ConverterException("Cannot convert " + bytes.length + " bytes to Float (4 or 8 bytes expected)");
 	}

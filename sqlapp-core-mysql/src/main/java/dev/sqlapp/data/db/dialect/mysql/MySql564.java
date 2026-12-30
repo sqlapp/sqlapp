@@ -59,6 +59,7 @@ public class MySql564 extends MySql {
 
 		// Time
 		getDbDataTypes().addTime(type -> {
+			type.setJdbcTypeHandler(new MySqlTimeJdbcTypeHandler());
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimeFunction()).setDefaultPrecision(0)
 					.setMaxPrecision(6);
 		});
