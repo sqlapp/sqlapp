@@ -63,8 +63,26 @@ HOUR、DAY、YEARも指定できます。`ahead` の既定値は1、
 初期化します。データのある通常テーブルは再構築しません。既にパーティション化された
 テーブルではキーを検証し、不足期間を補います。
 
+各範囲期間をさらにHASHサブパーティションに分割できます。
+
+```java
+@DbTable(value = "events", schema = "public")
+@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo",
+    subpartitionBy = @DbSubpartitioning(property = "tenantId", count = 4))
+public record TenantEvent(@DbId long id, @DbId int tenantId,
+    @DbId @DbColumn(scale = 6) LocalDateTime createdAt) {}
+```
+
+`subpartitionBy` は任意です。指定する場合、`property` は別のマッピング済み
+プロパティを指し、`count` には各期間のHASH分割数を2以上で明示する必要があります。
+生成YAMLではプロパティを `subpartitionBy.column` に解決し、`type: HASH` を出力します。
+共有メンテナンスプランナーがDB固有のキー型、制約、対応バージョンを検証し、
+未対応の設定は無視せず報告します。MySQL、MariaDB、PostgreSQL 11以降、Oracle 18c以降で
+HASHサブパーティションの初期化に対応します。主キーと一意キーには必要な
+パーティションキーを含めます。この例では両方のキーを主キーに含めています。
+
 Javaからは `SchemaDeclarationResult.partitionPolicies()` を共有メンテナンスAPIに渡せます。
-この宣言が扱うのは単一日時列の範囲キーです。式、リスト、ハッシュ、複合パーティションは
+この宣言が扱うのは単一日時列の範囲キーです。式、リスト、最上位のハッシュパーティションは
 引き続き補足Schemaや高度なメンテナンス設定で定義します。
 
 ### 索引 {#indexes}

@@ -95,7 +95,7 @@
   "docs/data/sqlapp-jdbc.md": "183ca9394955b2b81606592ffde279ab673d0ff9226c091dfdfaad44ec689eea",
   "docs/getting-started/why-sqlapp.md": "bb020689df310be882ab73e7c4c7e90c6d919d6556bd40903a568f79fbe25c92",
   "docs/getting-started/cookbook.md": "de11085667d38827c4484f87f8077d05a71d9742038e5714e9cf4d662aa48121",
-  "docs/gradle-plugin/java-schema.md": "5855d92bdd28bf82f3ec38c4fee80f9952724516f257aa99cbaa541a0fde9ddc",
+  "docs/gradle-plugin/java-schema.md": "fc5b9dbdb0a50cdecdcebf13bd50a7702d369b66ca96273bd286ec3a7046b632",
   "docs/data/sqlapp-jdbc-vs-mybatis.md": "1e089b8787c6cf452209d4d4217ba7f3f510d4789ee4b5fc0516449e868eac6f",
   "docs/data/merge-sql.md": "a76b7ea4c2b4ce53a93c28e68599d41dbee185292bd1936a07e83204cce8d964",
   "docs/gradle-plugin/row-purge.md": "0bbb593c607fc8c786f458463f33cbe0eab913e58569cc9349144ebb1fe4941f",

@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy;
 
 final class EntityPartitionPolicies {
 	private EntityPartitionPolicies() {}
@@ -45,11 +46,25 @@ final class EntityPartitionPolicies {
 					ZoneId.of(annotation.timeZone()), annotation.ahead(),
 					annotation.retention() == 0 ? null : annotation.retention(),
 					annotation.nameTemplate().isEmpty() ? null : annotation.nameTemplate(),
-					null, null, null, null, true, !annotation.nameTemplate().isEmpty(), column, start, null));
+					null, null, null, null, true, !annotation.nameTemplate().isEmpty(), column, start,
+					subpartition(table, annotation.subpartitionBy())));
 			} catch (IllegalArgumentException | DateTimeException e) {
 				throw new MappingException("@DbPartitioning of " + table.type().getName() + ": " + e.getMessage(), e);
 			}
 		}
 		return List.copyOf(policies);
+	}
+
+	private static SubpartitionPolicy subpartition(SchemaDeclarationResult.DeclaredTable table,
+			DbSubpartitioning annotation) {
+		if (annotation.property().isEmpty() && annotation.count() == 0) {
+			return null;
+		}
+		String column = table.columns().get(annotation.property());
+		if (column == null) {
+			throw new IllegalArgumentException("subpartitionBy.property names an unknown or unmapped property: "
+					+ annotation.property());
+		}
+		return new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, column, annotation.count());
 	}
 }

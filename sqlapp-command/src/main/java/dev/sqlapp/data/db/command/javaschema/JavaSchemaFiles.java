@@ -176,6 +176,13 @@ final class JavaSchemaFiles {
 			}
 			if (policy.start() != null) entry.put("start", policy.start().toString());
 			if (policy.nameTemplateExplicit()) entry.put("nameTemplate", policy.nameTemplate());
+			if (policy.subpartitionBy() != null) {
+				Map<String, Object> subpartition = new LinkedHashMap<>();
+				subpartition.put("type", policy.subpartitionBy().type().name());
+				subpartition.put("column", policy.subpartitionBy().column());
+				subpartition.put("count", policy.subpartitionBy().count());
+				entry.put("subpartitionBy", subpartition);
+			}
 			entries.add(entry);
 		}
 		String yaml = MAPPER.writeValueAsString(Map.of("partitions", entries)).replace("\r\n", "\n");

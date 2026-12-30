@@ -69,9 +69,28 @@ keys and constraints and initializes only empty ordinary tables on supported
 databases. A populated ordinary table is not rebuilt. On an already partitioned
 table the policy verifies the key and maintains missing periods.
 
+Each range period can also have HASH subpartitions:
+
+```java
+@DbTable(value = "events", schema = "public")
+@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo",
+    subpartitionBy = @DbSubpartitioning(property = "tenantId", count = 4))
+public record TenantEvent(@DbId long id, @DbId int tenantId,
+    @DbId @DbColumn(scale = 6) LocalDateTime createdAt) {}
+```
+
+`subpartitionBy` is optional. When configured, `property` must name another mapped
+property and `count` must explicitly specify at least 2 hash buckets per period.
+The generated YAML resolves that property to `subpartitionBy.column` and writes
+`type: HASH`. The shared maintenance planner checks vendor-specific key types,
+constraints and version support; unsupported configurations are reported rather
+than ignored. MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+ support HASH
+subpartition initialization. Primary and unique keys must include the required
+partition keys; the example includes both keys in its primary key.
+
 Java callers can use `SchemaDeclarationResult.partitionPolicies()` with the shared
 maintenance API. This declaration supports one date/time range key; expression,
-list, hash and composite partition definitions remain supplemental Schema or
+list and top-level hash partition definitions remain supplemental Schema or
 advanced maintenance configuration.
 
 ### Indexes

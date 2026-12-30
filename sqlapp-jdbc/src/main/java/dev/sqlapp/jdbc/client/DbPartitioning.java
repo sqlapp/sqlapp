@@ -35,4 +35,6 @@ public @interface DbPartitioning {
 	String start() default "";
 	/** Empty uses the interval's standard partition name. */
 	String nameTemplate() default "";
+	/** Optional HASH subpartitions, using another mapped property and an explicit bucket count. */
+	DbSubpartitioning subpartitionBy() default @DbSubpartitioning;
 }

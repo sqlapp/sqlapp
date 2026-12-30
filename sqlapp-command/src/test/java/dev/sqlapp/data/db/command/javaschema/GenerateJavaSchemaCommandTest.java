@@ -43,6 +43,29 @@ class GenerateJavaSchemaCommandTest {
 	@dev.sqlapp.jdbc.client.DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo", ahead = 3, retention = 12)
 	public record PartitionedEvent(@DbId long id, @DbId @DbColumn(value = "EVENT_TIME", scale = 6) java.time.LocalDateTime createdAt) {}
 
+	@DbTable("EVENTS")
+	@dev.sqlapp.jdbc.client.DbPartitioning(property = "createdAt", timeZone = "UTC",
+		subpartitionBy = @dev.sqlapp.jdbc.client.DbSubpartitioning(property = "tenantId", count = 8))
+	public record SubpartitionedEvent(@DbId long id,
+		@DbId @DbColumn(value = "EVENT_TIME", scale = 6) java.time.LocalDateTime createdAt,
+		@DbId @DbColumn("TENANT_KEY") int tenantId) {}
+
+	@Test
+	void generatesReloadableHashSubpartitionPolicy() throws Exception {
+		var command = command("subpartitions", SubpartitionedEvent.class);
+		command.setDatabaseProduct("PostgreSQL");
+		command.setDatabaseVersion("17");
+		command.run();
+		var file = directory.resolve("subpartitions/maintenance.yaml");
+		var text = Files.readString(file);
+		var policies = dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile.read(file.toFile()).partitions();
+		assertEquals(command.getResult().partitionPolicies(), policies);
+		assertEquals("TENANT_KEY", policies.getFirst().subpartitionBy().column());
+		assertEquals(8, policies.getFirst().subpartitionBy().count());
+		command.run();
+		assertEquals(text, Files.readString(file));
+	}
+
 	@Test
 	void generatesReloadableMaintenanceAndRemovesObsoletePolicies() throws Exception {
 		var command = command("partitions", PartitionedEvent.class);
