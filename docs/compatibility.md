@@ -151,6 +151,17 @@ quoting, SQL modes and permission boundaries. The pre-role catalog path is
 unit-tested only. Authentication plugins/policies are not restored; see the
 [user scope](../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
 
+MariaDB sequence batch fetch is enabled on the 10.3+ sequence branch through
+the existing generator, at most 1,000 values per query. On 2026-12-30,
+`MariadbSequenceBatchDockerTest` passed on disposable 10.3.39, 10.5.29,
+11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. It covers ordered actual
+values, multi-query batches, positive/negative increments, CYCLE, exhaustion,
+large values, rollback, missing objects, privileges and concurrent callers,
+with recursion disabled. The early 10.3 boundary and numeric variants are
+unit-tested only. No contiguous/gap-free range is promised; replicated or
+failover deployments were not run. See the
+[batch-fetch scope](../sqlapp-core-mariadb/README.md#sequence-batch-fetch).
+
 ## YSQL completion scope
 
 The ordinary relational metadata/recreation and COPY/UPSERT migration scope is

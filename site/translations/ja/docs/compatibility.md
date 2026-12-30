@@ -135,6 +135,15 @@ SQLモード、権限の境界を確認しました。ロール導入前のカ�
 認証プラグイン・ポリシーは復元しません。
 [ユーザーの対応範囲](../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
 
+MariaDBの10.3以降のシーケンス対応系統で、既存のジェネレーターによる最大1,000件ずつの
+一括取得を有効にしました。2026-12-30にConnector/J 4.0.0と一時コンテナの10.3.39・
+10.5.29・11.4.14・11.8.10・12.1.2で `MariadbSequenceBatchDockerTest` が成功しました。
+再帰を無効にした状態で、順序を保った実際の採番値、複数クエリへの分割、正負の増分、CYCLE、
+枯渇、大きな値、ロールバック、存在しないオブジェクト、権限、並行呼び出しを確認しました。
+10.3初期の境界と数値マッピングの派生系統は単体テストのみです。連続範囲や欠番なしは保証しません。
+レプリケーション・フェイルオーバー構成では未検証です。
+[一括取得の対応範囲](../sqlapp-core-mariadb/README.md#sequence-batch-fetch)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。

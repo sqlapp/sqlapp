@@ -26,6 +26,7 @@ public class MariadbSqlFactoryRegistry extends Mariadb10_00SqlFactoryRegistry {
 		registerSqlFactory(Table.class, SqlType.CREATE, MariadbCreateTableFactory.class);
 		registerSqlFactory(UniqueConstraint.class, SqlType.CREATE, MariadbCreateUniqueConstraintFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.CREATE, MariadbCreateSequenceFactory.class);
+		registerSqlFactory(Sequence.class, SqlType.SEQUENCE_NEXT_VALUES, MariadbSequenceNextValuesFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Procedure.class, SqlType.CREATE,
 				MariadbCreateProcedureFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Function.class, SqlType.CREATE, MariadbCreateFunctionFactory.class);

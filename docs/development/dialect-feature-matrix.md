@@ -45,7 +45,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 34 | 1 | 3 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
-| MariaDB | 36 | 0 | 3 | 11 | 0 |
+| MariaDB | 37 | 0 | 2 | 11 | 0 |
 | TiDB | 27 | 8 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
@@ -255,7 +255,7 @@ MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qua
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
-| MariaDB | OK | OK | OK | TODO | OK | TODO | OK | OK |
+| MariaDB | OK | OK | OK | OK | OK | TODO | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
@@ -278,6 +278,8 @@ MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qua
 `Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
 
 TiDB role creation/deletion and membership grants are implemented; role discovery only finds assigned/default roles. Table/view and selected global grants are supported. Column grants and metadata require 8.5.6 or later, including the patch version for offline resolution; older versions reject generation. User provisioning remains separate. See the [TiDB security scope](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security).
+
+MariaDB sequence block fetch was updated to `OK` on 2026-12-30 for the 10.3+ sequence branch. The existing generator fetches actual values in batches of at most 1,000, without recursive CTEs or arithmetic extrapolation. Counts, ordering and native CYCLE/exhaustion semantics are preserved; contiguous or gap-free reservation is not guaranteed. See the [entry point, permissions and limits](../../sqlapp-core-mariadb/README.md#sequence-batch-fetch).
 
 ## Partition, row, index and query maintenance
 

@@ -1,5 +1,62 @@
 # MariaDB dialect enhancement
 
+## Sequence batch fetch
+
+MariaDB's 10.3+ sequence-capable dialects support batch fetch through the
+existing high-level generator:
+
+```java
+var sequence = new Sequence("order_ids").setSchemaName("app");
+try (var generator = new SequenceValueGenerator(connection, dialect, sequence)) {
+    var values = generator.generateValues(2501);
+}
+```
+
+The generator uses at most 1,000 values per JDBC query, so 2,501 values use
+three queries. SequenceGetter is also supported for cached individual reads.
+The underlying SEQUENCE_NEXT_VALUES factory binds one integer count through
+context and fetches actual NEXT VALUE FOR results. Direct queries can exceed
+1,000; the row generator covers every positive Java int. Zero or negative
+direct SQL counts return no rows and consume no values. Use nonnegative int
+counts with the high-level APIs.
+
+The query uses constant rows, without recursive CTEs, helper tables, a selected
+default database when the schema is specified, or the separate SEQUENCE
+row-generator storage engine. It does not change session recursion settings.
+Rows are ordered and materialized before evaluating NEXT VALUE FOR, preserving
+the native sequence order within the returned batch. Names are always quoted;
+omitting the schema uses the connection's default database. INSERT on the
+sequence is required; SELECT alone is insufficient.
+
+Returned values are not extrapolated from model metadata, so non-unit/negative
+increments, CYCLE and large values retain server semantics. The generator checks
+the final count and rejects null/incomplete results. It does not change the
+Schema sequence's stored nextValue, cache, increment or bounds. Explicit
+sequence preallocation for non-identity columns is enabled; AUTO_INCREMENT and
+identity-sequence preallocation are unchanged. Other database products and
+shared API/XML formats are unchanged.
+
+A batch is not an atomic reservation of a contiguous range. Concurrent callers
+and server caches may produce gaps; CYCLE can repeat values. Rollback does not
+return consumed values. Exhaustion, permission errors, missing sequences and
+other server failures propagate; an unsuccessful batch may already have
+consumed values and must not be retried on the assumption that nothing changed.
+The factory does not read or alter sequence state before each request.
+See [NEXT VALUE FOR](https://mariadb.com/docs/server/reference/sql-structure/sequences/sequence-functions/next-value-for-sequence_name)
+and [sequence overview](https://mariadb.com/docs/server/reference/sql-structure/sequences/sequence-overview).
+
+On 2026-12-30, `MariadbSequenceBatchDockerTest` passed on disposable 10.3.39,
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. Coverage includes
+quoted cross-schema names without a default database, zero/negative direct
+counts, a direct 1,001-row query, 2,501 values in three queries, cached reads,
+non-unit/negative increments, ascending/descending CYCLE, exhaustion during a
+batch, signed 64-bit values, unsigned values beyond Long on 11.8/12.1,
+rollback, missing objects, INSERT versus SELECT permission, SQL modes and two
+concurrent cached connections. Recursion was disabled in the main connection.
+The early 10.3 dialect boundary and numeric variants are unit-tested only;
+replicated/multi-primary deployments and failover were not run. No external or
+production database was used.
+
 ## User creation and deletion
 
 MariaDB 10.0+ generates CREATE/DROP for User. Supply an explicitly quoted user
