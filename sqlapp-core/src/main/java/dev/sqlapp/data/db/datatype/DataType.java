@@ -77,10 +77,6 @@ public enum DataType {
 			return VARCHAR;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.BSTR;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -108,10 +104,6 @@ public enum DataType {
 			return VARBIT;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.BSTR;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -130,10 +122,6 @@ public enum DataType {
 			return SMALLINT;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.TinyInt;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -157,10 +145,6 @@ public enum DataType {
 			return MEDIUMINT;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.SmallInt;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -189,10 +173,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Integer;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -211,10 +191,6 @@ public enum DataType {
 			return BIGINT;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Integer;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -238,10 +214,6 @@ public enum DataType {
 			return DECIMAL;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.BigInt;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -270,10 +242,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Decimal;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -302,10 +270,6 @@ public enum DataType {
 			return SERIAL;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.SmallInt;
-		}
 
 		@Override
 		public boolean isJdbcBaseType() {
@@ -344,10 +308,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Integer;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -376,10 +336,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.BigInt;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -408,10 +364,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.UnsignedTinyInt;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -440,10 +392,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.UnsignedSmallInt;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -472,10 +420,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Integer;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -504,10 +448,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.UnsignedInt;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -536,10 +476,6 @@ public enum DataType {
 			return BigInteger.valueOf(0);
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.UnsignedBigInt;
-		}
 	},
 	/** 単精度浮動小数型 */
 	REAL(java.sql.JDBCType.REAL, Float.class, MetaType.NUMERIC) {
@@ -548,10 +484,6 @@ public enum DataType {
 			return DOUBLE;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Single;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -575,10 +507,6 @@ public enum DataType {
 			return FLOAT;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Double;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -602,10 +530,6 @@ public enum DataType {
 			return DECIMALFLOAT;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Double;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -642,10 +566,6 @@ public enum DataType {
 			return BigDecimal.ZERO;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Double;
-		}
 	},
 	/** BOOLEAN型 */
 	BOOLEAN(java.sql.JDBCType.BOOLEAN, Boolean.class, MetaType.NUMERIC) {
@@ -657,10 +577,6 @@ public enum DataType {
 			return TINYINT;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Boolean;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -689,10 +605,6 @@ public enum DataType {
 			return NUMERIC;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Decimal;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -722,10 +634,6 @@ public enum DataType {
 			return DECIMAL;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Decimal;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -745,10 +653,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Currency;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -757,7 +661,7 @@ public enum DataType {
 
 		@Override
 		public BigDecimal getMaxValue() {
-			return BigDecimal.valueOf(2147483647);
+			return new BigDecimal("214748.3647");
 		}
 	},
 	/** 通貨型(64bit) */
@@ -772,10 +676,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Currency;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -784,7 +684,7 @@ public enum DataType {
 
 		@Override
 		public BigDecimal getMaxValue() {
-			return BigDecimal.valueOf(922337203685477.5807);
+			return new BigDecimal("922337203685477.5807");
 		}
 	},
 	/** バイナリ */
@@ -799,10 +699,6 @@ public enum DataType {
 			return VARBINARY;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Binary;
-		}
 	},
 	/** 可変長バイナリ */
 	VARBINARY(java.sql.JDBCType.VARBINARY, byte[].class, MetaType.BINARY) {
@@ -816,10 +712,6 @@ public enum DataType {
 			return LONGVARBINARY;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Binary;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -838,10 +730,6 @@ public enum DataType {
 			return BLOB;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.LongVarBinary;
-		}
 	},
 	/** BLOB */
 	BLOB(java.sql.JDBCType.BLOB, byte[].class, MetaType.BINARY) {
@@ -850,10 +738,6 @@ public enum DataType {
 			return LONGVARBINARY;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Binary;
-		}
 	},
 	/** 日付 */
 	DATE(java.sql.JDBCType.DATE, LocalDate.class, MetaType.DATETIME) {
@@ -862,10 +746,6 @@ public enum DataType {
 			return DATETIME;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.DBDate;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -889,10 +769,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.DBDate;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -916,10 +792,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.DBTimeStamp;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -943,10 +815,6 @@ public enum DataType {
 			return DATETIME;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.DBTimeStamp;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -971,10 +839,6 @@ public enum DataType {
 			return TIMESTAMP;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.DBTimeStamp;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -993,10 +857,6 @@ public enum DataType {
 			return DATETIME;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.DBTime;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -1021,10 +881,6 @@ public enum DataType {
 			return TIMESTAMP_WITH_TIMEZONE;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.DBTime;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1316,10 +1172,6 @@ public enum DataType {
 			return NCHAR;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Char;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1343,10 +1195,6 @@ public enum DataType {
 			return NVARCHAR;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -1380,10 +1228,6 @@ public enum DataType {
 			return LONGNVARCHAR;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.LongVarChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1402,10 +1246,6 @@ public enum DataType {
 			return NCLOB;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.LongVarChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1425,14 +1265,15 @@ public enum DataType {
 		}
 
 		@Override
+		public boolean isNationalCharacter() {
+			return true;
+		}
+
+		@Override
 		public DataType getNationalSurrogate() {
 			return VARCHAR;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarWChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1461,10 +1302,6 @@ public enum DataType {
 			return LONGVARCHAR;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarWChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1488,10 +1325,6 @@ public enum DataType {
 			return CLOB;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarWChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1520,10 +1353,6 @@ public enum DataType {
 			return CHAR;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarWChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1553,10 +1382,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1575,10 +1400,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1602,10 +1423,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1630,10 +1447,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1658,10 +1471,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1685,10 +1494,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 
 		@Override
 		public Object getDefaultValue() {
@@ -1712,10 +1517,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 	},
 	/** IPv4,IPv6型(サブネット付き、ネットマスク数値指定) */
 	CIDR(java.sql.JDBCType.OTHER, "CIDR", String.class, MetaType.CHARACTER) {
@@ -1734,10 +1535,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 	},
 	/** マックアドレス型 */
 	MACADDR(java.sql.JDBCType.OTHER, "MACADDR", String.class, MetaType.CHARACTER) {
@@ -1756,10 +1553,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 	},
 	/** UUID型 */
 	UUID(java.sql.JDBCType.OTHER, "UUID", java.util.UUID.class, MetaType.BINARY) {
@@ -1778,10 +1571,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Guid;
-		}
 
 		@Override
 		public boolean isDefaultClassType() {
@@ -1790,7 +1579,7 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return java.util.UUID.randomUUID();
+			return NIL_UUID;
 		}
 	},
 	/** ベクトル型 */
@@ -1984,10 +1773,6 @@ public enum DataType {
 			return true;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 	},
 	/** JSON */
 	JSON(java.sql.JDBCType.VARCHAR, "JSON", String.class, MetaType.JSON) {
@@ -2011,10 +1796,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 	},
 	/** JSONB */
 	JSONB(java.sql.JDBCType.VARCHAR, "JSONB", String.class, MetaType.JSON) {
@@ -2033,10 +1814,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 	},
 	/** ROWID */
 	ROWID(java.sql.JDBCType.ROWID, "ROWID", String.class, MetaType.OTHER) {
@@ -2066,10 +1843,6 @@ public enum DataType {
 			return true;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.IUnknown;
-		}
 	},
 	/** 参照型 */
 	REF(java.sql.JDBCType.REF, "REF", MetaType.OTHER) {
@@ -2086,17 +1859,9 @@ public enum DataType {
 			return true;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.IUnknown;
-		}
 	},
 	/** JAVA_OBJECT */
 	JAVA_OBJECT(java.sql.JDBCType.JAVA_OBJECT, "JAVA_OBJECT", Serializable.class, MetaType.OTHER) {
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.IUnknown;
-		}
 	},
 	/** NULL */
 	NULL(java.sql.JDBCType.NULL, "NULL", null, MetaType.OTHER) {
@@ -2110,10 +1875,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.IUnknown;
-		}
 	},
 	// バージョン型
 	/** 64bitバイナリのバージョン型(SQLServer専用) */
@@ -2162,10 +1923,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 	},
 	/**
 	 * SET型
@@ -2181,10 +1938,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.VarChar;
-		}
 	},
 	/**
 	 * YES_OR_NO型
@@ -2205,10 +1958,6 @@ public enum DataType {
 			return false;
 		}
 
-		@Override
-		public OleDbType getOleDbType() {
-			return OleDbType.Boolean;
-		}
 	},
 	/**
 	 * SQL_IDENTIFIER型
@@ -2262,6 +2011,8 @@ public enum DataType {
 			return false;
 		}
 	};
+
+	private static final java.util.UUID NIL_UUID = new java.util.UUID(0L, 0L);
 
 	/**
 	 * JDBCの対応する型値
@@ -2597,9 +2348,6 @@ public enum DataType {
 		return this.metaType;
 	}
 
-	public OleDbType getOleDbType() {
-		return null;
-	}
 
 	/**
 	 * 数値型か?

@@ -131,4 +131,27 @@ public class DataTypeTest {
 		}
 	}
 
+	@Test
+	public void testMoneyMaxValues() {
+		assertEquals(new java.math.BigDecimal("214748.3647"), DataType.SMALLMONEY.getMaxValue());
+		assertEquals(new java.math.BigDecimal("922337203685477.5807"), DataType.MONEY.getMaxValue());
+	}
+
+	@Test
+	public void testNationalCharacterFlags() {
+		org.junit.jupiter.api.Assertions.assertTrue(DataType.NCHAR.isNationalCharacter());
+		org.junit.jupiter.api.Assertions.assertTrue(DataType.NVARCHAR.isNationalCharacter());
+		org.junit.jupiter.api.Assertions.assertTrue(DataType.LONGNVARCHAR.isNationalCharacter());
+		org.junit.jupiter.api.Assertions.assertTrue(DataType.NCLOB.isNationalCharacter());
+		org.junit.jupiter.api.Assertions.assertFalse(DataType.CHAR.isNationalCharacter());
+		org.junit.jupiter.api.Assertions.assertFalse(DataType.VARCHAR.isNationalCharacter());
+	}
+
+	@Test
+	public void testUuidDefaultValueIsFixed() {
+		final java.util.UUID expected = new java.util.UUID(0L, 0L);
+		assertEquals(expected, DataType.UUID.getDefaultValue());
+		assertEquals(DataType.UUID.getDefaultValue(), DataType.UUID.getDefaultValue());
+	}
+
 }
