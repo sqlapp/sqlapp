@@ -18,6 +18,7 @@ import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
@@ -68,6 +69,22 @@ public class OraclePartitionInspector implements PartitionInspector {
 					"Oracle partition maintenance does not support table-level compressed partitioned tables"));
 		}
 		return issues;
+	}
+
+	@Override
+	public List<PartitionPlanIssue> validateSubpartitionedExpiry(Table parent, PartitionPolicy policy,
+			Collection<Table> tables) {
+		PartitionExpiry expiry = policy.expiry();
+		if (expiry == null) {
+			return List.of();
+		}
+		if (expiry.action() == PartitionExpiry.Action.DROP_PARTITION) {
+			return List.of();
+		}
+		return List.of(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+				PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+				"Oracle does not support DETACH on subpartitioned tables; use expiry.action: DROP_PARTITION "
+						+ "(with PARTITION_DROP allowed) on " + policy.id()));
 	}
 
 	@Override

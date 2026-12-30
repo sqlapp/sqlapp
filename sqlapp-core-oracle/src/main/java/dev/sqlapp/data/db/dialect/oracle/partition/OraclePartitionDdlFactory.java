@@ -68,8 +68,8 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
-				PartitionOperation.DETACH, PartitionOperation.DROP_TABLE, PartitionOperation.INITIALIZE,
-				PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
+				PartitionOperation.DETACH, PartitionOperation.DROP_PARTITION, PartitionOperation.DROP_TABLE,
+				PartitionOperation.INITIALIZE, PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
 	}
 
 	@Override
@@ -306,6 +306,18 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 			result.add(new SqlOperation(drop.toString(), SqlType.DROP_PARTITION, parent, detached));
 		}
 		return result;
+	}
+
+	@Override
+	public List<SqlOperation> dropPartition(Table parent, Table partition) {
+		if (partition == null || partition.getName() == null || partition.getName().isBlank()) {
+			throw new IllegalArgumentException("Oracle partition name is required");
+		}
+		boolean iot = "INDEX".equals(parent.getSpecifics().get("oracle.table.organization"));
+		OracleSqlBuilder drop = builder();
+		drop.alter().table().space().name(parent, true)._add(" DROP PARTITION ").name(partition.getName())
+				._add(iot ? " UPDATE GLOBAL INDEXES" : " UPDATE INDEXES");
+		return List.of(new SqlOperation(drop.toString(), SqlType.DROP_PARTITION, parent, partition));
 	}
 
 	@Override

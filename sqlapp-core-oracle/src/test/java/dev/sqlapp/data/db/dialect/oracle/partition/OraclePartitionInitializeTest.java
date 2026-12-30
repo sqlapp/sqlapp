@@ -19,6 +19,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
 import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
@@ -118,5 +119,48 @@ class OraclePartitionInitializeTest {
 				.getFirst();
 		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, bad.status());
 		assertTrue(bad.issues().stream().anyMatch(i -> i.code() == Code.KEY_MISMATCH), () -> bad.issues().toString());
+	}
+
+	@Test
+	void plansDropPartitionForExpiredSubpartitionedPeriodAndRejectsDetach() {
+		Catalog catalog = catalogWithEvents(DataType.TIMESTAMP);
+		Table table = catalog.getSchemas().get("APP").getTables().get("EVENTS");
+		Partitioning part = new Partitioning();
+		part.setPartitioningType(PartitioningType.Range);
+		part.getPartitioningColumns().add("CREATED_AT");
+		part.setSubPartitioningType(PartitioningType.Hash);
+		part.getSubPartitioningColumns().add("TENANT_ID");
+		Partition p202603 = new Partition("EVENTS_p202603").setHighValue("TIMESTAMP '2026-04-01 00:00:00'");
+		Partition p202606 = new Partition("EVENTS_p202606").setHighValue("TIMESTAMP '2026-07-01 00:00:00'");
+		for (int i = 0; i < 4; i++) {
+			p202603.getSubPartitions().add(new SubPartition("SYS_SUBP_OLD_" + i));
+			p202606.getSubPartitions().add(new SubPartition("SYS_SUBP_CUR_" + i));
+		}
+		part.getPartitions().add(p202603);
+		part.getPartitions().add(p202606);
+		table.setPartitioning(part);
+
+		PartitionPolicy dropPolicy = new PartitionPolicy("events-monthly", "APP", "EVENTS", PartitionInterval.MONTH,
+				TOKYO, 0, 2, null, PartitionExpiry.dropPartition(1), null, null, null, "CREATED_AT", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "TENANT_ID", 4));
+		PartitionPolicyResult dropRes = PartitionMaintenance.plan(catalog, List.of(dropPolicy), options()).results()
+				.getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, dropRes.status(), () -> dropRes.issues().toString());
+		assertEquals(1, dropRes.plan().expiries().size());
+		assertEquals("EVENTS_p202603", dropRes.plan().expiries().getFirst().name());
+		String dropSql = dropRes.plan().expiries().getFirst().sql().getFirst().getSqlText();
+		assertTrue(dropSql.contains("DROP PARTITION") && dropSql.contains("EVENTS_p202603")
+				&& dropSql.contains("UPDATE INDEXES"), dropSql);
+
+		PartitionPolicy detachPolicy = new PartitionPolicy("events-monthly", "APP", "EVENTS", PartitionInterval.MONTH,
+				TOKYO, 0, 2, null, new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1),
+				null, null, null, "CREATED_AT", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "TENANT_ID", 4));
+		PartitionPolicyResult detachRes = PartitionMaintenance.plan(catalog, List.of(detachPolicy), options()).results()
+				.getFirst();
+		assertTrue(detachRes.issues().stream().anyMatch(
+				i -> i.code() == Code.UNSUPPORTED_OPERATION && i.message().contains("DROP_PARTITION")),
+				() -> detachRes.issues().toString());
+		assertTrue(detachRes.plan().expiries().isEmpty());
 	}
 }
