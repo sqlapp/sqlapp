@@ -47,6 +47,8 @@ class AlloyDBPartitionMaintenanceTest {
 			assertTrue(operations.contains(PartitionOperation.DETACH_CONCURRENTLY), dialect.toString());
 			assertTrue(operations.contains(PartitionOperation.ARCHIVE_TABLE), dialect.toString());
 			assertTrue(operations.contains(PartitionOperation.DROP_TABLE), dialect.toString());
+			assertTrue(operations.contains(PartitionOperation.INITIALIZE), dialect.toString());
+			assertTrue(operations.contains(PartitionOperation.INITIALIZE_HASH_SUBPARTITION), dialect.toString());
 		}
 	}
 
