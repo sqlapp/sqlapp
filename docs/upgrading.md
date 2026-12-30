@@ -7,6 +7,23 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## TIME values are LocalTime
+
+The Java class of `DataType.TIME` is now `java.time.LocalTime` instead of
+`java.sql.Time`. Row values, converted parameters and values read through the type
+handler change accordingly; replace casts to `java.sql.Time`. Fractional seconds are no
+longer lost when a `TIME` value is written or read, and a value with more digits than the
+column holds now reaches the database, which rounds or truncates it by its own rules.
+
+Db2, Dr.Sum, HiRDB, Informix, MDB, SAP ASE, SAP HANA and Vertica still exchange
+`java.sql.Time` with the driver, so digits below milliseconds are lost there. A MySQL
+`TIME` outside 00:00:00 to 23:59:59.999999 cannot be held as `LocalTime`.
+
+Parquet input and output now keep fractional `TIME` values. `DataType.valueOf(Class)`
+maps `OffsetTime`, `OffsetDateTime` and `ZonedDateTime` to the types with a time zone
+instead of `VARCHAR`. The default values of `TIME`, `TIMESTAMP`, `DATETIME` and
+`SMALLDATETIME` no longer depend on the JVM time zone.
+
 
 ## MariaDB user identities and provisioning
 

@@ -155,6 +155,7 @@ public class Mdb extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTime("TIME", type -> {
+			type.useSqlTime();
 			type.setLiteral("#", "#");
 		});
 		// Money

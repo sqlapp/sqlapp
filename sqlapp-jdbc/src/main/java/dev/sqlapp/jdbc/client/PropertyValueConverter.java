@@ -75,7 +75,7 @@ final class PropertyValueConverter {
 			if (defaultClass == OffsetTime.class) {
 				return target == OffsetTime.class || target == TemporalAccessor.class;
 			}
-			if (defaultClass == java.sql.Time.class) {
+			if (defaultClass == LocalTime.class) {
 				return target == LocalTime.class || target == java.sql.Time.class || target == TemporalAccessor.class;
 			}
 			if (defaultClass == java.sql.Date.class) {

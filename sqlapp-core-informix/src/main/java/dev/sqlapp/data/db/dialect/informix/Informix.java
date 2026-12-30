@@ -127,6 +127,7 @@ public class Informix extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTime("DATETIME HOUR TO SECOND", type -> {
+			type.useSqlTime();
 			type.setCreateFormat("DATETIME HOUR TO SECOND");
 			type.setDefaultValueLiteral(getCurrentTimeFunction());
 		});

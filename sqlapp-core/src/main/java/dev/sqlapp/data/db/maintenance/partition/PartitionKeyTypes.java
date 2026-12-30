@@ -2,7 +2,6 @@ package dev.sqlapp.data.db.maintenance.partition;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 
@@ -36,9 +35,6 @@ public final class PartitionKeyTypes {
 		}
 		if (defaultClass == java.sql.Date.class) {
 			return LocalDate.class;
-		}
-		if (defaultClass == java.sql.Time.class) {
-			return LocalTime.class;
 		}
 		if (defaultClass == java.sql.Timestamp.class || defaultClass == java.util.Date.class) {
 			return LocalDateTime.class;

@@ -233,6 +233,7 @@ public class Sybase extends Dialect {
 			type.setLiteral("'", "'").setDefaultValueLiteral("current_date()");
 		});
 		getDbDataTypes().addTime(type -> {
+			type.useSqlTime();
 			type.addColumnTypeMatcher("BIGTIME");
 			type.setLiteral("'", "'").setCreateFormat("TIME").setDefaultPrecision(3).setMaxPrecision(6)
 					.setDefaultValueLiteral("current_time()");

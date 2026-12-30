@@ -111,6 +111,7 @@ public class DrSum extends Dialect {
 			type.setLiteral("DATE '", "'");
 		});
 		getDbDataTypes().addTime(type -> {
+			type.useSqlTime();
 			type.setMaxPrecision(MAX_FRACTIONAL_SECONDS).setDefaultPrecision(0);
 			type.setLiteral("TIME '", "'");
 		});

@@ -18,6 +18,7 @@ import java.util.Objects;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
+import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePlanIssue.Code;
@@ -206,7 +207,7 @@ public final class RowPurgeMaintenance {
 		return switch (value) {
 		case java.time.LocalDate date -> java.sql.Date.valueOf(date);
 		case java.time.LocalDateTime dateTime -> java.sql.Timestamp.valueOf(dateTime);
-		case java.time.LocalTime time -> java.sql.Time.valueOf(time);
+		case java.time.LocalTime time -> Converters.standard().convertObject(time, java.sql.Time.class);
 		case java.time.OffsetDateTime dateTime ->
 			throw new IllegalArgumentException("A value with an offset has no java.sql value: " + dateTime);
 		case java.time.ZonedDateTime dateTime ->

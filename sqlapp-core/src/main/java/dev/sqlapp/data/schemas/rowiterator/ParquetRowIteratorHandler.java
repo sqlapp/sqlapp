@@ -7,7 +7,6 @@ import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.sql.Timestamp;
-import java.time.LocalTime;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
@@ -113,9 +112,6 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 				row.setDataSourceRowNumber(++rowNumber);
 				for (int i = 0; i < columns.length; i++) {
 					Object value = ParquetFiles.value(group, i, schema);
-					if (value instanceof LocalTime time && time.getNano() != 0)
-						throw ParquetFiles.unsupported(columns[i],
-								"fractional TIME cannot be preserved by the Schema TIME model");
 					validateValue(columns[i], value);
 					put(row, columns[i], value);
 				}

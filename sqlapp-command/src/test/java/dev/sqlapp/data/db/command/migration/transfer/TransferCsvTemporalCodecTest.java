@@ -30,6 +30,15 @@ class TransferCsvTemporalCodecTest {
 	}
 
 	@Test
+	void roundTripsWholeSecondTimesAndRefusesAFraction() {
+		final var time = new Column("T").setDataType(DataType.TIME).setLength(0);
+		final var value = java.time.LocalTime.of(12, 34, 0);
+		assertEquals("12:34:00", TransferCsvTemporalCodec.encode(time, value));
+		assertEquals(value, TransferCsvTemporalCodec.decode(time, "12:34:00"));
+		assertThrows(IllegalArgumentException.class, () -> TransferCsvTemporalCodec.encode(time, value.plusNanos(1)));
+	}
+
+	@Test
 	void preservesNanosecondsAndRejectsLocalTimesNormalizedByTheRuntimeTimezone() {
 		final var timestamp = new Column("TS").setDataType(DataType.TIMESTAMP).setLength(9);
 		final var original = java.util.TimeZone.getDefault();

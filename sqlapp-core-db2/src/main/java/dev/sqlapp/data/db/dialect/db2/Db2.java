@@ -163,6 +163,7 @@ public class Db2 extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {
+			type.useSqlTime();
 			type.setCreateFormat("TIME");
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimeFunction());
 		});

@@ -155,6 +155,7 @@ public class SapHana extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {
+			type.useSqlTime();
 			type.setCreateFormat("TIME");
 			type.setDefaultValueLiteral(getCurrentTimeFunction());
 		});

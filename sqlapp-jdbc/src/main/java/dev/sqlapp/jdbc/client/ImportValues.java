@@ -212,7 +212,7 @@ final class ImportValues {
 					throw invalid();
 				final Class<?> target = type.getDefaultClass();
 				if (target == java.sql.Date.class && !(value instanceof LocalDate)
-						|| target == java.sql.Time.class && !(value instanceof LocalTime)
+						|| target == LocalTime.class && !(value instanceof LocalTime)
 						|| target == OffsetTime.class && !(value instanceof OffsetTime)
 						|| target == OffsetDateTime.class && !(value instanceof OffsetDateTime)
 						|| (target == java.sql.Timestamp.class || target == java.util.Date.class)
@@ -395,7 +395,7 @@ final class ImportValues {
 		if (javaType == OffsetTime.class) {
 			return parse(text, DateTimeFormatter.ISO_OFFSET_TIME, OffsetTime::from);
 		}
-		if (javaType == java.sql.Time.class) {
+		if (javaType == LocalTime.class) {
 			return parse(text, DateTimeFormatter.ISO_LOCAL_TIME, LocalTime::from);
 		}
 		if (javaType == java.sql.Date.class) {

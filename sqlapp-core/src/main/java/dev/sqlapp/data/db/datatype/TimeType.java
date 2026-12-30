@@ -19,8 +19,10 @@
 
 package dev.sqlapp.data.db.datatype;
 
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
+import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.converter.LocalTimeConverter;
 
 /**
@@ -52,6 +54,8 @@ public class TimeType extends AbstractPrecisionType<TimeType> {
 				.setFormat(ZonedTemporalFormats.localTimeText());
 		this.setConverter(converter);
 		this.setFormatter(converter);
+		this.setJdbcTypeHandler(
+				new JavaTimeJdbcTypeHandler<>(this.getDataType().getJdbcType(), LocalTime.class, converter));
 		this.setCreateFormat(this.getDataType().toString() + "(", ")");
 		if (this.getDataType().matchName(dataTypeName)) {
 			this.addColumnTypeMatcher("TIME", "(\\s*WITHOUT\\s+TIME\\s*ZONE)?");
@@ -63,6 +67,19 @@ public class TimeType extends AbstractPrecisionType<TimeType> {
 	 * 
 	 * @see dev.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
+	/**
+	 * Exchanges values with the driver as {@link java.sql.Time}, for drivers that
+	 * are not known to support {@link LocalTime}. Rows still hold
+	 * {@link LocalTime}; digits below milliseconds are lost.
+	 *
+	 * @return this
+	 */
+	public TimeType useSqlTime() {
+		this.setJdbcTypeHandler(Converters.standard().getConverter(java.sql.Time.class),
+				Converters.standard().getConverter(LocalTime.class));
+		return this;
+	}
+
 	@Override
 	public int hashCode() {
 		return super.hashCode();

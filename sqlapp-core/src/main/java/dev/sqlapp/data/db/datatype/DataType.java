@@ -30,7 +30,6 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.JDBCType;
-import java.sql.Time;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -39,6 +38,7 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -896,7 +896,7 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return java.util.Date.from(Instant.ofEpochMilli(0));
+			return new java.util.Date(Timestamp.valueOf(LocalDateTime.of(1970, 1, 1, 0, 0)).getTime());
 		}
 	},
 	/** DATETIME */
@@ -928,7 +928,7 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return java.util.Date.from(Instant.ofEpochMilli(0));
+			return new java.util.Date(Timestamp.valueOf(LocalDateTime.of(1970, 1, 1, 0, 0)).getTime());
 		}
 	},
 	/** TIMESTAMP */
@@ -955,7 +955,7 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return Timestamp.from(Instant.ofEpochMilli(0));
+			return Timestamp.valueOf(LocalDateTime.of(1970, 1, 1, 0, 0));
 		}
 	},
 	/** TIMESTAMP_WITH_TIMEZONE */
@@ -982,7 +982,7 @@ public enum DataType {
 		}
 	},
 	/** TIME */
-	TIME(java.sql.JDBCType.TIME, Time.class, MetaType.DATETIME) {
+	TIME(java.sql.JDBCType.TIME, LocalTime.class, MetaType.DATETIME) {
 		@Override
 		public boolean isFixedSize() {
 			return true;
@@ -1005,7 +1005,7 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new Time(0);
+			return LocalTime.MIDNIGHT;
 		}
 	},
 	/** TIME_WITH_TIMEZONE */
@@ -2367,7 +2367,10 @@ public enum DataType {
 		}
 		classTypeMap.put(Instant.class, DataType.DATETIME);
 		classTypeMap.put(LocalDate.class, DataType.DATE);
-		classTypeMap.put(LocalTime.class, DataType.TIME);
+		classTypeMap.put(java.sql.Time.class, DataType.TIME);
+		classTypeMap.put(OffsetTime.class, DataType.TIME_WITH_TIMEZONE);
+		classTypeMap.put(OffsetDateTime.class, DataType.TIMESTAMP_WITH_TIMEZONE);
+		classTypeMap.put(ZonedDateTime.class, DataType.TIMESTAMP_WITH_TIMEZONE);
 		classTypeMap.put(LocalDateTime.class, DataType.DATETIME);
 		classTypeMap.put(IntervalValue.class, DataType.INTERVAL);
 	}

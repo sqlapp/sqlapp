@@ -97,6 +97,9 @@ public final class JdbcParameterBinder {
 				statement.setBytes(index, (byte[]) value);
 			} else if (value instanceof Enum) {
 				statement.setObject(index, SqlappConfig.getDefault().getConverters().convertString(value));
+			} else if (value instanceof LocalTime time && time.getNano() % 1_000_000 != 0) {
+				// java.sql.Time holds milliseconds only
+				statement.setObject(index, time);
 			} else if (value instanceof java.sql.Time || value instanceof LocalTime) {
 				statement.setTime(index, SqlappConfig.getDefault().getConverters().convertObject(value, java.sql.Time.class));
 			} else if (value instanceof java.sql.Date || value instanceof LocalDate) {

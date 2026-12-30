@@ -195,7 +195,7 @@ public class HiRDB extends Dialect {
 			t.setCreateFormat("FLOAT");
 		});
 		getDbDataTypes().addDate(t -> t.setLiteral("DATE('", "')"));
-		getDbDataTypes().addTime(t -> t.setLiteral("TIME('", "')").setCreateFormat("TIME"));
+		getDbDataTypes().addTime(t -> t.useSqlTime().setLiteral("TIME('", "')").setCreateFormat("TIME"));
 		getDbDataTypes().addTimestamp(t -> t.setDefaultPrecision(0).setMaxPrecision(6).setLiteral("TIMESTAMP('", "')"));
 		getDbDataTypes().addVarBinary("BINARY", Integer.MAX_VALUE, t -> t.setLiteral("X'", "'"));
 		getDbDataTypes().addBlob(Integer.MAX_VALUE, t -> t.setLiteral("X'", "'"));

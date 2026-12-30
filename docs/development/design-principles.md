@@ -92,6 +92,9 @@ is to convert whenever a reasonable value exists rather than reject input.
   information are interpreted in the JVM default time zone, which must remain
   configurable, not in fixed UTC. See [time zone values](time-zone-values.md).
   (2026-11)
+- `TIME` values are `LocalTime`, because `java.sql.Time` drops fractional seconds. A
+  dialect whose driver is not known to support `LocalTime` exchanges `java.sql.Time`
+  with the driver through `TimeType.useSqlTime()`. (2026-12)
 - `Sequence` `nextValue`, including identity `nextValue`, means "the next value
   to be issued" in every dialect. It is excluded from the default schema diff;
   a full comparison can include it. After a transfer, sequence counters are

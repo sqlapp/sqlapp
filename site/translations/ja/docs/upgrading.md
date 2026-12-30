@@ -4,6 +4,22 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## TIMEの値はLocalTime {#time-values-are-localtime}
+
+`DataType.TIME` のJavaクラスを `java.sql.Time` から `java.time.LocalTime` に変更しました。
+行の値、変換後のパラメーター、型ハンドラーで読む値も変わるため、`java.sql.Time` へのキャストを
+置き換えてください。`TIME` の値を読み書きしても小数秒は失われません。列の桁数を超える値は
+データベースに渡り、データベース自身の規則で丸めまたは切り捨てが行われます。
+
+Db2、Dr.Sum、HiRDB、Informix、MDB、SAP ASE、SAP HANA、Verticaでは、引き続きドライバーと
+`java.sql.Time` で受け渡すため、ミリ秒より下の桁は失われます。MySQLの `TIME` のうち
+00:00:00から23:59:59.999999の範囲外の値は、`LocalTime` では保持できません。
+
+Parquetの入出力で `TIME` の小数秒を保持するようになりました。`DataType.valueOf(Class)` は
+`OffsetTime`、`OffsetDateTime`、`ZonedDateTime` を `VARCHAR` ではなくタイムゾーン付きの型に
+対応付けます。`TIME`、`TIMESTAMP`、`DATETIME`、`SMALLDATETIME` の既定値は、
+JVMのタイムゾーンに依存しなくなりました。
+
 
 ## MariaDBのユーザー識別と作成 {#mariadb-user-identities-and-provisioning}
 

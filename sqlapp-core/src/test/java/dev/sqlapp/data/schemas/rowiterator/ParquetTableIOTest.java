@@ -155,7 +155,8 @@ class ParquetTableIOTest {
 		DataType[] types = { DataType.TINYINT, DataType.SMALLINT, DataType.INT, DataType.BIGINT, DataType.REAL,
 				DataType.DOUBLE, DataType.DATE, DataType.TIME, DataType.VARCHAR, DataType.VARBINARY };
 		Object[] values = { Byte.MIN_VALUE, Short.MIN_VALUE, Integer.MIN_VALUE, Long.MIN_VALUE, Float.NaN,
-				Double.POSITIVE_INFINITY, java.sql.Date.valueOf("1970-01-01"), java.sql.Time.valueOf("23:59:59"), "",
+				Double.POSITIVE_INFINITY, java.sql.Date.valueOf("1970-01-01"),
+				java.time.LocalTime.of(23, 59, 59, 123_456_789), "",
 				new byte[0] };
 		for (int i = 0; i < types.length; i++)
 			column(source, "C" + i, types[i]);
@@ -186,12 +187,12 @@ class ParquetTableIOTest {
 		Row row = iterator.next();
 		assertEquals(new BigDecimal("-123.45"), row.get("D"));
 		assertEquals(Timestamp.valueOf("1969-12-31 23:59:59.999999"), row.get("TS"));
-		assertEquals(java.sql.Time.valueOf("00:00:01"), row.get("T"));
+		assertEquals(java.time.LocalTime.of(0, 0, 1), row.get("T"));
 		assertFalse(iterator.hasNext());
 	}
 
 	@Test
-	void rejectsTimezoneNestedAndFractionalTimeInsteadOfGuessing() throws Exception {
+	void rejectsTimezoneAndNestedInsteadOfGuessingAndKeepsFractionalTime() throws Exception {
 		Path utc = fixture(FileSchema.builder("data")
 				.primitive("TS", LogicalType.timestamp(true, LogicalType.TimeUnit.MICROS), RepetitionType.OPTIONAL)
 				.build(), row -> row.setLong("TS", 0L));
@@ -209,7 +210,7 @@ class ParquetTableIOTest {
 				row -> row.setLong("T", 1L));
 		var iterator = read(fractional).getRows().iterator();
 		assertTrue(iterator.hasNext());
-		assertThrows(RuntimeException.class, iterator::next);
+		assertEquals(java.time.LocalTime.ofNanoOfDay(1), iterator.next().get("T"));
 		Files.delete(fractional);
 	}
 

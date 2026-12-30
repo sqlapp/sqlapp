@@ -111,6 +111,7 @@ public class Vertica extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {
+			type.useSqlTime();
 			type.setDefaultPrecision(6).setMaxPrecision(6);
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimeFunction());
 		});

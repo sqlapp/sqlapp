@@ -160,6 +160,9 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 		return scale == null ? 0 : scale;
 	}
 
+	private static final java.time.format.DateTimeFormatter TIME_TEXT = java.time.format.DateTimeFormatter
+			.ofPattern("HH:mm:ss.nnnnnnnnn", java.util.Locale.ROOT);
+
 	@Override
 	public Object[] getRowData() throws SQLException {
 		if (currentRow == null) {
@@ -179,6 +182,9 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			} else if (value instanceof final java.time.OffsetDateTime time
 					&& getColumnType(i + 1) == microsoft.sql.Types.DATETIMEOFFSET) {
 				values[i] = microsoft.sql.DateTimeOffset.valueOf(time);
+			} else if (value instanceof final java.time.LocalTime time) {
+				// The driver parses the text, and LocalTime#toString() omits zero seconds.
+				values[i] = TIME_TEXT.format(time);
 			} else {
 				values[i] = value;
 			}
