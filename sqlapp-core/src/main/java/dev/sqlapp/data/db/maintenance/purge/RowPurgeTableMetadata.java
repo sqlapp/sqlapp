@@ -19,7 +19,7 @@ import dev.sqlapp.data.schemas.Table;
  */
 public record RowPurgeTableMetadata(Table table, Kind kind, RowPurgeBatchStrategy strategy, Set<String> rangeIndexNames,
 		List<ForeignKeyConstraint> incomingForeignKeys, List<String> deleteTriggerNames,
-		List<RowPurgePlanIssue> issues) {
+		List<RowPurgePlanIssue> issues, int recommendedBatchSize) {
 
 	public enum Kind {
 		REGULAR, PARTITIONED, UNSUPPORTED
@@ -32,5 +32,17 @@ public record RowPurgeTableMetadata(Table table, Kind kind, RowPurgeBatchStrateg
 		incomingForeignKeys = List.copyOf(Objects.requireNonNull(incomingForeignKeys, "incoming foreign keys"));
 		deleteTriggerNames = List.copyOf(Objects.requireNonNull(deleteTriggerNames, "DELETE triggers"));
 		issues = List.copyOf(Objects.requireNonNull(issues, "metadata issues"));
+		if (recommendedBatchSize < 1 || recommendedBatchSize > RowPurgePolicy.Execution.MAX_BATCH_SIZE) {
+			throw new IllegalArgumentException(
+					"recommendedBatchSize: must be 1 to " + RowPurgePolicy.Execution.MAX_BATCH_SIZE);
+		}
+	}
+
+	/** Uses {@link RowPurgePolicy.Execution#DEFAULT_BATCH_SIZE} as the recommended batch size. */
+	public RowPurgeTableMetadata(Table table, Kind kind, RowPurgeBatchStrategy strategy, Set<String> rangeIndexNames,
+			List<ForeignKeyConstraint> incomingForeignKeys, List<String> deleteTriggerNames,
+			List<RowPurgePlanIssue> issues) {
+		this(table, kind, strategy, rangeIndexNames, incomingForeignKeys, deleteTriggerNames, issues,
+				RowPurgePolicy.Execution.DEFAULT_BATCH_SIZE);
 	}
 }

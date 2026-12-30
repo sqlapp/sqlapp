@@ -123,7 +123,19 @@ class RowPurgeMaintenanceCommandTest {
 		assertEquals(result.planId(), policy.path("planId").asString());
 		assertEquals("TIMESTAMP", policy.path("cutoff").path("type").asString());
 		assertEquals(8, policy.path("estimate").path("estimatedRows").asInt());
+		assertEquals(3, policy.path("operation").path("batchSize").asInt());
 		assertEquals(9, rows());
+	}
+
+	@Test
+	void autoBatchSizeReportsAutoInPolicyAndResolvedSizeInOperation() throws Exception {
+		File output = directory.resolve("build/plan-auto.json").toFile();
+		String autoPolicies = POLICIES.replace("    batchSize: 3\n", "");
+		plan(policies(autoPolicies), output);
+		JsonNode policy = JsonMapper.builder().build().readTree(output).path("kinds").path("rowPurge").path("policies")
+				.get(0);
+		assertEquals("AUTO", policy.path("policy").path("batchSize").asString());
+		assertEquals(1000, policy.path("operation").path("batchSize").asInt());
 	}
 
 	@Test

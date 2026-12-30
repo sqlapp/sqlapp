@@ -122,9 +122,21 @@ class RowPurgePolicyFileTest {
 		assertEquals(List.of(true), policy.filters().get(5).values());
 	}
 
+	@Test
+	void acceptsAutoAndLargeBatchSizes() {
+		RowPurgePolicy autoLower = read(MINIMAL + "    batchSize: auto\n").getFirst();
+		assertNull(autoLower.execution().batchSize());
+		assertTrue(autoLower.execution().isAutoBatchSize());
+		RowPurgePolicy autoUpper = read(MINIMAL + "    batchSize: AUTO\n").getFirst();
+		assertNull(autoUpper.execution().batchSize());
+		RowPurgePolicy max = read(MINIMAL + "    batchSize: 1000000\n").getFirst();
+		assertEquals(1_000_000, max.execution().batchSize());
+	}
+
 	@ParameterizedTest
-	@CsvSource(delimiter = '|', value = { "batchSize: 0 | batchSize", "batchSize: 100001 | batchSize",
+	@CsvSource(delimiter = '|', value = { "batchSize: 0 | batchSize", "batchSize: 1000001 | batchSize",
 			"batchSize: '10' | batchSize", "batchSize: 1.5 | batchSize", "batchSize: null | batchSize",
+			"batchSize: automatic | batchSize",
 			"maxRowsPerRun: 0 | maxRowsPerRun", "maxRowsPerRun: 9223372036854775808 | maxRowsPerRun",
 			"maxRetriesPerBatch: 6 | maxRetriesPerBatch", "maxDurationPerTable: PT0S | maxDurationPerTable",
 			"maxDurationPerTable: PT25H | maxDurationPerTable", "pauseBetweenBatches: PT61S | pauseBetweenBatches",

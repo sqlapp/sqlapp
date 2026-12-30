@@ -235,7 +235,8 @@ public final class RowPurgeMaintenance {
 		RowPurgePlan.Target target = plan.target();
 		if (target != null) {
 			builder.append(target.expiryColumn()).append(':').append(target.expiryType()).append('\n');
-			builder.append(target.batchStrategy()).append(':').append(target.rowIdentityColumns()).append('\n');
+			builder.append(target.batchStrategy()).append(':').append(target.rowIdentityColumns()).append(':')
+					.append(target.batchSize()).append('\n');
 		}
 		builder.append(new TreeSet<>(metadata.rangeIndexNames())).append('\n');
 		metadata.incomingForeignKeys().stream()

@@ -72,7 +72,7 @@ earlier than midnight in Asia/Tokyo 90 days ago: the bound is half-open,
 | `boundaryAlignment` | by unit | `DAY_START` (default for days, months and years), `HOUR_START` (default for hours) or `EXACT` (whole seconds). |
 | `filters` | none | Extra conditions, all of which must hold: `equals`, `notEquals`, `in` (up to 100 values) or `isNull: true\|false` on one column each. No SQL text is accepted. |
 | `action` | none (report only) | `DELETE` to delete. |
-| `batchSize` | `1000` | Rows deleted by one batch, 1 to 100000. |
+| `batchSize` | `auto` | Rows deleted by one batch: `auto` (selects the dialect's default for the table and index type, `1000` for ordinary row tables and larger batches for columnar tables) or an integer from `1` to `1000000`. |
 | `maxRowsPerRun` | `100000` | Rows deleted by one run; the rest is left for later runs. |
 | `maxDurationPerTable` | `PT10M` | Soft time budget of a table, checked between batches. |
 | `pauseBetweenBatches` | `PT0S` | Pause after each committed batch, up to `PT60S`. |
@@ -203,20 +203,33 @@ When the start record cannot be written, the table is not purged.
   index it reads, so an update of other columns would still block the batch.
   A locked row makes the batch wait up to `lockTimeout`; set
   `maxRetriesPerBatch` to retry it. System-versioned temporal, history, memory-optimized, external and FileTable
-  tables are not supported. The user needs `DELETE` and `SELECT` on the table.
+  tables are not supported. Tables with a clustered columnstore index use
+  `50000` rows per batch under `batchSize: auto` and warn with
+  `COLUMN_STORE_TABLE` (deletes mark rows in delete bitmaps or the delta store;
+  run `ALTER INDEX ... REORGANIZE` to reclaim space or consider partition
+  switching/dropping); tables with a nonclustered columnstore index keep the
+  rowstore batch size (`1000`) to avoid lock escalation and also warn with
+  `COLUMN_STORE_TABLE`. The user needs `DELETE` and `SELECT` on the table.
   The run lock is the session application lock shared with partition and index
   maintenance.
 - **Db2 LUW**: `DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`; no unique
   key is needed and no `skipLocked`. System-period temporal tables are not
   supported, because their deleted rows move to the history table.
+  Column-organized tables (`TABLEORG = 'C'`) use `10000` rows per batch under
+  `batchSize: auto` and warn with `COLUMN_STORE_TABLE` (consider
+  `REORG TABLE ... RECLAIM EXTENTS` or detaching old partitions).
   `lockTimeout` is `SET CURRENT LOCK TIMEOUT`. The run lock is `DBMS_LOCK` on
   Db2 12 and later; on Db2 11.5 it is kept in the JVM, with an
   `IN_JVM_RUN_LOCK` warning.
 - **SAP HANA**: a batch deletes the rows of at most `batchSize` keys selected
   with `LIMIT`, checking the predicate again on them; the table needs a primary
   key or a unique key of not null columns. No `skipLocked`. Temporary,
-  insert-only, replica, virtual and temporal tables are not supported. The run
-  lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK` warning.
+  insert-only, replica, virtual and temporal tables are not supported.
+  `COLUMN` tables use `10000` rows per batch under `batchSize: auto` and warn
+  with `COLUMN_STORE_TABLE` (deletes accumulate in delta/MVCC storage until
+  merged; consider `MERGE DELTA` after large purges or dropping old
+  partitions). The run lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK`
+  warning.
 - **YugabyteDB** (YSQL 15, 2026.1): YSQL has no `ctid`, so a batch locks and
   deletes its rows by a key:
   `DELETE ... WHERE key IN (SELECT key ... LIMIT ? FOR UPDATE OF c [SKIP LOCKED])`,
@@ -304,7 +317,8 @@ When the start record cannot be written, the table is not purged.
   no key needed. DuckDB scans a range with zone maps, the minimum and maximum
   of each row group, and never with an index (an ART index serves equality
   only), so a policy needs `requireIndex: false` and plans with a
-  `MISSING_INDEX` warning. The scan is cheap when rows are stored roughly in
+  `MISSING_INDEX` warning. Under `batchSize: auto`, DuckDB uses `50000` rows
+  per batch and warns with `COLUMN_STORE_TABLE`. The scan is cheap when rows are stored roughly in
   expiry order, as rows appended over time are. No `skipLocked`, and DuckDB
   does not wait for a lock: a batch that conflicts with another transaction's
   write fails at once and is retried as a lock timeout, so `lockTimeout` is not

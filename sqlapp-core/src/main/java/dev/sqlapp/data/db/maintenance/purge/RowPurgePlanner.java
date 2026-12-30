@@ -131,9 +131,11 @@ public final class RowPurgePlanner {
 			issues.add(issue(Severity.WARNING, Code.DELETE_TRIGGER_PRESENT,
 					"DELETE trigger " + trigger + ": side effects are outside direct-row caps"));
 		}
+		int batchSize = policy.execution().batchSize() != null ? policy.execution().batchSize()
+				: metadata.recommendedBatchSize();
 		RowPurgePlan.Target target = new RowPurgePlan.Target(table.getCatalogName(), table.getSchemaName(),
 				table.getName(), table.getId(), expiry == null ? null : expiry.getName(),
-				expiry == null ? null : expiry.getDataType(), strategy == null ? null : strategy.id(), key);
+				expiry == null ? null : expiry.getDataType(), strategy == null ? null : strategy.id(), key, batchSize);
 		return result(policy, now, target, cutoff, filters, issues);
 	}
 

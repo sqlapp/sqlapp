@@ -146,6 +146,20 @@ class SapHanaRowPurgeSupportTest {
 	}
 
 	@Test
+	void recommendsLargerBatchSizeAndWarnsForColumnTables() {
+		List<RowPurgePlanIssue> rowIssues = new ArrayList<>();
+		assertEquals(SapHanaRowPurgeSupport.ROW_TABLE_BATCH_SIZE, support.recommendedBatchSize("ROW", rowIssues));
+		assertTrue(rowIssues.isEmpty());
+
+		List<RowPurgePlanIssue> columnIssues = new ArrayList<>();
+		assertEquals(SapHanaRowPurgeSupport.COLUMN_TABLE_BATCH_SIZE,
+				support.recommendedBatchSize("COLUMN", columnIssues));
+		assertEquals(1, columnIssues.size());
+		assertEquals(RowPurgePlanIssue.Code.COLUMN_STORE_TABLE, columnIssues.getFirst().code());
+		assertFalse(columnIssues.getFirst().isError());
+	}
+
+	@Test
 	void classifiesDeadlocksLockWaitsTimeoutsAndConstraints() {
 		assertEquals(FailureKind.DEADLOCK, support.classify(new SQLException("deadlock", "HY000", 133)));
 		assertEquals(FailureKind.LOCK_TIMEOUT, support.classify(new SQLException("lock wait", "HY000", 131)));

@@ -62,7 +62,7 @@ tasks.named('applyMaintenance') {
 | `boundaryAlignment` | 単位による | `DAY_START`(日、月、年の既定)、`HOUR_START`(時間の既定)、`EXACT`(秒単位)。 |
 | `filters` | なし | すべて満たす必要がある追加の条件。列ごとに `equals`、`notEquals`、`in`(100 個まで)、`isNull: true\|false` のいずれか。SQL のテキストは受け付けません。 |
 | `action` | なし(報告だけ) | 削除するには `DELETE`。 |
-| `batchSize` | `1000` | 1 回のバッチで削除する行数。1 から 100000。 |
+| `batchSize` | `auto` | 1 回のバッチで削除する行数。`auto`（表や索引の種類に応じた Dialect の既定値を選択。通常の行テーブルは `1000`、カラム型テーブルは大きめのバッチ）または `1` から `1000000` の整数。 |
 | `maxRowsPerRun` | `100000` | 1 回の実行で削除する行数。残りは後の実行に回します。 |
 | `maxDurationPerTable` | `PT10M` | 表ごとの時間の目安。バッチの合間に確かめます。 |
 | `pauseBetweenBatches` | `PT0S` | コミットしたバッチごとの休止。`PT60S` まで。 |
@@ -173,16 +173,24 @@ maintenance/runs/20261225T030000Z-<run id>/
 - **SQL Server**: `DELETE TOP (?)`。一意キーは不要です。`skipLocked` は `UNSUPPORTED_OPTION` で拒否します。
   `READPAST` が飛ばすのは読む索引のロックだけなので、ほかの列を更新したトランザクションのロックではバッチが待ちます。
   ロックされた行があるとバッチは `lockTimeout` まで待ちます。再試行するには `maxRetriesPerBatch` を設定してください。
-  システム バージョン管理のテンポラル表、履歴表、メモリ最適化表、外部表、FileTable には対応しません。ユーザーには
-  表の `DELETE` と `SELECT` が必要です。実行ロックは、パーティション保守・索引保守と共通のセッション アプリケーション
+  システム バージョン管理のテンポラル表、履歴表、メモリ最適化表、外部表、FileTable には対応しません。
+  クラスター化列ストア索引を持つ表では、`batchSize: auto` のときバッチあたり `50000` 行を使い、
+  `COLUMN_STORE_TABLE` の警告を出します（削除は削除ビットマップやデルタストアに記録されるため、領域回収には
+  `ALTER INDEX ... REORGANIZE` やパーティションの切り替え・削除を検討してください）。非クラスター化列ストア索引を持つ表では、
+  ロック エスカレーションを避けるため行ストアのバッチサイズ（`1000`）を維持しつつ `COLUMN_STORE_TABLE` の警告を出します。
+  ユーザーには表の `DELETE` と `SELECT` が必要です。実行ロックは、パーティション保守・索引保守と共通のセッション アプリケーション
   ロックです。
 - **Db2 LUW**: `DELETE ... FETCH FIRST CAST(? AS INTEGER) ROWS ONLY`。一意キーは不要で、`skipLocked` には
-  対応しません。削除した行が履歴表に移るため、システム期間テンポラル表には対応しません。`lockTimeout` は
-  `SET CURRENT LOCK TIMEOUT` です。実行ロックは Db2 12 以降では `DBMS_LOCK`、Db2 11.5 では JVM の中だけにあり、
+  対応しません。削除した行が履歴表に移るため、システム期間テンポラル表には対応しません。
+  カラム編成表（`TABLEORG = 'C'`）では `batchSize: auto` のときバッチあたり `10000` 行を使い、
+  `COLUMN_STORE_TABLE` の警告を出します（`REORG TABLE ... RECLAIM EXTENTS` や古いパーティションの切り離しを検討してください）。
+  `lockTimeout` は `SET CURRENT LOCK TIMEOUT` です。実行ロックは Db2 12 以降では `DBMS_LOCK`、Db2 11.5 では JVM の中だけにあり、
   `IN_JVM_RUN_LOCK` の警告を出します。
 - **SAP HANA**: バッチは `LIMIT` で選んだ最大 `batchSize` 個のキーの行を、条件をもう一度確かめて削除します。
   表には主キー、または NOT NULL の列からなる一意キーが必要です。`skipLocked` には対応しません。一時表、
-  挿入専用表、レプリカ表、仮想表、テンポラル表には対応しません。実行ロックは JVM の中だけにあり、
+  挿入専用表、レプリカ表、仮想表、テンポラル表には対応しません。`COLUMN` 表では `batchSize: auto` のとき
+  バッチあたり `10000` 行を使い、`COLUMN_STORE_TABLE` の警告を出します（削除はマージされるまでデルタ／MVCC 領域に
+  蓄積するため、大量パージ後の `MERGE DELTA` や古いパーティションの削除を検討してください）。実行ロックは JVM の中だけにあり、
   `IN_JVM_RUN_LOCK` の警告を出します。
 - **YugabyteDB**（YSQL 15、2026.1）: YSQL には `ctid` がないので、バッチはキーで行をロックして削除します。
   `DELETE ... WHERE key IN (SELECT key ... LIMIT ? FOR UPDATE OF c [SKIP LOCKED])` の形で、削除する行の条件をもう一度確かめます。
@@ -236,6 +244,7 @@ maintenance/runs/20261225T030000Z-<run id>/
 - **DuckDB**（2.0 で確認）: `DELETE ... WHERE rowid IN (SELECT rowid ... LIMIT ?) AND <predicate>` で削除し、キーは不要です。
   DuckDB は範囲を行グループごとの最小値と最大値（ゾーンマップ）で絞り込み、インデックスは使いません（ART インデックスは等価の検索だけに使われます）。
   そのためポリシーには `requireIndex: false` が必要で、計画は `MISSING_INDEX` の警告付きになります。
+  `batchSize: auto` のとき DuckDB はバッチあたり `50000` 行を使い、`COLUMN_STORE_TABLE` の警告を出します。
   時間とともに追加された行のように、おおむね期限の順に並んでいれば、この走査は軽くなります。`skipLocked` には対応しません。
   DuckDB はロックを待たず、ほかのトランザクションの書き込みと衝突したバッチはすぐに失敗して、ロックのタイムアウトとして再試行します。
   そのため `lockTimeout` は使わず、`statementTimeout` は文を中断します。DuckDB がこの衝突を見つけるのは、

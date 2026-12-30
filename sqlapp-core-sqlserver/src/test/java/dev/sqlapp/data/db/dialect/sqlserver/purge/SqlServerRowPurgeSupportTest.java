@@ -117,6 +117,28 @@ class SqlServerRowPurgeSupportTest {
 	}
 
 	@Test
+	void recommendsLargerBatchSizeAndWarnsForColumnstoreIndexes() {
+		List<RowPurgePlanIssue> rowstoreIssues = new ArrayList<>();
+		assertEquals(SqlServerRowPurgeSupport.ROWSTORE_BATCH_SIZE,
+				support.recommendedBatchSize(false, false, rowstoreIssues));
+		assertTrue(rowstoreIssues.isEmpty());
+
+		List<RowPurgePlanIssue> cciIssues = new ArrayList<>();
+		assertEquals(SqlServerRowPurgeSupport.COLUMNSTORE_BATCH_SIZE,
+				support.recommendedBatchSize(true, false, cciIssues));
+		assertEquals(1, cciIssues.size());
+		assertEquals(RowPurgePlanIssue.Code.COLUMN_STORE_TABLE, cciIssues.getFirst().code());
+		assertFalse(cciIssues.getFirst().isError());
+
+		List<RowPurgePlanIssue> ncciIssues = new ArrayList<>();
+		assertEquals(SqlServerRowPurgeSupport.ROWSTORE_BATCH_SIZE,
+				support.recommendedBatchSize(false, true, ncciIssues));
+		assertEquals(1, ncciIssues.size());
+		assertEquals(RowPurgePlanIssue.Code.COLUMN_STORE_TABLE, ncciIssues.getFirst().code());
+		assertFalse(ncciIssues.getFirst().isError());
+	}
+
+	@Test
 	void classifiesDeadlocksLockTimeoutsQueryTimeoutsAndReferences() {
 		assertEquals(FailureKind.DEADLOCK, support.classify(new SQLException("deadlock victim", "40001", 1205)));
 		assertEquals(FailureKind.LOCK_TIMEOUT, support.classify(new SQLException("lock timeout", "S0000", 1222)));

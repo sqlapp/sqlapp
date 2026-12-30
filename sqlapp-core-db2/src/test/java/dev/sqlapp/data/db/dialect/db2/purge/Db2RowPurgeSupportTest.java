@@ -107,6 +107,19 @@ class Db2RowPurgeSupportTest {
 	}
 
 	@Test
+	void recommendsLargerBatchSizeAndWarnsForColumnOrganizedTables() {
+		List<RowPurgePlanIssue> rowIssues = new ArrayList<>();
+		assertEquals(Db2RowPurgeSupport.ROW_ORGANIZED_BATCH_SIZE, support.recommendedBatchSize("R", rowIssues));
+		assertTrue(rowIssues.isEmpty());
+
+		List<RowPurgePlanIssue> columnIssues = new ArrayList<>();
+		assertEquals(Db2RowPurgeSupport.COLUMN_ORGANIZED_BATCH_SIZE, support.recommendedBatchSize("C", columnIssues));
+		assertEquals(1, columnIssues.size());
+		assertEquals(RowPurgePlanIssue.Code.COLUMN_STORE_TABLE, columnIssues.getFirst().code());
+		assertFalse(columnIssues.getFirst().isError());
+	}
+
+	@Test
 	void warnsWhenTheRunLockIsInTheJvm() {
 		RowPurgePlan plan = plan(false, List.of());
 		List<RowPurgePlanIssue> inJvm = support.executionIssues(Map.of(Db2RowPurgeSupport.RUN_LOCK, "IN_JVM"), plan);

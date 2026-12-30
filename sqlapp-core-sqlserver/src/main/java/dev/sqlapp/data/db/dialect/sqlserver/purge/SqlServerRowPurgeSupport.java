@@ -70,6 +70,12 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 	/** Tables of one catalog query; SQL Server allows 2,100 parameters. */
 	static final int CHUNK = 300;
 
+	/** Default auto batch size for rowstore tables (safely below lock escalation). */
+	static final int ROWSTORE_BATCH_SIZE = 1000;
+
+	/** Default auto batch size for clustered columnstore tables. */
+	static final int COLUMNSTORE_BATCH_SIZE = 50000;
+
 	private static final int ERROR_DEADLOCK = 1205;
 	private static final int ERROR_LOCK_TIMEOUT = 1222;
 	private static final int ERROR_REFERENCE = 547;
@@ -98,9 +104,14 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 					"SELECT s.name, t.name, t.object_id, t.temporal_type, t.is_memory_optimized, "
 							+ "t.is_external, t.is_filetable, CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i "
 							+ "JOIN sys.partition_schemes ps ON ps.data_space_id = i.data_space_id "
-							+ "WHERE i.object_id = t.object_id AND i.index_id IN (0, 1)) THEN 1 ELSE 0 END " + target,
+							+ "WHERE i.object_id = t.object_id AND i.index_id IN (0, 1)) THEN 1 ELSE 0 END, "
+							+ "CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = t.object_id "
+							+ "AND i.type = 5 AND i.is_disabled = 0) THEN 1 ELSE 0 END, "
+							+ "CASE WHEN EXISTS (SELECT 1 FROM sys.indexes i WHERE i.object_id = t.object_id "
+							+ "AND i.type = 6 AND i.is_disabled = 0) THEN 1 ELSE 0 END " + target,
 					chunk, rs -> found.put(key(rs.getString(1), rs.getString(2)), new Object[] { rs.getLong(3),
-							rs.getInt(4), rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7), rs.getInt(8) == 1 }));
+							rs.getInt(4), rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7), rs.getInt(8) == 1,
+							rs.getInt(9) == 1, rs.getInt(10) == 1 }));
 			// enabled, unfiltered rowstore B-tree indexes
 			query(connection, "SELECT s.name, t.name, i.name " + target
 					+ "JOIN sys.indexes i ON i.object_id = t.object_id "
@@ -137,6 +148,8 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 			List<RowPurgePlanIssue> issues = new ArrayList<>();
 			RowPurgeTableMetadata.Kind kind = kind((Integer) row[1], (Boolean) row[2], (Boolean) row[3],
 					(Boolean) row[4], (Boolean) row[5], issues);
+			int recommendedBatchSize = kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? ROWSTORE_BATCH_SIZE
+					: recommendedBatchSize((Boolean) row[6], (Boolean) row[7], issues);
 			Set<String> usable = indexes.getOrDefault(key, Set.of());
 			Set<String> rangeIndexes = new HashSet<>();
 			for (Index index : table.getIndexes()) {
@@ -146,7 +159,8 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 			}
 			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, kind,
 					kind == RowPurgeTableMetadata.Kind.UNSUPPORTED ? null : STRATEGY, rangeIndexes,
-					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()), issues);
+					incoming.getOrDefault(key, List.of()), triggers.getOrDefault(key, List.of()), issues,
+					recommendedBatchSize);
 			// the id is the object_id, which names the run lock
 			result.add(
 					new Inspection(metadata, new TableIdentity((Long) row[0], table.getSchemaName(), table.getName())));
@@ -179,6 +193,34 @@ public class SqlServerRowPurgeSupport implements RowPurgeSupport {
 			return RowPurgeTableMetadata.Kind.UNSUPPORTED;
 		}
 		return partitioned ? RowPurgeTableMetadata.Kind.PARTITIONED : RowPurgeTableMetadata.Kind.REGULAR;
+	}
+
+	/**
+	 * @param clusteredColumnstore    whether the table has an enabled clustered
+	 *                                columnstore index ({@code sys.indexes.type = 5})
+	 * @param nonclusteredColumnstore whether the table has an enabled nonclustered
+	 *                                columnstore index ({@code sys.indexes.type = 6})
+	 * @param issues                  diagnostics to add to
+	 * @return the recommended batch size for automatic batch sizing
+	 */
+	public int recommendedBatchSize(boolean clusteredColumnstore, boolean nonclusteredColumnstore,
+			List<RowPurgePlanIssue> issues) {
+		if (clusteredColumnstore) {
+			issues.add(new RowPurgePlanIssue(RowPurgePlanIssue.Severity.WARNING,
+					RowPurgePlanIssue.Code.COLUMN_STORE_TABLE,
+					"The table has a clustered columnstore index: deletes mark rows in delete bitmaps or the delta "
+							+ "store; run ALTER INDEX ... REORGANIZE to reclaim space or consider partition "
+							+ "switching/dropping"));
+			return COLUMNSTORE_BATCH_SIZE;
+		}
+		if (nonclusteredColumnstore) {
+			issues.add(new RowPurgePlanIssue(RowPurgePlanIssue.Severity.WARNING,
+					RowPurgePlanIssue.Code.COLUMN_STORE_TABLE,
+					"The table has a nonclustered columnstore index: deletes mark rows in its delete bitmap or delta "
+							+ "store; keeping the rowstore batch size to avoid lock escalation; run "
+							+ "ALTER INDEX ... REORGANIZE when needed"));
+		}
+		return ROWSTORE_BATCH_SIZE;
 	}
 
 	private static CascadeRule deleteRule(String rule) {

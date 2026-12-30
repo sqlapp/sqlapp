@@ -57,17 +57,25 @@ public record RowPurgePolicy(String id, String catalogName, String schemaName, S
 	/**
 	 * Optional advanced settings. Row caps count direct target deletions only;
 	 * cascade and trigger effects remain outside them. The time budget is soft.
+	 * A {@code null} {@code batchSize} enables automatic batch sizing from the
+	 * dialect's table and index metadata.
 	 */
-	public record Execution(int batchSize, long maxRowsPerRun, Duration maxDurationPerTable,
+	public record Execution(Integer batchSize, long maxRowsPerRun, Duration maxDurationPerTable,
 			Duration pauseBetweenBatches, boolean requireIndex, ForeignKeyPolicy foreignKeyPolicy, boolean skipLocked,
 			int maxRetriesPerBatch) {
 
-		public static final Execution DEFAULT = new Execution(1000, 100000, Duration.ofMinutes(10), Duration.ZERO, true,
+		/** Default batch size when automatic sizing does not select another value. */
+		public static final int DEFAULT_BATCH_SIZE = 1000;
+
+		/** Maximum allowed batch size. */
+		public static final int MAX_BATCH_SIZE = 1_000_000;
+
+		public static final Execution DEFAULT = new Execution(null, 100000, Duration.ofMinutes(10), Duration.ZERO, true,
 				ForeignKeyPolicy.DENY, false, 0);
 
 		public Execution {
-			if (batchSize < 1 || batchSize > 100000) {
-				throw new IllegalArgumentException("batchSize: must be 1 to 100000");
+			if (batchSize != null && (batchSize < 1 || batchSize > MAX_BATCH_SIZE)) {
+				throw new IllegalArgumentException("batchSize: must be 1 to " + MAX_BATCH_SIZE);
 			}
 			if (maxRowsPerRun < 1) {
 				throw new IllegalArgumentException("maxRowsPerRun: must be at least 1");
@@ -78,6 +86,11 @@ public record RowPurgePolicy(String id, String catalogName, String schemaName, S
 			if (maxRetriesPerBatch < 0 || maxRetriesPerBatch > 5) {
 				throw new IllegalArgumentException("maxRetriesPerBatch: must be 0 to 5");
 			}
+		}
+
+		/** @return {@code true} when {@code batchSize} is selected automatically */
+		public boolean isAutoBatchSize() {
+			return batchSize == null;
 		}
 
 		private static void validateDuration(Duration value, Duration min, Duration max, String field) {

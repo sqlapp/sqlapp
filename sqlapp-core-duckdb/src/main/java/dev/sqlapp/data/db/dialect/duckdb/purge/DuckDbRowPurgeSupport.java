@@ -52,6 +52,16 @@ public class DuckDbRowPurgeSupport implements RowPurgeSupport {
 	public static final RowPurgeBatchStrategy STRATEGY = new RowPurgeBatchStrategy("duckdb-rowid-in",
 			RowPurgeBatchStrategy.Identity.STATEMENT_ROW_LOCATOR, false, false);
 
+	/** Default auto batch size for DuckDB columnar tables. */
+	static final int COLUMNAR_BATCH_SIZE = 50000;
+
+	/**
+	 * DuckDB stores tables in columnar row groups (122,880 rows by default).
+	 */
+	static final RowPurgePlanIssue COLUMN_STORE = new RowPurgePlanIssue(RowPurgePlanIssue.Severity.WARNING,
+			RowPurgePlanIssue.Code.COLUMN_STORE_TABLE,
+			"DuckDB stores tables in columnar row groups: consider CHECKPOINT after large purges or partitioning");
+
 	/**
 	 * DuckDB detects that a row it deletes was changed by another transaction
 	 * that has not committed only when the change is to an indexed column: a
@@ -99,7 +109,8 @@ public class DuckDbRowPurgeSupport implements RowPurgeSupport {
 			}
 			Set<String> rangeIndexes = new HashSet<>();
 			RowPurgeTableMetadata metadata = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR,
-					STRATEGY, rangeIndexes, incoming.getOrDefault(key, List.of()), List.of(), List.of(UNDETECTED_UPDATES));
+					STRATEGY, rangeIndexes, incoming.getOrDefault(key, List.of()), List.of(),
+					List.of(UNDETECTED_UPDATES, COLUMN_STORE), COLUMNAR_BATCH_SIZE);
 			result.add(new Inspection(metadata, new TableIdentity(oid, table.getSchemaName(), table.getName(),
 					DuckDbMaintenanceSessionSupport.uid(table.getSchemaName(), table.getName()))));
 		}

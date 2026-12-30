@@ -375,7 +375,7 @@ public final class RowPurgeApplier {
 		long deleted = 0;
 		int batches = 0;
 		while (true) {
-			int limit = (int) Math.min(execution.batchSize(), execution.maxRowsPerRun() - deleted);
+			int limit = (int) Math.min(live.target().batchSize(), execution.maxRowsPerRun() - deleted);
 			int attempt = 0;
 			int rows;
 			while (true) {

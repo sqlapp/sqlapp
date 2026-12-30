@@ -20,9 +20,13 @@ public record RowPurgePlan(RowPurgePolicy policy, Instant baseTime, Status statu
 	}
 
 	public record Target(String catalogName, String schemaName, String tableName, String tableId, String expiryColumn,
-			DataType expiryType, String batchStrategy, List<String> rowIdentityColumns) {
+			DataType expiryType, String batchStrategy, List<String> rowIdentityColumns, int batchSize) {
 		public Target {
 			rowIdentityColumns = List.copyOf(rowIdentityColumns);
+			if (batchSize < 1 || batchSize > RowPurgePolicy.Execution.MAX_BATCH_SIZE) {
+				throw new IllegalArgumentException(
+						"batchSize: must be 1 to " + RowPurgePolicy.Execution.MAX_BATCH_SIZE);
+			}
 		}
 	}
 

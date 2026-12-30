@@ -404,4 +404,23 @@ class RowPurgePlannerTest {
 		assertThrows(NullPointerException.class, () -> new RowPurgeTableMetadata(meta.table(), meta.kind(), NATIVE,
 				Set.of(), null, List.of(), List.of()));
 	}
+
+	@Test
+	void autoBatchSizeUsesDialectRecommendationAndExplicitOverridesIt() {
+		Table table = table(null, "public");
+		var meta = new RowPurgeTableMetadata(table, RowPurgeTableMetadata.Kind.REGULAR, NATIVE, Set.of("ix_expiry"),
+				List.of(), List.of(), List.of(), 50000);
+		RowPurgePolicy autoPolicy = new RowPurgePolicy("auto", null, null, "jobs", "created_at", ZoneId.of("UTC"),
+				new RowPurgeRetention(RowPurgeRetention.Unit.DAY, 30), null, List.of(), RowPurgeAction.DELETE,
+				RowPurgePolicy.Execution.DEFAULT);
+		RowPurgePlan autoPlan = planner.plan(autoPolicy, List.of(meta), NOW);
+		assertEquals(50000, autoPlan.target().batchSize());
+
+		RowPurgePolicy explicitPolicy = new RowPurgePolicy("fixed", null, null, "jobs", "created_at", ZoneId.of("UTC"),
+				new RowPurgeRetention(RowPurgeRetention.Unit.DAY, 30), null, List.of(), RowPurgeAction.DELETE,
+				new RowPurgePolicy.Execution(2500, 100000, Duration.ofMinutes(10), Duration.ZERO, true,
+						ForeignKeyPolicy.DENY, false, 0));
+		RowPurgePlan explicitPlan = planner.plan(explicitPolicy, List.of(meta), NOW);
+		assertEquals(2500, explicitPlan.target().batchSize());
+	}
 }

@@ -27,7 +27,13 @@ public record RowPurgePlanIssue(Severity severity, Code code, String message) {
 		 * made to a row and not committed: such a row may be deleted, and the
 		 * change lost.
 		 */
-		CONCURRENT_UPDATE_UNDETECTED
+		CONCURRENT_UPDATE_UNDETECTED,
+		/**
+		 * The table uses columnar storage or has a columnstore index: batched
+		 * deletes leave deleted-row or delta-store overhead until merged or
+		 * reorganized, and partition drop may be preferable.
+		 */
+		COLUMN_STORE_TABLE
 	}
 
 	public RowPurgePlanIssue {
