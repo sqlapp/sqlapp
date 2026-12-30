@@ -61,6 +61,30 @@ PostgreSQL 11以降、SQL Server 2005以降、Cockroach、Spanner、Phoenix、Db
 それぞれに固有の制限があります。SQL Serverでは、付加列があり種類を指定していない索引は、
 非クラスター化のrowstore索引になります。
 
+### Virtual FK {#virtual-foreign-keys}
+
+`@DbForeignKey(virtual = true)` で、データベース上では強制しない関係を宣言できます。
+
+```java
+@DbForeignKey(name = "FK_EMP_DEPT", properties = "deptId",
+    references = Department.class, virtual = true)
+```
+
+プロパティ、型、参照先キーは物理FKと同じ規則で検証します。候補のSchema XMLにはVirtual FKを保持し、
+`generateJavaSchema` ではSQLから除外して、解決したテーブルと列の関係を
+`outputDirectory` 配下の `foreignkey/java-schema.txt` に書き出します。
+データベースからエクスポートしたSchemaを使う場合は、そのディレクトリを
+`foreignKeyDefinitionDirectory` に指定できます。Virtual FKがなければ空のファイルになり、
+コンパイルまたはSQL生成に失敗した場合は削除します。テキスト形式は識別子の引用に対応しないため、
+ドット、カンマ、括弧、改行、関係の区切り文字を含む名前は、読み込めない定義を生成せずエラーにします。
+
+参照元の列をカバーする索引がなければ、`VIRTUAL_FOREIGN_KEY_INDEX_CREATED` を報告し、
+`ix_<constraint-name>` という名前の非一意索引を生成します。名前が衝突した場合は数値の接尾辞を付けます。
+SQLには索引の作成を含めます。既存のPK、UNIQUE制約、条件のない通常のB-tree索引の先頭列が、
+FKの列と順番どおり一致すれば再利用します。付加列、部分索引、キーの途中から一致する列は対象外です。
+自動生成した索引はスコープで管理し、次回以降も再利用します。物理FKの動作は従来どおりです。
+`onDelete` と `onUpdate` のルールは物理FKでのみ指定でき、Virtual FKはデータベースの書き込みを連鎖させません。
+
 ### CHECK制約 {#check-constraints}
 
 `@DbCheck` はテーブルのCHECK制約を宣言します。条件は `CHECK` キーワードを付けずに、

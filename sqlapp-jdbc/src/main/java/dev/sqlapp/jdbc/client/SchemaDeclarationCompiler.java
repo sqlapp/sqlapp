@@ -50,6 +50,7 @@ import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.DbCommonObject;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.IndexType;
 import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaCollection;
@@ -229,6 +230,10 @@ final class SchemaDeclarationCompiler {
 		failOnErrors();
 		for (final TableSpec spec : specs) {
 			overlayForeignKeys(spec);
+		}
+		failOnErrors();
+		for (final TableSpec spec : specs) {
+			collect(() -> ensureVirtualForeignKeyIndexes(spec));
 		}
 		failOnErrors();
 		noteExpressionsOnRenamedTables();
@@ -1260,6 +1265,9 @@ final class SchemaDeclarationCompiler {
 
 	private void overlayForeignKey(final TableSpec spec, final DbForeignKey declared) {
 		final String what = "@DbForeignKey " + declared.name();
+		if (declared.virtual() && (declared.onDelete() != CascadeRule.None || declared.onUpdate() != CascadeRule.None)) {
+			throw invalid(what + " is virtual: onDelete and onUpdate require a physical foreign key");
+		}
 		final TableSpec target = byType.get(declared.references());
 		if (target == null) {
 			throw invalid(what + " of " + spec.label + " references " + declared.references().getName()
@@ -1296,6 +1304,7 @@ final class SchemaDeclarationCompiler {
 		}
 		final ForeignKeyConstraint key = new ForeignKeyConstraint(declared.name(), columns.toArray(Column[]::new),
 				related.toArray(Column[]::new));
+		key.setVirtual(declared.virtual());
 		key.setDeleteRule(rule(declared.onDelete()));
 		key.setUpdateRule(rule(declared.onUpdate()));
 		requireNew(spec.constraintNames, key.getName(), spec.table);
@@ -1356,11 +1365,66 @@ final class SchemaDeclarationCompiler {
 	}
 
 	private static boolean sameForeignKey(final ForeignKeyConstraint a, final ForeignKeyConstraint b) {
-		return columnNames(a.getColumns()).equals(columnNames(b.getColumns()))
+		return a.isVirtual() == b.isVirtual()
+				&& columnNames(a.getColumns()).equals(columnNames(b.getColumns()))
 				&& SchemaUtils.isSameTable(a.getRelatedTable(), b.getRelatedTable())
 				&& names(a.getRelatedColumns()).equals(names(b.getRelatedColumns()))
 				&& rule(a.getDeleteRule()) == rule(b.getDeleteRule())
 				&& rule(a.getUpdateRule()) == rule(b.getUpdateRule());
+	}
+
+	private void ensureVirtualForeignKeyIndexes(final TableSpec spec) {
+		final Table table = spec.table;
+		for (final ForeignKeyConstraint key : table.getConstraints().getForeignKeyConstraints()) {
+			if (!key.isVirtual()) {
+				continue;
+			}
+			final List<String> columns = columnNames(key.getColumns());
+			final Index existing = table.getIndexes().stream()
+					.filter(i -> !i.isVirtual() && blankToNull(i.getWhere()) == null
+							&& !explicitlyDropped(table, SchemaDrop.Kind.INDEX, i.getName())
+							&& (i.getIndexType() == null || i.getIndexType() == IndexType.BTree)
+							&& startsWith(names(i.getColumns()), columns)).findFirst().orElse(null);
+			if (existing != null) {
+				// Keep generated indexes managed on subsequent runs, including completeScope.
+				if (previouslyManagedIndex(table, existing)) {
+					spec.indexNames.add(existing.getName());
+				}
+				continue;
+			}
+			if (table.getConstraints().getUniqueConstraints().stream()
+					.anyMatch(u -> !u.isVirtual() && !explicitlyDropped(table, SchemaDrop.Kind.CONSTRAINT, u.getName())
+							&& startsWith(names(u.getColumns()), columns))) {
+				continue;
+			}
+			final String base = "ix_" + key.getName();
+			String indexName = base;
+			for (int suffix = 2; indexNameUnavailable(table, indexName); suffix++) {
+				indexName = base + "_" + suffix;
+			}
+			final Index index = new Index(indexName);
+			columns.forEach(n -> index.getColumns().add(table.getColumns().get(n)));
+			table.getIndexes().add(index);
+			spec.indexNames.add(indexName);
+			note(Code.VIRTUAL_FOREIGN_KEY_INDEX_CREATED, name(table) + "." + key.getName(),
+					"No supporting index for virtual foreign key " + columns + "; generated " + indexName);
+		}
+	}
+
+	private boolean explicitlyDropped(final Table table, final SchemaDrop.Kind kind, final String name) {
+		return declaration.drops.stream().anyMatch(d -> d.kind() == kind && d.table().equalsIgnoreCase(table.getName())
+				&& d.name().equalsIgnoreCase(name)
+				&& (d.schema() == null || d.schema().equalsIgnoreCase(table.getSchemaName()))
+				&& (d.catalog() == null || d.catalog().equalsIgnoreCase(table.getCatalogName())));
+	}
+
+	private boolean indexNameUnavailable(final Table table, final String name) {
+		return explicitlyDropped(table, SchemaDrop.Kind.INDEX, name)
+				|| table.getSchema().getTables().stream().anyMatch(t -> index(t, name) != null || constraint(t, name) != null);
+	}
+
+	private static boolean startsWith(final List<String> indexed, final List<String> columns) {
+		return indexed.size() >= columns.size() && indexed.subList(0, columns.size()).equals(columns);
 	}
 
 	/** NO ACTION is the absence of a rule. */

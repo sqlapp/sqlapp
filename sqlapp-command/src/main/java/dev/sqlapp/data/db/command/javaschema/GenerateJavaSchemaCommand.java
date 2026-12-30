@@ -29,9 +29,11 @@ import dev.sqlapp.data.schemas.RenameDeclarationException;
 import dev.sqlapp.data.schemas.RenameDeclarations;
 import dev.sqlapp.data.schemas.RenameDetection;
 import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.SchemaCollection;
 import dev.sqlapp.data.schemas.SchemaUtils;
+import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.jdbc.client.BaselineProvenance;
 import dev.sqlapp.jdbc.client.ManagedScope;
@@ -54,7 +56,7 @@ import tools.jackson.databind.json.JsonMapper;
  * output, then apply the SQL as a versioned migration.
  * <p>
  * The output directory receives {@value #CANDIDATE_FILE}, {@value #SCOPE_FILE},
- * {@value #SQL_FILE} and {@value #REPORT_FILE}. Equal inputs produce the same
+ * {@value #SQL_FILE}, {@value #FOREIGN_KEY_FILE} and {@value #REPORT_FILE}. Equal inputs produce the same
  * bytes. Files are written only after every check passed.
  * </p>
  * <p>
@@ -75,6 +77,8 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	public static final String SCOPE_FILE = "managed-scope.yaml";
 	/** SQL from the baseline to the candidate; empty without differences. */
 	public static final String SQL_FILE = "schema-changes.sql";
+	/** Logical relationships, readable by VirtualForeignKeyLoader. */
+	public static final String FOREIGN_KEY_FILE = "foreignkey/java-schema.txt";
 	/** Fingerprints, resolved identities and notes. */
 	public static final String REPORT_FILE = "java-schema-report.json";
 	/**
@@ -166,6 +170,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 			texts.put(CANDIDATE_FILE, xml(candidate));
 			texts.put(SCOPE_FILE, JavaSchemaFiles.toYaml(compiled.managedScope()));
 			texts.put(SQL_FILE, sql(operations));
+			texts.put(FOREIGN_KEY_FILE, virtualForeignKeys(candidate));
 		} catch (final RuntimeException e) {
 			writeFailure(outputs, declaration, provenance, "SQL", List.of(String.valueOf(e.getMessage())), candidate,
 					compiled.notes());
@@ -175,7 +180,13 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		remove(outputs.get(PARTIAL_CANDIDATE_FILE));
 		write(outputs, texts);
 		result = compiled;
-		compiled.notes().forEach(note -> info(note));
+		compiled.notes().forEach(note -> {
+			if (note.code() == SchemaDeclarationResult.Code.VIRTUAL_FOREIGN_KEY_INDEX_CREATED) {
+				warn(note.toString());
+			} else {
+				info(note);
+			}
+		});
 		info(operations.size() + " SQL operations: " + outputs.get(SQL_FILE));
 	}
 
@@ -190,7 +201,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		}
 		supplementFiles.forEach(file -> inputs.add(normalize(file)));
 		final Map<String, File> outputs = new LinkedHashMap<>();
-		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, REPORT_FILE, PARTIAL_CANDIDATE_FILE)) {
+		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, FOREIGN_KEY_FILE, REPORT_FILE, PARTIAL_CANDIDATE_FILE)) {
 			final File file = normalize(new File(outputDirectory, name));
 			if (inputs.contains(file)) {
 				throw new CommandException("The output " + file + " would replace an input; use another"
@@ -367,14 +378,54 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		final GenerateDiffSqlCommand command = new GenerateDiffSqlCommand();
 		command.setOut(getOut());
 		command.setConsoleOutputLevel(getConsoleOutputLevel());
-		command.setOriginal(baseline);
-		command.setTarget(candidate);
+		command.setOriginal(physicalSchema(baseline));
+		command.setTarget(physicalSchema(candidate));
 		if (renamesFile != null) {
 			command.setRenameDetection(RenameDetection.EXPLICIT);
 			command.setRenamesFile(renamesFile);
 		}
 		command.run();
 		return command.getSqlOperations();
+	}
+
+	/** Virtual relationships stay in the candidate, but never enter the DDL diff. */
+	private static DbCommonObject<?> physicalSchema(final DbCommonObject<?> source) {
+		final DbCommonObject<?> copy = source instanceof Catalog c ? c.clone()
+				: source instanceof Schema s ? s.clone() : ((SchemaCollection) source).clone();
+		SchemaUtils.toTables(copy).forEach(table -> table.getConstraints()
+				.removeIf(c -> c instanceof ForeignKeyConstraint fk && fk.isVirtual()));
+		return copy;
+	}
+
+	private static String virtualForeignKeys(final DbCommonObject<?> candidate) {
+		final StringBuilder text = new StringBuilder();
+		for (final var table : SchemaUtils.toTables(candidate)) {
+			for (final var key : table.getConstraints().getForeignKeyConstraints()) {
+				if (key.isVirtual()) {
+					text.append(relationshipSide(table, key.getColumns().stream().map(c -> c.getName()).toList()))
+							.append(" -> ")
+							.append(relationshipSide(key.getRelatedTable(), key.getRelatedColumns().stream()
+									.map(c -> c.getName()).toList())).append('\n');
+				}
+			}
+		}
+		return text.toString();
+	}
+
+	private static String relationshipSide(final Table table, final List<String> columns) {
+		final List<String> names = new ArrayList<>();
+		if (table.getSchemaName() != null) {
+			names.add(table.getSchemaName());
+		}
+		names.add(table.getName());
+		// The existing text format has no identifier quoting. Refuse lossy output.
+		for (final String identifier : java.util.stream.Stream.concat(names.stream(), columns.stream()).toList()) {
+			if (identifier == null || identifier.isBlank() || !identifier.equals(identifier.strip())
+					|| identifier.matches("(?s).*[.,()\\r\\n#].*") || identifier.contains("->")) {
+				throw new CommandException("Virtual FK text cannot represent identifier: " + identifier);
+			}
+		}
+		return String.join(".", names) + "(" + String.join(",", columns) + ")";
 	}
 
 	private static String xml(final DbCommonObject<?> object) {
@@ -495,7 +546,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		report.put("outputSha256", hashes);
 		report.put("notes", notes(notes));
 		texts.put(REPORT_FILE, json(report));
-		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, PARTIAL_CANDIDATE_FILE)) {
+		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, FOREIGN_KEY_FILE, PARTIAL_CANDIDATE_FILE)) {
 			remove(outputs.get(name));
 		}
 		write(outputs, texts);
@@ -540,6 +591,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		try {
 			Files.createDirectories(outputDirectory.toPath());
 			for (final Map.Entry<String, String> text : texts.entrySet()) {
+				Files.createDirectories(outputs.get(text.getKey()).toPath().getParent());
 				Files.writeString(outputs.get(text.getKey()).toPath(), text.getValue(), StandardCharsets.UTF_8);
 			}
 		} catch (final IOException e) {

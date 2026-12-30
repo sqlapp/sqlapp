@@ -69,6 +69,36 @@ Firebird 5 and later, Spanner and Db2 for i, and included columns for PostgreSQL
 indexes of Db2 for z/OS, each with its own restrictions. On SQL Server an index with
 included columns and no stated kind is a nonclustered rowstore index.
 
+### Virtual foreign keys
+
+Use `@DbForeignKey(virtual = true)` to declare a relationship without enforcing
+it in the database:
+
+```java
+@DbForeignKey(name = "FK_EMP_DEPT", properties = "deptId",
+    references = Department.class, virtual = true)
+```
+
+The same property, type and referenced-key validation applies as for a physical
+FK. The candidate Schema XML retains the virtual relationship;
+`generateJavaSchema` excludes it from SQL and writes explicit table and column
+relationships to `foreignkey/java-schema.txt` under `outputDirectory`. Use that
+directory as `foreignKeyDefinitionDirectory` when working from a database export.
+The file is empty when there are no virtual relationships, and is removed after
+a compile or SQL-generation failure. The text format cannot quote identifiers;
+names containing dots, commas, parentheses, line breaks or relationship delimiters
+are rejected instead of generating an unreadable definition.
+
+When the referencing columns have no supporting index, sqlapp reports
+`VIRTUAL_FOREIGN_KEY_INDEX_CREATED` and generates a nonunique index named
+`ix_<constraint-name>` (with a numeric suffix on collision). The SQL creates the
+index. An existing PK, UNIQUE constraint or unfiltered ordinary B-tree index
+whose leading columns match the FK columns in order is reused; included columns,
+partial indexes and trailing key columns do not count. Automatically generated
+indexes are managed in the scope and reused on later runs. Physical FKs keep
+their existing behavior. `onDelete` and `onUpdate` rules require a physical FK;
+a virtual relationship cannot cascade database writes.
+
 ### CHECK constraints
 
 `@DbCheck` declares a table CHECK constraint. Write the condition without the

@@ -60,6 +60,8 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 
 	/** Reason of a {@link Note}. */
 	public enum Code {
+		/** A virtual FK lacked a supporting index; one was generated. */
+		VIRTUAL_FOREIGN_KEY_INDEX_CREATED,
 		/** Java does not state something that differs from the existing column. */
 		KEPT_FROM_BASELINE,
 		/** A managed object is no longer declared; it is kept and stays managed. */

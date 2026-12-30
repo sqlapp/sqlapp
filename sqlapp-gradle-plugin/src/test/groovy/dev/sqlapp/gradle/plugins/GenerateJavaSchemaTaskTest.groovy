@@ -55,6 +55,7 @@ generateJavaSchema {
 		File output = new File(testProjectDir, 'build/java-schema')
 		assertTrue(new File(output, 'schema-changes.sql').text.contains('CUSTOMER'))
 		assertTrue(new File(output, 'candidate-schema.xml').text.contains('NAME'))
+		assertEquals('', new File(output, 'foreignkey/java-schema.txt').text)
 		assertEquals(TaskOutcome.UP_TO_DATE, runner().build().task(':generateJavaSchema').outcome)
 
 		source('@DbColumn(length = 20) String name, Integer age')

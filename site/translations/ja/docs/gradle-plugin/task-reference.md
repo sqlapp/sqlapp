@@ -78,7 +78,7 @@
  | `exportSqliteSchemaXml` | `ExportSqliteSchemaXmlTask` | `inputFile`, `outputFile` | Schema XML | SQLite ファイルを読み取ります | 
  | `diffSchemaXml` | `DiffSchemaXmlTask` | `originalFile`, `targetFile`。任意で `renameDetection` と `renamesFile`（[列の rename の宣言](column-renames.md)） | ログに記録されたスキーマの相違点 | データベースアクセスなし | 
  | `generateJavaEntities` | `GenerateJavaEntitiesTask` | 必須：`schemaFile`、`packageName`。任意：`configFile`、`tables`（未指定：全表、空：エラー）、`viewpointsFile` + `viewpointId`、`validationClasspath`（空）、`dryRun`（false）、`outputDirectory` | `build/generated/sources/sqlapp/entities` に保護されたJavaソースとマニフェスト。ソースセットへの接続なし。[ガイド](java-entities.md) | DB接続なし。dry runは書込なし |
- | `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`。任意で `baselineFile`、`baselineReportFile`、`managedScopeFile`、`supplementFiles`、`dropsFile`、`renamesFile`（[JavaによるSchema宣言](java-schema.md)） | `build/java-schema` のSchema XML、変更SQL、管理範囲、レポート | データベースアクセスなし | 
+ | `generateJavaSchema` | `GenerateJavaSchemaTask` | `classNames`。任意で `baselineFile`、`baselineReportFile`、`managedScopeFile`、`supplementFiles`、`dropsFile`、`renamesFile`（[JavaによるSchema宣言](java-schema.md)） | `build/java-schema` のSchema XML、変更SQL、管理範囲、レポート、`foreignkey/java-schema.txt` | データベースアクセスなし |
  | `generateDiffSql` | `GenerateDiffSqlTask` | `originalFile`、`targetFile`、SQL 出力プロパティ、`withVersionDown`。任意で `renameDetection` と `renamesFile`（[列の rename の宣言](column-renames.md)） | バージョンの違い SQL またはコンソール SQL | データベースアクセスなし | 
  | `generateSql` | `GenerateSqlTask` | `targetFile`、SQL のタイプ/オプションと出力プロパティ | 生成された SQL ファイルまたはコンソール SQL | データベースアクセスなし | 
  | `generateHtmlDocs` | `GenerateHtmlDocsTask` | `targetFile`、`outputDirectory`、オプションの辞書/ビューポイント/外部キー | HTML および ER の図 | データベースアクセスなし | 

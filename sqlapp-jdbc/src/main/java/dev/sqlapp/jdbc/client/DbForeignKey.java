@@ -46,6 +46,12 @@ public @interface DbForeignKey {
 	/** Property names of the referenced type; empty means its primary key. */
 	String[] referencedProperties() default {};
 
+	/**
+	 * Logical relationship only: no database FK; generates a supporting index when
+	 * needed. Delete and update rules must remain None.
+	 */
+	boolean virtual() default false;
+
 	/** Delete rule; {@link CascadeRule#None} is NO ACTION. */
 	CascadeRule onDelete() default CascadeRule.None;
 

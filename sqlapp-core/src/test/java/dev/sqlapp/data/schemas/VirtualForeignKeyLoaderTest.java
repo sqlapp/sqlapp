@@ -31,6 +31,16 @@ import dev.sqlapp.exceptions.InvalidTextException;
 import dev.sqlapp.util.CommonUtils;
 
 class VirtualForeignKeyLoaderTest {
+	@Test
+	void explicitReferencedColumnsCanHaveDifferentNames() {
+		final Catalog catalog = new Catalog();
+		final Schema schema = getSchema(false);
+		catalog.getSchemas().add(schema);
+		new VirtualForeignKeyLoader().loadInternal(catalog, "tabB(PARENT_ID)->tabA(ID)");
+		final var key = schema.getTables().get("tabB").getConstraints().getForeignKeyConstraints().get(0);
+		assertEquals("PARENT_ID", key.getColumns().get(0).getName());
+		assertEquals("ID", key.getRelatedColumns().get(0).getName());
+	}
 
 	@Test
 	void testEmpty() {
