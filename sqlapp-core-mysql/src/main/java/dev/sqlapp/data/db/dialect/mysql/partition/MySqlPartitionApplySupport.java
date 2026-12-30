@@ -649,9 +649,9 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		requirePlain(parent.schemaName(), parent.tableName(), tableName);
 		boolean partition = partitionExists(connection, parent, tableName);
 		Boolean partitioned = tablePartitioned(connection, schemaName, tableName);
-		Long partitionId = partition ? innodbId(connection, partitionKey(parent, tableName), false) : null;
+		Long partitionId = partition ? tryInnodbId(connection, partitionKey(parent, tableName), false) : null;
 		Long tableId = partitioned != null
-				? innodbId(connection, innodbName(schemaName) + "/" + innodbName(tableName), partitioned)
+				? tryInnodbId(connection, innodbName(schemaName) + "/" + innodbName(tableName), partitioned)
 				: null;
 		if (partition && partitioned == null) {
 			return new PartitionState(partitionId, PartitionState.Kind.ATTACHED);
@@ -906,6 +906,23 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	protected String partitionKey(TableIdentity parent, String partition) {
 		return innodbName(parent.schemaName()) + "/" + innodbName(parent.tableName()) + "#p#"
 				+ innodbName(partition).toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/**
+	 * Reads the InnoDB {@code TABLE_ID}, returning {@code null} when the user lacks
+	 * {@code PROCESS} (error 1227) — sufficient for {@code DROP_PARTITION}, while
+	 * {@code DETACH} still requires {@code PROCESS} via
+	 * {@link #checkDetachPermissions}.
+	 */
+	protected Long tryInnodbId(Connection connection, String name, boolean partitioned) throws SQLException {
+		try {
+			return innodbId(connection, name, partitioned);
+		} catch (SQLException e) {
+			if (e.getErrorCode() == ER_SPECIFIC_ACCESS_DENIED) {
+				return null;
+			}
+			throw e;
+		}
 	}
 
 	/**
