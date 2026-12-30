@@ -9,6 +9,7 @@ import java.util.Map;
 
 import dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
+import dev.sqlapp.data.schemas.Table;
 
 /**
  * Database operations of applying partition maintenance. Each dialect that
@@ -45,6 +46,16 @@ public interface PartitionApplySupport extends MaintenanceSessionSupport {
 	default EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
 			throws SQLException {
 		throw new UnsupportedOperationException("Empty-table probe is not supported");
+	}
+
+	/**
+	 * Checks live-database blockers for empty-table initialization (for example,
+	 * PostgreSQL dependent views, materialized views, rules, RLS policies,
+	 * publications, or user triggers).
+	 */
+	default List<PartitionPlanIssue> checkInitializeBlockers(Connection connection, Table table, PartitionPolicy policy)
+			throws SQLException {
+		return List.of();
 	}
 
 	/**

@@ -26,7 +26,38 @@ import dev.sqlapp.data.schemas.Table;
  *                     offline without a database connection
  */
 public record PartitionPlanOptions(Dialect dialect, PartitionEnvironment environment, Instant baseTime,
-		DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, TableEmptyChecker emptyChecker) {
+		DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, TableEmptyChecker emptyChecker,
+		TableBlockerChecker blockerChecker) {
+
+	/**
+	 * Checks live-database blockers for empty-table initialization.
+	 */
+	@FunctionalInterface
+	public interface TableBlockerChecker {
+		java.util.List<PartitionPlanIssue> check(Table table, PartitionPolicy policy);
+
+		static TableBlockerChecker of(Connection connection, PartitionApplySupport support) {
+			if (connection == null || support == null) {
+				return null;
+			}
+			return (table, policy) -> {
+				try {
+					return support.checkInitializeBlockers(connection, table, policy);
+				} catch (SQLException e) {
+					throw new IllegalStateException("Failed to check initialization blockers for " + table.getName()
+							+ ": " + e.getMessage(), e);
+				}
+			};
+		}
+	}
+
+	/**
+	 * Options without a live blocker checker.
+	 */
+	public PartitionPlanOptions(Dialect dialect, PartitionEnvironment environment, Instant baseTime,
+			DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, TableEmptyChecker emptyChecker) {
+		this(dialect, environment, baseTime, defaultRows, keys, emptyChecker, null);
+	}
 
 	/**
 	 * Probes whether a table is empty using a single-row check (never COUNT(*)).

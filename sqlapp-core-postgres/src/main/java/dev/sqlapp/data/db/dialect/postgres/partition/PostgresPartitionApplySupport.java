@@ -21,6 +21,9 @@ import dev.sqlapp.data.db.maintenance.partition.DefaultPartitionRows;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.schemas.Table;
 
 /**
  * PostgreSQL operations of applying partition maintenance.
@@ -89,7 +92,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		}
 		try (PreparedStatement statement = connection.prepareStatement(
 				"SELECT c.oid FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
-						+ "WHERE n.nspname = ? AND c.relname = ? AND c.relkind = 'p'")) {
+						+ "WHERE n.nspname = ? AND c.relname = ? AND c.relkind IN ('p', 'r')")) {
 			statement.setString(1, schemaName);
 			statement.setString(2, tableName);
 			try (ResultSet rs = statement.executeQuery()) {
@@ -99,6 +102,133 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				return new TableIdentity(rs.getLong(1), schemaName, tableName);
 			}
 		}
+	}
+
+	@Override
+	public EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName)
+			throws SQLException {
+		String qualified = schemaName == null ? quote(tableName) : quote(schemaName) + "." + quote(tableName);
+		boolean hasRow;
+		try (Statement statement = connection.createStatement();
+				ResultSet rs = statement.executeQuery("SELECT 1 FROM " + qualified + " LIMIT 1")) {
+			hasRow = rs.next();
+		}
+		if (!hasRow) {
+			return EmptyTableCheck.ofEmpty();
+		}
+		Long approxRows = null;
+		try (PreparedStatement statement = connection.prepareStatement(
+				"SELECT c.reltuples::bigint FROM pg_catalog.pg_class c "
+						+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+						+ "WHERE n.nspname = ? AND c.relname = ?")) {
+			statement.setString(1, schemaName);
+			statement.setString(2, tableName);
+			try (ResultSet rs = statement.executeQuery()) {
+				if (rs.next()) {
+					long rows = rs.getLong(1);
+					if (!rs.wasNull() && rows >= 0) {
+						approxRows = rows;
+					}
+				}
+			}
+		}
+		return EmptyTableCheck.notEmpty(approxRows);
+	}
+
+	@Override
+	public List<PartitionPlanIssue> checkInitializeBlockers(Connection connection, Table table, PartitionPolicy policy)
+			throws SQLException {
+		int major = connection.getMetaData().getDatabaseMajorVersion();
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (major < 11) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+					"PostgreSQL empty-table partition initialization requires PostgreSQL 11 or later"));
+			return issues;
+		}
+		String schemaPub = major >= 15
+				? " OR pb.oid IN (SELECT pn.pnpubid FROM pg_catalog.pg_publication_namespace pn WHERE pn.pnnspid = c.relnamespace)"
+				: "";
+		String sql = "SELECT "
+				+ "ARRAY(SELECT DISTINCT v.relkind::text || ':' || vn.nspname || '.' || v.relname "
+				+ "FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_rewrite rw ON rw.oid = d.objid "
+				+ "JOIN pg_catalog.pg_class v ON v.oid = rw.ev_class "
+				+ "JOIN pg_catalog.pg_namespace vn ON vn.oid = v.relnamespace "
+				+ "WHERE d.refobjid = c.oid AND v.oid <> c.oid AND v.relkind IN ('v', 'm') ORDER BY 1), "
+				+ "ARRAY(SELECT rw.rulename::text FROM pg_catalog.pg_rewrite rw WHERE rw.ev_class = c.oid AND rw.rulename <> '_RETURN' ORDER BY 1), "
+				+ "c.relrowsecurity, "
+				+ "ARRAY(SELECT pol.polname::text FROM pg_catalog.pg_policy pol WHERE pol.polrelid = c.oid ORDER BY 1), "
+				+ "ARRAY(SELECT pb.pubname::text FROM pg_catalog.pg_publication pb WHERE pb.puballtables "
+				+ "OR pb.oid IN (SELECT pr.prpubid FROM pg_catalog.pg_publication_rel pr WHERE pr.prrelid = c.oid)"
+				+ schemaPub + " ORDER BY 1), "
+				+ "ARRAY(SELECT f.conrelid::regclass::text || '.' || f.conname FROM pg_catalog.pg_constraint f "
+				+ "WHERE f.contype = 'f' AND f.confrelid = c.oid ORDER BY 1), "
+				+ "ARRAY(SELECT t.tgname::text || ':' || CASE WHEN (t.tgtype & 1) = 1 AND (t.tgtype & 2) = 2 THEN 'ROW_BEFORE' ELSE 'OTHER' END "
+				+ "FROM pg_catalog.pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal ORDER BY 1), "
+				+ "ARRAY(SELECT s.relname::text FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class s ON s.oid = d.objid "
+				+ "WHERE d.refobjid = c.oid AND s.relkind = 'S' AND d.deptype = 'a' ORDER BY 1) "
+				+ "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
+				+ "WHERE n.nspname = ? AND c.relname = ?";
+		try (PreparedStatement statement = connection.prepareStatement(sql)) {
+			statement.setString(1, table.getSchemaName());
+			statement.setString(2, table.getName());
+			try (ResultSet rs = statement.executeQuery()) {
+				if (!rs.next()) {
+					return issues;
+				}
+				for (String dep : strings(rs, 1)) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+							"Dependent view/materialized view blocks recreate/swap initialization of " + table.getName()
+									+ ": " + dep));
+				}
+				for (String rule : strings(rs, 2)) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+							"Rule blocks recreate/swap initialization of " + table.getName() + ": " + rule));
+				}
+				boolean rls = rs.getBoolean(3);
+				List<String> policies = strings(rs, 4);
+				if (rls || !policies.isEmpty()) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+							"Row-level security / policies block recreate/swap initialization of " + table.getName()
+									+ ": " + policies));
+				}
+				for (String pub : strings(rs, 5)) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+							"Logical replication publication blocks recreate/swap initialization of " + table.getName()
+									+ ": " + pub));
+				}
+				for (String fk : strings(rs, 6)) {
+					String msg = major < 12
+							? "Incoming foreign key referencing a partitioned table requires PostgreSQL 12 or later: "
+									+ fk
+							: "Incoming foreign key blocks recreate/swap initialization of " + table.getName() + ": "
+									+ fk;
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null, msg));
+				}
+				for (String trig : strings(rs, 7)) {
+					boolean rowBefore = trig.endsWith(":ROW_BEFORE");
+					String trigName = trig.substring(0, trig.lastIndexOf(':'));
+					String msg = rowBefore && major < 13
+							? "Row-level BEFORE trigger on a partitioned parent table requires PostgreSQL 13 or later: "
+									+ trigName
+							: "Trigger blocks recreate/swap initialization of " + table.getName() + ": " + trigName;
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null, msg));
+				}
+				for (String seq : strings(rs, 8)) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+							"Owned SERIAL sequence " + seq + " on " + table.getName()
+									+ " would be dropped by recreate/swap; use IDENTITY or detach sequence ownership first"));
+				}
+			}
+		}
+		return issues;
 	}
 
 	/** The catalog query of {@link #resolveKey}. */

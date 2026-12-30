@@ -1,0 +1,218 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.data.db.dialect.postgres.partition;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
+import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
+import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
+import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanOptions;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
+import dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Index;
+import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
+
+/**
+ * Unit tests for PostgreSQL 11+ empty-table partition initialization, recreate/swap
+ * DDL, {@code HASH} subpartitioning, leaf name length checks, and version gates.
+ */
+class PostgresPartitionInitializeTest {
+
+	private static final ZoneId TOKYO = ZoneId.of("Asia/Tokyo");
+	private static final Instant NOW = Instant.parse("2026-06-15T00:00:00Z");
+
+	private static PartitionPlanOptions options(Dialect dialect, String version) {
+		return new PartitionPlanOptions(dialect,
+				new PartitionEnvironment("PostgreSQL", version, IdentifierLimit.bytes(63, StandardCharsets.UTF_8)), NOW,
+				null, null, t -> PartitionApplySupport.EmptyTableCheck.ofEmpty());
+	}
+
+	private static Table plainEvents(boolean includeTenantInPk) {
+		Table table = new Table("events");
+		table.setSchemaName("public");
+		Column id = new Column("id").setDataType(DataType.BIGINT).setNotNull(true);
+		Column created = new Column("created_at").setDataType(DataType.TIMESTAMP_WITH_TIMEZONE).setNotNull(true);
+		Column tenant = new Column("tenant_id").setDataType(DataType.VARCHAR).setLength(36).setNotNull(true);
+		table.getColumns().add(id);
+		table.getColumns().add(created);
+		table.getColumns().add(tenant);
+		UniqueConstraint pk = includeTenantInPk ? new UniqueConstraint("events_pkey", true, id, created, tenant)
+				: new UniqueConstraint("events_pkey", true, id, created);
+		table.getConstraints().add(pk);
+		Index idx = new Index("ix_events_tenant");
+		idx.getColumns().add(tenant);
+		table.getIndexes().add(idx);
+		return table;
+	}
+
+	private static Catalog catalog(Table... tables) {
+		Catalog catalog = new Catalog("app");
+		Schema schema = new Schema("public");
+		for (Table t : tables) {
+			schema.getTables().add(t);
+		}
+		catalog.getSchemas().add(schema);
+		return catalog;
+	}
+
+	@Test
+	void rejectsPostgres10AndSupportsPostgres11Plus() {
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null, null);
+		PartitionPolicyResult pg10 = PartitionMaintenance
+				.plan(catalog(plainEvents(false)), List.of(policy), options(DialectHolder.postgreSQL100, "10.23"))
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, pg10.status());
+		assertTrue(pg10.issues().stream().anyMatch(i -> i.code() == Code.UNSUPPORTED_OPERATION));
+
+		PartitionPolicyResult pg11 = PartitionMaintenance
+				.plan(catalog(plainEvents(false)), List.of(policy), options(DialectHolder.postgreSQL110, "11.22"))
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, pg11.status(), () -> pg11.issues().toString());
+		assertNotNull(pg11.plan().initialization());
+		List<String> sqls = pg11.plan().initialization().sql().stream().map(SqlOperation::getSqlText).toList();
+		assertTrue(sqls.stream().anyMatch(s -> s.contains("RENAME TO") && s.contains("_sqlapp_init_old")),
+				sqls::toString);
+		assertTrue(sqls.stream().anyMatch(s -> s.contains("RENAME CONSTRAINT events_pkey TO")), sqls::toString);
+		assertTrue(sqls.stream().anyMatch(s -> s.contains("ALTER INDEX public.ix_events_tenant RENAME TO")),
+				sqls::toString);
+		assertTrue(sqls.stream().anyMatch(s -> s.contains("INCLUDING IDENTITY") && !s.contains("INCLUDING GENERATED")
+				&& s.contains("PARTITION BY RANGE (created_at)")), sqls::toString);
+		assertTrue(sqls.stream().anyMatch(s -> s.startsWith("DROP TABLE public.events_sqlapp_init_old")),
+				sqls::toString);
+	}
+
+	@Test
+	void generatesHashSubpartitionsAndChecks63ByteLeafNamesOnPg16() {
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", LocalDateTime.of(2026, 5, 1, 0, 0),
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult res = PartitionMaintenance
+				.plan(catalog(plainEvents(true)), List.of(policy), options(DialectHolder.postgreSQL160, "16.4"))
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, res.status(), () -> res.issues().toString());
+		List<String> sqls = res.plan().initialization().sql().stream().map(SqlOperation::getSqlText).toList();
+		assertTrue(sqls.stream().anyMatch(s -> s.contains("INCLUDING GENERATED")), sqls::toString);
+		assertTrue(sqls.stream().anyMatch(s -> s.contains("events_p202605") && s.contains("PARTITION BY HASH (tenant_id)")),
+				sqls::toString);
+		assertTrue(sqls.stream().anyMatch(s -> s.contains("events_p202605_h0")
+				&& s.contains("FOR VALUES WITH (MODULUS 4, REMAINDER 0)")), sqls::toString);
+		assertTrue(sqls.stream().anyMatch(s -> s.contains("events_p202607_h3")
+				&& s.contains("FOR VALUES WITH (MODULUS 4, REMAINDER 3)")), sqls::toString);
+
+		// Leaf name exceeding 63 bytes is rejected with NAME_TOO_LONG
+		String longTemplate = "a".repeat(55) + "_{start:yyyyMM}";
+		PartitionPolicy tooLong = new PartitionPolicy("events-long", "public", "events", PartitionInterval.MONTH, TOKYO,
+				0, null, longTemplate, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult longRes = PartitionMaintenance
+				.plan(catalog(plainEvents(true)), List.of(tooLong), options(DialectHolder.postgreSQL160, "16.4"))
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, longRes.status());
+		assertTrue(longRes.issues().stream().anyMatch(i -> i.code() == Code.NAME_TOO_LONG),
+				() -> longRes.issues().toString());
+	}
+
+	@Test
+	void supportsAheadCreationAndVerifiesSubpartitionCountOnExistingTable() {
+		Table parent = plainEvents(true);
+		Partitioning part = new Partitioning();
+		part.setPartitioningType(PartitioningType.Range);
+		part.getPartitioningColumns().add("created_at");
+		parent.setPartitioning(part);
+
+		Table period = new Table("events_p202606");
+		period.setSchemaName("public");
+		period.setPartitionParent(parent, "'2026-06-01 00:00:00+09:00'", "'2026-07-01 00:00:00+09:00'");
+		Partitioning sub = new Partitioning();
+		sub.setPartitioningType(PartitioningType.Hash);
+		sub.getPartitioningColumns().add("tenant_id");
+		period.setPartitioning(sub);
+
+		Table[] all = new Table[6];
+		all[0] = parent;
+		all[1] = period;
+		for (int i = 0; i < 4; i++) {
+			Table leaf = new Table("events_p202606_h" + i);
+			leaf.setSchemaName("public");
+			leaf.setPartitionParent(period, null, null);
+			all[2 + i] = leaf;
+		}
+
+		PartitionPolicy matching = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult ok = PartitionMaintenance
+				.plan(catalog(all), List.of(matching), options(DialectHolder.postgreSQL160, "16.4")).results()
+				.getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, ok.status(), () -> ok.issues().toString());
+		assertEquals(1, ok.plan().creates().size());
+		List<String> createSqls = ok.plan().creates().getFirst().sql().stream().map(SqlOperation::getSqlText).toList();
+		assertEquals(5, createSqls.size(), createSqls::toString);
+		assertTrue(createSqls.get(0).contains("PARTITION BY HASH (tenant_id)"), createSqls::toString);
+		assertTrue(createSqls.get(4).contains("events_p202607_h3")
+				&& createSqls.get(4).contains("MODULUS 4, REMAINDER 3"), createSqls::toString);
+
+		// Mismatched bucket count fails with KEY_MISMATCH
+		PartitionPolicy mismatch = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 8));
+		PartitionPolicyResult bad = PartitionMaintenance
+				.plan(catalog(all), List.of(mismatch), options(DialectHolder.postgreSQL160, "16.4")).results()
+				.getFirst();
+		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, bad.status());
+		assertTrue(bad.issues().stream().anyMatch(i -> i.code() == Code.KEY_MISMATCH), () -> bad.issues().toString());
+	}
+
+	@Test
+	void blocksMissingPkColumnAndIncomingForeignKey() {
+		Table events = plainEvents(false);
+		Table child = new Table("event_items");
+		child.setSchemaName("public");
+		ForeignKeyConstraint fk = new ForeignKeyConstraint("fk_items_events");
+		fk.setRelatedTableSchemaName("public");
+		fk.setRelatedTableName("events");
+		child.getConstraints().add(fk);
+
+		PartitionPolicy subPolicy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult res = PartitionMaintenance
+				.plan(catalog(events, child), List.of(subPolicy), options(DialectHolder.postgreSQL110, "11.22"))
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, res.status());
+		assertNull(res.plan().initialization());
+		assertTrue(res.issues().stream().anyMatch(i -> i.code() == Code.INITIALIZATION_BLOCKED
+				&& i.message().contains("tenant_id")), () -> res.issues().toString());
+		assertTrue(res.issues().stream().anyMatch(i -> i.code() == Code.INITIALIZATION_BLOCKED
+				&& i.message().contains("PostgreSQL 12")), () -> res.issues().toString());
+		assertFalse(res.issues().isEmpty());
+	}
+}

@@ -115,6 +115,17 @@ public interface PartitionInspector {
 	}
 
 	/**
+	 * Catalog-aware overload of
+	 * {@link #validateExistingPartitioning(Table, PartitionPolicy, PartitionKey)}
+	 * for dialects (such as PostgreSQL) where child partitions and subpartitions
+	 * are separate {@link Table} entries in {@code tables}.
+	 */
+	default List<PartitionPlanIssue> validateExistingPartitioning(Table parent, PartitionPolicy policy,
+			PartitionKey resolvedKey, Collection<Table> tables) {
+		return validateExistingPartitioning(parent, policy, resolvedKey);
+	}
+
+	/**
 	 * @param parent partitioned table
 	 * @param tables tables read from the database. A dialect that keeps partitions
 	 *               inside {@code parent} may not use them.

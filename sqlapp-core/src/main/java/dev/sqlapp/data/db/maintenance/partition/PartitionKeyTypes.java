@@ -33,7 +33,7 @@ public final class PartitionKeyTypes {
 		if (defaultClass == null) {
 			return null;
 		}
-		if (defaultClass == java.sql.Timestamp.class || defaultClass == java.util.Date.class) {
+		if (defaultClass == java.sql.Timestamp.class) {
 			return LocalDateTime.class;
 		}
 		if (defaultClass == ZonedDateTime.class) {

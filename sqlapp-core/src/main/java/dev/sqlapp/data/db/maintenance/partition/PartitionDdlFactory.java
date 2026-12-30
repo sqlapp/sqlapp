@@ -92,6 +92,25 @@ public interface PartitionDdlFactory {
 	List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound);
 
 	/**
+	 * Policy-aware overload of {@link #createPartition(Table, Table, PartitionBound)}
+	 * used when a dialect creates second-level subpartitions (for example
+	 * PostgreSQL {@code PARTITION BY HASH} leaf tables) as part of creating a period.
+	 */
+	default List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound,
+			PartitionPolicy policy) {
+		return createPartition(parent, partition, bound);
+	}
+
+	/**
+	 * Returns additional child/leaf partition names created for a period partition
+	 * (for example PostgreSQL {@code <period>_h0 .. <period>_h<n-1>}), so the
+	 * planner can check them against identifier length limits and name collisions.
+	 */
+	default List<String> subpartitionLeafNames(String periodPartitionName, SubpartitionPolicy subpartitionBy) {
+		return List.of();
+	}
+
+	/**
 	 * Creates the SQL that detaches a partition. The partition stays as an ordinary
 	 * table.
 	 *

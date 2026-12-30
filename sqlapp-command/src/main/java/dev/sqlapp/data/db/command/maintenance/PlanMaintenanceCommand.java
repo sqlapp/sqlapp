@@ -259,7 +259,8 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 					new PartitionPlanOptions(dialect, environment, baseTime,
 							DefaultPartitionRows.reader(connection, support, dialect.createPartitionDdlFactory()),
 							PartitionKey.resolver(connection, support),
-							PartitionPlanOptions.TableEmptyChecker.of(connection, support)));
+							PartitionPlanOptions.TableEmptyChecker.of(connection, support),
+							PartitionPlanOptions.TableBlockerChecker.of(connection, support)));
 			this.partitionTargets = targets(connection, dialect, partitionResult);
 		});
 	}

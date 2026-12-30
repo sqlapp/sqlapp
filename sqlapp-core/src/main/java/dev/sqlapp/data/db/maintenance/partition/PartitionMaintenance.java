@@ -124,7 +124,8 @@ public final class PartitionMaintenance {
 					: policy;
 			PartitionPlan plan = planner.plan(effectivePolicy, table, partitions, otherNames, ddlFactory,
 					environment.identifierLimit(), baseTime, resolved.defaultRows(), resolved.keys(), autoPartitioned,
-					inspector.partitionExpression(table), inspector, allTables, resolved.emptyChecker());
+					inspector.partitionExpression(table), inspector, allTables, resolved.emptyChecker(),
+					resolved.blockerChecker());
 			List<PartitionPlanIssue> planIssues = new ArrayList<>(issues);
 			planIssues.addAll(plan.issues());
 			issues.addAll(expiryIssues);

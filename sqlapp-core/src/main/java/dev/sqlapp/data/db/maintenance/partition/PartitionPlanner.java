@@ -161,6 +161,20 @@ public class PartitionPlanner {
 			Instant now, DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, boolean autoPartitioned,
 			String partitionExpression, PartitionInspector inspector, Collection<Table> allTables,
 			PartitionPlanOptions.TableEmptyChecker emptyChecker) {
+		return plan(policy, parent, partitions, otherTableNames, ddlFactory, identifierLimit, now, defaultRows, keys,
+				autoPartitioned, partitionExpression, inspector, allTables, emptyChecker, null);
+	}
+
+	/**
+	 * Full planning entry point supporting empty-table initialization, live blocker
+	 * checks, and subpartitioning validation.
+	 */
+	public PartitionPlan plan(PartitionPolicy policy, Table parent, List<ExistingPartition> partitions,
+			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, IdentifierLimit identifierLimit,
+			Instant now, DefaultPartitionRows.Reader defaultRows, PartitionKey.Resolver keys, boolean autoPartitioned,
+			String partitionExpression, PartitionInspector inspector, Collection<Table> allTables,
+			PartitionPlanOptions.TableEmptyChecker emptyChecker,
+			PartitionPlanOptions.TableBlockerChecker blockerChecker) {
 		Objects.requireNonNull(policy, "policy");
 		Objects.requireNonNull(parent, "parent");
 		Objects.requireNonNull(now, "now");
@@ -186,7 +200,7 @@ public class PartitionPlanner {
 		}
 		if (!autoPartitioned && parent.getPartitioning() == null && policy.partitionBy() != null) {
 			return planInitialization(policy, parent, allTables == null ? List.of() : allTables, otherTableNames,
-					ddlFactory, inspector, identifierLimit, now, current, emptyChecker, issues);
+					ddlFactory, inspector, identifierLimit, now, current, emptyChecker, blockerChecker, issues);
 		}
 		if (autoPartitioned && !checkAutoPartitionedPolicy(policy, issues)) {
 			return new PartitionPlan(policy, now, current, null, true, List.of(), null, List.of(), List.of(), 0, issues,
@@ -205,7 +219,8 @@ public class PartitionPlanner {
 					List.of());
 		}
 		if (inspector != null) {
-			List<PartitionPlanIssue> existingIssues = inspector.validateExistingPartitioning(parent, policy, key);
+			List<PartitionPlanIssue> existingIssues = inspector.validateExistingPartitioning(parent, policy, key,
+					allTables == null ? List.of() : allTables);
 			issues.addAll(existingIssues);
 			if (existingIssues.stream().anyMatch(PartitionPlanIssue::isError)) {
 				return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
@@ -873,6 +888,26 @@ public class PartitionPlanner {
 				conditions.add(PartitionPrecondition
 						.unconfirmed("The name fits the identifier length limit of the database: " + period.name));
 			}
+			if (policy.subpartitionBy() != null && ddlFactory != null) {
+				boolean leafError = false;
+				for (String leafName : ddlFactory.subpartitionLeafNames(period.name, policy.subpartitionBy())) {
+					if (usedNames.contains(leafName)) {
+						issues.add(error(Code.NAME_IN_USE, leafName, period.start,
+								"The subpartition name is used by another table: " + leafName));
+						leafError = true;
+					} else if (limitKnown && identifierLimit.check(leafName) == IdentifierLimit.Result.TOO_LONG) {
+						issues.add(error(Code.NAME_TOO_LONG, leafName, period.start,
+								"The subpartition name is longer than " + identifierLimit.describe() + ": "
+										+ leafName));
+						leafError = true;
+					} else {
+						usedNames.add(leafName);
+					}
+				}
+				if (leafError) {
+					continue;
+				}
+			}
 			usedNames.add(period.name);
 			List<SqlOperation> sql = List.of();
 			if (supported) {
@@ -882,7 +917,7 @@ public class PartitionPlanner {
 					sql = unbounded != null
 							? ddlFactory.splitUnboundedPartition(parent, partition, period.bound, unbounded,
 									policy.fileGroup())
-							: ddlFactory.createPartition(parent, partition, period.bound);
+							: ddlFactory.createPartition(parent, partition, period.bound, policy);
 				} catch (IllegalArgumentException e) {
 					issues.add(error(Code.UNSUPPORTED_OPERATION, period.name, period.start, e.getMessage()));
 					continue;
@@ -1200,7 +1235,8 @@ public class PartitionPlanner {
 	private static PartitionPlan planInitialization(PartitionPolicy policy, Table parent, Collection<Table> allTables,
 			Collection<String> otherTableNames, PartitionDdlFactory ddlFactory, PartitionInspector inspector,
 			IdentifierLimit identifierLimit, Instant now, LocalDateTime current,
-			PartitionPlanOptions.TableEmptyChecker emptyChecker, List<PartitionPlanIssue> issues) {
+			PartitionPlanOptions.TableEmptyChecker emptyChecker,
+			PartitionPlanOptions.TableBlockerChecker blockerChecker, List<PartitionPlanIssue> issues) {
 		if (ddlFactory == null || !ddlFactory.supportedOperations().contains(PartitionOperation.INITIALIZE)) {
 			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
 					"Empty-table partition initialization is not supported for this database"));
@@ -1233,6 +1269,9 @@ public class PartitionPlanner {
 		}
 		if (inspector != null) {
 			issues.addAll(inspector.validateInitialization(parent, policy, allTables));
+		}
+		if (blockerChecker != null) {
+			issues.addAll(blockerChecker.check(parent, policy));
 		}
 		if (!ddlFactory.supportedIntervalUnits(key).contains(policy.interval().unit())) {
 			issues.add(error(Code.UNSUPPORTED_OPERATION, null, null,
@@ -1324,6 +1363,18 @@ public class PartitionPlanner {
 			if (identifierLimit != null && identifierLimit.check(name) == IdentifierLimit.Result.TOO_LONG) {
 				issues.add(error(Code.NAME_TOO_LONG, name, periodStart,
 						"The partition name " + name + " exceeds " + identifierLimit.describe()));
+			}
+			if (policy.subpartitionBy() != null) {
+				for (String leafName : ddlFactory.subpartitionLeafNames(name, policy.subpartitionBy())) {
+					if (existingNames.contains(leafName) || seenNames.containsKey(leafName)) {
+						issues.add(error(Code.NAME_IN_USE, leafName, periodStart,
+								"The subpartition name " + leafName + " is already in use"));
+					}
+					if (identifierLimit != null && identifierLimit.check(leafName) == IdentifierLimit.Result.TOO_LONG) {
+						issues.add(error(Code.NAME_TOO_LONG, leafName, periodStart,
+								"The subpartition name " + leafName + " exceeds " + identifierLimit.describe()));
+					}
+				}
 			}
 			PartitionBoundValue lower = value(periodStart, keyClass, policy);
 			PartitionBoundValue upper = value(periodEnd, keyClass, policy);

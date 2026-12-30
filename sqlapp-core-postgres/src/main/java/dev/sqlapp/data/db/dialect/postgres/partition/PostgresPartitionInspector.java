@@ -8,10 +8,15 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader;
 import dev.sqlapp.data.db.dialect.postgres.metadata.PostgresTableReader;
 import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
@@ -19,8 +24,19 @@ import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
+import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy;
+import dev.sqlapp.data.schemas.Constraint;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.PartitionParent;
+import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
+import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
 
 /**
  * Finds PostgreSQL partitions: tables whose partition parent is the given
@@ -28,6 +44,173 @@ import dev.sqlapp.data.schemas.Table;
  * or from the low and high values.
  */
 public class PostgresPartitionInspector implements PartitionInspector {
+
+	private final Dialect dialect;
+
+	public PostgresPartitionInspector() {
+		this(DialectHolder.postgreSQL110);
+	}
+
+	public PostgresPartitionInspector(Dialect dialect) {
+		this.dialect = dialect == null ? DialectHolder.postgreSQL110 : dialect;
+	}
+
+	private boolean isAtLeast(Dialect version) {
+		return dialect.compareTo(version) >= 0;
+	}
+
+	@Override
+	public List<PartitionPlanIssue> validateInitialization(Table table, PartitionPolicy policy,
+			Collection<Table> tables) {
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (!isAtLeast(DialectHolder.postgreSQL110)) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+					"PostgreSQL empty-table partition initialization requires PostgreSQL 11 or later"));
+			return issues;
+		}
+		Set<String> requiredKeyCols = new LinkedHashSet<>();
+		requiredKeyCols.add(policy.partitionBy());
+		if (policy.subpartitionBy() != null) {
+			requiredKeyCols.add(policy.subpartitionBy().column());
+		}
+		for (Constraint constraint : table.getConstraints()) {
+			if (constraint instanceof UniqueConstraint uc) {
+				checkUniqueIncludesKeys(uc.isPrimaryKey() ? "PRIMARY KEY" : "UNIQUE constraint " + uc.getName(),
+						uc.getColumns(), requiredKeyCols, table.getName(), issues);
+			}
+		}
+		for (Index index : table.getIndexes()) {
+			if (index.isUnique()) {
+				checkUniqueIncludesKeys("UNIQUE index " + index.getName(), index.getColumns(), requiredKeyCols,
+						table.getName(), issues);
+			}
+		}
+		if (tables != null) {
+			for (Table other : tables) {
+				if (other == table) {
+					continue;
+				}
+				for (Constraint constraint : other.getConstraints()) {
+					if (constraint instanceof ForeignKeyConstraint fk && references(fk, table)) {
+						String reason = !isAtLeast(DialectHolder.postgreSQL120)
+								? "Incoming foreign key " + fk.getName() + " on " + other.getName()
+										+ " referencing a partitioned table requires PostgreSQL 12 or later"
+								: "Incoming foreign key " + fk.getName() + " on " + other.getName() + " references "
+										+ table.getName() + " and cannot be re-bound safely across recreate/swap";
+						issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+								PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null, reason));
+					}
+				}
+			}
+		}
+		return issues;
+	}
+
+	@Override
+	public List<PartitionPlanIssue> validateExistingPartitioning(Table parent, PartitionPolicy policy,
+			PartitionKey resolvedKey, Collection<Table> tables) {
+		List<Table> children = directChildren(parent, tables);
+		SubpartitionPolicy expected = policy.subpartitionBy();
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (expected == null) {
+			for (Table child : children) {
+				if (child.getPartitioning() != null) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, child.getName(), null,
+							"Table " + parent.getName() + " has subpartitioned period " + child.getName()
+									+ "; specify subpartitionBy in the policy to manage HASH subpartitions"));
+					break;
+				}
+			}
+			return issues;
+		}
+		for (Table child : children) {
+			Partitioning sub = child.getPartitioning();
+			if (sub == null || sub.getPartitioningType() != PartitioningType.Hash) {
+				issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+						PartitionPlanIssue.Code.KEY_MISMATCH, child.getName(), null,
+						"Policy subpartitionBy expects HASH on period " + child.getName() + ", but found "
+								+ (sub == null ? "no subpartitioning" : sub.getPartitioningType())));
+				continue;
+			}
+			String actualCol = null;
+			if (!sub.getPartitioningColumns().isEmpty()) {
+				ReferenceColumn rc = sub.getPartitioningColumns().get(0);
+				actualCol = rc.isExpression() ? rc.getExpression() : rc.getName();
+				if (actualCol != null) {
+					actualCol = actualCol.replace("\"", "").trim();
+				}
+			}
+			if (actualCol == null || !actualCol.equalsIgnoreCase(expected.column())) {
+				issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+						PartitionPlanIssue.Code.KEY_MISMATCH, child.getName(), null,
+						"Policy subpartitionBy.column expects " + expected.column() + " on " + child.getName()
+								+ ", but found " + actualCol));
+			}
+			int leafCount = directChildren(child, tables).size();
+			if (leafCount != expected.count()) {
+				issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+						PartitionPlanIssue.Code.KEY_MISMATCH, child.getName(), null,
+						"Policy subpartitionBy.count expects " + expected.count() + " hash leaves on "
+								+ child.getName() + ", but found " + leafCount));
+			}
+		}
+		return issues;
+	}
+
+	private static List<Table> directChildren(Table parent, Collection<Table> tables) {
+		List<Table> result = new ArrayList<>();
+		if (tables == null) {
+			return result;
+		}
+		for (Table table : tables) {
+			PartitionParent pp = table.getPartitionParent();
+			if (pp == null || !Objects.equals(pp.getTableName(), parent.getName())) {
+				continue;
+			}
+			String parentSchema = pp.getSchemaName() != null ? pp.getSchemaName() : table.getSchemaName();
+			if (Objects.equals(parentSchema, parent.getSchemaName())) {
+				result.add(table);
+			}
+		}
+		return result;
+	}
+
+	private static void checkUniqueIncludesKeys(String label, Iterable<ReferenceColumn> columns,
+			Set<String> requiredKeyCols, String tableName, List<PartitionPlanIssue> issues) {
+		Set<String> present = new LinkedHashSet<>();
+		List<String> presentNames = new ArrayList<>();
+		for (ReferenceColumn rc : columns) {
+			if (rc.getName() != null) {
+				present.add(rc.getName().toLowerCase(Locale.ROOT));
+				presentNames.add(rc.getName());
+			}
+		}
+		List<String> missing = new ArrayList<>();
+		for (String req : requiredKeyCols) {
+			if (!present.contains(req.toLowerCase(Locale.ROOT))) {
+				missing.add(req);
+			}
+		}
+		if (!missing.isEmpty()) {
+			List<String> suggested = new ArrayList<>(presentNames);
+			suggested.addAll(missing);
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+					label + " on " + tableName + " must include partition key column(s) " + missing
+							+ "; suggested key: (" + String.join(", ", suggested) + ")"));
+		}
+	}
+
+	private static boolean references(ForeignKeyConstraint fk, Table target) {
+		if (fk.getRelatedTableName() == null || !fk.getRelatedTableName().equalsIgnoreCase(target.getName())) {
+			return false;
+		}
+		String fkSchema = fk.getRelatedTableSchemaName();
+		return fkSchema == null || target.getSchemaName() == null
+				|| fkSchema.equalsIgnoreCase(target.getSchemaName());
+	}
 
 	@Override
 	public List<ExistingPartition> partitionsOf(Table parent, Collection<Table> tables) {

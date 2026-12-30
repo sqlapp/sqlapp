@@ -99,7 +99,7 @@ public class Postgres100 extends Postgres96 {
 		if (!supportsPartitionMaintenance()) {
 			return null;
 		}
-		return new dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionInspector();
+		return new dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionInspector(this);
 	}
 
 	@Override

@@ -9,6 +9,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
 import java.time.temporal.ChronoField;
+import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
@@ -23,9 +24,15 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
+import dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Constraint;
+import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -89,11 +96,25 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 			operations.add(PartitionOperation.CREATE_HASH);
 			operations.add(PartitionOperation.CREATE_DEFAULT);
 			operations.add(PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS);
+			operations.add(PartitionOperation.INITIALIZE);
+			operations.add(PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
 		}
 		if (isAtLeast(DialectHolder.postgreSQL140)) {
 			operations.add(PartitionOperation.DETACH_CONCURRENTLY);
 		}
 		return operations;
+	}
+
+	@Override
+	public List<String> subpartitionLeafNames(String periodPartitionName, SubpartitionPolicy subpartitionBy) {
+		if (subpartitionBy == null) {
+			return List.of();
+		}
+		List<String> names = new ArrayList<>(subpartitionBy.count());
+		for (int i = 0; i < subpartitionBy.count(); i++) {
+			names.add(periodPartitionName + "_h" + i);
+		}
+		return names;
 	}
 
 	@Override
@@ -104,6 +125,111 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		builder._add(" PARTITION OF ").name(parent, true).space();
 		appendBound(bound, builder);
 		return List.of(new SqlOperation(builder.toString(), SqlType.ADD_PARTITION, partition));
+	}
+
+	@Override
+	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound,
+			PartitionPolicy policy) {
+		if (policy == null || policy.subpartitionBy() == null) {
+			return createPartition(parent, partition, bound);
+		}
+		if (!isAtLeast(DialectHolder.postgreSQL110)) {
+			throw new IllegalArgumentException("HASH subpartitioning requires PostgreSQL 11 or later");
+		}
+		validate(parent, bound);
+		SubpartitionPolicy sub = policy.subpartitionBy();
+		List<SqlOperation> ops = new ArrayList<>(1 + sub.count());
+		PostgresSqlBuilder periodBuilder = createSqlBuilder();
+		periodBuilder.create().table().space().name(partition, true);
+		periodBuilder._add(" PARTITION OF ").name(parent, true).space();
+		appendBound(bound, periodBuilder);
+		periodBuilder._add(" PARTITION BY HASH (")._add(columnName(sub.column()))._add(")");
+		ops.add(new SqlOperation(periodBuilder.toString(), SqlType.ADD_PARTITION, partition));
+		for (int i = 0; i < sub.count(); i++) {
+			Table leaf = new Table(partition.getName() + "_h" + i);
+			leaf.setSchemaName(partition.getSchemaName());
+			PostgresSqlBuilder leafBuilder = createSqlBuilder();
+			leafBuilder.create().table().space().name(leaf, true);
+			leafBuilder._add(" PARTITION OF ").name(partition, true)._add(" FOR VALUES WITH (MODULUS ")
+					._add(sub.count())._add(", REMAINDER ")._add(i)._add(")");
+			ops.add(new SqlOperation(leafBuilder.toString(), SqlType.ADD_PARTITION, leaf));
+		}
+		return ops;
+	}
+
+	@Override
+	public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey key,
+			List<PlannedPartition> initialPartitions) {
+		if (!isAtLeast(DialectHolder.postgreSQL110)) {
+			throw new IllegalArgumentException("Empty-table partition initialization requires PostgreSQL 11 or later");
+		}
+		List<SqlOperation> ops = new ArrayList<>();
+		String oldName = tempIdentifier(table.getName(), "_sqlapp_init_old");
+		Table oldTable = new Table(oldName);
+		oldTable.setSchemaName(table.getSchemaName());
+
+		// 1. Rename existing empty table out of the way
+		PostgresSqlBuilder renameTable = createSqlBuilder();
+		renameTable._add("ALTER TABLE ").name(table, true)._add(" RENAME TO ").name(oldName);
+		ops.add(new SqlOperation(renameTable.toString(), SqlType.ALTER, table));
+
+		// 2. Rename constraints and standalone indexes on old table to prevent name collisions
+		int seq = 0;
+		for (Constraint constraint : table.getConstraints()) {
+			if (constraint.getName() != null && !constraint.getName().isBlank()) {
+				String tempCon = tempIdentifier(constraint.getName(), "_sqlo" + (++seq));
+				PostgresSqlBuilder renameCon = createSqlBuilder();
+				renameCon._add("ALTER TABLE ").name(oldTable, true)._add(" RENAME CONSTRAINT ")
+						.name(constraint.getName())._add(" TO ").name(tempCon);
+				ops.add(new SqlOperation(renameCon.toString(), SqlType.ALTER, oldTable));
+			}
+		}
+		for (Index index : table.getIndexes()) {
+			if (index.getName() != null && !index.getName().isBlank()
+					&& table.getConstraints().get(index.getName()) == null) {
+				String tempIdx = tempIdentifier(index.getName(), "_sqlo" + (++seq));
+				PostgresSqlBuilder renameIdx = createSqlBuilder();
+				Table idxRef = new Table(index.getName());
+				idxRef.setSchemaName(table.getSchemaName());
+				renameIdx._add("ALTER INDEX ").name(idxRef, true)._add(" RENAME TO ").name(tempIdx);
+				ops.add(new SqlOperation(renameIdx.toString(), SqlType.ALTER, oldTable));
+			}
+		}
+
+		// 3. Create new partitioned table with the original name via LIKE
+		PostgresSqlBuilder create = createSqlBuilder();
+		create.create().table().space().name(table, true)._add(" (LIKE ").name(oldTable, true)
+				._add(" INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING INDEXES INCLUDING STORAGE")
+				._add(" INCLUDING COMMENTS INCLUDING IDENTITY");
+		if (isAtLeast(DialectHolder.postgreSQL120)) {
+			create._add(" INCLUDING GENERATED");
+		}
+		create._add(") PARTITION BY RANGE (")._add(columnName(key.columnName()))._add(")");
+		ops.add(new SqlOperation(create.toString(), SqlType.CREATE, table));
+
+		// 4. Drop old empty table
+		PostgresSqlBuilder dropOld = createSqlBuilder();
+		dropOld._add("DROP TABLE ").name(oldTable, true);
+		ops.add(new SqlOperation(dropOld.toString(), SqlType.DROP, oldTable));
+
+		// 5. Create initial period partitions (and HASH subpartitions if configured)
+		Table partitionedParent = table.clone();
+		Partitioning part = new Partitioning();
+		part.setPartitioningType(PartitioningType.Range);
+		part.getPartitioningColumns().add(key.columnName());
+		partitionedParent.setPartitioning(part);
+		for (PlannedPartition period : initialPartitions) {
+			Table periodTable = new Table(period.name());
+			periodTable.setSchemaName(period.schemaName() != null ? period.schemaName() : table.getSchemaName());
+			ops.addAll(createPartition(partitionedParent, periodTable, period.bound(), policy));
+		}
+		return ops;
+	}
+
+	private static String tempIdentifier(String base, String suffix) {
+		int maxBase = Math.max(1, 63 - suffix.length());
+		String prefix = base.length() > maxBase ? base.substring(0, maxBase) : base;
+		return prefix + suffix;
 	}
 
 	@Override

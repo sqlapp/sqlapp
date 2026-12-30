@@ -456,6 +456,11 @@ public class PartitionApplier {
 					}
 					executed.add(operation.getSqlText());
 				}
+				// Recreate/swap initialization (e.g. PostgreSQL) assigns a new table OID.
+				TableIdentity postInit = support.resolveTable(connection, planned.schemaName(), planned.tableName());
+				if (postInit != null) {
+					parent = postInit;
+				}
 			} else {
 				for (PlannedPartition create : current.plan().creates()) {
 					if (!create.isReady()) {
@@ -664,7 +669,8 @@ public class PartitionApplier {
 		return new PartitionPlanOptions(context.dialect, context.environment, context.run.baseTime(),
 				DefaultPartitionRows.reader(connection, context.support, context.dialect.createPartitionDdlFactory()),
 				PartitionKey.resolver(connection, context.support),
-				PartitionPlanOptions.TableEmptyChecker.of(connection, context.support));
+				PartitionPlanOptions.TableEmptyChecker.of(connection, context.support),
+				PartitionPlanOptions.TableBlockerChecker.of(connection, context.support));
 	}
 
 	private static String approvalMismatch(Context context, PartitionPolicy policy, PartitionPolicyResult current,
