@@ -19,7 +19,7 @@ public final class TiDbPartitionDdlFactory extends MySqlPartitionDdlFactory {
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		var operations = EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
-				PartitionOperation.DROP_PARTITION);
+				PartitionOperation.DROP_PARTITION, PartitionOperation.INITIALIZE);
 		if (assumeWritesStopped) operations.addAll(EnumSet.of(PartitionOperation.DETACH, PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE));
 		return operations;
 	}

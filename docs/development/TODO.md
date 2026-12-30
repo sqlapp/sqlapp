@@ -30,6 +30,11 @@ and [completed partition maintenance history](TODO-history.md#partition-maintena
 - Not verified, accepted by the maintainer: TCP failure and failover during
   apply (only JDBC-boundary fault injection was used) and OS clock changes.
   Detailed apply cases ran on PostgreSQL 18.4 only.
+- [ ] Partition initialization and subpartitioning follow-ups:
+  - `KEY` subpartitioning on MySQL / MariaDB for non-integer columns (currently
+    only `HASH` subpartitioning is supported).
+  - `LIST` subpartitioning support.
+  - Subpartition-level `expiry` (retiring individual subpartitions).
 
 ## Access complex columns
 
