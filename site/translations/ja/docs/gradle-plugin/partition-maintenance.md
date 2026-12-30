@@ -49,7 +49,7 @@ applyMaintenance {
 
 `gradlew planMaintenance` は計画を `build/maintenance/plan.json` に書き、要約をコンソールに出力します。`gradlew applyMaintenance` は計画し直してから、足りないパーティションを作成します。プラグインと JDBC ドライバーの設定は [はじめに](getting-started.md) を参照してください。
 
-表は、`date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys)の 1 つで、すでに RANGE パーティション分割されている必要があります。例：
+表は通常、`date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys)の 1 つで、すでに RANGE パーティション分割されています。例：
 
 ```sql
 CREATE TABLE public.events (
@@ -57,6 +57,8 @@ CREATE TABLE public.events (
     created_at timestamptz NOT NULL
 ) PARTITION BY RANGE (created_at);
 ```
+
+対応するデータベースでは、`partitionBy`（および必要に応じて `start` や `subpartitionBy`）を指定して、空の通常テーブルをそのままパーティション表として初期化することもできます。[空テーブルの初期化](#initializing-an-empty-table)を参照してください。
 
 ## ポリシーの設定 {#policy-settings}
 
@@ -72,10 +74,13 @@ CREATE TABLE public.events (
 | `expiry` | 任意。期限切れのパーティションをどうするかです。`retention` が必要です。[期限切れのパーティションを切り離す](#detaching-expired-partitions)を参照してください。 |
 | `maxPartitions` | 任意。保持する区間（`ahead + 1` と `retention` の合計）の上限です。超えるポリシーはその表を止めます（`MANY_PARTITIONS`）。数えるのはポリシーの区間で、実在するパーティション数ではありません。デフォルトパーティション、ポリシー外のパーティション、まだ切り離していないパーティションは数えません。指定しない場合、PostgreSQL ではパーティションが多いと計画が遅くなるため、1,000 を超えると警告します。 |
 | `defaultPartition` | 任意。`moveRows: true` と `maxRows: n` で、新しいパーティションの行をデフォルトパーティションから移します。[デフォルトパーティションからの行の移動](#moving-rows-out-of-the-default-partition)を参照してください。 |
-| `fileGroup` | 任意（SQL Server）。`ALTER PARTITION SCHEME ... NEXT USED` に使うファイルグループです。省略時は最後のパーティションと同じファイルグループを使います。 |
+| `fileGroup` | 任意（SQL Server）。`ALTER PARTITION SCHEME ... NEXT USED`（および初期化時の `ALL TO (...)`、既定は `PRIMARY`）に使うファイルグループです。すでにパーティション化されている表で省略した場合は、最後のパーティションと同じファイルグループを使います。 |
+| `partitionBy` | 任意。空の通常テーブルを初期化する際の RANGE パーティションキー列名です（すでにパーティション化されている表ではキー照合に使われ、不一致時は `KEY_MISMATCH` を報告します）。[空テーブルの初期化](#initializing-an-empty-table)を参照してください。 |
+| `start` | 任意。空テーブルを初期化する際に最初に作成する区間です（`YYYY-MM-DD`、`YYYY-MM`、`YYYY`、または ISO-8601 の地域日時）。すでにパーティション化されている表では無視されます。 |
+| `subpartitionBy` | 任意。MySQL、MariaDB、PostgreSQL 11+、Oracle 18c+ における空テーブル初期化および照合用の複合 `HASH` サブパーティション設定（`type: HASH`、`column`、`count`）です。SQL Server では `UNSUPPORTED_OPERATION` として報告します。 |
 | `nameTemplate` | 任意。新しいパーティションの名前です。`{table}` は表の名前、`{start:pattern}` は区間の始まりを `DateTimeFormatter` のパターンで書いたものです。既定は、`HOUR` では `{table}_p{start:yyyyMMddHH}`、`DAY` では `{table}_p{start:yyyyMMdd}`、`MONTH` では `{table}_p{start:yyyyMM}`、`YEAR` では `{table}_p{start:yyyy}`（区間が始まる年）です。現在、`ahead`、保持する区間の名前はすべて違っていなければなりません（`NAME_IN_USE`）。 |
 
-パーティションのキーとその型は表から決まり、ポリシーでは指定しません。未知のキー、型の誤り、足りない値はエラーです。エラーはすべて、`policies[1].retention` のように場所付きで報告され、ファイルが正しくなるまでデータベースは読みません。
+表がすでにパーティション化されている場合、パーティションのキーとその型は表から決まります。`partitionBy`（および `subpartitionBy`）を指定すると、表がポリシーと一致しているかを検証します。未知のキー、型の誤り、足りない値はエラーです。エラーはすべて、`policies[1].retention` のように場所付きで報告され、ファイルが正しくなるまでデータベースは読みません。
 
 ### 区間と境界 {#periods-and-bounds}
 
@@ -110,6 +115,35 @@ PARTITION BY RANGE (date_trunc('month', created, 'Asia/Tokyo'))
 ### パーティションの名前 {#partition-names}
 
 新しい名前は、データベースの識別子の長さの上限と照らし合わせます。上限はデータベースから、そのエンコーディングのバイト数として読みます（PostgreSQL では `server_encoding` での `max_identifier_length` バイト）。長すぎる名前はエラーで（`NAME_TOO_LONG`）、短くすることはしません。上限またはエンコーディングが分からない場合、操作は準備できていないものとして適用しません。ほかの表が使っている名前はエラーです（`NAME_IN_USE`）。
+
+## 空テーブルの初期化 {#initializing-an-empty-table}
+
+対象が通常（非パーティション）の空テーブルであり、ポリシーに `partitionBy` が指定されている場合、`planMaintenance` は `INITIALIZE_TABLE` 操作を計画し、`applyMaintenance` は初期パーティション（`start` から `current + ahead` まで）を持つ RANGE パーティション表へ変換します。
+
+```yaml
+partitions:
+  - id: events-monthly
+    table: public.events
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 2
+    partitionBy: created_at
+    start: "2026-01"
+    subpartitionBy:
+      type: HASH
+      column: tenant_id
+      count: 4
+```
+
+- **空テーブルの保護**: 初期化は空テーブルに対してのみ実行されます。行が存在する表は計画時・適用時ともに `TABLE_NOT_EMPTY` で失敗します。`applyMaintenance` の実行時は、排他ロックを取得したうえで DDL 実行直前にもう一度空であることを確認します。
+- **キーと制約の整合**: 主キーや一意制約・一意インデックスは `partitionBy`（および設定時は `subpartitionBy.column`）を含んでいる必要があります。
+- **スキーマ差分の維持**: 初期化後は、定義側のスキーマが通常の `CREATE TABLE` のままでも、スキーマ比較（`diffSchemaXml`、`generateDiffSql`）は既定で DB 側のパーティション構成を維持します（[アップグレード](../upgrading.md)を参照）。
+- **Dialect ごとの対応**:
+  - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...)`。
+  - **PostgreSQL 11+**（および実験的対応の Aurora PostgreSQL、AlloyDB、EDB Oracle）: トランザクション内での再作成と入れ替えにより初期化し、`HASH` サブパーティションのリーフ（`<period>_h<i>`）作成とカタログ上のブロッカー検査（ビュー、ルール、トリガー、外部キー、パブリケーション）を行います。YugabyteDB では実機検証が終わるまで `INITIALIZE` を提供していません。
+  - **SQL Server 2016 SP1+**: 専用の `PARTITION FUNCTION`（`pf_<schema>_<table>`）と `PARTITION SCHEME`（`ps_<schema>_<table>`）を作成し、クラスター化・非クラスター化の全インデックスと PK/UNIQUE 制約をスキームへ揃えます。`subpartitionBy` は `UNSUPPORTED_OPERATION` として報告します。
+  - **Oracle 18c+（12.2 以降の Dialect モデル）**: `ALTER TABLE ... MODIFY PARTITION BY RANGE (...) [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...) UPDATE INDEXES`。Oracle の DDL は実行直前に暗黙 `COMMIT` を行うため（直前の `LOCK TABLE` が解放される）、`planMaintenance` は初期化中の同時書き込みを運用で止めるよう促す `WARNING` を出力します。
+  - **未対応**: YugabyteDB、TiDB、OceanBase MySQL、IBM Db2、SAP HANA、IBM Informix、ClickHouse、Vertica では初期化は `UNSUPPORTED_OPERATION` として報告します。
 
 ## 計画の読み方 {#reading-the-plan}
 
@@ -667,8 +701,8 @@ applyMaintenance {
 | ClickHouse | 24.8 LTS 以降（Docker で 24.8 と 25.8 を確認済み）。自動生成の非複製 `MergeTree` における保持期間報告、`DROP_PARTITION`（`ALTER TABLE ... DROP PARTITION ID`）、および `MOVE`（`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`）。[ClickHouse](#clickhouse) を参照してください。 |
 | Vertica | 25.1.0 以降（Docker で単一ノードの `ratiopbc/vertica-ce:v25.1.0-0` を確認済み。複数ノードクラスタは未検証。旧バージョンは `UNSUPPORTED`）。自動生成の式パーティションにおける保持期間報告、`DROP_PARTITION`（`DROP_PARTITIONS(..., false)`）、および `MOVE`（`MOVE_PARTITIONS_TO_TABLE(..., false)`）。[Vertica](#vertica) を参照してください。 |
 | 表 | `date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys) 1 つでの RANGE パーティション分割（PostgreSQL。10.23、11.22、16、18.4 で確認。3 引数の形は PostgreSQL 15 が拒否） |
-| 操作 | 現在の区間とその後の区間で足りないパーティションの作成と、許可されたときのデフォルトパーティションからの行の移動（PostgreSQL 11 以降）、期限切れの通常のパーティションの切り離し、sqlapp が始めた保留中の切り離しの完了、sqlapp が切り離した表の退避と削除 |
-| 行わないこと | パーティション分割された表の作成、パーティションの分割、期限切れの区間やどの区間にも入らない行のデフォルトパーティションからの移動、手で切り離した表の退避と削除、退避した表の復元、デフォルト・外部テーブル・サブパーティション化されたパーティションの切り離し |
+| 操作 | 対応 Dialect における空の通常テーブルから RANGE パーティション表への初期化（任意の `HASH` サブパーティションを含む）、現在の区間とその後の区間で足りないパーティションの作成と許可されたときのデフォルトパーティションからの行の移動（PostgreSQL 11 以降）、期限切れの通常のパーティションの切り離し、sqlapp が始めた保留中の切り離しの完了、sqlapp が切り離した表の退避と削除 |
+| 行わないこと | 行が存在する通常テーブルのパーティション表への変換、パーティションの分割、期限切れの区間やどの区間にも入らない行のデフォルトパーティションからの移動、手で切り離した表の退避と削除、退避した表の復元、デフォルト・外部テーブル・サブパーティション化されたパーティションの切り離し |
 
 - `planMaintenance` はデータベースを何も変更しません。
 - スキーマ比較（`diffSchemaXml`、`generateDiffSql`）は、既存のパーティション分割された表のパーティションを既定で外すので、保守で作ったパーティションを削除しません。[Schema XML、SQL、および HTML タスク](schema-sql-and-html.md)を参照してください。`comparePartitions` で比較します。

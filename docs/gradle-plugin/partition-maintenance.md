@@ -63,7 +63,7 @@ and a summary to the console. `gradlew applyMaintenance` plans again
 and creates the missing partitions. See [Getting started](getting-started.md)
 for the plugin and JDBC driver setup.
 
-The table must already be partitioned by RANGE on one `date`, `timestamp` or
+The table is usually already partitioned by RANGE on one `date`, `timestamp` or
 `timestamp with time zone` column, or on one of the
 [expression keys](#expression-keys), for example:
 
@@ -73,6 +73,10 @@ CREATE TABLE public.events (
     created_at timestamptz NOT NULL
 ) PARTITION BY RANGE (created_at);
 ```
+
+On supported databases, an empty ordinary table can also be initialized directly
+by setting `partitionBy` (and optionally `start` and `subpartitionBy`); see
+[Initializing an empty table](#initializing-an-empty-table).
 
 ## Policy settings
 
@@ -88,13 +92,17 @@ CREATE TABLE public.events (
 | `expiry` | Optional. What to do with expired partitions; needs `retention`. See [Detaching expired partitions](#detaching-expired-partitions). |
 | `maxPartitions` | Optional. Most periods to keep, `ahead + 1` plus `retention`; a policy that keeps more stops its table (`MANY_PARTITIONS`). It counts the periods of the policy, not the partitions that exist: a default partition, partitions outside the policy and partitions not yet detached are not counted. Without it, PostgreSQL warns above 1,000, because planning gets slower with many partitions. |
 | `defaultPartition` | Optional. `moveRows: true` with `maxRows: n` moves the rows of a new partition out of the default partition. See [Moving rows out of the default partition](#moving-rows-out-of-the-default-partition). |
-| `fileGroup` | Optional (SQL Server). Target filegroup for `ALTER PARTITION SCHEME ... NEXT USED`. When omitted, the filegroup of the last partition is reused. |
+| `fileGroup` | Optional (SQL Server). Target filegroup for `ALTER PARTITION SCHEME ... NEXT USED` (and `ALL TO (...)` during initialization; defaults to `PRIMARY`). When omitted on an already partitioned table, the filegroup of the last partition is reused. |
+| `partitionBy` | Optional. Range partition key column name used to initialize an empty ordinary table (or verify the existing partition key; mismatch reports `KEY_MISMATCH`). See [Initializing an empty table](#initializing-an-empty-table). |
+| `start` | Optional. Earliest period to create when initializing an empty table (`YYYY-MM-DD`, `YYYY-MM`, `YYYY`, or ISO-8601 local date/time). Ignored on an already partitioned table. |
+| `subpartitionBy` | Optional. Composite `HASH` subpartitioning (`type: HASH`, `column`, `count`) for empty-table initialization and verification on MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+. Reported as `UNSUPPORTED_OPERATION` on SQL Server. |
 | `nameTemplate` | Optional. Name of a new partition. `{table}` is the table name and `{start:pattern}` is the start of the period in a `DateTimeFormatter` pattern. Default `{table}_p{start:yyyyMMddHH}` for `HOUR`, `{table}_p{start:yyyyMMdd}` for `DAY`, `{table}_p{start:yyyyMM}` for `MONTH` and `{table}_p{start:yyyy}` for `YEAR` (the year in which the period starts). The names of the current, `ahead` and retained periods must all differ (`NAME_IN_USE`). |
 
-The partition key and its type come from the table; they are not set in the
-policy. Unknown keys, values of the wrong type and missing values are errors.
-Every error is reported with its place, such as `policies[1].retention`, and
-the database is not read until the file is valid.
+When the table is already partitioned, the partition key and its type come from
+the table; setting `partitionBy` (and `subpartitionBy`) verifies that the table
+matches the policy. Unknown keys, values of the wrong type and missing values
+are errors. Every error is reported with its place, such as
+`policies[1].retention`, and the database is not read until the file is valid.
 
 ### Periods and bounds
 
@@ -173,6 +181,44 @@ which is read from the database in bytes of its encoding (PostgreSQL:
 an error (`NAME_TOO_LONG`); it is not shortened. When the limit or the encoding
 is not known, the operation is not ready and is not applied. A name used by
 another table is an error (`NAME_IN_USE`).
+
+## Initializing an empty table
+
+When a table is an ordinary (non-partitioned) empty table and the policy sets
+`partitionBy`, `planMaintenance` plans an `INITIALIZE_TABLE` operation and
+`applyMaintenance` converts the table into a range-partitioned table with its
+initial partitions (`start` through `current + ahead`):
+
+```yaml
+partitions:
+  - id: events-monthly
+    table: public.events
+    interval: MONTH
+    timeZone: Asia/Tokyo
+    ahead: 2
+    partitionBy: created_at
+    start: "2026-01"
+    subpartitionBy:
+      type: HASH
+      column: tenant_id
+      count: 4
+```
+
+- **Empty-table guard**: Initialization only runs on an empty table. A non-empty
+  table fails planning and apply with `TABLE_NOT_EMPTY`. During `applyMaintenance`,
+  the table is locked exclusively and probed again before running DDL.
+- **Key and constraint alignment**: Primary keys and unique constraints/indexes
+  must include `partitionBy` (and `subpartitionBy.column` when set).
+- **Schema diff preservation**: Once initialized, schema diffs (`diffSchemaXml`,
+  `generateDiffSql`) preserve DB-side partitioning by default even when the
+  source schema definition stays an ordinary `CREATE TABLE` (see
+  [Upgrading](../upgrading.md)).
+- **Dialect support**:
+  - **MySQL 8.0+ / MariaDB 10.5+** (and Aurora MySQL): `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...)`.
+  - **PostgreSQL 11+** (and experimental Aurora PostgreSQL, AlloyDB, EDB Oracle): transactional recreate and swap with `HASH` subpartition leaves (`<period>_h<i>`) and catalog blocker checks (views, rules, triggers, foreign keys, publications). YugabyteDB does not offer `INITIALIZE` until verified there.
+  - **SQL Server 2016 SP1+**: creates a dedicated `PARTITION FUNCTION` (`pf_<schema>_<table>`) and `PARTITION SCHEME` (`ps_<schema>_<table>`) and aligns all clustered and non-clustered indexes and PK/UNIQUE constraints onto the scheme. `subpartitionBy` is reported as `UNSUPPORTED_OPERATION`.
+  - **Oracle 18c+ (12.2+ dialect model)**: `ALTER TABLE ... MODIFY PARTITION BY RANGE (...) [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...) UPDATE INDEXES`. Because Oracle DDL performs an implicit `COMMIT` before executing (releasing any preceding `LOCK TABLE`), `planMaintenance` emits a `WARNING` advising operational exclusion of concurrent writers during initialization.
+  - **Not yet enabled**: YugabyteDB, TiDB, OceanBase MySQL, IBM Db2, SAP HANA, IBM Informix, ClickHouse and Vertica report `UNSUPPORTED_OPERATION` for initialization.
 
 ## Reading the plan
 
@@ -1241,8 +1287,8 @@ applyMaintenance {
 | ClickHouse | 24.8 LTS and later (verified in Docker on 24.8 and 25.8): auto-created non-replicated `MergeTree` retention reporting, `DROP_PARTITION` (`ALTER TABLE ... DROP PARTITION ID`), and `MOVE` (`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`). See [ClickHouse](#clickhouse). |
 | Vertica | 25.1.0 and later (verified in Docker on single-node `ratiopbc/vertica-ce:v25.1.0-0`; multi-node clusters are unverified; older versions are `UNSUPPORTED`): auto-created expression-partitioned retention reporting, `DROP_PARTITION` (`DROP_PARTITIONS(..., false)`), and `MOVE` (`MOVE_PARTITIONS_TO_TABLE(..., false)`). See [Vertica](#vertica). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |
-| Operations | Creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
-| Not done | Creating the partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |
+| Operations | Initializing an empty ordinary table into a range-partitioned table (optionally with `HASH` subpartitions) on supported dialects; creating missing partitions of the current and coming periods, moving their rows out of the default partition when allowed (PostgreSQL 11 or later); detaching expired ordinary partitions; finishing a pending detach that sqlapp started; archiving and dropping tables that sqlapp detached |
+| Not done | Converting a non-empty ordinary table into a partitioned table, splitting partitions, moving rows of expired periods or of no period out of a default partition, archiving or dropping tables detached by hand, restoring an archived table, detaching default, foreign or sub-partitioned partitions |
 
 - `planMaintenance` changes nothing in the database.
 - Schema comparisons (`diffSchemaXml`, `generateDiffSql`) leave the partitions

@@ -18,8 +18,11 @@ restored.** The retention period is a decision of the user: never guess it.
 | The table is not partitioned, or rows expire by a further condition | A policy under **rowPurge** |
 | Indexes are fragmented | A policy under **indexes**: [index maintenance](https://sqlapp.dev/docs/gradle-plugin/index-maintenance.html) |
 
-sqlapp does not turn an ordinary table into a partitioned one. Supported databases and
-their limits differ a lot; read the section of the user's database in the guide first.
+sqlapp can initialize an **empty** ordinary table into a partitioned table when `partitionBy`
+(and optionally `start` and `subpartitionBy`) is configured on supported databases (MySQL,
+MariaDB, PostgreSQL 11+, SQL Server 2016 SP1+, Oracle 18c+), but it never converts a
+non-empty table automatically. Supported databases and their limits differ a lot; read the
+section of the user's database in the guide first.
 
 ## 1. Write the policy
 
