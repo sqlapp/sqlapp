@@ -85,7 +85,8 @@ The generated YAML resolves that property to `subpartitionBy.column` and writes
 `type: HASH`. The shared maintenance planner checks vendor-specific key types,
 constraints and version support; unsupported configurations are reported rather
 than ignored. MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+ support HASH
-subpartition initialization. Primary and unique keys must include the required
+subpartition initialization (on MySQL and MariaDB, supported non-integer columns
+automatically use `SUBPARTITION BY KEY`). Primary and unique keys must include the required
 partition keys; the example includes both keys in its primary key.
 
 Java callers can use `SchemaDeclarationResult.partitionPolicies()` with the shared

@@ -77,7 +77,7 @@ CREATE TABLE public.events (
 | `fileGroup` | 任意（SQL Server）。`ALTER PARTITION SCHEME ... NEXT USED`（および初期化時の `ALL TO (...)`、既定は `PRIMARY`）に使うファイルグループです。すでにパーティション化されている表で省略した場合は、最後のパーティションと同じファイルグループを使います。 |
 | `partitionBy` | 任意。空の通常テーブルを初期化する際の RANGE パーティションキー列名です（すでにパーティション化されている表ではキー照合に使われ、不一致時は `KEY_MISMATCH` を報告します）。[空テーブルの初期化](#initializing-an-empty-table)を参照してください。 |
 | `start` | 任意。空テーブルを初期化する際に最初に作成する区間です（`YYYY-MM-DD` または ISO-8601 の地域日時）。すでにパーティション化されている表では無視されます。 |
-| `subpartitionBy` | 任意。MySQL、MariaDB、PostgreSQL 11+、Oracle 18c+ における空テーブル初期化および照合用の複合 `HASH` サブパーティション設定（`type: HASH`、`column`、`count`）です。SQL Server では `UNSUPPORTED_OPERATION` として報告します。 |
+| `subpartitionBy` | 任意。MySQL、MariaDB、PostgreSQL 11+、Oracle 18c+ における空テーブル初期化および照合用の複合 `HASH` サブパーティション設定（`type: HASH`、`column`、`count`）です。MySQL と MariaDB では、整数列は `SUBPARTITION BY HASH`、対応する非整数列（`VARCHAR`、`BINARY`、MariaDB の `UUID` など）は `SUBPARTITION BY KEY` を使います（`TEXT`、`BLOB`、`JSON`、空間型は拒否されます）。SQL Server では `UNSUPPORTED_OPERATION` として報告します。 |
 | `nameTemplate` | 任意。新しいパーティションの名前です。`{table}` は表の名前、`{start:pattern}` は区間の始まりを `DateTimeFormatter` のパターンで書いたものです。既定は、`HOUR` では `{table}_p{start:yyyyMMddHH}`、`DAY` では `{table}_p{start:yyyyMMdd}`、`MONTH` では `{table}_p{start:yyyyMM}`、`YEAR` では `{table}_p{start:yyyy}`（区間が始まる年）です。現在、`ahead`、保持する区間の名前はすべて違っていなければなりません（`NAME_IN_USE`）。 |
 
 表がすでにパーティション化されている場合、パーティションのキーとその型は表から決まります。`partitionBy`（および `subpartitionBy`）を指定すると、表がポリシーと一致しているかを検証します。未知のキー、型の誤り、足りない値はエラーです。エラーはすべて、`policies[1].retention` のように場所付きで報告され、ファイルが正しくなるまでデータベースは読みません。
@@ -139,7 +139,7 @@ partitions:
 - **キーと制約の整合**: 主キーや一意制約・一意インデックスは `partitionBy`（および設定時は `subpartitionBy.column`）を含んでいる必要があります。
 - **スキーマ差分の維持**: 初期化後は、定義側のスキーマが通常の `CREATE TABLE` のままでも、スキーマ比較（`diffSchemaXml`、`generateDiffSql`）は既定で DB 側のパーティション構成を維持します（[アップグレード](../upgrading.md)を参照）。
 - **Dialect ごとの対応**:
-  - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...)`。
+  - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)`（整数列には `HASH`、対応する非整数列には `KEY` を使用し、既存の `HASH` / `KEY` サブパーティション表をどちらも受け入れます）。
   - **TiDB 7.5+ / OceanBase 4.2+ MySQL**: 空テーブルに対する `ALTER TABLE ... PARTITION BY RANGE ... (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
   - **PostgreSQL 11+**（および `yb_ddl_transaction_block_enabled` と `enable_object_locking_for_table_locks` を有効にした YugabyteDB 15+、実験的対応の Aurora PostgreSQL、AlloyDB、EDB Oracle）: トランザクション内での再作成と入れ替えにより初期化し、`HASH` サブパーティションのリーフ（`<period>_h<i>`）作成とカタログ上のブロッカー検査（ビュー、ルール、トリガー、外部キー、パブリケーション）を行います。
   - **SQL Server 2016 SP1+**: 専用の `PARTITION FUNCTION`（`pf_<schema>_<table>`）と `PARTITION SCHEME`（`ps_<schema>_<table>`）を作成し、クラスター化・非クラスター化の全インデックスと PK/UNIQUE 制約をスキームへ揃えます。`subpartitionBy` は `UNSUPPORTED_OPERATION` として報告します。

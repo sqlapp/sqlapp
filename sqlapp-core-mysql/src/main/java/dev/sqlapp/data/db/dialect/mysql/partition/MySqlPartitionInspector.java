@@ -118,12 +118,12 @@ public class MySqlPartitionInspector implements PartitionInspector {
 		if (policy.subpartitionBy() != null) {
 			requiredKeyCols.add(policy.subpartitionBy().column());
 			Column subCol = findColumn(table, policy.subpartitionBy().column());
-			if (subCol != null && !MySqlPartitionKeys.isSupportedHashSubpartitionColumn(subCol)) {
+			if (subCol != null && MySqlPartitionKeys.resolveSubpartitionMethod(subCol) == null) {
 				issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
 						PartitionPlanIssue.Code.UNSUPPORTED_KEY, null, null,
-						"MySQL/MariaDB SUBPARTITION BY HASH requires an integer column, not " + subCol.getName() + " ("
+						"MySQL/MariaDB subpartitioning does not support column " + subCol.getName() + " ("
 								+ (subCol.getDataTypeName() != null ? subCol.getDataTypeName() : subCol.getDataType())
-								+ ")"));
+								+ "); TEXT, BLOB, JSON and spatial types cannot be used as HASH/KEY subpartition keys"));
 			}
 		}
 		String engine = table.getSpecifics().get("ENGINE");
@@ -197,9 +197,9 @@ public class MySqlPartitionInspector implements PartitionInspector {
 			}
 			return issues;
 		}
-		if (actualSubType != PartitioningType.Hash) {
+		if (!MySqlPartitionKeys.isSupportedSubpartitionType(actualSubType)) {
 			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR, PartitionPlanIssue.Code.KEY_MISMATCH,
-					null, null, "Policy subpartitionBy expects HASH on " + parent.getName() + ", but table has "
+					null, null, "Policy subpartitionBy expects HASH or KEY on " + parent.getName() + ", but table has "
 							+ (actualSubType == null ? "no subpartitioning" : actualSubType)));
 			return issues;
 		}

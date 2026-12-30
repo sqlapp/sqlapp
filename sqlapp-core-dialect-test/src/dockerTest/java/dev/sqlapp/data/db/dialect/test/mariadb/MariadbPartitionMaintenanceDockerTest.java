@@ -840,4 +840,78 @@ class MariadbPartitionMaintenanceDockerTest {
 		assertTrue(failPlan.getPartitionResult().results().getFirst().issues().stream()
 				.anyMatch(i -> i.code() == PartitionPlanIssue.Code.TABLE_NOT_EMPTY));
 	}
+
+	@Test
+	void initializesEmptyTableWithKeySubpartitionsForUuidAndAddsAheadPartition() throws Exception {
+		MariaDbDataSource ds = root(main);
+		String table = "init_key_events_" + (++tables);
+		LocalDate month = thisMonth();
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			sql.execute("CREATE TABLE test." + table + " (id BIGINT NOT NULL, created_at DATETIME NOT NULL,"
+					+ " tenant_id UUID NOT NULL, PRIMARY KEY (id, created_at, tenant_id)) ENGINE=InnoDB");
+		}
+		File policyFile = writePolicy("""
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    start: %s
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 1
+				""".formatted(table, table, month.minusMonths(1)));
+		File planFile = directory.resolve("mariadb-init-key-plan.json").toFile();
+		File runsDir = directory.resolve("mariadb-init-key-runs").toFile();
+
+		PlanMaintenanceCommand planCmd = new PlanMaintenanceCommand();
+		planCmd.setDataSource(ds);
+		planCmd.setPolicyFile(policyFile);
+		planCmd.setOutputFile(planFile);
+		planCmd.setRunDirectory(runsDir);
+		planCmd.run();
+
+		ApplyMaintenanceCommand applyCmd = new ApplyMaintenanceCommand();
+		applyCmd.setDataSource(ds);
+		applyCmd.setPolicyFile(policyFile);
+		applyCmd.setApprovedPlanFile(planFile);
+		applyCmd.setRunDirectory(runsDir);
+		applyCmd.run();
+		assertEquals(Status.APPLIED, applyCmd.getPartitionResult().results().getFirst().status());
+
+		// Subsequent run with ahead: 2 recognizes existing KEY subpartitions and adds one more period
+		File aheadPolicy = writePolicy("""
+				partitions:
+				  - id: %s
+				    table: test.%s
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 2
+				""".formatted(table, table));
+		ApplyMaintenanceCommand aheadCmd = new ApplyMaintenanceCommand();
+		aheadCmd.setDataSource(ds);
+		aheadCmd.setPolicyFile(aheadPolicy);
+		aheadCmd.setRunDirectory(runsDir);
+		aheadCmd.run();
+		assertEquals(Status.APPLIED, aheadCmd.getPartitionResult().results().getFirst().status());
+
+		try (Connection conn = ds.getConnection();
+				Statement st = conn.createStatement();
+				ResultSet rs = st.executeQuery("SELECT MAX(SUBPARTITION_METHOD), COUNT(DISTINCT PARTITION_NAME), COUNT(*) "
+						+ "FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = 'test' AND TABLE_NAME = '"
+						+ table + "' AND SUBPARTITION_NAME IS NOT NULL")) {
+			assertTrue(rs.next());
+			assertEquals("KEY", rs.getString(1));
+			assertEquals(4, rs.getInt(2));
+			assertEquals(16, rs.getInt(3));
+		}
+	}
 }

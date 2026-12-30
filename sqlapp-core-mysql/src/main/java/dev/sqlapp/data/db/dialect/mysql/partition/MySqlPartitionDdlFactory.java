@@ -57,15 +57,7 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey key,
 			List<PlannedPartition> initialPartitions) {
-		Column col = table.getColumns().get(policy.partitionBy());
-		if (col == null) {
-			for (Column c : table.getColumns()) {
-				if (c.getName() != null && c.getName().equalsIgnoreCase(policy.partitionBy())) {
-					col = c;
-					break;
-				}
-			}
-		}
+		Column col = findColumn(table, policy.partitionBy());
 		MySqlPartitionKeys.Key mysqlKey = MySqlPartitionKeys.forInitialization(col);
 		if (mysqlKey == null) {
 			throw new IllegalArgumentException(
@@ -78,7 +70,14 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 			sql.append(" PARTITION BY RANGE COLUMNS (").append(quote(col.getName())).append(")");
 		}
 		if (policy.subpartitionBy() != null) {
-			sql.append(" SUBPARTITION BY HASH (").append(quote(policy.subpartitionBy().column()))
+			Column subCol = findColumn(table, policy.subpartitionBy().column());
+			MySqlPartitionKeys.SubpartitionMethod method = MySqlPartitionKeys.resolveSubpartitionMethod(subCol);
+			if (method == null) {
+				throw new IllegalArgumentException(
+						"Unsupported subpartitionBy column for MySQL/MariaDB initialization: "
+								+ policy.subpartitionBy().column());
+			}
+			sql.append(" SUBPARTITION BY ").append(method.name()).append(" (").append(quote(subCol.getName()))
 					.append(") SUBPARTITIONS ").append(policy.subpartitionBy().count());
 		}
 		sql.append(" (");
@@ -227,6 +226,19 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 	protected static String name(Table table) {
 		return table.getSchemaName() == null ? quote(table.getName())
 				: quote(table.getSchemaName()) + "." + quote(table.getName());
+	}
+
+	private static Column findColumn(Table table, String name) {
+		Column col = table.getColumns().get(name);
+		if (col != null) {
+			return col;
+		}
+		for (Column candidate : table.getColumns()) {
+			if (candidate.getName() != null && candidate.getName().equalsIgnoreCase(name)) {
+				return candidate;
+			}
+		}
+		return null;
 	}
 
 	protected static String quote(String identifier) {

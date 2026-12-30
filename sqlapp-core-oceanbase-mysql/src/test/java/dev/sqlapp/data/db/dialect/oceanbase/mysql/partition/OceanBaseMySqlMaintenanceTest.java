@@ -111,4 +111,40 @@ class OceanBaseMySqlMaintenanceTest {
 		assertEquals(RowPurgeSupport.FailureKind.CONSTRAINT,
 				support.classify(new SQLException("fk", "23000", 1451)));
 	}
+
+	@Test
+	void subpartitioningRemainsUnsupportedOnOceanBase() {
+		var dialect = new OceanBaseMySql43();
+		var catalog = new dev.sqlapp.data.schemas.Catalog("shop");
+		catalog.setDialect(dialect);
+		var schema = new dev.sqlapp.data.schemas.Schema("shop");
+		var events = new Table("events");
+		events.setSchemaName("shop");
+		events.getColumns().add("id", c -> c.setDataType(DataType.BIGINT).setNotNull(true));
+		events.getColumns().add("created_at",
+				c -> c.setDataType(DataType.DATETIME).setDataTypeName("datetime").setNotNull(true));
+		events.getColumns().add("tenant_id",
+				c -> c.setDataType(DataType.VARCHAR).setDataTypeName("varchar(36)").setNotNull(true));
+		events.setPrimaryKey("PRIMARY", events.getColumns().get("id"), events.getColumns().get("created_at"),
+				events.getColumns().get("tenant_id"));
+		schema.getTables().add(events);
+		catalog.getSchemas().add(schema);
+
+		var policy = new dev.sqlapp.data.db.maintenance.partition.PartitionPolicy("events-monthly", "shop", "events",
+				dev.sqlapp.data.db.maintenance.partition.PartitionInterval.MONTH, java.time.ZoneId.of("UTC"), 1, null,
+				null, null, null, null, null, "created_at", null,
+				new dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy(
+						dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		var opts = new dev.sqlapp.data.db.maintenance.partition.PartitionPlanOptions(dialect,
+				new dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment("OceanBase", "4.3.0",
+						dev.sqlapp.data.db.maintenance.partition.IdentifierLimit.characters(64)),
+				java.time.Instant.parse("2026-06-15T00:00:00Z"), null, null,
+				t -> dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.EmptyTableCheck.ofEmpty());
+		var result = dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance.plan(catalog, List.of(policy), opts)
+				.results().getFirst();
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult.Status.UNSUPPORTED,
+				result.status());
+		assertTrue(result.issues().stream().anyMatch(
+				i -> i.code() == dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code.UNSUPPORTED_OPERATION));
+	}
 }

@@ -96,4 +96,57 @@ class MariadbPartitionInitializeTest {
 		assertTrue(aheadSql.startsWith("ALTER TABLE `shop`.`events` ADD PARTITION ("), aheadSql);
 		assertFalse(aheadSql.contains("ALGORITHM="), aheadSql);
 	}
+
+	@Test
+	void initializesUuidSubpartitionColumnWithKeyAndAddsAheadPartition() {
+		Catalog catalog = new Catalog("shop");
+		catalog.setDialect(MARIADB);
+		Schema schema = new Schema("shop");
+		Table table = new Table("events");
+		table.setSchemaName("shop");
+		Column id = new Column("id").setDataType(DataType.BIGINT).setNotNull(true);
+		Column created = new Column("created_at").setDataType(DataType.DATETIME).setDataTypeName("datetime")
+				.setNotNull(true);
+		Column tenant = new Column("tenant_id").setDataType(DataType.UUID).setDataTypeName("uuid").setNotNull(true);
+		table.getColumns().add(id);
+		table.getColumns().add(created);
+		table.getColumns().add(tenant);
+		table.getConstraints().add(new UniqueConstraint("PRIMARY", true, id, created, tenant));
+		schema.getTables().add(table);
+		catalog.getSchemas().add(schema);
+
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "shop", "events", PartitionInterval.MONTH, TOKYO,
+				1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPlanOptions opts = new PartitionPlanOptions(MARIADB,
+				new PartitionEnvironment("MariaDB", "11.4.0", IdentifierLimit.characters(64)), NOW, null, null,
+				t -> PartitionApplySupport.EmptyTableCheck.ofEmpty());
+
+		PartitionPolicyResult initRes = PartitionMaintenance.plan(catalog, List.of(policy), opts).results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, initRes.status(), () -> initRes.issues().toString());
+		String initSql = initRes.plan().initialization().sql().getFirst().getSqlText();
+		assertTrue(initSql.contains(
+				"PARTITION BY RANGE COLUMNS (`created_at`) SUBPARTITION BY KEY (`tenant_id`) SUBPARTITIONS 4"),
+				initSql);
+
+		// Existing KEY subpartitioned table supports ahead creation
+		Partitioning part = new Partitioning();
+		part.setPartitioningType(PartitioningType.RangeColumns);
+		part.getPartitioningColumns().add("created_at");
+		part.setSubPartitioningType(PartitioningType.Key);
+		part.getSubPartitioningColumns().add("tenant_id");
+		Partition p202606 = new Partition("events_p202606").setHighValue("'2026-07-01 00:00:00'");
+		for (int i = 0; i < 4; i++) {
+			p202606.getSubPartitions().add(new SubPartition("events_p202606sp" + i));
+		}
+		part.getPartitions().add(p202606);
+		table.setPartitioning(part);
+
+		PartitionPolicyResult aheadRes = PartitionMaintenance.plan(catalog, List.of(policy), opts).results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, aheadRes.status(), () -> aheadRes.issues().toString());
+		assertEquals(1, aheadRes.plan().creates().size());
+		String aheadSql = aheadRes.plan().creates().getFirst().sql().getFirst().getSqlText();
+		assertTrue(aheadSql.startsWith("ALTER TABLE `shop`.`events` ADD PARTITION ("), aheadSql);
+		assertFalse(aheadSql.contains("ALGORITHM="), aheadSql);
+	}
 }

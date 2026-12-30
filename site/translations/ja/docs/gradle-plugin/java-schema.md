@@ -78,7 +78,8 @@ public record TenantEvent(@DbId long id, @DbId int tenantId,
 生成YAMLではプロパティを `subpartitionBy.column` に解決し、`type: HASH` を出力します。
 共有メンテナンスプランナーがDB固有のキー型、制約、対応バージョンを検証し、
 未対応の設定は無視せず報告します。MySQL、MariaDB、PostgreSQL 11以降、Oracle 18c以降で
-HASHサブパーティションの初期化に対応します。主キーと一意キーには必要な
+HASHサブパーティションの初期化に対応します（MySQLとMariaDBでは、対応する非整数列に自動で
+`SUBPARTITION BY KEY` を使います）。主キーと一意キーには必要な
 パーティションキーを含めます。この例では両方のキーを主キーに含めています。
 
 Javaからは `SchemaDeclarationResult.partitionPolicies()` を共有メンテナンスAPIに渡せます。

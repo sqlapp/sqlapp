@@ -215,19 +215,31 @@ public final class MySqlPartitionKeys {
 	}
 
 	/**
-	 * Recognizes the key of a table, optionally permitting {@code HASH}
-	 * subpartitioning when the caller verifies subpartitioning separately.
+	 * Subpartitioning method chosen on MySQL / MariaDB for a policy with
+	 * {@code subpartitionBy.type = HASH}.
 	 */
-	public static Key recognize(Table table, boolean allowHashSubpartition) {
+	public enum SubpartitionMethod {
+		/** {@code SUBPARTITION BY HASH (col)} for integer columns. */
+		HASH,
+		/** {@code SUBPARTITION BY KEY (col)} for supported non-integer columns. */
+		KEY
+	}
+
+	/**
+	 * Recognizes the key of a table, optionally permitting {@code HASH} or
+	 * {@code KEY} subpartitioning when the caller verifies subpartitioning
+	 * separately.
+	 */
+	public static Key recognize(Table table, boolean allowSubpartition) {
 		Partitioning partitioning = table.getPartitioning();
 		if (partitioning == null || partitioning.getPartitioningType() != PartitioningType.Range
 				&& partitioning.getPartitioningType() != PartitioningType.RangeColumns) {
 			throw new PartitionKey.UnsupportedKeyException("the table is not partitioned by RANGE");
 		}
 		if (partitioning.getSubPartitioningType() != null) {
-			if (!allowHashSubpartition || partitioning.getSubPartitioningType() != PartitioningType.Hash) {
+			if (!allowSubpartition || !isSupportedSubpartitionType(partitioning.getSubPartitioningType())) {
 				throw new PartitionKey.UnsupportedKeyException(
-						"the table has subpartitions; specify subpartitionBy in the policy to manage HASH subpartitions");
+						"the table has subpartitions; specify subpartitionBy in the policy to manage HASH/KEY subpartitions");
 			}
 		}
 		if (partitioning.getPartitioningColumns().size() != 1) {
@@ -332,26 +344,60 @@ public final class MySqlPartitionKeys {
 	}
 
 	/**
-	 * @return {@code true} when {@code column} is an integer column supported by
-	 *         MySQL / MariaDB {@code SUBPARTITION BY HASH}
+	 * @return {@code true} when {@code type} is a MySQL / MariaDB subpartitioning
+	 *         type managed under {@code subpartitionBy.type = HASH}
 	 */
-	public static boolean isSupportedHashSubpartitionColumn(Column column) {
+	public static boolean isSupportedSubpartitionType(PartitioningType type) {
+		return type == PartitioningType.Hash || type == PartitioningType.Key;
+	}
+
+	/**
+	 * Resolves the MySQL / MariaDB subpartitioning method for {@code column}:
+	 * {@link SubpartitionMethod#HASH} for integer columns,
+	 * {@link SubpartitionMethod#KEY} for supported non-integer columns (such as
+	 * {@code VARCHAR}, {@code CHAR}, {@code BINARY}, {@code VARBINARY}, or MariaDB
+	 * {@code UUID}), or {@code null} for unsupported types ({@code TEXT},
+	 * {@code BLOB}, {@code JSON}, and spatial/geometry types).
+	 */
+	public static SubpartitionMethod resolveSubpartitionMethod(Column column) {
 		if (column == null) {
-			return false;
+			return null;
 		}
 		String type = typeName(column);
 		int space = type.indexOf(' ');
 		String base = space < 0 ? type : type.substring(0, space);
 		if (!base.isEmpty()) {
 			return switch (base) {
-			case "tinyint", "smallint", "mediumint", "int", "integer", "bigint" -> true;
-			default -> false;
+			case "tinyint", "smallint", "mediumint", "int", "integer", "bigint" -> SubpartitionMethod.HASH;
+			case "tinytext", "text", "mediumtext", "longtext", "tinyblob", "blob", "mediumblob", "longblob", "json",
+					"geometry", "point", "linestring", "polygon", "multipoint", "multilinestring", "multipolygon",
+					"geometrycollection", "geomcollection", "geography" -> null;
+			default -> SubpartitionMethod.KEY;
 			};
 		}
 		DataType dt = column.getDataType();
-		return dt == DataType.TINYINT || dt == DataType.SMALLINT || dt == DataType.MEDIUMINT || dt == DataType.INT
+		if (dt == null) {
+			return null;
+		}
+		if (dt == DataType.TINYINT || dt == DataType.SMALLINT || dt == DataType.MEDIUMINT || dt == DataType.INT
 				|| dt == DataType.BIGINT || dt == DataType.UTINYINT || dt == DataType.USMALLINT
-				|| dt == DataType.UMEDIUMINT || dt == DataType.UINT || dt == DataType.UBIGINT;
+				|| dt == DataType.UMEDIUMINT || dt == DataType.UINT || dt == DataType.UBIGINT) {
+			return SubpartitionMethod.HASH;
+		}
+		if (dt.isJson() || dt == DataType.BLOB || dt == DataType.LONGVARBINARY || dt == DataType.CLOB
+				|| dt == DataType.NCLOB || dt == DataType.LONGVARCHAR || dt == DataType.SEARCHABLE_TEXT
+				|| dt == DataType.SEARCHABLE_SHORTTEXT || dt == DataType.GEOMETRY) {
+			return null;
+		}
+		return SubpartitionMethod.KEY;
+	}
+
+	/**
+	 * @return {@code true} when {@code column} is an integer column supported by
+	 *         MySQL / MariaDB {@code SUBPARTITION BY HASH}
+	 */
+	public static boolean isSupportedHashSubpartitionColumn(Column column) {
+		return resolveSubpartitionMethod(column) == SubpartitionMethod.HASH;
 	}
 
 	static String typeName(Column column) {

@@ -116,7 +116,32 @@ class MySqlPartitionInitializeTest {
 	}
 
 	@Test
-	void blocksMissingPkColumnForeignKeyFulltextAndNonIntegerSubpartition() {
+	void initializesNonIntegerSubpartitionColumnsWithKey() {
+		// VARCHAR(36) -> SUBPARTITION BY KEY
+		Table varcharTable = plainEvents("datetime", true);
+		varcharTable.getColumns().get("tenant_id").setDataType(DataType.VARCHAR).setDataTypeName("varchar(36)");
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "shop", "events", PartitionInterval.MONTH, TOKYO,
+				1, null, null, null, null, null, null, "created_at", LocalDateTime.of(2026, 5, 1, 0, 0),
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+
+		PartitionPolicyResult r1 = PartitionMaintenance.plan(catalog(varcharTable), List.of(policy), options())
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, r1.status(), () -> r1.issues().toString());
+		String sql1 = r1.plan().initialization().sql().getFirst().getSqlText();
+		assertTrue(sql1.contains("SUBPARTITION BY KEY (`tenant_id`) SUBPARTITIONS 4"), sql1);
+
+		// BINARY(16) -> SUBPARTITION BY KEY
+		Table binaryTable = plainEvents("datetime", true);
+		binaryTable.getColumns().get("tenant_id").setDataType(DataType.BINARY).setDataTypeName("binary(16)");
+		PartitionPolicyResult r2 = PartitionMaintenance.plan(catalog(binaryTable), List.of(policy), options()).results()
+				.getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, r2.status(), () -> r2.issues().toString());
+		String sql2 = r2.plan().initialization().sql().getFirst().getSqlText();
+		assertTrue(sql2.contains("SUBPARTITION BY KEY (`tenant_id`) SUBPARTITIONS 4"), sql2);
+	}
+
+	@Test
+	void blocksMissingPkColumnForeignKeyFulltextAndUnsupportedSubpartitionTypes() {
 		// PK missing tenant_id when subpartitionBy is set
 		Table missingSub = plainEvents("datetime", false);
 		PartitionPolicy subPolicy = new PartitionPolicy("events-monthly", "shop", "events", PartitionInterval.MONTH,
@@ -129,12 +154,19 @@ class MySqlPartitionInitializeTest {
 		assertTrue(r1.issues().stream().anyMatch(i -> i.code() == Code.INITIALIZATION_BLOCKED
 				&& i.message().contains("tenant_id")), () -> r1.issues().toString());
 
-		// Non-integer subpartition column (VARCHAR)
-		Table varcharSub = plainEvents("datetime", true);
-		varcharSub.getColumns().get("tenant_id").setDataType(DataType.VARCHAR).setDataTypeName("varchar(36)");
-		PartitionPolicyResult r2 = PartitionMaintenance.plan(catalog(varcharSub), List.of(subPolicy), options())
-				.results().getFirst();
-		assertTrue(r2.issues().stream().anyMatch(i -> i.code() == Code.UNSUPPORTED_KEY), () -> r2.issues().toString());
+		// TEXT, BLOB, JSON, GEOMETRY subpartition columns are rejected with UNSUPPORTED_KEY
+		for (String[] unsupported : new String[][] { { "text", "CLOB" }, { "longtext", "CLOB" }, { "blob", "BLOB" },
+				{ "json", "JSON" }, { "geometry", "GEOMETRY" } }) {
+			Table badSub = plainEvents("datetime", true);
+			badSub.getColumns().get("tenant_id").setDataType(DataType.valueOf(unsupported[1]))
+					.setDataTypeName(unsupported[0]);
+			PartitionPolicyResult res = PartitionMaintenance.plan(catalog(badSub), List.of(subPolicy), options())
+					.results().getFirst();
+			assertEquals(PartitionPolicyResult.Status.UNSUPPORTED, res.status(),
+					() -> unsupported[0] + ": " + res.issues());
+			assertTrue(res.issues().stream().anyMatch(i -> i.code() == Code.UNSUPPORTED_KEY),
+					() -> unsupported[0] + ": " + res.issues());
+		}
 
 		// Foreign key and FULLTEXT index blockers
 		Table withBlockers = plainEvents("datetime", false);
@@ -184,6 +216,43 @@ class MySqlPartitionInitializeTest {
 				.getFirst();
 		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, bad.status());
 		assertTrue(bad.issues().stream().anyMatch(i -> i.code() == Code.KEY_MISMATCH), () -> bad.issues().toString());
+	}
+
+	@Test
+	void supportsExistingKeySubpartitionedTableAndRejectsLinearKey() {
+		Table table = plainEvents("datetime", true);
+		table.getColumns().get("tenant_id").setDataType(DataType.VARCHAR).setDataTypeName("varchar(36)");
+		Partitioning part = new Partitioning();
+		part.setPartitioningType(PartitioningType.RangeColumns);
+		part.getPartitioningColumns().add("created_at");
+		part.setSubPartitioningType(PartitioningType.Key);
+		part.getSubPartitioningColumns().add("tenant_id");
+		Partition p202606 = new Partition("events_p202606").setHighValue("'2026-07-01 00:00:00'");
+		for (int i = 0; i < 4; i++) {
+			p202606.getSubPartitions().add(new SubPartition("events_p202606sp" + i));
+		}
+		part.getPartitions().add(p202606);
+		table.setPartitioning(part);
+
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "shop", "events", PartitionInterval.MONTH, TOKYO,
+				1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult ok = PartitionMaintenance.plan(catalog(table), List.of(policy), options()).results()
+				.getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, ok.status(), () -> ok.issues().toString());
+		assertEquals(1, ok.plan().creates().size());
+		assertEquals("events_p202607", ok.plan().creates().getFirst().name());
+		String addSql = ok.plan().creates().getFirst().sql().getFirst().getSqlText();
+		assertTrue(addSql.contains("ADD PARTITION (PARTITION `events_p202607` VALUES LESS THAN ('2026-08-01 00:00:00'))"),
+				addSql);
+
+		// LINEAR KEY remains unsupported
+		part.setSubPartitioningType(PartitioningType.LinearKey);
+		PartitionPolicyResult linearRes = PartitionMaintenance.plan(catalog(table), List.of(policy), options())
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, linearRes.status());
+		assertTrue(linearRes.issues().stream().anyMatch(i -> i.code() == Code.KEY_MISMATCH),
+				() -> linearRes.issues().toString());
 	}
 
 	@Test

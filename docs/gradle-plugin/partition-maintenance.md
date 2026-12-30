@@ -95,7 +95,7 @@ by setting `partitionBy` (and optionally `start` and `subpartitionBy`); see
 | `fileGroup` | Optional (SQL Server). Target filegroup for `ALTER PARTITION SCHEME ... NEXT USED` (and `ALL TO (...)` during initialization; defaults to `PRIMARY`). When omitted on an already partitioned table, the filegroup of the last partition is reused. |
 | `partitionBy` | Optional. Range partition key column name used to initialize an empty ordinary table (or verify the existing partition key; mismatch reports `KEY_MISMATCH`). See [Initializing an empty table](#initializing-an-empty-table). |
 | `start` | Optional. Earliest period to create when initializing an empty table (`YYYY-MM-DD` or ISO-8601 local date/time). Ignored on an already partitioned table. |
-| `subpartitionBy` | Optional. Composite `HASH` subpartitioning (`type: HASH`, `column`, `count`) for empty-table initialization and verification on MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+. Reported as `UNSUPPORTED_OPERATION` on SQL Server. |
+| `subpartitionBy` | Optional. Composite `HASH` subpartitioning (`type: HASH`, `column`, `count`) for empty-table initialization and verification on MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+. On MySQL and MariaDB, integer columns use `SUBPARTITION BY HASH` and supported non-integer columns (such as `VARCHAR`, `BINARY`, or MariaDB `UUID`) use `SUBPARTITION BY KEY` (`TEXT`, `BLOB`, `JSON`, and spatial types are rejected). Reported as `UNSUPPORTED_OPERATION` on SQL Server. |
 | `nameTemplate` | Optional. Name of a new partition. `{table}` is the table name and `{start:pattern}` is the start of the period in a `DateTimeFormatter` pattern. Default `{table}_p{start:yyyyMMddHH}` for `HOUR`, `{table}_p{start:yyyyMMdd}` for `DAY`, `{table}_p{start:yyyyMM}` for `MONTH` and `{table}_p{start:yyyy}` for `YEAR` (the year in which the period starts). The names of the current, `ahead` and retained periods must all differ (`NAME_IN_USE`). |
 
 When the table is already partitioned, the partition key and its type come from
@@ -214,7 +214,7 @@ partitions:
   source schema definition stays an ordinary `CREATE TABLE` (see
   [Upgrading](../upgrading.md)).
 - **Dialect support**:
-  - **MySQL 8.0+ / MariaDB 10.5+** (and Aurora MySQL): `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...)`.
+  - **MySQL 8.0+ / MariaDB 10.5+** (and Aurora MySQL): `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)` (`HASH` for integer columns, `KEY` for supported non-integer columns; existing `HASH` and `KEY` subpartitioned tables are both accepted).
   - **TiDB 7.5+ / OceanBase 4.2+ MySQL**: `ALTER TABLE ... PARTITION BY RANGE ... (...)` on empty tables (`subpartitionBy` is `UNSUPPORTED_OPERATION`).
   - **PostgreSQL 11+** (and YugabyteDB 15+ with `yb_ddl_transaction_block_enabled` and `enable_object_locking_for_table_locks`, plus experimental Aurora PostgreSQL, AlloyDB, EDB Oracle): transactional recreate and swap with `HASH` subpartition leaves (`<period>_h<i>`) and catalog blocker checks (views, rules, triggers, foreign keys, publications).
   - **SQL Server 2016 SP1+**: creates a dedicated `PARTITION FUNCTION` (`pf_<schema>_<table>`) and `PARTITION SCHEME` (`ps_<schema>_<table>`) and aligns all clustered and non-clustered indexes and PK/UNIQUE constraints onto the scheme. `subpartitionBy` is reported as `UNSUPPORTED_OPERATION`.
