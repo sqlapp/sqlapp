@@ -293,7 +293,7 @@ class PostgresPartitionApplySupportTest {
 				state(18, 5L, Boolean.TRUE, "r", parent, Boolean.FALSE));
 		assertEquals(PartitionApplySupport.PartitionState.Kind.DETACH_PENDING,
 				state(18, 5L, Boolean.TRUE, "r", parent, Boolean.TRUE).kind());
-		assertEquals(PartitionApplySupport.PartitionState.Kind.NOT_ORDINARY,
+		assertEquals(PartitionApplySupport.PartitionState.Kind.ATTACHED,
 				state(18, 5L, Boolean.TRUE, "p", parent, Boolean.FALSE).kind());
 		assertEquals(PartitionApplySupport.PartitionState.Kind.NOT_ORDINARY,
 				state(13, 5L, Boolean.TRUE, "f", parent, Boolean.FALSE).kind());

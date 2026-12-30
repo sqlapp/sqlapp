@@ -25,7 +25,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
+import dev.sqlapp.data.db.dialect.postgres.partition.PostgresPartitionApplySupport;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
+import dev.sqlapp.data.db.maintenance.MaintenanceOperation;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult.Status;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
@@ -161,5 +165,169 @@ class PostgresPartitionInitializeDockerTest {
 		assertThrows(CommandException.class, blockedPlan::run);
 		assertTrue(blockedPlan.getPartitionResult().results().getFirst().issues().stream()
 				.anyMatch(i -> i.code() == PartitionPlanIssue.Code.INITIALIZATION_BLOCKED));
+	}
+
+	@Test
+	void detachesAndDropsExpiredSubpartitionedPeriodAndRejectsArchive() throws Exception {
+		PGSimpleDataSource ds = dataSource();
+		LocalDate month = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		LocalDate oldMonth = month.minusMonths(2);
+		String oldPartition = "sub_exp_p" + java.time.format.DateTimeFormatter.ofPattern("yyyyMM").format(oldMonth);
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			st.execute("CREATE TABLE public.sub_exp (id BIGINT NOT NULL, created_at TIMESTAMPTZ NOT NULL,"
+					+ " tenant_id TEXT NOT NULL, PRIMARY KEY (id, created_at, tenant_id))");
+		}
+		File runsDir = directory.resolve("pg-sub-exp-runs").toFile();
+		File initPolicy = directory.resolve("pg-sub-exp-init.yaml").toFile();
+		Files.writeString(initPolicy.toPath(), """
+				partitions:
+				  - id: sub-exp
+				    table: public.sub_exp
+				    partitionBy: created_at
+				    start: %s
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 2
+				    expiry:
+				      action: DETACH
+				      mode: CONCURRENTLY
+				      maxPerRun: 1
+				""".formatted(oldMonth), StandardCharsets.UTF_8);
+
+		ApplyMaintenanceCommand initCmd = new ApplyMaintenanceCommand();
+		initCmd.setDataSource(ds);
+		initCmd.setPolicyFile(initPolicy);
+		initCmd.setRunDirectory(runsDir);
+		initCmd.setAllowedOperations(java.util.Set.of(MaintenanceOperation.PARTITION_DETACH));
+		initCmd.run();
+		assertEquals(Status.APPLIED, initCmd.getPartitionResult().results().getFirst().status());
+
+		// Insert a row into the oldest period so we confirm data stays intact on detach
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			st.execute("INSERT INTO public.sub_exp VALUES (1, '" + oldMonth + " 12:00:00+00', 'tenant-a')");
+		}
+
+		// Archive on a subpartitioned table is rejected with UNSUPPORTED_OPERATION
+		File archivePolicy = directory.resolve("pg-sub-exp-archive.yaml").toFile();
+		Files.writeString(archivePolicy.toPath(), """
+				partitions:
+				  - id: sub-exp
+				    table: public.sub_exp
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DETACH
+				      mode: NORMAL
+				      archive:
+				        schema: archive
+				""", StandardCharsets.UTF_8);
+		PlanMaintenanceCommand archPlan = new PlanMaintenanceCommand();
+		archPlan.setDataSource(ds);
+		archPlan.setPolicyFile(archivePolicy);
+		archPlan.setRunDirectory(runsDir);
+		assertThrows(CommandException.class, archPlan::run);
+		assertTrue(archPlan.getPartitionResult().results().getFirst().issues().stream()
+				.anyMatch(i -> i.code() == PartitionPlanIssue.Code.UNSUPPORTED_OPERATION));
+
+		// Tighten retention to 1 month so oldMonth is expired; detach CONCURRENTLY
+		File detachPolicy = directory.resolve("pg-sub-exp-detach.yaml").toFile();
+		Files.writeString(detachPolicy.toPath(), """
+				partitions:
+				  - id: sub-exp
+				    table: public.sub_exp
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DETACH
+				      mode: CONCURRENTLY
+				      maxPerRun: 1
+				      drop:
+				        after:
+				          days: 1
+				""", StandardCharsets.UTF_8);
+		ApplyMaintenanceCommand detachCmd = new ApplyMaintenanceCommand();
+		detachCmd.setDataSource(ds);
+		detachCmd.setPolicyFile(detachPolicy);
+		detachCmd.setRunDirectory(runsDir);
+		detachCmd.setAllowedOperations(java.util.Set.of(MaintenanceOperation.PARTITION_DETACH,
+				MaintenanceOperation.DETACHED_TABLE_DROP));
+		detachCmd.run();
+		assertEquals(PartitionExpiryResult.Status.APPLIED,
+				detachCmd.getPartitionResult().results().getFirst().expiry().status());
+
+		// Detached period table is now standalone partitioned table with its 4 leaves and row intact
+		long detachedOid;
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM public." + oldPartition)) {
+				assertTrue(rs.next());
+				assertEquals(1, rs.getInt(1));
+			}
+			try (ResultSet rs = st.executeQuery("SELECT oid FROM pg_catalog.pg_class "
+					+ "WHERE relnamespace = 'public'::regnamespace AND relname = '" + oldPartition + "'")) {
+				assertTrue(rs.next());
+				detachedOid = rs.getLong(1);
+			}
+			// Verify tablesById distinguishes detached partitioned table (droppable, not standalone)
+			PostgresPartitionApplySupport support = new PostgresPartitionApplySupport();
+			PartitionApplySupport.TableState state = support.tablesById(conn, java.util.List.of(detachedOid))
+					.get(detachedOid);
+			assertTrue(state.partitionedTable());
+			assertTrue(state.isDroppable());
+			assertTrue(!state.isStandalone());
+		}
+
+		// Backdate confirmedAt in the run record by 2 days so drop.after (1 day) is due
+		String past = java.time.Instant.now().minus(java.time.Duration.ofDays(2)).toString();
+		try (var stream = Files.walk(runsDir.toPath())) {
+			for (Path file : stream.filter(p -> p.toString().endsWith(".json")).toList()) {
+				String content = Files.readString(file, StandardCharsets.UTF_8);
+				if (content.contains("\"confirmedAt\"")) {
+					Files.writeString(file,
+							content.replaceAll("\"confirmedAt\"\\s*:\\s*\"[^\"]+\"", "\"confirmedAt\" : \"" + past + "\""),
+							StandardCharsets.UTF_8);
+				}
+			}
+		}
+
+		// Run apply with DETACHED_TABLE_DROP -> drops detached period table and its 4 hash leaves
+		ApplyMaintenanceCommand dropCmd = new ApplyMaintenanceCommand();
+		dropCmd.setDataSource(ds);
+		dropCmd.setPolicyFile(detachPolicy);
+		dropCmd.setRunDirectory(runsDir);
+		dropCmd.setAllowedOperations(java.util.Set.of(MaintenanceOperation.PARTITION_DETACH,
+				MaintenanceOperation.DETACHED_TABLE_DROP));
+		dropCmd.run();
+		assertEquals(PartitionExpiryResult.Status.APPLIED,
+				dropCmd.getPartitionResult().results().getFirst().drop().status());
+
+		try (Connection conn = ds.getConnection();
+				Statement st = conn.createStatement();
+				ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM pg_catalog.pg_class "
+						+ "WHERE relnamespace = 'public'::regnamespace AND relname LIKE '" + oldPartition + "%'")) {
+			assertTrue(rs.next());
+			assertEquals(0, rs.getInt(1));
+		}
 	}
 }

@@ -444,7 +444,9 @@ public class PartitionPlanner {
 			ExistingPartition.Kind kind = kinds.getOrDefault(
 					PartitionMaintenance.qualified(partition.schemaName(), partition.name()),
 					ExistingPartition.Kind.TABLE);
-			if (kind != ExistingPartition.Kind.TABLE) {
+			boolean allowedKind = kind == ExistingPartition.Kind.TABLE
+					|| (policy.subpartitionBy() != null && kind == ExistingPartition.Kind.PARTITIONED_TABLE);
+			if (!allowedKind) {
 				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
 						"The expired partition " + partition.name() + " is a " + kind
 								+ ", not an ordinary table; it is not detached automatically"));

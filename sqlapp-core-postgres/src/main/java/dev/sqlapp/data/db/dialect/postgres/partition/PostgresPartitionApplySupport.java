@@ -549,7 +549,8 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 					return new PartitionState(oid, PartitionState.Kind.DETACH_PENDING);
 				}
 				return new PartitionState(oid,
-						"r".equals(relkind) ? PartitionState.Kind.ATTACHED : PartitionState.Kind.NOT_ORDINARY);
+						"r".equals(relkind) || "p".equals(relkind) ? PartitionState.Kind.ATTACHED
+								: PartitionState.Kind.NOT_ORDINARY);
 			}
 		}
 	}
@@ -617,7 +618,9 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		}
 		try (PreparedStatement statement = connection.prepareStatement("SELECT c.oid, n.nspname, c.relname, "
 				+ "c.relkind = 'r', c.relispartition, "
-				+ "EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhrelid = c.oid OR i.inhparent = c.oid) "
+				+ "EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class ch ON ch.oid = i.inhrelid "
+				+ "WHERE i.inhrelid = c.oid OR (i.inhparent = c.oid AND NOT (c.relkind = 'p' AND ch.relispartition))), "
+				+ "c.relkind = 'p' "
 				+ "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
 				+ "WHERE c.oid::bigint = ANY (?) ORDER BY c.oid")) {
 			statement.setArray(1, connection.createArrayOf("int8", ids.toArray(new Long[0])));
@@ -625,7 +628,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				while (rs.next()) {
 					long oid = rs.getLong(1);
 					result.put(oid, new TableState(oid, rs.getString(2), rs.getString(3), rs.getBoolean(4),
-							rs.getBoolean(5), rs.getBoolean(6)));
+							rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7)));
 				}
 			}
 		}

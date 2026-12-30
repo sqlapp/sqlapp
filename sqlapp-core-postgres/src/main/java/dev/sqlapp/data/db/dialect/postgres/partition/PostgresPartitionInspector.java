@@ -23,6 +23,7 @@ import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
 import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
@@ -57,6 +58,29 @@ public class PostgresPartitionInspector implements PartitionInspector {
 
 	private boolean isAtLeast(Dialect version) {
 		return dialect.compareTo(version) >= 0;
+	}
+
+	@Override
+	public List<PartitionPlanIssue> validateSubpartitionedExpiry(Table parent, PartitionPolicy policy,
+			Collection<Table> tables) {
+		PartitionExpiry expiry = policy.expiry();
+		if (expiry == null) {
+			return List.of();
+		}
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		if (expiry.action() != PartitionExpiry.Action.DETACH) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+					"PostgreSQL subpartitioned expiry supports DETACH only, not " + expiry.action()));
+		}
+		if (expiry.archive() != null) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+					"Archiving detached subpartitioned tables is not supported on PostgreSQL because "
+							+ "ALTER TABLE ... SET SCHEMA does not move child subpartitions; "
+							+ "remove expiry.archive from the policy " + policy.id()));
+		}
+		return issues;
 	}
 
 	@Override

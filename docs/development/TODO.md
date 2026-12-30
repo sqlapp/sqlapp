@@ -35,10 +35,11 @@ and [completed partition maintenance history](TODO-history.md#partition-maintena
     automatically generates `SUBPARTITION BY KEY` for non-integer columns; verified
     in Docker on MySQL 8.4 and MariaDB 11.4).
   - [ ] Period-level `expiry` on subpartitioned tables:
-    - PostgreSQL: period `DETACH` (and `DROP` after detach; `ARCHIVE` remains
-      unsupported because `SET SCHEMA` does not move child leaves).
-    - MySQL / MariaDB: direct `DROP_PARTITION` (no automatic fallback from `DETACH`).
-    - Oracle: period `EXCHANGE PARTITION` / `DROP_PARTITION` (requires real-DB
+    - [x] PostgreSQL: period `DETACH` (including `CONCURRENTLY`) and post-detach
+      `DROP` (`ARCHIVE` remains rejected with `UNSUPPORTED_OPERATION` because
+      `SET SCHEMA` does not move child leaves; verified in Docker on PostgreSQL 16).
+    - [ ] MySQL / MariaDB: direct `DROP_PARTITION` (no automatic fallback from `DETACH`).
+    - [ ] Oracle: period `EXCHANGE PARTITION` / `DROP_PARTITION` (requires real-DB
       verification).
   - Deferred (revisit when a concrete use case emerges): `LIST` subpartitioning
     and per-subpartition retention/expiry.

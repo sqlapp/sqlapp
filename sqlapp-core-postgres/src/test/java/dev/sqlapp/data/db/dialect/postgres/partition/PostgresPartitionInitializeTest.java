@@ -21,6 +21,7 @@ import dev.sqlapp.data.db.dialect.postgres.DialectHolder;
 import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
 import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code;
@@ -214,5 +215,84 @@ class PostgresPartitionInitializeTest {
 		assertTrue(res.issues().stream().anyMatch(i -> i.code() == Code.INITIALIZATION_BLOCKED
 				&& i.message().contains("PostgreSQL 12")), () -> res.issues().toString());
 		assertFalse(res.issues().isEmpty());
+	}
+
+	@Test
+	void plansDetachForExpiredSubpartitionedPeriodAndRejectsArchive() {
+		Table parent = plainEvents(true);
+		Partitioning part = new Partitioning();
+		part.setPartitioningType(PartitioningType.Range);
+		part.getPartitioningColumns().add("created_at");
+		parent.setPartitioning(part);
+
+		Table expiredPeriod = new Table("events_p202603");
+		expiredPeriod.setSchemaName("public");
+		expiredPeriod.setPartitionParent(parent, "'2026-03-01 00:00:00+09:00'", "'2026-04-01 00:00:00+09:00'");
+		Partitioning subOld = new Partitioning();
+		subOld.setPartitioningType(PartitioningType.Hash);
+		subOld.getPartitioningColumns().add("tenant_id");
+		expiredPeriod.setPartitioning(subOld);
+
+		Table currentPeriod = new Table("events_p202606");
+		currentPeriod.setSchemaName("public");
+		currentPeriod.setPartitionParent(parent, "'2026-06-01 00:00:00+09:00'", "'2026-07-01 00:00:00+09:00'");
+		Partitioning subCur = new Partitioning();
+		subCur.setPartitioningType(PartitioningType.Hash);
+		subCur.getPartitioningColumns().add("tenant_id");
+		currentPeriod.setPartitioning(subCur);
+
+		Table[] all = new Table[11];
+		all[0] = parent;
+		all[1] = expiredPeriod;
+		all[2] = currentPeriod;
+		for (int i = 0; i < 4; i++) {
+			Table oldLeaf = new Table("events_p202603_h" + i);
+			oldLeaf.setSchemaName("public");
+			oldLeaf.setPartitionParent(expiredPeriod, null, null);
+			all[3 + i] = oldLeaf;
+			Table curLeaf = new Table("events_p202606_h" + i);
+			curLeaf.setSchemaName("public");
+			curLeaf.setPartitionParent(currentPeriod, null, null);
+			all[7 + i] = curLeaf;
+		}
+
+		// DETACH CONCURRENTLY with drop is planned for the expired subpartitioned period
+		PartitionExpiry detachWithDrop = new PartitionExpiry(PartitionExpiry.Action.DETACH,
+				PartitionExpiry.Mode.CONCURRENTLY, 1, false, null,
+				new PartitionExpiry.Drop(java.time.Period.ofDays(7), 1));
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 0, 2, null, detachWithDrop, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult res = PartitionMaintenance
+				.plan(catalog(all), List.of(policy), options(DialectHolder.postgreSQL160, "16.4")).results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, res.status(), () -> res.issues().toString());
+		assertEquals(1, res.plan().expiries().size());
+		assertEquals("events_p202603", res.plan().expiries().getFirst().name());
+		assertEquals("ALTER TABLE public.events DETACH PARTITION public.events_p202603 CONCURRENTLY",
+				res.plan().expiries().getFirst().sql().getFirst().getSqlText());
+
+		// Archive on a subpartitioned table is rejected with UNSUPPORTED_OPERATION
+		PartitionExpiry withArchive = new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1,
+				false, new PartitionExpiry.Archive("archive", 1), null);
+		PartitionPolicy archivePolicy = new PartitionPolicy("events-monthly", "public", "events",
+				PartitionInterval.MONTH, TOKYO, 0, 2, null, withArchive, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult archRes = PartitionMaintenance
+				.plan(catalog(all), List.of(archivePolicy), options(DialectHolder.postgreSQL160, "16.4")).results()
+				.getFirst();
+		assertTrue(archRes.issues().stream().anyMatch(
+				i -> i.code() == Code.UNSUPPORTED_OPERATION && i.message().contains("SET SCHEMA")),
+				() -> archRes.issues().toString());
+		assertTrue(archRes.plan().expiries().isEmpty());
+
+		// TableState semantics: detached partitioned table is droppable but not standalone (cannot archive)
+		PartitionApplySupport.TableState detachedPart = new PartitionApplySupport.TableState(100L, "public",
+				"events_p202603", false, false, false, true);
+		assertFalse(detachedPart.isStandalone());
+		assertTrue(detachedPart.isDroppable());
+		PartitionApplySupport.TableState classicInherit = new PartitionApplySupport.TableState(101L, "public",
+				"legacy_parent", true, false, true, false);
+		assertFalse(classicInherit.isStandalone());
+		assertFalse(classicInherit.isDroppable());
 	}
 }

@@ -1750,7 +1750,9 @@ public class PartitionApplier {
 					+ PartitionMaintenance.qualified(state.schemaName(), state.name()) + ", not "
 					+ operation.qualifiedName();
 		}
-		if (!state.isStandalone()) {
+		boolean validState = operation.action() == PartitionExpiry.Action.DROP ? state.isDroppable()
+				: state.isStandalone();
+		if (!validState) {
 			return "The table " + operation.qualifiedName()
 					+ " is no longer an ordinary table on its own (a partition, in an inheritance tree or another kind)";
 		}

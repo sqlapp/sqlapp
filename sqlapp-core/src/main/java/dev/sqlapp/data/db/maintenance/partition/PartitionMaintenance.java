@@ -104,15 +104,13 @@ public final class PartitionMaintenance {
 			if (schema != null) {
 				schema.getTables().forEach(t -> otherNames.add(t.getName()));
 			}
-			List<PartitionPlanIssue> expiryIssues;
+			List<PartitionPlanIssue> expiryIssues = new ArrayList<>();
 			if (policy.expiry() != null && policy.subpartitionBy() != null) {
-				expiryIssues = List.of(error(Code.UNSUPPORTED_OPERATION,
-						"Expiry is not supported on subpartitioned tables; remove expiry from the policy "
-								+ policy.id()));
-			} else if (policy.expiry() != null && !initializing) {
-				expiryIssues = inspector.validateExpiry(table, policy, allTables);
-			} else {
-				expiryIssues = List.of();
+				expiryIssues.addAll(inspector.validateSubpartitionedExpiry(table, policy, allTables));
+			}
+			if (policy.expiry() != null && !initializing
+					&& expiryIssues.stream().noneMatch(PartitionPlanIssue::isError)) {
+				expiryIssues.addAll(inspector.validateExpiry(table, policy, allTables));
 			}
 			boolean autoPartitioned = !initializing && inspector.isAutoPartitioned(table);
 			PartitionPolicy effectivePolicy = expiryIssues.stream().anyMatch(PartitionPlanIssue::isError)
