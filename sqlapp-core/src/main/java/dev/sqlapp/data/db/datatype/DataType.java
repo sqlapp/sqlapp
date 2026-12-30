@@ -2137,10 +2137,15 @@ public enum DataType {
 	 * 自動更新タイムスタンプ(MySQL専用)
 	 */
 	/** TIMESTAMPVERSION */
-	TIMESTAMPVERSION(java.sql.JDBCType.TIMESTAMP, "TIMESTAMPVERSION", Timestamp.class, MetaType.DATETIME) {
+	TIMESTAMPVERSION(java.sql.JDBCType.TIMESTAMP, "TIMESTAMPVERSION", Instant.class, MetaType.DATETIME) {
 		@Override
 		public boolean isJdbcBaseType() {
 			return false;
+		}
+
+		@Override
+		public Object getDefaultValue() {
+			return Instant.EPOCH;
 		}
 	},
 	/**

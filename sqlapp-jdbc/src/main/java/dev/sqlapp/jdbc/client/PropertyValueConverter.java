@@ -72,6 +72,10 @@ final class PropertyValueConverter {
 			if (defaultClass == OffsetDateTime.class) {
 				return target == OffsetDateTime.class || target == TemporalAccessor.class;
 			}
+			if (defaultClass == java.time.Instant.class) {
+				return target == java.time.Instant.class || target == java.sql.Timestamp.class
+						|| target == TemporalAccessor.class;
+			}
 			if (defaultClass == OffsetTime.class) {
 				return target == OffsetTime.class || target == TemporalAccessor.class;
 			}
@@ -167,6 +171,12 @@ final class PropertyValueConverter {
 		if (value instanceof java.sql.Time st && (target == LocalTime.class || target == TemporalAccessor.class)) {
 			final long millis = Math.floorMod(st.getTime(), 1000L);
 			return st.toLocalTime().plusNanos(millis * 1_000_000L);
+		}
+		if (value instanceof java.time.Instant instant && target == java.sql.Timestamp.class) {
+			return java.sql.Timestamp.from(instant);
+		}
+		if (value instanceof java.sql.Timestamp ts && target == java.time.Instant.class) {
+			return ts.toInstant();
 		}
 		if (value instanceof LocalDateTime ldt && target == java.sql.Timestamp.class) {
 			final java.sql.Timestamp ts = java.sql.Timestamp.valueOf(ldt);

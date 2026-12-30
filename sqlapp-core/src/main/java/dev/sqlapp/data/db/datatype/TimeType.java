@@ -67,6 +67,8 @@ public class TimeType extends AbstractPrecisionType<TimeType> {
 	 * 
 	 * @see dev.sqlapp.data.db.datatype.DbDataType#hashCode()
 	 */
+	private boolean useSqlTime;
+
 	/**
 	 * Exchanges values with the driver as {@link java.sql.Time}, for drivers that
 	 * are not known to support {@link LocalTime}. Rows still hold
@@ -75,9 +77,18 @@ public class TimeType extends AbstractPrecisionType<TimeType> {
 	 * @return this
 	 */
 	public TimeType useSqlTime() {
+		this.useSqlTime = true;
 		this.setJdbcTypeHandler(Converters.standard().getConverter(java.sql.Time.class),
 				Converters.standard().getConverter(LocalTime.class));
 		return this;
+	}
+
+	/**
+	 * Whether this type exchanges values with the driver as {@link java.sql.Time},
+	 * which limits fractional seconds to milliseconds (3 digits).
+	 */
+	public boolean isUseSqlTime() {
+		return useSqlTime;
 	}
 
 	@Override

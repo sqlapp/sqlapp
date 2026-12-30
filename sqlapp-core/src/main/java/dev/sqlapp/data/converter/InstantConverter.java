@@ -46,6 +46,8 @@ public class InstantConverter extends AbstractJava8DateConverter<Instant, Instan
 			return convertObject(getSupplierValue(value));
 		} else if (value instanceof Instant) {
 			return (Instant) value;
+		} else if (value instanceof java.time.LocalDateTime ldt) {
+			return toZonedDateTime(ldt).toInstant();
 		} else if (value instanceof TemporalAccessor) {
 			return Instant.from((TemporalAccessor) value);
 		} else if (value instanceof Clock) {
@@ -113,7 +115,10 @@ public class InstantConverter extends AbstractJava8DateConverter<Instant, Instan
 		if (temporal == null) {
 			return null;
 		}
-		return Instant.from(temporal);
+		if (temporal instanceof Instant instant) {
+			return instant;
+		}
+		return toZonedDateTime(temporal).toInstant();
 	}
 
 	@Override

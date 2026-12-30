@@ -127,4 +127,22 @@ class ImportValuesTest {
 		assertEquals(ImportError.Code.OUT_OF_RANGE, validation.code());
 		assertEquals(insertion.code(), validation.code());
 	}
+
+	@Test
+	void useSqlTimeDialectRefusesSubMillisecondTimeValues() throws Exception {
+		final var dialect = new dev.sqlapp.data.db.dialect.Dialect(() -> null) {
+			private static final long serialVersionUID = 1L;
+			{
+				getDbDataTypes().addTime(type -> type.useSqlTime().setMaxPrecision(6));
+			}
+		};
+		final Table table = new Table("t");
+		final Column column = new Column("a").setDataType(DataType.TIME).setScale(6);
+		table.getColumns().add(column);
+		final var values = new ImportValues(column, null, dialect);
+		values.put(table.newRow(), "03:04:05.123");
+		final var refused = assertThrows(ImportValues.InvalidException.class,
+				() -> values.put(table.newRow(), "03:04:05.1234"));
+		assertEquals(ImportError.Code.OUT_OF_RANGE, refused.code());
+	}
 }

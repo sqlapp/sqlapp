@@ -19,8 +19,9 @@ times, and `DATETIME` values no longer drop digits below milliseconds.
 Db2, Dr.Sum, HiRDB, Informix, Phoenix, SAP ASE, SAP HANA and Vertica still exchange
 `java.sql.Timestamp` with the driver through `useSqlTimestamp()`, while rows hold
 `LocalDateTime`. MySQL and MariaDB `DATETIME` parameters continue to be sent as text so
-wall-clock fields are not shifted by the JVM or session time zone. `TIMESTAMPVERSION`
-remains `java.sql.Timestamp`. `DataType.valueOf(java.sql.Timestamp.class)` and
+wall-clock fields are not shifted by the JVM or session time zone. `DataType.TIMESTAMPVERSION`
+is now `java.time.Instant` instead of `java.sql.Timestamp`, and exchanges `java.sql.Timestamp`
+with the driver. `DataType.valueOf(java.sql.Timestamp.class)` and
 `DataType.valueOf(java.util.Date.class)` continue to map to `DataType.TIMESTAMP` and
 `DataType.DATETIME`.
 
@@ -44,7 +45,9 @@ longer lost when a `TIME` value is written or read, and a value with more digits
 column holds now reaches the database, which rounds or truncates it by its own rules.
 
 Db2, Dr.Sum, HiRDB, Informix, MDB, SAP ASE, SAP HANA and Vertica still exchange
-`java.sql.Time` with the driver, so digits below milliseconds are lost there. Reading a
+`java.sql.Time` with the driver, so digits below milliseconds are lost there; `sqlapp-jdbc`
+file import refuses sub-millisecond `TIME` values for these dialects instead of truncating
+them. Reading a
 MySQL or MariaDB `TIME` outside 00:00:00 to 23:59:59.999999 now fails with an error,
 because `LocalTime` cannot hold it. SQL Server `TIME` parameters are sent as text, because
 the driver would otherwise round them as `DATETIME`.

@@ -115,13 +115,19 @@ final class ImportValues {
 	/** The database can have fewer digits than the Schema declares, as Informix. */
 	private static Integer fractionDigits(final Column column, final Dialect dialect) {
 		final Integer scale = column.getScale();
-		if (column.getDataType() == null || !column.getDataType().isDateTime()
-				|| !(dialect.getDbDataTypes()
-						.getDbType(column.getDataType()) instanceof final PrecisionProperties<?> type)
-				|| type.getMaxPrecision() == null) {
+		if (column.getDataType() == null || !column.getDataType().isDateTime()) {
 			return scale;
 		}
-		final int max = type.getMaxPrecision().intValue();
+		final var dbType = dialect.getDbDataTypes().getDbType(column.getDataType());
+		Integer max = dbType instanceof final PrecisionProperties<?> type && type.getMaxPrecision() != null
+				? type.getMaxPrecision().intValue() : null;
+		if (dbType instanceof final dev.sqlapp.data.db.datatype.TimeType timeType && timeType.isUseSqlTime()) {
+			// java.sql.Time drops digits below milliseconds when bound to the driver.
+			max = max == null ? 3 : Math.min(max, 3);
+		}
+		if (max == null) {
+			return scale;
+		}
 		return scale == null ? max : Math.min(scale, max);
 	}
 
@@ -215,8 +221,8 @@ final class ImportValues {
 						|| target == LocalTime.class && !(value instanceof LocalTime)
 						|| target == OffsetTime.class && !(value instanceof OffsetTime)
 						|| target == OffsetDateTime.class && !(value instanceof OffsetDateTime)
-						|| (target == LocalDateTime.class || target == java.sql.Timestamp.class)
-								&& !(value instanceof LocalDateTime))
+						|| target == java.time.Instant.class && !(value instanceof java.time.Instant)
+						|| target == LocalDateTime.class && !(value instanceof LocalDateTime))
 					throw invalid();
 				checkFraction(temporal);
 			} else if (type.isBoolean() && !(value instanceof Boolean) && !(value instanceof String)) {
@@ -391,6 +397,9 @@ final class ImportValues {
 		final Class<?> javaType = type.getDefaultClass();
 		if (javaType == OffsetDateTime.class) {
 			return parse(text, DateTimeFormatter.ISO_OFFSET_DATE_TIME, OffsetDateTime::from);
+		}
+		if (javaType == java.time.Instant.class) {
+			return parse(text, DateTimeFormatter.ISO_OFFSET_DATE_TIME, java.time.Instant::from);
 		}
 		if (javaType == OffsetTime.class) {
 			return parse(text, DateTimeFormatter.ISO_OFFSET_TIME, OffsetTime::from);

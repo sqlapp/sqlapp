@@ -204,9 +204,11 @@ public class MySqlBulkDataInputStream extends InputStream {
 					.formatHex(dev.sqlapp.data.db.dialect.mysql.MySqlGeometryJdbcTypeHandler.toMySqlBytes(geometry));
 		}
 		if (timestampOffset != null && column.getDataType() == DataType.TIMESTAMPVERSION
-				&& value instanceof java.sql.Timestamp timestamp) {
+				&& (value instanceof java.time.Instant || value instanceof java.sql.Timestamp)) {
+			final java.time.Instant instant = value instanceof java.time.Instant i ? i
+					: ((java.sql.Timestamp) value).toInstant();
 			return java.time.format.DateTimeFormatter.ISO_LOCAL_DATE_TIME
-					.format(timestamp.toInstant().atOffset(timestampOffset)).replace('T', ' ')
+					.format(instant.atOffset(timestampOffset)).replace('T', ' ')
 					+ (explicitTimestampOffset ? "+00:00" : "");
 		}
 		if (value instanceof java.time.LocalDateTime dateTime)

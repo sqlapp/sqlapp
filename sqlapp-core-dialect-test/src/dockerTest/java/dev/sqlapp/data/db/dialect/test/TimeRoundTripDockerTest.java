@@ -80,6 +80,49 @@ class TimeRoundTripDockerTest {
 		}
 	}
 
+	@Test
+	void vertica() throws Exception {
+		try (var server = ReusableTestcontainers
+				.configure(new org.testcontainers.containers.GenericContainer<>("ratiopbc/vertica-ce:v25.1.0-0")
+						.withExposedPorts(5433)
+						.waitingFor(org.testcontainers.containers.wait.strategy.Wait.forLogMessage(
+								".*Vertica is now running.*\\n", 1)
+								.withStartupTimeout(java.time.Duration.ofMinutes(3))))) {
+			server.start();
+			try (var connection = java.sql.DriverManager.getConnection(
+					"jdbc:vertica://localhost:" + server.getMappedPort(5433) + "/VMart", "dbadmin", "")) {
+				// vertica-jdbc rejects LocalTime binds and truncates TIME reads to milliseconds.
+				verify(connection, "TIME(6)", 1_000_000, false);
+			}
+		}
+	}
+
+	@Test
+	void sybase() throws Exception {
+		try (var server = OtherServers.sybase()) {
+			server.start();
+			try (var connection = OtherServers.sybaseDataSource(server).getConnection()) {
+				final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+				final JdbcTypeHandler handler = dialect.getDbDataTypes().getDbType(DataType.TIME).getJdbcTypeHandler();
+				// ASE TIME has 1/300s resolution and jTDS exchanges java.sql.Time (milliseconds).
+				for (final LocalTime value : new LocalTime[] { LocalTime.MIDNIGHT, LocalTime.of(3, 4),
+						LocalTime.of(12, 34, 56, 123_000_000), null }) {
+					final String table = createTable(connection, "TIME NULL");
+					try (var insert = connection.prepareStatement("INSERT INTO " + table + " (C) VALUES (?)")) {
+						JdbcParameterBinder.bind(insert, dialect, DataType.TIME, 1, value);
+						insert.executeUpdate();
+					}
+					try (var statement = connection.createStatement();
+							var rows = statement.executeQuery("SELECT C FROM " + table)) {
+						assertTrue(rows.next());
+						assertEquals(value, handler.getObject(rows, 1));
+						assertEquals(value, handler.getObject(rows, "C"));
+					}
+				}
+			}
+		}
+	}
+
 	private static Connection connect(final JdbcDatabaseContainer<?> container) throws SQLException {
 		container.start();
 		return container.createConnection("");

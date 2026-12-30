@@ -407,11 +407,13 @@ public class Converters {
 				java.time.OffsetDateTime[].class);
 		// Instant
 		put(java.time.Instant.class,
-				InstantConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
-						, DateTimeFormatter.RFC_1123_DATE_TIME, "uuuu-M-d'T'H:m:s.SSSXXXX", "uuuu-M-d H:m:s.SSS XXXX",
-						"uuuu-M-d H:m:s.SSSXXXXX", "uuuu-M-d H:m:s.SSSX", "uuuu-M-d H:m:sXXXXX", "uuuu-M-d H:m:sX",
-						"uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS",
-						"uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d").setFormat(Formats.DATE_TIME));
+				InstantConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_INSTANT,
+						DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
+						, DateTimeFormatter.RFC_1123_DATE_TIME, Formats.DATE_TIME_PARSER, "uuuu-M-d'T'H:m:s.SSSXXXX",
+						"uuuu-M-d H:m:s.SSS XXXX", "uuuu-M-d H:m:s.SSSXXXXX", "uuuu-M-d H:m:s.SSSX",
+						"uuuu-M-d H:m:sXXXXX", "uuuu-M-d H:m:sX", "uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s",
+						"uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS", "uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d")
+						.setFormat(Formats.DATE_TIME));
 		puts(new InstantArrayConverter(this.getConverter(java.time.Instant.class)), java.time.Instant[].class);
 		// LocalDate
 		put(java.time.LocalDate.class,

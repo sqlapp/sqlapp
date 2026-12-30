@@ -15,8 +15,9 @@
 Db2、Dr.Sum、HiRDB、Informix、Phoenix、SAP ASE、SAP HANA、Verticaでは、引き続き
 `useSqlTimestamp()` によりドライバーと `java.sql.Timestamp` で受け渡しますが、行の値は
 `LocalDateTime` を保持します。MySQLとMariaDBの `DATETIME` パラメーターは、JVMやセッションの
-タイムゾーンで壁時計時刻がずれないよう引き続き文字列で送ります。`TIMESTAMPVERSION` は
-`java.sql.Timestamp` のままです。`DataType.valueOf(java.sql.Timestamp.class)` と
+タイムゾーンで壁時計時刻がずれないよう引き続き文字列で送ります。`DataType.TIMESTAMPVERSION` は
+`java.sql.Timestamp` から `java.time.Instant` に変更し、ドライバーとは `java.sql.Timestamp` で
+受け渡します。`DataType.valueOf(java.sql.Timestamp.class)` と
 `DataType.valueOf(java.util.Date.class)` は引き続き `DataType.TIMESTAMP` と
 `DataType.DATETIME` に対応付けます。
 
@@ -40,7 +41,8 @@ Db2、Dr.Sum、HiRDB、Informix、SAP ASE、SAP HANA、Verticaでは、引き続
 データベースに渡り、データベース自身の規則で丸めまたは切り捨てが行われます。
 
 Db2、Dr.Sum、HiRDB、Informix、MDB、SAP ASE、SAP HANA、Verticaでは、引き続きドライバーと
-`java.sql.Time` で受け渡すため、ミリ秒より下の桁は失われます。MySQLとMariaDBの
+`java.sql.Time` で受け渡すため、ミリ秒より下の桁は失われます。これらのDialectでは `sqlapp-jdbc` の
+ファイル取り込みもミリ秒より下の `TIME` 値を切り捨てずにエラーにします。MySQLとMariaDBの
 `TIME` のうち00:00:00から23:59:59.999999の範囲外の値は、`LocalTime` で保持できないため、
 読み取り時にエラーになります。SQL Serverの `TIME` パラメーターは文字列で送ります。
 そうしないとドライバーが `DATETIME` として丸めるためです。

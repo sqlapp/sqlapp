@@ -51,6 +51,7 @@ class TimestampRoundTripDockerTest {
 	void mysql() throws Exception {
 		try (var container = new MySQLContainer("mysql:8.4"); var connection = connect(container)) {
 			verify(connection, DataType.TIMESTAMP, "DATETIME(6)", 1_000, false);
+			verifyInstant(connection, "TIMESTAMP(6)", 1_000);
 		}
 	}
 
@@ -60,6 +61,7 @@ class TimestampRoundTripDockerTest {
 		try (var container = ReusableTestcontainers.configure(new MariaDBContainer(image));
 				var connection = connect(container)) {
 			verify(connection, DataType.TIMESTAMP, "DATETIME(6)", 1_000, false);
+			verifyInstant(connection, "TIMESTAMP(6)", 1_000);
 		}
 	}
 
@@ -147,6 +149,43 @@ class TimestampRoundTripDockerTest {
 						insert.executeUpdate();
 					}
 					assertStored(connection, handler, table, null, sqlType + " " + zone + " null");
+				});
+			}
+			assertAll(dialect.getClass().getSimpleName() + " " + sqlType, checks);
+		} finally {
+			TimeZone.setDefault(original);
+		}
+	}
+
+	private static void verifyInstant(final Connection connection, final String sqlType, final int unit)
+			throws Exception {
+		final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+		final JdbcTypeHandler handler = dialect.getDbDataTypes().getDbType(DataType.TIMESTAMPVERSION)
+				.getJdbcTypeHandler();
+		final java.time.Instant[] values = { java.time.Instant.parse("2026-01-02T03:04:00Z"),
+				java.time.Instant.parse("2026-03-08T07:30:56Z").plusNanos(123_456_789 / unit * unit), null };
+		final TimeZone original = TimeZone.getDefault();
+		try {
+			final List<Executable> checks = new ArrayList<>();
+			for (final String zone : new String[] { "UTC", "Asia/Tokyo", "America/New_York" }) {
+				checks.add(() -> {
+					TimeZone.setDefault(TimeZone.getTimeZone(zone));
+					for (final java.time.Instant value : values) {
+						final String table = "tsr_" + Long.toString(System.nanoTime(), 36);
+						try (var statement = connection.createStatement()) {
+							statement.execute("CREATE TABLE " + table + " (C " + sqlType + " NULL)");
+						}
+						try (var insert = connection.prepareStatement("INSERT INTO " + table + " (C) VALUES (?)")) {
+							JdbcParameterBinder.bind(insert, dialect, DataType.TIMESTAMPVERSION, 1, value);
+							insert.executeUpdate();
+						}
+						try (var statement = connection.createStatement();
+								var rows = statement.executeQuery("SELECT C FROM " + table)) {
+							assertTrue(rows.next(), sqlType + " " + zone);
+							assertEquals(value, handler.getObject(rows, 1), sqlType + " " + zone);
+							assertEquals(value, handler.getObject(rows, "C"), sqlType + " " + zone);
+						}
+					}
 				});
 			}
 			assertAll(dialect.getClass().getSimpleName() + " " + sqlType, checks);
