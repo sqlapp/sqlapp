@@ -112,7 +112,7 @@ public class IndexApplier {
 						context.support.tables(connection), issues);
 				for (IndexPolicy policy : policies) {
 					applyPolicy(context, policy, selected.getOrDefault(policy.id(), List.of()),
-							issues.getOrDefault(policy.id(), List.of()));
+							IndexMaintenance.policyIssues(context.support, policy, issues.getOrDefault(policy.id(), List.of())));
 				}
 			}
 			context.session.runEnded(connection);
@@ -305,7 +305,7 @@ public class IndexApplier {
 			// guards against a server that does not
 			Duration timeout = resumable ? policy.statementTimeout().plusMinutes(5) : policy.statementTimeout();
 			statement.setQueryTimeout(context.session.queryTimeoutSeconds(timeout));
-			statement.execute(sql);
+			context.support.execute(context.connection, statement, item, sql);
 		} catch (SQLException e) {
 			failure = e;
 		}

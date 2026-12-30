@@ -4,6 +4,18 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## 明示的な索引再構築方式 {#explicit-index-rebuild-strategy}
+
+IndexPolicyにstrategyレコード成分とStrategy列挙型を追加しました。既存コンストラクターと
+YAMLはFRAGMENTATIONの動作を保ちますが、レコードの分解パターンには成分の追加が必要です。
+REBUILDは対象表の明示を必須とし、測定専用の設定との併用を拒否します。
+IndexMeasurement.IndexKindに表全体の処理を表すTABLEを追加したため、網羅的なenumの
+switchは対応が必要です。共有IndexMaintenanceSupportに既定のポリシー検証と実行フックを
+追加し、既存実装の動作を維持しました。索引計画JSONにstrategyを追加し、TABLE項目は
+索引名と測定指標をnullにします。MariaDB 10.5以降は明示的なInnoDB表の再構築に対応します。
+[索引メンテナンスガイド](gradle-plugin/index-maintenance.md#mariadb)を参照してください。
+Schema XMLと既存のYAML設定は変わりません。
+
 ## MariaDBのテーブル公開と10.6.1の境界 {#mariadb-table-publication-and-the-1061-boundary}
 
 MariaDB 10.6.1以降は、原子的なテーブル公開に対応する新しいMariadb10_61系統へ解決します。

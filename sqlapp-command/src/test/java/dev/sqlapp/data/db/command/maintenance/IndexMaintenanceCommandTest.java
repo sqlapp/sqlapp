@@ -66,6 +66,32 @@ class IndexMaintenanceCommandTest {
 	}
 
 	@Test
+	void explicitRebuildYamlAndUnknownMetrics() throws Exception {
+		Path file = directory.resolve("rebuild.yaml");
+		Files.writeString(file, "indexes:\n  - id: selected\n    tables: [app.orders]\n    strategy: REBUILD\n");
+		var errors = new ArrayList<String>();
+		var tree = new tools.jackson.dataformat.yaml.YAMLMapper().readTree(file.toFile());
+		var section = IndexPolicyFile.read(tree.get("indexes"), "indexes", errors);
+		assertTrue(errors.isEmpty(), errors.toString());
+		assertEquals(IndexPolicy.Strategy.REBUILD, section.enabled().getFirst().strategy());
+		for (String setting : List.of("minPageCount: 1000", "reorganizeFrom: 10", "scanMode: LIMITED")) {
+			errors.clear();
+			var invalid = new tools.jackson.dataformat.yaml.YAMLMapper().readTree(
+					"indexes:\n  - id: selected\n    tables: [app.orders]\n    strategy: REBUILD\n    " + setting + "\n");
+			IndexPolicyFile.read(invalid.get("indexes"), "indexes", errors);
+			assertTrue(errors.stream().anyMatch(e -> e.contains("cannot be used")), errors.toString());
+		}
+		var table = new IndexMeasurement("app", "orders", 1, null, 0, IndexKind.TABLE, 1, 1,
+				false, 0, 0, null, 1, false, false, false, false, false, false, null, null);
+		var item = new IndexPlanItem(table, Action.REBUILD, true, false, null, "explicit", List.of());
+		var report = IndexPlanReport.item(item);
+		assertEquals("TABLE", report.get("kind"));
+		assertTrue(report.containsKey("fragmentation"));
+		assertEquals(null, report.get("fragmentation"));
+		assertEquals(null, report.get("pageCount"));
+	}
+
+	@Test
 	void planOnADatabaseWithoutIndexMaintenanceIsUnsupported() throws Exception {
 		File output = directory.resolve("plan.json").toFile();
 		PlanMaintenanceCommand command = new PlanMaintenanceCommand();

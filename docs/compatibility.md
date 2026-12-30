@@ -175,6 +175,16 @@ The exact introduction patch is unit-tested only; crashes, replication and
 failover were not tested. Publication is per table, with externally coordinated
 writes and DDL. See the [permissions and limits](../sqlapp-core-mariadb/README.md#verified-table-replacement).
 
+MariaDB explicit index maintenance rebuilds permanent unpartitioned InnoDB tables
+from 10.5, with no inferred per-index fragmentation. On 2026-12-30,
+MariadbIndexMaintenanceDockerTest passed on local 10.5.29, 11.4.14, 11.8.10 and
+12.1.2 with Connector/J 4.0.0, plus lower_case_table_names=1 on 10.5.29.
+It verifies the ordinary plan/approved-apply path, preserved native definitions
+and data, one operation per table, permissions, offline authorization, temporary
+shadows, locks/timeouts, IDs and bounded catalog query counts. The exact 10.5.0
+boundary is unit-tested only; crash, replication and failover are untested.
+See [scope and external DDL coordination](gradle-plugin/index-maintenance.md#mariadb).
+
 ## YSQL completion scope
 
 The ordinary relational metadata/recreation and COPY/UPSERT migration scope is

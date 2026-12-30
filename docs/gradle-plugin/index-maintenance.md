@@ -9,16 +9,75 @@ maintenance policy file and runs with the other kinds of maintenance in
 and approved plans that all kinds share. An apply of several kinds runs indexes
 last, so a row purge is followed by the rebuild it calls for.
 
-By default index maintenance never blocks a table: a rebuild runs online and,
+By default rebuilds run online; short metadata locks can still block or wait. A rebuild runs online and,
 where it can, resumable. An offline rebuild runs only when `allowedOperations`
 contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, and [PostgreSQL 10 and later](#postgresql). Every other
+Managed Instance, [PostgreSQL 10 and later](#postgresql), and [MariaDB 10.5+](#mariadb). Every other
 database, including SQL Server 2000 and the products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
+
+## MariaDB {#mariadb}
+
+MariaDB 10.5+ supports explicit whole-table InnoDB rebuilds. It does not expose
+logical per-index fragmentation: DATA_FREE is unused allocation and can belong
+to a shared tablespace. No fragmentation or page count is fabricated. Use:
+
+```yaml
+indexes:
+  - id: rebuild-orders
+    tables: [app.orders]
+    strategy: REBUILD
+```
+
+The default strategy remains FRAGMENTATION on existing databases. REBUILD
+requires explicit tables and does not accept minPageCount, reorganizeFrom,
+rebuildFrom or scanMode: it rebuilds eligible units regardless of measurements.
+MariaDB requires REBUILD; a threshold policy fails validation. One TABLE item
+with a null index name represents all indexes and data of a permanent,
+unpartitioned InnoDB table. Fragmentation, page count and density are null in
+reports. Other storage engines, partitions, system-versioned and temporary
+tables are not supported. Unsupported requested tables fail resolution.
+
+Online execution uses ALTER TABLE ... FORCE, ALGORITHM=INPLACE, LOCK=NONE.
+This retains the native definition and rebuilds the whole table once, not once
+per index. The server rejects unsupported online shapes; sqlapp never retries
+with a stronger lock. Online DDL still takes short metadata locks and may wait
+up to lockTimeout. With rebuild.online: OFF, execution uses LOCK=EXCLUSIVE and
+requires INDEX_REBUILD_OFFLINE. There is no REORGANIZE, resumable rebuild or
+SQL Server rebuild tuning; required unsupported options are refused.
+
+PROCESS is needed for InnoDB table IDs, plus metadata visibility on selected
+tables and effective ALTER permission. Two set-based catalog queries resolve
+IDs and table eligibility. Before mutation, sqlapp rechecks IDs and uses SHOW
+CREATE TABLE to reject session temporary shadows: catalogs before 11.2 cannot
+identify them, so this per-operation check has no bulk equivalent. The server
+checks effective ALTER grants, including roles; missing grants and DDL errors
+are recorded as FAILED, not success. Standard approved plans, run locks,
+records, offline permission and time budgets apply. DDL commits independently;
+a timeout/disconnect can leave an uncertain server outcome. Inspect the table
+and run record before retrying; there is no job-wide rollback or automatic retry.
+
+Pin a single server and coordinate external DDL through completion. Advisory
+locks coordinate sqlapp maintenance, not arbitrary DDL. The identity check is
+optimistic and is not a compare-and-swap guarantee. Replication, Galera and
+failover are not qualified by this implementation. Updating optimizer statistics
+as a separate operation is outside this index-rebuild feature.
+
+Verification on 2026-12-30: MariadbIndexMaintenanceDockerTest passed on local
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 containers with Connector/J 4.0.0, plus
+lower_case_table_names=1 on 10.5.29. It covers command planning/approval/apply,
+one operation for multiple indexes, generated columns/CHECK/unique constraints,
+auto-increment state, quoted Japanese names, online/offline permission, PROCESS
+and ALTER denial, temporary shadows, metadata lock timeout, cooperative locks,
+identity drift and constant inventory query counts. Exact 10.5.0 gating is
+unit-tested only; no external database, crash, replication or failover was used.
+
+Vendor references: [ALTER TABLE](https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-table),
+[TABLES metrics](https://mariadb.com/docs/server/reference/system-tables/information-schema/information-schema-tables/information-schema-tables-table).
 
 ## Minimal example
 

@@ -57,7 +57,7 @@ Agreed on 2026-12-26:
 |---|---|---|---|
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
-| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation | SQL Server 2005 and later |
+| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, MariaDB 10.5+ (explicit InnoDB rebuild) |
 | Statistics | `statistics` | `UPDATE STATISTICS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
@@ -354,6 +354,21 @@ contains:
   database, as today.
 
 ## Index maintenance
+
+### Explicit rebuilds and MariaDB
+
+Implemented: an optional IndexPolicy strategy, REBUILD, rebuilds eligible units
+without inventing fragmentation measurements. It requires explicitly selected
+tables and rejects measurement-only settings. FRAGMENTATION remains the default.
+MariaDB 10.5+ uses one TABLE item per permanent unpartitioned InnoDB table and
+ALTER TABLE FORCE with explicit INPLACE and NONE/EXCLUSIVE locking. This belongs
+to the dialect: the shared planner only understands explicit rebuild selection
+and whole-table units. Inventory is set-based. A per-operation SHOW CREATE TABLE
+check is the documented exception needed to detect temporary shadows before
+11.2; optimistic ID checks and cooperative run locks require external DDL
+coordination. Metrics are unmeasured and serialize to null. Required unsupported
+options are refused; no automatic lock escalation or retry occurs. See the
+[public guide](../gradle-plugin/index-maintenance.md#mariadb) for limits.
 
 ### Index decision
 

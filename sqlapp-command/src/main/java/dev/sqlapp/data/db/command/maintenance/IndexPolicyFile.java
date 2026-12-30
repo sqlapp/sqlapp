@@ -40,7 +40,7 @@ import tools.jackson.databind.JsonNode;
 public final class IndexPolicyFile {
 
 	private static final Set<String> POLICY_KEYS = Set.of("id", "enabled", "tables", "excludeTables", "minPageCount",
-			"reorganizeFrom", "rebuildFrom", "scanMode", "rebuild", "statementTimeout");
+			"reorganizeFrom", "rebuildFrom", "scanMode", "rebuild", "statementTimeout", "strategy");
 	private static final Set<String> REBUILD_KEYS = Set.of("online", "offlineFallback", "resumable", "maxDop",
 			"sortInTempdb", "waitAtLowPriority");
 	private static final Set<String> LOW_PRIORITY_KEYS = Set.of("maxDuration", "abortAfterWait");
@@ -98,12 +98,20 @@ public final class IndexPolicyFile {
 		if (reorganizeFrom > rebuildFrom) {
 			throw new CommandException(path + ".reorganizeFrom: must not be greater than rebuildFrom");
 		}
+		IndexPolicy.Strategy strategy = constant(node, "strategy", path, IndexPolicy.Strategy.class);
+		if (strategy == IndexPolicy.Strategy.REBUILD) {
+			for (String setting : List.of("minPageCount", "reorganizeFrom", "rebuildFrom", "scanMode")) {
+				if (node.has(setting)) {
+					throw new CommandException(path + "." + setting + ": cannot be used with strategy REBUILD");
+				}
+			}
+		}
 		IndexPolicy.ScanMode scanMode = constant(node, "scanMode", path, IndexPolicy.ScanMode.class);
 		IndexPolicy.Rebuild rebuild = rebuild(node.get("rebuild"), path + ".rebuild");
 		Duration statementTimeout = duration(node, "statementTimeout", path);
 		try {
 			return new ParsedPolicy(new IndexPolicy(id, tables, excludeTables, minPageCount, reorganizeFrom,
-					rebuildFrom, scanMode, rebuild, statementTimeout), enabled);
+					rebuildFrom, scanMode, rebuild, statementTimeout, strategy), enabled);
 		} catch (IllegalArgumentException e) {
 			throw new CommandException(path + "." + e.getMessage(), e);
 		}

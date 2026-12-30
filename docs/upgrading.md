@@ -7,6 +7,20 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Explicit index rebuild strategy
+
+IndexPolicy adds a strategy record component and a Strategy enum. Existing
+constructors and YAML retain FRAGMENTATION behavior; record deconstruction
+patterns must include the extra component. REBUILD requires explicit tables and
+rejects measurement-only settings. IndexMeasurement.IndexKind adds TABLE for
+whole-table work; exhaustive enum switches must account for it. The shared
+IndexMaintenanceSupport adds default policy validation and execution hooks;
+existing implementations retain their behavior. Index plan JSON adds strategy,
+and TABLE items use a null index name and null measurement metrics.
+MariaDB 10.5+ now supports explicit InnoDB table rebuilds; see the
+[index maintenance guide](gradle-plugin/index-maintenance.md#mariadb).
+Schema XML and existing YAML configurations are unchanged.
+
 ## MariaDB table publication and the 10.6.1 boundary
 
 MariaDB 10.6.1+ resolves to the new Mariadb10_61 dialect branch for atomic table

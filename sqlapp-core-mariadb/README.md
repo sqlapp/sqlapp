@@ -1,5 +1,46 @@
 # MariaDB dialect enhancement
 
+## Index maintenance
+
+MariaDB 10.5+ supports explicit, whole-table InnoDB rebuilds through the normal
+planMaintenance / applyMaintenance workflow:
+
+```yaml
+indexes:
+  - id: rebuild-orders
+    tables: [app.orders]
+    strategy: REBUILD
+```
+
+A permanent, unpartitioned InnoDB table is one operation covering its data and
+all indexes. Native ALTER TABLE FORCE with ALGORITHM=INPLACE and LOCK=NONE keeps
+the definition and refuses unsupported online shapes; there is no automatic
+lock escalation. Explicit offline execution needs INDEX_REBUILD_OFFLINE and
+uses LOCK=EXCLUSIVE. Short metadata locks are still required online. PROCESS,
+metadata visibility and effective ALTER privileges are required. MariaDB does
+not supply logical per-index fragmentation; reports leave these metrics null
+and threshold policies are rejected. No statistics-update operation is added.
+
+Catalog reads are set-based (two statements for inventory or selected IDs).
+A per-operation SHOW CREATE TABLE check detects session temporary shadows,
+which catalogs before 11.2 cannot expose. IDs are checked before execution;
+cooperative maintenance run locks do not fence external DDL. Coordinate DDL
+through completion and pin one server. DDL commits independently; a timeout or
+lost connection can have an uncertain outcome, so inspect the table and records
+before retrying. Replication, Galera, failover and crash behavior are untested.
+See the [guide](../docs/gradle-plugin/index-maintenance.md#mariadb) for policies,
+permissions and limits. Shared APIs add an optional strategy and TABLE unit;
+existing YAML retains its previous behavior. See [upgrade notes](../docs/upgrading.md#explicit-index-rebuild-strategy).
+
+Verification on 2026-12-30: MariadbIndexMaintenanceDockerTest passed on local
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 containers with Connector/J 4.0.0, plus
+lower_case_table_names=1 on 10.5.29. It covers command planning/approval/apply,
+one operation for multiple indexes, generated columns/CHECK/unique constraints,
+auto-increment state, quoted Japanese names, online/offline permission, PROCESS
+and ALTER denial, temporary shadows, metadata lock timeout, cooperative locks,
+identity drift and constant inventory query counts. Exact 10.5.0 gating is
+unit-tested only; no external database, crash, replication or failover was used.
+
 ## Verified table replacement
 
 MariaDB 10.6.1+ supports the existing JDBC_DIRECT transfer path with:

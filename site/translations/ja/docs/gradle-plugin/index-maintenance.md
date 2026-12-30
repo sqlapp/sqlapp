@@ -8,15 +8,69 @@
 複数の種類を適用するとき、索引は最後に実行するので、行パージの後に、それで必要になった再構築が
 続きます。
 
-既定では、索引メンテナンスがテーブルをブロックすることはありません。再構築はオンラインで、可能なら
+既定ではオンラインで再構築しますが、短時間のメタデータロックでブロックや待ちが生じる場合があります。可能なら
 再開可能な方法で実行します。オフラインの再構築は、`allowedOperations` に
 `INDEX_REBUILD_OFFLINE` があるときだけ実行します。索引メンテナンスは索引の定義を変えません。
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)。SQL Server 2000 と、PostgreSQL をもとにした製品を含む
+[PostgreSQL 10 以降](#postgresql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにした製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
+
+## MariaDB {#mariadb}
+
+MariaDB 10.5以降では、明示的なInnoDB表全体の再構築に対応します。
+索引ごとの論理断片化率は公開されていません。DATA_FREEは未使用の割り当て領域で、
+共有表領域の値の場合もあります。断片化率やページ数を推測せず、次のように指定します。
+
+```yaml
+indexes:
+  - id: rebuild-orders
+    tables: [app.orders]
+    strategy: REBUILD
+```
+
+既存データベースでは、既定の方式はFRAGMENTATIONのままです。REBUILDでは対象表を
+明示し、minPageCount、reorganizeFrom、rebuildFrom、scanModeを指定できません。
+測定値にかかわらず対応する単位を再構築します。MariaDBはREBUILDを必須とし、閾値方式の
+ポリシーは検証エラーになります。永続・非パーティションInnoDB表の全索引とデータを、
+索引名がnullのTABLE項目1件で表します。レポートの断片化率、ページ数、密度はnullです。
+他のエンジン、パーティション、システムバージョン管理表、一時表は対象外で、
+明示した未対応表は名前解決エラーになります。
+
+オンラインではALTER TABLE ... FORCE, ALGORITHM=INPLACE, LOCK=NONEを実行し、
+ネイティブ定義を保って表全体を1回だけ再構築します。索引ごとには繰り返しません。
+オンライン非対応の構成はサーバーが拒否し、より強いロックで自動再試行しません。
+オンラインDDLでも短時間のメタデータロックが必要で、lockTimeoutまで待つ場合があります。
+rebuild.online: OFFではLOCK=EXCLUSIVEを使い、INDEX_REBUILD_OFFLINEの許可が必要です。
+REORGANIZE、再開可能な再構築、SQL Server固有の調整には対応せず、必須の未対応指定は拒否します。
+
+InnoDBの表ID取得にPROCESS、対象表のメタデータ可視性、実効的なALTER権限が必要です。
+2つの一括カタログクエリでIDと対象条件を解決します。変更直前にIDを再確認し、
+SHOW CREATE TABLEでセッションの同名一時表を拒否します。11.2より前のカタログでは
+区別できず、一括取得の代替がないため、この確認だけは操作ごとに実行します。
+ロールを含む実効ALTER権限はサーバーが確認し、権限不足やDDLエラーは成功扱いせずFAILEDに
+記録します。既存の承認済み計画、実行ロック、記録、オフライン許可、時間制限を使います。
+DDLは独立してコミットされ、タイムアウトや切断ではサーバー側の結果が不確定な場合があります。
+再実行前に表と実行記録を確認してください。ジョブ全体のロールバックや自動再試行はありません。
+
+単一サーバーに接続を固定し、完了まで外部DDLを調整してください。アドバイザリロックが
+調整するのはsqlappの保守処理で、任意のDDLは排除しません。ID確認は楽観的な検査で、
+比較と交換の原子的な保証ではありません。レプリケーション、Galera、フェイルオーバーは
+今回の対応範囲では検証していません。オプティマイザー統計を独立して更新する操作は、
+この索引再構築機能の対象外です。
+
+2026-12-30の検証: MariadbIndexMaintenanceDockerTestが、Connector/J 4.0.0と
+ローカルの10.5.29、11.4.14、11.8.10、12.1.2のコンテナー、および10.5.29の
+lower_case_table_names=1で成功しました。コマンドでの計画・承認・適用、複数索引に対する
+1回の処理、生成列・CHECK・一意制約、自動採番状態、引用が必要な日本語名、オンライン／
+オフライン許可、PROCESS／ALTER不足、一時表、メタデータロックのタイムアウト、協調ロック、
+IDの変化、一括カタログクエリ数を確認しています。厳密な10.5.0境界は単体テストのみで、
+外部DBへの接続、クラッシュ、レプリケーション、フェイルオーバーの検証は行っていません。
+
+ベンダー資料: [ALTER TABLE](https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-table)、
+[TABLESの指標](https://mariadb.com/docs/server/reference/system-tables/information-schema/information-schema-tables/information-schema-tables-table)。
 
 ## 最小の例 {#minimal-example}
 

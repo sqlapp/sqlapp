@@ -8,12 +8,23 @@ import java.util.List;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 
 /**
- * Dialect operations of index maintenance. All catalog reads are set-based: one
- * statement measures every index of the requested tables. The session lock and
+ * Dialect operations of index maintenance. Catalog reads are set-based for the requested
+ * object set; each dialect documents its queries and unavoidable exceptions. The session lock and
  * timeouts come from
  * {@link dev.sqlapp.data.db.dialect.Dialect#createMaintenanceSessionSupport()}.
  */
 public interface IndexMaintenanceSupport {
+
+	/** Dialect-specific policy validation, or null. */
+	default String policyProblem(IndexPolicy policy) {
+		return null;
+	}
+
+	/** Executes a planned operation, with the caller's configured JDBC timeout. */
+	default void execute(Connection connection, java.sql.Statement statement, IndexPlanItem item, String sql)
+			throws SQLException {
+		statement.execute(sql);
+	}
 
 	/**
 	 * @return what the connected database can do
@@ -29,7 +40,7 @@ public interface IndexMaintenanceSupport {
 	 * Measures every index partition of the tables, normalized to the leaf level of
 	 * the in-row data. An index that is not measured (disabled, heap, columnstore
 	 * and so on) is returned with {@code measured == false}, so that its exclusion
-	 * is reported.
+	 * is reported. A TABLE unit can instead be explicitly rebuilt without measurements.
 	 *
 	 * @param tableIds object IDs of the tables
 	 * @param mode     scan mode

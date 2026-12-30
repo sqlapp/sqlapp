@@ -155,6 +155,15 @@ MariaDBのTABLE_REPLACEは10.6.1以降で、外部キー・トリガーのない
 公開は表単位で、書き込みとDDLの外部調整が必要です。
 [必要権限と制限](../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
 
+MariaDBの明示的な索引保守は10.5以降の永続・非パーティションInnoDB表を再構築し、
+索引ごとの断片化率は推測しません。2026-12-30にMariadbIndexMaintenanceDockerTestが
+Connector/J 4.0.0とローカルの10.5.29、11.4.14、11.8.10、12.1.2、および10.5.29の
+lower_case_table_names=1で成功しました。通常の計画・承認済み適用、ネイティブ定義とデータの
+保持、表ごとに1回の処理、権限、オフライン許可、一時表、ロックとタイムアウト、ID、
+一括カタログクエリ数を確認しました。厳密な10.5.0境界は単体テストのみで、クラッシュ、
+レプリケーション、フェイルオーバーは未検証です。
+[対応範囲と外部DDLの調整](gradle-plugin/index-maintenance.md#mariadb)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。
