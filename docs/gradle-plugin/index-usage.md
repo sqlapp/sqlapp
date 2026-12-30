@@ -13,7 +13,13 @@ statement that drops an index, and never fails the build because of a candidate.
 Supported databases:
 
 - **PostgreSQL 10 and later.** Products built on PostgreSQL, such as Aurora,
-  AlloyDB, EDB, YugabyteDB and CockroachDB, are not supported.
+  AlloyDB, EDB and YugabyteDB, are not supported.
+- **CockroachDB 24.3 and later.** Tested on v24.3.39 and v25.4.24. Reads index
+  definitions and node-local read counters from `crdb_internal.table_indexes`,
+  `pg_catalog.pg_attribute`, `pg_catalog.pg_index` and `crdb_internal.index_usage_statistics`.
+  Key columns retain their index order and direction; STORING columns are reported separately.
+  Per-index write counts, index byte sizes and counter reset timestamps are not
+  exposed and remain unknown.
 - **SQL Server 2016 and later and Azure SQL.** Tested on SQL Server 2017 and 2022;
   not tested on SQL Server 2016 or Azure SQL.
 - **MySQL 5.7 and later.** Tested on MySQL 5.7, 8.0, 8.4 and 9. Aurora MySQL

@@ -12,8 +12,12 @@ configuration, resets statistics, enables extensions or runs `EXPLAIN`.
 Supported databases:
 
 - **PostgreSQL 10 and later** (`pg_stat_statements`). Derived dialects such as
-  AlloyDB, Aurora PostgreSQL, CockroachDB, OpenGauss and YugabyteDB are not
+  AlloyDB, Aurora PostgreSQL, OpenGauss and YugabyteDB are not
   enabled automatically.
+- **CockroachDB 24.3 and later** (`crdb_internal.statement_statistics`, tested
+  on v24.3.39 and v25.4.24). Reports interval-bucketed cluster statistics for
+  the selected database; bucket eviction can omit statements, so reports are
+  marked incomplete.
 - **MySQL 5.7 and later** (statement digests of the performance schema). Derived
   dialects such as Aurora MySQL are not enabled automatically.
 - **MariaDB 10.5 and later** (the same source, which is off by default). See
@@ -52,7 +56,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store and TiDB). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB and Oracle) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB and CockroachDB). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB and Oracle) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |

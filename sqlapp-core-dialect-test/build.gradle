@@ -236,6 +236,7 @@ tasks.register('yugabyteCompatibilityTest') {
 		classpath = sourceSets.dockerTest.runtimeClasspath
 		useJUnitPlatform()
 		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.cockroach.CockroachMetadataReaderTest'
+		filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.test.cockroach.CockroachExtendedFeaturesDockerTest'
 		systemProperty 'sqlapp.test.cockroach.image', image
 		systemProperty 'sqlapp.test.cockroach.expectedVersion', image.substring(image.lastIndexOf(':') + 1)
 		if (System.getProperty('os.name').toLowerCase(Locale.ROOT).contains('windows') && !System.getenv('DOCKER_HOST')) {

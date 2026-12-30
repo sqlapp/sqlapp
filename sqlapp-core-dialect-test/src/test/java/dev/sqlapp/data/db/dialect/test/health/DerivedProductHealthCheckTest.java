@@ -56,10 +56,15 @@ class DerivedProductHealthCheckTest {
 		assertNotNull(DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0, null).createIndexUsageReader());
 		for (final Dialect dialect : List.of(new AuroraPostgres14(), new AuroraPostgres17(), new AlloyDB15(),
 				new AlloyDB17(), new EdbOracle14(), new EdbOracle18(), new Yugabyte11(), new Yugabyte15(),
-				new CockroachDB(), new OpenGauss(7, 0, 0))) {
+				new OpenGauss(7, 0, 0))) {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
+		// CockroachDB has its own health check, index usage, and slow query readers instead of inheriting PostgreSQL's.
+		final Dialect cockroach = new CockroachDB();
+		assertNotEquals("PostgresHealthCatalogReader", cockroach.createHealthCatalogReader().getClass().getSimpleName());
+		assertNotEquals("PostgresIndexUsageReader", cockroach.createIndexUsageReader().getClass().getSimpleName());
+		assertNotEquals("PostgresSlowQueryReader", cockroach.createSlowQueryReader().getClass().getSimpleName());
 	}
 
 	@Test

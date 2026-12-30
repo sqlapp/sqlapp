@@ -21,7 +21,8 @@ public class CockroachAlterFunctionFactory extends SimpleSqlFactory<Function, Po
 		var after = difference.getTarget(Function.class);
 		if (!Objects.equals(before.getName(), after.getName())
 				|| !Objects.equals(before.getSchemaName(), after.getSchemaName())
-				|| !Objects.equals(before.getSpecificName(), after.getSpecificName()))
+				|| !Objects.equals(before.getSpecificName(), after.getSpecificName())
+				|| !Objects.equals(before.getSpecifics().get("ROUTINE_KIND"), after.getSpecifics().get("ROUTINE_KIND")))
 			throw new UnsupportedOperationException(
 					"Function identity/signature changes require an explicit CockroachDB migration");
 		var changed = new HashSet<>(difference.getChangedProperties().keySet());
@@ -32,10 +33,14 @@ public class CockroachAlterFunctionFactory extends SimpleSqlFactory<Function, Po
 							+ changed);
 		if (difference.getChangedProperties().isEmpty())
 			return List.of();
+		boolean procedure = "PROCEDURE".equals(after.getSpecifics().get("ROUTINE_KIND"));
+		String keyword = procedure ? "PROCEDURE" : "FUNCTION";
 		String ddl = String.join("\n", after.getDefinition());
-		if (!ddl.matches("(?is)^\\s*CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+.*"))
-			throw new IllegalArgumentException("CockroachDB function replacement requires CREATE FUNCTION definition");
-		ddl = ddl.replaceFirst("(?is)^\\s*CREATE\\s+(?:OR\\s+REPLACE\\s+)?FUNCTION\\s+", "CREATE OR REPLACE FUNCTION ");
+		if (!ddl.matches("(?is)^\\s*CREATE\\s+(?:OR\\s+REPLACE\\s+)?" + keyword + "\\s+.*"))
+			throw new IllegalArgumentException(
+					"CockroachDB routine replacement requires CREATE " + keyword + " definition");
+		ddl = ddl.replaceFirst("(?is)^\\s*CREATE\\s+(?:OR\\s+REPLACE\\s+)?" + keyword + "\\s+",
+				"CREATE OR REPLACE " + keyword + " ");
 		var result = new ArrayList<SqlOperation>();
 		addSql(result, createSqlBuilder()._add(ddl), SqlType.ALTER, after);
 		return result;

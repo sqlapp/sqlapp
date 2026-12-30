@@ -36,7 +36,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | AlloyDB | 40 | 7 | 2 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
-| CockroachDB | 23 | 0 | 18 | 6 | 3 |
+| CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
 | SQL Server | 32 | 9 | 4 | 5 | 0 |
@@ -74,7 +74,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
-| CockroachDB | OK | OK | OK | OK | OK | OK | N/A | TODO | OK |
+| CockroachDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | openGauss | OK | OK | OK | OK | OK | OK | ? | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
@@ -114,7 +114,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
-| CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
+| CockroachDB | OK | OK | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
 | SQL Server | OK | N/A | OK | OK | OK | OK | Read | Read | Read | N/A |
@@ -143,7 +143,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL trigger and domain factories, but the dialect does not read those objects, so they are not counted.
+PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
 
 ## Objects PostgreSQL does not have
 
@@ -196,7 +196,7 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
 | EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
-| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
+| CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
 | SQL Server | Read | Read | Read | Read | Read | TODO | Read | OK |
@@ -246,7 +246,7 @@ MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qua
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
-| CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
+| CockroachDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | TODO | OK | OK |
@@ -292,7 +292,7 @@ MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. 
 | AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
-| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
+| CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
@@ -346,7 +346,7 @@ as unverified. See the module README for partial-publication and retry limits.
 | AlloyDB | OK | OK | OK | OK | OK | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | ? | OK | OK |
-| CockroachDB | OK | ? | ? | ? | OK | OK |
+| CockroachDB | OK | OK | OK | N/A | OK | OK |
 | openGauss | OK | OK | OK | OK | OK | OK |
 | Oracle | N/A | OK | TODO | TODO | OK | N/A |
 | SQL Server | OK | OK | TODO | TODO | OK | N/A |

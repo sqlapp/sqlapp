@@ -11,8 +11,13 @@
 
 対応するデータベース:
 
-- **PostgreSQL 10 以降。** Aurora、AlloyDB、EDB、YugabyteDB、CockroachDB など、PostgreSQL を基にした
+- **PostgreSQL 10 以降。** Aurora、AlloyDB、EDB、YugabyteDB など、PostgreSQL を基にした
   製品には対応していません。
+- **CockroachDB 24.3 以降。** v24.3.39 と v25.4.24 で試験済みです。索引定義とノード単位の読み取り
+  カウンターを `crdb_internal.table_indexes`、`pg_catalog.pg_attribute`、`pg_catalog.pg_index`、
+  `crdb_internal.index_usage_statistics` から読み取ります。
+  キー列は索引内の順序と昇順・降順を保持し、STORING 列は別に報告します。
+  索引ごとの書き込み回数、バイト単位のサイズ、カウンターのリセット時刻は公開されていないため不明のままです。
 - **SQL Server 2016 以降と Azure SQL。** SQL Server 2017 と 2022 で試験済みです。SQL Server 2016 と
   Azure SQL では試験していません。
 - **MySQL 5.7 以降。** MySQL 5.7、8.0、8.4、9 で試験済みです。Aurora MySQL、OceanBase には
