@@ -28,8 +28,6 @@ public class YugabytePartitionDdlFactory extends PostgresPartitionDdlFactory {
 	public Set<PartitionOperation> supportedOperations() {
 		Set<PartitionOperation> operations = super.supportedOperations();
 		operations.remove(PartitionOperation.DETACH_CONCURRENTLY);
-		operations.remove(PartitionOperation.INITIALIZE);
-		operations.remove(PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
 		return operations;
 	}
 }

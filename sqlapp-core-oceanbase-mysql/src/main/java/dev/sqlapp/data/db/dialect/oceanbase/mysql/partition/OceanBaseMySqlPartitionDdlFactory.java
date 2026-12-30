@@ -32,7 +32,8 @@ public class OceanBaseMySqlPartitionDdlFactory extends MySqlPartitionDdlFactory 
 
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
-		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DROP_PARTITION);
+		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DROP_PARTITION,
+				PartitionOperation.INITIALIZE);
 	}
 
 	@Override

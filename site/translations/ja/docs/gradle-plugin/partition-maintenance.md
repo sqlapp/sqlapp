@@ -140,14 +140,14 @@ partitions:
 - **スキーマ差分の維持**: 初期化後は、定義側のスキーマが通常の `CREATE TABLE` のままでも、スキーマ比較（`diffSchemaXml`、`generateDiffSql`）は既定で DB 側のパーティション構成を維持します（[アップグレード](../upgrading.md)を参照）。
 - **Dialect ごとの対応**:
   - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...)`。
-  - **TiDB 7.5+**: 空テーブルに対する `ALTER TABLE ... PARTITION BY RANGE ... (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
-  - **PostgreSQL 11+**（および実験的対応の Aurora PostgreSQL、AlloyDB、EDB Oracle）: トランザクション内での再作成と入れ替えにより初期化し、`HASH` サブパーティションのリーフ（`<period>_h<i>`）作成とカタログ上のブロッカー検査（ビュー、ルール、トリガー、外部キー、パブリケーション）を行います。YugabyteDB では実機検証が終わるまで `INITIALIZE` を提供していません。
+  - **TiDB 7.5+ / OceanBase 4.2+ MySQL**: 空テーブルに対する `ALTER TABLE ... PARTITION BY RANGE ... (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
+  - **PostgreSQL 11+**（および `yb_ddl_transaction_block_enabled` と `enable_object_locking_for_table_locks` を有効にした YugabyteDB 15+、実験的対応の Aurora PostgreSQL、AlloyDB、EDB Oracle）: トランザクション内での再作成と入れ替えにより初期化し、`HASH` サブパーティションのリーフ（`<period>_h<i>`）作成とカタログ上のブロッカー検査（ビュー、ルール、トリガー、外部キー、パブリケーション）を行います。
   - **SQL Server 2016 SP1+**: 専用の `PARTITION FUNCTION`（`pf_<schema>_<table>`）と `PARTITION SCHEME`（`ps_<schema>_<table>`）を作成し、クラスター化・非クラスター化の全インデックスと PK/UNIQUE 制約をスキームへ揃えます。`subpartitionBy` は `UNSUPPORTED_OPERATION` として報告します。
   - **Oracle 18c+（12.2 以降の Dialect モデル）**: `ALTER TABLE ... MODIFY PARTITION BY RANGE (...) [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...) UPDATE INDEXES`。Oracle の DDL は実行直前に暗黙 `COMMIT` を行うため（直前の `LOCK TABLE` が解放される）、`planMaintenance` は初期化中の同時書き込みを運用で止めるよう促す `WARNING` を出力します。
   - **SAP HANA 2.0+**: 空のカラムテーブルに対する `ALTER TABLE ... PARTITION BY RANGE (<col>) (PARTITION ...)`（自動コミット DDL のため、初期化中の同時書き込みを運用で止めるよう促す `WARNING` を出力。`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
   - **IBM Db2 LUW 11.5 / 12.1**: 外部キー・トリガー・依存ビュー/MQT を持たない空の行編成テーブルに対するトランザクション内での再作成と入れ替え（`CREATE TABLE ... PARTITION BY RANGE (...) (...)`、`DROP TABLE`、`RENAME TABLE`、およびインデックス再作成。`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
   - **IBM Informix 14.10+**: dbspace が判明している空の通常テーブル（非サブテーブル）に対するトランザクション内の `ALTER FRAGMENT ON TABLE ... INIT FRAGMENT BY EXPRESSION (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
-  - **未対応**: YugabyteDB、OceanBase MySQL、ClickHouse、Vertica では初期化は `UNSUPPORTED_OPERATION` として報告します。
+  - **対象外**: ClickHouse と Vertica は `INSERT` 時にパーティションを自動生成するため、初期化は `UNSUPPORTED_OPERATION` として報告します。
 
 ## 計画の読み方 {#reading-the-plan}
 

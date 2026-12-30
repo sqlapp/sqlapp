@@ -43,7 +43,8 @@ class OceanBaseMySqlMaintenanceTest {
 	@Test
 	void partitionDdlSupportsCreateRangeAndDropPartitionOnly() {
 		OceanBaseMySqlPartitionDdlFactory factory = new OceanBaseMySqlPartitionDdlFactory();
-		assertEquals(Set.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DROP_PARTITION),
+		assertEquals(
+				Set.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DROP_PARTITION, PartitionOperation.INITIALIZE),
 				factory.supportedOperations());
 		assertFalse(factory.finishesPendingDetaches());
 		assertTrue(factory.upperBoundsOnly());

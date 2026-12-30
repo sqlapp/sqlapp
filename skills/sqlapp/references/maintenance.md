@@ -20,10 +20,10 @@ restored.** The retention period is a decision of the user: never guess it.
 
 sqlapp can initialize an **empty** ordinary table into a partitioned table when `partitionBy`
 (and optionally `start` and `subpartitionBy`) is configured on supported databases (MySQL,
-MariaDB, TiDB 7.5+, PostgreSQL 11+, SQL Server 2016 SP1+, Oracle 18c+, SAP HANA 2.0+,
-IBM Db2 11.5+, IBM Informix 14.10+), but it never converts a non-empty table automatically.
-Supported databases and their limits differ a lot; read the section of the user's database
-in the guide first.
+MariaDB, TiDB 7.5+, OceanBase 4.2+ MySQL, PostgreSQL 11+, YugabyteDB 15+, SQL Server 2016
+SP1+, Oracle 18c+, SAP HANA 2.0+, IBM Db2 11.5+, IBM Informix 14.10+), but it never converts
+a non-empty table automatically. Supported databases and their limits differ a lot; read the
+section of the user's database in the guide first.
 
 ## 1. Write the policy
 
