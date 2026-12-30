@@ -8,6 +8,23 @@ This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
 
+## MariaDB role creation and deletion
+
+MariaDB 10.0.5+ now registers native CREATE/DROP factories for Role. Earlier
+versions remain unsupported. Generate SQL from each Role through the existing
+registry; role names are raw hostless identifiers, not user/host accounts.
+The shared model and Schema XML format are unchanged. CREATE rejects
+Role.grantable=true; represent delegation with each RoleMember admin flag.
+
+CREATE explicitly uses WITH ADMIN CURRENT_USER, which adds a membership for
+the creator. Create roles before restoring memberships and privileges. Exact
+restoration also requires explicitly revoking creator edges absent from the
+source snapshot after applying the required grants. DROP removes privileges
+and edges but leaves saved default-role names and active sessions unchanged.
+CREATE/DROP need the corresponding database administrative permissions;
+SELECT-only metadata access is insufficient. See the
+[role lifecycle scope](../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
+
 ## MariaDB table and column privilege metadata
 
 MariaDB 10.0+ ObjectPrivilege and ColumnPrivilege readers now read direct grants

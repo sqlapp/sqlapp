@@ -118,6 +118,14 @@ MariaDBのテーブル／ビュー・列権限の読み取りとGRANT／REVOKE�
 メタデータの列単位SELECT権限を確認しました。ロール導入前のクエリは単体テストのみです。
 [権限の対応範囲](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges)を参照してください。
 
+MariaDBの10.0.5以降のロールメタデータにCREATE／DROP生成を追加しました。
+2026-12-30にConnector/J 4.0.0と一時コンテナの10.0.38・10.1.48・10.5.29・
+11.4.14・11.8.10・12.1.2で `MariadbRoleDockerTest` が成功しました。
+引用したホストを持たない名前、XML／削除／再作成、所属・権限の再生、作成者のadmin付き所属、
+重複・存在しないロール、NO_BACKSLASH_ESCAPES、権限の境界を確認しました。
+導入直後の正確なパッチ番号は単体テストのみです。
+[ロールの作成・削除の対応範囲](../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
+
 ## YSQL 完了スコープ {#ysql-completion-scope}
 
 通常のリレーショナル メタデータ/再作成および COPY/UPSERT 移行スコープは、2 つの固定 YSQL 11/15 ベースラインで実装および検証されます。最小限の Java エントリ ポイント、バージョン固有の動作テーブル、トランザクションの所有権と制限には、[統合YSQLガイド](../sqlapp-core-yugabyte/README.md) を使用します。再現可能なエンジン固有のコマンドには [統合ガイド](../sqlapp-core-dialect-test/README.md#yugabytedb-ysql-compatibility) を使用します。

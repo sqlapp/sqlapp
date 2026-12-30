@@ -6,6 +6,7 @@ import dev.sqlapp.data.db.dialect.mysql.sql.MySqlSqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.RoutinePrivilege;
 import dev.sqlapp.data.schemas.RoleMember;
+import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.data.schemas.ObjectPrivilege;
 import dev.sqlapp.data.schemas.ColumnPrivilege;
 
@@ -24,6 +25,10 @@ public class Mariadb10_00SqlFactoryRegistry extends MySqlSqlFactoryRegistry {
 		registerSqlFactory(ColumnPrivilege.class, SqlType.REVOKE, MariadbRevokeColumnPrivilegeFactory.class);
 		registerSqlFactory(RoutinePrivilege.class, SqlType.GRANT, MariadbGrantRoutinePrivilegeFactory.class);
 		registerSqlFactory(RoutinePrivilege.class, SqlType.REVOKE, MariadbRevokeRoutinePrivilegeFactory.class);
+		if (getDialect().getCatalogReader().getRoleReader() != null) {
+			registerSqlFactory(Role.class, SqlType.CREATE, MariadbCreateRoleFactory.class);
+			registerSqlFactory(Role.class, SqlType.DROP, MariadbDropRoleFactory.class);
+		}
 		if (getDialect().getCatalogReader().getRoleMemberReader() != null) {
 			registerSqlFactory(RoleMember.class, SqlType.GRANT, MariadbGrantRoleMemberFactory.class);
 			registerSqlFactory(RoleMember.class, SqlType.REVOKE, MariadbRevokeRoleMemberFactory.class);

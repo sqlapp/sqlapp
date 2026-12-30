@@ -5,6 +5,21 @@
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
 
+## MariaDBのロール作成・削除 {#mariadb-role-creation-and-deletion}
+
+MariaDB 10.0.5以降で、Role用のネイティブCREATE／DROPファクトリを登録するようになりました。
+それより前のバージョンは未対応のままです。既存のレジストリからRoleごとにSQLを生成します。
+ロール名はユーザー／ホストのアカウントではなく、ホストを持たない識別子です。
+共有モデルとSchema XML形式は変わりません。CREATEではRole.grantable=trueを拒否し、
+委譲権限は各RoleMemberのadminフラグで表します。
+
+CREATEはWITH ADMIN CURRENT_USERを明示し、作成者への所属を追加します。
+所属・権限の復元前にロールを作成してください。正確に復元するには、必要な付与を適用した後で、
+元のスナップショットにない作成者の所属を明示的にREVOKEする必要もあります。
+DROPは権限・所属を削除しますが、保存された既定ロール名と既存セッションの状態は変えません。
+CREATE／DROPには対応するDB管理権限が必要で、メタデータのSELECT権限だけでは実行できません。
+[ロールの作成・削除の対応範囲](../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
+
 ## MariaDBのテーブル・列権限メタデータ {#mariadb-table-and-column-privilege-metadata}
 
 MariaDB 10.0以降のObjectPrivilege／ColumnPrivilegeリーダーは、情報スキーマのビューに代えて

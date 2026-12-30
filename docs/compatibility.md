@@ -133,6 +133,14 @@ on 10.3+, XML/revoke/regrant, quoting, schema/object/column filters and
 column-limited metadata permissions. The pre-role query is unit-tested only.
 See the [privilege scope](../sqlapp-core-mariadb/README.md#table-view-and-column-privileges).
 
+MariaDB role CREATE/DROP now accompanies role metadata from 10.0.5.
+On 2026-12-30, `MariadbRoleDockerTest` passed on disposable 10.0.38, 10.1.48,
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. It covers
+quoted hostless names, XML/deletion/recreation, membership/privilege replay,
+creator admin edges, duplicate/missing roles, NO_BACKSLASH_ESCAPES and
+permission boundaries. The exact introduction patch is unit-tested only.
+See the [role lifecycle scope](../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
+
 ## YSQL completion scope
 
 The ordinary relational metadata/recreation and COPY/UPSERT migration scope is

@@ -49,6 +49,55 @@ XML/revoke/regrant, NO_BACKSLASH_ESCAPES, filters and column-limited SELECT
 permissions. The pre-role catalog path is unit-tested only; no external or
 production database was used.
 
+## Role creation and deletion
+
+MariaDB 10.0.5+ generates CREATE/DROP for the existing Role model:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+var role = new Role("reader");
+var create = registry.createSqlRequired(role, SqlType.CREATE);
+var drop = registry.createSqlRequired(role, SqlType.DROP);
+```
+
+SQL uses the raw, hostless role name as one quoted identifier. An at-sign is
+part of the name, not a user/host separator. Blank names, NUL, and the reserved
+PUBLIC/NONE names fail explicitly. CREATE rejects Role.grantable=true: ADMIN
+OPTION belongs to each RoleMember edge. No shared model or XML format changes
+are required, and other database products retain their existing factories.
+
+Generated CREATE explicitly uses WITH ADMIN CURRENT_USER, MariaDB's default:
+the creator receives an ADMIN OPTION membership. Role definitions do not carry
+memberships or object privileges; restore those separately after creating all
+roles. For an exact snapshot, keep creator edges while applying the required
+grants, then explicitly revoke any automatically created creator edges absent
+from the source snapshot. No automatic privilege reconciliation is performed.
+Existing user accounts and target schema objects are still prerequisites.
+
+CREATE/DROP operate on one role and omit OR REPLACE and IF EXISTS/IF NOT EXISTS.
+An existing role on CREATE, missing role on DROP, or insufficient permission is
+a server error. CREATE needs global CREATE USER or INSERT on the mysql
+database; DROP needs global CREATE USER or DELETE on the mysql database.
+The existing role reader needs SELECT on User and is_role in `mysql.user` and
+retains its single-query implementation. Metadata permissions do not permit
+creation or deletion by themselves.
+
+DROP removes the role's privileges and membership edges. It does not clear
+saved default-role names or deactivate the role in existing sessions. Use the
+explicit default-role operation when a saved default must be cleared. Role
+renaming/ALTER and one-call Catalog provisioning are outside this scope.
+See [CREATE ROLE](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/create-role)
+and [DROP ROLE](https://mariadb.com/docs/server/reference/sql-statements/account-management-sql-statements/drop-role).
+
+On 2026-12-30, `MariadbRoleDockerTest` passed on disposable 10.0.38, 10.1.48,
+10.5.29, 11.4.14, 11.8.10 and 12.1.2 with Connector/J 4.0.0. It covers
+hostless names with quotes, at-signs, non-ASCII characters and backslashes;
+creation, metadata/XML, deletion, recreation, nested/user memberships and
+privilege restoration; creator-edge reconciliation; duplicate/missing roles;
+NO_BACKSLASH_ESCAPES; metadata filters and column-limited SELECT; and denied
+CREATE/DROP. The exact 10.0.5 introduction boundary and numeric dialect
+variants are unit-tested only. No external or production database was used.
+
 ## Role memberships
 
 MariaDB 10.0.5+ reads direct role memberships, including role-to-role edges and
