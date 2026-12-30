@@ -4,6 +4,7 @@ package dev.sqlapp.data.db.command.javaschema;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -38,6 +39,35 @@ import dev.sqlapp.jdbc.client.SchemaDeclarationException;
 import dev.sqlapp.jdbc.client.SqlappJdbcClient;
 
 class GenerateJavaSchemaCommandTest {
+	@DbTable("EVENTS")
+	@dev.sqlapp.jdbc.client.DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo", ahead = 3, retention = 12)
+	public record PartitionedEvent(@DbId long id, @DbId @DbColumn(value = "EVENT_TIME", scale = 6) java.time.LocalDateTime createdAt) {}
+
+	@Test
+	void generatesReloadableMaintenanceAndRemovesObsoletePolicies() throws Exception {
+		var command = command("partitions", PartitionedEvent.class);
+		command.setDatabaseProduct("PostgreSQL");
+		command.setDatabaseVersion("17");
+		command.run();
+		var file = directory.resolve("partitions/maintenance.yaml");
+		var text = Files.readString(file);
+		var policies = dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile.read(file.toFile()).partitions();
+		assertEquals(command.getResult().partitionPolicies(), policies);
+		assertEquals("EVENT_TIME", policies.getFirst().partitionBy());
+		assertNull(policies.getFirst().expiry());
+		command.run();
+		assertEquals(text, Files.readString(file));
+		var ordinary = command("partitions", Department.class);
+		ordinary.setDatabaseProduct("PostgreSQL");
+		ordinary.setDatabaseVersion("17");
+		ordinary.run();
+		assertFalse(Files.exists(file));
+		command.run();
+		var invalid = command("partitions", InvalidVirtualInput.class);
+		assertThrows(SchemaDeclarationException.class, invalid::run);
+		assertFalse(Files.exists(file));
+	}
+
 	@DbTable("VIRTUAL_EMP")
 	@DbForeignKey(name = "FK_VIRTUAL_DEPT", properties = "deptId", references = Department.class, virtual = true)
 	public record VirtualEmployee(@DbId int id, int deptId) {}

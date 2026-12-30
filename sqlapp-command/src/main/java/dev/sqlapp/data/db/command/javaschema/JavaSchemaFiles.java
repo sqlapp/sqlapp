@@ -156,6 +156,33 @@ final class JavaSchemaFiles {
 		return MAPPER.writeValueAsString(root).replace("\r\n", "\n");
 	}
 
+	static String maintenanceYaml(List<dev.sqlapp.data.db.maintenance.partition.PartitionPolicy> policies) {
+		var entries = new ArrayList<Map<String, Object>>();
+		for (var policy : policies) {
+			Map<String, Object> entry = new LinkedHashMap<>();
+			entry.put("id", policy.id());
+			entry.put("table", policy.schemaName() == null ? policy.tableName()
+					: policy.schemaName() + "." + policy.tableName());
+			entry.put("partitionBy", policy.partitionBy());
+			entry.put("interval", policy.interval().unit().name());
+			if (policy.interval().yearStartMonth() != 1) entry.put("yearStartMonth", policy.interval().yearStartMonth());
+			entry.put("timeZone", policy.timeZone().getId());
+			entry.put("ahead", policy.ahead());
+			if (policy.retention() != null) {
+				String unit = switch (policy.interval().unit()) {
+					case HOUR -> "hours"; case DAY -> "days"; case MONTH -> "months"; case YEAR -> "years";
+				};
+				entry.put("retention", Map.of(unit, policy.retention()));
+			}
+			if (policy.start() != null) entry.put("start", policy.start().toString());
+			if (policy.nameTemplateExplicit()) entry.put("nameTemplate", policy.nameTemplate());
+			entries.add(entry);
+		}
+		String yaml = MAPPER.writeValueAsString(Map.of("partitions", entries)).replace("\r\n", "\n");
+		dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile.read(yaml);
+		return yaml;
+	}
+
 	private static final class Reader {
 		private final File file;
 		private final String what;

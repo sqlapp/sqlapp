@@ -243,7 +243,28 @@ final class SchemaDeclarationCompiler {
 		checkRenames();
 		checkBindings();
 		failOnErrors();
-		return new SchemaDeclarationResult(candidate, scope, declaredTables(), notes);
+		for (final TableSpec spec : specs) {
+			if (spec.mapping == null) continue;
+			final var partitioning = spec.mapping.type().getAnnotation(DbPartitioning.class);
+			if (partitioning == null) continue;
+			collect(() -> {
+				final Column key = columns(spec, new String[] { partitioning.property() }, "@DbPartitioning").get(0);
+				final Class<?> type = dev.sqlapp.data.db.maintenance.partition.PartitionKeyTypes.valueClassOf(key.getDataType());
+				if (type != java.time.LocalDate.class && type != java.time.LocalDateTime.class
+						&& type != java.time.OffsetDateTime.class) {
+					throw invalid("@DbPartitioning of " + spec.label + " requires a date or timestamp key");
+				}
+				if (type == java.time.LocalDate.class
+						&& partitioning.interval() == dev.sqlapp.data.db.maintenance.partition.PartitionInterval.Unit.HOUR) {
+					throw invalid("@DbPartitioning of " + spec.label + " requires a timestamp key for HOUR");
+				}
+			});
+		}
+		failOnErrors();
+		final var result = new SchemaDeclarationResult(candidate, scope, declaredTables(), notes);
+		collect(() -> result.partitionPolicies());
+		failOnErrors();
+		return result;
 	}
 
 	private List<DeclaredTable> declaredTables() {

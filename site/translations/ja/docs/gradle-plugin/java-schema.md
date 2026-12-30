@@ -33,6 +33,40 @@ public class Employee {
 必要です。時刻と日時の列には、小数秒の桁数を示す `scale` が必要です。既定の桁数がデータベースによって異なるためです。
 問題はまとめて報告します。索引には `@DbIndex`、`jsonb` などのデータベース固有の型には `typeName` を使います。
 
+### パーティションのメンテナンス {#partition-maintenance}
+
+Entityに日時のRANGEポリシーを宣言できます。
+
+```java
+@DbTable(value = "events", schema = "public")
+@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo",
+    ahead = 3, retention = 12, start = "2026-01-01")
+public record Event(@DbId long id,
+    @DbId @DbColumn(value = "created_at", scale = 6) LocalDateTime createdAt) {}
+```
+
+`property` はマッピング対象のJavaプロパティで、生成される `partitionBy` は
+解決後のDB列名です。`timeZone` は必須です。`interval` の既定値はMONTHで、
+HOUR、DAY、YEARも指定できます。`ahead` の既定値は1、
+`retention` は0（期限切れを報告しない）、`yearStartMonth` は1です。
+任意の `id` でスキーマとテーブルから決まる安定したポリシーIDを変更し、`nameTemplate`
+でパーティション名、`start` で初期化の開始期間を指定できます。
+保持期間は期限切れを報告するだけで、削除を許可しません。
+
+`generateJavaSchema` は宣言がある場合、スキーマ成果物と同じ場所に `maintenance.yaml`
+を出力します。宣言がなくなった場合やコンパイル・SQL生成に失敗した場合は削除します。
+レポートにはそのハッシュも記録します。レビュー済みのスキーマSQLを適用した後、
+[パーティションのメンテナンス](partition-maintenance.md#initializing-an-empty-table)
+に従い、このファイルを `planMaintenance` と `applyMaintenance` に渡してください。
+行を投入する前に初期化します。候補SchemaとスキーマSQLでは通常テーブルを作成します。
+既存のメンテナンスプランナーがDBの機能、キー、制約を検証し、対応DB上の空の通常テーブルだけを
+初期化します。データのある通常テーブルは再構築しません。既にパーティション化された
+テーブルではキーを検証し、不足期間を補います。
+
+Javaからは `SchemaDeclarationResult.partitionPolicies()` を共有メンテナンスAPIに渡せます。
+この宣言が扱うのは単一日時列の範囲キーです。式、リスト、ハッシュ、複合パーティションは
+引き続き補足Schemaや高度なメンテナンス設定で定義します。
+
 ### 索引 {#indexes}
 
 `@DbIndex` のキーはプロパティ名で指定します。`where` を指定すると部分索引（フィルター選択索引）になり、

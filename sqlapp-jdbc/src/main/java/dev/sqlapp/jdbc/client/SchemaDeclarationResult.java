@@ -46,6 +46,11 @@ public record SchemaDeclarationResult(DbCommonObject<?> candidate, ManagedScope 
 		notes = List.copyOf(notes);
 	}
 
+	/** Resolved policies for the shared maintenance planner; no DDL is executed. */
+	public List<dev.sqlapp.data.db.maintenance.partition.PartitionPolicy> partitionPolicies() {
+		return EntityPartitionPolicies.resolve(tables);
+	}
+
 	/**
 	 * The resolved identity of a declared type.
 	 *

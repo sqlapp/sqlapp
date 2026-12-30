@@ -57,7 +57,8 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>
  * The output directory receives {@value #CANDIDATE_FILE}, {@value #SCOPE_FILE},
  * {@value #SQL_FILE}, {@value #FOREIGN_KEY_FILE} and {@value #REPORT_FILE}. Equal inputs produce the same
- * bytes. Files are written only after every check passed.
+ * bytes. Partition declarations additionally write {@value #MAINTENANCE_FILE}.
+ * Files are written only after every check passed.
  * </p>
  * <p>
  * When the declarations cannot be compiled or their SQL cannot be generated,
@@ -75,6 +76,8 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 	public static final String CANDIDATE_FILE = "candidate-schema.xml";
 	/** The managed scope to keep for the next run. */
 	public static final String SCOPE_FILE = "managed-scope.yaml";
+	/** Partition initialization and ongoing maintenance, present only with policies. */
+	public static final String MAINTENANCE_FILE = "maintenance.yaml";
 	/** SQL from the baseline to the candidate; empty without differences. */
 	public static final String SQL_FILE = "schema-changes.sql";
 	/** Logical relationships, readable by VirtualForeignKeyLoader. */
@@ -171,6 +174,9 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 			texts.put(SCOPE_FILE, JavaSchemaFiles.toYaml(compiled.managedScope()));
 			texts.put(SQL_FILE, sql(operations));
 			texts.put(FOREIGN_KEY_FILE, virtualForeignKeys(candidate));
+			if (!compiled.partitionPolicies().isEmpty()) {
+				texts.put(MAINTENANCE_FILE, JavaSchemaFiles.maintenanceYaml(compiled.partitionPolicies()));
+			}
 		} catch (final RuntimeException e) {
 			writeFailure(outputs, declaration, provenance, "SQL", List.of(String.valueOf(e.getMessage())), candidate,
 					compiled.notes());
@@ -178,6 +184,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		}
 		texts.put(REPORT_FILE, report(declaration, compiled, dialect, operations.size(), texts, provenance));
 		remove(outputs.get(PARTIAL_CANDIDATE_FILE));
+		if (!texts.containsKey(MAINTENANCE_FILE)) remove(outputs.get(MAINTENANCE_FILE));
 		write(outputs, texts);
 		result = compiled;
 		compiled.notes().forEach(note -> {
@@ -201,7 +208,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		}
 		supplementFiles.forEach(file -> inputs.add(normalize(file)));
 		final Map<String, File> outputs = new LinkedHashMap<>();
-		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, FOREIGN_KEY_FILE, REPORT_FILE, PARTIAL_CANDIDATE_FILE)) {
+		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, MAINTENANCE_FILE, FOREIGN_KEY_FILE, REPORT_FILE, PARTIAL_CANDIDATE_FILE)) {
 			final File file = normalize(new File(outputDirectory, name));
 			if (inputs.contains(file)) {
 				throw new CommandException("The output " + file + " would replace an input; use another"
@@ -546,7 +553,7 @@ public class GenerateJavaSchemaCommand extends AbstractCommand {
 		report.put("outputSha256", hashes);
 		report.put("notes", notes(notes));
 		texts.put(REPORT_FILE, json(report));
-		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, FOREIGN_KEY_FILE, PARTIAL_CANDIDATE_FILE)) {
+		for (final String name : List.of(CANDIDATE_FILE, SCOPE_FILE, SQL_FILE, MAINTENANCE_FILE, FOREIGN_KEY_FILE, PARTIAL_CANDIDATE_FILE)) {
 			remove(outputs.get(name));
 		}
 		write(outputs, texts);

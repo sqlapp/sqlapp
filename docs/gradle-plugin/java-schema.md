@@ -37,6 +37,43 @@ column a `scale` with its fractional seconds digits, because the default differs
 between databases. All problems are reported together. Use `@DbIndex` for
 indexes, and `typeName` for a database type such as `jsonb`.
 
+### Partition maintenance
+
+Declare a date/time RANGE policy on an entity:
+
+```java
+@DbTable(value = "events", schema = "public")
+@DbPartitioning(property = "createdAt", timeZone = "Asia/Tokyo",
+    ahead = 3, retention = 12, start = "2026-01-01")
+public record Event(@DbId long id,
+    @DbId @DbColumn(value = "created_at", scale = 6) LocalDateTime createdAt) {}
+```
+
+The `property` is a mapped Java property; the generated `partitionBy` is its
+resolved database column name. `timeZone` is required. The default `interval`
+is MONTH; HOUR, DAY and YEAR are also available. `ahead` defaults to 1,
+`retention` to 0 (no expiry reporting), and `yearStartMonth` to 1.
+An optional `id` overrides the stable schema/table policy ID; `nameTemplate`
+overrides partition names, and `start` selects the first initialization period.
+Retention only reports expired partitions and never permits deletion.
+
+`generateJavaSchema` writes `maintenance.yaml` beside the schema artifacts when
+there are annotated policies. It removes that file when policies are removed,
+and after a compile or SQL generation failure. The report includes its hash.
+Apply the reviewed schema SQL first, then point `planMaintenance` and
+`applyMaintenance` at this file, as described in
+[Partition maintenance](partition-maintenance.md#initializing-an-empty-table).
+Initialize before inserting rows. The candidate Schema and schema SQL create an
+ordinary table; the existing maintenance planner validates database capabilities,
+keys and constraints and initializes only empty ordinary tables on supported
+databases. A populated ordinary table is not rebuilt. On an already partitioned
+table the policy verifies the key and maintains missing periods.
+
+Java callers can use `SchemaDeclarationResult.partitionPolicies()` with the shared
+maintenance API. This declaration supports one date/time range key; expression,
+list, hash and composite partition definitions remain supplemental Schema or
+advanced maintenance configuration.
+
 ### Indexes
 
 `@DbIndex` takes property names for the keys. `where` makes a partial or filtered
