@@ -350,14 +350,17 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 			return PartitionState.missing();
 		}
 		try (PreparedStatement ps = connection
-				.prepareStatement("SELECT PART_ID FROM TABLE_PARTITIONS WHERE SCHEMA_NAME = ? AND TABLE_NAME = ?"
-						+ " AND LEVEL_1_PARTITION = ? AND LEVEL_2_PARTITION = 0")) {
+				.prepareStatement("SELECT MIN(PART_ID) FROM TABLE_PARTITIONS WHERE SCHEMA_NAME = ? AND TABLE_NAME = ?"
+						+ " AND LEVEL_1_PARTITION = ?")) {
 			ps.setString(1, parent.schemaName());
 			ps.setString(2, parent.tableName());
 			ps.setInt(3, level1);
 			try (ResultSet rs = ps.executeQuery()) {
 				if (rs.next()) {
-					return new PartitionState(rs.getLong(1), PartitionState.Kind.ATTACHED);
+					long partId = rs.getLong(1);
+					if (!rs.wasNull()) {
+						return new PartitionState(partId, PartitionState.Kind.ATTACHED);
+					}
 				}
 			}
 		}
@@ -404,7 +407,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 				}
 			}
 		}
-		return SapHanaPartitionKeys.recognize(table).toPartitionKey();
+		return SapHanaPartitionKeys.recognize(table, true).toPartitionKey();
 	}
 
 	@Override

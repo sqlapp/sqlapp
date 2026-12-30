@@ -216,12 +216,22 @@ public final class SapHanaPartitionKeys {
 	 * @throws PartitionKey.UnsupportedKeyException when the key is not supported
 	 */
 	public static Key recognize(Table table) {
+		return recognize(table, false);
+	}
+
+	/**
+	 * Recognizes the partition key of an SAP HANA RANGE-partitioned table,
+	 * optionally allowing {@code HASH} subpartitioning.
+	 */
+	public static Key recognize(Table table, boolean allowHashSubpartition) {
 		Partitioning partitioning = table.getPartitioning();
 		if (partitioning == null || partitioning.getPartitioningType() != PartitioningType.Range) {
 			throw new PartitionKey.UnsupportedKeyException("the table is not partitioned by RANGE");
 		}
 		if (partitioning.getSubPartitioningType() != null) {
-			throw new PartitionKey.UnsupportedKeyException("the table has subpartitions");
+			if (!allowHashSubpartition || partitioning.getSubPartitioningType() != PartitioningType.Hash) {
+				throw new PartitionKey.UnsupportedKeyException("the table has subpartitions");
+			}
 		}
 		if (partitioning.getPartitioningColumns().size() != 1) {
 			throw new PartitionKey.UnsupportedKeyException("the key must have exactly one element");

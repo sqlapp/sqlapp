@@ -84,9 +84,9 @@ property and `count` must explicitly specify at least 2 hash buckets per period.
 The generated YAML resolves that property to `subpartitionBy.column` and writes
 `type: HASH`. The shared maintenance planner checks vendor-specific key types,
 constraints and version support; unsupported configurations are reported rather
-than ignored. MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+ support HASH
-subpartition initialization (on MySQL and MariaDB, supported non-integer columns
-automatically use `SUBPARTITION BY KEY`). Primary and unique keys must include the required
+than ignored. MySQL, MariaDB, OceanBase 4.2+ MySQL, PostgreSQL 11+, Oracle 18c+ and SAP HANA 2.0+
+support HASH subpartition initialization (on MySQL, MariaDB and OceanBase MySQL,
+supported non-integer columns automatically use `SUBPARTITION BY KEY`). Primary and unique keys must include the required
 partition keys; the example includes both keys in its primary key.
 
 Java callers can use `SchemaDeclarationResult.partitionPolicies()` with the shared

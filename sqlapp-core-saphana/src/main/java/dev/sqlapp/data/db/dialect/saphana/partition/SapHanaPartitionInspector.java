@@ -17,8 +17,11 @@ import dev.sqlapp.data.db.maintenance.partition.PartitionInspector;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy;
 import dev.sqlapp.data.schemas.Partition;
 import dev.sqlapp.data.schemas.Partitioning;
+import dev.sqlapp.data.schemas.PartitioningType;
+import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.util.CommonUtils;
 
@@ -67,10 +70,12 @@ public class SapHanaPartitionInspector implements PartitionInspector {
 		if (partitioning == null) {
 			return issues;
 		}
-		if (partitioning.getSubPartitioningType() != null) {
+		if (partitioning.getSubPartitioningType() != null
+				&& partitioning.getSubPartitioningType() != PartitioningType.Hash) {
 			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
 					PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
-					"SAP HANA partition maintenance does not support multi-level (subpartitioned) tables"));
+					"SAP HANA partition maintenance does not support " + partitioning.getSubPartitioningType()
+							+ " subpartitioning"));
 		}
 		for (Partition partition : partitioning.getPartitions()) {
 			if (isDynamicRange(partition)) {
@@ -84,6 +89,68 @@ public class SapHanaPartitionInspector implements PartitionInspector {
 	}
 
 	@Override
+	public List<PartitionPlanIssue> validateExistingPartitioning(Table parent, PartitionPolicy policy,
+			PartitionKey resolvedKey) {
+		Partitioning partitioning = parent.getPartitioning();
+		if (partitioning == null) {
+			return List.of();
+		}
+		List<PartitionPlanIssue> issues = new ArrayList<>();
+		SubpartitionPolicy expected = policy.subpartitionBy();
+		PartitioningType actualSubType = partitioning.getSubPartitioningType();
+		if (expected == null) {
+			if (actualSubType != null) {
+				issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+						PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+						"Table " + parent.getName() + " has " + actualSubType
+								+ " subpartitions; specify subpartitionBy in the policy to manage HASH subpartitions"));
+			}
+			return issues;
+		}
+		if (actualSubType != PartitioningType.Hash) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR, PartitionPlanIssue.Code.KEY_MISMATCH,
+					null, null, "Policy subpartitionBy expects HASH on " + parent.getName() + ", but table has "
+							+ (actualSubType == null ? "no subpartitioning" : actualSubType)));
+			return issues;
+		}
+		String actualCol = null;
+		if (partitioning.getSubPartitioningColumns().size() == 1) {
+			ReferenceColumn rc = partitioning.getSubPartitioningColumns().get(0);
+			if (!rc.isExpression()) {
+				actualCol = rc.getName();
+			}
+		}
+		if (actualCol == null || !actualCol.equalsIgnoreCase(expected.column())) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR, PartitionPlanIssue.Code.KEY_MISMATCH,
+					null, null, "Policy subpartitionBy.column expects " + expected.column() + " on " + parent.getName()
+							+ ", but table subpartitions on " + actualCol));
+		}
+		Integer actualCount = null;
+		for (Partition p : partitioning.getPartitions()) {
+			if (!p.getSubPartitions().isEmpty()) {
+				int count = p.getSubPartitions().size();
+				if (actualCount == null) {
+					actualCount = count;
+				} else if (actualCount != count) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.KEY_MISMATCH, p.getName(), null,
+							"Partition " + p.getName() + " has " + count + " subpartitions, expected "
+									+ expected.count()));
+				}
+			}
+		}
+		if (actualCount == null && partitioning.getSubPartitionSize() != null) {
+			actualCount = partitioning.getSubPartitionSize();
+		}
+		if (actualCount != null && actualCount != expected.count()) {
+			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR, PartitionPlanIssue.Code.KEY_MISMATCH,
+					null, null, "Policy subpartitionBy.count expects " + expected.count() + " on " + parent.getName()
+							+ ", but table has " + actualCount + " subpartitions per partition"));
+		}
+		return issues;
+	}
+
+	@Override
 	public List<ExistingPartition> partitionsOf(Table parent, Collection<Table> tables) {
 		Partitioning partitioning = parent.getPartitioning();
 		List<ExistingPartition> result = new ArrayList<>();
@@ -92,7 +159,7 @@ public class SapHanaPartitionInspector implements PartitionInspector {
 		}
 		SapHanaPartitionKeys.Key key;
 		try {
-			key = SapHanaPartitionKeys.recognize(parent);
+			key = SapHanaPartitionKeys.recognize(parent, true);
 		} catch (PartitionKey.UnsupportedKeyException e) {
 			key = null;
 		}

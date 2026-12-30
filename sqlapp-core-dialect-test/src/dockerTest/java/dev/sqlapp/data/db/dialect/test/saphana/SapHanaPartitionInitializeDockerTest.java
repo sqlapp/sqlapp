@@ -180,6 +180,84 @@ class SapHanaPartitionInitializeDockerTest {
 		}
 	}
 
+	@Test
+	void initializesHashSubpartitionedTableAndAddsAheadPeriodOnSapHana2() throws Exception {
+		DataSourceSAP ds = dataSource();
+		LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		LocalDate startMonth = currentMonth.minusMonths(1);
+
+		try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+			dropQuietly(st, "DROP SCHEMA HANA_SUB_INIT CASCADE");
+			st.execute("CREATE SCHEMA HANA_SUB_INIT");
+			st.execute("CREATE COLUMN TABLE HANA_SUB_INIT.SUB_EVENTS ("
+					+ "ID BIGINT NOT NULL, CREATED_AT DATE NOT NULL, TENANT_ID NVARCHAR(36) NOT NULL, "
+					+ "PRIMARY KEY (ID, CREATED_AT, TENANT_ID))");
+		}
+
+		try {
+			Path policy = directory.resolve("hana-sub-policy.yaml");
+			Files.writeString(policy, """
+					partitions:
+					  - id: sub-events
+					    table: HANA_SUB_INIT.SUB_EVENTS
+					    interval: MONTH
+					    timeZone: UTC
+					    ahead: 1
+					    partitionBy: CREATED_AT
+					    start: "%s"
+					    subpartitionBy:
+					      type: HASH
+					      column: TENANT_ID
+					      count: 4
+					""".formatted(startMonth.toString()), StandardCharsets.UTF_8);
+
+			ApplyMaintenanceCommand initCmd = new ApplyMaintenanceCommand();
+			initCmd.setDataSource(ds);
+			initCmd.setPolicyFile(policy.toFile());
+			initCmd.setRunDirectory(directory.resolve("hana-sub-runs-1").toFile());
+			initCmd.run();
+			assertEquals(PartitionParentApplyResult.Status.APPLIED,
+					initCmd.getPartitionResult().results().getFirst().status());
+
+			// Next run with ahead: 2 adds a 4th period with 4 hash subpartitions.
+			Files.writeString(policy, """
+					partitions:
+					  - id: sub-events
+					    table: HANA_SUB_INIT.SUB_EVENTS
+					    interval: MONTH
+					    timeZone: UTC
+					    ahead: 2
+					    partitionBy: CREATED_AT
+					    subpartitionBy:
+					      type: HASH
+					      column: TENANT_ID
+					      count: 4
+					""", StandardCharsets.UTF_8);
+
+			ApplyMaintenanceCommand aheadCmd = new ApplyMaintenanceCommand();
+			aheadCmd.setDataSource(ds);
+			aheadCmd.setPolicyFile(policy.toFile());
+			aheadCmd.setRunDirectory(directory.resolve("hana-sub-runs-2").toFile());
+			aheadCmd.run();
+			assertEquals(PartitionParentApplyResult.Status.APPLIED,
+					aheadCmd.getPartitionResult().results().getFirst().status());
+
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement();
+					ResultSet rs = st.executeQuery(
+							"SELECT COUNT(DISTINCT LEVEL_1_PARTITION), COUNT(*) FROM TABLE_PARTITIONS "
+									+ "WHERE SCHEMA_NAME = 'HANA_SUB_INIT' AND TABLE_NAME = 'SUB_EVENTS' "
+									+ "AND LEVEL_2_PARTITION > 0")) {
+				assertTrue(rs.next());
+				assertEquals(4, rs.getInt(1));
+				assertEquals(16, rs.getInt(2));
+			}
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				dropQuietly(st, "DROP SCHEMA HANA_SUB_INIT CASCADE");
+			}
+		}
+	}
+
 	private static DataSourceSAP dataSource() {
 		DataSourceSAP ds = new DataSourceSAP();
 		ds.setUrl("jdbc:sap://" + HANA.getHost() + ":" + HANA.getMappedPort(39041) + "/?databaseName=HXE");
