@@ -55,7 +55,7 @@ class H2DisplayFormatTest {
 		final String standardLiteral = dialect.getSqlValueDefinition(dt, ts);
 
 		SqlappConfig.setDefault(SqlappConfig.builder().converters(Converters::toIsoDateFormat).build());
-		final String expectedIso = SqlappConfig.getDefault().getConverters().convertString(ts);
+		final String expectedIso = SqlappConfig.getDefault().getConverters().convertString(ts.toLocalDateTime());
 
 		assertEquals(standardLiteral, dialect.getSqlValueDefinition(dt, ts));
 		assertEquals(expectedIso, dialect.getValueForDisplay(dt, ts));

@@ -170,6 +170,7 @@ public class Db2 extends Dialect {
 		});
 		// Timestamp
 		getDbDataTypes().addTimestamp(type -> {
+			type.useSqlTimestamp();
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimestampFunction());
 		});
 		// Decimal

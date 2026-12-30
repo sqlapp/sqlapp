@@ -157,7 +157,7 @@ class SqlappConfigTest {
 		final IntType intType = new IntType();
 		final DefaultJdbcTypeHandler intHandler = (DefaultJdbcTypeHandler) intType.getJdbcTypeHandler();
 
-		assertSame(Converters.standard().getConverter(Timestamp.class), timestampHandler.getStatementConverter());
+		assertSame(Converters.standard().getConverter(LocalDateTime.class), timestampHandler.getStatementConverter());
 		assertSame(Converters.standard().getConverter(Integer.class), intHandler.getStatementConverter());
 
 		final IntegerConverter customIntConverter = new IntegerConverter();
@@ -172,7 +172,7 @@ class SqlappConfigTest {
 
 		final Converters configured = SqlappConfig.getDefault().getConverters();
 		assertSame(configured, SimpleBeanUtils.getConverters());
-		assertSame(configured.getConverter(Timestamp.class), timestampHandler.getStatementConverter());
+		assertSame(configured.getConverter(LocalDateTime.class), timestampHandler.getStatementConverter());
 		assertSame(customIntConverter, intHandler.getStatementConverter());
 		assertEquals(42, intHandler.getStatementConverter().convertObject(null));
 

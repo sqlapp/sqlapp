@@ -97,6 +97,9 @@ public class DataTypeTest {
 		assertEquals(DataType.DATE, DataType.valueOf(java.sql.Date.class));
 		assertEquals(DataType.TIME, DataType.valueOf(java.time.LocalTime.class));
 		assertEquals(DataType.TIME, DataType.valueOf(java.sql.Time.class));
+		assertEquals(DataType.TIMESTAMP, DataType.valueOf(java.sql.Timestamp.class));
+		assertEquals(DataType.DATETIME, DataType.valueOf(java.util.Date.class));
+		assertEquals(DataType.DATETIME, DataType.valueOf(java.time.LocalDateTime.class));
 		assertEquals(DataType.TIME_WITH_TIMEZONE, DataType.valueOf(java.time.OffsetTime.class));
 		assertEquals(DataType.TIMESTAMP_WITH_TIMEZONE, DataType.valueOf(java.time.OffsetDateTime.class));
 		assertEquals(DataType.TIMESTAMP_WITH_TIMEZONE, DataType.valueOf(java.time.ZonedDateTime.class));
@@ -109,6 +112,23 @@ public class DataTypeTest {
 				java.time.LocalTime.class));
 		final java.sql.Time time = Converters.standard().convertObject(value, java.sql.Time.class);
 		assertEquals(123, Math.floorMod(time.getTime(), 1000L));
+	}
+
+	@Test
+	public void testDateTimeTextKeepsNanosecondsAndDstGap() {
+		final java.util.TimeZone original = java.util.TimeZone.getDefault();
+		try {
+			java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"));
+			for (final java.time.LocalDateTime value : new java.time.LocalDateTime[] {
+					java.time.LocalDateTime.of(2026, 3, 8, 2, 30, 0),
+					java.time.LocalDateTime.of(2026, 3, 8, 2, 30, 56, 123_456_789),
+					java.time.LocalDateTime.of(2026, 1, 2, 3, 4, 0, 500_000_000) }) {
+				final String text = Converters.standard().convertString(value);
+				assertEquals(value, Converters.standard().convertObject(text, java.time.LocalDateTime.class), text);
+			}
+		} finally {
+			java.util.TimeZone.setDefault(original);
+		}
 	}
 
 }

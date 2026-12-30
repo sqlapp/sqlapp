@@ -57,12 +57,14 @@ public class LocalDateTimeConverter extends AbstractJava8DateConverter<LocalDate
 		} else if (value instanceof ChronoLocalDate) {
 			return toZonedDateTime((ChronoLocalDate) value).toLocalDateTime();
 		} else if (value instanceof OffsetDateTime) {
-			return ((OffsetDateTime) value).toLocalDateTime();
+			return toZonedDateTime(((OffsetDateTime) value).toInstant()).toLocalDateTime();
 		} else if (value instanceof ZonedDateTime) {
-			return ((ZonedDateTime) value).toLocalDateTime();
+			return toZonedDateTime(((ZonedDateTime) value).toInstant()).toLocalDateTime();
 		} else if (value instanceof Calendar) {
 			Calendar cal = Calendar.class.cast(value);
 			return toZonedDateTime(cal).toLocalDateTime();
+		} else if (value instanceof java.sql.Timestamp ts) {
+			return ts.toLocalDateTime();
 		} else if (value instanceof java.sql.Date) {
 			java.sql.Date dt = java.sql.Date.class.cast(value);
 			return toZonedDateTime(Instant.ofEpochMilli(dt.getTime())).toLocalDateTime();

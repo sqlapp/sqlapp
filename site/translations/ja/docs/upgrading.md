@@ -4,6 +4,22 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## TIMESTAMP、DATETIME、SMALLDATETIMEの値はLocalDateTime {#timestamp-datetime-and-smalldatetime-values-are-localdatetime}
+
+`DataType.TIMESTAMP`、`DataType.DATETIME`、`DataType.SMALLDATETIME` のJavaクラスを
+`java.sql.Timestamp` または `java.util.Date` から `java.time.LocalDateTime` に変更しました。
+行の値、変換後のパラメーター、Parquetの `TIMESTAMP` の値、型ハンドラーで読む値も変わるため、
+`java.sql.Timestamp` や `java.util.Date` へのキャストを置き換えてください。タイムゾーンのない
+日時は夏時間で存在しない時刻でもずれなくなり、`DATETIME` でミリ秒より下の桁が落ちなくなりました。
+
+Db2、Dr.Sum、HiRDB、Informix、Phoenix、SAP ASE、SAP HANA、Verticaでは、引き続き
+`useSqlTimestamp()` によりドライバーと `java.sql.Timestamp` で受け渡しますが、行の値は
+`LocalDateTime` を保持します。MySQLとMariaDBの `DATETIME` パラメーターは、JVMやセッションの
+タイムゾーンで壁時計時刻がずれないよう引き続き文字列で送ります。`TIMESTAMPVERSION` は
+`java.sql.Timestamp` のままです。`DataType.valueOf(java.sql.Timestamp.class)` と
+`DataType.valueOf(java.util.Date.class)` は引き続き `DataType.TIMESTAMP` と
+`DataType.DATETIME` に対応付けます。
+
 ## DATEの値はLocalDate {#date-values-are-localdate}
 
 `DataType.DATE` のJavaクラスを `java.sql.Date` から `java.time.LocalDate` に変更しました。

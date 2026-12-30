@@ -305,7 +305,7 @@ final class ParquetFiles {
 		if (annotation instanceof LogicalType.TimeType)
 			return row.getTime(index);
 		if (annotation instanceof LogicalType.TimestampType)
-			return java.sql.Timestamp.valueOf(row.getLocalTimestamp(index));
+			return row.getLocalTimestamp(index);
 		return row.getRawValue(index);
 	}
 
@@ -341,7 +341,8 @@ final class ParquetFiles {
 					LocalTime time = dev.sqlapp.data.converter.Converters.standard().convertObject(v, LocalTime.class);
 					record.setLong(i, time.toNanoOfDay());
 				} else if (annotation instanceof LogicalType.TimestampType) {
-					LocalDateTime t = v instanceof java.sql.Timestamp ts ? ts.toLocalDateTime() : (LocalDateTime) v;
+					LocalDateTime t = dev.sqlapp.data.converter.Converters.standard().convertObject(v,
+							LocalDateTime.class);
 					record.setLong(i,
 							BigInteger.valueOf(t.toEpochSecond(ZoneOffset.UTC))
 									.multiply(BigInteger.valueOf(1_000_000_000L)).add(BigInteger.valueOf(t.getNano()))

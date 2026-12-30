@@ -124,6 +124,7 @@ public class Informix extends Dialect {
 		});
 		// DateTime
 		getDbDataTypes().addDateTime("DATETIME YEAR TO SECOND", type -> {
+			type.useSqlTimestamp();
 			type.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});
 		// Time
@@ -134,6 +135,7 @@ public class Informix extends Dialect {
 		});
 		// Time
 		getDbDataTypes().addTimestamp("DATETIME YEAR TO FRACTION", type -> {
+			type.useSqlTimestamp();
 			type.setCreateFormat("DATETIME YEAR TO FRACTION(5)").setDefaultValueLiteral(getCurrentTimestampFunction())
 					.setDefaultPrecision(5).setMaxPrecision(5);
 		});

@@ -93,6 +93,13 @@ public class Converters {
 	private static final class Formats {
 		static final DateTimeFormatter DATE_TIME = withOptionalFraction("uuuu-MM-dd HH:mm:ss", "");
 
+		static final DateTimeFormatter DATE_TIME_PARSER = new java.time.format.DateTimeFormatterBuilder()
+				.appendPattern("uuuu-M-d").optionalStart().appendLiteral('T').optionalEnd().optionalStart()
+				.appendLiteral(' ').optionalEnd().appendPattern("H:m").optionalStart().appendLiteral(':')
+				.appendPattern("s").optionalStart()
+				.appendFraction(java.time.temporal.ChronoField.NANO_OF_SECOND, 1, 9, true).optionalEnd().optionalEnd()
+				.toFormatter();
+
 		static final DateTimeFormatter ZONED_DATE_TIME = withOptionalFraction("uuuu-MM-dd HH:mm:ss", " xxxxx'['zzz']'");
 
 		static final DateTimeFormatter OFFSET_DATE_TIME = withOptionalFraction("uuuu-MM-dd HH:mm:ss", " xxxxx");
@@ -415,10 +422,12 @@ public class Converters {
 		puts(new LocalDateArrayConverter(this.getConverter(java.time.LocalDate.class)), java.time.LocalDate[].class);
 		// LocalDateTime
 		put(java.time.LocalDateTime.class,
-				LocalDateTimeConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
-						, DateTimeFormatter.RFC_1123_DATE_TIME, "uuuu-M-d'T'H:m:s.SSSXXXX", "uuuu-M-d H:m:s.SSS xxxx",
-						"uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m", "uuuu-M-d H:m:s.SSS",
-						"uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d").setFormat(Formats.DATE_TIME));
+				LocalDateTimeConverter.newInstance().setParseFormats("", DateTimeFormatter.ISO_LOCAL_DATE_TIME,
+						DateTimeFormatter.ISO_OFFSET_DATE_TIME // 2011-12-03T10:15:30+01:00
+						, DateTimeFormatter.RFC_1123_DATE_TIME, Formats.DATE_TIME_PARSER, "uuuu-M-d'T'H:m:s.SSSXXXX",
+						"uuuu-M-d H:m:s.SSS xxxx", "uuuu-M-d'T'H:m:s.SSS", "uuuu-M-d'T'H:m:s", "uuuu-M-d'T'H:m",
+						"uuuu-M-d H:m:s.SSS", "uuuu-M-d H:m:s", "uuuu-M-d H:m", "uuuu-M-d")
+						.setFormat(Formats.DATE_TIME));
 		puts(new LocalDateTimeArrayConverter(this.getConverter(java.time.LocalDateTime.class)),
 				java.time.LocalDateTime[].class);
 		// LocalTime

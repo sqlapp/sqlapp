@@ -1526,6 +1526,11 @@ public class Dialect implements Comparable<Dialect> {
 			super(jdbcType, converter);
 		}
 
+		public DateTimeTypeHandler(final java.sql.JDBCType jdbcType, final Converter<?> statementConverter,
+				final Converter<?> resultSetConverter) {
+			super(jdbcType, statementConverter, resultSetConverter);
+		}
+
 		/** serialVersionUID */
 
 		@Override

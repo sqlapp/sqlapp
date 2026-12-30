@@ -104,7 +104,9 @@ public final class JdbcParameterBinder {
 				statement.setTime(index, SqlappConfig.getDefault().getConverters().convertObject(value, java.sql.Time.class));
 			} else if (value instanceof java.sql.Date || value instanceof LocalDate) {
 				statement.setDate(index, SqlappConfig.getDefault().getConverters().convertObject(value, java.sql.Date.class));
-			} else if (value instanceof Date || value instanceof LocalDateTime) {
+			} else if (value instanceof LocalDateTime dateTime) {
+				statement.setObject(index, dateTime);
+			} else if (value instanceof Date) {
 				statement.setTimestamp(index, SqlappConfig.getDefault().getConverters().convertObject(value, Timestamp.class));
 			} else if (value instanceof InputStream) {
 				statement.setBinaryStream(index, (InputStream) value);

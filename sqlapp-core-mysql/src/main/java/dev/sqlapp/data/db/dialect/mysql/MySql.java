@@ -249,9 +249,7 @@ public class MySql extends Dialect {
 		getDbDataTypes().addTimestamp("DATETIME", type -> {
 			type.setJdbcTypeHandler(new MySqlDatetimeJdbcTypeHandler());
 			type.setLiteral("'", "'").setCreateFormat("DATETIME").setDefaultValueLiteral(getCurrentDateTimeFunction())
-					.setFixedPrecision(false)
-					.setStandardConverter(Converters.standard().getConverter(java.util.Date.class))
-					.setStandardFormatter(Converters.standard().getConverter(java.util.Date.class));
+					.setFixedPrecision(false);
 		});
 		// Time
 		getDbDataTypes().addTime(type -> {

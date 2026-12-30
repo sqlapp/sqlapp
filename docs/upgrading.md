@@ -7,6 +7,23 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## TIMESTAMP, DATETIME and SMALLDATETIME values are LocalDateTime
+
+The Java class of `DataType.TIMESTAMP`, `DataType.DATETIME` and `DataType.SMALLDATETIME`
+is now `java.time.LocalDateTime` instead of `java.sql.Timestamp` or `java.util.Date`. Row
+values, converted parameters, Parquet `TIMESTAMP` values and values read through the type
+handler change accordingly; replace casts to `java.sql.Timestamp` or `java.util.Date`.
+Local date-time values without a time zone no longer shift on nonexistent daylight-saving
+times, and `DATETIME` values no longer drop digits below milliseconds.
+
+Db2, Dr.Sum, HiRDB, Informix, Phoenix, SAP ASE, SAP HANA and Vertica still exchange
+`java.sql.Timestamp` with the driver through `useSqlTimestamp()`, while rows hold
+`LocalDateTime`. MySQL and MariaDB `DATETIME` parameters continue to be sent as text so
+wall-clock fields are not shifted by the JVM or session time zone. `TIMESTAMPVERSION`
+remains `java.sql.Timestamp`. `DataType.valueOf(java.sql.Timestamp.class)` and
+`DataType.valueOf(java.util.Date.class)` continue to map to `DataType.TIMESTAMP` and
+`DataType.DATETIME`.
+
 ## DATE values are LocalDate
 
 The Java class of `DataType.DATE` is now `java.time.LocalDate` instead of

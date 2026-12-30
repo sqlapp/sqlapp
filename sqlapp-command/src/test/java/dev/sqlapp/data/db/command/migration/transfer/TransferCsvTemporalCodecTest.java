@@ -48,17 +48,19 @@ class TransferCsvTemporalCodecTest {
 	}
 
 	@Test
-	void preservesNanosecondsAndRejectsLocalTimesNormalizedByTheRuntimeTimezone() {
+	void preservesNanosecondsAndDstGapLocalTimesWithoutNormalization() {
 		final var timestamp = new Column("TS").setDataType(DataType.TIMESTAMP).setLength(9);
 		final var original = java.util.TimeZone.getDefault();
 		try {
 			java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("America/New_York"));
-			final var value = (java.sql.Timestamp) TransferCsvTemporalCodec.decode(timestamp,
+			final var value = (java.time.LocalDateTime) TransferCsvTemporalCodec.decode(timestamp,
 					"2024-02-29T23:59:59.123456789");
-			assertEquals(123456789, value.getNanos());
+			assertEquals(123456789, value.getNano());
 			assertEquals("2024-02-29T23:59:59.123456789", TransferCsvTemporalCodec.encode(timestamp, value));
-			assertThrows(IllegalArgumentException.class,
-					() -> TransferCsvTemporalCodec.decode(timestamp, "2024-03-10T02:30:00"));
+			final var dstGap = (java.time.LocalDateTime) TransferCsvTemporalCodec.decode(timestamp,
+					"2024-03-10T02:30:00");
+			assertEquals(java.time.LocalDateTime.of(2024, 3, 10, 2, 30, 0), dstGap);
+			assertEquals("2024-03-10T02:30:00", TransferCsvTemporalCodec.encode(timestamp, dstGap));
 			assertNull(TransferCsvTemporalCodec.decode(timestamp, null));
 		} finally {
 			java.util.TimeZone.setDefault(original);

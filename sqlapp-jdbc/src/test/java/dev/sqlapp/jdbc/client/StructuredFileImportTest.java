@@ -238,7 +238,7 @@ class StructuredFileImportTest {
 			assertEquals(amount, values.get(0));
 			assertArrayEquals(new byte[] { 0, 1, (byte) 255 }, (byte[]) values.get(1));
 			assertEquals(java.time.LocalDate.of(2026, 12, 20), values.get(2));
-			assertEquals(timestamp, values.get(3));
+			assertEquals(timestamp.toLocalDateTime(), values.get(3));
 			assertNull(reader.read());
 			assertEquals(64, reader.fingerprint().length());
 			fingerprint = reader.fingerprint();

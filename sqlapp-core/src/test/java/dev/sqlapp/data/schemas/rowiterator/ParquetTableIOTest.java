@@ -44,7 +44,7 @@ class ParquetTableIOTest {
 		row.put("ID", 42);
 		row.put("TEXT", "日本語😀");
 		row.put("AMOUNT", new BigDecimal("1234567890123456.1234"));
-		Timestamp timestamp = Timestamp.valueOf("1969-12-31 23:59:59.123456789");
+		java.time.LocalDateTime timestamp = java.time.LocalDateTime.of(1969, 12, 31, 23, 59, 59, 123_456_789);
 		row.put("STAMP", timestamp);
 		row.put("BYTES", new byte[] { 0, -1, 42 });
 		row.put("FLAG", true);
@@ -186,7 +186,7 @@ class ParquetTableIOTest {
 		assertTrue(iterator.hasNext());
 		Row row = iterator.next();
 		assertEquals(new BigDecimal("-123.45"), row.get("D"));
-		assertEquals(Timestamp.valueOf("1969-12-31 23:59:59.999999"), row.get("TS"));
+		assertEquals(java.time.LocalDateTime.of(1969, 12, 31, 23, 59, 59, 999_999_000), row.get("TS"));
 		assertEquals(java.time.LocalTime.of(0, 0, 1), row.get("T"));
 		assertFalse(iterator.hasNext());
 	}

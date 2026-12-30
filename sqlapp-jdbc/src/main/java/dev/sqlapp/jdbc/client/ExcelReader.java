@@ -66,8 +66,8 @@ final class ExcelReader implements ImportReader {
 							: date.toString();
 				if (type.getDefaultClass() == java.time.LocalTime.class)
 					return date.toLocalTime();
-				if (type.getDefaultClass() == java.sql.Timestamp.class
-						|| type.getDefaultClass() == java.util.Date.class)
+				if (type.getDefaultClass() == java.time.LocalDateTime.class
+						|| type.getDefaultClass() == java.sql.Timestamp.class)
 					return date;
 				// Excel does not supply an offset for offset-aware targets.
 				return date.toString();

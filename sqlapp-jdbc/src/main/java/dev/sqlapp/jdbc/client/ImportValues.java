@@ -215,7 +215,7 @@ final class ImportValues {
 						|| target == LocalTime.class && !(value instanceof LocalTime)
 						|| target == OffsetTime.class && !(value instanceof OffsetTime)
 						|| target == OffsetDateTime.class && !(value instanceof OffsetDateTime)
-						|| (target == java.sql.Timestamp.class || target == java.util.Date.class)
+						|| (target == LocalDateTime.class || target == java.sql.Timestamp.class)
 								&& !(value instanceof LocalDateTime))
 					throw invalid();
 				checkFraction(temporal);

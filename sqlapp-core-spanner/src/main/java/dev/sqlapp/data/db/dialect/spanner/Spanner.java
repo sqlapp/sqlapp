@@ -117,7 +117,8 @@ public class Spanner extends Dialect {
 		getDbDataTypes().addTimestamp("TIMESTAMP", type -> {
 			// TIMESTAMP is an instant. Text without a zone is read in the default zone of
 			// the database, so the literal is written in UTC.
-			type.setFormatter((java.sql.Timestamp value) -> value.toInstant().toString());
+			type.setFormatter((java.time.LocalDateTime value) -> value.atZone(java.time.ZoneId.systemDefault())
+					.toInstant().toString());
 			type.setLiteral("'", "'").setDefaultValueLiteral(getCurrentTimestampFunction());
 			type.setCreateFormat("TIMESTAMP");
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);

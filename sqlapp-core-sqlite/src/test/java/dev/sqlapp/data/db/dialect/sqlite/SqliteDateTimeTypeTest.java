@@ -76,12 +76,12 @@ class SqliteDateTimeTypeTest {
 	void writesIsoTextAndReadsItBack() throws Exception {
 		try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
 			var timestamp = new SqliteJdbcTypeHandlers.TimestampHandler();
-			assertStored(connection, timestamp, Timestamp.valueOf("2026-11-17 07:18:00.123"), "2026-11-17 07:18:00.123",
-					Timestamp.valueOf("2026-11-17 07:18:00.123"));
-			assertStored(connection, timestamp, Timestamp.valueOf("2026-11-17 07:18:00"), "2026-11-17 07:18:00",
-					Timestamp.valueOf("2026-11-17 07:18:00"));
-			assertStored(connection, timestamp, Timestamp.valueOf("2026-11-17 07:18:00.123456789"),
-					"2026-11-17 07:18:00.123456789", Timestamp.valueOf("2026-11-17 07:18:00.123456789"));
+			assertStored(connection, timestamp, java.time.LocalDateTime.of(2026, 11, 17, 7, 18, 0, 123_000_000),
+					"2026-11-17 07:18:00.123", java.time.LocalDateTime.of(2026, 11, 17, 7, 18, 0, 123_000_000));
+			assertStored(connection, timestamp, java.time.LocalDateTime.of(2026, 11, 17, 7, 18, 0),
+					"2026-11-17 07:18:00", java.time.LocalDateTime.of(2026, 11, 17, 7, 18, 0));
+			assertStored(connection, timestamp, java.time.LocalDateTime.of(2026, 11, 17, 7, 18, 0, 123_456_789),
+					"2026-11-17 07:18:00.123456789", java.time.LocalDateTime.of(2026, 11, 17, 7, 18, 0, 123_456_789));
 			assertStored(connection, new SqliteJdbcTypeHandlers.DateHandler(), java.time.LocalDate.of(2026, 11, 17),
 					"2026-11-17", java.time.LocalDate.of(2026, 11, 17));
 			assertStored(connection, new SqliteJdbcTypeHandlers.TimeHandler(), LocalTime.of(7, 18), "07:18:00",
@@ -117,15 +117,18 @@ class SqliteDateTimeTypeTest {
 	void readsOtherStorageFormsFoundInExistingDatabases() throws Exception {
 		var handler = new SqliteJdbcTypeHandlers.TimestampHandler();
 		try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
-			assertEquals(Timestamp.from(Instant.ofEpochSecond(1_700_000_000L)),
-					read(connection, handler, "1700000000"));
-			assertEquals(Timestamp.from(Instant.ofEpochMilli(1_700_000_000_123L)),
-					read(connection, handler, "1700000000123"));
-			assertEquals(Timestamp.from(Instant.EPOCH), read(connection, handler, "2440587.5"));
-			assertEquals(Timestamp.valueOf("2026-11-17 07:18:00"), read(connection, handler, "'2026-11-17T07:18'"));
-			assertEquals(Timestamp.valueOf("2026-11-17 00:00:00"), read(connection, handler, "'2026-11-17'"));
-			assertEquals(Timestamp.from(Instant.parse("2026-11-17T07:18:00Z")),
-					read(connection, handler, "'2026-11-17 07:18:00Z'"));
+			assertEquals(java.time.LocalDateTime.ofInstant(Instant.ofEpochSecond(1_700_000_000L),
+					java.time.ZoneId.systemDefault()), read(connection, handler, "1700000000"));
+			assertEquals(java.time.LocalDateTime.ofInstant(Instant.ofEpochMilli(1_700_000_000_123L),
+					java.time.ZoneId.systemDefault()), read(connection, handler, "1700000000123"));
+			assertEquals(java.time.LocalDateTime.ofInstant(Instant.EPOCH, java.time.ZoneId.systemDefault()),
+					read(connection, handler, "2440587.5"));
+			assertEquals(java.time.LocalDateTime.of(2026, 11, 17, 7, 18, 0),
+					read(connection, handler, "'2026-11-17T07:18'"));
+			assertEquals(java.time.LocalDateTime.of(2026, 11, 17, 0, 0, 0),
+					read(connection, handler, "'2026-11-17'"));
+			assertEquals(java.time.LocalDateTime.ofInstant(Instant.parse("2026-11-17T07:18:00Z"),
+					java.time.ZoneId.systemDefault()), read(connection, handler, "'2026-11-17 07:18:00Z'"));
 			assertNull(read(connection, handler, "NULL"));
 			assertThrows(SQLException.class, () -> read(connection, handler, "'not a date'"));
 		}

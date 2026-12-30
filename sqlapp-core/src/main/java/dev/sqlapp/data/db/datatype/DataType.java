@@ -878,7 +878,7 @@ public enum DataType {
 		}
 	},
 	/** 日付時刻 */
-	SMALLDATETIME(java.sql.JDBCType.TIMESTAMP, java.util.Date.class, MetaType.DATETIME) {
+	SMALLDATETIME(java.sql.JDBCType.TIMESTAMP, LocalDateTime.class, MetaType.DATETIME) {
 		@Override
 		public DataType getUpperSurrogate() {
 			return DATETIME;
@@ -896,11 +896,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new java.util.Date(Timestamp.valueOf(LocalDateTime.of(1970, 1, 1, 0, 0)).getTime());
+			return LocalDateTime.of(1970, 1, 1, 0, 0);
 		}
 	},
 	/** DATETIME */
-	DATETIME(java.sql.JDBCType.TIMESTAMP, java.util.Date.class, MetaType.DATETIME) {
+	DATETIME(java.sql.JDBCType.TIMESTAMP, LocalDateTime.class, MetaType.DATETIME) {
 		@Override
 		public DataType getUpperSurrogate() {
 			return TIMESTAMP;
@@ -928,11 +928,11 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return new java.util.Date(Timestamp.valueOf(LocalDateTime.of(1970, 1, 1, 0, 0)).getTime());
+			return LocalDateTime.of(1970, 1, 1, 0, 0);
 		}
 	},
 	/** TIMESTAMP */
-	TIMESTAMP(java.sql.JDBCType.TIMESTAMP, Timestamp.class, MetaType.DATETIME) {
+	TIMESTAMP(java.sql.JDBCType.TIMESTAMP, LocalDateTime.class, MetaType.DATETIME) {
 		@Override
 		public boolean isFixedSize() {
 			return true;
@@ -955,7 +955,7 @@ public enum DataType {
 
 		@Override
 		public Object getDefaultValue() {
-			return Timestamp.valueOf(LocalDateTime.of(1970, 1, 1, 0, 0));
+			return LocalDateTime.of(1970, 1, 1, 0, 0);
 		}
 	},
 	/** TIMESTAMP_WITH_TIMEZONE */
@@ -2366,8 +2366,10 @@ public enum DataType {
 			}
 		}
 		classTypeMap.put(Instant.class, DataType.DATETIME);
+		classTypeMap.put(java.util.Date.class, DataType.DATETIME);
 		classTypeMap.put(java.sql.Date.class, DataType.DATE);
 		classTypeMap.put(java.sql.Time.class, DataType.TIME);
+		classTypeMap.put(java.sql.Timestamp.class, DataType.TIMESTAMP);
 		classTypeMap.put(OffsetTime.class, DataType.TIME_WITH_TIMEZONE);
 		classTypeMap.put(OffsetDateTime.class, DataType.TIMESTAMP_WITH_TIMEZONE);
 		classTypeMap.put(ZonedDateTime.class, DataType.TIMESTAMP_WITH_TIMEZONE);

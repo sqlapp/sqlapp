@@ -209,6 +209,10 @@ public class MySqlBulkDataInputStream extends InputStream {
 					.format(timestamp.toInstant().atOffset(timestampOffset)).replace('T', ' ')
 					+ (explicitTimestampOffset ? "+00:00" : "");
 		}
+		if (value instanceof java.time.LocalDateTime dateTime)
+			return dev.sqlapp.data.converter.Converters.standard().convertString(dateTime);
+		if (value instanceof java.time.LocalTime time)
+			return dev.sqlapp.data.converter.Converters.standard().convertString(time);
 		if (value instanceof Boolean flag)
 			return flag ? "1" : "0";
 		if (value instanceof byte[] bytes)

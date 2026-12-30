@@ -240,6 +240,7 @@ public class Sybase extends Dialect {
 					.setDefaultValueLiteral("current_time()");
 		});
 		getDbDataTypes().addTimestamp("BIGDATETIME", type -> {
+			type.useSqlTimestamp();
 			// ASE TIMESTAMP is the row version type registered below.
 			type.clearColumnTypeMatchers().addColumnTypeMatcher("BIGDATETIME");
 			type.setLiteral("'", "'").setCreateFormat("BIGDATETIME").setDefaultPrecision(6).setMaxPrecision(6)
@@ -247,11 +248,13 @@ public class Sybase extends Dialect {
 		});
 		// SmallDateTime
 		getDbDataTypes().addSmallDateTime(type -> {
+			type.useSqlTimestamp();
 			type.setLiteral("{ts '", "'}").setCreateFormat("SMALLDATETIME")
 					.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});
 		// DateTime
 		getDbDataTypes().addDateTime(type -> {
+			type.useSqlTimestamp();
 			type.setLiteral("{ts '", "'}").setCreateFormat("DATETIME")
 					.setDefaultValueLiteral(getCurrentDateTimeFunction());
 		});

@@ -19,6 +19,10 @@
 
 package dev.sqlapp.data.db.datatype;
 
+import java.time.LocalDateTime;
+
+import dev.sqlapp.data.converter.Converters;
+
 /**
  * DATETIMEを表す型
  * 
@@ -41,6 +45,21 @@ public class DateTimeType extends AbstractNoSizeType<DateTimeType> {
 		this.setDataType(DataType.DATETIME);
 		this.initialize(dataTypeName);
 		this.setLiteral("{ts '", "'}");
+		this.setJdbcTypeHandler(new JavaTimeJdbcTypeHandler<>(this.getDataType().getJdbcType(), LocalDateTime.class,
+				Converters.standard().getConverter(LocalDateTime.class)));
+	}
+
+	/**
+	 * Exchanges values with the driver as {@link java.sql.Timestamp}, for drivers
+	 * that are not known to support {@link LocalDateTime}. Rows still hold
+	 * {@link LocalDateTime}.
+	 *
+	 * @return this
+	 */
+	public DateTimeType useSqlTimestamp() {
+		this.setJdbcTypeHandler(Converters.standard().getConverter(java.sql.Timestamp.class),
+				Converters.standard().getConverter(LocalDateTime.class));
+		return this;
 	}
 
 	/*

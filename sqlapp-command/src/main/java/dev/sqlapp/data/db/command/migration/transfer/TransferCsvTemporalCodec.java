@@ -81,8 +81,8 @@ final class TransferCsvTemporalCodec {
 			result = date.toString();
 		else if (column.getDataType() == DataType.TIME && value instanceof LocalTime time && time.getNano() == 0)
 			result = TIME.format(time);
-		else if (column.getDataType() == DataType.TIMESTAMP && value instanceof java.sql.Timestamp timestamp)
-			result = TIMESTAMP.format(timestamp.toLocalDateTime());
+		else if (column.getDataType() == DataType.TIMESTAMP && value instanceof LocalDateTime timestamp)
+			result = TIMESTAMP.format(timestamp);
 		else
 			throw new IllegalArgumentException("JDBC temporal value does not match its canonical Schema type.");
 		decode(column, result); // Ensure this runtime can represent the local fields without normalization.
@@ -113,10 +113,7 @@ final class TransferCsvTemporalCodec {
 			throw invalid();
 		if (local.getNano() % (int) Math.pow(10, 9 - column.getLength()) != 0)
 			throw invalid();
-		final var value = java.sql.Timestamp.valueOf(local);
-		if (!value.toLocalDateTime().equals(local))
-			throw invalid();
-		return value;
+		return local;
 	}
 
 	private static IllegalArgumentException invalid() {

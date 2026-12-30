@@ -92,12 +92,11 @@ is to convert whenever a reasonable value exists rather than reject input.
   information are interpreted in the JVM default time zone, which must remain
   configurable, not in fixed UTC. See [time zone values](time-zone-values.md).
   (2026-11)
-- `DATE` values are `LocalDate`, so calendar dates do not carry a hidden time zone.
-  A dialect whose driver is not known to support `LocalDate` exchanges `java.sql.Date`
-  with the driver through `DateType.useSqlDate()`. (2026-12)
-- `TIME` values are `LocalTime`, because `java.sql.Time` drops fractional seconds. A
-  dialect whose driver is not known to support `LocalTime` exchanges `java.sql.Time`
-  with the driver through `TimeType.useSqlTime()`. (2026-12)
+- `DATE`, `TIME`, `TIMESTAMP`, `DATETIME` and `SMALLDATETIME` values are `LocalDate`,
+  `LocalTime` and `LocalDateTime`, so local dates and times do not carry a hidden time
+  zone or drop fractional seconds. A dialect whose driver is not known to support the
+  `java.time` class exchanges `java.sql.Date`, `java.sql.Time` or `java.sql.Timestamp`
+  with the driver through `useSqlDate()`, `useSqlTime()` or `useSqlTimestamp()`. (2026-12)
 - `Sequence` `nextValue`, including identity `nextValue`, means "the next value
   to be issued" in every dialect. It is excluded from the default schema diff;
   a full comparison can include it. After a transfer, sequence counters are

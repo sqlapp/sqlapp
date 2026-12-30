@@ -290,8 +290,7 @@ class MdbFileLoaderTest {
 		assertEquals(1.25f, ((Number) row.get("単精度")).floatValue());
 		assertEquals(2.5d, ((Number) row.get("倍精度")).doubleValue());
 		assertEquals(new BigDecimal("98765.432"), row.get("小数"));
-		final Date dateTimeValue = row.get("日時");
-		assertEquals(timestamp, LocalDateTime.ofInstant(dateTimeValue.toInstant(), ZoneId.systemDefault()));
+		assertEquals(timestamp, row.get("日時"));
 		assertTrue(row.get("バイナリ") instanceof byte[]);
 		assertFalse(rows.hasNext());
 	}

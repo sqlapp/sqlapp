@@ -6,7 +6,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.NoSuchElementException;
@@ -169,9 +169,9 @@ public final class ParquetRowIteratorHandler extends AbstractRowIteratorHandler 
 			throw ParquetFiles.unsupported(column, "target text length exceeded");
 		if (value instanceof byte[] bytes && column.getLength() != null && bytes.length > column.getLength())
 			throw ParquetFiles.unsupported(column, "target binary length exceeded");
-		if (value instanceof Timestamp timestamp && column.getScale() != null && column.getScale() < 9) {
+		if (value instanceof LocalDateTime timestamp && column.getScale() != null && column.getScale() < 9) {
 			int scale = column.getScale();
-			if (scale < 0 || timestamp.getNanos() % (int) Math.pow(10, 9 - scale) != 0)
+			if (scale < 0 || timestamp.getNano() % (int) Math.pow(10, 9 - scale) != 0)
 				throw ParquetFiles.unsupported(column, "target timestamp precision would lose data");
 		}
 	}
