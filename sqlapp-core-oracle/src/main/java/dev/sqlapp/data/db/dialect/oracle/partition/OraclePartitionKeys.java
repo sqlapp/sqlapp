@@ -108,6 +108,23 @@ public final class OraclePartitionKeys {
 	}
 
 	/**
+	 * Resolves the initialization key for a non-partitioned column on Oracle 12.2+.
+	 */
+	public static Key forInitialization(Column column) {
+		if (column == null) {
+			return null;
+		}
+		DataType dataType = column.getDataType();
+		if (dataType == DataType.DATE || dataType == DataType.DATETIME) {
+			return new Key(column, Key.Kind.DATE);
+		}
+		if (dataType == DataType.TIMESTAMP) {
+			return new Key(column, Key.Kind.TIMESTAMP);
+		}
+		return null;
+	}
+
+	/**
 	 * Recognizes the RANGE partition key of an Oracle table.
 	 *
 	 * @param parent partitioned table
@@ -115,13 +132,23 @@ public final class OraclePartitionKeys {
 	 * @throws PartitionKey.UnsupportedKeyException when the key is not supported
 	 */
 	public static Key recognize(Table parent) {
+		return recognize(parent, false);
+	}
+
+	/**
+	 * Recognizes the RANGE partition key of an Oracle table, optionally allowing
+	 * {@code HASH} subpartitioning when verified separately.
+	 */
+	public static Key recognize(Table parent, boolean allowHashSubpartition) {
 		Partitioning partitioning = parent.getPartitioning();
 		if (partitioning == null || partitioning.getPartitioningType() != PartitioningType.Range) {
 			throw new PartitionKey.UnsupportedKeyException("Oracle partition maintenance requires RANGE partitioning");
 		}
 		if (partitioning.getSubPartitioningType() != null) {
-			throw new PartitionKey.UnsupportedKeyException(
-					"Oracle partition maintenance does not support composite partitioning");
+			if (!allowHashSubpartition || partitioning.getSubPartitioningType() != PartitioningType.Hash) {
+				throw new PartitionKey.UnsupportedKeyException(
+						"Oracle partition maintenance does not support composite partitioning unless subpartitionBy (HASH) is configured");
+			}
 		}
 		if (!CommonUtils.isEmpty(partitioning.getSpecifics().get("INTERVAL"))
 				|| !CommonUtils.isEmpty(partitioning.getSpecifics().get("oracle.partition.interval"))) {
