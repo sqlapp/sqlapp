@@ -238,6 +238,8 @@ class PostgresPartitionInitializeTest {
 			Table leaf = new Table("events_p202606_h" + i);
 			leaf.setSchemaName("public");
 			leaf.setPartitionParent(period, null, null);
+			leaf.getSpecifics().put(dev.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader.PARTITION_BOUND_SPECIFIC,
+					"FOR VALUES WITH (modulus 4, remainder " + i + ")");
 			all[2 + i] = leaf;
 		}
 
@@ -323,10 +325,14 @@ class PostgresPartitionInitializeTest {
 			Table oldLeaf = new Table("events_p202603_h" + i);
 			oldLeaf.setSchemaName("public");
 			oldLeaf.setPartitionParent(expiredPeriod, null, null);
+			oldLeaf.getSpecifics().put(dev.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader.PARTITION_BOUND_SPECIFIC,
+					"FOR VALUES WITH (modulus 4, remainder " + i + ")");
 			all[3 + i] = oldLeaf;
 			Table curLeaf = new Table("events_p202606_h" + i);
 			curLeaf.setSchemaName("public");
 			curLeaf.setPartitionParent(currentPeriod, null, null);
+			curLeaf.getSpecifics().put(dev.sqlapp.data.db.dialect.postgres.metadata.Postgres100TableReader.PARTITION_BOUND_SPECIFIC,
+					"FOR VALUES WITH (modulus 4, remainder " + i + ")");
 			all[7 + i] = curLeaf;
 		}
 

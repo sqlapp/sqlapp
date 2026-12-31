@@ -103,7 +103,7 @@ public class OraclePartitionDdlFactory implements PartitionDdlFactory {
 		sql.alter().table().space().name(table, true)._add(" MODIFY PARTITION BY RANGE (")
 				._add(dialect.quote(col.getName()))._add(")");
 		if (policy.subpartitionBy() != null) {
-			sql._add(" SUBPARTITION BY HASH (")._add(dialect.quote(policy.subpartitionBy().column()))
+			sql._add(" SUBPARTITION BY HASH (")._add(dialect.quote(policy.subpartitionBy().resolveColumn(table).getName()))
 					._add(") SUBPARTITIONS ")._add(policy.subpartitionBy().count());
 		}
 		sql._add(" (");

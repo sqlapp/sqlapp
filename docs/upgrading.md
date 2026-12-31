@@ -7,6 +7,28 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Partition initialization and subpartition validation
+
+PostgreSQL empty-table initialization now restores outgoing foreign keys,
+ownership and table/column grants, including grant options, before dropping the
+original table. Default privileges of the maintenance role are removed from the
+replacement and its new partition tree. Grants issued by non-owners block
+initialization with `INITIALIZATION_BLOCKED`; have the table owner reissue them
+first rather than losing their grant chains.
+
+Subpartition validation rejects multi-column keys and expressions that were
+previously accepted by comparing only the first element. PostgreSQL also rejects
+missing or mixed-modulus hash bounds and distinguishes case-sensitive quoted
+columns. A case-insensitive spelling is still accepted when it resolves uniquely.
+Existing PostgreSQL Schema fixtures must retain the actual hash bounds of leaves.
+These mismatches report `KEY_MISMATCH`; policy YAML and Schema XML formats are
+unchanged. `SubpartitionPolicy.resolveColumn` is an additive API for the same
+unambiguous column resolution used by initialization and validation.
+
+Reconnection verification of initialization checks the key, subpartitioning and
+initial periods instead of treating an empty creation list as success. Review
+earlier initialization runs reported successful after a connection failure.
+
 ## MySQL user provisioning
 
 MySQL 5.6.4+ now generates CREATE/DROP for User objects. Supply explicitly

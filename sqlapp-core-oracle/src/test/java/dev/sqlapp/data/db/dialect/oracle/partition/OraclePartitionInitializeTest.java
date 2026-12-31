@@ -122,6 +122,35 @@ class OraclePartitionInitializeTest {
 	}
 
 	@Test
+	void rejectsMultipleHashKeyColumnsAndDistinguishesQuotedIdentifiers() {
+		Catalog catalog = catalogWithEvents(DataType.TIMESTAMP);
+		Table table = catalog.getSchemas().get("APP").getTables().get("EVENTS");
+		Partitioning part = new Partitioning(PartitioningType.Range);
+		part.getPartitioningColumns().add("CREATED_AT");
+		part.setSubPartitioningType(PartitioningType.Hash);
+		part.getSubPartitioningColumns().add("TENANT_ID");
+		part.setSubPartitionSize(4);
+		table.setPartitioning(part);
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "APP", "EVENTS", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "CREATED_AT", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "TENANT_ID", 4));
+		OraclePartitionInspector inspector = new OraclePartitionInspector();
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).isEmpty());
+		part.getSubPartitioningColumns().add("ID");
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).stream()
+				.anyMatch(i -> i.code() == Code.KEY_MISMATCH));
+		part.getSubPartitioningColumns().clear();
+		part.getSubPartitioningColumns().addExpression("TENANT_ID");
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).stream()
+				.anyMatch(i -> i.code() == Code.KEY_MISMATCH));
+		part.getSubPartitioningColumns().clear();
+		part.getSubPartitioningColumns().add("tenant_id");
+		table.getColumns().add(new Column("tenant_id").setDataType(DataType.INT));
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).stream()
+				.anyMatch(i -> i.code() == Code.KEY_MISMATCH));
+	}
+
+	@Test
 	void plansDropPartitionForExpiredSubpartitionedPeriodAndRejectsDetach() {
 		Catalog catalog = catalogWithEvents(DataType.TIMESTAMP);
 		Table table = catalog.getSchemas().get("APP").getTables().get("EVENTS");

@@ -137,14 +137,20 @@ public class OraclePartitionInspector implements PartitionInspector {
 			return issues;
 		}
 		String actualCol = null;
-		if (!partitioning.getSubPartitioningColumns().isEmpty()) {
+		if (partitioning.getSubPartitioningColumns().size() == 1) {
 			ReferenceColumn rc = partitioning.getSubPartitioningColumns().get(0);
-			actualCol = rc.isExpression() ? rc.getExpression() : rc.getName();
-			if (actualCol != null) {
-				actualCol = actualCol.replace("\"", "").trim();
+			if (!rc.isExpression()) {
+				actualCol = rc.getName();
 			}
 		}
-		if (actualCol == null || !actualCol.equalsIgnoreCase(expected.column())) {
+		String expectedColumn;
+		try {
+			expectedColumn = expected.resolveColumn(parent).getName();
+		} catch (IllegalArgumentException e) {
+			return List.of(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.KEY_MISMATCH, null, null, e.getMessage()));
+		}
+		if (!expectedColumn.equals(actualCol)) {
 			issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR, PartitionPlanIssue.Code.KEY_MISMATCH,
 					null, null, "Policy subpartitionBy.column expects " + expected.column() + " on " + parent.getName()
 							+ ", but table subpartitions on " + actualCol));

@@ -149,6 +149,13 @@ public class PostgresPartitionInspector implements PartitionInspector {
 			}
 			return issues;
 		}
+		String expectedColumn;
+		try {
+			expectedColumn = expected.resolveColumn(parent).getName();
+		} catch (IllegalArgumentException e) {
+			return List.of(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+					PartitionPlanIssue.Code.KEY_MISMATCH, null, null, e.getMessage()));
+		}
 		for (Table child : children) {
 			Partitioning sub = child.getPartitioning();
 			if (sub == null || sub.getPartitioningType() != PartitioningType.Hash) {
@@ -159,25 +166,39 @@ public class PostgresPartitionInspector implements PartitionInspector {
 				continue;
 			}
 			String actualCol = null;
-			if (!sub.getPartitioningColumns().isEmpty()) {
+			if (sub.getPartitioningColumns().size() == 1) {
 				ReferenceColumn rc = sub.getPartitioningColumns().get(0);
-				actualCol = rc.isExpression() ? rc.getExpression() : rc.getName();
-				if (actualCol != null) {
-					actualCol = actualCol.replace("\"", "").trim();
+				if (!rc.isExpression()) {
+					actualCol = rc.getName();
 				}
 			}
-			if (actualCol == null || !actualCol.equalsIgnoreCase(expected.column())) {
+			if (!expectedColumn.equals(actualCol)) {
 				issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
 						PartitionPlanIssue.Code.KEY_MISMATCH, child.getName(), null,
 						"Policy subpartitionBy.column expects " + expected.column() + " on " + child.getName()
 								+ ", but found " + actualCol));
 			}
-			int leafCount = directChildren(child, tables).size();
+			List<Table> leaves = directChildren(child, tables);
+			int leafCount = leaves.size();
 			if (leafCount != expected.count()) {
 				issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
 						PartitionPlanIssue.Code.KEY_MISMATCH, child.getName(), null,
 						"Policy subpartitionBy.count expects " + expected.count() + " hash leaves on "
 								+ child.getName() + ", but found " + leafCount));
+			}
+			Set<Integer> remainders = new java.util.HashSet<>();
+			for (Table leaf : leaves) {
+				PartitionBound bound = PostgresPartitionBoundParser.parse(expression(leaf, leaf.getPartitionParent()));
+				if (leaf.getPartitioning() != null || bound == null || bound.type() != PartitionBound.Type.HASH
+						|| !Integer.valueOf(expected.count()).equals(bound.modulus()) || bound.remainder() == null
+						|| bound.remainder() < 0 || bound.remainder() >= expected.count()
+						|| !remainders.add(bound.remainder())) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.KEY_MISMATCH, leaf.getName(), null,
+							"Hash leaf " + leaf.getName() + " must have a distinct remainder in [0, "
+									+ expected.count() + ") with MODULUS " + expected.count()
+									+ " and no further subpartitioning"));
+				}
 			}
 		}
 		return issues;

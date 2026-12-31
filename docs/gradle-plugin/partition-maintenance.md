@@ -104,6 +104,14 @@ matches the policy. Unknown keys, values of the wrong type and missing values
 are errors. Every error is reported with its place, such as
 `policies[1].retention`, and the database is not read until the file is valid.
 
+Subpartition policies require exactly one column, not a multi-column key or an
+expression. Column resolution prefers the exact Schema name; a spelling that
+differs only in case is accepted only when unambiguous. Oracle and PostgreSQL
+compare the resolved column identity, preserving case-sensitive quoted names.
+PostgreSQL also requires every leaf to have `MODULUS` equal to the configured
+count, with distinct `REMAINDER` values covering the entire hash space. Missing,
+unreadable or mixed-modulus bounds report `KEY_MISMATCH`.
+
 ### Periods and bounds
 
 - The plan covers the current period and `ahead` periods after it. With
@@ -213,6 +221,18 @@ partitions:
   `generateDiffSql`) preserve DB-side partitioning by default even when the
   source schema definition stays an ordinary `CREATE TABLE` (see
   [Upgrading](../upgrading.md)).
+- **PostgreSQL recreation**: Outgoing foreign keys are recreated with their
+  modeled options before the old table is dropped; virtual foreign keys remain
+  logical only. The original owner and table/column grants, including grant
+  options, are restored in the same transaction. Replacement tables do not gain
+  extra default privileges; newly created period tables and hash leaves belong
+  to the original owner. Grants issued by a non-owner are reported as
+  `INITIALIZATION_BLOCKED` before DDL, since their grant chains cannot be replayed
+  faithfully; have the owner reissue those grants before initialization.
+- **Unknown initialization result**: After a lost connection or unknown commit,
+  verification checks the range key, subpartition configuration and every
+  initial period. It reports `VERIFIED_NOT_APPLIED` when the original empty
+  table is unchanged, or `NEEDS_REVIEW` for partial or mismatched partitioning.
 - **Dialect support**:
   - **MySQL 8.0+ / MariaDB 10.5+** (and Aurora MySQL): `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)` (`HASH` for integer columns, `KEY` for supported non-integer columns; existing `HASH` and `KEY` subpartitioned tables are both accepted). Expired subpartitioned periods support period-level `DROP_PARTITION` (with `PARTITION_DROP` allowed); `DETACH` is rejected with `UNSUPPORTED_OPERATION` without falling back.
   - **TiDB 7.5+**: `ALTER TABLE ... PARTITION BY RANGE ... (...)` on empty tables (`subpartitionBy` is `UNSUPPORTED_OPERATION`).
@@ -651,7 +671,8 @@ drops expired ones (checked on 8.0, 8.4 and 9). Name the table
 | `RANGE (YEAR(col))` | `DATE` or `DATETIME` | `YEAR` without `yearStartMonth` |
 | `RANGE (EXTRACT(YEAR_MONTH FROM col))` | `DATE` or `DATETIME` | `MONTH` or longer |
 
-Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
+Other range keys and several range key columns are `UNSUPPORTED_KEY`.
+Single-column HASH/KEY subpartitions require a matching `subpartitionBy` policy.
 
 - A MySQL partition has only an upper bound, and new partitions can be added
   only above the highest one. They are added with
@@ -866,7 +887,8 @@ partitions:
 ```
 
 - Only single-column `RANGE` partitioning on `DATE` or `TIMESTAMP` (without time
-  zone) is supported. Composite partitioning (subpartitions), interval-partitioned
+  zone), optionally with single-column `HASH` subpartitioning matching
+  `subpartitionBy`, is supported. Other subpartition strategies, interval-partitioned
   tables (managed automatically by Oracle), expression keys, multi-column keys,
   `TIMESTAMP WITH [LOCAL] TIME ZONE` and table-level compressed partitioned
   tables are reported as `UNSUPPORTED` / `UNSUPPORTED_OPERATION`.

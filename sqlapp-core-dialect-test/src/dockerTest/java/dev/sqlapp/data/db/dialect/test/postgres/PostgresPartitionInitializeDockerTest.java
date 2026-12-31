@@ -67,6 +67,98 @@ class PostgresPartitionInitializeDockerTest {
 	}
 
 	@Test
+	void preservesForeignKeysOwnerAndAclWithoutLeakingDefaultPrivileges() throws Exception {
+		PGSimpleDataSource ds = dataSource();
+		String suffix = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 12);
+		String schema = "init_acl_" + suffix;
+		String owner = "init_owner_" + suffix;
+		String app = "init_app_" + suffix;
+		String defaults = "init_default_" + suffix;
+		LocalDate month = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		try {
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				st.execute("CREATE ROLE " + owner);
+				st.execute("CREATE ROLE " + app);
+				st.execute("CREATE ROLE " + defaults);
+				st.execute("CREATE SCHEMA " + schema + " AUTHORIZATION " + owner);
+				st.execute("GRANT USAGE ON SCHEMA " + schema + " TO " + app + ", " + defaults);
+				st.execute("SET ROLE " + owner);
+				st.execute("CREATE TABLE " + schema + ".tenants (id INT PRIMARY KEY)");
+				st.execute("INSERT INTO " + schema + ".tenants VALUES (1)");
+				st.execute("CREATE TABLE " + schema + ".events (id BIGINT NOT NULL, created_at DATE NOT NULL, "
+						+ "tenant_id INT NOT NULL, payload TEXT, PRIMARY KEY(id, created_at, tenant_id), "
+						+ "CONSTRAINT fk_tenant FOREIGN KEY (tenant_id) REFERENCES " + schema + ".tenants(id))");
+				st.execute("GRANT SELECT, INSERT ON " + schema + ".events TO " + app + " WITH GRANT OPTION");
+				st.execute("GRANT UPDATE(payload) ON " + schema + ".events TO " + app + " WITH GRANT OPTION");
+				st.execute("RESET ROLE");
+				st.execute("ALTER DEFAULT PRIVILEGES IN SCHEMA " + schema + " GRANT DELETE ON TABLES TO " + defaults);
+			}
+			File policyFile = directory.resolve("pg-init-acl.yaml").toFile();
+			Files.writeString(policyFile.toPath(), """
+					partitions:
+					  - id: init-acl
+					    table: %s.events
+					    partitionBy: created_at
+					    subpartitionBy:
+					      type: HASH
+					      column: tenant_id
+					      count: 4
+					    interval: MONTH
+					    timeZone: UTC
+					    ahead: 1
+					""".formatted(schema), StandardCharsets.UTF_8);
+			ApplyMaintenanceCommand command = new ApplyMaintenanceCommand();
+			command.setDataSource(ds);
+			command.setPolicyFile(policyFile);
+			command.setRunDirectory(directory.resolve("acl-runs").toFile());
+			command.run();
+			assertEquals(Status.APPLIED, command.getPartitionResult().results().getFirst().status());
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				try (ResultSet rs = st.executeQuery("SELECT pg_get_userbyid(c.relowner), "
+						+ "has_table_privilege('" + app + "', c.oid, 'SELECT WITH GRANT OPTION'), "
+						+ "has_table_privilege('" + app + "', c.oid, 'INSERT WITH GRANT OPTION'), "
+						+ "has_column_privilege('" + app + "', c.oid, 'payload', 'UPDATE WITH GRANT OPTION'), "
+						+ "has_column_privilege('" + app + "', c.oid, 'tenant_id', 'UPDATE'), "
+						+ "has_table_privilege('" + defaults + "', c.oid, 'DELETE') "
+						+ "FROM pg_class c WHERE c.oid = '" + schema + ".events'::regclass")) {
+					assertTrue(rs.next());
+					assertEquals(owner, rs.getString(1));
+					assertTrue(rs.getBoolean(2));
+					assertTrue(rs.getBoolean(3));
+					assertTrue(rs.getBoolean(4));
+					assertTrue(!rs.getBoolean(5));
+					assertTrue(!rs.getBoolean(6));
+				}
+				try (ResultSet rs = st.executeQuery("WITH RECURSIVE tree(id) AS ("
+						+ "SELECT '" + schema + ".events'::regclass::oid UNION ALL "
+						+ "SELECT i.inhrelid FROM pg_inherits i JOIN tree t ON i.inhparent = t.id) "
+						+ "SELECT COUNT(*) FROM tree t JOIN pg_class c ON c.oid = t.id "
+						+ "WHERE pg_get_userbyid(c.relowner) <> '" + owner + "' "
+						+ "OR has_table_privilege('" + defaults + "', c.oid, 'DELETE')")) {
+					assertTrue(rs.next());
+					assertEquals(0, rs.getInt(1));
+				}
+				var failure = assertThrows(java.sql.SQLException.class, () -> st.execute("INSERT INTO " + schema
+						+ ".events VALUES (1, '" + month + "', 999, 'invalid reference')"));
+				assertEquals("23503", failure.getSQLState());
+				st.execute("SET ROLE " + app);
+				st.execute("INSERT INTO " + schema + ".events VALUES (1, '" + month + "', 1, 'valid reference')");
+				try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + schema + ".events")) {
+					assertTrue(rs.next());
+					assertEquals(1, rs.getInt(1));
+				}
+			}
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement st = conn.createStatement()) {
+				st.execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
+				st.execute("DROP ROLE IF EXISTS " + defaults);
+				st.execute("DROP ROLE IF EXISTS " + app);
+				st.execute("DROP ROLE IF EXISTS " + owner);
+			}
+		}
+	}
+
+	@Test
 	void initializesEmptyTableWithHashSubpartitionsAndAddsAheadPeriod() throws Exception {
 		PGSimpleDataSource ds = dataSource();
 		LocalDate month = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);

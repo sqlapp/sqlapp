@@ -144,7 +144,7 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		periodBuilder.create().table().space().name(partition, true);
 		periodBuilder._add(" PARTITION OF ").name(parent, true).space();
 		appendBound(bound, periodBuilder);
-		periodBuilder._add(" PARTITION BY HASH (")._add(columnName(sub.column()))._add(")");
+		periodBuilder._add(" PARTITION BY HASH (")._add(columnName(sub.resolveColumn(parent).getName()))._add(")");
 		ops.add(new SqlOperation(periodBuilder.toString(), SqlType.ADD_PARTITION, partition));
 		for (int i = 0; i < sub.count(); i++) {
 			Table leaf = new Table(partition.getName() + "_h" + i);
@@ -227,6 +227,7 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 				ops.addAll(registry.createSql(fk, SqlType.CREATE));
 			}
 		}
+		ops.add(PostgresPartitionInitialization.restoreSecurity(dialect, table, oldTable));
 		PostgresSqlBuilder dropOld = createSqlBuilder();
 		dropOld._add("DROP TABLE ").name(oldTable, true);
 		ops.add(new SqlOperation(dropOld.toString(), SqlType.DROP, oldTable));

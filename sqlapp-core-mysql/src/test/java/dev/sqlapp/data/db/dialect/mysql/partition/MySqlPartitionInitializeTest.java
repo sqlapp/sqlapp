@@ -220,6 +220,29 @@ class MySqlPartitionInitializeTest {
 	}
 
 	@Test
+	void rejectsMultipleSubpartitionKeyColumnsAndExpressions() {
+		Table table = plainEvents("datetime", true);
+		Partitioning part = new Partitioning(PartitioningType.RangeColumns);
+		part.getPartitioningColumns().add("created_at");
+		part.setSubPartitioningType(PartitioningType.Key);
+		part.getSubPartitioningColumns().add("tenant_id");
+		part.setSubPartitionSize(4);
+		table.setPartitioning(part);
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "shop", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		MySqlPartitionInspector inspector = new MySqlPartitionInspector();
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).isEmpty());
+		part.getSubPartitioningColumns().add("id");
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).stream()
+				.anyMatch(i -> i.code() == Code.KEY_MISMATCH));
+		part.getSubPartitioningColumns().clear();
+		part.getSubPartitioningColumns().addExpression("tenant_id");
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).stream()
+				.anyMatch(i -> i.code() == Code.KEY_MISMATCH));
+	}
+
+	@Test
 	void supportsExistingKeySubpartitionedTableAndRejectsLinearKey() {
 		Table table = plainEvents("datetime", true);
 		table.getColumns().get("tenant_id").setDataType(DataType.VARCHAR).setDataTypeName("varchar(36)");

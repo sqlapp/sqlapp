@@ -205,11 +205,10 @@ public class MySqlPartitionInspector implements PartitionInspector {
 			return issues;
 		}
 		String actualSubCol = null;
-		if (!partitioning.getSubPartitioningColumns().isEmpty()) {
+		if (partitioning.getSubPartitioningColumns().size() == 1) {
 			ReferenceColumn rc = partitioning.getSubPartitioningColumns().get(0);
-			actualSubCol = rc.isExpression() ? rc.getExpression() : rc.getName();
-			if (actualSubCol != null) {
-				actualSubCol = actualSubCol.replace("`", "").trim();
+			if (!rc.isExpression()) {
+				actualSubCol = rc.getName();
 			}
 		}
 		if (actualSubCol == null || !actualSubCol.equalsIgnoreCase(expected.column())) {

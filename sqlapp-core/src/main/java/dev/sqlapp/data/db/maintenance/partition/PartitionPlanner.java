@@ -1261,10 +1261,10 @@ public class PartitionPlanner {
 					List.of());
 		}
 		if (policy.subpartitionBy() != null) {
-			Column subCol = findColumn(parent, policy.subpartitionBy().column());
-			if (subCol == null) {
-				issues.add(error(Code.UNSUPPORTED_KEY, null, null, "subpartitionBy column not found on "
-						+ parent.getName() + ": " + policy.subpartitionBy().column()));
+			try {
+				policy.subpartitionBy().resolveColumn(parent);
+			} catch (IllegalArgumentException e) {
+				issues.add(error(Code.UNSUPPORTED_KEY, null, null, e.getMessage()));
 				return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
 						issues, List.of());
 			}

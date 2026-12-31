@@ -82,6 +82,13 @@ CREATE TABLE public.events (
 
 表がすでにパーティション化されている場合、パーティションのキーとその型は表から決まります。`partitionBy`（および `subpartitionBy`）を指定すると、表がポリシーと一致しているかを検証します。未知のキー、型の誤り、足りない値はエラーです。エラーはすべて、`policies[1].retention` のように場所付きで報告され、ファイルが正しくなるまでデータベースは読みません。
 
+サブパーティションのポリシーでは、複数列キーや式ではなく、単一列を指定します。
+列はSchema上の名前との完全一致を優先し、大小文字だけ異なる表記は一意に解決できる場合だけ受け入れます。
+OracleとPostgreSQLでは、解決した列の識別子を比較し、引用識別子の大小文字を区別します。
+PostgreSQLでは、すべての葉の `MODULUS` が設定した分割数に等しく、重複しない `REMAINDER` で
+ハッシュ空間全体を覆う必要もあります。境界が欠落・読取不能、またはmodulusが混在する場合は
+`KEY_MISMATCH` を報告します。
+
 ### 区間と境界 {#periods-and-bounds}
 
 - 計画の対象は、現在の区間と、その後の `ahead` 個の区間です。`MONTH`、`ahead: 3` で 2026-12-05 に実行すると、区間は 2026-12、2027-01、2027-02、2027-03 です。過去の足りない区間は補いません。
@@ -138,6 +145,14 @@ partitions:
 - **空テーブルの保護**: 初期化は空テーブルに対してのみ実行されます。行が存在する表は計画時・適用時ともに `TABLE_NOT_EMPTY` で失敗します。`applyMaintenance` の実行時は、排他ロックを取得したうえで DDL 実行直前にもう一度空であることを確認します。
 - **キーと制約の整合**: 主キーや一意制約・一意インデックスは `partitionBy`（および設定時は `subpartitionBy.column`）を含んでいる必要があります。
 - **スキーマ差分の維持**: 初期化後は、定義側のスキーマが通常の `CREATE TABLE` のままでも、スキーマ比較（`diffSchemaXml`、`generateDiffSql`）は既定で DB 側のパーティション構成を維持します（[アップグレード](../upgrading.md)を参照）。
+- **PostgreSQLの再作成**: 旧テーブルを削除する前に、外向きの外部キーをモデル化されたオプションとともに再作成します。
+  仮想外部キーは論理上の定義だけを維持します。元の所有者と、付与オプションを含むテーブル・列の権限を
+  同じトランザクション内で復元します。再作成した表に余分な既定権限を加えず、新規の期間テーブルと
+  HASHの葉も元の所有者に所属させます。所有者以外が付与元となる権限は、その権限チェーンを正確に再現できないため、
+  DDL前に `INITIALIZATION_BLOCKED` として報告します。初期化前に所有者から権限を再付与してください。
+- **初期化結果が不明な場合**: 接続断やコミット結果不明の後は、RANGEキー、サブパーティション構成、
+  すべての初期期間を検証します。元の空テーブルが変わっていなければ `VERIFIED_NOT_APPLIED`、
+  部分適用や構成の不一致があれば `NEEDS_REVIEW` を報告します。
 - **Dialect ごとの対応**:
   - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)`（整数列には `HASH`、対応する非整数列には `KEY` を使用し、既存の `HASH` / `KEY` サブパーティション表をどちらも受け入れます）。期限切れのサブパーティション付き期間は期間単位の `DROP_PARTITION`（`PARTITION_DROP` の許可が必要）に対応します。`DETACH` は自動フォールバックせず `UNSUPPORTED_OPERATION` として拒否されます。
   - **TiDB 7.5+**: 空テーブルに対する `ALTER TABLE ... PARTITION BY RANGE ... (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
@@ -408,7 +423,8 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 | `RANGE (YEAR(col))` | `DATE` または `DATETIME` | `yearStartMonth` なしの `YEAR` |
 | `RANGE (EXTRACT(YEAR_MONTH FROM col))` | `DATE` または `DATETIME` | `MONTH` 以上 |
 
-ほかのキー、複数列のキー、サブパーティションは `UNSUPPORTED_KEY` です。
+ほかのRANGEキー、複数列のRANGEキーは `UNSUPPORTED_KEY` です。
+単一列のHASH/KEYサブパーティションには、一致する `subpartitionBy` ポリシーが必要です。
 
 - MySQL のパーティションには上限しかなく、新しいパーティションは最も高い上限より上にしか追加できません。`ALTER TABLE ... ALGORITHM=INPLACE, LOCK=NONE, ADD PARTITION` で追加するので、書き込みは止まりません。最も高い上限と現在の区間の間に抜けている区間は、先に 1 区間 1 パーティションで作ります。ポリシーが保つ数より多く抜けていれば、表を止めます（`PERIODS_MISSING`）。
 - `MAXVALUE` パーティションがないと、MySQL は最も高い上限より上の行を拒否します（エラー 1526）。2 回の実行の間を余裕をもって覆う `ahead` を選んでください。たとえば月単位で毎日実行するなら `ahead: 3` です。
@@ -509,7 +525,7 @@ partitions:
           months: 3
 ```
 
-- 対象は `DATE` または `TIMESTAMP`（タイムゾーンなし）の単一列による `RANGE` パーティション分割のみです。コンポジットパーティション（サブパーティション）、インターバルパーティション表（Oracle が自動管理するため）、式のキー、複数列のキー、`TIMESTAMP WITH [LOCAL] TIME ZONE`、表レベルの圧縮が有効なパーティション表は `UNSUPPORTED` / `UNSUPPORTED_OPERATION` として報告します。
+- 対象は `DATE` または `TIMESTAMP`（タイムゾーンなし）の単一列による `RANGE` パーティション分割で、任意で `subpartitionBy` と一致する単一列の `HASH` サブパーティションを指定できます。ほかのサブパーティション方式、インターバルパーティション表（Oracle が自動管理するため）、式のキー、複数列のキー、`TIMESTAMP WITH [LOCAL] TIME ZONE`、表レベルの圧縮が有効なパーティション表は `UNSUPPORTED` / `UNSUPPORTED_OPERATION` として報告します。
 - パーティションは上限のみを持ちます（`VALUES LESS THAN`）。新しいパーティションは Oracle のパーティション保守 DDL パスを再利用して、最も高い上限より上に `ALTER TABLE ... ADD PARTITION` で追加します。
 - `MAXVALUE` パーティションがある場合は `ALTER TABLE ... SPLIT PARTITION` で新しいパーティションを作成します（ローカル索引は `UPDATE INDEXES`、索引構成表では `UPDATE GLOBAL INDEXES` で維持します）。`MAXVALUE` パーティション内の行は `ROWNUM <= maxRows + 1` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`PARTITION_DEFAULT_ROW_MOVE` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
 - Oracle の DDL 文はそれぞれ自動コミットするため、作成と切り離しはデータベーストランザクションの外で実行します。

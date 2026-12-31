@@ -138,10 +138,26 @@ class PostgresPartitionApplySupportTest {
 						yield last[0] != null && (Boolean) last[0];
 					}
 					case "wasNull" -> last[0] == null;
+					case "getArray" -> row[(Integer) args[0] - 1];
 					case "close" -> null;
 					default -> throw new UnsupportedOperationException(method.getName());
 					});
 		}
+	}
+
+	@Test
+	void blocksGrantChainsThatCannotBeReplayedWithoutChangingTheirGrantor() throws SQLException {
+		var table = new dev.sqlapp.data.schemas.Table("events");
+		table.setSchemaName("public");
+		var policy = new dev.sqlapp.data.db.maintenance.partition.PartitionPolicy("events", "public", "events",
+				dev.sqlapp.data.db.maintenance.partition.PartitionInterval.MONTH, java.time.ZoneOffset.UTC,
+				1, null, null, null, null, null);
+		Scripted ordinary = new Scripted((sql, p) -> Answer.row(null, null, false, null, null, null, null, null, false));
+		assertTrue(support.checkInitializeBlockers(ordinary.connection(), table, policy).isEmpty());
+		Scripted chain = new Scripted((sql, p) -> Answer.row(null, null, false, null, null, null, null, null, true));
+		assertTrue(support.checkInitializeBlockers(chain.connection(), table, policy).stream()
+				.anyMatch(i -> i.code() == dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code.INITIALIZATION_BLOCKED
+						&& i.message().contains("grant chain")));
 	}
 
 	@Test

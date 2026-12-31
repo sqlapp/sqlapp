@@ -2068,6 +2068,9 @@ public class PartitionApplier {
 				if (parentTable == null) {
 					return review(uncertain, "The table cannot be read after the commit");
 				}
+				if (current.plan().initialization() != null) {
+					return verifyInitialization(context, connection, catalog, parentTable, policy, current, uncertain);
+				}
 				List<ExistingPartition> existing = context.inspector.partitionsOf(parentTable, tables(catalog));
 				Class<?> keyClass = current.plan().keyClass();
 				PartitionDdlFactory ddlFactory = context.dialect.createPartitionDdlFactory();
@@ -2136,6 +2139,59 @@ public class PartitionApplier {
 		} catch (SQLException | RuntimeException e) {
 			return uncertain;
 		}
+	}
+
+	private PartitionParentApplyResult verifyInitialization(Context context, Connection connection, Catalog catalog,
+			Table parent, PartitionPolicy policy, PartitionPolicyResult current, PartitionParentApplyResult uncertain) {
+		PlannedInitialization initialization = current.plan().initialization();
+		PartitionPolicyResult replanned = PartitionMaintenance
+				.plan(catalog, List.of(policy), planOptions(context, connection)).results().getFirst();
+		if (replanned.plan() == null || replanned.plan().hasErrors() || replanned.plan().stopped()) {
+			return review(uncertain, "The initialization state cannot be confirmed; see the current partitioning");
+		}
+		if (parent.getPartitioning() == null) {
+			if (replanned.plan().initialization() != null
+					&& Objects.equals(current.stateFingerprint(), replanned.stateFingerprint())) {
+				return withStatus(uncertain, Status.VERIFIED_NOT_APPLIED,
+						"The initialization was not applied; the original empty table was found unchanged");
+			}
+			return review(uncertain, "The non-partitioned table changed after initialization was attempted");
+		}
+		if (replanned.plan().key() == null
+				|| !initialization.key().fingerprint().equals(replanned.plan().key().fingerprint())) {
+			return review(uncertain, "The initialized table has a different partition key");
+		}
+		List<ExistingPartition> partitions = context.inspector.partitionsOf(parent, tables(catalog));
+		if (partitions.size() != initialization.initialPartitions().size()) {
+			return review(uncertain, "The initialized table does not have all and only the planned initial partitions");
+		}
+		PartitionDdlFactory factory = context.dialect.createPartitionDdlFactory();
+		for (int i = 0; i < initialization.initialPartitions().size(); i++) {
+			PlannedPartition expected = initialization.initialPartitions().get(i);
+			ExistingPartition found = factory.namesCreatedPartitions()
+					? partitions.stream().filter(p -> Objects.equals(p.schemaName(), expected.schemaName())
+							&& p.name().equals(expected.name())).findFirst().orElse(null)
+					: findByBound(partitions, expected.bound(), initialization.key().valueClass(), parser);
+			if (found == null) {
+				return review(uncertain, "The initial partition " + expected.name() + " cannot be confirmed");
+			}
+			PartitionBound actual;
+			try {
+				actual = found.bound().toTyped(List.of(initialization.key().valueClass()), parser);
+			} catch (IllegalArgumentException e) {
+				return review(uncertain, "The bound of initial partition " + expected.name() + " cannot be read");
+			}
+			boolean matches = actual.type() == PartitionBound.Type.RANGE
+					&& (factory.upperBoundsOnly() && i == 0
+							? actual.lower().getFirst().kind() == PartitionBoundValue.Kind.MINVALUE
+									&& PartitionBound.compareRow(actual.upper(), expected.bound().upper()) == 0
+							: sameBound(actual, expected.bound()));
+			if (!matches) {
+				return review(uncertain, "The initial partition " + expected.name() + " has a different bound");
+			}
+		}
+		return withStatus(uncertain, Status.VERIFIED_APPLIED,
+				"The initialization key, subpartitioning and initial partitions were confirmed after reconnecting");
 	}
 
 	private static ExistingPartition findByBound(List<ExistingPartition> existing, PartitionBound target,
