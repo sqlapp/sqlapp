@@ -43,7 +43,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
-| MySQL | 36 | 0 | 2 | 12 | 0 |
+| MySQL | 37 | 0 | 1 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
@@ -257,7 +257,7 @@ MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qua
 | Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
-| MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
@@ -347,6 +347,12 @@ never escalate locks automatically. PROCESS and effective ALTER/CREATE/INSERT gr
 are required. Only permanent, unpartitioned InnoDB tables and supported identifier
 encodings are eligible; derived products are not implicitly enabled.
 See [scope, permissions and recovery limits](../gradle-plugin/index-maintenance.md#mysql).
+
+MySQL atomic table replacement supports same-schema permanent, unpartitioned
+InnoDB tables from 8.0.3, without FKs, triggers or CHECKs. It uses the existing
+verified JDBC_DIRECT publication journal and requires Connector/J native
+transaction-state access, direct metadata grants and external writer/DDL
+coordination. See [scope and recovery limits](../../sqlapp-core-mysql/README.md#verified-table-replacement).
 
 ## SQL operations and transactions
 

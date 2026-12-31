@@ -22,6 +22,35 @@ GUI **ジョブ設定→挿入方法（詳細）** はこのフィールドを�
 
 既存の YAML はフィールドを省略できますが、以前の Java コンストラクターは引き続き使用できます。 `TransferJobConfiguration` は、`insertMethod` レコード コンポーネントを追加します。 Java レコード分解パターンには追加コンポーネントが含まれている必要があります。
 
+## MySQLの検証付きテーブル置換 {#mysql-verified-table-replacement}
+
+MySQL 8.0.3以降は、既存のJDBC_DIRECTのレビュー・実行エントリーポイントでTABLE_REPLACEに
+対応します。1つのSchema内にある永続・非パーティションInnoDB表を事前に用意し、ターゲットの
+JDBC URLでデフォルトのデータベースを選択してください。
+
+```yaml
+targetPreparation: TABLE_REPLACE
+schemaMode: REQUIRE_EXISTING
+verify: true
+```
+
+ネイティブのLIKEでステージを作り、全ステージをコピー・検証してから、各ターゲットとステージを
+原子的に交換します。全表の公開後だけ、記録したIDで検査して削除します。システムSchema、双方向のFK関係、トリガー、
+CHECK、同名一時表、未対応の名前形式は拒否します。MySQLは複製時にCHECK名を生成し直すため、
+ここでは黙って変更しません。ネイティブのトランザクション状態を確認するため、JdbcConnectionへの
+unwrapに対応するConnector/JとUTF-8/utf8mb4が必要です。自動コミットを有効にし、手動・XAを含む
+トランザクションが開始されていない状態で使います。PROCESS、直接付与したSELECT/TRIGGERによる
+メタデータ可視性と、ランダムなステージ名を含めたCREATE/ALTER/DROP/INSERT権限が必要です。
+
+既存の公開ジャーナルと表ごとのOutcomeが復旧の証拠を保持します。コピー・検証の失敗ではターゲットを
+置換せずステージを残します。公開の失敗では一部だけ完了したり結果が不確実になったりするため、
+両方の名前とIDを保持し、ジャーナルとサーバーを確認してから改めてレビューしてください。
+ジョブ全体のロールバックや失敗時の自動削除はありません。外部の書き込みとDDLを停止・調整し、
+接続先を1サーバーに固定してください。協調ロックと楽観的なID/DDL検査は任意のDDLを排除しません。
+セッションのモード、引用符、タイムゾーン、メタデータロックの待機時間は復元します。
+STAGED_REPLACEと派生製品の対応は変わりません。
+[対応範囲と必要権限の詳細](../../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
+
 ## MariaDBの検証付きテーブル置換 {#mariadb-verified-table-replacement}
 
 MariaDB 10.6.1以降で、既存のJDBC_DIRECT経路による検証付きのテーブル単位の置換に対応します。

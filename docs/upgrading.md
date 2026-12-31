@@ -7,6 +7,19 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## MySQL publication and the 8.0.3 boundary
+
+MySQL 8.0.3–8.0.15 now resolves to MySql803, between MySql801 and MySql8016,
+including the numeric TINYINT(1) variant and next-version chain. Review callers
+that compare exact dialect classes. 8.0.0–8.0.2 and offline 8.0 without a patch
+number keep their older branch; later dialects inherit the new branch.
+TABLE_REPLACE requires MySQL 8.0.3+ and Connector/J native transaction-state
+access through JdbcConnection unwrapping. It supports existing permanent,
+unpartitioned InnoDB tables without FKs, triggers or CHECK constraints, with
+explicit metadata/DDL permissions. Publication is per table with retained
+recovery evidence, not a whole-job transaction. Shared APIs, Schema XML and YAML
+formats are unchanged. See [scope and recovery limits](../sqlapp-core-mysql/README.md#verified-table-replacement).
+
 ## Consistent duration approximation
 
 `DurationConverter` now combines years and months before approximating calendar

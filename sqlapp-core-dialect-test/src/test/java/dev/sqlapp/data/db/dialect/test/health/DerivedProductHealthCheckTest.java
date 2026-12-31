@@ -59,8 +59,12 @@ class DerivedProductHealthCheckTest {
 	void mariaDbTablePublicationDoesNotLeakToOtherMySqlProducts() {
 		assertNotNull(dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.resolve(
 				DialectResolver.getInstance().getDialect("MariaDB",10,6,1)));
+		org.junit.jupiter.api.Assertions.assertInstanceOf(
+				dev.sqlapp.data.db.dialect.mysql.bulk.MySqlTablePublicationProvider.class,
+				dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.resolve(
+						DialectResolver.getInstance().getDialect("MySQL",8,4,0)));
 		for (final var dialect : List.of(new AuroraMySql80(),new AuroraMySql84(),new TiDb75(),new OceanBaseMySql43(),
-				DialectResolver.getInstance().getDialect("MySQL",8,4,0),
+				DialectResolver.getInstance().getDialect("MySQL",8,0,2),
 				DialectResolver.getInstance().getDialect("MariaDB",10,6,0)))
 			assertThrows(IllegalArgumentException.class,
 					() -> dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.resolve(dialect));

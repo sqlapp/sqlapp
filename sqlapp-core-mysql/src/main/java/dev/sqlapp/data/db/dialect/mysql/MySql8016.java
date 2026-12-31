@@ -4,7 +4,7 @@ import java.util.function.Supplier;
 import dev.sqlapp.data.db.dialect.Dialect;
 
 /** MySQL 8.0.16 enforces CHECK constraints and supports ALTER CHECK. */
-public class MySql8016 extends MySql801 {
+public class MySql8016 extends MySql803 {
 	private static final long serialVersionUID = 1L;
 
 	protected MySql8016(Supplier<Dialect> nextVersionDialectSupplier) {

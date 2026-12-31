@@ -44,6 +44,38 @@ Existing YAML may omit the field, and the prior Java constructors remain
 available. `TransferJobConfiguration` adds an `insertMethod` record component;
 Java record deconstruction patterns must include the additional component.
 
+## MySQL verified table replacement {#mysql-verified-table-replacement}
+
+MySQL 8.0.3+ supports TABLE_REPLACE through the existing JDBC_DIRECT review/execute
+entry point. Use existing permanent, unpartitioned InnoDB targets in one schema,
+with a default database selected in the target JDBC URL:
+
+```yaml
+targetPreparation: TABLE_REPLACE
+schemaMode: REQUIRE_EXISTING
+verify: true
+```
+
+The workflow creates native LIKE stages, copies and verifies every stage, then
+atomically exchanges each target and stage and performs recorded-ID cleanup only
+after all tables publish. System schemas, FK relationships in either direction, triggers, CHECKs,
+temporary shadows and unsupported name encodings are refused. MySQL regenerates
+CHECK names when cloning; they are not silently changed here. Connector/J with
+JdbcConnection unwrapping and UTF-8/utf8mb4 is required to verify native transaction
+state. Auto-commit must be enabled without an active manual or XA transaction.
+PROCESS and directly granted SELECT/TRIGGER metadata visibility are needed, plus
+CREATE/ALTER/DROP/INSERT permissions covering random stage names.
+
+The existing publication journal and per-table Outcome retain recovery evidence.
+Copy/verification failure retains stages without replacing targets. A publication
+failure can be partial or uncertain: retain both names/IDs, inspect the journal
+and server, then perform a fresh review. There is no job-wide rollback or automatic
+failure cleanup. Stop/coordinate writers and DDL externally, and pin one server;
+advisory locks and optimistic ID/DDL guards do not fence arbitrary DDL. Session
+mode, quoting, time zone and metadata-lock timeout are restored. STAGED_REPLACE
+and derived-product support are unchanged. See the
+[full scope and permissions](../../sqlapp-core-mysql/README.md#verified-table-replacement).
+
 ## MariaDB verified table replacement {#mariadb-verified-table-replacement}
 
 MariaDB 10.6.1+ supports verified per-table replacement with the existing

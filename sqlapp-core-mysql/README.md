@@ -1,5 +1,76 @@
 # MySQL dialect
 
+## Verified table replacement
+
+MySQL 8.0.3+ supports verified per-table replacement in the existing JDBC_DIRECT
+transfer workflow. Require existing permanent, unpartitioned InnoDB targets in
+one schema and select a default database in the target JDBC URL for checkpoints:
+
+```yaml
+targetPreparation: TABLE_REPLACE
+schemaMode: REQUIRE_EXISTING
+verify: true
+```
+
+The standard transfer entry point reviews original and random stage names,
+clones native definitions with CREATE TABLE LIKE, copies and verifies all stages,
+then exchanges each target/stage pair using one three-leg RENAME TABLE. Old rows
+remain under the stage name until all tables publish successfully. Cleanup checks
+the recorded object ID. Views and native privileges bound to the target name
+continue to refer to that name. STAGED_REPLACE retains its transactional semantics.
+
+InnoDB IDs and canonical native CREATE definitions are checked before/after
+publication. Fingerprints exclude only the table name and dynamic AUTO_INCREMENT
+counter; columns, indexes, generated expressions, defaults and table options remain
+checked. SHOW CREATE temporarily uses fixed SQL mode, quoting and UTC, restoring
+the caller's settings even after failure. Metadata-lock waits for mutating DDL are
+limited to five seconds and restored. Native account/DDL errors are not ignored.
+
+System schemas, incoming/outgoing foreign keys, triggers, CHECK constraints, partitioned tables,
+views as targets, session temporary shadows and other engines are rejected.
+CHECK constraints are excluded because MySQL CREATE TABLE LIKE regenerates their
+schema-unique names; this feature does not silently rename or remove constraints.
+ASCII, quoted punctuation, Japanese/uncased Unicode and reserved filename suffixes
+are supported. Compressed case-mapped InnoDB identifiers, such as accented Latin,
+Greek or Cyrillic names, are not yet supported and fail explicitly.
+
+Use Connector/J and a UTF-8/utf8mb4 connection. A pool/wrapper must support
+JdbcConnection unwrapping: native protocol state is checked before any SQL so an
+explicit START TRANSACTION or XA transaction cannot be implicitly committed.
+Auto-commit must be enabled and no transaction may be active. No Performance
+Schema transaction instrumentation or extra transaction-query privileges are needed.
+PROCESS and directly granted SELECT/TRIGGER visibility at global/schema/table
+scope are required; role-only visibility cannot be established. Normal CREATE,
+ALTER, DROP and INSERT grants must cover the schema and random stage names.
+
+Permission, object and dependency checks are batched. Existing objects use ten
+fixed read queries plus one SHOW CREATE per table; the per-object exception is
+necessary because no bulk query supplies complete native DDL and detects session
+temporary shadows. No query is added per column or index.
+
+Publication is atomic per table, not across the job. Pin one server and stop or
+coordinate external writes and DDL from review through cleanup. Cooperative locks
+do not fence arbitrary writers/DDL; ID/DDL checks are optimistic, not compare-and-swap.
+Keep publication-state.json and the returned per-table Outcome. Copy/verification
+failure leaves targets untouched and stages retained. Failure after publication
+starts can leave a partial or uncertain result; inspect both names/IDs and journal
+before a fresh review/retry. There is no automatic failure cleanup or whole-job
+rollback. Crash, replication, failover and managed derived products need separate
+qualification. MariaDB keeps its own provider; Aurora MySQL, TiDB and OceanBase
+are not enabled. Shared interfaces, Schema XML and YAML formats are unchanged.
+
+Docker verification on 2026-12-31 passed with Connector/J 26.10.0 on MySQL
+8.0.11, 8.0.46, 8.4.13 and 9.7.4, plus lower_case_table_names=1 on 8.4.13
+and rejection on 5.7.44. High-level transfer, copy-failure retention and lost
+publication acknowledgments with retained UNCERTAIN journal/IDs were
+verified on 8.0.11, 8.0.46 and 9.7.4. Exact 8.0.3 is unit/resolver coverage only.
+
+The 8.0.3 dialect boundary is explicit, including numeric TINYINT(1) variants.
+Older 8.0.0–8.0.2 and offline 8.0 without a patch number do not enable publication.
+See [atomic DDL](https://dev.mysql.com/doc/refman/8.0/en/atomic-ddl.html),
+[RENAME TABLE](https://dev.mysql.com/doc/refman/8.4/en/rename-table.html) and
+[CREATE TABLE LIKE](https://dev.mysql.com/doc/refman/8.4/en/create-table-like.html).
+
 ## Explicit index maintenance
 
 MySQL 5.7+ supports the existing planMaintenance/applyMaintenance entry points

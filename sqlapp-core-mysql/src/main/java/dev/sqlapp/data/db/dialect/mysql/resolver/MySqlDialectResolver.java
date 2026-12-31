@@ -77,6 +77,9 @@ public class MySqlDialectResolver extends ProductNameDialectResolver {
 				if (revision != null && revision >= 16) {
 					return DialectHolder.mysql8016Dialect;
 				}
+				if (revision != null && revision >= 3) {
+					return DialectHolder.mysql803Dialect;
+				}
 				if (revision != null && revision >= 1) {
 					return DialectHolder.mysql801Dialect;
 				}

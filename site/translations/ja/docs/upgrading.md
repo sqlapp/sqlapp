@@ -4,6 +4,17 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## MySQL公開機能と8.0.3の境界 {#mysql-publication-and-the-803-boundary}
+
+MySQL 8.0.3～8.0.15の解決先が、MySql801とMySql8016の間に追加したMySql803へ変わります。
+数値型TINYINT(1)版と次バージョンの連鎖も同じ境界です。Dialectのクラスを厳密に比較している
+呼び出し側を確認してください。8.0.0～8.0.2とパッチ番号なしのオフライン8.0は従来の分岐を保ち、
+後続版は新しい分岐を継承します。TABLE_REPLACEにはMySQL 8.0.3以降と、JdbcConnectionへの
+unwrapによるConnector/Jのネイティブなトランザクション状態の確認が必要です。FK・トリガー・
+CHECK制約のない既存の永続・非パーティションInnoDB表に、明示的なメタデータ/DDL権限を使って
+対応します。公開は復旧用の証拠を残す表単位の処理であり、ジョブ全体のトランザクションではありません。
+共有API、Schema XML、YAML形式は変わりません。[対応範囲と復旧の制限](../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
+
 ## Duration の近似換算の統一 {#consistent-duration-approximation}
 
 `DurationConverter` は、暦の期間の年と月をまとめてから近似換算し、Interval文字列や

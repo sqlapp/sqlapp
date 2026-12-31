@@ -43,7 +43,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
-| MySQL | 36 | 0 | 2 | 12 | 0 |
+| MySQL | 37 | 0 | 1 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
@@ -257,7 +257,7 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
-| MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
@@ -345,6 +345,12 @@ MySQLの索引メンテナンスは、5.7以降で既存の計画・適用フロ
 ALTER/CREATE/INSERT権限が必要です。永続・非パーティションInnoDB表と対応する識別子形式だけが
 対象で、派生製品では自動的に有効にしません。
 [対応範囲、権限、復旧の制限](../gradle-plugin/index-maintenance.md#mysql)を参照してください。
+
+MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続・非パーティションInnoDB表に
+対応します。FK・トリガー・CHECKのある表は拒否します。既存の検証付きJDBC_DIRECT公開ジャーナルを
+使い、Connector/Jのネイティブなトランザクション状態確認、直接付与したメタデータ権限、
+外部の書き込みとDDLの調整が必要です。
+[対応範囲と復旧の制限](../../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

@@ -77,7 +77,7 @@ release checklist must record which integration suites were actually run.
 | Informix | `sqlapp-core-informix` | Generic Informix resolver | Informix Developer Database 14.10.FC9W1DE image | Older server-version boundaries are not expressed as separate dialect classes. |
 | Microsoft Access / MDB | `sqlapp-core-mdb` | Generic Access/MDB resolver through UCanAccess 5.4.0 | Access 2000/2010 database creation and metadata tests are documented; row purge run on a local Access 2010 file through UCanAccess 5.4.0 | Japanese index collation in the supplied sample is read-only with the current Jackcess path. Row purge needs that nothing else writes the file during the run. |
 | MariaDB | `sqlapp-core-mariadb` | 10.0, 10.0.5, 10.1.1, 10.2.0, 10.2.5, 10.2.7, 10.3.0, 10.3.5, 10.5.0, 10.6.1, 11.4.0, 11.5.0, 11.8.0, 12.1.0 | MariaDB 10.5, 11.4, and 11.8 test images | MariaDB inherits compatible MySQL behavior and overrides version-specific differences. The index usage report (`reportIndexUsage`) requires 10.5+ and is verified on 10.5, 11.4 and 11.8. Slow query reporting (`reportSlowQueries`) and the health check (`checkDatabaseHealth`) have the same range and verification. |
-| MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.0.16, 8.0.19, 8.4, 9.0 | MySQL 5.7, 8.0, and 8.4 test images; user lifecycle: 5.6.51, 5.7.44, 8.0.46, 8.4.13, 9.7.4 | MySQL 9.0 itself has resolver/module coverage; user lifecycle on 9.7.4 is verified below. The index usage report (`reportIndexUsage`) requires 5.7+, is verified on 5.7, 8.0, 8.4 and 9, and is not enabled on other MySQL-compatible products except MariaDB and TiDB. Slow query reporting (`reportSlowQueries`) has the same range and verification and is not enabled on Aurora MySQL. The health check (`checkDatabaseHealth`) has the same range and verification and is not enabled on MySQL-compatible products other than MariaDB and TiDB. CHECK enforcement and `ALTER CHECK` have an 8.0.16 boundary covered by unit tests; this change was not run on a live MySQL 8.0.16 server. User CREATE/DROP from 5.6.4 uses runtime credentials and the server default authentication plugin; see [user provisioning scope](../sqlapp-core-mysql/README.md#user-creation-and-deletion). Index maintenance supports explicit InnoDB rebuilds from 5.7; see the verification below. |
+| MySQL | `sqlapp-core-mysql` | 5.6.4, 5.6.5, 5.7, 8.0, 8.0.1, 8.0.3, 8.0.16, 8.0.19, 8.4, 9.0 | MySQL 5.7, 8.0, and 8.4 test images; user lifecycle: 5.6.51, 5.7.44, 8.0.46, 8.4.13, 9.7.4 | MySQL 9.0 itself has resolver/module coverage; user lifecycle on 9.7.4 is verified below. The index usage report (`reportIndexUsage`) requires 5.7+, is verified on 5.7, 8.0, 8.4 and 9, and is not enabled on other MySQL-compatible products except MariaDB and TiDB. Slow query reporting (`reportSlowQueries`) has the same range and verification and is not enabled on Aurora MySQL. The health check (`checkDatabaseHealth`) has the same range and verification and is not enabled on MySQL-compatible products other than MariaDB and TiDB. CHECK enforcement and `ALTER CHECK` have an 8.0.16 boundary covered by unit tests; this change was not run on a live MySQL 8.0.16 server. User CREATE/DROP from 5.6.4 uses runtime credentials and the server default authentication plugin; see [user provisioning scope](../sqlapp-core-mysql/README.md#user-creation-and-deletion). Index maintenance supports explicit InnoDB rebuilds from 5.7; see the verification below. TABLE_REPLACE from 8.0.3 has separate verification below. |
 | Oracle Database | `sqlapp-core-oracle` | 10g, 11g, 11g R2, 12c, 18c, 19c, 21c, 23ai, 26ai | Oracle Database Free 23ai image; optional pinned 26ai image | Oracle 26ai reports product version `23.26.x`; older branches are not all container-tested. Dialect support does not imply that the current test JDBC driver is certified for every server version; verify the exact driver/JDK/database combination for legacy sources. The index usage report (`reportIndexUsage`) requires 12.2+ and is verified on 18c XE and 23ai Free; with the default sampling of the server it calls no index unused. Slow query reporting (`reportSlowQueries`) requires 12c+, reads no Diagnostics Pack view and is verified on 18c XE and 23ai Free. The health check (`checkDatabaseHealth`) has the same range and verification. |
 | Apache Phoenix | `sqlapp-core-phoenix` | Generic resolver plus a 5.3.1 feature boundary | Module SQL, resolver, and sequence-block tests | Phoenix 5.3.1 multi-row UPSERT still requires verification against a real cluster. Row purge (4.7 and later) is built from the documentation and not run on a cluster. |
 | YugabyteDB YSQL | `sqlapp-core-yugabyte` | PostgreSQL engine 11 and 15 baselines | Module tests and local containers 2024.2.11.0-b36 / 2026.1.2.0-b137 | Supported relational compatibility scope: schema recreation, COPY/upsert, checkpoint/resume and conflict handling verified on both baselines. Physical/distributed extensions and multi-node failover excluded; see [scope and limits](../sqlapp-core-yugabyte/README.md). |
@@ -223,6 +223,23 @@ checks and unsupported compressed name encodings are documented in the
 [MySQL maintenance scope](gradle-plugin/index-maintenance.md#mysql). MariaDB retains
 its own implementation; Aurora MySQL, TiDB and OceanBase are not enabled.
 No external database, crash, replication or failover was tested.
+
+### MySQL verified publication
+
+MySQL TABLE_REPLACE is available from 8.0.3 through the existing JDBC_DIRECT
+review/copy/verify/publication journal. On 2026-12-31, disposable containers
+verified 8.0.11, 8.0.46, 8.4.13 and 9.7.4 with Connector/J 26.10.0, plus
+lower_case_table_names=1 on 8.4.13 and rejection on 5.7.44. 8.0.3 itself is
+resolver/unit coverage only. End-to-end transfer, copy-failure retention and
+lost publication acknowledgments with retained UNCERTAIN journal/IDs passed
+on 8.0.11, 8.0.46 and 9.7.4. Per-table publication/cleanup, identity drift,
+external-DDL uncertainty, busy/metadata locks, direct metadata grants, CHECK/FK/
+trigger and temporary-shadow rejection, manual/XA transactions, and session
+context restoration were checked. Native transaction status requires Connector/J
+unwrapping; Performance Schema transaction monitoring is not used. Publication
+is per table and still needs external writer/DDL coordination. Crash, replication,
+failover and managed derived products were not exercised. See
+[permissions, names and recovery limits](../sqlapp-core-mysql/README.md#verified-table-replacement).
 
 ## YSQL completion scope
 
