@@ -97,6 +97,15 @@ implementations. Disabled triggers require a separate restoration plan and are
 rejected by CREATE. Stored catalog statements can become stale after changes;
 this implementation does not repair or infer missing options.
 
+On PUB400 IBM i 7.5, the external suite verifies INOUT/OUT procedure parameters,
+scalar and table-function signatures, overloaded functions and execution after
+Schema XML/complete-definition recreation. The complete definitions in these
+tests are supplied from the authoritative fixture CREATE statements, not inferred
+from the catalog body. This does not establish automatic full-DDL extraction.
+TIMESTAMP argument and return precision comes from SYSPARMS.DATETIME_PRECISION,
+not CHARACTER_MAXIMUM_LENGTH (which is 32 for TIMESTAMP(12)). The external test
+checks that all twelve fractional digits survive function execution.
+
 Explicit table/sequence/type privileges share one bulk query; column privileges use
 one separate bulk query. Table GRANT/REVOKE
 and column UPDATE/REFERENCES preserve identifier quoting and known grant options.
@@ -402,7 +411,9 @@ table/column/key/check/index metadata, Schema XML and generated-DDL recreation,
 CHAR/VARCHAR, GRAPHIC/VARGRAPHIC, decimal, BOOLEAN, native binary strings,
 DATE/TIME/TIMESTAMP, identity generation, defaults and nulls,
 foreign keys with SET NULL, views with LOCAL CHECK OPTION and sequence recreation.
-IBM i 7.4 and 7.6, routines, triggers, advanced storage/security features, bulk
+SQL procedure and scalar/table-function metadata and complete-definition replay
+are also verified, including TIMESTAMP(12) overloads and INOUT/OUT parameters.
+IBM i 7.4 and 7.6, triggers, advanced storage/security features, bulk
 operations and row purge remain unverified on a server. Unit tests also cover
 mocked catalog conversion, query counts and generated SQL; those checks alone
 are not real-engine evidence.
@@ -458,6 +469,22 @@ This task requires IBM i 7.5 or 7.6 because the fixtures use native BOOLEAN;
 when requested, and obtains jt400 only for its own test runtime. The library
 still bundles no JDBC driver. Session CURRENT SCHEMA is set to the supplied
 schema so unqualified constraint names use the same schema as the test tables.
+SQL routine tests also require authority to create, drop and execute SQL
+procedures and functions in that schema.
+
+Trigger tests have a separate opt-in entry point using the same environment:
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2ITriggerExternalTest
+```
+
+This task additionally requires CREATE/DROP TRIGGER authority, including access
+to the corresponding IBM i commands. PUB400 rejected CREATE TRIGGER with
+SQL0552 for the test account on 2026-12-31, before trigger metadata/recreation
+could be checked. This is a blocked test, not a passing or silently skipped
+trigger test. The separate task keeps that extra privilege requirement out of
+the normal external suite; both tasks fail if their required authority is absent.
+See [IBM's authorization requirements](https://www.ibm.com/docs/en/i/7.5.0?topic=codes-listing-sql-messages).
 
 ## References
 

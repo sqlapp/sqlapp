@@ -16,6 +16,20 @@ class Db2I75ProgrammableTest {
 	private static final boolean ZOS = false;
 
 	@Test
+	void timestampArgumentsAndReturnsKeepFractionalPrecisionAcrossXml() throws Exception {
+		for (int precision : List.of(0, 6, 12)) {
+			var calls = new AtomicInteger();
+			var function = new Db2I75().getCatalogReader().getSchemaReader().getFunctionReader()
+					.getAllFull(connection(calls, "timestamp-" + precision)).get(0);
+			Function restored = SchemaUtils.readXml(new java.io.StringReader(function.asXml()));
+			assertEquals(1, calls.get(), "All parameters remain part of one bulk query");
+			assertEquals(DataType.TIMESTAMP, restored.getArguments().get(0).getDataType());
+			assertEquals((long) precision, restored.getArguments().get(0).getLength());
+			assertEquals((long) precision, restored.getReturning().getLength());
+		}
+	}
+
+	@Test
 	void tableFunctionKeepsAllReturnColumnsAcrossXml() throws Exception {
 		var calls = new AtomicInteger();
 		var functions = new Db2I75().getCatalogReader().getSchemaReader().getFunctionReader()
@@ -203,7 +217,7 @@ class Db2I75ProgrammableTest {
 				return fallback(m.getReturnType());
 			calls.incrementAndGet();
 			if (sql.contains("host:routines")) {
-				boolean function = mode.equals("function") || mode.equals("tablefunction");
+				boolean function = mode.equals("function") || mode.equals("tablefunction") || mode.startsWith("timestamp-");
 				var first = routine(function, mode);
 				if (ZOS) {
 					var second = new LinkedHashMap<>(first);
@@ -218,6 +232,11 @@ class Db2I75ProgrammableTest {
 				argument.put("PARAM_TYPE", "INTEGER");
 				argument.put("PARAM_LENGTH", 10L);
 				argument.put("PARAM_SCALE", 0);
+				if (mode.startsWith("timestamp-")) {
+					argument.put("PARAM_TYPE", "TIMESTAMP");
+					argument.put("PARAM_LENGTH", Long.parseLong(mode.substring("timestamp-".length())));
+					argument.put("PARAM_SCALE", null);
+				}
 				if (function) {
 					var returning = new LinkedHashMap<>(argument);
 					returning.put("PARAM_POSITION", 2);

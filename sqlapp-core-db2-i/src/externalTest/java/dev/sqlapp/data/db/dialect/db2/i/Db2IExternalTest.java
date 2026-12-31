@@ -189,7 +189,129 @@ class Db2IExternalTest {
 						+ ":" + c.getSequence().getIncrementBy() : "")).toList();
 	}
 
-	private static class Fixture implements AutoCloseable {
+	@Test
+	void procedureArgumentsAndCompleteDefinitionRoundTrip() throws Exception {
+		try (var fixture = new Fixture()) {
+			String name = fixture.name("P"), specific = fixture.name("PS");
+			String ddl = "CREATE PROCEDURE " + fixture.qualified(name)
+					+ " (INOUT X INTEGER, OUT Y DECIMAL(12,3)) SPECIFIC " + fixture.qualified(specific)
+					+ " LANGUAGE SQL CONTAINS SQL SET OPTION COMMIT = *NONE "
+					+ "BEGIN SET X = X + 2; SET Y = 123.456; END";
+			fixture.create("SPECIFIC PROCEDURE", specific, ddl);
+			var reader = fixture.dialect.getCatalogReader().getSchemaReader().getProcedureReader();
+			reader.setSchemaName(fixture.schema);
+			reader.setObjectName(name);
+			var routines = reader.getAllFull(fixture.connection);
+			assertEquals(1, routines.size());
+			var procedure = routines.get(0);
+			assertEquals(specific, procedure.getSpecificName());
+			assertEquals(2, procedure.getArguments().size());
+			assertEquals(dev.sqlapp.jdbc.sql.ParameterDirection.Inout, procedure.getArguments().get(0).getDirection());
+			assertEquals(dev.sqlapp.jdbc.sql.ParameterDirection.Output, procedure.getArguments().get(1).getDirection());
+			assertEquals(DataType.DECIMAL, procedure.getArguments().get(1).getDataType());
+			assertEquals(12L, procedure.getArguments().get(1).getLength());
+			assertEquals(3, procedure.getArguments().get(1).getScale());
+			assertFalse(procedure.getStatement().isEmpty());
+			assertThrows(IllegalArgumentException.class,
+					() -> fixture.dialect.createSqlFactoryRegistry().createSql(procedure, SqlType.CREATE));
+			// A catalog body is deliberately insufficient; use the authoritative fixture DDL.
+			procedure.setDefinition(ddl);
+			dev.sqlapp.data.schemas.Procedure restored = SchemaUtils.readXml(new StringReader(procedure.asXml()));
+			fixture.drop("SPECIFIC PROCEDURE", specific);
+			fixture.restore("SPECIFIC PROCEDURE", specific,
+					fixture.dialect.createSqlFactoryRegistry().createSql(restored, SqlType.CREATE));
+			try (var call = fixture.connection.prepareCall("CALL " + fixture.qualified(name) + "(?,?)")) {
+				call.setInt(1, 5);
+				call.registerOutParameter(1, java.sql.Types.INTEGER);
+				call.registerOutParameter(2, java.sql.Types.DECIMAL);
+				call.execute();
+				assertEquals(7, call.getInt(1));
+				assertEquals(new BigDecimal("123.456"), call.getBigDecimal(2));
+			}
+			assertEquals(2, reader.getAllFull(fixture.connection).get(0).getArguments().size());
+		}
+	}
+
+	@Test
+	void scalarAndTableFunctionMetadataAndDefinitionRoundTrip() throws Exception {
+		try (var fixture = new Fixture()) {
+			String name = fixture.name("F"), specific = fixture.name("FS");
+			String ddl = "CREATE FUNCTION " + fixture.qualified(name)
+					+ "(X INTEGER) RETURNS INTEGER SPECIFIC " + fixture.qualified(specific)
+					+ " LANGUAGE SQL DETERMINISTIC NO EXTERNAL ACTION CONTAINS SQL RETURN X + 3";
+			fixture.create("SPECIFIC FUNCTION", specific, ddl);
+			var reader = fixture.dialect.getCatalogReader().getSchemaReader().getFunctionReader();
+			reader.setSchemaName(fixture.schema);
+			reader.setObjectName(name);
+			var functions = reader.getAllFull(fixture.connection);
+			assertEquals(1, functions.size());
+			var function = functions.get(0);
+			assertEquals(DataType.INT, function.getReturning().getDataType());
+			assertEquals(1, function.getArguments().size());
+			assertEquals(DataType.INT, function.getArguments().get(0).getDataType());
+			assertThrows(IllegalArgumentException.class,
+					() -> fixture.dialect.createSqlFactoryRegistry().createSql(function, SqlType.CREATE));
+			function.setDefinition(ddl);
+			dev.sqlapp.data.schemas.Function restored = SchemaUtils.readXml(new StringReader(function.asXml()));
+			fixture.drop("SPECIFIC FUNCTION", specific);
+			fixture.restore("SPECIFIC FUNCTION", specific,
+					fixture.dialect.createSqlFactoryRegistry().createSql(restored, SqlType.CREATE));
+			try (var statement = fixture.connection.createStatement();
+					var rows = statement.executeQuery("VALUES " + fixture.qualified(name) + "(4)")) {
+				assertTrue(rows.next());
+				assertEquals(7, rows.getInt(1));
+			}
+			String tableName = fixture.name("TF"), tableSpecific = fixture.name("TFS");
+			String tableDdl = "CREATE FUNCTION " + fixture.qualified(tableName)
+					+ " (X INTEGER) RETURNS TABLE (A INTEGER, B VARCHAR(20)) SPECIFIC " + fixture.qualified(tableSpecific)
+					+ " LANGUAGE SQL DETERMINISTIC NO EXTERNAL ACTION CONTAINS SQL RETURN VALUES (X, CAST('row' AS VARCHAR(20)))";
+			fixture.create("SPECIFIC FUNCTION", tableSpecific, tableDdl);
+			reader.setObjectName(tableName);
+			var tableFunction = reader.getAllFull(fixture.connection).get(0);
+			assertEquals(dev.sqlapp.data.schemas.FunctionType.Table, tableFunction.getFunctionType());
+			assertEquals(List.of("A", "B"), tableFunction.getReturning().getTable().getColumns().stream().map(c -> c.getName()).toList());
+			assertEquals(DataType.VARCHAR, tableFunction.getReturning().getTable().getColumns().get(1).getDataType());
+			tableFunction.setDefinition(tableDdl);
+			dev.sqlapp.data.schemas.Function tableRestored = SchemaUtils.readXml(new StringReader(tableFunction.asXml()));
+			assertEquals(List.of("A", "B"), tableRestored.getReturning().getTable().getColumns().stream().map(c -> c.getName()).toList());
+			fixture.drop("SPECIFIC FUNCTION", tableSpecific);
+			fixture.restore("SPECIFIC FUNCTION", tableSpecific,
+					fixture.dialect.createSqlFactoryRegistry().createSql(tableRestored, SqlType.CREATE));
+			try (var statement = fixture.connection.createStatement();
+					var rows = statement.executeQuery("SELECT A,B FROM TABLE(" + fixture.qualified(tableName) + "(9)) AS F")) {
+				assertTrue(rows.next());
+				assertEquals(9, rows.getInt("A"));
+				assertEquals("row", rows.getString("B"));
+				assertFalse(rows.next());
+			}
+			String timestampSpecific = fixture.name("FTS");
+			String timestampDdl = "CREATE FUNCTION " + fixture.qualified(name)
+					+ " (X TIMESTAMP(12)) RETURNS TIMESTAMP(12) SPECIFIC " + fixture.qualified(timestampSpecific)
+					+ " LANGUAGE SQL DETERMINISTIC NO EXTERNAL ACTION CONTAINS SQL RETURN X";
+			fixture.create("SPECIFIC FUNCTION", timestampSpecific, timestampDdl);
+			reader.setObjectName(name);
+			var overloads = reader.getAllFull(fixture.connection);
+			assertEquals(2, overloads.size());
+			var timestampFunction = overloads.stream().filter(f -> timestampSpecific.equals(f.getSpecificName())).findFirst().orElseThrow();
+			assertEquals(DataType.TIMESTAMP, timestampFunction.getArguments().get(0).getDataType());
+			assertEquals(12L, timestampFunction.getArguments().get(0).getLength());
+			assertEquals(12L, timestampFunction.getReturning().getLength());
+			timestampFunction.setDefinition(timestampDdl);
+			dev.sqlapp.data.schemas.Function timestampRestored = SchemaUtils.readXml(new StringReader(timestampFunction.asXml()));
+			fixture.drop("SPECIFIC FUNCTION", timestampSpecific);
+			fixture.restore("SPECIFIC FUNCTION", timestampSpecific,
+					fixture.dialect.createSqlFactoryRegistry().createSql(timestampRestored, SqlType.CREATE));
+			try (var statement = fixture.connection.createStatement();
+					var rows = statement.executeQuery("VALUES " + fixture.qualified(name)
+							+ "(CAST('2026-12-31 12:34:56.123456789012' AS TIMESTAMP(12)))")) {
+				assertTrue(rows.next());
+				assertTrue(rows.getString(1).endsWith("123456789012"), rows.getString(1));
+			}
+		}
+	}
+
+
+	static class Fixture implements AutoCloseable {
 		final Connection connection;
 		final Dialect dialect;
 		final String schema;
@@ -302,6 +424,17 @@ class Db2IExternalTest {
 				first = false;
 			}
 			assertFalse(first, "CREATE TABLE must produce SQL");
+		}
+
+		void restore(String type, String name, List<dev.sqlapp.data.db.sql.SqlOperation> operations) throws SQLException {
+			boolean created = false;
+			for (var operation : operations) {
+				if (operation.getSqlType() == SqlType.CREATE) {
+					create(type, name, operation.getSqlText());
+					created = true;
+				} else sql(operation.getSqlText());
+			}
+			assertTrue(created, "Expected a CREATE operation");
 		}
 
 		Table readTable(String name) {

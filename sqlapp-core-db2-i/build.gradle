@@ -21,8 +21,7 @@ dependencies {
  // IBM Toolbox is needed only for the opt-in IBM i server tests.
  externalTestRuntimeOnly 'net.sf.jt400:jt400:21.0.7'
 }
-tasks.register('db2IExternalTest', Test) {
- description = 'Tests Db2 for i using disposable objects in an explicitly authorized schema.'
+def externalSuite = {
  group = 'verification'
  testClassesDirs = sourceSets.externalTest.output.classesDirs
  classpath = sourceSets.externalTest.runtimeClasspath
@@ -34,4 +33,14 @@ tasks.register('db2IExternalTest', Test) {
    throw new GradleException('Set SQLAPP_DB2_I_ALLOW_DESTRUCTIVE_TESTS=true only for an authorized test schema.')
   }
  }
+}
+tasks.register('db2IExternalTest', Test) {
+ configure externalSuite
+ description = 'Tests Db2 for i tables and routines using disposable objects in an authorized schema.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IExternalTest'
+}
+tasks.register('db2ITriggerExternalTest', Test) {
+ configure externalSuite
+ description = 'Tests Db2 for i triggers; requires explicit CREATE/DROP TRIGGER authority.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITriggerExternalTest'
 }
