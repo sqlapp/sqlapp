@@ -82,7 +82,7 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
  | SAP HANA | `sqlapp-core-saphana` | プラットフォームとHANAクラウドの分割 | SAP HANA エクスプレス 2.0 (`2.00.088`) 画像 | HANA クラウド ベクトル インデックスおよびファジー検索カタログの動作には、HANA クラウド テナントが必要です。 | 
  | Google Cloud Spanner | `sqlapp-core-spanner` | 汎用 Cloud Spanner リゾルバ | Cloud Spannerエミュレータ | 検索/ベクトル インデックス、ローカリティ/ストレージ、および一部のサービス専用メタデータには、実際のサービス環境が必要です。 | 
  | SQLite | `sqlapp-core-sqlite` | 汎用 SQLite リゾルバ | Xerial SQLite JDBC を使用したファイル/インプロセス テスト | 動作は選択したドライバーに同梱された／ネイティブのSQLiteバージョンに依存します。TransformのVIEW／TABLE／INCREMENTALは3.37以降（STRICT ANY）が必要で、3.53.1で検証しています。DDL、行、リネージはまとめてロールバックします。[Transformガイド](../sqlapp-core-sqlite/README.md#sqlapp-transform)を参照してください。 |
- | マイクロソフト SQL Server | `sqlapp-core-sqlserver` | 2000, 2005, 2008/R2, 2012, 2014, 2016/SP1, 2017, 2019, 2022 | SQL Server 2017、2019、2022、および 2025 テスト イメージ | SQL Server 2025 は現在、新しい境界が追加されない限り、互換性のある実装された最新のDialectを通じて解決されます。 Transform VIEW／TABLE／INCREMENTALは2016以降に対応し、rowstore／columnstoreを選択できます。Transform実機検証は2022 CU20（16.0.4205.1）です。[SQL Serverモデル](gradle-plugin/migration-models.md#sql-server-models)を参照してください。 |
+ | マイクロソフト SQL Server | `sqlapp-core-sqlserver` | 2000, 2005, 2008/R2, 2012, 2014, 2016/SP1, 2017, 2019, 2022, 2025 | SQL Server 2017、2019、2022、および 2025 テスト イメージ | SQL Server 2025の解決先はSqlServer2025です。2005以降のDBロールCREATE/DROPは下記で別途検証しています。 Transform VIEW／TABLE／INCREMENTALは2016以降に対応し、rowstore／columnstoreを選択できます。Transform実機検証は2022 CU20（16.0.4205.1）です。[SQL Serverモデル](gradle-plugin/migration-models.md#sql-server-models)を参照してください。 |
  | サイベース ASE | `sqlapp-core-sybase` | 汎用 Sybase リゾルバー。15.7（`MERGE` と行パージを追加） | SAP ASE 16 画像（16.0 SP03） | IDENTITY の生成されたキーの伝播は、テストされた jTDS バッチ パスで意図的に拒否されます。行パージ（`planMaintenance` / `applyMaintenance`）は 15.7 から有効で、確認したのは jTDS 1.3.1 での 16.0 SP03 だけです。 | 
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 イメージ（`vertica-jdbc:25.3.0-0`）。保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を含む | パーティション保守には 25.1 以降（`Vertica25_1`）が必要で、旧バージョンは `UNSUPPORTED`。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 
 
@@ -174,6 +174,27 @@ Connector/J 4.0.0とローカルの10.3.39、10.5.29、11.4.14、11.8.10、12.1.
 DDLは非トランザクショナルで、クラッシュ、レプリケーション、フェイルオーバーは未検証です。
 既存のMySQL 5.7／8.4のコンテキスト付き再作成テストも成功しました。
 [利用方法と再適用の制限](../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
+
+### SQL ServerのDBロールの検証 {#sql-server-database-role-verification}
+
+SQL Server 2005以降の通常のユーザー定義DBロールに、メタデータとオブジェクト単位の
+CREATE/DROPで対応します。所有者名をXML経由で保持し、移行元のプリンシパルIDは再利用しません。
+SqlServerRoles APIは移行先DBを確認し、呼び出し側のトランザクションを維持します。
+ネイティブのメタデータ可視性と、CREATE ROLE・所有者指定・DROPの権限が適用されます。
+固定DBロール/publicは保護し、アプリケーションロールは読取のみで、その作成・削除と
+サーバーロールは対象外です。ロール所属・権限付与・変更・拡張プロパティは別に扱います。
+SQL Server 2000の従来動作を維持し、共有XML/YAML形式とリゾルバーは変更しません。
+[対応範囲と権限](../sqlapp-core-sqlserver/README.md#database-role-creation-and-deletion)を参照してください。
+
+2026-12-31に、SQL Server 2017（JDBC報告値14.00.3580）と2025（17.00.5075）の
+使い捨てDockerで3ケースすべて成功しました。14.1.1.jre11-preview依存から解決された
+JDBC 14.1.1.0を使用しています。所有者/XML再作成、Unicode・角括弧・ドットを含む名前、
+2025の大小文字を区別するDB、1クエリのメタデータ取得、制限付き・最小権限のアカウント、
+所属メンバーや所有リソースのあるロールのDROP拒否、固定/アプリケーションロールの保護、
+接続先DB不一致の拒否、CREATEとDROPの呼び出し側ロールバックを確認しました。
+所有する使い捨てLinuxコンテナをループバックに公開し、再利用せず、外部・本番DBには
+接続していません。この機能についてSQL Server 2005～2016、2019、2022、
+ネイティブWindowsサーバー、Azureサービスは実行していません。
 
 ### MySQL一般表領域の検証 {#mysql-general-tablespace-verification}
 
@@ -269,7 +290,7 @@ Connector/Jへのunwrapが必要で、Performance Schemaのトランザクショ
  | SAP HANA | `com.sap.cloud.db.jdbc:ngdbc:2.29.7` | 
  | Cloud Spanner | `com.google.cloud:google-cloud-spanner-jdbc:2.41.0` | 
  | SQLite | `org.xerial:sqlite-jdbc:3.53.1.0` | 
- | SQL Server | 統合テストでは Microsoft JDBC `13.4.0.jre11`。Dialect成果物は現在 `13.5.0.jre11-preview` を使用しています | 
+ | SQL Server | 統合テストの宣言はMicrosoft JDBC `13.4.0.jre11`です。ロール検証ではDialect依存から `14.1.1.jre11-preview` に解決されます |
  | サイベース ASE | 統合テストでの jTDS `1.3.1` | 
  | Vertica | `com.vertica.jdbc:vertica-jdbc:25.3.0-0` | 
 

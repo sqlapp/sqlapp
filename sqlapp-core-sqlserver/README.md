@@ -1,5 +1,69 @@
 # SQL Server dialect
 
+## Database role creation and deletion
+
+SQL Server 2005+ reads user-defined database roles and generates object-level
+CREATE/DROP. The common entry point uses the executing database principal as
+owner, following the native default:
+
+```java
+import dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerRoles;
+
+SqlServerRoles.create(connection, "app_reader");
+SqlServerRoles.drop(connection, "app_reader");
+```
+
+The model overload accepts a Role and composes the existing SQL factory registry;
+returned SqlOperation objects retain the executed SQL. Set the optional
+`role.getSpecifics().put("owning_user_name", "owner_principal")` to preserve or
+choose an owner (a database user or role, not a schema or server login).
+Names are raw identifiers, quoted as one bracket-delimited part, including dots,
+Unicode and embedded closing brackets. Names and owners need 1..128 UTF-16 units,
+without control characters or malformed Unicode. The API does not parse supplied
+names as multipart SQL.
+
+The API operates in the current database, checks an explicit catalogName against
+the server's resolved database identity and never switches databases. For a
+cross-database replay, explicitly rebind the model to the intended target database
+or select the matching connection. Raw/offline factories emit unqualified
+CREATE/DROP ROLE; the caller must execute them in the intended database. The
+connection API preserves the input model, session context and caller transaction;
+it does not change autocommit, commit or roll back. Errors for missing or
+duplicate roles and insufficient permissions propagate.
+
+The existing reader fetches principals and owners in one joined catalog query,
+without per-role SELECTs. Metadata retains type=DATABASE_ROLE or APPLICATION_ROLE,
+owning_user_name, owning_principal_id and is_fixed_role in specifics; the source
+principal ID is also retained as metadata. IDs are local runtime information and
+are not used to identify principals when recreating a role. The type and owner
+name survive Schema XML. If the owner row is hidden by metadata permissions, an
+owner ID without an owner name is not replayed as the executing user: supply the
+owner explicitly. Unclassified metadata with an ID also needs an explicit
+DATABASE_ROLE type before generation.
+
+CREATE requires CREATE ROLE or suitable administrative permission. Naming a
+different owner requires the corresponding impersonation/role ownership
+permissions. DROP requires ALTER ANY ROLE, CONTROL on that role or an applicable
+administrative role. Metadata visibility is restricted by native permissions;
+ALTER ANY ROLE or membership exposes user-defined roles, and access to owner
+principals is separately controlled. A restricted account's list is not a complete
+inventory. See Microsoft's [CREATE ROLE](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-role-transact-sql),
+[DROP ROLE](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-role-transact-sql)
+and [database principals](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-principals-transact-sql)
+references.
+
+Fixed database roles and public are protected. Application roles remain readable,
+but their passwords are not exported and their CREATE/DROP is rejected rather
+than converted to an ordinary role. Server roles, role alterations, grants,
+memberships and extended properties are outside this extension. For CREATE, unsupported
+options, grantable=true and remarks fail generation. A role with members or owned
+securables cannot be dropped until the caller explicitly resolves those native
+dependencies; the API does not revoke memberships, transfer ownership or remove
+owned objects. SQL Server 2000 keeps its existing reader and no new role factory.
+There is no shared model/XML/YAML format, dependency or task change. Azure SQL
+Database/Managed Instance use the existing SQL Server dialect path; live service
+verification is not included. See [recorded verification](../docs/compatibility.md#sql-server-database-role-verification).
+
 ## Synonyms (SQL Server 2005 and later)
 
 Synonyms support metadata reading, CREATE, DROP and target changes through the

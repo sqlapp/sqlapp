@@ -39,7 +39,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 32 | 9 | 4 | 5 | 0 |
+| SQL Server | 33 | 8 | 4 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -201,7 +201,7 @@ MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications an
 | CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | Read | Read | Read | Read | Read | TODO | Read | OK |
+| SQL Server | OK | Read | Read | Read | Read | TODO | Read | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
@@ -226,6 +226,8 @@ MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications an
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+SQL Server Role is `OK` for ordinary user-defined database roles from 2005: metadata plus object-level CREATE/DROP retain the owner by name through XML. Fixed roles/public are protected; application roles remain readable but their lifecycle and server roles are outside this scope. Members and owned securables are not removed automatically. Membership/grant columns retain their own status. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#database-role-creation-and-deletion).
 
 MySQL tablespaces are `OK` for general InnoDB spaces from 5.7.6: one-query tablespace/datafile metadata and object-level CREATE/DROP preserve physical options through XML. System/Undo/temporary/file-per-table spaces, ALTER and table placement are excluded. PROCESS and CREATE TABLESPACE are required; encryption starts at 8.0.13 and growth increments at 8.0.23. See [scope and replay limits](../../sqlapp-core-mysql/README.md#general-innodb-tablespaces).
 

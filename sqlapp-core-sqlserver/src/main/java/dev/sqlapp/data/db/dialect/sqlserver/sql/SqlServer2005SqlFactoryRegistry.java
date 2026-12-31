@@ -55,6 +55,8 @@ public class SqlServer2005SqlFactoryRegistry extends SqlServerSqlFactoryRegistry
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.Role.class, SqlType.CREATE, SqlServer2005CreateRoleFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Role.class, SqlType.DROP, SqlServer2005DropRoleFactory.class);
 		registerSqlFactory(Synonym.class, SqlType.CREATE, SqlServer2005CreateSynonymFactory.class);
 		registerSqlFactory(Synonym.class, SqlType.ALTER, SqlServer2005AlterSynonymFactory.class);
 		registerSqlFactory(Synonym.class, SqlType.DROP, SqlServer2005DropSynonymFactory.class);

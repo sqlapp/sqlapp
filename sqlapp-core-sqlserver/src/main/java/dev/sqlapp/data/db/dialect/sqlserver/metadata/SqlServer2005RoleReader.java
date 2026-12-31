@@ -42,6 +42,7 @@ public class SqlServer2005RoleReader extends SqlServer2000RoleReader {
 		setSpecifics(rs, "type_desc", "type", obj);
 		setSpecifics(rs, "owning_user_name", obj);
 		setSpecifics(rs, "owning_principal_id", obj);
+		obj.getSpecifics().put("is_fixed_role", Boolean.toString(rs.getBoolean("is_fixed_role")));
 		return obj;
 	}
 }

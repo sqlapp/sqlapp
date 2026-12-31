@@ -7,6 +7,18 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server database role lifecycle
+
+SQL Server 2005+ now has CREATE/DROP factories and SqlServerRoles for ordinary
+user-defined database roles. SQL Server 2000 and dialect resolution are unchanged.
+The 2005+ role reader also retains is_fixed_role in specifics, so reread metadata
+and fingerprints can change without a Schema XML/YAML format change. Existing
+owner/type metadata names are preserved; runtime principal IDs are not replayed.
+Application roles remain metadata-only and cannot be emitted as ordinary roles.
+Fixed roles and public are protected. Role membership and grants are separate.
+The execution API checks catalog identity and preserves caller transactions;
+use the intended database for raw generated SQL. See [scope and ownership](../sqlapp-core-sqlserver/README.md#database-role-creation-and-deletion).
+
 ## MySQL general tablespaces and version boundaries
 
 MySQL 5.7.6–5.7.x now resolves to MySql576, 8.0.13–8.0.15 to MySql8013,

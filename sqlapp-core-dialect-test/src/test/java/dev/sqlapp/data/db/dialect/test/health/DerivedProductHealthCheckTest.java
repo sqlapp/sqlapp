@@ -35,6 +35,18 @@ import dev.sqlapp.data.schemas.User;
 /** Products built on another one must not inherit its health check and index usage report. */
 class DerivedProductHealthCheckTest {
 	@Test
+	void sqlServerRoleFactoriesStayInSqlServer() {
+		final var role = new dev.sqlapp.data.schemas.Role("app");
+		for (final var dialect : List.of(DialectResolver.getInstance().getDialect("MySQL", 8, 4, 0),
+				DialectResolver.getInstance().getDialect("MariaDB", 11, 4, 0),
+				DialectResolver.getInstance().getDialect("PostgreSQL", 16, 0, 0))) {
+			assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(role, SqlType.CREATE)
+					instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005CreateRoleFactory);
+			assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(role, SqlType.DROP)
+					instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005DropRoleFactory);
+		}
+	}
+	@Test
 	void mySqlGeneralTablespacesDoNotLeakToDerivedProducts() {
 		for (final var dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new TiDb75(),
 				new OceanBaseMySql43(), DialectResolver.getInstance().getDialect("MariaDB", 11, 4, 0))) {

@@ -4,6 +4,18 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL ServerのDBロール作成・削除 {#sql-server-database-role-lifecycle}
+
+SQL Server 2005以降の通常のユーザー定義DBロールに、CREATE/DROPファクトリと
+SqlServerRolesを追加します。SQL Server 2000とDialectの版解決は変わりません。
+2005以降のロールリーダーではspecificsにis_fixed_roleも保持するため、Schema XML/YAMLの
+形式変更はなくても、再読取後のメタデータとフィンガープリントは変わる場合があります。
+既存の所有者・種別のメタデータ名を保ち、実行時のプリンシパルIDは再作成に使いません。
+アプリケーションロールはメタデータ読取のみを保ち、通常ロールとして生成しません。
+固定ロールとpublicは保護対象です。ロール所属と権限付与は別に扱います。
+実行APIはカタログの同一性を確認し、呼び出し側のトランザクションを維持します。
+直接生成したSQLも意図したDBで実行してください。[対応範囲と所有者](../sqlapp-core-sqlserver/README.md#database-role-creation-and-deletion)を参照してください。
+
 ## MySQL一般表領域とバージョン境界 {#mysql-general-tablespaces-and-version-boundaries}
 
 MySQL 5.7.6～5.7.xの解決先はMySql576、8.0.13～8.0.15はMySql8013、
