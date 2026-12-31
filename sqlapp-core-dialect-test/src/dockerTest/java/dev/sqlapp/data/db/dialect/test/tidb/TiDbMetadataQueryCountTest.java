@@ -9,7 +9,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.test.CountingJdbc;
 import dev.sqlapp.data.db.dialect.tidb.TiDb76;
 
-/** Pins the documented TiDB 7.5 per-table exceptions and the 7.6+ bulk path. */
+/** Pins the documented per-table metadata exceptions on each TiDB release. */
 class TiDbMetadataQueryCountTest {
 	@Test
 	void extendedOptionsUseOneShowPerRequestedTableAndOneReplicaBatch() throws Exception {
@@ -79,12 +79,14 @@ class TiDbMetadataQueryCountTest {
 			assertEquals(0, count.get());
 			statement.execute("ALTER TABLE first_table ADD CONSTRAINT positive CHECK (id > 0)");
 			statement.execute("ALTER TABLE second_table ADD CONSTRAINT "
-					+ (dialect instanceof TiDb76 ? "positive_second" : "positive") + " CHECK (id > 1)");
+					+ (dialect instanceof TiDb76 ? "positive_second" : "positive") + " CHECK (id > 1) NOT ENFORCED");
 			count.set(0);
 			var checks = reader.getAllFull(counted);
 			assertEquals(2, checks.size());
 			assertEquals(2, checks.stream().map(c -> c.getTableName()).distinct().count());
-			assertEquals(dialect instanceof TiDb76 ? 0 : 2, count.get());
+			assertEquals(2, count.get());
+			assertEquals(Boolean.TRUE, checks.stream().filter(c -> c.getTableName().equals("first_table")).findFirst().orElseThrow().getEnforced());
+			assertEquals(Boolean.FALSE, checks.stream().filter(c -> c.getTableName().equals("second_table")).findFirst().orElseThrow().getEnforced());
 		} finally {
 			TiDbTestServer.dropDatabase(database);
 		}

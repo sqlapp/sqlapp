@@ -32,6 +32,14 @@ class TiDbPhysicalOptionsIntegrationTest {
 			assertEquals("7", ttl.getSpecifics().get(TiDB.TTL_INTERVAL));
 			assertEquals("OFF", ttl.getSpecifics().get(TiDB.TTL_ENABLE));
 			assertEquals(policy, ttl.getSpecifics().get(TiDB.PLACEMENT_POLICY));
+			var enabled = ttl.clone();
+			enabled.getSpecifics().put(TiDB.TTL_ENABLE, "ON");
+			for (var sql : dialect.createSqlFactoryRegistry().createSql(ttl.diff(enabled))) statement.execute(sql.getSqlText());
+			for (var sql : dialect.createSqlFactoryRegistry().createSql(enabled.diff(ttl))) statement.execute(sql.getSqlText());
+			try (var rows = statement.executeQuery("SHOW CREATE TABLE ttl_events")) {
+				assertTrue(rows.next());
+				assertTrue(rows.getString(2).contains("TTL_ENABLE='OFF'"));
+			}
 			var copy = SchemaUtils.<dev.sqlapp.data.schemas.Table>readXml(new java.io.StringReader(ttl.asXml())).setName("ttl_copy");
 			for (var sql : dialect.createSqlFactoryRegistry().createSql(copy, SqlType.CREATE)) statement.execute(sql.getSqlText());
 			try (var rows = statement.executeQuery("SHOW CREATE TABLE ttl_copy")) {

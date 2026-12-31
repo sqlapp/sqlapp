@@ -715,6 +715,22 @@ for defaults, precedence and typed-output limits.
 
 ## TiDB integrity and maintenance
 
+TiDB 7.5+ now preserves CHECK enforcement during metadata export and DDL
+regeneration. Disabled constraints remain `enforced=false` and generate
+`NOT ENFORCED`; enforcement changes generate `ALTER CHECK`. On 7.6+, reading
+CHECKs now adds one SHOW CREATE query per table with CHECKs, because the bulk
+catalog omits enforcement. The 7.5 path reuses its existing table lookups.
+
+TiDB schema diffs now apply TTL, auto-ID cache, row-ID sharding, placement and
+TiFlash setting changes. Previously these differences could generate no SQL.
+Review pending diffs before applying them: they now take effect. Unsupported
+physical-setting removals and changes to the creation-only pre-split option
+fail explicitly; supply explicit target values or reviewed manual DDL.
+Same-name index/constraint replacements generate separate DROP and ADD statements.
+DDL is nontransactional; a later failure can leave a replacement incomplete.
+Clustered or unknown-clustering primary-key replacement requires a reviewed table
+rebuild. Public method signatures and Schema XML formats are unchanged.
+
 TiDB detach/retirement and transactional staged replacement are opt-in with
 `tidb.assumeWritesStopped=true`. Stop all external writers and DDL and drain
 active write transactions before planning/staging; keep them stopped through

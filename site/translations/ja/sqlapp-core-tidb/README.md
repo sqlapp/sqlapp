@@ -50,7 +50,7 @@ MySQL Connector/J は製品名 `MySQL` と、たとえば `8.0.11-TiDB-v8.5.4` �
 | ストアドファンクション、プロシージャ、トリガー、イベントがない | 読み取りません。作成すると `UnsupportedOperationException` になります。 |
 | INVISIBLE 列と空間型がない | 列名を示して生成エラーにします。 |
 | `FULLTEXT`、`USING HASH`、`DESC` のキー要素は受理された後で無視される | 異なるインデックスの作成を防ぐため、生成エラーにします。他製品からの HASH は除去します（`keepsIndexType`）。 |
-| CHECK 制約が `TABLE_CONSTRAINTS` に載らない | 7.6 以降は `TIDB_CHECK_CONSTRAINTS` から1クエリで取得します。7.5 は [TiDB 7.5 のテーブル単位の文](#per-table-statements-on-tidb-75)を参照してください。TiDB は `ENFORCED` 状態を報告しません。 |
+| CHECK 制約が `TABLE_CONSTRAINTS` に載らない | 7.6 以降は `TIDB_CHECK_CONSTRAINTS` から1クエリで取得します。7.5 は [TiDB 7.5 のテーブル単位の文](#per-table-statements-on-tidb-75)を参照してください。カタログには `ENFORCED` がないため、CHECK を持つ各テーブルの SHOW CREATE から取得します。 |
 | 7.5 の式デフォルトでは `COLUMNS.EXTRA` に `DEFAULT_GENERATED` がない | [TiDB 7.5 のテーブル単位の文](#per-table-statements-on-tidb-75)を参照してください。 |
 | `GLOBAL_VARIABLES` が空で `performance_schema.global_variables` もない | SESSION 専用変数を除いて、`information_schema.VARIABLES_INFO`（`CURRENT_VALUE`）から設定を読み取ります。 |
 | `PRIMARY` という名前の主キーが拒否される | 主キーに制約名を付けずに生成します。MySQL と TiDB はどちらもその名前を破棄します。 |
@@ -68,7 +68,14 @@ TiDB 7.5 には次の2点を取得するカタログクエリがないため、
 - **式デフォルト。** `DEFAULT (uuid())` とリテラル `DEFAULT 'uuid()'` は `COLUMNS` では同じに見えます。
   関数呼び出しの形のデフォルトを持つテーブルに限り、`SHOW CREATE TABLE` を1回実行して区別します。
 
-TiDB 7.6 以降では、どちらの文も不要です。
+TiDB 7.6 以降は、1回のカタログクエリで CHECK を持つテーブルを特定した後、
+各テーブルに `SHOW CREATE TABLE` を1回実行して有効状態を読み取ります。
+対応する一括カタログではこの状態を取得できないためです。CHECK がないテーブルでは追加クエリは不要です。
+7.5 では、既に取得している DDL から有効状態も読み取ります。どちらの経路でも、
+無効な CHECK を `enforced=false` として保持し、`NOT ENFORCED` を生成します。
+有効状態の変更には `ALTER CHECK` を使います。有効化では既存データが検証され、失敗する場合があります。
+検証状態が不明な場合は、不明のまま保持します。
+7.6 以降の式デフォルトにはテーブル単位の文は不要です。
 
 ## 制限事項 {#limitations}
 
@@ -146,6 +153,18 @@ TiFlash レプリカ設定には対象を絞った一括クエリを1回、カ�
 | `PLACEMENT_POLICY` | テーブル | 配置ポリシーへの参照。 |
 | `tidb_placement_policy.<name>` | カタログ | 配置ポリシー定義。スキーマオブジェクトより先に生成します。 |
 | `tidb_tiflash_replicas`, `tidb_tiflash_labels` | テーブル | 要求レプリカ数と配置ラベル。別の ALTER 文として生成します。一時的なレプリカ準備状態はモデル化しません。 |
+
+スキーマ差分では、TTL、Auto ID キャッシュ、行 ID シャーディング、配置ポリシー、TiFlash の変更に
+個別の ALTER 文を生成します。検証処理は CREATE と共通です。
+`TTL_ENABLE='OFF'` やレプリカ数ゼロのように、変更後の値を明示してください。
+置換値を指定せずに物理設定を削除する操作と、既存テーブルの `PRE_SPLIT_REGIONS` の変更は、
+黙って無視せずにエラーにします。設定の削除・リセットには、確認済みの明示的な DDL を使ってください。
+
+名前付きインデックスや制約の置換は、DROP と ADD を別々の文に分けます。
+TiDB は、同じオブジェクトへの両操作を1つの ALTER 文で実行できません。
+DDL は文ごとにコミットされるため、ADD が失敗するとオブジェクトがない状態になります。
+再試行する前に DB を確認し、残りの差分を生成し直してください。
+クラスタ化された主キー、またはクラスタ化状態が不明な主キーの置換には、確認済みの明示的なテーブル再構築が必要です。
 
 テーブル単体の再作成では、参照先の配置ポリシーが先に存在する必要があります。
 TiFlash レプリカの作成には稼働中の TiFlash ストアが必要です。
@@ -377,7 +396,7 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
   `tidb_enable_check_constraint = OFF`ではTiDBがCHECK制約を黙って捨てるため、モデルから作成する前に`ON`にしてください。
 - **7.5でのテーブル単位の文。** 7.5には制約のテーブル名と式デフォルトの区別をカタログで得る手段がありません。
   CHECK制約があるスキーマのテーブルと、関数呼び出しの形のデフォルトを持つテーブルに限り、
-  `SHOW CREATE TABLE`をテーブルごとに発行します(一括取得規則の例外)。7.6以降では発行しません。
+  `SHOW CREATE TABLE`をテーブルごとに発行します(一括取得規則の例外)。7.6以降でもCHECKの有効状態を取得するため、CHECKを持つテーブルごとに発行します。
 - **設定とバルク。** 設定は`VARIABLES_INFO`から読み取ります。`LOAD DATA`の先頭列はユーザー変数経由で読み込み、
   アップサートのステージング表は対象表の列型から宣言します(TiDBに`CREATE TABLE ... SELECT`がないため)。
 - **シーケンス。** `information_schema.SEQUENCES`から1クエリで読み取ります。次の値は取得できないため、

@@ -51,7 +51,7 @@ An unrecognized sharding description fails reading instead of being dropped.
 | No stored functions, procedures, triggers or events | Not read; creating one fails with `UnsupportedOperationException`. |
 | No INVISIBLE columns, no spatial types | Generation fails naming the column. |
 | `FULLTEXT`, `USING HASH` and `DESC` key parts are accepted and then ignored | Generation fails instead of creating a different index. HASH from another product is dropped (`keepsIndexType`). |
-| CHECK constraints are not listed in `TABLE_CONSTRAINTS` | 7.6 and later: read from `TIDB_CHECK_CONSTRAINTS` in one query. 7.5: see [Per-table statements on TiDB 7.5](#per-table-statements-on-tidb-75). TiDB reports no `ENFORCED` state. |
+| CHECK constraints are not listed in `TABLE_CONSTRAINTS` | 7.6 and later: read from `TIDB_CHECK_CONSTRAINTS` in one query. 7.5: see [Per-table statements on TiDB 7.5](#per-table-statements-on-tidb-75). The catalogs omit `ENFORCED`; the reader obtains it from SHOW CREATE for each table with CHECKs. |
 | Expression defaults on 7.5 have no `DEFAULT_GENERATED` in `COLUMNS.EXTRA` | See [Per-table statements on TiDB 7.5](#per-table-statements-on-tidb-75). |
 | `GLOBAL_VARIABLES` is empty and there is no `performance_schema.global_variables` | Settings are read from `information_schema.VARIABLES_INFO` (`CURRENT_VALUE`), without SESSION-only variables. |
 | A primary key named `PRIMARY` is rejected | The primary key is generated without a constraint name; MySQL and TiDB discard that name anyway. |
@@ -72,7 +72,14 @@ exception to the batched metadata rule:
   look the same in `COLUMNS`. Only for a table with a default shaped like a
   function call, the reader runs `SHOW CREATE TABLE` once and tells them apart.
 
-TiDB 7.6 and later need neither statement.
+TiDB 7.6 and later identify CHECK tables in one catalog query, then run one
+`SHOW CREATE TABLE` per table with CHECKs to read enforcement, because no supported
+bulk catalog exposes that state. Tables without CHECKs need no additional query.
+The 7.5 lookup also reads enforcement from the DDL it already retrieves. Both
+paths preserve disabled CHECKs as `enforced=false` and generate `NOT ENFORCED`;
+enforcement changes use `ALTER CHECK`. Enabling a CHECK validates existing data
+and can fail. Unknown validation state remains unknown.
+Expression defaults need no per-table statement on 7.6 and later.
 
 ## Limitations
 
@@ -165,6 +172,19 @@ configuration; catalog reading adds one query for placement policies.
 | `PLACEMENT_POLICY` | table | Reference to a placement policy. |
 | `tidb_placement_policy.<name>` | catalog | Placement policy definition, generated before schema objects. |
 | `tidb_tiflash_replicas`, `tidb_tiflash_labels` | table | Requested replica count and location labels, generated as a separate ALTER statement. Transient replica availability is not modeled. |
+
+Schema diffs now generate separate ALTER statements for TTL, auto-ID cache,
+row-ID sharding, placement policy and TiFlash changes, using the same validation
+as CREATE. Set explicit target values, such as `TTL_ENABLE='OFF'` or a replica
+count of zero. Removing physical settings without explicit replacement values,
+and changing `PRE_SPLIT_REGIONS` on an existing table, fails instead of silently
+doing nothing. Use reviewed explicit DDL to remove/reset settings.
+
+Replacing a named index or constraint uses separate DROP and ADD statements;
+TiDB rejects both operations on the same object in one ALTER. DDL commits
+individually, so a failed ADD can leave the object absent: inspect the database
+and regenerate the remaining diff before retrying. Clustered or unknown-clustering
+primary-key replacement requires an explicit reviewed table rebuild.
 
 Table-only recreation requires referenced placement policies to exist first.
 TiFlash replica creation requires a running TiFlash store. Review TTL and placement
@@ -421,7 +441,7 @@ TiDB 7.5 LTS以降の7.x系と8.x系を対象とする実験的なDialectです�
   `tidb_enable_check_constraint = OFF`ではTiDBがCHECK制約を黙って捨てるため、モデルから作成する前に`ON`にしてください。
 - **7.5でのテーブル単位の文。** 7.5には制約のテーブル名と式デフォルトの区別をカタログで得る手段がありません。
   CHECK制約があるスキーマのテーブルと、関数呼び出しの形のデフォルトを持つテーブルに限り、
-  `SHOW CREATE TABLE`をテーブルごとに発行します(一括取得規則の例外)。7.6以降では発行しません。
+  `SHOW CREATE TABLE`をテーブルごとに発行します(一括取得規則の例外)。7.6以降でもCHECKの有効状態を取得するため、CHECKを持つテーブルごとに発行します。
 - **設定とバルク。** 設定は`VARIABLES_INFO`から読み取ります。`LOAD DATA`の先頭列はユーザー変数経由で読み込み、
   アップサートのステージング表は対象表の列型から宣言します(TiDBに`CREATE TABLE ... SELECT`がないため)。
 - **シーケンス。** `information_schema.SEQUENCES`から1クエリで読み取ります。次の値は取得できないため、

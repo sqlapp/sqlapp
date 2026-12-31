@@ -16,11 +16,22 @@ class ConstraintLifecycleDialectTest {
 	void compatibleProductsDoNotSilentlyInheritMySqlNonEnforcedChecks() {
 		Table table = new Table("items");
 		table.getConstraints().add(new CheckConstraint("ck", "id > 0").setEnforced(false));
-		for (Dialect dialect : List.of(new AuroraMySql80(), new OceanBaseMySql43(), new TiDb75(),
+		for (Dialect dialect : List.of(new AuroraMySql80(), new OceanBaseMySql43(),
 				DialectResolver.getInstance().getDialect("MariaDB", 10, 11, null))) {
 			assertFalse(dialect.supportsNonEnforcedConstraint(table.getConstraints().get("ck")), dialect.getClass().getName());
 			assertThrows(UnsupportedOperationException.class, () -> dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE), dialect.getClass().getName());
 		}
+	}
+
+	@Test
+	void tidbUsesItsOwnNonEnforcedCheckSupport() {
+		var table = new Table("items");
+		table.getColumns().add("id", c -> c.setDataType(dev.sqlapp.data.db.datatype.DataType.INT));
+		table.getConstraints().add(new CheckConstraint("ck", "id > 0").setEnforced(false));
+		var dialect = new TiDb75();
+		assertTrue(dialect.supportsNonEnforcedConstraint(table.getConstraints().get("ck")));
+		assertTrue(dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).getFirst()
+				.getSqlText().contains("NOT ENFORCED"));
 	}
 
 	private Table check(Boolean enforced, Boolean validated) {
