@@ -35,10 +35,48 @@ commit or roll back. The native operation can take locks, use tempdb and trigger
 plan recompilation. It is explicit maintenance, with no automatic scheduling or
 change to database-wide automatic-statistics settings.
 
-Only the table-level default-sampling path is added: individual statistics,
-FULLSCAN/SAMPLE/RESAMPLE, partition options and indexed views are outside this
-entry point. SQL Server 2000 and version resolution are unchanged; this feature
-is enabled from 2005, without claiming the syntax first appeared in that version.
+### Selected statistics and sampling
+
+Optional SQL Server settings live on SqlServerAnalyzeTableFactory. Obtain the
+factory from the selected registry, configure it, then generate through that same
+instance (a new registry lookup does not retain instance settings):
+
+```java
+import java.util.List;
+import dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServerAnalyzeTableFactory;
+import dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServerAnalyzeTableFactory.Sampling;
+
+var table = new Table("items").setSchemaName("dbo");
+var factory = (SqlServerAnalyzeTableFactory) registry.getSqlFactory(table, SqlType.ANALYZE);
+factory.setStatisticsNames(List.of("items_value_stats", "items_id_index"));
+factory.setSampling(Sampling.percent(20));
+var selectedOperations = factory.createSql(table);
+```
+
+Names identify existing native statistics or indexes, not columns. They are raw
+identifiers, quoted by the generator; missing targets fail on execution. The
+name list is copied, immutable when read, nonblank and free of exact duplicates.
+An empty list (the default) targets all existing table statistics. Each selected
+name produces one SqlOperation, in input order, using syntax available from
+2005. Executing multiple operations can partly succeed: caller code owns error
+handling and any transaction required for the group.
+
+Sampling is one immutable value, so modes cannot be combined. Use
+Sampling.serverDefault() (the default), Sampling.fullScan(), Sampling.percent(int),
+Sampling.rows(long) or Sampling.resample(). Percent accepts integers from 0 through 100; rows accepts nonnegative 64-bit integers. Numeric output is
+locale-independent. The Sampling constructor rejects missing amounts, out-of-range values and amounts attached to non-SAMPLE modes. A null
+sampling configuration or null name list is invalid. To clear settings, use an
+empty list and Sampling.serverDefault().
+
+FULLSCAN scans all rows. SAMPLE percentages and row counts are approximate:
+SQL Server samples pages and may read more rows than requested, especially for
+small tables. Zero is accepted as explicit native syntax but produces statistics
+without data. RESAMPLE reuses each statistic's previous sample rate and can
+therefore perform a full scan. No PERSIST_SAMPLE_PERCENT setting is added.
+
+Partition options, MAXDOP, indexed views and statistics creation remain outside
+this entry point. SQL Server 2000, shared models/formats and version resolution
+are unchanged. Both default and optional paths are enabled from 2005.
 See Microsoft's [UPDATE STATISTICS specification](https://learn.microsoft.com/en-us/sql/t-sql/statements/update-statistics-transact-sql)
 and [recorded verification](../docs/compatibility.md#sql-server-statistics-verification).
 

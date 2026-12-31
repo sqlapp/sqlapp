@@ -199,18 +199,23 @@ recreation regression tests also passed. See the
 
 ### SQL Server statistics verification
 
-SQL Server 2005+ implements table-level `SqlType.ANALYZE` as one quoted
-`UPDATE STATISTICS` statement, updating existing table statistics with native
-default sampling. SQL generation returns SqlOperation objects without executing
-SQL, changing the Table model or managing the caller's transaction. The caller
-selects the connected database; catalogName is not emitted. ALTER permission on
-the table is required, and native errors propagate. Individual statistics,
-indexed views, explicit sampling/partition options and automatic scheduling are
-outside this entry point. SQL Server 2000, shared APIs/formats and version
-resolution are unchanged. See [scope and usage](../sqlapp-core-sqlserver/README.md#table-statistics)
+SQL Server 2005+ implements table-level `SqlType.ANALYZE` as a quoted
+`UPDATE STATISTICS` statement with server-default sampling. Optional SQL Server
+factory settings select existing statistics/index names and FULLSCAN, SAMPLE
+PERCENT/ROWS or RESAMPLE. Percentages use integers from 0 to 100; row counts
+use nonnegative 64-bit integers. Selected names produce one SqlOperation each, in order;
+the caller handles group execution and any partial failure. Sampling values are
+validated, and one mode prevents conflicting options. Sampled row counts are
+approximate; RESAMPLE can scan all rows. SQL generation does not execute SQL,
+change the Table model or manage the caller's transaction. The caller selects
+the connected database; catalogName is not emitted. ALTER permission on the table
+is required, and native errors propagate, including missing named statistics.
+Indexed views, partition options, MAXDOP, persistent sampling and automatic
+scheduling remain outside this entry point. SQL Server 2000, shared APIs/formats
+and version resolution are unchanged. See [scope and usage](../sqlapp-core-sqlserver/README.md#table-statistics)
 and [Microsoft's specification](https://learn.microsoft.com/en-us/sql/t-sql/statements/update-statistics-transact-sql).
 
-On 2027-01-01, SqlServerAnalyzeTableDockerTest passed all three cases on owned
+On 2027-01-01, SqlServerAnalyzeTableDockerTest passed the three basic cases on owned
 SQL Server 2017 (JDBC-reported 14.00.3580), 2025 (17.00.5075) and a case-sensitive
 2025 database, using JDBC 14.1.1.0. With automatic statistics updates disabled,
 generated SQL refreshed both index and column statistics: row counts advanced
@@ -220,6 +225,16 @@ ALTER grants, unchanged model, autocommit and current database. Only disposable
 Linux containers bound to loopback were used, without reuse or external/production
 DB access. SQL Server 2005–2016, 2019, 2022, native Windows and Azure services
 were not run for this feature; the version boundary is unit-tested.
+
+The same run also passed three optional-setting cases on those versions (six
+cases in total): selected statistics changed while unselected ones stayed stale,
+multiple selected names ran in order, FULLSCAN and RESAMPLE read every row after
+a full-scan history, and SAMPLE PERCENT/ROWS produced sampled statistics. A
+missing statistic name raised a native error. With 50,100 rows, requested 20
+percent and 5,000 rows both sampled 19,453 rows on 2017 and 19,662 on 2025,
+confirming that the requested sample is not a strict row limit. An initial trial
+with 20.5 percent failed native syntax on both versions; the public API now uses
+integer percentages and rejects out-of-range values before SQL generation.
 
 ### SQL Server routine permission verification
 
