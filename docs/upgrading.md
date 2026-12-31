@@ -7,6 +7,19 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server object and column permissions
+
+SQL Server 2005+ adds SqlServerPermissions and ObjectPrivilege/ColumnPrivilege
+GRANT/REVOKE factories. Apply honors Grant/Deny/Revoke state, grantability and the
+recorded grantor; explicit revoke removes the permission. Object and column rows
+are now separated correctly by permission class/minor ID, filters are fixed and
+unavailable column-permission timestamps are no longer read. OBJECT_TYPE is added
+to specifics, so reread metadata/fingerprints can change. Unsupported kinds/names,
+hidden grantors, hierarchy=false and unknown options fail instead of being lost.
+Shared XML/YAML formats, SQL Server 2000 and version resolution are unchanged.
+Replay objects before column exceptions and establish grantors' rights first;
+use a caller-owned transaction for an atomic group. See [scope and permissions](../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions).
+
 ## SQL Server role memberships
 
 SQL Server 2012+ now registers RoleMember GRANT/REVOKE factories and adds

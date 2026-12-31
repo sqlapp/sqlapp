@@ -1,5 +1,83 @@
 # SQL Server dialect
 
+## Table, view and column permissions
+
+SQL Server 2005+ supports explicit table/view permissions through ObjectPrivilege
+and column permissions through ColumnPrivilege. The common entry point applies
+one permission in the current database:
+
+```java
+import dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerPermissions;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
+
+ObjectPrivilege permission = new ObjectPrivilege().setSchemaName("dbo")
+    .setObjectName("items").setGranteeName("app_reader").setPrivilege("SELECT");
+SqlServerPermissions.apply(connection, permission);
+SqlServerPermissions.revoke(connection, permission);
+```
+
+Objects and database principals must already exist. Schema and object names are
+separate raw identifiers; column and principal names use the same bracket quoting
+and validation. The supported object permissions are ALTER, CONTROL, DELETE,
+INSERT, REFERENCES, SELECT, TAKE OWNERSHIP, UPDATE and VIEW DEFINITION. Column
+permissions are SELECT, UPDATE and REFERENCES. ALL, newer/vendor-specific names
+such as UNMASK and other object kinds require separate explicit DDL rather than
+being silently mapped to a broader permission. The connection API checks that
+the target is a table/view and that an explicit catalogName resolves to the
+current database. Raw factories require the caller to select the intended DB.
+
+The apply overloads use the modeled PrivilegeState: null/Grant generates GRANT,
+Deny generates DENY and Revoke generates REVOKE, including column exceptions.
+The registry exposes the same apply behavior under SqlType.GRANT. SqlType.REVOKE
+and the revoke overloads explicitly remove the identified permission, regardless
+of the recorded state, including its grant option. isGrantable=true adds WITH
+GRANT OPTION only for GRANT; contradictory DENY/REVOKE states fail application.
+A grantorName generates AS with the quoted database principal name. Omitting it
+on a hand-authored model uses native grantor selection. Metadata always retains
+the visible grantor name; if a read row has a hidden grantor, explicitly supply
+it before replay. Source principal/object IDs are not used for target identity.
+
+No cascading action is implicit. Advanced callers may set specifics.CASCADE to
+the string true for DENY or REVOKE, accepting native effects on downstream grants;
+otherwise dependent grants can make the operation fail. Other specifics are
+rejected except the reader's OBJECT_TYPE metadata. Revoking just the grant option
+without revoking the permission is outside this API. Table/view permissions use
+the shared model's default hierarchy=true because they apply to columns, including
+future columns; hierarchy=false is rejected. Per-column exceptions remain separate
+objects. specificName is not used for these securables and is rejected.
+
+The readers use one joined query each. Object rows are restricted to class=1,
+minor_id=0; column rows to class=1 and actual columns. Schema/object/column filters
+are honored without per-object queries. They retain state, grantor, grantee,
+grantability and OBJECT_TYPE through Schema XML. Permission creation/modification
+times are not supplied by the catalog and are not inferred from object timestamps.
+Non-table/view object permissions remain readable but are rejected by these
+factories. Metadata visibility remains native and may hide rows or principal
+names: restricted results are not a complete inventory. VIEW DEFINITION or the
+appropriate security visibility permissions (including VIEW SECURITY DEFINITION
+on newer servers) are needed for a complete authorized audit. Fixed-role and
+inherited permissions are not expanded into explicit rows.
+
+The API preserves the caller's transaction, autocommit and session database and
+returns the executed SqlOperation list. Native authorization, grantor impersonation
+and dependency failures propagate. No membership or other permission set is
+reconciled. For XML replay, create objects/principals and establish grantors' rights
+first, apply object permissions before column exceptions, and preserve any grant
+chain ordering. Use a caller-owned transaction when the full replay must roll back
+on failure. SQL Server's column GRANT can override a table DENY under its native
+rules; a column REVOKE exception is different from DENY. The API preserves these
+states and lets the server evaluate effective permissions.
+
+Schema/database/server/routine permissions, permission diffs, automatic grant-chain
+planning and effective-permission computation are outside this extension. SQL
+Server 2000 keeps its older behavior. No shared model/XML/YAML format, dependency,
+task or version-resolution change is made. Azure services remain unverified.
+See Microsoft [GRANT](https://learn.microsoft.com/en-us/sql/t-sql/statements/grant-object-permissions-transact-sql),
+[DENY](https://learn.microsoft.com/en-us/sql/t-sql/statements/deny-object-permissions-transact-sql),
+[REVOKE](https://learn.microsoft.com/en-us/sql/t-sql/statements/revoke-object-permissions-transact-sql)
+and [permission catalog](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-permissions-transact-sql)
+references, and [recorded verification](../docs/compatibility.md#sql-server-object-and-column-permission-verification).
+
 ## Database role creation and deletion
 
 SQL Server 2005+ reads user-defined database roles and generates object-level

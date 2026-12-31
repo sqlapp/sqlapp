@@ -41,6 +41,13 @@ public class SqlServer2005ObjectPrivilegeReader extends ObjectPrivilegeReader {
 	}
 
 	@Override
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		final var context = super.defaultParametersContext(connection);
+		context.put("schemaName", nativeCaseString(connection, getSchemaName()));
+		return context;
+	}
+
+	@Override
 	protected List<ObjectPrivilege> doGetAll(Connection connection, ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
@@ -72,6 +79,7 @@ public class SqlServer2005ObjectPrivilegeReader extends ObjectPrivilegeReader {
 		obj.setPrivilege(getString(rs, "permission_name"));
 		obj.setState(getString(rs, "state_desc"));
 		obj.setGrantable("GRANT_WITH_GRANT_OPTION".equals(getString(rs, "state_desc")));
+		setSpecifics(rs, "object_type", "OBJECT_TYPE", obj);
 		return obj;
 	}
 }

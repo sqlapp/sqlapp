@@ -175,6 +175,28 @@ DDLは非トランザクショナルで、クラッシュ、レプリケーシ�
 既存のMySQL 5.7／8.4のコンテキスト付き再作成テストも成功しました。
 [利用方法と再適用の制限](../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
 
+### SQL Serverのオブジェクト・列権限の検証 {#sql-server-object-and-column-permission-verification}
+
+SQL Server 2005以降で明示的なオブジェクト/列権限を分けて読み取り、資料に明示した
+テーブル/ビュー権限をGRANT・DENY・REVOKEで生成します。列例外、再付与の可否、元の
+付与者を含めて保持します。OBJECT_TYPEを保持し、非対応の対象種別/権限名と非表示の
+付与者には明示的な対応が必要です。各リーダーは修正した条件で1クエリを使います。
+実行APIは現在のDBと対象種別を確認し、トランザクションを保ち、CASCADEを暗黙に使いません。
+メタデータ可視性はネイティブに従い、固定ロールや継承した権限を展開しません。
+付与者の権限を先に整え、オブジェクト権限の後に列権限を再適用してください。
+SQL Server 2000と共有XML/YAML形式は変わりません。
+[対応する権限名・必要権限・制限](../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions)を参照してください。
+
+2026-12-31に、SQL Server 2017（JDBC報告値14.00.3580）、2025（17.00.5075）、
+大小文字を区別する2025のDBで、JDBC 14.1.1.0を使ったDocker 3ケースが成功しました。
+テーブル/ビューと列の状態、列のREVOKE例外、テーブルDENYと列GRANTの組合せ、
+付与者と再付与オプション、連鎖した再付与、明示的なCASCADE、各リーダー1クエリ、
+スキーマ/名前の絞り込み、引用が必要なUnicode名、制限付きアカウント、オブジェクトを
+再作成した後のXML再適用、呼び出し側ロールバックを確認しました。所有する使い捨て
+Linuxコンテナをループバックに公開し、再利用せず、外部・本番DBには接続していません。
+この機能についてSQL Server 2005～2016、2019、2022、ネイティブWindows、
+Azureサービスは実行していません。
+
 ### SQL Serverのロール所属の検証 {#sql-server-role-membership-verification}
 
 SQL Server 2012以降で、ユーザー/ロールへの直接の所属を読み取り、

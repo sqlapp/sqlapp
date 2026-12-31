@@ -197,6 +197,30 @@ crash, replication and failover were not tested. Existing MySQL 5.7/8.4 context
 recreation regression tests also passed. See the
 [package entry point and replay limits](../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
 
+### SQL Server object and column permission verification
+
+SQL Server 2005+ reads explicit object/column permissions separately and generates
+the documented table/view permissions with GRANT, DENY and REVOKE, including
+column exceptions, grantability and the original grantor. Source OBJECT_TYPE is
+retained; unsupported object kinds/names and invisible grantors require explicit
+handling. Each reader uses one query with corrected filters. The execution API
+checks current DB/target kind, preserves transactions and never implies CASCADE.
+Metadata visibility is native; fixed-role and inherited permissions are not
+expanded. Replay grantor rights first and object permissions before columns.
+SQL Server 2000 and shared XML/YAML formats are unchanged. See [supported names,
+privileges and limits](../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions).
+
+Disposable Docker verification on 2026-12-31 passed three cases on SQL Server
+2017 (JDBC-reported 14.00.3580), 2025 (17.00.5075) and a case-sensitive 2025
+database with JDBC 14.1.1.0. It covered table/view and column states, column
+REVOKE exceptions, table DENY with a column GRANT, grantors and grant options,
+delegated grant chains, explicit CASCADE, one-query reader counts, schema/name
+filters, quoted Unicode names, restricted accounts, XML replay after object
+recreation and caller rollback. Tests used owned disposable Linux containers
+bound to loopback, without reuse or external/production DB access. SQL Server
+2005–2016, 2019, 2022, native Windows servers and Azure services were not run
+for this feature.
+
 ### SQL Server role membership verification
 
 SQL Server 2012+ reads and generates direct user/role memberships using

@@ -39,7 +39,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 34 | 7 | 4 | 5 | 0 |
+| SQL Server | 36 | 5 | 4 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -201,7 +201,7 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | OK | OK | Read | Read | Read | TODO | Read | OK |
+| SQL Server | OK | OK | Read | OK | OK | TODO | Read | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
@@ -226,6 +226,8 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+SQL Serverのオブジェクト/列権限は、2005以降の資料に明示したテーブル/ビュー権限を対象に`OK`です。リーダーごとに1クエリでオブジェクト/列の行を分離し、状態・付与者・付与オプションをXML経由で保持します。GRANT・DENY・列のREVOKE例外をネイティブの範囲で再適用し、CASCADEは明示指定時のみ使います。ほかの保護対象の種別や新しい権限名は生成対象外です。[対応する権限名・必要権限・再適用順序](../../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions)を参照してください。
 
 SQL Serverのロール所属は2012以降で`OK`です。直接の所属を結合した1クエリで読み取り、ALTER ROLE ADD/DROP MEMBERで生成します。ユーザー定義ロールの入れ子にも対応します。固定ロールへの所属にはネイティブの権限が必要で、publicの所属は暗黙的です。ADMIN/既定ロールのフラグは非対応です。旧版はメタデータ読取のみを維持します。[対応範囲と再適用](../../sqlapp-core-sqlserver/README.md#database-role-membership)を参照してください。
 

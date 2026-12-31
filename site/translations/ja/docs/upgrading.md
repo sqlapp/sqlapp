@@ -4,6 +4,19 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL Serverのオブジェクト・列権限 {#sql-server-object-and-column-permissions}
+
+SQL Server 2005以降にSqlServerPermissionsとObjectPrivilege/ColumnPrivilegeの
+GRANT/REVOKEファクトリを追加します。適用はGrant/Deny/Revokeの状態、再付与の可否、
+記録された付与者に従い、明示的な取消しは権限を削除します。権限クラスとminor IDで
+オブジェクト/列の行を正しく分離し、絞り込みを修正し、取得できない列権限の日時は読みません。
+specificsにOBJECT_TYPEを追加するため、再読取後のメタデータやフィンガープリントは
+変わる場合があります。非対応の種別/権限名、非表示の付与者、hierarchy=false、未知の
+オプションは無視せずエラーにします。共有XML/YAML形式、SQL Server 2000、版解決は
+変わりません。付与者の権限を先に整え、オブジェクト権限の後に列例外を再適用してください。
+一連の処理の原子性が必要なら呼び出し側のトランザクションを使います。
+[対応範囲と権限](../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions)を参照してください。
+
 ## SQL Serverのロール所属 {#sql-server-role-memberships}
 
 SQL Server 2012以降にRoleMemberのGRANT/REVOKEファクトリを登録し、

@@ -33,12 +33,18 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
-import dev.sqlapp.util.DateUtils;
 
 public class SqlServer2005ColumnPrivilegeReader extends ColumnPrivilegeReader {
 
 	protected SqlServer2005ColumnPrivilegeReader(Dialect dialect) {
 		super(dialect);
+	}
+
+	@Override
+	protected ParametersContext defaultParametersContext(Connection connection) {
+		final var context = super.defaultParametersContext(connection);
+		context.put("schemaName", nativeCaseString(connection, getSchemaName()));
+		return context;
 	}
 
 	@Override
@@ -72,10 +78,9 @@ public class SqlServer2005ColumnPrivilegeReader extends ColumnPrivilegeReader {
 		obj.setGranteeName(getString(rs, GRANTEE));
 		obj.setColumnName(getString(rs, COLUMN_NAME));
 		obj.setPrivilege(getString(rs, "permission_name"));
-		obj.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("create_date")));
-		obj.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
 		obj.setState(getString(rs, "state_desc"));
 		obj.setGrantable("GRANT_WITH_GRANT_OPTION".equals(getString(rs, "state_desc")));
+		setSpecifics(rs, "object_type", "OBJECT_TYPE", obj);
 		return obj;
 	}
 }
