@@ -54,15 +54,67 @@ references.
 
 Fixed database roles and public are protected. Application roles remain readable,
 but their passwords are not exported and their CREATE/DROP is rejected rather
-than converted to an ordinary role. Server roles, role alterations, grants,
-memberships and extended properties are outside this extension. For CREATE, unsupported
+than converted to an ordinary role. Server roles, role renaming/ownership changes,
+permission grants and extended properties are outside this lifecycle extension.
+[Database role membership](#database-role-membership) is available separately from 2012. For CREATE, unsupported
 options, grantable=true and remarks fail generation. A role with members or owned
 securables cannot be dropped until the caller explicitly resolves those native
-dependencies; the API does not revoke memberships, transfer ownership or remove
+dependencies; DROP does not automatically revoke memberships, transfer ownership or remove
 owned objects. SQL Server 2000 keeps its existing reader and no new role factory.
 There is no shared model/XML/YAML format, dependency or task change. Azure SQL
 Database/Managed Instance use the existing SQL Server dialect path; live service
 verification is not included. See [recorded verification](../docs/compatibility.md#sql-server-database-role-verification).
+
+## Database role membership
+
+SQL Server 2012+ reads and generates direct database-role memberships with
+ALTER ROLE ADD MEMBER / DROP MEMBER. The existing high-level API handles one edge:
+
+```java
+SqlServerRoles.addMember(connection, "app_reader", "app_user");
+SqlServerRoles.removeMember(connection, "app_reader", "app_user");
+```
+
+Both database principals must already exist. A database user or user-defined role
+can be a member, so nested roles use the same entry point. Fixed database roles
+can be targets where native permissions permit; public membership is implicit and
+cannot be changed. This does not create users, roles or logins. Names use the same
+raw-identifier validation/quoting as role creation, never multipart SQL parsing.
+
+For XML replay, pass each RoleMember to the addMember/removeMember overloads;
+the registry maps SqlType.GRANT/REVOKE to the same factories. Create all required
+roles and users before adding edges. Only the specified direct edge changes;
+other memberships and direct object permissions are untouched. Transitive edges
+and public membership are not materialized. Recreating roles/memberships does not
+restore separate permission grants. Each returned SqlOperation list retains the
+executed DDL. The API preserves caller-owned transactions, session context and
+autocommit and checks an explicit catalogName against the current database.
+Use a caller-owned transaction for a multi-edge restore that must be atomic;
+this API does not silently reconcile or replace an entire membership set.
+
+The existing reader joins sys.database_role_members and database principals in
+one query, including filtered reads by grantee. It preserves direct user/role
+names through Schema XML without new fields or per-edge queries. Native metadata
+visibility still applies: an account can see its own memberships; viewing other
+memberships needs database VIEW DEFINITION or an applicable administrative role,
+and principal visibility can further limit the joined names. Restricted results
+are not a complete inventory. See Microsoft's
+[membership catalog](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-role-members-transact-sql).
+
+Adding/removing members requires ALTER on the target role, ALTER ANY ROLE or an
+applicable administrative membership; fixed-role changes additionally require
+db_owner membership. Native rules govern principal types, circular nesting,
+missing principals and repeated add/remove operations, and failures propagate.
+ADMIN OPTION, per-user default-role settings and arbitrary membership specifics
+are rejected on both operations. Server-role membership, permission grants,
+role activation policy and automatic dependency resolution are outside scope.
+See [ALTER ROLE](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-role-transact-sql).
+
+SQL Server 2000–2008/R2 retains metadata-only membership support. No deprecated
+stored-procedure fallback is added. Azure SQL Database/Managed Instance use the
+existing SQL Server dialect path but are not tested against a live service.
+Shared Schema XML/YAML, version resolution, dependencies and Gradle tasks are
+unchanged. See [recorded verification](../docs/compatibility.md#sql-server-role-membership-verification).
 
 ## Synonyms (SQL Server 2005 and later)
 

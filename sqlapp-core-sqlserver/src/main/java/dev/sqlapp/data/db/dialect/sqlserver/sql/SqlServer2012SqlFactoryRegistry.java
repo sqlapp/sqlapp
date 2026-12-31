@@ -34,6 +34,8 @@ public class SqlServer2012SqlFactoryRegistry extends SqlServer2008SqlFactoryRegi
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.GRANT, SqlServer2012GrantRoleMemberFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.REVOKE, SqlServer2012RevokeRoleMemberFactory.class);
 		// Table
 		registerSqlFactory(Table.class, SqlType.CREATE, SqlServer2012CreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, SqlServer2012AlterTableFactory.class);

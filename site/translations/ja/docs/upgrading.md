@@ -4,6 +4,17 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL Serverのロール所属 {#sql-server-role-memberships}
+
+SQL Server 2012以降にRoleMemberのGRANT/REVOKEファクトリを登録し、
+SqlServerRoles.addMember/removeMemberを追加します。1回の呼び出しでDBロールへの
+直接の所属を1件変更し、呼び出し側のトランザクションを維持します。明示したカタログ名は
+現在のDBと一致する必要があります。ユーザーとロールは事前に存在する必要があります。
+ADMIN OPTION、既定ロールのフラグ、未知の所属specifics、publicへの明示的な所属は、
+無視せずエラーにします。固定ロールへの所属はネイティブの認可規則に従います。
+SQL Server 2000～2008/R2は所属のメタデータ読取のみを維持し、共有XML/YAML形式、
+メタデータの形、Dialectの版解決は変わりません。[対応範囲と権限](../sqlapp-core-sqlserver/README.md#database-role-membership)を参照してください。
+
 ## SQL ServerのDBロール作成・削除 {#sql-server-database-role-lifecycle}
 
 SQL Server 2005以降の通常のユーザー定義DBロールに、CREATE/DROPファクトリと

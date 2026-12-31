@@ -35,6 +35,18 @@ import dev.sqlapp.data.schemas.User;
 /** Products built on another one must not inherit its health check and index usage report. */
 class DerivedProductHealthCheckTest {
 	@Test
+	void sqlServerMembershipFactoriesStayInSqlServer() {
+		final var edge = new dev.sqlapp.data.schemas.RoleMember().setMemberRoleName("app").setGranteeName("user");
+		for (final var dialect : List.of(DialectResolver.getInstance().getDialect("MySQL", 8, 4, 0),
+				DialectResolver.getInstance().getDialect("MariaDB", 11, 4, 0),
+				DialectResolver.getInstance().getDialect("PostgreSQL", 16, 0, 0))) {
+			assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(edge, SqlType.GRANT)
+					instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2012GrantRoleMemberFactory);
+			assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(edge, SqlType.REVOKE)
+					instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2012RevokeRoleMemberFactory);
+		}
+	}
+	@Test
 	void sqlServerRoleFactoriesStayInSqlServer() {
 		final var role = new dev.sqlapp.data.schemas.Role("app");
 		for (final var dialect : List.of(DialectResolver.getInstance().getDialect("MySQL", 8, 4, 0),

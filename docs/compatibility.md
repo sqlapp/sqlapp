@@ -93,7 +93,7 @@ release checklist must record which integration suites were actually run.
 | SAP HANA | `sqlapp-core-saphana` | Platform and HANA Cloud split | SAP HANA Express 2.0 (`2.00.088`) image | HANA Cloud vector-index and fuzzy-search catalog behavior requires a HANA Cloud tenant. |
 | Google Cloud Spanner | `sqlapp-core-spanner` | Generic Cloud Spanner resolver | Cloud Spanner emulator | Search/vector index, locality/storage, and some service-only metadata require a real service environment. |
 | SQLite | `sqlapp-core-sqlite` | Generic SQLite resolver | File/in-process tests with Xerial SQLite JDBC | Behavior depends on the bundled/native SQLite version in the selected driver. Transform VIEW/TABLE/INCREMENTAL requires 3.37+ (STRICT ANY) and is verified with 3.53.1; DDL, rows and lineage roll back together. See the [Transform guide](../sqlapp-core-sqlite/README.md#sqlapp-transform). |
-| Microsoft SQL Server | `sqlapp-core-sqlserver` | 2000, 2005, 2008/R2, 2012, 2014, 2016/SP1, 2017, 2019, 2022, 2025 | SQL Server 2017, 2019, 2022, and 2025 test images; slow query reporting verified on SQL Server 2017, 2019, 2022 and 2025 | SQL Server 2025 resolves to SqlServer2025. Database role CREATE/DROP from 2005 is verified separately below. Transform VIEW/TABLE/INCREMENTAL supports 2016+ with optional rowstore/columnstore; native Transform verification: 2022 CU20 (16.0.4205.1). See [SQL Server models](gradle-plugin/migration-models.md#sql-server-models). Slow query reporting (`reportSlowQueries`, Query Store only) requires 2016+; Azure SQL Database and Azure SQL Managed Instance remain unverified against live services. The health check (`checkDatabaseHealth`) has the same range and is verified on 2017 and 2022. The index usage report (`reportIndexUsage`) has the same range and is verified on 2017 and 2022. |
+| Microsoft SQL Server | `sqlapp-core-sqlserver` | 2000, 2005, 2008/R2, 2012, 2014, 2016/SP1, 2017, 2019, 2022, 2025 | SQL Server 2017, 2019, 2022, and 2025 test images; slow query reporting verified on SQL Server 2017, 2019, 2022 and 2025 | SQL Server 2025 resolves to SqlServer2025. Database role CREATE/DROP from 2005 and direct membership changes from 2012 are verified separately below. Transform VIEW/TABLE/INCREMENTAL supports 2016+ with optional rowstore/columnstore; native Transform verification: 2022 CU20 (16.0.4205.1). See [SQL Server models](gradle-plugin/migration-models.md#sql-server-models). Slow query reporting (`reportSlowQueries`, Query Store only) requires 2016+; Azure SQL Database and Azure SQL Managed Instance remain unverified against live services. The health check (`checkDatabaseHealth`) has the same range and is verified on 2017 and 2022. The index usage report (`reportIndexUsage`) has the same range and is verified on 2017 and 2022. |
 | Sybase ASE | `sqlapp-core-sybase` | Generic Sybase resolver; 15.7 (adds `MERGE` and row purge) | SAP ASE 16 image (16.0 SP03) | Generated-key propagation for IDENTITY is intentionally rejected on the tested jTDS batch path. Row purge (`planMaintenance` / `applyMaintenance`) is enabled from 15.7 and verified only on 16.0 SP03 with jTDS 1.3.1. |
 | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 image (`vertica-jdbc:25.3.0-0`), including retention-based partition maintenance (`DROP_PARTITION` and `MOVE`) | Partition maintenance requires 25.1+ (`Vertica25_1`; older versions are `UNSUPPORTED`). Projection, segmentation, KSAFE, flex-table, and external-table work remains deferred. |
 
@@ -196,6 +196,29 @@ The exact introduction patch is unit-tested only. DDL is nontransactional;
 crash, replication and failover were not tested. Existing MySQL 5.7/8.4 context
 recreation regression tests also passed. See the
 [package entry point and replay limits](../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
+
+### SQL Server role membership verification
+
+SQL Server 2012+ reads and generates direct user/role memberships using
+ALTER ROLE ADD/DROP MEMBER. The reader retains its single joined query and native
+metadata visibility; the connection API preserves transactions and checks the
+current database. Only the requested edge changes. Fixed-role targets follow
+native permissions, public membership is implicit, and ADMIN/default-role flags
+and arbitrary membership specifics are rejected. Principals must already exist;
+server-role edges, permission grants and automatic full-set reconciliation are
+outside scope. SQL Server 2000–2008/R2 retains its earlier read-only membership
+path. See [usage, permissions and limits](../sqlapp-core-sqlserver/README.md#database-role-membership).
+
+Disposable Docker verification on 2026-12-31 passed all three membership cases
+on SQL Server 2017 (JDBC-reported 14.00.3580), 2025 (17.00.5075) and a case-sensitive
+2025 database, using JDBC 14.1.1.0. It covered user/nested-role edges, effective
+permission inheritance, XML recreation of roles then memberships, one-query
+metadata/filtering, direct-permission and unrelated-edge preservation, minimal
+ALTER-role permission and fixed-role restrictions, invalid/circular/missing
+principals, wrong-database rejection and caller rollback of add/remove. Only
+owned disposable Linux containers bound to loopback were used, with no reuse or
+external/production database access. SQL Server 2012–2016, 2019, 2022, native
+Windows servers and Azure services were not run for this feature.
 
 ### SQL Server database role verification
 

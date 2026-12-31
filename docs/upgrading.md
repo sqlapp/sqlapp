@@ -7,6 +7,17 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server role memberships
+
+SQL Server 2012+ now registers RoleMember GRANT/REVOKE factories and adds
+SqlServerRoles.addMember/removeMember. Each call changes one direct database-role
+edge and preserves caller transactions; explicit catalog names must match the
+current database. Users/roles must exist first. ADMIN OPTION, default-role flags,
+unknown membership specifics and explicit public edges are rejected rather than
+ignored. Fixed-role targets retain native authorization rules. SQL Server
+2000–2008/R2 keeps metadata-only membership behavior; shared XML/YAML formats,
+metadata shape and dialect resolution are unchanged. See [scope and permissions](../sqlapp-core-sqlserver/README.md#database-role-membership).
+
 ## SQL Server database role lifecycle
 
 SQL Server 2005+ now has CREATE/DROP factories and SqlServerRoles for ordinary

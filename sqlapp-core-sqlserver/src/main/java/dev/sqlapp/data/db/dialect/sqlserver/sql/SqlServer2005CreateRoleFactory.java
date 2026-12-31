@@ -1,7 +1,7 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.sqlserver.sql;
 
-import java.nio.charset.StandardCharsets;
+import static dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServerPrincipalNames.quote;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -54,12 +54,4 @@ public class SqlServer2005CreateRoleFactory extends SimpleSqlFactory<Role, SqlSe
 		return result;
 	}
 
-	private static String quote(final String value, final String label) {
-		if (value == null || value.isBlank() || value.length() > 128
-				|| value.codePoints().anyMatch(Character::isISOControl)
-				|| !StandardCharsets.UTF_8.newEncoder().canEncode(value)) {
-			throw new IllegalArgumentException("SQL Server " + label + " requires 1..128 UTF-16 units without control characters or malformed Unicode");
-		}
-		return "[" + value.replace("]", "]]") + "]";
-	}
 }
