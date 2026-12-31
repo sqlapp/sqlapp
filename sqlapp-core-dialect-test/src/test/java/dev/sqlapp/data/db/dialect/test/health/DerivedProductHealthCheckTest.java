@@ -34,6 +34,17 @@ import dev.sqlapp.data.schemas.User;
 
 /** Products built on another one must not inherit its health check and index usage report. */
 class DerivedProductHealthCheckTest {
+	@Test
+	void mySqlGeneralTablespacesDoNotLeakToDerivedProducts() {
+		for (final var dialect : List.of(new AuroraMySql80(), new AuroraMySql84(), new TiDb75(),
+				new OceanBaseMySql43(), DialectResolver.getInstance().getDialect("MariaDB", 11, 4, 0))) {
+			assertFalse(dialect.getCatalogReader().getTableSpaceReader() instanceof dev.sqlapp.data.db.dialect.mysql.metadata.MySqlTableSpaceReader);
+			final var registry = dialect.createSqlFactoryRegistry();
+			final var space = new dev.sqlapp.data.schemas.TableSpace("app");
+			assertFalse(registry.getSqlFactory(space, SqlType.CREATE) instanceof dev.sqlapp.data.db.dialect.mysql.sql.MySqlCreateTableSpaceFactory);
+			assertFalse(registry.getSqlFactory(space, SqlType.DROP) instanceof dev.sqlapp.data.db.dialect.mysql.sql.MySqlDropTableSpaceFactory);
+		}
+	}
 
 	@Test
 	void mySqlUserFactoriesDoNotLeakToDerivedProducts() {

@@ -4,9 +4,23 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## MySQL一般表領域とバージョン境界 {#mysql-general-tablespaces-and-version-boundaries}
+
+MySQL 5.7.6～5.7.xの解決先はMySql576、8.0.13～8.0.15はMySql8013、
+8.0.23～8.3.xはMySql8023になります。数値型TINYINT(1)版と次バージョンの連鎖にも
+同じ境界を追加します。MySql800、MySql8016、MySql840は、新しい最も近い互換クラスを
+継承します。クラスの厳密比較と次バージョンの比較を確認してください。パッチ番号なしの
+オフライン5.7は、対応機能を限定した従来の解決先を維持します。
+
+MySQLカタログ全体の読み取りに一般表領域が加わり、InnoDBカタログに対するPROCESS権限が
+必要になります。オブジェクト単位のCREATE/DROPとMySqlTableSpacesを追加しますが、共有の
+Schema XML/YAML形式は変わりません。表領域の再作成は空のオブジェクトを作り、移行先の
+データファイルパスの明示とInnoDBページサイズの一致が必要です。今回の拡張ではテーブルの
+配置は復元しません。[対応範囲と権限](../sqlapp-core-mysql/README.md#general-innodb-tablespaces)を参照してください。
+
 ## MySQL公開機能と8.0.3の境界 {#mysql-publication-and-the-803-boundary}
 
-MySQL 8.0.3～8.0.15の解決先が、MySql801とMySql8016の間に追加したMySql803へ変わります。
+MySQL 8.0.3～8.0.12の解決先が、MySql801とMySql8013の間に追加したMySql803へ変わります。
 数値型TINYINT(1)版と次バージョンの連鎖も同じ境界です。Dialectのクラスを厳密に比較している
 呼び出し側を確認してください。8.0.0～8.0.2とパッチ番号なしのオフライン8.0は従来の分岐を保ち、
 後続版は新しい分岐を継承します。TABLE_REPLACEにはMySQL 8.0.3以降と、JdbcConnectionへの

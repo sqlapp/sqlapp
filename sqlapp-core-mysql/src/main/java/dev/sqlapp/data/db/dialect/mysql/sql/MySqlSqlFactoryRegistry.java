@@ -53,6 +53,10 @@ public class MySqlSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
 		if ("MySQL".equalsIgnoreCase(getDialect().getProductName())) {
+			if (getDialect() instanceof dev.sqlapp.data.db.dialect.mysql.MySql576) {
+				registerSqlFactory(dev.sqlapp.data.schemas.TableSpace.class, SqlType.CREATE, MySqlCreateTableSpaceFactory.class);
+				registerSqlFactory(dev.sqlapp.data.schemas.TableSpace.class, SqlType.DROP, MySqlDropTableSpaceFactory.class);
+			}
 			if (getDialect() instanceof MySql564) {
 				registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.CREATE, MySqlCreateUserFactory.class);
 				registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.DROP, MySqlDropUserFactory.class);

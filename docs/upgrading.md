@@ -7,9 +7,24 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## MySQL general tablespaces and version boundaries
+
+MySQL 5.7.6–5.7.x now resolves to MySql576, 8.0.13–8.0.15 to MySql8013,
+and 8.0.23–8.3.x to MySql8023. Numeric TINYINT(1) variants and next-version
+chains include the same boundaries. MySql800, MySql8016 and MySql840 now
+inherit from the new nearest compatible classes. Review exact class and
+next-version comparisons. Offline 5.7 without a patch remains conservative.
+
+Full MySQL catalog reads now include general tablespaces and require PROCESS
+for the InnoDB catalogs. Object-level CREATE/DROP and MySqlTableSpaces are
+additive; shared Schema XML/YAML formats are unchanged. Replaying a tablespace
+creates an empty object and requires an explicit target datafile path and a
+matching InnoDB page size. Table placement is not restored by this extension.
+See [scope and privileges](../sqlapp-core-mysql/README.md#general-innodb-tablespaces).
+
 ## MySQL publication and the 8.0.3 boundary
 
-MySQL 8.0.3–8.0.15 now resolves to MySql803, between MySql801 and MySql8016,
+MySQL 8.0.3–8.0.12 now resolves to MySql803, between MySql801 and MySql8013,
 including the numeric TINYINT(1) variant and next-version chain. Review callers
 that compare exact dialect classes. 8.0.0–8.0.2 and offline 8.0 without a patch
 number keep their older branch; later dialects inherit the new branch.

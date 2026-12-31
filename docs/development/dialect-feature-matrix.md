@@ -43,7 +43,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
-| MySQL | 37 | 0 | 1 | 12 | 0 |
+| MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
@@ -205,7 +205,7 @@ MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications an
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
-| MySQL | OK | OK | OK | OK | OK | OK | TODO | OK |
+| MySQL | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | TiDB | Partial | OK | OK | OK | Partial | N/A | N/A | OK |
@@ -226,6 +226,8 @@ MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications an
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+MySQL tablespaces are `OK` for general InnoDB spaces from 5.7.6: one-query tablespace/datafile metadata and object-level CREATE/DROP preserve physical options through XML. System/Undo/temporary/file-per-table spaces, ALTER and table placement are excluded. PROCESS and CREATE TABLESPACE are required; encryption starts at 8.0.13 and growth increments at 8.0.23. See [scope and replay limits](../../sqlapp-core-mysql/README.md#general-innodb-tablespaces).
 
 MySQL user support is `OK` from 5.6.4: explicit host-qualified CREATE/DROP uses runtime passwords and the server default authentication plugin. The connection-based API resolves SQL mode; offline mode-sensitive passwords need explicit context. Metadata/default XML omit credentials; external authentication and lock/expiry/plugin options require separate DDL. Derived products keep their own support. See [scope and usage](../../sqlapp-core-mysql/README.md#user-creation-and-deletion).
 

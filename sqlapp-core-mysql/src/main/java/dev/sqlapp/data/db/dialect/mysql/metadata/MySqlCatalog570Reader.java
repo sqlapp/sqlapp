@@ -22,6 +22,11 @@ package dev.sqlapp.data.db.dialect.mysql.metadata;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.SchemaReader;
 import dev.sqlapp.data.db.metadata.SettingReader;
+import dev.sqlapp.data.db.metadata.TableSpaceReader;
+import dev.sqlapp.data.db.dialect.mysql.MySql576;
+import dev.sqlapp.data.db.dialect.mysql.MySql803;
+import dev.sqlapp.data.db.dialect.mysql.MySql8013;
+import dev.sqlapp.data.db.dialect.mysql.MySql8023;
 
 /**
  * MySqlのカタログ読み込みクラス
@@ -30,6 +35,16 @@ import dev.sqlapp.data.db.metadata.SettingReader;
  * 
  */
 public class MySqlCatalog570Reader extends MySqlCatalog564Reader {
+	@Override
+	protected TableSpaceReader newTableSpaceReader() {
+		final var dialect = getDialect();
+		if (!"MySQL".equalsIgnoreCase(dialect.getProductName())
+				|| !(dialect instanceof MySql576)) return null;
+		if (dialect instanceof MySql8023) return new MySqlTableSpace8023Reader(dialect);
+		if (dialect instanceof MySql8013) return new MySqlTableSpace8013Reader(dialect);
+		if (dialect instanceof MySql803) return new MySqlTableSpace803Reader(dialect);
+		return new MySqlTableSpaceReader(dialect);
+	}
 
 	public MySqlCatalog570Reader(Dialect dialect) {
 		super(dialect);

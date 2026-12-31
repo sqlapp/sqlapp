@@ -1,5 +1,68 @@
 # MySQL dialect
 
+## General InnoDB tablespaces
+
+MySQL 5.7.6+ reads general InnoDB tablespaces and their single datafile and has
+object-level CREATE/DROP factories for TableSpace. The common entry point uses
+server defaults and an explicit path:
+
+```java
+MySqlTableSpaces.create(connection, "app_space", "app_space.ibd");
+MySqlTableSpaces.drop(connection, "app_space");
+```
+
+For replay, pass a TableSpace read by
+`dialect.getCatalogReader().getTableSpaceReader().getAll(connection)` to
+`MySqlTableSpaces.create(connection, tableSpace)`. It composes the same SQL
+factories as offline generation and returns the executed SqlOperation list.
+The connection must use Connector/J, autocommit, no active transaction and
+utf8mb4 client/connection encodings. DDL implicitly commits; failures propagate.
+The input model and session settings are preserved.
+
+General tablespaces are server-wide rather than schema-owned; schema filters
+do not restrict this list. The reader joins the InnoDB tablespace and datafile
+catalogs in one query,
+requires PROCESS, and preserves case-sensitive names even with
+lower_case_table_names=1. Permission and catalog errors fail explicitly.
+System, dictionary, Undo, temporary and file-per-table spaces are excluded.
+The 5.7.6–8.0.2 reader uses INNODB_SYS_TABLESPACES/INNODB_SYS_DATAFILES;
+8.0.3+ uses INNODB_TABLESPACES/INNODB_DATAFILES. The path and ENGINE=InnoDB,
+PAGE_SIZE, FILE_BLOCK_SIZE, ENCRYPTION and AUTOEXTEND_SIZE specifics survive
+Schema XML. FILE_BLOCK_SIZE comes from the compressed page size when present,
+otherwise the InnoDB page size, rather than the filesystem block size.
+
+CREATE/DROP requires CREATE TABLESPACE. DROP keeps ENGINE=InnoDB on 5.7;
+8.x+ resolves the engine from the dictionary and omits the clause removed in
+newer servers. General-space encryption is supported
+from 8.0.13; growth increments from 8.0.23 (zero means server growth policy,
+positive values are multiples of 4 MiB). Older readers record the known legacy
+unencrypted/default-growth behavior and older factories omit those default
+clauses; unsupported nondefault requests fail. An omitted encryption setting
+uses the target server policy. Encryption needs an already configured keyring
+and, depending on server policy, TABLE_ENCRYPTION_ADMIN; this API does not
+configure keys or change server security settings.
+
+Recreation creates an empty tablespace, not a physical backup or data import.
+Inspect/rebind the datafile path for the target before execution; it must end in
+.ibd, use forward slashes (including Windows), and be acceptable to the server's
+file/path policy. Existing files are not overwritten by this API. Source
+PAGE_SIZE must match target innodb_page_size; the connection API checks this,
+and offline callers must check it before executing generated SQL. Exactly one
+explicit datafile is required. Compact Schema XML may store its explicit path
+only in the file name when name and filePath are identical; the factory accepts
+that representation. Unknown or unsupported options fail rather than
+being discarded. DROP of a nonempty or missing tablespace fails without moving
+or dropping member tables. Table-to-tablespace metadata/placement and ALTER
+TABLESPACE are outside this extension; recreating table placement still needs
+explicit vendor DDL. There is no new shared Schema XML or YAML format, task,
+dependency or inherited enablement for Aurora MySQL, MariaDB, TiDB or OceanBase.
+
+Version rules follow the vendor documentation for
+[CREATE TABLESPACE](https://dev.mysql.com/doc/refman/8.0/en/create-tablespace.html)
+[DROP TABLESPACE](https://dev.mysql.com/doc/refman/8.4/en/drop-tablespace.html),
+and [growth increments](https://dev.mysql.com/doc/refman/8.0/en/innodb-tablespace-autoextend-size.html).
+See [recorded verification](../docs/compatibility.md#mysql-general-tablespace-verification).
+
 ## Verified table replacement
 
 MySQL 8.0.3+ supports verified per-table replacement in the existing JDBC_DIRECT

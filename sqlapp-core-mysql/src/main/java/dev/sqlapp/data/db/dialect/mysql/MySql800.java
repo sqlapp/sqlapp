@@ -31,7 +31,7 @@ import dev.sqlapp.data.db.metadata.CatalogReader;
  * @author SATOH
  * 
  */
-public class MySql800 extends MySql570 {
+public class MySql800 extends MySql576 {
 
 	/**
 	 * serialVersionUID

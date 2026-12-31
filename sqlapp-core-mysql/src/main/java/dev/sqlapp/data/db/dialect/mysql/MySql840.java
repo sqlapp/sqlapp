@@ -29,7 +29,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
  * @author SATOH
  * 
  */
-public class MySql840 extends MySql8019 {
+public class MySql840 extends MySql8023 {
 
 	/**
 	 * serialVersionUID
