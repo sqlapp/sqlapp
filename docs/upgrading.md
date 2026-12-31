@@ -7,6 +7,18 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Consistent duration approximation
+
+`DurationConverter` now combines years and months before approximating calendar
+periods, matching interval text and `IntervalValue` inputs. For example,
+`Period.ofMonths(12)` now produces 365.25 days instead of 360 days, and
+`Period.of(1, -12, 0)` produces zero instead of 5.25 days. Negative month counts
+and other supported calendar periods follow the same normalization.
+Review expectations or persisted durations derived from unnormalized periods.
+Public method signatures and Schema XML are unchanged. The fixed approximation
+is not additive across the 12-month boundary and does not compute actual calendar
+elapsed time; see [duration approximation](data/converters.md#duration-approximation).
+
 ## Partition initialization and subpartition validation
 
 PostgreSQL empty-table initialization now restores outgoing foreign keys,

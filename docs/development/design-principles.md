@@ -72,6 +72,12 @@ is to convert whenever a reasonable value exists rather than reject input.
   callers sometimes pass floating-point values on purpose.
 - Converting an interval string to `Duration` must not drop days. When the value
   contains years or months, still convert as far as possible.
+- `DurationConverter` normalizes years and months to total months for text,
+  `IntervalValue` and `Period` inputs. Complete 12-month groups use 365.25 days
+  and remaining months use 30 days; days use 24 hours. This is a fixed
+  approximation without a reference date, not calendar arithmetic, and is not
+  additive across the 12-month boundary. Negative and mixed-sign year/month
+  fields follow the same normalization. (2026-12)
 - `Instant` to `Duration` keeps its current behavior.
 - String output of date and time values includes milliseconds only when they are
   non-zero.

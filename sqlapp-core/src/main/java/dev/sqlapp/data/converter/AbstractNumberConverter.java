@@ -22,6 +22,7 @@ package dev.sqlapp.data.converter;
 import static dev.sqlapp.util.CommonUtils.cast;
 import static dev.sqlapp.util.CommonUtils.eq;
 
+import java.text.DecimalFormat;
 import java.text.NumberFormat;
 import java.text.ParseException;
 import java.text.ParsePosition;
@@ -65,10 +66,15 @@ public abstract class AbstractNumberConverter<T> extends AbstractConverter<T> {
 
 	public void setNumberFormat(NumberFormat numberFormat) {
 		checkMutable();
-		// copy: setParseIntegerOnly must not change the caller's instance
+		// Copy before changing parsing settings; the caller owns its format.
 		this.numberFormat = numberFormat == null ? null : (NumberFormat) numberFormat.clone();
 		if (this.numberFormat != null) {
-			this.numberFormat.setParseIntegerOnly(this.getParseIntegerOnly());
+			// Read the fraction as well, then let the target converter truncate it.
+			this.numberFormat.setParseIntegerOnly(false);
+			if (getParseIntegerOnly() && this.numberFormat instanceof DecimalFormat format) {
+				// Parsing through double can round an in-range Long past its boundary.
+				format.setParseBigDecimal(true);
+			}
 		}
 	}
 
@@ -95,6 +101,7 @@ public abstract class AbstractNumberConverter<T> extends AbstractConverter<T> {
 		return true;
 	}
 
+	/** Whether the target is integral and needs exact decimal parsing before truncation. */
 	protected abstract boolean getParseIntegerOnly();
 
 	protected String trim(String text) {

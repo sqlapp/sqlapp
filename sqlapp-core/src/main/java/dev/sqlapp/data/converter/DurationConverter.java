@@ -50,6 +50,8 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 			return convertObject(getSupplierValue(value));
 		} else if (value instanceof Duration) {
 			return (Duration) value;
+		} else if (value instanceof IntervalValue interval) {
+			return fromInterval(interval);
 		} else if (value instanceof ChronoPeriod) {
 			return fromPeriod(ChronoPeriod.class.cast(value), value);
 		} else if (value instanceof Temporal) {
@@ -145,10 +147,12 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 	}
 
 	/**
-	 * Period.ofDays(1) is PT24H; years and months use {@link #YEAR_LENGTH} and
-	 * {@link #MONTH_LENGTH}.
+	 * Normalize years and months to total months before using the same interval
+	 * approximation as text and IntervalValue inputs. Period.ofDays(1) is PT24H.
 	 */
 	private static Duration fromPeriod(final ChronoPeriod period, final Object original) {
+		long months = 0;
+		long days = 0;
 		Duration duration = Duration.ZERO;
 		for (final java.time.temporal.TemporalUnit unit : period.getUnits()) {
 			final long amount = period.get(unit);
@@ -156,18 +160,18 @@ public class DurationConverter extends AbstractConverter<Duration> implements Su
 				continue;
 			}
 			if (unit == java.time.temporal.ChronoUnit.DAYS) {
-				duration = duration.plusDays(amount);
+				days = Math.addExact(days, amount);
 			} else if (unit == java.time.temporal.ChronoUnit.YEARS) {
-				duration = duration.plus(YEAR_LENGTH.multipliedBy(amount));
+				months = Math.addExact(months, Math.multiplyExact(amount, 12));
 			} else if (unit == java.time.temporal.ChronoUnit.MONTHS) {
-				duration = duration.plus(MONTH_LENGTH.multipliedBy(amount));
+				months = Math.addExact(months, amount);
 			} else if (!unit.isDurationEstimated()) {
 				duration = duration.plus(amount, unit);
 			} else {
 				throw new ConverterException("Cannot convert a period with " + unit + " to Duration: " + original);
 			}
 		}
-		return duration;
+		return fromInterval(new IntervalValue(months, days, duration));
 	}
 
 	@Override

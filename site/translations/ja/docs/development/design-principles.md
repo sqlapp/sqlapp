@@ -63,6 +63,10 @@
   引き続き許します。
 - Interval文字列から`Duration`への変換で日数を落としてはいけません。年や月を含む場合も、
   できるだけ変換します。
+- `DurationConverter` は、文字列、`IntervalValue`、`Period` の入力について年と月を総月数に正規化します。
+  12か月のまとまりを365.25日、残りの月を1か月30日、1日を24時間として換算します。
+  これは基準日を持たない固定の近似であり、暦の計算ではなく、12か月の境界をまたぐと加算性も成り立ちません。
+  負の値や、年と月で符号が異なる値にも同じ正規化を適用します。(2026-12)
 - `Instant`から`Duration`への変換は現在の動作のままにします。
 - 日付・時刻の値を文字列に出力するとき、ミリ秒は0でない場合だけ出力します。
 - `Converters.standard()` は Schema メタデータ・SQL リテラル・再開トークン・ハッシュ用の不変な組み込みレジストリです。プロセス全体のカスタマイズには不変スナップショット `dev.sqlapp.config.SqlappConfig` を用い、優先順位は3段（`explicit instance > SqlappConfig.getDefault() > built-in`）とします。Gradle タスクは `SqlappConfig` を変更しません。`SqlappConfig.locale` の現在の適用対象は HTML ドキュメントのみです。(2026-12)

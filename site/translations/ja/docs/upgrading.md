@@ -4,6 +4,16 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## Duration の近似換算の統一 {#consistent-duration-approximation}
+
+`DurationConverter` は、暦の期間の年と月をまとめてから近似換算し、Interval文字列や
+`IntervalValue` の入力と同じ結果を返すようになりました。たとえば、`Period.ofMonths(12)` は
+従来の360日から365.25日に変わり、`Period.of(1, -12, 0)` は5.25日からゼロに変わります。
+負の月数や、対応する他の暦の期間にも同じ正規化を適用します。
+正規化されていない期間から算出した期待値や保存済みの経過時間を確認してください。
+公開メソッドのシグネチャとSchema XMLは変わりません。この固定の近似では12か月の境界をまたぐと加算性が成り立たず、
+実際の暦に基づく経過時間も計算しません。[Durationの近似換算](data/converters.md#duration-approximation)を参照してください。
+
 ## パーティション初期化とサブパーティション検証 {#partition-initialization-and-subpartition-validation}
 
 PostgreSQLの空テーブル初期化では、元の表を削除する前に、外向きの外部キー、所有者、
