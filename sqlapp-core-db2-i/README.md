@@ -396,10 +396,20 @@ Not covered, or verified only by unit tests:
 
 ## Limits and verification
 
-**No real Db2 for i server has been used to validate this implementation.**
-Unit tests exercise JDBC product identification, resource loading and SQL binding,
-mocked catalog row conversion, query counts and generated DDL. They do not prove
-that the catalog queries execute or that the DDL is accepted by a server.
+The opt-in external suite was run on PUB400, IBM i 7.5, with Java 25 and IBM
+Toolbox jt400 21.0.7 on 2026-12-31. It verifies JDBC dialect resolution,
+table/column/key/check/index metadata, Schema XML and generated-DDL recreation,
+CHAR/VARCHAR, GRAPHIC/VARGRAPHIC, decimal, BOOLEAN, native binary strings,
+DATE/TIME/TIMESTAMP, identity generation, defaults and nulls,
+foreign keys with SET NULL, views with LOCAL CHECK OPTION and sequence recreation.
+IBM i 7.4 and 7.6, routines, triggers, advanced storage/security features, bulk
+operations and row purge remain unverified on a server. Unit tests also cover
+mocked catalog conversion, query counts and generated SQL; those checks alone
+are not real-engine evidence.
+
+The IBM i column catalog reports nullability as Y/N. The reader preserves these
+values so nullable columns remain nullable after generated-DDL recreation.
+The native VARG catalog spelling is recognized as VARGRAPHIC rather than OTHER.
 
 This is a logical-table baseline with the selected physical, temporal and
 security attributes listed above; it is not a full-fidelity database backup or
@@ -416,10 +426,38 @@ are rejected by the CREATE path. Unsupported types and versions fail explicitly.
 metadata categories have no reader in this initial implementation; do not interpret
 their absence as proof that no such objects exist on the server.
 
-Before claiming server compatibility, use an explicitly authorized disposable
-schema to verify catalog queries, JDBC identification, quoted identifiers, native
-types/defaults, identity options, composite keys and a read/create/read round trip.
 No external database is accessed by the unit tests or the default Gradle test task.
+
+## Opt-in server tests
+
+Run the external suite only against an explicitly authorized existing test schema.
+It creates unique temporary test objects, writes fixture rows and drops only
+objects successfully created by that run, including when an assertion fails.
+The foreign-key write test also creates a dedicated journal and receiver and
+journals only its own tables; these objects are deleted after the tables. This
+requires authority to create journals/receivers and run journaling commands in
+the selected schema. No existing journal configuration is changed. See IBM's
+[referential-constraint journaling requirements](https://www.ibm.com/docs/en/i/7.5.0?topic=rules-details-specifying-referential-constraint-rulesjournaling-requirements).
+It does not create/drop the schema or delete pre-existing objects. Abrupt process
+termination can leave fixtures behind; cleanup failures fail the test and include
+the failed DROP statement. DDL is not assumed to roll back.
+
+Set these environment variables in the invoking process; do not commit credentials:
+
+```powershell
+$env:SQLAPP_DB2_I_JDBC_URL='jdbc:as400://db2i.example;secure=true;prompt=false'
+$env:SQLAPP_DB2_I_USER='<user>'
+$env:SQLAPP_DB2_I_PASSWORD='<password>'
+$env:SQLAPP_DB2_I_SCHEMA='<existing_test_schema>'
+$env:SQLAPP_DB2_I_ALLOW_DESTRUCTIVE_TESTS='true'
+.\gradlew.bat :sqlapp-core-db2-i:db2IExternalTest
+```
+
+This task requires IBM i 7.5 or 7.6 because the fixtures use native BOOLEAN;
+7.6 has not been run. It is independent of `test` and `check`, always executes
+when requested, and obtains jt400 only for its own test runtime. The library
+still bundles no JDBC driver. Session CURRENT SCHEMA is set to the supplied
+schema so unqualified constraint names use the same schema as the test tables.
 
 ## References
 
