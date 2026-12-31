@@ -68,6 +68,19 @@ public class MySql570 extends MySql565 {
 		return true;
 	}
 
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return "MySQL".equalsIgnoreCase(getProductName())
+				? new dev.sqlapp.data.db.dialect.mysql.maintenance.MySqlIndexMaintenanceSupport() : null;
+	}
+
+	/** Index-only maintenance on 5.7; the 8.0 branch retains its existing sessions. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
+		return "MySQL".equalsIgnoreCase(getProductName())
+				? new dev.sqlapp.data.db.dialect.mysql.maintenance.MySql57IndexMaintenanceSessionSupport() : null;
+	}
+
 	/**
 	 * Health check of MySQL itself; products compatible with it do not inherit it.
 	 */

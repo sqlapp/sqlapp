@@ -16,7 +16,7 @@ restored.** The retention period is a decision of the user: never guess it.
 |---|---|
 | The table is partitioned by a date | A policy under **partitions**. Retiring a whole partition is faster than deleting its rows |
 | The table is not partitioned, or rows expire by a further condition | A policy under **rowPurge** |
-| Explicit InnoDB rebuild on MariaDB 10.5+ | An **indexes** policy with explicit tables and strategy REBUILD; no fragmentation estimate. Online failures never escalate locks; offline execution needs INDEX_REBUILD_OFFLINE |
+| Explicit InnoDB rebuild on MySQL 5.7+ or MariaDB 10.5+ | An **indexes** policy with explicit tables and strategy REBUILD; no fragmentation estimate. Online failures never escalate locks; offline execution needs INDEX_REBUILD_OFFLINE |
 | Indexes are fragmented | A policy under **indexes**: [index maintenance](https://sqlapp.dev/docs/gradle-plugin/index-maintenance.html) |
 
 sqlapp can initialize an **empty** ordinary table into a partitioned table when `partitionBy`

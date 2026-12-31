@@ -14,9 +14,62 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにした製品を含む
+[PostgreSQL 10 以降](#postgresql)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにした製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
+
+## MySQL {#mysql}
+
+MySQL 5.7以降では、既存のplanMaintenance/applyMaintenanceフローで明示的に表全体を
+再構築できます。対象表とstrategyのREBUILDを明示してください。閾値方式と測定専用の設定は
+拒否します。永続・非パーティションInnoDB表ごとに、索引名がnullのTABLE項目を1件作ります。
+断片化率、ページ数、密度は不明/nullのままで、DATA_FREEから断片化率を推測しません。
+追加タスクや新しい必須設定はありません。
+
+```yaml
+indexes:
+  - id: selected-tables
+    tables: [app.orders]
+    strategy: REBUILD
+```
+
+オンラインではALTER TABLE ... FORCE, ALGORITHM=INPLACE, LOCK=NONEを使います。
+FULLTEXTなどの未対応形状では、ロックを強めたりCOPYに切り替えたりせず失敗します。
+rebuild.online: OFFではEXCLUSIVEロックを使い、INDEX_REBUILD_OFFLINEの許可が必要です。
+オンラインでも短時間のメタデータロックは発生します。REORGANIZE、再開可能な再構築、
+SQL Server固有の調整設定には対応しません。他のエンジン、ビュー、パーティション表、
+同名のセッション一時表は拒否します。ASCII、引用符を要する記号、日本語のような大小文字を
+持たないUnicode名と、auxなどの予約ファイル名接尾辞に対応します。アクセント付きラテン文字、
+ギリシャ文字、キリル文字など、InnoDBが圧縮した大小文字対応形式で保持する識別子は未対応です。
+これらの名前を明示的に選ぶと、IDを推測せず検証エラーにします。
+
+InnoDB表IDの取得にはPROCESS、対象表にはメタデータの可視性と、サーバーが判定する実効的な
+ALTER/CREATE/INSERT権限が必要です。2つの一括クエリでIDと適格性を読み取り、5.7では
+INNODB_SYS_TABLES、8.0以降ではINNODB_TABLESを使います。各変更の直前にIDを再確認し、
+SHOW CREATE TABLEで同名一時表を拒否します。カタログではセッションの同名一時表を特定できない
+ため、この操作ごとの問い合わせが必要です。DDLの実効権限はサーバーが確認し、権限不足・
+ロック・SQLエラーは失敗として記録します。
+
+既存の承認済み計画、協調ロック、時間予算を使います。接続先を1サーバーに固定し、外部DDLを
+調整してください。ID検査は楽観的で、アドバイザリロックはアプリケーションのDDLを排除しません。
+DDLは暗黙にコミットされ、原子的DDLを持たない5.7も同様です。タイムアウト・接続切断・クラッシュ
+では結果が不確実な場合があるため、再試行前にサーバーと実行記録を調べてください。5.7は索引専用の
+セッション制御でメタデータロックとJDBCの実行タイムアウトを使い、8.0以降は既存のセッション制御を
+維持します。セッション設定は復元します。処理全体のロールバック、自動再試行、レプリケーション・
+フェイルオーバーの検証、独立した統計情報更新は含みません。Aurora MySQL、TiDB、OceanBaseは
+自動的に有効にせず、MariaDBは専用実装を維持します。
+
+2026-12-31に、使い捨てMySQL 5.7.44、8.0.46、8.4.13、9.7.4とConnector/J 26.10.0で
+MySqlIndexMaintenanceDockerTestが成功しました。5.7.44と8.4.13はlower_case_table_names=1
+でも確認しています。コマンドの計画、承認済み計画、オンライン/オフラインの許可、データと定義の保持、
+引用符と日本語名、PROCESS/DDL権限不足、ANSI_QUOTES・NO_BACKSLASH_ESCAPESでの同名一時表、
+ロック待ち、協調ロック、IDの変化、未対応の名前形式、ロックを強めないFULLTEXTオンライン失敗を
+確認しました。5.7.0自体は単体テストとリゾルバーの確認だけです。運用DB、クラッシュ復旧、
+レプリケーション、フェイルオーバーは実行していません。
+
+ベンダー資料: [オンラインDDL](https://dev.mysql.com/doc/refman/8.4/en/innodb-online-ddl-operations.html)、
+[ALTERの必要権限](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html)、
+[識別子のマッピング](https://dev.mysql.com/doc/refman/8.4/en/identifier-mapping.html)。
 
 ## MariaDB {#mariadb}
 

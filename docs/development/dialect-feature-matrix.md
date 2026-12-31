@@ -43,7 +43,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
-| MySQL | 35 | 0 | 3 | 12 | 0 |
+| MySQL | 36 | 0 | 2 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
@@ -303,7 +303,7 @@ MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. 
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
-| MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
@@ -340,6 +340,13 @@ and native grants. Existing views are retained, selected views are rebuilt in
 plan order, and previously available unselected dependent views are validated
 at run end. Potentially stateful or already unavailable views are reported
 as unverified. See the module README for partial-publication and retry limits.
+
+MySQL index maintenance supports explicit whole-table REBUILD from 5.7 through the
+existing plan/apply workflow. It does not estimate fragmentation; online operations
+never escalate locks automatically. PROCESS and effective ALTER/CREATE/INSERT grants
+are required. Only permanent, unpartitioned InnoDB tables and supported identifier
+encodings are eligible; derived products are not implicitly enabled.
+See [scope, permissions and recovery limits](../gradle-plugin/index-maintenance.md#mysql).
 
 ## SQL operations and transactions
 

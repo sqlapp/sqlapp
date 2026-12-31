@@ -57,7 +57,7 @@ Agreed on 2026-12-26:
 |---|---|---|---|
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
-| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, MariaDB 10.5+ (explicit InnoDB rebuild) |
+| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
 | Statistics | `statistics` | `UPDATE STATISTICS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
@@ -369,6 +369,14 @@ check is the documented exception needed to detect temporary shadows before
 coordination. Metrics are unmeasured and serialize to null. Required unsupported
 options are refused; no automatic lock escalation or retry occurs. See the
 [public guide](../gradle-plugin/index-maintenance.md#mariadb) for limits.
+
+MySQL 5.7+ also implements explicit whole-table InnoDB rebuilds. The 5.7 reader
+uses INNODB_SYS_TABLES; 8.0+ overrides it with INNODB_TABLES. Index-only 5.7 sessions
+reuse server identity, cooperative locks and metadata-lock/JDBC timeouts without
+claiming atomic DDL. Newer session behavior is unchanged. Temporary-shadow checks
+use SHOW CREATE TABLE with the caller's SQL mode unchanged. Compressed case-mapped
+filename encodings are rejected explicitly. Other MySQL-derived products are
+not enabled. See [scope and permissions](../gradle-plugin/index-maintenance.md#mysql).
 
 ### Index decision
 

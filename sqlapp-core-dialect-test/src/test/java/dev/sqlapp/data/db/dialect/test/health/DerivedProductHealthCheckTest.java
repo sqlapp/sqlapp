@@ -49,8 +49,8 @@ class DerivedProductHealthCheckTest {
 	@Test
 	void mariaDbIndexMaintenanceDoesNotLeakToOtherMySqlProducts() {
 		assertNotNull(DialectResolver.getInstance().getDialect("MariaDB",10,5,0).createIndexMaintenanceSupport());
+		assertNotNull(DialectResolver.getInstance().getDialect("MySQL",8,4,0).createIndexMaintenanceSupport());
 		for (final var dialect : List.of(new AuroraMySql80(),new AuroraMySql84(),new TiDb75(),new OceanBaseMySql43(),
-				DialectResolver.getInstance().getDialect("MySQL",8,4,0),
 				DialectResolver.getInstance().getDialect("MariaDB",10,3,0)))
 			assertNull(dialect.createIndexMaintenanceSupport());
 	}

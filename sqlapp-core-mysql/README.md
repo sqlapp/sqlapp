@@ -1,5 +1,19 @@
 # MySQL dialect
 
+## Explicit index maintenance
+
+MySQL 5.7+ supports the existing planMaintenance/applyMaintenance entry points
+with explicit tables and strategy REBUILD. One permanent, unpartitioned InnoDB
+table is rebuilt once, without estimating fragmentation or changing index
+definitions. Online execution explicitly requests INPLACE/NONE and never falls
+back to stronger locks; offline execution needs INDEX_REBUILD_OFFLINE.
+PROCESS and effective ALTER/CREATE/INSERT privileges are required. Temporary
+shadows, other engines and unsupported identifier encodings are refused.
+5.7 and 8.0+ use their own InnoDB catalogs; existing newer session behavior is
+preserved. DDL commits independently and optimistic IDs/run locks require
+external DDL coordination. Aurora MySQL/TiDB/OceanBase are not enabled.
+See [policy, scope, identifiers, permissions and recovery limits](../docs/gradle-plugin/index-maintenance.md#mysql).
+
 ## User creation and deletion
 
 MySQL 5.6.4+ has object-level CREATE/DROP factories for `User`. The common

@@ -43,7 +43,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
-| MySQL | 35 | 0 | 3 | 12 | 0 |
+| MySQL | 36 | 0 | 2 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
@@ -303,7 +303,7 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
-| MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
@@ -339,6 +339,12 @@ TiDB 固有の喪失情報に CHECK 制約とネイティブの権限を含め�
 未選択の依存ビューで実行前に利用できたものは実行終了時に検証します。
 副作用の可能性があるビューと既に利用不能なビューは未検証として報告します。
 部分公開と再試行の制限はモジュール README を参照してください。
+
+MySQLの索引メンテナンスは、5.7以降で既存の計画・適用フローによる明示的な表全体のREBUILDに
+対応します。断片化率は推測せず、オンライン実行でロックを自動強化しません。PROCESSと実効的な
+ALTER/CREATE/INSERT権限が必要です。永続・非パーティションInnoDB表と対応する識別子形式だけが
+対象で、派生製品では自動的に有効にしません。
+[対応範囲、権限、復旧の制限](../gradle-plugin/index-maintenance.md#mysql)を参照してください。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

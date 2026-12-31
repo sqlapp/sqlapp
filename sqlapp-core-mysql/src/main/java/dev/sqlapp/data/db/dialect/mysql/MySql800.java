@@ -85,6 +85,12 @@ public class MySql800 extends MySql570 {
 		return new dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSessionSupport();
 	}
 
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return "MySQL".equalsIgnoreCase(getProductName())
+				? new dev.sqlapp.data.db.dialect.mysql.maintenance.MySql8IndexMaintenanceSupport() : null;
+	}
+
 	/**
 	 * Row purge on MySQL 8.0 and later. See
 	 * {@link dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSupport}.
