@@ -118,6 +118,11 @@ public class SqlServer2005CatalogReader extends SqlServer2000CatalogReader {
 	}
 
 	@Override
+	protected dev.sqlapp.data.db.metadata.RoutinePrivilegeReader newRoutinePrivilegeReader() {
+		return new SqlServer2005RoutinePrivilegeReader(getDialect());
+	}
+
+	@Override
 	protected ColumnPrivilegeReader newColumnPrivilegeReader() {
 		return new SqlServer2005ColumnPrivilegeReader(this.getDialect());
 	}

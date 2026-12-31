@@ -197,6 +197,30 @@ crash, replication and failover were not tested. Existing MySQL 5.7/8.4 context
 recreation regression tests also passed. See the
 [package entry point and replay limits](../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
 
+### SQL Server routine permission verification
+
+SQL Server 2005+ reads explicit T-SQL procedure/scalar/inline/multistatement-function
+permissions into RoutinePrivilege in one joined query. Those rows no longer also
+appear as ObjectPrivilege. The common permission generator and connection API
+support GRANT/DENY/REVOKE, original grantors, grantability, explicit CASCADE, target
+kind validation and caller-owned transactions. Native metadata visibility applies;
+create principals/routines and grantors' rights before replay. CLR/extended routine
+kinds, table-valued-function column exceptions, newer permission names and
+automatic grant-chain planning remain outside generation. SQL Server 2000 and
+shared XML/YAML formats are unchanged. See [scope and supported permissions](../sqlapp-core-sqlserver/README.md#routine-permissions).
+
+Disposable Docker verification on 2026-12-31 passed three new routine cases on
+SQL Server 2017 (JDBC-reported 14.00.3580), 2025 (17.00.5075) and a case-sensitive
+2025 database, with JDBC 14.1.1.0. It verified procedure execution, scalar and both
+table-function forms, GRANT/DENY/REVOKE, role recipients, grantors/grant options,
+delegation and explicit CASCADE, one-query reading, schema/name filters, no
+ObjectPrivilege duplicates, XML replay after routine recreation, minimal/missing
+privileges, wrong scope/database rejection and caller rollback. The three existing
+table/column permission cases also passed. Only owned disposable Linux containers
+bound to loopback were used, without reuse or external/production DB access.
+SQL Server 2005–2016, 2019, 2022, native Windows servers, CLR routines and Azure
+services were not run for this feature.
+
 ### SQL Server object and column permission verification
 
 SQL Server 2005+ reads explicit object/column permissions separately and generates

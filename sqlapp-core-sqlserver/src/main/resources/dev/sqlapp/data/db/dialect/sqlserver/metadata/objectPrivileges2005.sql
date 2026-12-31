@@ -17,6 +17,7 @@ LEFT JOIN sys.database_principals gep
 INNER JOIN sys.objects o
   ON (perm.major_id=o.object_id)
 WHERE perm.class=1 AND perm.minor_id=0
+  AND o.type NOT IN ('P','FN','IF','TF')
   /*if isNotEmpty(schemaName)*/
   AND SCHEMA_NAME(o.schema_id) IN /*schemaName;type=NVARCHAR*/('%')
   /*end*/

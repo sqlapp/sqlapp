@@ -39,7 +39,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 36 | 5 | 4 | 5 | 0 |
+| SQL Server | 37 | 5 | 3 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -201,7 +201,7 @@ MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications an
 | CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | OK | OK | Read | OK | OK | TODO | Read | OK |
+| SQL Server | OK | OK | Read | OK | OK | OK | Read | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
@@ -226,6 +226,8 @@ MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications an
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+
+SQL Server routine privileges are `OK` for T-SQL P/FN/IF/TF objects from 2005: a single joined reader returns RoutinePrivilege, separate from ObjectPrivilege, and the shared permission generator preserves states, grantors and grant options. CLR/extended routine kinds remain on the earlier read-only path. See [supported kinds, permissions and replay](../../sqlapp-core-sqlserver/README.md#routine-permissions).
 
 SQL Server object/column privileges are `OK` for the documented table/view permissions from 2005: one query per reader, separate object/column rows and state/grantor/option preservation through XML. GRANT, DENY and column REVOKE exceptions are replayed in native scope; CASCADE is explicit. Other securable kinds and newer permission names remain outside generation. See [supported names, privileges and replay order](../../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions).
 

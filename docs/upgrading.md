@@ -7,6 +7,19 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server routine permissions
+
+From SQL Server 2005, permissions on T-SQL procedures and scalar/inline/multistatement
+functions move from ObjectPrivilege to RoutinePrivilege without duplicate rows.
+Update consumers that read those permissions from the old collection and reread
+metadata/fingerprints. Object/column permission scope remains unchanged. New
+routine GRANT/REVOKE factories and SqlServerPermissions overloads share state,
+grantor and grant-option rules; native kind is checked before execution. CLR and
+other routine kinds keep their previous read-only object-permission path. A
+distinct specificName is unsupported; SQL Server routine ACLs use schema/object
+identity. Shared XML/YAML format and version resolution are unchanged. See [scope,
+permissions and replay](../sqlapp-core-sqlserver/README.md#routine-permissions).
+
 ## SQL Server object and column permissions
 
 SQL Server 2005+ adds SqlServerPermissions and ObjectPrivilege/ColumnPrivilege

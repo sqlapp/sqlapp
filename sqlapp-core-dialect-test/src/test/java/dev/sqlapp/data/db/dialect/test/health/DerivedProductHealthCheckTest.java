@@ -35,6 +35,15 @@ import dev.sqlapp.data.schemas.User;
 /** Products built on another one must not inherit its health check and index usage report. */
 class DerivedProductHealthCheckTest {
 	@Test
+	void sqlServerRoutinePermissionFactoriesStayInSqlServer() {
+		for(final var dialect:List.of(DialectResolver.getInstance().getDialect("MySQL",8,4,0),
+				DialectResolver.getInstance().getDialect("MariaDB",11,4,0),
+				DialectResolver.getInstance().getDialect("PostgreSQL",16,0,0))) {
+			assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(new dev.sqlapp.data.schemas.RoutinePrivilege(),SqlType.GRANT)
+					instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005GrantRoutinePrivilegeFactory);
+		}
+	}
+	@Test
 	void sqlServerObjectAndColumnPermissionFactoriesStayInSqlServer() {
 		for (final var dialect : List.of(DialectResolver.getInstance().getDialect("MySQL",8,4,0),
 				DialectResolver.getInstance().getDialect("MariaDB",11,4,0),

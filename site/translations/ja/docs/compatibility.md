@@ -175,6 +175,28 @@ DDLは非トランザクショナルで、クラッシュ、レプリケーシ�
 既存のMySQL 5.7／8.4のコンテキスト付き再作成テストも成功しました。
 [利用方法と再適用の制限](../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
 
+### SQL Serverのルーチン権限の検証 {#sql-server-routine-permission-verification}
+
+SQL Server 2005以降のT-SQLプロシージャ/スカラー/インライン/複数文の関数の明示的な権限を、
+結合した1クエリでRoutinePrivilegeへ読み取ります。同じ行をObjectPrivilegeには重複して
+返しません。共通の権限生成と接続APIでGRANT/DENY/REVOKE、元の付与者、再付与の可否、
+明示的なCASCADE、対象種別の検査、呼び出し側トランザクションに対応します。
+ネイティブのメタデータ可視性に従い、再適用前にプリンシパル/ルーチンと付与者の権限を
+用意する必要があります。CLR/拡張ルーチン、テーブル値関数の列例外、新しい権限名、
+付与連鎖の自動計画は生成対象外です。SQL Server 2000と共有XML/YAML形式は変わりません。
+[対応範囲と権限](../sqlapp-core-sqlserver/README.md#routine-permissions)を参照してください。
+
+2026-12-31に、SQL Server 2017（JDBC報告値14.00.3580）、2025（17.00.5075）、
+大小文字を区別する2025のDBで、JDBC 14.1.1.0を使った新しいルーチンのDocker 3ケースが
+成功しました。プロシージャ実行、スカラー/2種類のテーブル値関数、GRANT/DENY/REVOKE、
+ロールへの付与、付与者/再付与オプション、権限の連鎖と明示的CASCADE、1クエリの読取、
+スキーマ/名前の絞り込み、ObjectPrivilegeとの重複がないこと、ルーチン再作成後のXML再適用、
+最小/不足権限、範囲/DB不一致の拒否、呼び出し側ロールバックを確認しました。
+既存のテーブル/列権限の3ケースも成功しています。所有する使い捨てLinuxコンテナを
+ループバックに公開し、再利用せず、外部・本番DBには接続していません。この機能について
+SQL Server 2005～2016、2019、2022、ネイティブWindows、CLRルーチン、
+Azureサービスは実行していません。
+
 ### SQL Serverのオブジェクト・列権限の検証 {#sql-server-object-and-column-permission-verification}
 
 SQL Server 2005以降で明示的なオブジェクト/列権限を分けて読み取り、資料に明示した

@@ -4,6 +4,18 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL Serverのルーチン権限 {#sql-server-routine-permissions}
+
+SQL Server 2005以降のT-SQLプロシージャとスカラー/インライン/複数文の関数の権限を、
+重複させずObjectPrivilegeからRoutinePrivilegeへ移します。旧コレクションから読んでいた
+利用側を変更し、メタデータ/フィンガープリントを再取得してください。オブジェクト/列権限の
+生成範囲は変わりません。新しいルーチンGRANT/REVOKEファクトリとSqlServerPermissionsの
+オーバーロードは、状態・付与者・再付与オプションの規則を共通化し、実行前にネイティブの
+種別を確認します。CLRやほかのルーチン種別は、従来のオブジェクト権限の読取経路を維持します。
+異なるspecificNameは非対応で、SQL ServerのルーチンACLはスキーマ/オブジェクトの
+同一性を使います。共有XML/YAML形式と版解決は変わりません。
+[対応範囲・権限・再適用](../sqlapp-core-sqlserver/README.md#routine-permissions)を参照してください。
+
 ## SQL Serverのオブジェクト・列権限 {#sql-server-object-and-column-permissions}
 
 SQL Server 2005以降にSqlServerPermissionsとObjectPrivilege/ColumnPrivilegeの

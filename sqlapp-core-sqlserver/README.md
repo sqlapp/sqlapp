@@ -1,5 +1,63 @@
 # SQL Server dialect
 
+## Routine permissions
+
+SQL Server 2005+ reads explicit permissions on T-SQL procedures (P), scalar
+functions (FN), inline table-valued functions (IF) and multistatement table-valued
+functions (TF) into RoutinePrivilege. Use the same permission API:
+
+```java
+import dev.sqlapp.data.schemas.RoutinePrivilege;
+
+RoutinePrivilege permission = new RoutinePrivilege().setSchemaName("dbo")
+    .setObjectName("calculate_total").setGranteeName("app_reader").setPrivilege("EXECUTE");
+SqlServerPermissions.apply(connection, permission);
+SqlServerPermissions.revoke(connection, permission);
+```
+
+The reader joins sys.database_permissions, sys.objects, schemas and principal
+names in one query, with class=1/minor_id=0 and the four routine kinds above.
+The common reader's objectName filter is supported; advanced callers can cast to
+SqlServer2005RoutinePrivilegeReader and setSchemaName for a schema filter. Names
+remain schema-qualified model identities, including case-sensitive and quoted
+names. The same SQL routine permission rows are no longer also returned in
+ObjectPrivilege. CLR procedures/functions/aggregates and extended procedures
+keep their earlier object-permission reading and remain outside generation.
+Permissions use native schema/object identity; numbered procedure-specific
+identities are not synthesized. Table-valued-function column exceptions are not
+added to the permission generator.
+
+GRANT, DENY, REVOKE, grantor AS, WITH GRANT OPTION and explicit CASCADE use the
+same validators/generators as table/view permissions. The metadata OBJECT_TYPE
+selects the vocabulary: procedures allow EXECUTE, scalar functions EXECUTE and
+REFERENCES, and table-valued functions SELECT, REFERENCES, INSERT, UPDATE and
+DELETE. All four kinds also allow ALTER, CONTROL, TAKE OWNERSHIP and VIEW
+DEFINITION. A permission statement does not make a function writable; the server
+still governs valid actions. supportsRoutinePermission(kind, permission) exposes
+this generator vocabulary without checking authorization. With no metadata kind,
+offline generation accepts the union, while the connection API checks against
+the actual native target kind before DCL. Newer permission names and ALL fail
+instead of being broadened. A distinct specificName is rejected because SQL
+Server permissions target one schema/object identity; an equal, redundant
+specificName is preserved through XML and accepted. hierarchy keeps its shared
+default true; false is unsupported.
+
+State, grantor, grantee, grantability and native kind survive Schema XML. Hidden
+principal names are not replaced with the acting user; provide missing names
+explicitly. Metadata remains subject to native visibility and does not expand
+fixed-role/inherited permissions or supply permission timestamps. The execution
+API checks catalog identity, preserves the input/session and caller transaction,
+and returns executed SqlOperation objects. Create routines/principals and
+establish grantors' rights first; preserve grant-chain order and use the caller's
+transaction when a replay group must be atomic. No grant-chain planner,
+permission diff, implicit cascade or security configuration change is added.
+SQL Server 2000, shared XML/YAML formats, dependencies and version resolution are
+unchanged. Existing object/column permission entry points keep their scope.
+
+See Microsoft's [object permissions](https://learn.microsoft.com/en-us/sql/t-sql/statements/grant-object-permissions-transact-sql)
+and [object kinds](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-objects-transact-sql),
+plus [recorded verification](../docs/compatibility.md#sql-server-routine-permission-verification).
+
 ## Table, view and column permissions
 
 SQL Server 2005+ supports explicit table/view permissions through ObjectPrivilege
@@ -51,8 +109,8 @@ minor_id=0; column rows to class=1 and actual columns. Schema/object/column filt
 are honored without per-object queries. They retain state, grantor, grantee,
 grantability and OBJECT_TYPE through Schema XML. Permission creation/modification
 times are not supplied by the catalog and are not inferred from object timestamps.
-Non-table/view object permissions remain readable but are rejected by these
-factories. Metadata visibility remains native and may hide rows or principal
+Other object permissions remain readable but are rejected by these table/view
+factories; supported T-SQL routine rows now use RoutinePrivilege instead. Metadata visibility remains native and may hide rows or principal
 names: restricted results are not a complete inventory. VIEW DEFINITION or the
 appropriate security visibility permissions (including VIEW SECURITY DEFINITION
 on newer servers) are needed for a complete authorized audit. Fixed-role and
@@ -68,7 +126,7 @@ on failure. SQL Server's column GRANT can override a table DENY under its native
 rules; a column REVOKE exception is different from DENY. The API preserves these
 states and lets the server evaluate effective permissions.
 
-Schema/database/server/routine permissions, permission diffs, automatic grant-chain
+Schema/database/server permissions, permission diffs, automatic grant-chain
 planning and effective-permission computation are outside this extension. SQL
 Server 2000 keeps its older behavior. No shared model/XML/YAML format, dependency,
 task or version-resolution change is made. Azure services remain unverified.
