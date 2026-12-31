@@ -197,6 +197,30 @@ crash, replication and failover were not tested. Existing MySQL 5.7/8.4 context
 recreation regression tests also passed. See the
 [package entry point and replay limits](../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
 
+### SQL Server statistics verification
+
+SQL Server 2005+ implements table-level `SqlType.ANALYZE` as one quoted
+`UPDATE STATISTICS` statement, updating existing table statistics with native
+default sampling. SQL generation returns SqlOperation objects without executing
+SQL, changing the Table model or managing the caller's transaction. The caller
+selects the connected database; catalogName is not emitted. ALTER permission on
+the table is required, and native errors propagate. Individual statistics,
+indexed views, explicit sampling/partition options and automatic scheduling are
+outside this entry point. SQL Server 2000, shared APIs/formats and version
+resolution are unchanged. See [scope and usage](../sqlapp-core-sqlserver/README.md#table-statistics)
+and [Microsoft's specification](https://learn.microsoft.com/en-us/sql/t-sql/statements/update-statistics-transact-sql).
+
+On 2027-01-01, SqlServerAnalyzeTableDockerTest passed all three cases on owned
+SQL Server 2017 (JDBC-reported 14.00.3580), 2025 (17.00.5075) and a case-sensitive
+2025 database, using JDBC 14.1.1.0. With automatic statistics updates disabled,
+generated SQL refreshed both index and column statistics: row counts advanced
+and modification counters reset. Tests covered quoted Unicode names, isolation
+from a same-named table in another schema, insufficient permissions and explicit
+ALTER grants, unchanged model, autocommit and current database. Only disposable
+Linux containers bound to loopback were used, without reuse or external/production
+DB access. SQL Server 2005–2016, 2019, 2022, native Windows and Azure services
+were not run for this feature; the version boundary is unit-tested.
+
 ### SQL Server routine permission verification
 
 SQL Server 2005+ reads explicit T-SQL procedure/scalar/inline/multistatement-function

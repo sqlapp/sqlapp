@@ -175,6 +175,27 @@ DDLは非トランザクショナルで、クラッシュ、レプリケーシ�
 既存のMySQL 5.7／8.4のコンテキスト付き再作成テストも成功しました。
 [利用方法と再適用の制限](../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
 
+### SQL Serverの統計更新の検証 {#sql-server-statistics-verification}
+
+SQL Server 2005以降で、テーブル単位の `SqlType.ANALYZE` から引用済みの
+`UPDATE STATISTICS` 文を1つ生成し、既存のテーブル統計をネイティブ既定の
+サンプリングで更新します。SQL生成はSqlOperationを返し、SQLの実行、Tableモデルの
+変更、呼び出し側トランザクションの管理は行いません。接続先DBは呼び出し側が選択し、
+catalogNameは出力しません。対象テーブルのALTER権限が必要で、ネイティブのエラーを
+呼び出し側に伝えます。個別統計、インデックス付きビュー、明示的なサンプリングや
+パーティションの設定、自動スケジュールはこの入口の対象外です。SQL Server 2000、
+共有API/形式、版解決は変わりません。[対応範囲と使用方法](../sqlapp-core-sqlserver/README.md#table-statistics)
+と[Microsoftの仕様](https://learn.microsoft.com/en-us/sql/t-sql/statements/update-statistics-transact-sql)を参照してください。
+
+2027-01-01に、所有するSQL Server 2017（JDBC報告値14.00.3580）、2025（17.00.5075）、
+大小文字を区別する2025のDBで、JDBC 14.1.1.0を使ったSqlServerAnalyzeTableDockerTestの
+全3ケースが成功しました。自動統計更新を無効にした状態で、生成SQLによってインデックス統計と
+列統計の行数が更新され、変更カウンターがゼロになることを確認しました。引用が必要なUnicode名、
+別スキーマの同名テーブルへの影響がないこと、権限不足と明示的なALTER権限、モデル、autocommit、
+現在のDBが変わらないことも検証しました。使い捨てLinuxコンテナをループバックに公開し、
+再利用せず、外部・本番DBには接続していません。この機能についてSQL Server 2005～2016、
+2019、2022、ネイティブWindows、Azureサービスは実行していません。版境界は単体テストで確認しています。
+
 ### SQL Serverのルーチン権限の検証 {#sql-server-routine-permission-verification}
 
 SQL Server 2005以降のT-SQLプロシージャ/スカラー/インライン/複数文の関数の明示的な権限を、

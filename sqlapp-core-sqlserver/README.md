@@ -1,5 +1,47 @@
 # SQL Server dialect
 
+## Table statistics
+
+SQL Server 2005+ supports table-level statistics updates through the existing
+`SqlType.ANALYZE` entry point:
+
+```java
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Table;
+
+var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var operations = registry.createSqlRequired(new Table("items").setSchemaName("dbo"), SqlType.ANALYZE);
+try (var statement = connection.createStatement()) {
+    for (var operation : operations) {
+        statement.execute(operation.getSqlText());
+    }
+}
+```
+
+This generates one `UPDATE STATISTICS [dbo].[items]` statement and returns the
+usual SqlOperation list; generation does not execute SQL or change the Table.
+The server updates all existing statistics on that table with its default
+sampling. This does not create missing statistics or refresh every table in the
+database. Names use SQL Server quoting and the existing decorateSchemaName option;
+when a schema is omitted, native name resolution applies. The caller selects the
+connected database; catalogName is not emitted as a cross-database target.
+
+ALTER permission on the table is required. Server errors, including insufficient
+permissions and unsupported targets, propagate to the caller. Execution follows
+the caller's connection and transaction; the factory does not change autocommit,
+commit or roll back. The native operation can take locks, use tempdb and trigger
+plan recompilation. It is explicit maintenance, with no automatic scheduling or
+change to database-wide automatic-statistics settings.
+
+Only the table-level default-sampling path is added: individual statistics,
+FULLSCAN/SAMPLE/RESAMPLE, partition options and indexed views are outside this
+entry point. SQL Server 2000 and version resolution are unchanged; this feature
+is enabled from 2005, without claiming the syntax first appeared in that version.
+See Microsoft's [UPDATE STATISTICS specification](https://learn.microsoft.com/en-us/sql/t-sql/statements/update-statistics-transact-sql)
+and [recorded verification](../docs/compatibility.md#sql-server-statistics-verification).
+
 ## Routine permissions
 
 SQL Server 2005+ reads explicit permissions on T-SQL procedures (P), scalar
