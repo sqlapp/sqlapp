@@ -66,6 +66,38 @@ class GenerateJavaSchemaCommandTest {
 		assertEquals(text, Files.readString(file));
 	}
 
+	@DbTable("EVENTS")
+	@dev.sqlapp.jdbc.client.DbPartitioning(property = "day", timeZone = "UTC",
+		subpartitionBy = @dev.sqlapp.jdbc.client.DbSubpartitioning(property = "tenantId", count = 8))
+	public record TextSubpartitionedEvent(@DbId long id, @DbId java.time.LocalDate day,
+		@DbId @DbColumn(value = "TenantKey", length = 36) String tenantId) {}
+
+	@Test
+	void generatedHashPolicyPlansMysqlKeySubpartitionsForMappedTextColumn() throws Exception {
+		var command = command("text-subpartitions", TextSubpartitionedEvent.class);
+		command.setDatabaseProduct("MySQL");
+		command.setDatabaseVersion("8.0");
+		command.run();
+		var policies = dev.sqlapp.data.db.command.maintenance.MaintenancePolicyFile
+				.read(directory.resolve("text-subpartitions/maintenance.yaml").toFile()).partitions();
+		assertEquals(command.getResult().partitionPolicies(), policies);
+		assertEquals("TenantKey", policies.getFirst().subpartitionBy().column());
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy.Type.HASH,
+				policies.getFirst().subpartitionBy().type());
+		var dialect = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect("MySQL", 8, 0);
+		var options = new dev.sqlapp.data.db.maintenance.partition.PartitionPlanOptions(dialect,
+				new dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment("MySQL", "8.0",
+						dev.sqlapp.data.db.maintenance.partition.IdentifierLimit.characters(64)),
+				java.time.Instant.parse("2026-06-15T00:00:00Z"), null, null,
+				table -> dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.EmptyTableCheck.ofEmpty());
+		var result = dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance.plan(
+				(dev.sqlapp.data.schemas.Catalog) command.getResult().candidate(), policies, options).results().getFirst();
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult.Status.CHANGES,
+				result.status(), () -> result.issues().toString());
+		assertTrue(result.plan().initialization().sql().stream().anyMatch(operation ->
+				operation.getSqlText().contains("SUBPARTITION BY KEY (`TenantKey`) SUBPARTITIONS 8")));
+	}
+
 	@Test
 	void generatesReloadableMaintenanceAndRemovesObsoletePolicies() throws Exception {
 		var command = command("partitions", PartitionedEvent.class);

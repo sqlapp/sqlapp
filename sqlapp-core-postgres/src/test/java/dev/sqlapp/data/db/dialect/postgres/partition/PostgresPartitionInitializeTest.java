@@ -84,6 +84,80 @@ class PostgresPartitionInitializeTest {
 	}
 
 	@Test
+	void restoresOutgoingForeignKeyBeforeDroppingOriginalTable() {
+		Table events = plainEvents(true);
+		Table tenants = new Table("tenants");
+		tenants.setSchemaName("public");
+		tenants.getColumns().add(new Column("id").setDataType(DataType.VARCHAR).setLength(36));
+		tenants.setPrimaryKey("tenants_pkey", tenants.getColumns().get("id"));
+		ForeignKeyConstraint fk = new ForeignKeyConstraint("fk_tenant", events.getColumns().get("tenant_id"),
+				tenants.getColumns().get("id"));
+		events.getConstraints().add(fk);
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult result = PartitionMaintenance
+				.plan(catalog(events, tenants), List.of(policy), options(DialectHolder.postgreSQL160, "16.4"))
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, result.status(), () -> result.issues().toString());
+		List<String> sql = result.plan().initialization().sql().stream().map(SqlOperation::getSqlText).toList();
+		int foreignKey = -1;
+		int drop = -1;
+		for (int i = 0; i < sql.size(); i++) {
+			if (sql.get(i).contains("ADD CONSTRAINT fk_tenant") && sql.get(i).contains("REFERENCES public.tenants")) {
+				foreignKey = i;
+			}
+			if (sql.get(i).startsWith("DROP TABLE public.events_sqlapp_init_old")) {
+				drop = i;
+			}
+		}
+		assertTrue(foreignKey >= 0 && drop > foreignKey, sql::toString);
+	}
+
+	@Test
+	void doesNotMaterializeVirtualOutgoingForeignKeyDuringInitialization() {
+		Table events = plainEvents(true);
+		Table tenants = new Table("tenants");
+		tenants.setSchemaName("public");
+		tenants.getColumns().add(new Column("id").setDataType(DataType.VARCHAR).setLength(36));
+		tenants.setPrimaryKey("tenants_pkey", tenants.getColumns().get("id"));
+		ForeignKeyConstraint fk = new ForeignKeyConstraint("fk_logical_tenant", events.getColumns().get("tenant_id"),
+				tenants.getColumns().get("id"));
+		fk.setVirtual(true);
+		events.getConstraints().add(fk);
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult result = PartitionMaintenance
+				.plan(catalog(events, tenants), List.of(policy), options(DialectHolder.postgreSQL160, "16.4"))
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, result.status(), () -> result.issues().toString());
+		List<String> sql = result.plan().initialization().sql().stream().map(SqlOperation::getSqlText).toList();
+		assertFalse(sql.stream().anyMatch(text -> text.contains("fk_logical_tenant")), sql::toString);
+		assertTrue(fk.isVirtual());
+	}
+
+	@Test
+	void virtualIncomingForeignKeyDoesNotBlockInitialization() {
+		Table events = plainEvents(true);
+		Table child = new Table("event_refs");
+		child.setSchemaName("public");
+		ForeignKeyConstraint fk = new ForeignKeyConstraint("fk_logical_events");
+		fk.setRelatedTableSchemaName("public");
+		fk.setRelatedTableName("events");
+		fk.setVirtual(true);
+		child.getConstraints().add(fk);
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult result = PartitionMaintenance
+				.plan(catalog(events, child), List.of(policy), options(DialectHolder.postgreSQL160, "16.4"))
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, result.status(), () -> result.issues().toString());
+		assertNotNull(result.plan().initialization());
+	}
+
+	@Test
 	void rejectsPostgres10AndSupportsPostgres11Plus() {
 		PartitionPolicy policy = new PartitionPolicy("events-monthly", "public", "events", PartitionInterval.MONTH,
 				TOKYO, 1, null, null, null, null, null, null, "created_at", null, null);

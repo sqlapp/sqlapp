@@ -41,11 +41,16 @@ class EntityPartitioningTest {
     @DbPartitioning(property = "day", timeZone = "UTC", interval = dev.sqlapp.data.db.maintenance.partition.PartitionInterval.Unit.HOUR)
     record HourDate(java.time.LocalDate day) {}
 
-    private static dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult initializationPlan(Class<?> type) {
-        var result = SchemaDeclaration.builder().declare(type).database("PostgreSQL", 17, 0).build().compile();
-        var dialect = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect("PostgreSQL", 17, 0);
+    private static dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult initializationPlan(Class<?>... types) {
+        return initializationPlan("PostgreSQL", 17, 0, types);
+    }
+
+    private static dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult initializationPlan(
+            String product, int major, int minor, Class<?>... types) {
+        var result = SchemaDeclaration.builder().declare(types).database(product, major, minor).build().compile();
+        var dialect = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(product, major, minor);
         var options = new dev.sqlapp.data.db.maintenance.partition.PartitionPlanOptions(dialect,
-            new dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment("PostgreSQL", "17",
+            new dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment(product, major + "." + minor,
                 dev.sqlapp.data.db.maintenance.partition.IdentifierLimit.characters(63)),
             java.time.Instant.parse("2026-06-15T00:00:00Z"), null, null,
             table -> dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.EmptyTableCheck.ofEmpty());
@@ -79,6 +84,61 @@ class EntityPartitioningTest {
         var sql = plan.plan().initialization().sql().stream().map(operation -> operation.getSqlText()).toList();
         assertTrue(sql.stream().anyMatch(text -> text.contains("PARTITION BY HASH (tenant_key)")), sql::toString);
         assertTrue(sql.stream().anyMatch(text -> text.contains("MODULUS 4, REMAINDER 3")), sql::toString);
+    }
+
+    @DbTable(value = "events", schema = "public")
+    @DbPartitioning(property = "day", timeZone = "UTC",
+        subpartitionBy = @DbSubpartitioning(property = "tenantId", count = 4))
+    record TextSubpartitionedEvent(@DbId long id, @DbId java.time.LocalDate day,
+        @DbId @DbColumn(value = "TenantKey", length = 36) String tenantId) {}
+
+    @Test void logicalHashPolicyUsesKeyForMysqlTextColumnsAndHashForPostgresAndOracle() {
+        var policy = SchemaDeclaration.builder().declare(TextSubpartitionedEvent.class).build().compile()
+            .partitionPolicies().getFirst();
+        assertEquals(dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy.Type.HASH, policy.subpartitionBy().type());
+        assertEquals("TenantKey", policy.subpartitionBy().column());
+        var mysql = initializationPlan("MySQL", 8, 0, TextSubpartitionedEvent.class);
+        assertTrue(mysql.plan().initialization().sql().stream().anyMatch(operation ->
+            operation.getSqlText().contains("SUBPARTITION BY KEY (`TenantKey`) SUBPARTITIONS 4")));
+        var postgres = initializationPlan(TextSubpartitionedEvent.class);
+        assertTrue(postgres.plan().initialization().sql().stream().anyMatch(operation ->
+            operation.getSqlText().contains("PARTITION BY HASH (\"TenantKey\")")));
+        var oracle = initializationPlan("Oracle", 19, 0, TextSubpartitionedEvent.class);
+        assertTrue(oracle.plan().initialization().sql().stream().anyMatch(operation ->
+            operation.getSqlText().contains("SUBPARTITION BY HASH (\"TenantKey\") SUBPARTITIONS 4")));
+    }
+
+    @DbTable(value = "tenants", schema = "public")
+    record Tenant(@DbId int id) {}
+
+    @DbTable(value = "events", schema = "public")
+    @DbPartitioning(property = "day", timeZone = "UTC",
+        subpartitionBy = @DbSubpartitioning(property = "tenantId", count = 4))
+    @DbForeignKey(name = "fk_event_tenant", properties = "tenantId", references = Tenant.class)
+    record EventWithForeignKey(@DbId long id, @DbId java.time.LocalDate day, @DbId int tenantId) {}
+
+    @DbTable(value = "events", schema = "public")
+    @DbPartitioning(property = "day", timeZone = "UTC",
+        subpartitionBy = @DbSubpartitioning(property = "tenantId", count = 4))
+    @DbForeignKey(name = "fk_event_tenant", properties = "tenantId", references = Tenant.class, virtual = true)
+    record EventWithVirtualForeignKey(@DbId long id, @DbId java.time.LocalDate day, @DbId int tenantId) {}
+
+    @Test void postgresInitializationRestoresPhysicalForeignKeyBeforeDroppingOldTable() {
+        var plan = initializationPlan(Tenant.class, EventWithForeignKey.class);
+        var sql = plan.plan().initialization().sql().stream().map(operation -> operation.getSqlText()).toList();
+        int foreignKey = java.util.stream.IntStream.range(0, sql.size())
+            .filter(i -> sql.get(i).contains("ADD CONSTRAINT fk_event_tenant")
+                && sql.get(i).contains("REFERENCES public.tenants")).findFirst().orElse(-1);
+        int drop = java.util.stream.IntStream.range(0, sql.size())
+            .filter(i -> sql.get(i).startsWith("DROP TABLE public.events_sqlapp_init_old")).findFirst().orElse(-1);
+        assertTrue(foreignKey >= 0 && drop > foreignKey, sql::toString);
+    }
+
+    @Test void postgresInitializationDoesNotMaterializeVirtualForeignKey() {
+        var plan = initializationPlan(Tenant.class, EventWithVirtualForeignKey.class);
+        var sql = plan.plan().initialization().sql().stream().map(operation -> operation.getSqlText()).toList();
+        assertFalse(sql.stream().anyMatch(text -> text.contains("FOREIGN KEY")), sql::toString);
+        assertFalse(sql.stream().anyMatch(text -> text.contains("CONSTRAINT fk_event_tenant")), sql::toString);
     }
 
     @DbPartitioning(property = "day", timeZone = "UTC",

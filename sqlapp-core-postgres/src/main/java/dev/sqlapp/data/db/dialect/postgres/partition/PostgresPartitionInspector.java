@@ -116,7 +116,7 @@ public class PostgresPartitionInspector implements PartitionInspector {
 					continue;
 				}
 				for (Constraint constraint : other.getConstraints()) {
-					if (constraint instanceof ForeignKeyConstraint fk && references(fk, table)) {
+					if (constraint instanceof ForeignKeyConstraint fk && !fk.isVirtual() && references(fk, table)) {
 						String reason = !isAtLeast(DialectHolder.postgreSQL120)
 								? "Incoming foreign key " + fk.getName() + " on " + other.getName()
 										+ " referencing a partitioned table requires PostgreSQL 12 or later"
