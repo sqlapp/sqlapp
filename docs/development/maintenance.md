@@ -59,7 +59,7 @@ Agreed on 2026-12-26:
 |---|---|---|---|
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
-| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, Db2 LUW 11.5+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
+| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, Db2 LUW 11.5+, Oracle 18c+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
 | Statistics | `statistics` | `UPDATE STATISTICS` or `ANALYZE` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+ |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
@@ -391,6 +391,19 @@ runs once, and `IndexMaintenanceSupport.afterOperations` returns one closing sta
 table. Db2 needs the second because `REORG` does not update the statistics it is measured from,
 and `RUNSTATS` cannot be limited to one data partition. See the
 [public guide](../gradle-plugin/index-maintenance.md#db2).
+
+### Oracle
+
+Oracle 18c+ has no set-based, non-blocking fragmentation measure: `ANALYZE INDEX ... VALIDATE
+STRUCTURE` locks the table and handles one index. The dialect estimates the leaf density from
+`AVG_COL_LEN`, `NUM_ROWS`, `LEAF_BLOCKS`, `PCT_FREE` and `INI_TRANS`. On 26ai the estimate was
+within 1 point of the analyzed `PCT_USED` for most test indexes; short or `NULL`-rich keys differ
+more, because `AVG_COL_LEN` is rounded. Only a saving of at least half of the blocks counts, which
+also leaves room for this error. `REBUILD ONLINE` waits for open transactions without limit, so
+`IndexMaintenanceSupport.execute` receives the lock timeout and the dialect waits with a share lock
+first. An index partition is numbered by its object ID, because positions change when partitions are
+dropped. An explicit `strategy: REBUILD` no longer requires a measurement, in any dialect. See the
+[public guide](../gradle-plugin/index-maintenance.md#oracle).
 
 ### Index decision
 
@@ -830,7 +843,7 @@ These are incompatible changes, allowed before 1.0 and to be listed in
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
    extension; implemented 2026-12-26 for indexes and 2027-01-01 for statistics), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
-   `RUNSTATS`; indexes implemented 2027-01-01), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`).
+   `RUNSTATS`; indexes implemented 2027-01-01), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`; indexes implemented 2027-01-02).
 
 Phases 2 and 3 do not depend on each other after phase 1.
 

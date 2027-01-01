@@ -92,7 +92,7 @@ class MariadbIndexMaintenanceDockerTest {
 				// Temporary shadows are absent from old TABLES catalogs: verify with SHOW CREATE.
 				sql.execute("CREATE TEMPORARY TABLE "+target()+"(id INT) ENGINE=InnoDB");
 				var fresh=IndexPlanner.decide(new IndexPolicy("p",List.of("t"),IndexPolicy.Strategy.REBUILD),support.environment(c),support.measure(c,List.of(table.id()),IndexPolicy.ScanMode.LIMITED).getFirst());
-				try(var statement=c.createStatement()) { assertThrows(SQLException.class,()->support.execute(c,statement,fresh,support.rebuild(fresh,IndexPolicy.Rebuild.DEFAULT,1))); }
+				try(var statement=c.createStatement()) { assertThrows(SQLException.class,()->support.execute(c,statement,fresh,support.rebuild(fresh,IndexPolicy.Rebuild.DEFAULT,1),java.time.Duration.ofSeconds(3))); }
 				sql.execute("DROP TEMPORARY TABLE "+target());
 				// Holding a metadata lock forces a recorded failure rather than silent fallback.
 				c.setAutoCommit(false);sql.executeQuery("SELECT * FROM "+target()+" FOR UPDATE").close();
@@ -100,7 +100,7 @@ class MariadbIndexMaintenanceDockerTest {
 				finally {c.rollback();c.setAutoCommit(true);}
 				// An expected ID cannot authorize rebuilding a different table after DROP/CREATE.
 				sql.execute("DROP TABLE "+target());sql.execute("CREATE TABLE "+target()+"(id INT PRIMARY KEY) ENGINE=InnoDB");
-				try(var statement=c.createStatement()) {assertThrows(SQLException.class,()->support.execute(c,statement,fresh,support.rebuild(fresh,IndexPolicy.Rebuild.DEFAULT,1)));}
+				try(var statement=c.createStatement()) {assertThrows(SQLException.class,()->support.execute(c,statement,fresh,support.rebuild(fresh,IndexPolicy.Rebuild.DEFAULT,1),java.time.Duration.ofSeconds(3)));}
 			}
 			Path offline=policy("OFF");var denied=apply(source,offline,null);denied.run();assertStatus(denied,IndexItemResult.Status.NOT_ALLOWED);
 			var allowed=apply(source,offline,null);

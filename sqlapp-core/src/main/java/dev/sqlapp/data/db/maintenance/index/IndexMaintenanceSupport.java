@@ -20,9 +20,14 @@ public interface IndexMaintenanceSupport {
 		return null;
 	}
 
-	/** Executes a planned operation, with the caller's configured JDBC timeout. */
-	default void execute(Connection connection, java.sql.Statement statement, IndexPlanItem item, String sql)
-			throws SQLException {
+	/**
+	 * Executes a planned operation, with the caller's configured JDBC timeout.
+	 *
+	 * @param lockTimeout longest wait for one lock, for a database whose session
+	 *                    setting does not cover the operation
+	 */
+	default void execute(Connection connection, java.sql.Statement statement, IndexPlanItem item, String sql,
+			java.time.Duration lockTimeout) throws SQLException {
 		statement.execute(sql);
 	}
 

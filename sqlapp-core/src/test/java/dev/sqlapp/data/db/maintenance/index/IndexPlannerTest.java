@@ -58,6 +58,11 @@ class IndexPlannerTest {
 		assertFalse(item.measurement().measured());
 		assertEquals(Action.EXCLUDED, IndexPlanner.decide(new IndexPolicy("default"), ENTERPRISE_2022, table).action());
 		assertEquals(Action.REBUILD, IndexPlanner.decide(policy, ENTERPRISE_2022, index(0, 1)).action());
+		IndexMeasurement unmeasured = new IndexMeasurement("dbo", "t", 1, "ix", 2, IndexKind.NONCLUSTERED, 1, 1, false,
+				0, 0, null, 1, false, false, true, false, false, false, null, null);
+		assertEquals(Action.REBUILD, IndexPlanner.decide(policy, ENTERPRISE_2022, unmeasured).action());
+		assertEquals(List.of("not measured"),
+				IndexPlanner.decide(new IndexPolicy("default"), ENTERPRISE_2022, unmeasured).reasons());
 		assertThrows(IllegalArgumentException.class,
 				() -> new IndexPolicy("p", List.of(), IndexPolicy.Strategy.REBUILD));
 		assertThrows(IllegalArgumentException.class,

@@ -345,7 +345,7 @@ public class IndexApplier {
 			// guards against a server that does not
 			Duration timeout = resumable ? policy.statementTimeout().plusMinutes(5) : policy.statementTimeout();
 			statement.setQueryTimeout(context.session.queryTimeoutSeconds(timeout));
-			context.support.execute(context.connection, statement, item, sql);
+			context.support.execute(context.connection, statement, item, sql, context.options.lockTimeout());
 		} catch (SQLException e) {
 			failure = e;
 		}

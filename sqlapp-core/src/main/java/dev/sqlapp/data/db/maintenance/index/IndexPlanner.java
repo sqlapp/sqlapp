@@ -256,7 +256,7 @@ public final class IndexPlanner {
 		case TABLE -> explicitRebuild ? null : "whole-table rebuild requires strategy: REBUILD";
 		case HEAP -> "heap: not an index";
 		case COLUMNSTORE -> "columnstore index: needs row-group rules";
-		case CLUSTERED, NONCLUSTERED -> m.measured() ? null : "not measured";
+		case CLUSTERED, NONCLUSTERED -> m.measured() || explicitRebuild ? null : "not measured";
 		case XML, SPATIAL, HASH, OTHER -> m.kind().name().toLowerCase(Locale.ROOT) + " index: different maintenance rules";
 		};
 	}

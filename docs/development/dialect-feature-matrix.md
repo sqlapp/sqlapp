@@ -38,7 +38,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 38 | 3 | 8 | 0 | 1 |
-| Oracle | 34 | 7 | 3 | 6 | 0 |
+| Oracle | 35 | 7 | 2 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 37 | 1 | 4 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
@@ -332,7 +332,7 @@ SQL Server atomic table replacement is `OK` from 2005 for transactional row repl
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
-| Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
+| Oracle | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
@@ -405,7 +405,8 @@ after it ran on Db2 11.5.8 and 12.1.5 and on HANA express 2.00.088. HANA Cloud i
 openGauss followed on the same day, after it ran on 5.0.0, 6.0.0 and 7.0.0-RC3.
 
 Index maintenance was updated to `OK` for Db2 LUW (11.5+) on 2027-01-01 after it ran on Db2
-11.5.8 and 12.1.5.
+11.5.8 and 12.1.5. It was updated to `OK` for Oracle (18c+) on 2027-01-02 after it ran on Oracle 18c XE
+and 26ai Free.
 
 ## SQL operations and transactions
 

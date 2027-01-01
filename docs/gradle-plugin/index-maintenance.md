@@ -15,7 +15,7 @@ contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [MySQL 5.7+](#mysql), and [MariaDB 10.5+](#mariadb). Every other
+Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), and [MariaDB 10.5+](#mariadb). Every other
 database, including SQL Server 2000 and the other products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
@@ -297,6 +297,48 @@ BEGIN DECLARE H VARCHAR(128); CALL DBMS_LOCK.ALLOCATE_UNIQUE('sqlapp', H); END
 ```
 
 Tested on Db2 Community 11.5.8 and 12.1.5. Db2 for z/OS and Db2 for i are not supported.
+
+## Oracle {#oracle}
+
+Oracle 18c (12.2.0.2) and later uses the same policy, plan and apply. Oracle can measure an index
+exactly only with `ANALYZE INDEX ... VALIDATE STRUCTURE`, which blocks changes of the table.
+sqlapp instead estimates the space that the entries need from the optimizer statistics, so
+**table and index statistics must be current**. The automatic statistics job of Oracle is enough
+for most tables. After a large delete, run `DBMS_STATS.GATHER_TABLE_STATS` before the plan.
+
+- Fragmentation is the percent of the leaf blocks that a rebuild would save. It is reported only
+  when it is at least 50, and is 0 otherwise: an index with random keys is normally about 70% full,
+  and a rebuild of it does not last. Page density is the estimated use of the leaf blocks, and the
+  page count is their number. `scanMode` changes nothing.
+- `REORGANIZE` is `COALESCE`, which merges leaf blocks without blocking changes. With the default
+  thresholds an index that qualifies is rebuilt; set `rebuildFrom: 100` to use `COALESCE` instead.
+- A rebuild is `REBUILD ONLINE`. Oracle editions without online index builds, such as Standard
+  Edition, use `COALESCE` unless the policy allows offline rebuilds. There is no resumable
+  rebuild. A policy that sets `maxDop`, `sortInTempdb` or `waitAtLowPriority` is an error.
+- Each index partition or subpartition is planned and maintained by itself. Its number in plans
+  and records is its object ID.
+- After `COALESCE`, `DBMS_STATS.GATHER_INDEX_STATS` updates the statistics of the changed indexes,
+  because the next plan would otherwise see the old numbers. A rebuild updates them itself.
+- An index is `EXCLUDED` as `not measured` when its statistics are missing or locked, or when it
+  is compressed or belongs to an index-organized table. Oracle gathers no statistics of hash
+  subpartitions by default; use `GRANULARITY => 'ALL'`. A policy with `strategy: REBUILD` rebuilds
+  such indexes without a measurement.
+- Bitmap, domain and cluster indexes and the index of an index-organized table are `EXCLUDED`,
+  and so are unusable indexes. Temporary tables are not selected.
+
+`REBUILD ONLINE` waits without limit for the transactions that are open on the table, and neither
+`statementTimeout` nor `DDL_LOCK_TIMEOUT` ends that wait. sqlapp therefore first takes and releases
+a share lock on the table (`LOCK TABLE ... IN SHARE MODE WAIT`), which waits for the same
+transactions for at most the lock timeout. When it does not get the lock, the operation is `FAILED`
+with `ORA-00054` and the index is unchanged. Changes of the table can wait during that time. A
+transaction that starts after the lock was released can still delay the rebuild.
+
+The user needs to own the indexes or have `ALTER ANY INDEX`, and `ANALYZE ANY` to update the
+statistics of other owners' indexes. The server checks this: without the privilege the operation
+is `FAILED`.
+
+Tested on Oracle Database 18c XE and Oracle AI Database 26ai Free (23.26.4). Not tested on
+Standard Edition.
 
 ## Planning
 

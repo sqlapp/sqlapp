@@ -38,7 +38,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 38 | 3 | 8 | 0 | 1 |
-| Oracle | 34 | 7 | 3 | 6 | 0 |
+| Oracle | 35 | 7 | 2 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 37 | 1 | 4 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
@@ -332,7 +332,7 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
-| Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
+| Oracle | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
@@ -401,6 +401,7 @@ EPAS 18 では、索引メンテナンスとスロークエリレポートを有
 SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にしていません。openGauss も、5.0.0、6.0.0、7.0.0-RC3 で実行したうえで、同じ日に更新しました。
 
 索引の保守は、Db2 11.5.8 と 12.1.5 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)を `OK` へ更新しました。
+Oracle(18c 以降)は、Oracle 18c XE と 26ai Free で実行したうえで、2027-01-02 に `OK` へ更新しました。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

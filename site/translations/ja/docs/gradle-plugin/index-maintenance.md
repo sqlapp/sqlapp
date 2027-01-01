@@ -14,7 +14,7 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
 
@@ -274,6 +274,46 @@ BEGIN DECLARE H VARCHAR(128); CALL DBMS_LOCK.ALLOCATE_UNIQUE('sqlapp', H); END
 ```
 
 Db2 Community 11.5.8 と 12.1.5 で確認しました。Db2 for z/OS と Db2 for i には対応していません。
+
+## Oracle {#oracle}
+
+Oracle 18c(12.2.0.2)以降でも、ポリシー、計画、適用は同じです。Oracle で索引を正確に測る方法は
+`ANALYZE INDEX ... VALIDATE STRUCTURE` だけで、実行中は表を変更できません。そこで sqlapp は、項目に
+必要な領域をオプティマイザ統計から見積もります。そのため、**表と索引の統計が最新であることが必要です**。
+ほとんどの表では、Oracle の自動統計収集で足ります。大量に削除したあとは、計画の前に
+`DBMS_STATS.GATHER_TABLE_STATS` を実行してください。
+
+- 断片化は、再構築で減らせるリーフブロックの割合(%)です。50 以上のときだけ報告し、それ未満は 0 と
+  します。ランダムなキーの索引は 70% ほど埋まっているのが普通で、再構築しても効果が続かないためです。
+  ページ密度はリーフブロックの使用率の見積もり、ページ数はリーフブロックの数です。`scanMode` を変えても
+  結果は同じです。
+- `REORGANIZE` は `COALESCE` です。表の変更を止めずにリーフブロックをまとめます。既定のしきい値では、
+  対象になった索引は再構築します。代わりに `COALESCE` を使うには `rebuildFrom: 100` を設定します。
+- 再構築は `REBUILD ONLINE` です。Standard Edition など、オンラインの索引作成がないエディションでは、
+  ポリシーがオフラインの再構築を許していなければ `COALESCE` を使います。再開可能な再構築はありません。
+  `maxDop`、`sortInTempdb`、`waitAtLowPriority` を設定したポリシーはエラーです。
+- 索引のパーティションとサブパーティションは、1つずつ計画して保守します。計画と記録での番号は、
+  そのオブジェクト ID です。
+- `COALESCE` のあとは、`DBMS_STATS.GATHER_INDEX_STATS` で変更した索引の統計を更新します。更新しないと、
+  次の計画が古い数値を見てしまうためです。再構築では Oracle が統計を更新します。
+- 統計がないかロックされている索引、圧縮された索引、索引構成表の索引は、`not measured` として
+  `EXCLUDED` になります。Oracle は、既定ではハッシュサブパーティションの統計を集めません。
+  `GRANULARITY => 'ALL'` を使ってください。`strategy: REBUILD` のポリシーなら、このような索引も
+  測らずに再構築します。
+- ビットマップ索引、ドメイン索引、クラスタ索引、索引構成表そのものの索引と、使用不可の索引は `EXCLUDED`
+  です。一時表は対象に選びません。
+
+`REBUILD ONLINE` は、表で開いているトランザクションを無制限に待ちます。この待ちは `statementTimeout` でも
+`DDL_LOCK_TIMEOUT` でも終わりません。そこで sqlapp は、先に表の共有ロックを取得してすぐ解放します
+(`LOCK TABLE ... IN SHARE MODE WAIT`)。同じトランザクションを、ロックタイムアウトまでに限って待つためです。
+ロックを取得できないと、操作は `ORA-00054` で `FAILED` になり、索引は変わりません。その間、表の変更が待たされる
+ことがあります。ロックの解放後に始まったトランザクションが、再構築を遅らせる可能性は残ります。
+
+ユーザーには、索引の所有者であるか、`ALTER ANY INDEX` が必要です。ほかの所有者の索引の統計を更新するには
+`ANALYZE ANY` も必要です。確認するのはサーバーで、権限が足りないと操作は `FAILED` になります。
+
+Oracle Database 18c XE と Oracle AI Database 26ai Free(23.26.4)で確認しました。Standard Edition では
+試験していません。
 
 ## 計画 {#planning}
 

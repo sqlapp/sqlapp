@@ -107,7 +107,7 @@ class MySqlIndexMaintenanceDockerTest {
 				sql.execute("SET SESSION sql_quote_show_create = 0");
 				sql.execute("CREATE TEMPORARY TABLE "+target()+"(id INT) ENGINE=InnoDB");
 				var fresh=IndexPlanner.decide(new IndexPolicy("p",List.of("t"),IndexPolicy.Strategy.REBUILD),support.environment(c),support.measure(c,List.of(table.id()),IndexPolicy.ScanMode.LIMITED).getFirst());
-				try(var statement=c.createStatement()) { assertThrows(SQLException.class,()->support.execute(c,statement,fresh,support.rebuild(fresh,IndexPolicy.Rebuild.DEFAULT,1))); }
+				try(var statement=c.createStatement()) { assertThrows(SQLException.class,()->support.execute(c,statement,fresh,support.rebuild(fresh,IndexPolicy.Rebuild.DEFAULT,1),java.time.Duration.ofSeconds(3))); }
 				sql.execute("DROP TEMPORARY TABLE "+target());
 				sql.execute("SET SESSION sql_mode = @sqlapp_saved_mode");
 				sql.execute("SET SESSION sql_quote_show_create = 1");
@@ -117,7 +117,7 @@ class MySqlIndexMaintenanceDockerTest {
 				finally {c.rollback();c.setAutoCommit(true);}
 				// An expected ID cannot authorize rebuilding a different table after DROP/CREATE.
 				sql.execute("DROP TABLE "+target());sql.execute("CREATE TABLE "+target()+"(id INT PRIMARY KEY) ENGINE=InnoDB");
-				try(var statement=c.createStatement()) {assertThrows(SQLException.class,()->support.execute(c,statement,fresh,support.rebuild(fresh,IndexPolicy.Rebuild.DEFAULT,1)));}
+				try(var statement=c.createStatement()) {assertThrows(SQLException.class,()->support.execute(c,statement,fresh,support.rebuild(fresh,IndexPolicy.Rebuild.DEFAULT,1),java.time.Duration.ofSeconds(3)));}
 			}
 			Path offline=policy("OFF");var denied=apply(source,offline,null);denied.run();assertStatus(denied,IndexItemResult.Status.NOT_ALLOWED);
 			var allowed=apply(source,offline,null);

@@ -172,7 +172,8 @@ public class MySqlIndexMaintenanceSupport implements IndexMaintenanceSupport {
 	}
 
 	@Override
-	public void execute(Connection connection, Statement statement, IndexPlanItem item, String sql) throws SQLException {
+	public void execute(Connection connection, Statement statement, IndexPlanItem item, String sql,
+			java.time.Duration lockTimeout) throws SQLException {
 		IndexMeasurement m = item.measurement();
 		measure(connection, List.of(m.tableId()), IndexPolicy.ScanMode.LIMITED).stream()
 				.filter(current -> current.schemaName().equals(m.schemaName()) && current.tableName().equals(m.tableName()))

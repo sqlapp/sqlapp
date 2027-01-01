@@ -61,4 +61,10 @@ public class Oracle18c extends Oracle12c {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.oracle.purge.OracleRowPurgeSupport(this);
 	}
+
+	/** Index maintenance with {@code COALESCE} and {@code REBUILD ONLINE}. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.oracle.maintenance.OracleIndexMaintenanceSupport();
+	}
 }

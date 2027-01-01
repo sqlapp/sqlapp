@@ -52,7 +52,7 @@ sqlapp 自身の実行記録の後片付けを追加します。新しい種類�
 |---|---|---|---|
 | パーティション | `partitions` | パーティションの DDL: 作成、切り離し、退避、削除、デフォルトパーティションからの行の移動 | 既存: PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、SAP HANA、Db2、Informix、ClickHouse、Vertica |
 | 行パージ | `rowPurge` | 期限切れの行を分割して `DELETE` | [行パージのメンテナンス](row-purge-maintenance.md)の仕様のとおり |
-| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、Db2 LUW 11.5以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築） |
+| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、Db2 LUW 11.5以降、Oracle 18c以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築） |
 | 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS` または `ANALYZE` | SQL Server 2008 R2 SP2、2012 SP1 以降、PostgreSQL 10 以降 |
 | 後片付け | `housekeeping` | ローカルの実行記録ディレクトリから古い sqlapp の実行記録を削除 | すべてのデータベース(ローカルファイルのみ) |
 
@@ -355,6 +355,18 @@ sqlapp に書き写すことはしません。`F7` と `F8` はクリーンア�
 `IndexMaintenanceSupport.afterOperations` が表ごとに最後の文を1つ返せることです。Db2 に後者が必要なのは、
 `REORG` が測定のもとになる統計を更新せず、`RUNSTATS` を1つのデータパーティションに限定できないためです。
 [公開ガイド](../gradle-plugin/index-maintenance.md#db2)を参照してください。
+
+### Oracle {#oracle}
+
+Oracle 18c 以降には、複数の索引の断片化を、変更を止めずにまとめて測る方法がありません。`ANALYZE INDEX ...
+VALIDATE STRUCTURE` は表をロックし、1回に1つの索引しか扱えません。そこで、`AVG_COL_LEN`、`NUM_ROWS`、
+`LEAF_BLOCKS`、`PCT_FREE`、`INI_TRANS` からリーフの密度を見積もります。26ai では、試した索引のほとんどで、
+`ANALYZE` の `PCT_USED` との差は 1 ポイント以内でした。`AVG_COL_LEN` が丸められるため、短いキーや `NULL` の多い
+キーでは差が大きくなります。ブロックを半分以上減らせるときだけ数えるので、この誤差も吸収できます。
+`REBUILD ONLINE` は開いているトランザクションを無制限に待つため、`IndexMaintenanceSupport.execute` に
+ロックタイムアウトを渡し、先に共有ロックで待ちます。索引のパーティションの番号にはオブジェクト ID を使います。
+位置は、パーティションを削除すると変わるためです。明示的な `strategy: REBUILD` は、どの Dialect でも測定を
+必要としなくなりました。[公開ガイド](../gradle-plugin/index-maintenance.md#oracle)を参照してください。
 
 ### 索引の判定 {#index-decision}
 
@@ -756,7 +768,7 @@ housekeeping:
 6. 索引と統計の**対象データベースの追加**: PostgreSQL(`ANALYZE`、12 以降の
    `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化。索引は 2026-12-26、統計は 2027-01-01 に実装済み)、Db2
    (`REORG INDEXES ... CLEANUP` または完全な `REORG INDEXES`、`RUNSTATS`。索引は 2027-01-01 に実装済み)、Oracle
-   (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`)。
+   (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`。索引は 2027-01-02 に実装済み)。
 
 フェーズ 1 の後、フェーズ 2 と 3 は互いに依存しません。
 
