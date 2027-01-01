@@ -434,7 +434,7 @@ SQL Server optimize is `OK` for rowstore index reorganization from 2005 through 
 
 Oracle statistics updates are `OK` from 10g through `SqlType.ANALYZE`, using
 `DBMS_STATS.GATHER_TABLE_STATS` with server defaults and optional sampling/index
-statistics. No server execution was verified for this change. See
+statistics. Verified on 18c XE and Oracle Free 23.26.4. See
 [scope, privileges and transaction limits](../../sqlapp-core-oracle/README.md#table-statistics).
 
 ## PostgreSQL-only features

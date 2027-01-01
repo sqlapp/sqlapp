@@ -18,9 +18,9 @@ CockroachDB and AlloyDB were added on 2026-12-11 from their module READMEs;
 no tests were rerun for that update.
 
 Oracle table-statistics generation is available from 10g as of 2027-01-01.
-Resolver unit tests cover 10, 11, 12, 18, 19, 21, 23 and 26; this feature has
-not run on any server version. Disposable 18c XE / 23ai Free tests are provided,
-but Docker access was denied in this session. See the
+Resolver unit tests cover 10, 11, 12, 18, 19, 21, 23 and 26. Disposable-container
+tests passed on 18c XE (18.4) and Oracle Free 23.26.4; other versions were not
+run. See the
 [statistics scope and privileges](../sqlapp-core-oracle/README.md#table-statistics).
 
 Oracle routine privileges (`EXECUTE` and `DEBUG` on standalone routines and

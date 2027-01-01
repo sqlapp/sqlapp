@@ -32,9 +32,10 @@ transactions. No Diagnostics Pack views are used. See the
 [Oracle 10g DBMS_STATS reference](https://docs.oracle.com/cd/B14117_01/appdev.101/b10802/d_stats.htm).
 
 Unit tests cover resolver versions 10, 11, 12, 18, 19, 21, 23 and 26 and preserve
-pre-10g behavior. Disposable 18c XE / 23ai Free tests are provided but have not run
-for this change because Docker access was denied. Statistics gathering is not
-verified on any server version for this change, including 10g and 26ai.
+pre-10g behavior. On 2027-01-01 the disposable-container test passed on 18c XE
+(18.4) and Oracle Free 23.26.4: a quoted name, full sampling with index statistics,
+server defaults, and the errors for a missing privilege and locked statistics.
+Other versions, including 10g to 12c, were not run.
 
 ## Routine privileges
 

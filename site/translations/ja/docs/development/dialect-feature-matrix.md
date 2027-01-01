@@ -432,7 +432,7 @@ SQL Server の optimize は、2005 以降の行ストアインデックス再編
 
 Oracle の統計更新は10g以降で `OK` です。`SqlType.ANALYZE` から
 `DBMS_STATS.GATHER_TABLE_STATS` を生成し、サーバーの既定設定に従います。
-サンプリング率とインデックス統計の収集は任意で指定できます。今回の変更は実機未検証です。
+サンプリング率とインデックス統計の収集は任意で指定できます。18c XE と Oracle Free 23.26.4 で検証しました。
 [対応範囲、権限、トランザクションの制限](../../sqlapp-core-oracle/README.md#table-statistics)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
