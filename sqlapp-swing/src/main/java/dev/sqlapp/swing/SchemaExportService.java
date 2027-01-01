@@ -65,7 +65,9 @@ final class SchemaExportService {
 				command.setIncludeSchemas(schemas.toArray(String[]::new));
 			command.setOutputDirectory(folder.toFile());
 			command.setOutputFileName("export.xml");
-			try (var pool = PlanningJdbc.open(connection, password)) {
+			// Only reads, like the Gradle task. HSQLDB refuses the SCRIPT statement that
+			// reads the privileges of a catalog on a read-only connection.
+			try (var pool = PlanningJdbc.openForExecution(connection, password)) {
 				command.setDataSource(pool);
 				command.run();
 			}

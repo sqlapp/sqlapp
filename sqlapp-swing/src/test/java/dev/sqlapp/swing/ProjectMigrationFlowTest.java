@@ -76,7 +76,12 @@ class ProjectMigrationFlowTest {
 			empty.setProductName("HSQL Database Engine");
 			empty.setProductMajorVersion(2);
 			empty.setProductMinorVersion(7);
-			empty.writeXml(project.schemaFile(Kind.BASELINE, "catalog").toFile());
+			final var catalog = new dev.sqlapp.data.schemas.Catalog("PUBLIC");
+			catalog.setProductName("HSQL Database Engine");
+			catalog.setProductMajorVersion(2);
+			catalog.setProductMinorVersion(7);
+			catalog.getSchemas().add(empty);
+			catalog.writeXml(project.schemaFile(Kind.BASELINE, "catalog").toFile());
 			session.open(project.folder());
 			plan.jdbcUrl.setText(url);
 			plan.username.setText("SA");
@@ -156,6 +161,7 @@ class ProjectMigrationFlowTest {
 		run(plan.checkDrift::doClick);
 		assertEquals(SchemaCheck.State.NO_FINDINGS, swing(plan::drift).state(), () -> plan.drift().details());
 		run(plan.build::doClick);
+		assertEquals("1 pending", swing(plan::planState));
 		final String checks = swing(plan::checksText);
 		assertTrue(checks.contains("Checked, no findings") && checks.contains(saved.getFileName().toString()), checks);
 		apply();
@@ -187,6 +193,12 @@ class ProjectMigrationFlowTest {
 	@Test
 	void driftIsFoundAndAFailedCheckIsNotAGoodOne() throws Exception {
 		apply();
+		// A file with a single Schema; the other tests use a Catalog.
+		final var single = new dev.sqlapp.data.schemas.Schema("PUBLIC");
+		single.setProductName("HSQL Database Engine");
+		single.setProductMajorVersion(2);
+		single.setProductMinorVersion(7);
+		single.writeXml(project.schemaFile(Kind.BASELINE, "catalog").toFile());
 		run(plan.updateBaseline::doClick);
 		sql("ALTER TABLE ORDERS DROP COLUMN AMOUNT");
 		run(plan.checkDrift::doClick);

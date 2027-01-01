@@ -558,10 +558,10 @@ final class SchemaMigrationPlanPanel extends JPanel {
 
 	/** @return the state of a step for the overview */
 	String planState() {
-		if (execution != null)
-			return execution.successful() ? "Applied" : "Execution did not complete normally";
+		// The last result stays available after another plan was reviewed.
 		if (result == null)
-			return "No reviewed plan";
+			return execution == null ? "No reviewed plan"
+					: execution.successful() ? "Applied" : "Execution did not complete normally";
 		final var plan = result.artifact().plan();
 		final int pending = plan.pending().size() + plan.pendingRepeatables().size();
 		return pending + " pending" + (plan.hasBlockers() ? ", with blockers" : "");

@@ -237,16 +237,17 @@ public final class DesktopApplication {
 		frame.setSize(1200, 840);
 		frame.setLocationRelativeTo(null);
 		frame.setVisible(true);
+		final boolean folder = argument != null && Files.isDirectory(argument);
+		final var containing = argument == null || folder ? null : SqlappProject.containing(argument);
+		// Before the drivers, because a project is not opened while they are loaded.
+		if (folder)
+			workspace.open(argument);
+		else if (containing != null)
+			workspace.open(containing.folder());
 		// Drivers downloaded earlier are loaded again; this reads only local files.
 		drivers.loadInstalled();
-		if (argument != null && Files.isDirectory(argument)) {
-			workspace.open(argument);
-		} else if (argument != null) {
-			final var containing = SqlappProject.containing(argument);
-			if (containing != null)
-				workspace.open(containing.folder());
+		if (argument != null && !folder)
 			designer.open(argument);
-		}
 	}
 
 	/**
