@@ -1,5 +1,69 @@
 # SQL Server dialect
 
+## Empty filegroup creation and deletion
+
+Azure SQL Database is an exception: TableSpace CREATE/DROP is a no-op. It emits
+only a skip comment, including for PRIMARY or filegroups imported from another
+server, without applying empty-filegroup validation. The comment keeps the skip
+visible and also works with `createSqlRequired`; no filegroup DDL is emitted.
+Metadata reading is retained. Live resolution of EngineEdition 5 now returns
+`AzureSqlDatabase`, using the existing SQL Server 2022 capability baseline.
+Managed Instance (EngineEdition 8) keeps the regular SQL Server behavior below.
+Schema XML records `productName="Azure SQL Database"` and retains the JDBC
+version numbers. Reading the XML restores the dedicated dialect and filegroup
+skip without a connection. New offline targets can explicitly select
+`new AzureSqlDatabase()` or resolve the product name Azure SQL Database.
+Old XML recording Microsoft SQL Server 12 remains ambiguous; reread it through
+the Azure connection rather than guessing. No new XML attributes or shared model
+changes are needed. Tests cover JDBC engine detection, XML round trips and both
+CREATE/DROP paths; no live Azure
+service was accessed. See [Microsoft's platform distinction](https://learn.microsoft.com/en-us/sql/relational-databases/partitions/create-partitioned-tables-and-indexes).
+
+From SQL Server 2005, TableSpace CREATE/DROP supports empty ordinary row-data
+filegroups. A catalog name is mandatory: ALTER DATABASE must target the intended
+database explicitly. Database and filegroup names are raw identifiers and are
+quoted. The entry point creates a read/write, nondefault filegroup with no files:
+
+```java
+var group = new TableSpace("archive").setCatalogName("application_db");
+var registry = dialect.createSqlFactoryRegistry();
+var create = registry.createSqlRequired(group, SqlType.CREATE);
+var drop = registry.createSqlRequired(group, SqlType.DROP);
+```
+
+This is partial tablespace support. Attach data files separately with explicit
+target-server storage configuration before placing tables/indexes there.
+Generation never creates, removes or relocates data files. Nonempty groups,
+PRIMARY, default/read-only groups, FILESTREAM/memory-optimized groups and
+owner/location/comment/unknown options are rejected. State changes, renames,
+autogrowth settings and physical file lifecycle are outside this API. Native
+emptiness and permission errors propagate if the model has become stale.
+
+The reader now retains `isDefault`, `readOnly` and `specifics.has_files` through
+XML, alongside the native group type. Older metadata that includes a type but
+no file-presence marker must be reread or explicitly confirmed empty before
+generation; missing information is not evidence that a group contains no files.
+Basic metadata uses one query. Full metadata attaches all files with one extra
+batch query, replacing the earlier query per filegroup; empty groups are retained
+and reused-reader filters remain effective.
+
+ALTER permission on the database (or higher applicable privileges) is required.
+Execute these operations in auto-commit mode, outside explicit/implicit
+transactions; generation does not change connection state or commit caller work.
+The dialect-wide transactional DDL flag does not override this native operation
+restriction. SQL Server 2000 and shared XML/model APIs are unchanged.
+See [Microsoft's filegroup options](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-database-transact-sql-file-and-filegroup-options)
+and [ALTER DATABASE transaction rules](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-database-transact-sql).
+
+On 2027-01-01, `SqlServerTableSpaceDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), with Microsoft JDBC 14.1.1.0. It covers
+quoted names, XML/recreation, two-query full metadata for 22 groups, filtered
+reader reuse, default/read-only/file-presence flags, database ALTER permission,
+native refusal of nonempty/stale drops and explicit transactions. Only its owned
+containers create a physical file fixture for testing metadata flags. SQL Server
+2005–2016, 2019, 2022 and Azure services were not run for this feature; unit tests
+cover 2000/2005 resolution through 2025.
+
 ## Database user creation and deletion
 
 SQL Server 2005+ supports object-level User CREATE/DROP for SQL database users.

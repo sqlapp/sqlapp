@@ -207,7 +207,7 @@ SQL Server column masks are `OK` from 2016 through `Column.maskingFunction`: bat
 | CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | OK | OK | OK | OK | OK | OK | Read | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
@@ -258,6 +258,14 @@ MariaDB Role was updated to `OK` on 2026-12-30. CREATE/DROP use hostless identif
 MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qualified identities and CREATE/DROP supports native-password provisioning with explicit runtime credentials. Roles are excluded from user metadata from 10.0.5. Authentication configuration/policy restoration remains outside the scope. See the [user scope and permissions](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
 
 SQL Server User is `OK` from 2005 for SQL database users: object-level CREATE/DROP supports existing login mapping or WITHOUT LOGIN and default schema. From 2012, one-query metadata classifies authentication and refuses to recreate invisible/orphaned INSTANCE mappings without an explicit login. Contained/Windows/external CREATE, login provisioning and ALTER remain excluded. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion).
+
+SQL Server Tablespace is `Partial` from 2005: empty ordinary filegroup CREATE/DROP requires an explicit catalog and never manages data files. Metadata preserves default/read-only flags and file presence; full reads batch file retrieval. File attachment, physical settings, state changes and special filegroup kinds remain outside generation. See [scope and transaction restrictions](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
+
+Azure SQL Database filegroup CREATE/DROP is intentionally skipped with a comment;
+metadata remains readable. Connected EngineEdition 5 resolution, Azure SQL Database
+product identity in Schema XML and explicit offline AzureSqlDatabase selection
+enable this behavior. Managed Instance retains
+SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
 
 ## Data transfer and Transform
 

@@ -207,7 +207,7 @@ SQL Server の列マスクは 2016 以降で `OK` です。`Column.maskingFuncti
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | OK | OK | OK | OK | OK | OK | Read | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
@@ -258,6 +258,14 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 2026-12-30 に MariaDB のUserを `OK` に更新しました。10.0以降でホストを含むユーザー識別を保持し、実行時の資格情報を明示してネイティブパスワード認証のCREATE／DROPに対応します。10.0.5以降はユーザーメタデータからロールを除外します。認証設定・ポリシーの復元は対応範囲外です。[ユーザーの対応範囲と必要権限](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
 
 SQL Server User は 2005 以降の SQL DB ユーザーで `OK` です。オブジェクト単位の CREATE/DROP で、既存ログインへの対応付けまたは WITHOUT LOGIN と既定スキーマに対応します。2012 以降は単一クエリのメタデータで認証種別を保持し、不可視・孤立した INSTANCE の対応付けはログインの明示なしに再作成しません。包含・Windows・外部認証の CREATE、ログイン作成と ALTER は対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion)を参照してください。
+
+SQL Server Tablespace は 2005 以降で `Partial` です。通常の空ファイルグループの CREATE/DROP にはカタログの明示が必要で、データファイルは操作しません。メタデータは既定・読み取り専用状態とファイルの有無を保持し、詳細読取のファイル取得を一括化しています。ファイルの追加、物理設定、状態変更と特殊なファイルグループの生成は対象外です。[範囲とトランザクション制約](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
+
+Azure SQL DatabaseのファイルグループCREATE/DROPは意図的にスキップし、コメントだけを
+残します。メタデータは引き続き読み取れます。接続時のEngineEdition 5判定、Schema XMLの
+製品識別Azure SQL Database、またはオフラインでのAzureSqlDatabaseの明示選択で有効に
+なります。Managed InstanceはSQL Serverの
+ファイルグループ動作を維持します。[プラットフォーム別の範囲](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 

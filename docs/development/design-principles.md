@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: living record of maintainer decisions. Updated: 2026-12-29.
+Status: living record of maintainer decisions. Updated: 2027-01-01.
 
 This page records cross-cutting rules and decisions that are not obvious from the
 code. Humans and AI agents should read it before changing behavior. Where a rule
@@ -16,6 +16,12 @@ When the maintainer agrees on a new cross-cutting decision, add it here with its
 month, and update or remove entries that it supersedes.
 
 ## Usability before strictness
+
+- Azure SQL Database filegroup CREATE/DROP is intentionally skipped, retaining
+  an explanatory comment rather than rejecting the request. Filegroup metadata
+  stays readable; SQL Server and Managed Instance retain their native lifecycle
+  behavior. This requires a known Azure SQL Database target, not inference from
+  a source filegroup or version 12 alone. (2027-01)
 
 This is the most important viewpoint when choosing a default or a check: start
 from how the feature is really used. Pursuing strictness for its own sake

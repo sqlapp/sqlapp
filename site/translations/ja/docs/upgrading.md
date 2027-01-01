@@ -4,6 +4,32 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL Serverのファイルグループのメタデータと作成・削除 {#sql-server-filegroup-metadata-and-lifecycle}
+
+Azure SQL Databaseでは、PRIMARYと移行元のファイルグループを含め、CREATE/DROPは意図的に
+スキップコメントだけを出力します。接続によるEngineEdition 5の解決は、共通のSqlServer2022
+インスタンスではなく `AzureSqlDatabase`（SqlServer2022のサブタイプ）を返すため、クラスの
+完全一致で判定するコードは対応が必要です。Managed Instanceと通常のSQL Serverは既存の
+DDL動作を維持します。新しいAzure SQL DatabaseのメタデータはSchema XMLに
+`productName="Azure SQL Database"` を記録し、報告されたバージョン番号を維持します。
+XMLだけの解決でも専用Dialectとファイルグループのスキップを復元できます。
+Microsoft SQL Server 12だけを記録した古いスナップショットではAzureと一意に区別できないため、
+読み直してください。製品名の変更はXMLやフィンガープリントに影響しますが、新しいXML属性は
+追加しません。新規のオフライン対象は `new AzureSqlDatabase()` または製品名
+Azure SQL Databaseを明示して解決してください。メタデータ読取は維持します。
+
+2005以降のファイルグループのメタデータは、既定・読み取り専用状態と
+`specifics.has_files` を保持するようになりました。値の修正によりXMLやフィンガープリントが
+変わる場合があるため、以前のスナップショットを読み直してください。詳細読取はファイルを
+グループごとに取得せず、要求された集合について一括取得します。
+
+TableSpace CREATE/DROPは、カタログを明示した通常の空ファイルグループに対応しました。
+ファイル、PRIMARY・既定・読み取り専用・特殊なグループ、およびファイルの有無を明示していない
+古い型付きメタデータは拒否します。物理ファイルの操作と状態変更は別途必要です。
+これらのALTER DATABASE操作には自動コミットモードが必要で、呼び出し元のトランザクション内では
+実行できません。生成処理がコミットや接続状態の変更を行うことはありません。SQL Server 2000と
+共有形式は変わりません。[対応範囲](../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
+
 ## SQL ServerのDBユーザー {#sql-server-database-users}
 
 SQL Server 2005以降でSQL DBユーザーのオブジェクト単位のCREATE/DROPを追加しました。

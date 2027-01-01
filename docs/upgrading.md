@@ -7,6 +7,34 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server filegroup metadata and lifecycle
+
+For Azure SQL Database, filegroup CREATE/DROP now intentionally produces only
+a skip comment, including PRIMARY and imported filegroups. Connected resolution
+of EngineEdition 5 returns `AzureSqlDatabase` (a SqlServer2022 subtype) instead
+of the shared SqlServer2022 instance; exact-class checks must account for it.
+Managed Instance and ordinary SQL Server keep their existing DDL behavior.
+New Azure SQL Database metadata records `productName="Azure SQL Database"` in
+Schema XML, preserving reported version numbers. XML-only resolution restores
+the dedicated dialect and filegroup skip. Reread old snapshots that only record
+Microsoft SQL Server 12; they cannot identify Azure unambiguously. This product
+name change can affect XML/fingerprints, but introduces no new XML attributes.
+For new offline targets select `new AzureSqlDatabase()` or resolve the explicit
+Azure SQL Database product name. Metadata reading is retained.
+
+From 2005, filegroup metadata now retains default/read-only flags and
+`specifics.has_files`. Reread earlier snapshots; the corrected values can change
+XML and fingerprints. Full reads fetch files in one batch for the requested set,
+instead of one query per filegroup.
+
+TableSpace CREATE/DROP now supports empty ordinary filegroups with an explicit
+catalog. It rejects files, PRIMARY/default/read-only/special groups and older
+typed metadata without an explicit file-presence marker. Physical file lifecycle
+and state changes remain separate. These ALTER DATABASE operations require
+auto-commit mode and cannot run in a caller transaction; generation does not
+commit or change connection state. SQL Server 2000 and shared formats are
+unchanged. See [scope](../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
+
 ## SQL Server database users
 
 SQL Server 2005+ adds object-level SQL database user CREATE/DROP. A hand-authored

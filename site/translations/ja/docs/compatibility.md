@@ -87,6 +87,23 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 イメージ（`vertica-jdbc:25.3.0-0`）。保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を含む | パーティション保守には 25.1 以降（`Vertica25_1`）が必要で、旧バージョンは `UNSUPPORTED`。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 
 
 
+Azure SQL DatabaseのファイルグループCREATE/DROPはスキップコメントだけを出力します。
+JDBCのEngineEdition 5はAzureSqlDatabaseに解決し、2022の機能基準を維持します。
+Schema XMLは製品名Azure SQL Databaseと報告されたバージョン番号を記録し、接続なしで
+専用Dialectを復元します。古いMicrosoft SQL Server 12のスナップショットは一意に区別
+できません。EngineEdition 8（Managed Instance）は通常の
+SQL Server動作を維持します。JDBCモックとSQL生成テストで区別を検証し、Azureサービスの
+実機には接続していません。メタデータ読取は維持します。
+[対応範囲](../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
+
+SQL Serverの通常の空ファイルグループのCREATE/DROPは、2005以降のTableSpace部分対応です。
+2027-01-01にMicrosoft JDBC 14.1.1.0を使い、使い捨ての2017（14.00.3580）と
+2025（17.00.5075）で `SqlServerTableSpaceDockerTest` が成功しました。XML再作成、22グループの
+詳細メタデータを2クエリで取得すること、reader再利用、既定・読み取り専用・ファイル有無の状態、
+権限、古いモデル・非空グループの削除拒否、明示トランザクションでの拒否を検証しました。
+物理ファイルの操作と状態変更は生成の対象外です。2005–2016、2019、2022、Azureサービスは
+この機能では未検証です。[範囲](../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
+
 SQL Server の SQL DB ユーザーの CREATE/DROP は 2005 以降で既存ログインへの対応付けまたは
 WITHOUT LOGIN と任意の既定スキーマに対応します。2027-01-01 に Microsoft JDBC 14.1.1.0 を
 使い、使い捨ての SQL Server 2017（14.00.3580）と 2025（17.00.5075）で

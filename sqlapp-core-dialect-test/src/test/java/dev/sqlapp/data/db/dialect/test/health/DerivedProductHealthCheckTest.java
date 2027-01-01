@@ -72,6 +72,15 @@ class DerivedProductHealthCheckTest {
 		}
 	}
 	@Test
+	void sqlServerFilegroupFactoriesDoNotReachSybase() {
+		var registry = DialectResolver.getInstance().getDialect("ASE", 15, 7, 0).createSqlFactoryRegistry();
+		var space = new dev.sqlapp.data.schemas.TableSpace("archive").setCatalogName("db");
+		assertFalse(registry.getSqlFactory(space, SqlType.CREATE)
+				instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005CreateTableSpaceFactory);
+		assertFalse(registry.getSqlFactory(space, SqlType.DROP)
+				instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005DropTableSpaceFactory);
+	}
+	@Test
 	void sqlServerRoutinePermissionFactoriesStayInSqlServer() {
 		for(final var dialect:List.of(DialectResolver.getInstance().getDialect("MySQL",8,4,0),
 				DialectResolver.getInstance().getDialect("MariaDB",11,4,0),
