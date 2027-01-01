@@ -558,3 +558,12 @@ unchanged. Stable-order TABLOCKX/HOLDLOCK reads lock even empty tables. Catalog
 checks are version-gated and set-based, repeated after locking; side-effecting
 features are excluded. Physical table exchange (TABLE_REPLACE) remains unsupported.
 See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
+
+## Oracle transactional staged replacement
+
+Oracle 12c+ implements AtomicTableReplacementProvider for STAGED_REPLACE and INCREMENTAL.
+`AtomicTableReplacementProvider.transactionIsolation` lets a provider choose the isolation of the
+final transaction. Oracle uses READ COMMITTED under exclusive table locks: on 18c and 26ai, an insert
+of 60,000 rows in a SERIALIZABLE transaction failed with ORA-08177 although the same transaction held
+the exclusive lock. The other providers keep the level of stable reads. One catalog query
+checks all tables. See the [public scope](../gradle-plugin/direct-transfer.md#oracle-staged-row-replacement).

@@ -1497,7 +1497,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1745,3 +1745,28 @@ SQL Server 2000, Azure SQL Database and SAP ASE are not enabled by this provider
 Managed Instance uses the SQL Server product path but has not been verified.
 SQL Server 2005–2016, 2019 and 2022 have not been run for this feature. Docker
 verification is recorded in the SQL Server module README.
+
+## Oracle staged row replacement
+
+Oracle 12c and later supports `targetPreparation: STAGED_REPLACE` and `INCREMENTAL`. The rows
+are replaced with DELETE and INSERT in one transaction; the tables, indexes, grants and
+constraints stay.
+
+- The transaction first locks the selected tables with `LOCK TABLE ... IN EXCLUSIVE MODE`, in
+  name order. Queries of other sessions are not blocked and see the old rows until the commit.
+  Other writers wait, and the job itself waits without a time limit for transactions that are
+  already open on the tables.
+- The transaction is `READ COMMITTED`. The locks keep other writers out, and large inserts in a
+  `SERIALIZABLE` transaction of Oracle can fail with `ORA-08177`.
+- The old and the new rows need undo space at the same time. Size the undo tablespace for it, or
+  replace very large tables with fewer tables in each job.
+- Tables with an enabled trigger, an enabled row-level security policy, a virtual column or a
+  `GENERATED ALWAYS` identity column are refused, and so are temporary, external, nested and
+  read-only tables and materialized views. The message names the table and the reason. Disabled
+  triggers and function-based indexes are accepted.
+
+The user needs to read, delete and insert the rows and to lock the tables, and to create and drop
+the staging tables. The simplest way is to connect as the owner of the target tables; in the schema
+of another user this needs `CREATE ANY TABLE` and `DROP ANY TABLE`.
+
+Tested on Oracle Database 18c XE and Oracle AI Database 26ai Free (23.26.4).

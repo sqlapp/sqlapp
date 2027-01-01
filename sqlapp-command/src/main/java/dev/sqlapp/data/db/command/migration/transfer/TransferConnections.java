@@ -83,6 +83,11 @@ final class TransferConnections {
 		if (level == null) {
 			throw new IllegalArgumentException("Target transaction/verification isolation support is insufficient.");
 		}
+		useIsolation(connection, level);
+	}
+
+	/** Switches the connection to the level and checks that the driver kept it. */
+	static void useIsolation(final Connection connection, final int level) throws SQLException {
 		connection.setTransactionIsolation(level);
 		if (connection.getTransactionIsolation() != level) {
 			throw new IllegalArgumentException("Target did not retain requested isolation.");

@@ -38,7 +38,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 38 | 3 | 8 | 0 | 1 |
-| Oracle | 35 | 7 | 2 | 6 | 0 |
+| Oracle | 36 | 7 | 1 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 37 | 1 | 4 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
@@ -284,7 +284,7 @@ Oracle のルーチン権限は10g以降で `OK` です。単独のルーチン�
 | YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
-| Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
@@ -320,6 +320,8 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 2026-12-30 に MariaDB の原子的テーブル置換を `OK` に更新しました。10.6.1以降で、外部キー・トリガーのない同一スキーマ内の永続・非パーティションInnoDB表を、既存の検証付きJDBC_DIRECT経路で複製・交換します。公開は表単位で、ID・DDLの楽観的検査を使うため、書き込みとDDLの外部調整が必要です。[必要権限、ジャーナル、制限](../../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
 
 SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL DatabaseとASEは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
+
+Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行したうえで、2027-01-02に12c以降を `OK` へ更新しました。SQL Serverと同じく、`STAGED_REPLACE` で行をトランザクション内で置換します。[範囲と制限](../gradle-plugin/direct-transfer.md#oracle-staged-row-replacement)を参照してください。
 
 ## パーティション・行・索引・クエリの保守 {#partition-row-index-and-query-maintenance}
 

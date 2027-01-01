@@ -476,7 +476,7 @@ public final class TransferStagedReplacement {
 		text.append("-- After staging verification: create missing final tables.\n");
 		target.statements().forEach(s -> text.append(commentSql(s.sql())).append("\n"));
 		text.append(
-				"-- One SERIALIZABLE transaction: locks, DELETE child-first, streamed INSERT parent-first, verification, COMMIT.\n");
+				"-- One transaction: locks, DELETE child-first, streamed INSERT parent-first, verification, COMMIT.\n");
 		replacementSql.forEach(s -> text.append(commentSql(s)).append("\n"));
 		return text.append(
 				"-- Row INSERTs are streamed by the selected insert method. Roll back on failure before COMMIT.\n")
@@ -612,8 +612,12 @@ public final class TransferStagedReplacement {
 			target.setAutoCommit(true);
 			TransferSchemaPreparation.execute(target, schemaPlan, value -> execution.schema = value);
 			// SERIALIZABLE, or the snapshot isolation of DuckDB, whose optimistic
-			// concurrency aborts the transaction on a conflicting change.
-			TransferConnections.useStableReadIsolation(target);
+			// concurrency aborts the transaction on a conflicting change, unless the
+			// table locks of the provider need no more than its own level.
+			if (provider.transactionIsolation() == null)
+				TransferConnections.useStableReadIsolation(target);
+			else
+				TransferConnections.useIsolation(target, provider.transactionIsolation());
 			target.setAutoCommit(false);
 			boolean commitAttempted = false;
 			try {

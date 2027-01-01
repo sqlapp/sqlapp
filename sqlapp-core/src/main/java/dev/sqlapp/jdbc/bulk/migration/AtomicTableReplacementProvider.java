@@ -26,6 +26,15 @@ public interface AtomicTableReplacementProvider {
 	List<String> lockSql(Dialect dialect, List<Table> tables);
 
 	/**
+	 * The JDBC isolation level of the replacement transaction, or {@code null} for the
+	 * one of stable reads. A provider can choose a weaker level when its table locks
+	 * already keep every other writer out.
+	 */
+	default Integer transactionIsolation() {
+		return null;
+	}
+
+	/**
 	 * Whether a transaction can delete rows that a foreign key references after
 	 * deleting the referencing rows. When not, tables referenced by a foreign key
 	 * cannot be replaced, and a job must create them without foreign keys.
