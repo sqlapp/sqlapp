@@ -46,6 +46,8 @@ Cloud Spanner の文は表名を指定できないため、`SqlType.ANALYZE` は
 単体テストだけで、サーバーでは実行していません。専用の実行クラスが必要です。
 [対応範囲](../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
 
+Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
+
 ## マイグレーション再生の検証 {#migration-replay-verification}
 
 2026-12-28 に、使い捨てコンテナで PostgreSQL 18.4、MySQL 8.4.13

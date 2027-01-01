@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 35 | 1 | 6 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 21 | 0 | 19 | 10 | 0 |
+| Db2 for i | 21 | 0 | 18 | 11 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -407,7 +407,7 @@ subscription, so the inherited code was not run on it and is not enabled.
 | SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
 | Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
-| Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
+| Db2 for i | OK | TODO | N/A | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
@@ -450,6 +450,8 @@ Phoenix statistics updates are `OK` through `SqlType.ANALYZE`, using `UPDATE STA
 Cloud Spanner statistics updates are `OK` for the whole database: `ANALYZE` takes no table name, so `SqlType.ANALYZE` is registered for `Catalog`. Checked on the emulator only. HiRDB is `N/A` because it collects statistics with the `pdgetcst` command and not with SQL. See the scope for [Cloud Spanner](../../sqlapp-core-spanner/README.md#optimizer-statistics) and [HiRDB](../../sqlapp-core-hirdb/README.md#optimizer-statistics).
 
 Db2 for z/OS statistics updates are `OK` through `SqlType.ANALYZE`, which calls the `RUNSTATS` utility with `SYSPROC.DSNUTILU`. Run the operation with `Db2ZosUtilityExecutor`, which also checks the return code. Unit tests only; it has not run on a server. See the [scope](../../sqlapp-core-db2-zos/README.md#table-statistics).
+
+Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. No statistics update was run on an IBM i server. See the [scope and IBM references](../../sqlapp-core-db2-i/README.md#table-statistics).
 
 ## PostgreSQL-only features
 

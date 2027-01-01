@@ -42,7 +42,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 35 | 1 | 6 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 21 | 0 | 19 | 10 | 0 |
+| Db2 for i | 21 | 0 | 18 | 11 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -150,6 +150,8 @@ SQL ServerのDomainは、2005以降の通常のスカラー別名型の範囲で
 SQL Server Rule は 2005 以降の独立した legacy rule の CREATE/DROP に対応します。CREATE は完全な `definition` を再利用します。バインド、ALTER、依存関係の自動処理は対象外です。SQL/XML 単体テストのみで、実機では未検証です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#legacy-rules)を参照してください。
 
 SQL Server User-defined type は 2008 以降で `Partial` です。テーブル型のメタデータを2クエリで取得し、基本的なディスクベースのテーブル型の CREATE/DROP に対応します。モデルからの CREATE は組み込み型の列、列順、型の長さ・精度、照合順序、既定値、IDENTITY を保持します。索引・キー、CHECK、計算列・メモリ最適化型、別名型・CLR型の列は完全な定義DDLの明示が必要です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#table-types)を参照してください。
+
+Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
 
 ## PostgreSQL にないオブジェクト {#objects-postgresql-does-not-have}
 
@@ -405,7 +407,7 @@ AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyD
 | SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
 | Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
-| Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
+| Db2 for i | OK | TODO | N/A | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |

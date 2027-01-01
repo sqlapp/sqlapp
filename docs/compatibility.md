@@ -57,6 +57,8 @@ Db2 for z/OS supports `SqlType.ANALYZE` by calling the `RUNSTATS` utility as of
 2027-01-01. It is unit-tested only and has not run on a server. It needs its own
 executor; see the [scope](../sqlapp-core-db2-zos/README.md#table-statistics).
 
+Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. No statistics update was run on an IBM i server. See the [scope and IBM references](../sqlapp-core-db2-i/README.md#table-statistics).
+
 ## Migration replay verification
 
 On 2026-12-28, disposable-container replay tests passed on PostgreSQL 18.4,

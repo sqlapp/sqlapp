@@ -648,3 +648,21 @@ Run unit tests with the repository Java 25 Gradle Wrapper:
 ```powershell
 ./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-db2-zos:test :sqlapp-core-db2-i:test
 ```
+
+## Table statistics
+
+Optimizer statistics are collected automatically on IBM i 7.4, 7.5 and 7.6.
+Table-level SQL statistics generation is therefore classified as N/A in the
+feature matrix. sqlapp does not register a factory for SqlType.ANALYZE on tables
+for this product; requesting it through createSqlRequired fails explicitly.
+This does not provide a manual statistics refresh API.
+
+For manual collection, IBM provides native Statistics Manager APIs such as
+Request Statistics Collections (QDBSTRS) and Update Statistics Collection
+(QDBSTUS). They require native API parameter structures and are not the Db2 LUW
+RUNSTATS command or the z/OS DSNUTILU procedure. They are not wrapped by sqlapp.
+No IBM i statistics update has been executed for this change.
+
+References: [IBM i 7.4 statistics management](https://www.ibm.com/docs/en/ssw_ibm_i_74/pdf/rzajqpdf.pdf),
+[Statistics Manager APIs](https://www.ibm.com/docs/en/i/7.5.0?topic=manager-apis),
+and [Update Statistics Collection](https://www.ibm.com/docs/en/i/7.5.0?topic=q-update-statistics-collection-qdbstus-qdbstupdatestatistics).
