@@ -41,6 +41,10 @@ Cloud Spanner の文は表名を指定できないため、`SqlType.ANALYZE` は
 2027-01-01 にエミュレーターで確認しました。HiRDB には対応する SQL がありません。対応範囲は
 [Cloud Spanner](../sqlapp-core-spanner/README.md#optimizer-statistics) と [HiRDB](../sqlapp-core-hirdb/README.md#optimizer-statistics) を参照してください。
 
+2027-01-01 時点で、Db2 for z/OS は `RUNSTATS` ユーティリティの呼び出しにより `SqlType.ANALYZE` に対応しました。
+単体テストだけで、サーバーでは実行していません。専用の実行クラスが必要です。
+[対応範囲](../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
+
 ## マイグレーション再生の検証 {#migration-replay-verification}
 
 2026-12-28 に、使い捨てコンテナで PostgreSQL 18.4、MySQL 8.4.13

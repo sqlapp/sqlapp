@@ -41,7 +41,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Oracle | 34 | 7 | 3 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 35 | 1 | 6 | 8 | 0 |
-| Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
+| Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
@@ -404,7 +404,7 @@ AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyD
 | Oracle | N/A | OK | OK | TODO | OK | N/A |
 | SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
-| Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
+| Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
 | Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
@@ -446,6 +446,8 @@ SAP HANA、SAP ASE、Vertica の統計更新は `SqlType.ANALYZE` で `OK` で�
 Phoenix の統計更新は `SqlType.ANALYZE` で `OK` です。`UPDATE STATISTICS` を使い、既定では表とその索引を対象にします。5.0.0 と 5.3.2 で検証しました。[対応範囲](../../sqlapp-core-phoenix/README.md#table-statistics)を参照してください。
 
 Cloud Spanner の統計更新は、データベース全体を対象として `OK` です。`ANALYZE` は表名を指定できないため、`SqlType.ANALYZE` を `Catalog` に登録しています。確認したのはエミュレーターだけです。HiRDB は、統計を SQL ではなく `pdgetcst` コマンドで収集するため `N/A` です。対応範囲は [Cloud Spanner](../../sqlapp-core-spanner/README.md#optimizer-statistics) と [HiRDB](../../sqlapp-core-hirdb/README.md#optimizer-statistics) を参照してください。
+
+Db2 for z/OS の統計更新は `SqlType.ANALYZE` で `OK` です。`SYSPROC.DSNUTILU` で `RUNSTATS` ユーティリティを呼び出します。実行には、戻りコードも確認する `Db2ZosUtilityExecutor` を使ってください。単体テストだけで、サーバーでは実行していません。[対応範囲](../../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

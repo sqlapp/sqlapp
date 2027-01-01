@@ -52,6 +52,10 @@ statement takes no table name; it was checked on the emulator on 2027-01-01. HiR
 no SQL for it. See the scope for [Cloud Spanner](../sqlapp-core-spanner/README.md#optimizer-statistics)
 and [HiRDB](../sqlapp-core-hirdb/README.md#optimizer-statistics).
 
+Db2 for z/OS supports `SqlType.ANALYZE` by calling the `RUNSTATS` utility as of
+2027-01-01. It is unit-tested only and has not run on a server. It needs its own
+executor; see the [scope](../sqlapp-core-db2-zos/README.md#table-statistics).
+
 ## Migration replay verification
 
 On 2026-12-28, disposable-container replay tests passed on PostgreSQL 18.4,
