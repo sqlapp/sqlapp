@@ -21,12 +21,16 @@ package dev.sqlapp.util.eval.mvel;
 
 import static dev.sqlapp.util.CommonUtils.list;
 
+import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
 import org.mvel2.ParserContext;
+import org.mvel2.integration.Interceptor;
 
 import dev.sqlapp.util.eval.AbstractCachedEvaluator;
 import dev.sqlapp.util.eval.Evaluator;
@@ -37,9 +41,11 @@ import dev.sqlapp.util.eval.Evaluator;
  * @author satoh
  *
  */
-public class CachedMvelEvaluator extends AbstractCachedEvaluator {
+public class CachedMvelEvaluator extends AbstractCachedEvaluator implements Serializable {
 
-	private ParserContext parserContext;
+	private static final long serialVersionUID = 1L;
+
+	private transient ParserContext parserContext;
 
 	private static final CachedMvelEvaluator cachedMvelEvaluator = new CachedMvelEvaluator(
 			SqlappParserContextFactory.getInstance().getParserContext());
@@ -158,5 +164,46 @@ public class CachedMvelEvaluator extends AbstractCachedEvaluator {
 			builder.append(Map.class.toString());
 		}
 		return builder.toString();
+	}
+
+	private Object writeReplace() {
+		return new State(this.parserContext);
+	}
+
+	/**
+	 * The configuration of an evaluator. A deserialized MVEL ParserContext cannot
+	 * resolve variables, because its transient state is missing, so a new context is
+	 * built from the imports. The Gradle configuration cache depends on this.
+	 */
+	private static final class State implements Serializable {
+		private static final long serialVersionUID = 1L;
+
+		private final HashMap<String, Object> imports;
+		private final HashSet<String> packageImports;
+		private final HashMap<String, Interceptor> interceptors;
+		private final boolean strongTyping;
+		private final boolean strictTypeEnforcement;
+
+		private State(final ParserContext context) {
+			this.imports = new HashMap<>(context.getImports());
+			final HashSet<String> packages = context.getParserConfiguration().getPackageImports();
+			this.packageImports = packages == null ? new HashSet<>() : new HashSet<>(packages);
+			this.interceptors = context.getInterceptors() == null ? null : new HashMap<>(context.getInterceptors());
+			this.strongTyping = context.isStrongTyping();
+			this.strictTypeEnforcement = context.isStrictTypeEnforcement();
+		}
+
+		private Object readResolve() {
+			final ParserContext context = new ParserContext();
+			context.setImports(this.imports);
+			this.packageImports.forEach(context::addPackageImport);
+			if (this.interceptors != null) {
+				context.setInterceptors(this.interceptors);
+			}
+			// Strong typing also changes the strict setting, so set the strict one last.
+			context.setStrongTyping(this.strongTyping);
+			context.setStrictTypeEnforcement(this.strictTypeEnforcement);
+			return new CachedMvelEvaluator(context);
+		}
 	}
 }
