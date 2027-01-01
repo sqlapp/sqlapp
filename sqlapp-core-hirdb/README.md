@@ -320,6 +320,15 @@ an exception instead of returning an empty script. Do not treat this initial
 module as a complete schema migration or backup/restore solution. The conservative
 DDL transaction capability remains false; CREATE/DROP TABLE were verified to survive rollback on 10-00.
 
+## Optimizer statistics
+
+`SqlType.ANALYZE` is not supported. HiRDB collects optimizer information with the
+operating system command `pdgetcst` (optimizing information collection utility), and
+no SQL statement for it was found in the Version 10 manuals. Run it where the HiRDB
+commands are installed, for example `pdgetcst -u USERID -a AUTHID -p PASSWD -t T1`.
+See the [utility list](https://itpfdoc.hitachi.co.jp/manuals/3020/3020655950/W5590012.HTM)
+and the [SQL list](https://itpfdoc.hitachi.co.jp/manuals/3020/3020656140/W5610400.HTM).
+
 ## Offline checks
 
 Use Java 25 and the repository wrapper:

@@ -47,6 +47,11 @@ Apache Phoenix supports the same operation through `UPDATE STATISTICS` as of
 run by hand on 5.3.2; 4.x was not run. See the
 [scope](../sqlapp-core-phoenix/README.md#table-statistics).
 
+Cloud Spanner supports `SqlType.ANALYZE` for the whole database only, because its
+statement takes no table name; it was checked on the emulator on 2027-01-01. HiRDB has
+no SQL for it. See the scope for [Cloud Spanner](../sqlapp-core-spanner/README.md#optimizer-statistics)
+and [HiRDB](../sqlapp-core-hirdb/README.md#optimizer-statistics).
+
 ## Migration replay verification
 
 On 2026-12-28, disposable-container replay tests passed on PostgreSQL 18.4,

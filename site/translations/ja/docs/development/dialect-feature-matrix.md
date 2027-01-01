@@ -52,12 +52,12 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Informix | 35 | 1 | 5 | 8 | 1 |
 | SAP ASE | 21 | 5 | 17 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
-| HiRDB | 17 | 2 | 16 | 12 | 3 |
+| HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 21 | 5 | 8 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
-| Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
+| Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 21 | 3 | 6 | 20 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
@@ -415,12 +415,12 @@ AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyD
 | Informix | OK | TODO | OK | TODO | ? | N/A |
 | SAP ASE | OK | OK | OK | TODO | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
-| HiRDB | N/A | OK | TODO | ? | N/A | N/A |
+| HiRDB | N/A | OK | N/A | ? | N/A | N/A |
 | Vertica | N/A | TODO | OK | TODO | N/A | N/A |
 | ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
-| Cloud Spanner | N/A | N/A | TODO | N/A | N/A | N/A |
+| Cloud Spanner | N/A | N/A | OK | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
@@ -444,6 +444,8 @@ Db2 LUW と Informix の統計更新は `SqlType.ANALYZE` で `OK` です。Db2 
 SAP HANA、SAP ASE、Vertica の統計更新は `SqlType.ANALYZE` で `OK` です。HANA は `REFRESH STATISTICS` を使い、既存の統計オブジェクトが必要です。ASE は `UPDATE STATISTICS` を使い、対象列の範囲を選べます。Vertica は `ANALYZE_STATISTICS` を使います。HANA express 2.00.088、ASE 16、Vertica 25.1 で検証しました。対応範囲は [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics)、[ASE](../../sqlapp-core-sybase/README.md#table-statistics)、[Vertica](../../sqlapp-core-vertica/README.md#table-statistics) を参照してください。
 
 Phoenix の統計更新は `SqlType.ANALYZE` で `OK` です。`UPDATE STATISTICS` を使い、既定では表とその索引を対象にします。5.0.0 と 5.3.2 で検証しました。[対応範囲](../../sqlapp-core-phoenix/README.md#table-statistics)を参照してください。
+
+Cloud Spanner の統計更新は、データベース全体を対象として `OK` です。`ANALYZE` は表名を指定できないため、`SqlType.ANALYZE` を `Catalog` に登録しています。確認したのはエミュレーターだけです。HiRDB は、統計を SQL ではなく `pdgetcst` コマンドで収集するため `N/A` です。対応範囲は [Cloud Spanner](../../sqlapp-core-spanner/README.md#optimizer-statistics) と [HiRDB](../../sqlapp-core-hirdb/README.md#optimizer-statistics) を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

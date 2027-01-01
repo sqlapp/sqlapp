@@ -37,6 +37,10 @@ HANA Cloud を含むその他のバージョンでは実行していません。
 使い捨てコンテナテストは 5.0.0 で成功し、5.3.2 では同じ文を手動で実行して確認しました。4.x では実行していません。
 [対応範囲](../sqlapp-core-phoenix/README.md#table-statistics)を参照してください。
 
+Cloud Spanner の文は表名を指定できないため、`SqlType.ANALYZE` はデータベース全体だけに対応します。
+2027-01-01 にエミュレーターで確認しました。HiRDB には対応する SQL がありません。対応範囲は
+[Cloud Spanner](../sqlapp-core-spanner/README.md#optimizer-statistics) と [HiRDB](../sqlapp-core-hirdb/README.md#optimizer-statistics) を参照してください。
+
 ## マイグレーション再生の検証 {#migration-replay-verification}
 
 2026-12-28 に、使い捨てコンテナで PostgreSQL 18.4、MySQL 8.4.13

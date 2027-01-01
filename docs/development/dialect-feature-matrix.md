@@ -52,12 +52,12 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Informix | 35 | 1 | 5 | 8 | 1 |
 | SAP ASE | 21 | 5 | 17 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
-| HiRDB | 17 | 2 | 16 | 12 | 3 |
+| HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 21 | 5 | 8 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
-| Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
+| Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 21 | 3 | 6 | 20 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
@@ -417,12 +417,12 @@ subscription, so the inherited code was not run on it and is not enabled.
 | Informix | OK | TODO | OK | TODO | ? | N/A |
 | SAP ASE | OK | OK | OK | TODO | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
-| HiRDB | N/A | OK | TODO | ? | N/A | N/A |
+| HiRDB | N/A | OK | N/A | ? | N/A | N/A |
 | Vertica | N/A | TODO | OK | TODO | N/A | N/A |
 | ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
-| Cloud Spanner | N/A | N/A | TODO | N/A | N/A | N/A |
+| Cloud Spanner | N/A | N/A | OK | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
@@ -446,6 +446,8 @@ Db2 LUW and Informix statistics updates are `OK` through `SqlType.ANALYZE`. Db2 
 SAP HANA, SAP ASE and Vertica statistics updates are `OK` through `SqlType.ANALYZE`. HANA uses `REFRESH STATISTICS`, which needs existing statistics objects; ASE uses `UPDATE STATISTICS` with a selectable column scope; Vertica uses `ANALYZE_STATISTICS`. Verified on HANA express 2.00.088, ASE 16 and Vertica 25.1. See the scope for [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics), [ASE](../../sqlapp-core-sybase/README.md#table-statistics) and [Vertica](../../sqlapp-core-vertica/README.md#table-statistics).
 
 Phoenix statistics updates are `OK` through `SqlType.ANALYZE`, using `UPDATE STATISTICS` for the table and its indexes by default. Verified on 5.0.0 and 5.3.2. See the [scope](../../sqlapp-core-phoenix/README.md#table-statistics).
+
+Cloud Spanner statistics updates are `OK` for the whole database: `ANALYZE` takes no table name, so `SqlType.ANALYZE` is registered for `Catalog`. Checked on the emulator only. HiRDB is `N/A` because it collects statistics with the `pdgetcst` command and not with SQL. See the scope for [Cloud Spanner](../../sqlapp-core-spanner/README.md#optimizer-statistics) and [HiRDB](../../sqlapp-core-hirdb/README.md#optimizer-statistics).
 
 ## PostgreSQL-only features
 
