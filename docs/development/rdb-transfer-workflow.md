@@ -567,3 +567,11 @@ final transaction. Oracle uses READ COMMITTED under exclusive table locks: on 18
 of 60,000 rows in a SERIALIZABLE transaction failed with ORA-08177 although the same transaction held
 the exclusive lock. The other providers keep the level of stable reads. One catalog query
 checks all tables. See the [public scope](../gradle-plugin/direct-transfer.md#oracle-staged-row-replacement).
+
+## Db2 LUW transactional staged replacement
+
+Db2 LUW 11.5+ implements AtomicTableReplacementProvider for STAGED_REPLACE and INCREMENTAL, with the
+SERIALIZABLE level of stable reads. Exclusive table locks also block readers, unlike on Oracle; Db2 has no
+weaker explicit lock that keeps every writer out and lets the job write. Column-organized tables are
+refused because they could not be written in the test containers (SQL1668N). See the
+[public scope](../gradle-plugin/direct-transfer.md#db2-staged-row-replacement).

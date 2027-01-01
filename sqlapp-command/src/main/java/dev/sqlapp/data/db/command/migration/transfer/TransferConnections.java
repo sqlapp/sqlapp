@@ -86,6 +86,41 @@ final class TransferConnections {
 		useIsolation(connection, level);
 	}
 
+	/** Ends the open transactions of the connections when it is closed. */
+	@FunctionalInterface
+	interface OpenTransactions extends AutoCloseable {
+		@Override
+		void close() throws SQLException;
+	}
+
+	/**
+	 * Rolls the transactions of the connections back when the result is closed.
+	 * Declare it after the connections, so that they are closed without an open
+	 * transaction on every path. Db2 refuses to close a connection that has one,
+	 * and the connection keeps its locks.
+	 */
+	static OpenTransactions rollbackOnClose(final Connection... connections) {
+		return () -> {
+			SQLException failure = null;
+			for (final Connection connection : connections) {
+				try {
+					if (!connection.getAutoCommit()) {
+						connection.rollback();
+					}
+				} catch (final SQLException e) {
+					if (failure == null) {
+						failure = e;
+					} else {
+						failure.addSuppressed(e);
+					}
+				}
+			}
+			if (failure != null) {
+				throw failure;
+			}
+		};
+	}
+
 	/** Switches the connection to the level and checks that the driver kept it. */
 	static void useIsolation(final Connection connection, final int level) throws SQLException {
 		connection.setTransactionIsolation(level);

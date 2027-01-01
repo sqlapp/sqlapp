@@ -233,7 +233,8 @@ public final class TransferStagedReplacement {
 
 	private static Comparison compare(SavedStagingComparison.Evidence evidence, DataSource target) {
 		var recorded = evidence.verification();
-		try (var connection = new BoundDataSource(target, evidence.targetIdentity()).getConnection()) {
+		try (var connection = new BoundDataSource(target, evidence.targetIdentity()).getConnection();
+				var transaction = TransferConnections.rollbackOnClose(connection)) {
 			TransferConnections.requestReadOnly(connection);
 			TransferConnections.useStableReadIsolation(connection);
 			connection.setAutoCommit(false);
@@ -268,7 +269,6 @@ public final class TransferStagedReplacement {
 				comparisons.add(new TableComparison(names, result.getExpectedRows(), result.getActualRows(),
 						result.isMatch(), sameStage(prior.getVerificationResult(), result)));
 			}
-			connection.rollback();
 			return new Comparison(comparisons);
 		} catch (TransferSchemaPreparation.ValidationException failure) {
 			throw failure;
@@ -512,7 +512,9 @@ public final class TransferStagedReplacement {
 			}
 			execution.state = State.STAGE_VERIFIED;
 			execution.phase = Phase.VERIFICATION;
-			try (var source = bindings.source().getConnection(); var stable = bindings.target().getConnection()) {
+			try (var source = bindings.source().getConnection();
+					var stable = bindings.target().getConnection();
+					var transactions = TransferConnections.rollbackOnClose(source, stable)) {
 				TransferConnections.requestReadOnly(source);
 				final boolean sourceTransaction = !TransferConnections.nonTransactionalCopy(source);
 				if (sourceTransaction) {
@@ -540,7 +542,6 @@ public final class TransferStagedReplacement {
 							checkArtifacts(review);
 							checkArtifacts(review.staging().copyReview());
 						}, execution);
-				stable.rollback();
 			}
 			cleanupStages(bindings.target(), plan, execution);
 			final var done = outcome(current, Phase.COMPLETE, execution.verified, execution.schema, null, plan,

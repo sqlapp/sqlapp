@@ -530,7 +530,7 @@ TiDB も、ターゲット接続に `tidb.assumeWritesStopped=true` を明示し
 ターゲットの行変更はトランザクションにまとめますが、外部の停止の強制や表構造の原子的な置換は行いません。
 レビュー SQL は前提を何もしないコメントとして記録します。[TiDB の条件](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
-対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
 
 DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
 
@@ -676,3 +676,27 @@ Oracle 12c以降では、`targetPreparation: STAGED_REPLACE` と `INCREMENTAL` �
 `CREATE ANY TABLE` と `DROP ANY TABLE` が必要です。
 
 Oracle Database 18c XEとOracle AI Database 26ai Free（23.26.4）で確認しました。
+
+## Db2のステージング後の行置換 {#db2-staged-row-replacement}
+
+Db2 for Linux, UNIX and Windows 11.5以降では、`targetPreparation: STAGED_REPLACE` と `INCREMENTAL` を
+利用できます。1つのトランザクションのDELETEとINSERTで行を置き換え、テーブル、索引、権限、制約は
+そのまま残します。
+
+- トランザクションは最初に、選択したテーブルを `LOCK TABLE ... IN EXCLUSIVE MODE` で名前順にロック
+  します。**ほかのセッションは、読み取るだけでもコミットまで待つ**か、自分のロックタイムアウトで
+  `SQL0911N` になります。テーブルを使っていない時間に実行してください。非コミット読み取り（`UR`）の
+  セッションは待たず、空や書き込み途中のテーブルが見えることがあります。
+- ジョブは、テーブルですでに開いているトランザクションを、データベースのロックタイムアウト
+  （`LOCKTIMEOUT`。既定の-1は無制限）まで待ちます。
+- 削除と挿入は1つのトランザクションとしてログに記録されます。それに足りるトランザクションログを用意
+  するか（`LOGFILSIZ`、`LOGPRIMARY`、`LOGSECOND`）、非常に大きいテーブルでは1つのジョブで置き換える
+  テーブルを減らしてください。ログが一杯になると、ジョブは `SQL0964C` で終わり、ロールバックします。
+- トリガー、行・列のアクセス制御、セキュリティポリシー、`GENERATED ALWAYS` の列を持つテーブルは拒否
+  します。システム期間テンポラル表、列編成表、SET INTEGRITYペンディング状態の表、通常の表ではない
+  オブジェクトも同じです。メッセージにテーブル名と理由を示します。
+
+ユーザーには、テーブルの `SELECT`、`INSERT`、`DELETE` と、ステージングテーブルのための `CREATETAB`、
+および移行先スキーマの `CREATEIN` と `DROPIN` が必要です。Db2 for z/OSとDb2 for iには対応していません。
+
+Db2 Community 11.5.8と12.1.5で確認しました。

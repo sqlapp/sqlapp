@@ -1497,7 +1497,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1770,3 +1770,28 @@ the staging tables. The simplest way is to connect as the owner of the target ta
 of another user this needs `CREATE ANY TABLE` and `DROP ANY TABLE`.
 
 Tested on Oracle Database 18c XE and Oracle AI Database 26ai Free (23.26.4).
+
+## Db2 staged row replacement
+
+Db2 for Linux, UNIX and Windows 11.5 and later supports `targetPreparation: STAGED_REPLACE` and
+`INCREMENTAL`. The rows are replaced with DELETE and INSERT in one transaction; the tables, indexes,
+grants and constraints stay.
+
+- The transaction first locks the selected tables with `LOCK TABLE ... IN EXCLUSIVE MODE`, in name
+  order. **Other sessions wait for the commit even when they only read**, or fail with `SQL0911N` at
+  their lock timeout, so run the job when the tables are not in use. Sessions with uncommitted read
+  (`UR`) do not wait and can see empty or half-filled tables.
+- The job waits for transactions that are already open on the tables, up to the lock timeout of the
+  database (`LOCKTIMEOUT`; the default -1 has no limit).
+- The deleted and the inserted rows are logged in one transaction. Size the transaction log for it
+  (`LOGFILSIZ`, `LOGPRIMARY`, `LOGSECOND`), or replace very large tables with fewer tables in each job.
+  A full log ends the job with `SQL0964C` and a rollback.
+- Tables with a trigger, row or column access control, a security policy or a `GENERATED ALWAYS`
+  column are refused, and so are system-period temporal tables, column-organized tables, tables in the
+  set integrity pending state and objects that are not ordinary tables. The message names the table
+  and the reason.
+
+The user needs `SELECT`, `INSERT` and `DELETE` on the tables, and `CREATETAB` with `CREATEIN` and `DROPIN` on
+the target schema for the staging tables. Db2 for z/OS and Db2 for i are not supported.
+
+Tested on Db2 Community 11.5.8 and 12.1.5.

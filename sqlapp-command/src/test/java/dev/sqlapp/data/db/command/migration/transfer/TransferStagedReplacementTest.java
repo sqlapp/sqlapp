@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.sql.DataSource;
 import org.hsqldb.jdbc.JDBCDataSource;
 import org.junit.jupiter.api.Test;
@@ -99,11 +100,14 @@ class TransferStagedReplacementTest {
 			source(from);
 			occupied(to, true);
 			var service = new TransferJobExecutionService();
-			var bindings = Map.of("from", from, "to", to);
+			var refused = new AtomicInteger();
+			Map<String, DataSource> bindings = Map.of("from", refusesCloseInTransaction(from, refused), "to",
+					refusesCloseInTransaction(to, refused));
 			var review = service.review(job(""), bindings, directory);
 			var failure = assertThrows(TransferJobExecutionService.ExecutionException.class,
 					() -> service.execute(review, bindings));
 			assertEquals(TransferStagedReplacement.State.ROLLED_BACK, failure.outcome().staging().state());
+			assertEquals(0, refused.get(), "every connection ends its transaction before it is closed");
 			assertTrue(failure.outcome().staging().appliedRows().isEmpty());
 			assertEquals("CHILD",
 					review.staging().targets().stream()
@@ -275,6 +279,33 @@ class TransferStagedReplacementTest {
 				sql(to, "SHUTDOWN");
 			}
 		}
+	}
+
+	/** Like the driver of Db2, whose connection stays open with its locks when this happens. */
+	static DataSource refusesCloseInTransaction(DataSource delegate, AtomicInteger refused) {
+		return (DataSource) Proxy.newProxyInstance(DataSource.class.getClassLoader(), new Class<?>[] { DataSource.class },
+				(proxy, method, args) -> {
+					var value = call(delegate, method, args);
+					if (!(value instanceof Connection connection))
+						return value;
+					var open = new AtomicBoolean();
+					return Proxy.newProxyInstance(Connection.class.getClassLoader(), new Class<?>[] { Connection.class },
+							(connectionProxy, operation, arguments) -> {
+								switch (operation.getName()) {
+								case "createStatement", "prepareStatement" -> open.set(!connection.getAutoCommit());
+								case "commit", "rollback" -> open.set(false);
+								case "close" -> {
+									if (open.get()) {
+										refused.incrementAndGet();
+										throw new SQLException("The transaction is still in progress", "25000", -4471);
+									}
+								}
+								default -> {
+								}
+								}
+								return call(connection, operation, arguments);
+							});
+				});
 	}
 
 	static DataSource lostCommitReply(DataSource delegate, boolean serverCommitted) {

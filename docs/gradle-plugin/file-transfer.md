@@ -693,7 +693,7 @@ Gradle's `importTransferFile` task.
 Import reads the captured package into staging tables in the target schema.
 It verifies those rows before replacing the selected target rows in one
 transaction. PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode, SQL Server
-2005+ and Oracle 12c+ support this option; see the [SQL Server restrictions](direct-transfer.md#sql-server-staged-row-replacement) and the [Oracle restrictions](direct-transfer.md#oracle-staged-row-replacement). The target pool needs two connections during finalization. Target
+2005+, Oracle 12c+ and Db2 LUW 11.5+ support this option; see the [SQL Server restrictions](direct-transfer.md#sql-server-staged-row-replacement), the [Oracle restrictions](direct-transfer.md#oracle-staged-row-replacement) and the [Db2 restrictions](direct-transfer.md#db2-staged-row-replacement). The target pool needs two connections during finalization. Target
 table and foreign-key restrictions are the same as for
 [direct JDBC replacement](direct-transfer.md#replace-existing-rows-after-staging).
 The import audit records the staging and final outcomes, including uncertain
