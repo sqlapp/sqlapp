@@ -1,6 +1,6 @@
 ---
 name: sqlapp-dialect-review
-description: Systematically review a sqlapp database Dialect for functional defects, silent data loss, metadata/DDL round-trip errors, SQL generation, JDBC/bulk conversion, version compatibility, and regressions. Use for requests such as "mysqlのDialectをレビューして", "<DB> Dialect audit", or "網羅的にレビューして". A plain review request defaults to a broad evidence-based review, not a quick scan. Do not trigger for implementation-only requests unless review is requested.
+description: Systematically review a sqlapp database Dialect for functional defects, silent data loss, metadata/DDL round-trip errors, SQL generation, JDBC/bulk conversion, version compatibility, and regressions. Use for requests such as "mysqlのDialectをレビューして", "PostgreSQL Dialect audit", or "網羅的にレビューして". A plain review request defaults to a broad evidence-based review, not a quick scan. Do not trigger for implementation-only requests unless review is requested.
 metadata:
   internal: true
 ---
@@ -34,6 +34,12 @@ Review quality means **breadth of meaningful inspection × strength of evidence 
 ### Pass 2 — breadth-first source review (mandatory)
 
 Inspect **each applicable domain**, including at least one actual execution/call path or boundary case where meaningful. `grep`-only discovery, reading a class name, or running its existing test suite does **not** count as checked.
+
+For type registration, metadata and schema recreation (domains B, D and E), read
+[the shared metadata checklist](../sqlapp-add-dialect-support/references/metadata-checklist.md).
+Use its applicable boundary cases as review probes; it does not authorize edits
+or DB access. Treat overload support as a DB/version-specific capability, not a
+requirement for every Dialect.
 
 | Domain | Minimum questions to answer from the actual implementation |
 | --- | --- |
