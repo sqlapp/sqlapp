@@ -384,6 +384,11 @@ tasks.register('exportCustomerData', ExportDataTask) {
 Registration alone does not add the task to `build` or make it depend on
 another sqlapp task.
 
+`GenerateDataConfigTask`, `GenerateDataTask`, `GenerateDataFileTask` and
+`GenerateDataTreeJsonlTask` accept optional `dataLocale` (`Property<String>`, `@Input`,
+no default), the language tag of [realistic test data](../data/realistic-test-data.md)
+such as `ja-JP`. It needs `sqlapp-testdata` on `runtimeClasspath`.
+
 `GenerateDataTask` additionally accepts optional `randomSeed` (`Property<Long>`)
 and `baseTime` (`Property<String>`, ISO local date/time, for example
 `2026-01-02T03:04:00`). Both are `@Input` properties with no default value.

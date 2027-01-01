@@ -1,0 +1,223 @@
+/**
+ * Copyright (C) 2027-2027 Tatsuo Satoh &lt;multisqllib@gmail.com&gt;
+ *
+ * This file is part of sqlapp-testdata.
+ *
+ * sqlapp-testdata is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * sqlapp-testdata is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with sqlapp-testdata.  If not, see &lt;http://www.gnu.org/licenses/&gt;.
+ */
+
+package dev.sqlapp.testdata;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import com.zaxxer.hikari.HikariDataSource;
+
+import dev.sqlapp.data.db.command.dataconfig.ConfigFileType;
+import dev.sqlapp.data.db.command.generator.GenerateDataConfigCommand;
+import dev.sqlapp.data.db.command.generator.GenerateDataFileCommand;
+import dev.sqlapp.data.db.command.generator.GenerateDataInsertCommand;
+import dev.sqlapp.data.db.command.generator.GenerateDataTreeJsonlCommand;
+import dev.sqlapp.data.db.command.generator.config.ColumnGeneratorConfig;
+import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
+import dev.sqlapp.data.db.command.generator.factory.TableGeneratorConfigFactory;
+import dev.sqlapp.util.CommonUtils;
+
+class TestDataGenerationTest {
+	private static final String TABLE = "CREATE TABLE CUSTOMERS (ID INTEGER PRIMARY KEY, NAME VARCHAR(50) NOT NULL,"
+			+ " NAME_KANA VARCHAR(50), EMAIL VARCHAR(100) NOT NULL UNIQUE, ZIP_CODE VARCHAR(8), PREF VARCHAR(10),"
+			+ " CITY VARCHAR(30), NOTE VARCHAR(20))";
+
+	@TempDir
+	Path directory;
+
+	private HikariDataSource dataSource(final String name) throws Exception {
+		final HikariDataSource ds = new HikariDataSource();
+		ds.setJdbcUrl("jdbc:hsqldb:mem:" + name);
+		ds.setUsername("SA");
+		ds.setPassword("");
+		try (Connection connection = ds.getConnection(); Statement statement = connection.createStatement()) {
+			statement.execute("DROP TABLE CUSTOMERS IF EXISTS");
+			statement.execute(TABLE);
+		}
+		return ds;
+	}
+
+	/** Each format must carry the generators from the template to the database. */
+	@ParameterizedTest
+	@EnumSource(value = ConfigFileType.class, names = { "YAML", "JSON", "TOML", "EXCEL" })
+	void templatesSuggestGeneratorsAndInsertRelatedValues(final ConfigFileType type) throws Exception {
+		final String db = "testdata_" + type;
+		final GenerateDataConfigCommand template = new GenerateDataConfigCommand();
+		template.setDataSource(dataSource(db));
+		template.setOutputDirectory(directory.toFile());
+		template.setFileType(type);
+		template.setIncludeTables("CUSTOMERS");
+		template.setDataLocale("ja-JP");
+		template.run();
+
+		final File file = directory.toFile().listFiles()[0];
+		final TableGeneratorConfig config = new TableGeneratorConfigFactory().fromFile(file);
+		assertEquals("ja-JP", config.getLocale());
+		assertEquals("person.fullName", config.getColumns().get("NAME").getGenerator());
+		// TOML has no null, so an unset value is read back as an empty text.
+		assertTrue(CommonUtils.isEmpty(config.getColumns().get("NAME").getNextValue()));
+		assertEquals("internet.email", config.getColumns().get("EMAIL").getGenerator());
+		assertEquals("address.region", config.getColumns().get("PREF").getGenerator());
+		assertNull(config.getColumns().get("NOTE").getGenerator());
+
+		final HikariDataSource target = new HikariDataSource();
+		target.setJdbcUrl("jdbc:hsqldb:mem:" + db);
+		target.setUsername("SA");
+		target.setPassword("");
+		final GenerateDataInsertCommand insert = new GenerateDataInsertCommand();
+		insert.setDataSource(target);
+		insert.setDirectory(directory.toFile());
+		insert.setIncludeTables("CUSTOMERS");
+		insert.setRandomSeed(42L);
+		insert.run();
+
+		final List<String[]> addresses = TsvResource.read("ja-JP/addresses.tsv");
+		try (Connection connection = DriverManager.getConnection("jdbc:hsqldb:mem:" + db, "SA", "");
+				Statement statement = connection.createStatement();
+				ResultSet rs = statement.executeQuery("SELECT * FROM CUSTOMERS")) {
+			int count = 0;
+			while (rs.next()) {
+				count++;
+				final String zip = rs.getString("ZIP_CODE");
+				final String pref = rs.getString("PREF");
+				final String city = rs.getString("CITY");
+				assertTrue(addresses.stream()
+						.anyMatch(a -> a[0].equals(zip) && a[2].equals(pref) && a[3].equals(city)), zip + pref + city);
+				assertTrue(rs.getString("EMAIL").contains("@example."));
+			}
+			assertEquals(100, count);
+		}
+	}
+
+	private static TableGeneratorConfig config(final String locale, final String... columns) {
+		final TableGeneratorConfig config = new TableGeneratorConfig();
+		config.setName("CUSTOMERS");
+		config.setLocale(locale);
+		config.setDataSourceExpression("iterator(5)");
+		for (final String column : columns) {
+			final String[] args = column.split("=");
+			final ColumnGeneratorConfig columnConfig = new ColumnGeneratorConfig();
+			columnConfig.setName(args[0]);
+			columnConfig.setGenerator(args[1]);
+			config.addColumn(columnConfig);
+		}
+		return config;
+	}
+
+	private List<String> csv(final String name, final String dataLocale, final Long seed,
+			final TableGeneratorConfig config) throws Exception {
+		final GenerateDataFileCommand command = new GenerateDataFileCommand();
+		command.setDataSource(dataSource("testdata_files"));
+		command.setIncludeTables("CUSTOMERS");
+		command.setOutputDirectory(directory.resolve(name).toFile());
+		command.setTableConfigs(Map.of("CUSTOMERS", List.of(config)));
+		command.setDataLocale(dataLocale);
+		command.setRandomSeed(seed);
+		command.run();
+		return Files.readAllLines(command.getWrittenFiles().get("CUSTOMERS").toPath());
+	}
+
+	@Test
+	void theConfigurationLocaleWinsOverTheCommandLocale() throws Exception {
+		assertTrue(csv("a", "en-US", 1L, config("ja-JP", "ZIP_CODE=address.postalCode")).get(1)
+				.matches(".*\\d{3}-\\d{4}.*"));
+		assertTrue(csv("b", "en-US", 1L, config(null, "ZIP_CODE=address.postalCode")).get(1)
+				.matches(".*(?<![\\d-])\\d{5}(?![\\d-]).*"));
+	}
+
+	@Test
+	void aSeedRepeatsValuesAndAnotherColumnDoesNotChangeThem() throws Exception {
+		final List<String> first = csv("a", "ja", 7L, config(null, "NAME=person.fullName"));
+		assertEquals(first, csv("b", "ja", 7L, config(null, "NAME=person.fullName")));
+		final List<String> both = csv("c", "ja", 7L,
+				config(null, "NAME=person.fullName", "CITY=address.city", "EMAIL=internet.email"));
+		for (int i = 1; i < first.size(); i++) {
+			final String name = first.get(i).replace(",", "");
+			assertTrue(both.get(i).contains(name), both.get(i) + " / " + name);
+		}
+	}
+
+	@Test
+	void formatExpressionAndNullRateApplyToGenerators() throws Exception {
+		final TableGeneratorConfig config = config("ja-JP", "NAME=person.fullName", "CITY=address.city");
+		config.getColumns().get("NAME").setFormatExpression("_value.replace(' ', '') + '様'");
+		config.getColumns().get("CITY").setNullRate(1.0);
+		for (final String line : csv("a", null, 1L, config).subList(1, 6)) {
+			assertTrue(line.contains("様") && !line.contains(" ") && !line.contains("市"), line);
+		}
+	}
+
+	@Test
+	void groupsGiveASecondAddress() throws Exception {
+		final List<String> lines = csv("a", null, 1L,
+				config("ja-JP", "NAME=address.region@shipping", "NOTE=address.region@shipping", "PREF=address.region"));
+		int different = 0;
+		for (final String line : lines.subList(1, 6)) {
+			final List<String> values = java.util.Arrays.stream(line.split(",")).filter(v -> !v.isEmpty()).toList();
+			assertEquals(3, values.size(), line);
+			assertEquals(values.get(0), values.get(2), line);
+			different += values.get(0).equals(values.get(1)) ? 0 : 1;
+		}
+		assertTrue(different > 0);
+	}
+
+	@Test
+	void treeJsonlUsesGenerators() throws Exception {
+		final GenerateDataTreeJsonlCommand command = new GenerateDataTreeJsonlCommand();
+		command.setDataSource(dataSource("testdata_tree"));
+		command.setIncludeTables("CUSTOMERS");
+		command.setOutputFile(directory.resolve("tree.jsonl").toFile());
+		command.setTableConfigs(Map.of("CUSTOMERS", List.of(config(null, "EMAIL=internet.email"))));
+		command.setDataLocale("en-US");
+		command.run();
+		final List<String> lines = Files.readAllLines(directory.resolve("tree.jsonl"));
+		assertEquals(5, lines.size());
+		assertTrue(lines.get(0).contains("@example."));
+	}
+
+	@Test
+	void unknownNamesAndLocalesAreReportedWithTheChoices() {
+		final String name = assertThrows(RuntimeException.class,
+				() -> csv("a", null, null, config("en-US", "NAME=person.fullNameKana"))).toString();
+		assertTrue(name.contains("person.fullNameKana") && name.contains("person.fullName,"), name);
+		final String locale = assertThrows(RuntimeException.class,
+				() -> csv("a", null, null, config("en-GB", "NAME=person.fullName"))).toString();
+		assertTrue(locale.contains("en-GB") && locale.contains("en-US, ja-JP"), locale);
+		assertFalse(Files.exists(directory.resolve("a/CUSTOMERS.csv")));
+	}
+}

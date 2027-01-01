@@ -29,6 +29,8 @@ class GenerateDataTaskPropertiesTest extends AbstractTaskTest {
         task.excludes.set([])
         task.randomSeed.set(42L)
         task.baseTime.set('2026-01-02T03:04:00')
+        assertFalse(task.dataLocale.present)
+        task.dataLocale.set('ja-JP')
         def command = new GenerateDataInsertCommand()
         task.beforeRun(command)
         assertFalse(command.countRowsBeforeInsert)
@@ -40,6 +42,7 @@ class GenerateDataTaskPropertiesTest extends AbstractTaskTest {
         assertFalse(command.allowCustomSqlHooks)
         assertEquals(testProjectDir, command.allowedDataDirectory)
         assertEquals(42L, command.randomSeed)
+        assertEquals('ja-JP', command.dataLocale)
         assertEquals(LocalDateTime.of(2026, 1, 2, 3, 4), command.baseTime)
     }
     @Test
@@ -81,6 +84,7 @@ tasks.register('verifyPreviewExample') {
         genTask.outputFile.set(outFile)
         genTask.rootTableName.set('ORDERS')
         genTask.randomSeed.set(7L)
+        genTask.dataLocale.set('ja-JP')
         genTask.baseTime.set('2026-05-01T09:00:00')
         genTask.maxRootRows.set(100L)
         genTask.omitIdentityColumns.set(false)
@@ -90,6 +94,7 @@ tasks.register('verifyPreviewExample') {
         assertEquals(outFile, genCmd.outputFile)
         assertEquals('ORDERS', genCmd.rootTableName)
         assertEquals(7L, genCmd.randomSeed)
+        assertEquals('ja-JP', genCmd.dataLocale)
         assertEquals(LocalDateTime.of(2026, 5, 1, 9, 0), genCmd.baseTime)
         assertEquals(100L, genCmd.maxRootRows)
         assertFalse(genCmd.omitIdentityColumns)
@@ -109,6 +114,16 @@ tasks.register('verifyPreviewExample') {
     }
 
     @Test
+    void mapsDataLocaleOfTheConfigTask() {
+        def project = createProject(testProjectDir)
+        def task = project.tasks.register('generateDataConfig', GenerateDataConfigTask).get()
+        task.dataLocale.set('ja-JP')
+        def command = task.createCommand()
+        task.beforeRun(command)
+        assertEquals('ja-JP', command.dataLocale)
+    }
+
+    @Test
     void mapsGenerateDataFileTaskProperties() {
         def project = createProject(testProjectDir)
         def fileTask = project.tasks.register('generateDataCsv', GenerateDataFileTask).get()
@@ -116,12 +131,14 @@ tasks.register('verifyPreviewExample') {
         fileTask.includes.set([])
         fileTask.excludes.set([])
         fileTask.randomSeed.set(9L)
+        fileTask.dataLocale.set('en-US')
         fileTask.baseTime.set('2026-05-01T09:00:00')
         fileTask.maxRowsPerTable.set(250L)
         fileTask.parentKeyCacheLimit.set(5000)
         def fileCmd = fileTask.createCommand()
         fileTask.beforeRun(fileCmd)
         assertEquals(9L, fileCmd.randomSeed)
+        assertEquals('en-US', fileCmd.dataLocale)
         assertEquals(LocalDateTime.of(2026, 5, 1, 9, 0), fileCmd.baseTime)
         assertEquals(250L, fileCmd.maxRowsPerTable)
         assertEquals(5000, fileCmd.parentKeyCacheLimit)

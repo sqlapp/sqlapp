@@ -144,6 +144,7 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 		command.setAllowedDataDirectory(allowedDataDirectory);
 		command.setRandomSeed(randomSeed);
 		command.setBaseTime(baseTime);
+		command.setDataLocale(getDataLocale());
 		command.setBatchesPerCommit(this.getBatchesPerCommit());
 		command.setDmlBatchSize(dmlBatchSize);
 		command.setCommitLogEnabled(this.isCommitLogEnabled());

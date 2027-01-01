@@ -23,6 +23,10 @@
       "type": ["string", "null"],
       "description": "Optional ISO-8601 LocalDateTime string (e.g. '2026-01-02T03:04:00') exposed as _baseTime."
     },
+    "locale": {
+      "type": ["string", "null"],
+      "description": "Language tag (e.g. 'ja-JP') of the data that column generators produce. Defaults to the command or task dataLocale, then to the JVM default locale."
+    },
     "startCountSql": {
       "type": ["string", "null"],
       "description": "Optional diagnostic SQL executed before generation (skipped in preview)."
@@ -99,6 +103,10 @@
         "lookupGroup": {
           "type": ["string", "null"],
           "description": "References exactly one group key in queries or files."
+        },
+        "generator": {
+          "type": ["string", "null"],
+          "description": "Test data generator (e.g. 'person.fullName'), optionally with a group ('address.city@shipping'). Requires a provider such as sqlapp-testdata. Takes precedence over values and nextValue."
         },
         "minValue": {
           "type": ["string", "null"],

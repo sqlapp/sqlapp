@@ -103,6 +103,9 @@ as the dataset becomes more specific. The companion example project demonstrates
 custom function imports and conversion of generator configurations between
 Excel and YAML; see the [example project guide](../gradle-plugin/example-project.md).
 
+For names, postal addresses, email addresses and similar values, add the optional
+`sqlapp-testdata` JAR and see [realistic test data](realistic-test-data.md).
+
 ## Plan a million-row dataset
 
 In the `Table` sheet, `dataSourceExpression` can use the generated template's

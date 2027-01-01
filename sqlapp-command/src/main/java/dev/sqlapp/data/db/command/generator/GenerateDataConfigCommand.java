@@ -246,6 +246,19 @@ public class GenerateDataConfigCommand extends AbstractTableCommand implements T
 		this.getGeneratorConfigFactory().setRowAmplificationFactor(value);
 	}
 
+	public String getDataLocale() {
+		return this.getGeneratorConfigFactory().getDataLocale();
+	}
+
+	/**
+	 * Language tag, such as ja-JP, of the test data that templates suggest. Null uses
+	 * the JVM default locale. It is unrelated to {@code locale}, the language of the
+	 * labels in Excel templates.
+	 */
+	public void setDataLocale(String dataLocale) {
+		this.getGeneratorConfigFactory().setDataLocale(dataLocale);
+	}
+
 	public boolean isMinimal() {
 		return this.getGeneratorConfigFactory().isMinimal();
 	}

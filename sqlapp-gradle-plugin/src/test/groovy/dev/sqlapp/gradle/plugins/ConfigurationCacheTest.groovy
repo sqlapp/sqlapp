@@ -577,4 +577,86 @@ tasks.register('genData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
 		runTwiceWithConfigCache(':genCfg')
 		runTwiceWithConfigCache(':genData')
 	}
+
+	@Test
+	void testDataProvidersAreLoadedFromTheRuntimeClasspath() {
+		def dbPath = new File(testProjectDir, 'hsqldb/testdata').absolutePath.replace('\\', '/')
+		def conn = java.sql.DriverManager.getConnection("jdbc:hsqldb:file:${dbPath};shutdown=true", 'SA', '')
+		try {
+			conn.createStatement().execute('CREATE TABLE CUSTOMERS (ID INTEGER PRIMARY KEY, EMAIL VARCHAR(100), ZIP_CODE VARCHAR(8))')
+		} finally {
+			conn.close()
+		}
+		def hsqlDriver = jarPath(org.hsqldb.jdbc.JDBCDriver)
+		def hsqlDialect = jarPath(dev.sqlapp.data.db.dialect.hsql.Hsql)
+		def testData = jarPath(dev.sqlapp.testdata.JapaneseTestDataProvider)
+		new File(testProjectDir, 'settings.gradle').text = "rootProject.name = 'cc-testdata'\n"
+		new File(testProjectDir, 'build.gradle').text = """plugins { id 'dev.sqlapp.db' }
+def dbRuntime = files(${hsqlDriver}, ${hsqlDialect}, ${testData})
+def db = {
+    driverClassName = 'org.hsqldb.jdbc.JDBCDriver'
+    jdbcUrl = 'jdbc:hsqldb:file:${dbPath};shutdown=true'
+    username = 'SA'
+    password = ''
+}
+tasks.register('genCfg', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+    runtimeClasspath.from(dbRuntime)
+    dataSource(db)
+    includeSchemas = ['PUBLIC']
+    outputDirectory = file('gen')
+    fileType = 'YAML'
+    dataLocale = 'ja-JP'
+}
+tasks.register('genData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
+    runtimeClasspath.from(dbRuntime)
+    dataSource(db)
+    includeSchemas = ['PUBLIC']
+    directory = file('gen')
+    includes.add('**/*.yaml')
+    preview = true
+    previewReportFile = file('preview.json')
+    evaluator.addAllStaticMethodsImport(Functions)
+    evaluator { addPackageImport('java.math') }
+}
+tasks.register('genFile', dev.sqlapp.gradle.plugins.GenerateDataFileTask) {
+    runtimeClasspath.from(dbRuntime)
+    dataSource(db)
+    includeSchemas = ['PUBLIC']
+    directory = file('gen')
+    includes.add('**/*.yaml')
+    outputDirectory = file('files')
+    evaluator.addAllStaticMethodsImport(Functions)
+    evaluator { addPackageImport('java.math') }
+}
+tasks.register('genTree', dev.sqlapp.gradle.plugins.GenerateDataTreeJsonlTask) {
+    runtimeClasspath.from(dbRuntime)
+    dataSource(db)
+    includeSchemas = ['PUBLIC']
+    directory = file('gen')
+    includes.add('**/*.yaml')
+    outputFile = file('tree.jsonl')
+    evaluator.addAllStaticMethodsImport(Functions)
+    evaluator { addPackageImport('java.math') }
+}
+class Functions {
+    static String tag(Object value) { '<' + value + '>' }
+}
+"""
+		runTwiceWithConfigCache(':genCfg', true) {
+			assertTrue(new File(testProjectDir, 'gen/CUSTOMERS.yaml').getText('UTF-8').contains('internet.email'))
+		}
+		def config = new File(testProjectDir, 'gen/CUSTOMERS.yaml')
+		def yaml = config.getText('UTF-8')
+		def custom = yaml.replaceAll(/(?m)^ +formatExpression:.*\R/, '').replaceFirst(/generator: "?internet\.email"?/) { it + '\n    formatExpression: "tag(_value) + RoundingMode.UP"' }
+		assertTrue(custom != yaml, yaml)
+		config.setText(custom, 'UTF-8')
+		def verify = { String path ->
+			def output = new File(testProjectDir, path).getText('UTF-8')
+			assertTrue((output =~ /<[^<>]+@example\.(com|net|org)>UP/).find(), output)
+			assertTrue((output =~ /\d{3}-\d{4}/).find(), output)
+		}
+		runTwiceWithConfigCache(':genData', true) { verify('preview.json') }
+		runTwiceWithConfigCache(':genFile', true) { verify('files/CUSTOMERS.csv') }
+		runTwiceWithConfigCache(':genTree', true) { verify('tree.jsonl') }
+	}
 }

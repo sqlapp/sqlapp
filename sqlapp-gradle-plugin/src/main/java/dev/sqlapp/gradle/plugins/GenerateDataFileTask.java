@@ -62,6 +62,11 @@ public abstract class GenerateDataFileTask extends AbstractDirectoryTask<Generat
 	@Optional
 	public abstract Property<String> getBaseTime();
 
+	/** Language tag, such as ja-JP, of generated names, addresses and similar data. */
+	@Input
+	@Optional
+	public abstract Property<String> getDataLocale();
+
 	@Input
 	@Optional
 	public abstract Property<Long> getMaxRowsPerTable();
@@ -108,6 +113,7 @@ public abstract class GenerateDataFileTask extends AbstractDirectoryTask<Generat
 	protected void beforeRun(GenerateDataFileCommand command) {
 		super.beforeRun(command);
 		command.setRandomSeed(getRandomSeed().getOrNull());
+		command.setDataLocale(getDataLocale().getOrNull());
 		if (getBaseTime().isPresent()) {
 			command.setBaseTime(LocalDateTime.parse(getBaseTime().get()));
 		}

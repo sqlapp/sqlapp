@@ -1,0 +1,174 @@
+# 氏名・住所などの現実的なテストデータ {#names-addresses-and-other-realistic-test-data}
+
+[データ処理](README.md) · [テストデータ生成](test-data-generation.md) · [YAML・MVEL リファレンス](generator-reference.md)
+
+任意で追加できる `sqlapp-testdata` のJARは、氏名、メールアドレス、電話番号、住所、会社名、
+支払いカードのジェネレーターを提供します。JARを追加し、言語と地域を選び、カラムのルールに
+ジェネレーター名を書くだけで使えます。JARがない場合、データ生成の動作は従来と変わりません。
+
+## クイックスタート {#quick-start}
+
+DialectとJDBCドライバーに並べて `sqlapp-testdata` を追加します。
+
+```groovy
+configurations {
+    sqlappRuntime
+}
+
+dependencies {
+    sqlappRuntime 'dev.sqlapp:sqlapp-testdata:<sqlapp-version>'
+    sqlappRuntime 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    sqlappRuntime 'org.postgresql:postgresql:<jdbc-driver-version>'
+}
+
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+    runtimeClasspath.from(configurations.sqlappRuntime)
+    targetFile = file('schema/catalog.xml')
+    outputDirectory = file('src/main/generator')
+    fileType = 'YAML'
+    dataLocale = 'ja-JP'
+}
+```
+
+これで、`EMAIL`、`ZIP_CODE`、`氏名` のように意味が明確なカラムには、テンプレートが
+ジェネレーターを提案します。テンプレートの他の部分と同じように確認してください。自分で
+書くこともできます。
+
+```yaml
+name: CUSTOMERS
+locale: ja-JP
+dataSourceExpression: iterator(1000)
+columns:
+  ID:
+    nextValue: _index + 1
+  NAME:
+    generator: person.fullName
+  NAME_KANA:
+    generator: person.fullNameKana
+  EMAIL:
+    generator: internet.email
+  ZIP_CODE:
+    generator: address.postalCode
+  PREFECTURE:
+    generator: address.region
+```
+
+データを生成するタスクにも `runtimeClasspath.from(configurations.sqlappRuntime)` を
+指定してください。ジェネレーターは、データベースへのINSERT、プレビュー、CSV、TSV、JSONL、
+Tree JSONLの出力と、YAML、JSON、TOML、Excelの設定で使えます。
+
+## 1行の中で関連する値 {#related-values-in-one-row}
+
+1行のすべてのジェネレーターは、同じ人物、住所、会社、カードを表します。読みは氏名に、
+郵便番号は都道府県と市区町村に対応します。
+
+同じ行に2つ目の住所や人物が必要な場合は、`@` の後にグループ名を付けます。同じグループの
+カラム同士が対応します。
+
+```yaml
+columns:
+  BILLING_ZIP:
+    generator: address.postalCode
+  BILLING_CITY:
+    generator: address.city
+  SHIPPING_ZIP:
+    generator: address.postalCode@shipping
+  SHIPPING_CITY:
+    generator: address.city@shipping
+```
+
+`formatExpression` と `nullRate` は生成した値にも適用されます。たとえば
+`_value.replace(' ', '')` は姓と名の間の空白を取り除きます。
+`lookupGroup` は `generator` より優先され、`generator` は `values` と `nextValue` より
+優先されます。
+
+## ロケール {#locale}
+
+ロケールは、次のうち最初に設定されているものを使います。
+
+1. テーブルの設定の `locale`
+2. コマンドまたはGradleタスクの `dataLocale`
+3. JVMの既定ロケール（その言語のデータがある場合）
+
+結果を実行するコンピューターに依存させたくない場合は、1か2を設定してください。`ja` は
+`ja-JP` を選びますが、`en-GB` は米国のデータにはならず、エラーになります。
+
+## ジェネレーター {#generators}
+
+| ジェネレーター | `ja-JP` | `en-US` | 例 |
+|---|---|---|---|
+| `person.fullName` | あり | あり | 佐藤 花子、Mary Smith |
+| `person.lastName`, `person.firstName` | あり | あり | 佐藤、Mary |
+| `person.fullNameKana`, `person.lastNameKana`, `person.firstNameKana` | あり | なし | サトウ ハナコ |
+| `person.fullNameRoman` | あり | なし | Hanako Sato |
+| `person.gender` | あり | あり | MALE、FEMALE |
+| `internet.email`（一意） | あり | あり | hanako.sato.0k3f9z@example.com |
+| `internet.userName`（一意） | あり | あり | hanako.sato.0k3f9z |
+| `phone.number`, `phone.digits` | あり | あり | 03-0123-4567、212-555-0123 |
+| `phone.mobile`, `phone.mobileDigits` | あり | なし | 090-0123-4567 |
+| `address.postalCode` | あり | あり | 162-0062、10001 |
+| `address.postalCodeDigits` | あり | なし | 1620062 |
+| `address.region`, `address.regionCode` | あり | あり | 東京都と13、New YorkとNY |
+| `address.city`, `address.street`, `address.full` | あり | あり | 新宿区、120 Oak Street |
+| `address.town`, `address.houseNumber` | あり | なし | 市谷加賀町、1-2-3 |
+| `address.countryCode` | あり | あり | JP、US |
+| `company.name` | あり | あり | 株式会社青空商事 |
+| `payment.cardNumber`, `payment.cardBrand` | あり | あり | 4111111111111111、VISA |
+| `payment.syntheticCardNumber`（一意） | あり | あり | 9999で始まる16桁 |
+
+1回の実行で行ごとに異なる値になるのは、「一意」と書いたジェネレーターだけです。一意キーの
+あるカラムにはこれらを使ってください。未知の名前は、データを書き込む前にエラーになり、
+使える名前が表示されます。
+
+## データは実在するか {#is-the-data-real}
+
+- メールアドレスは、予約済みドメインの `example.com`、`example.net`、`example.org` を
+  使います。
+- 日本の電話番号は、市内局番以降が0で始まります。番号計画ではこの番号は割り当てられません。
+  米国の番号は、架空の用途のための範囲である555-0100から555-0199を使います。
+- `payment.cardNumber` は、決済サービスがテスト用に公開している少数の番号から選びます。
+  `payment.syntheticCardNumber` はチェックディジットの検査には通りますが、どのカードブランドにも
+  属さないため、ブランドの検査では拒否されます。
+- 氏名は一般的な姓と名、会社名は一般的な単語のランダムな組み合わせです。実在の人物や会社と
+  偶然一致することがあります。
+- 郵便番号、都道府県・州、市区町村は実在し、互いに対応します。番地はランダムなので、住所が
+  実在することがあります。生成した住所に郵便物を送らないでください。
+
+日本の住所は日本郵便の郵便番号データからの抜粋で、47都道府県すべての場所を含みます。
+人口の統計的な標本ではありません。
+
+## 値の再現 {#repeatable-values}
+
+`randomSeed` を指定すると、同じ設定から同じ値が得られます。他のカラムを追加・削除しても
+値は変わりません。`sqlapp-testdata` の新しいバージョンで氏名や住所の一覧が変わると、値も
+変わります。
+
+## 言語・地域・独自データの追加 {#add-a-language-a-region-or-your-own-data}
+
+`sqlapp-command` の `dev.sqlapp.data.db.command.generator.testdata.TestDataProvider` を
+実装し、JARの
+`META-INF/services/dev.sqlapp.data.db.command.generator.testdata.TestDataProvider`
+ファイルにクラス名を書きます。
+
+```java
+public class EmployeeDataProvider implements TestDataProvider {
+    @Override
+    public Locale getLocale() {
+        return Locale.ROOT; // for every locale
+    }
+
+    @Override
+    public Set<String> getGeneratorNames() {
+        return Set.of("employee.code");
+    }
+
+    @Override
+    public TestDataRow createRow(TestDataContext context) {
+        return name -> "E" + (100000 + context.uniqueNumber("employee", 900000));
+    }
+}
+```
+
+`randomSeed` が効くように、乱数は `context.random("part")` から取得してください。同じ
+ロケールの2つのプロバイダーが、同じジェネレーター名を提供することはできません。テンプレートで
+ジェネレーターを提案するには `inferGenerator` を実装します。

@@ -1,0 +1,176 @@
+# Names, addresses and other realistic test data
+
+[Data processing](README.md) · [Test-data generation](test-data-generation.md) · [YAML and MVEL reference](generator-reference.md)
+
+The optional `sqlapp-testdata` JAR adds generators for names, email addresses,
+phone numbers, postal addresses, companies and payment cards. Add the JAR, choose
+the language and region, and name a generator in a column rule. Without the JAR
+the data generator works as before.
+
+## Quick start
+
+Add `sqlapp-testdata` next to the dialect and the JDBC driver:
+
+```groovy
+configurations {
+    sqlappRuntime
+}
+
+dependencies {
+    sqlappRuntime 'dev.sqlapp:sqlapp-testdata:<sqlapp-version>'
+    sqlappRuntime 'dev.sqlapp:sqlapp-core-postgres:<sqlapp-version>'
+    sqlappRuntime 'org.postgresql:postgresql:<jdbc-driver-version>'
+}
+
+tasks.register('generateDataConfig', dev.sqlapp.gradle.plugins.GenerateDataConfigTask) {
+    runtimeClasspath.from(configurations.sqlappRuntime)
+    targetFile = file('schema/catalog.xml')
+    outputDirectory = file('src/main/generator')
+    fileType = 'YAML'
+    dataLocale = 'ja-JP'
+}
+```
+
+The templates then suggest generators for columns whose names are clear, such as
+`EMAIL`, `ZIP_CODE` or `氏名`. Review them like the rest of the template, or write
+them yourself:
+
+```yaml
+name: CUSTOMERS
+locale: ja-JP
+dataSourceExpression: iterator(1000)
+columns:
+  ID:
+    nextValue: _index + 1
+  NAME:
+    generator: person.fullName
+  NAME_KANA:
+    generator: person.fullNameKana
+  EMAIL:
+    generator: internet.email
+  ZIP_CODE:
+    generator: address.postalCode
+  PREFECTURE:
+    generator: address.region
+```
+
+Use `runtimeClasspath.from(configurations.sqlappRuntime)` in the tasks that
+generate the data too. Generators work for database INSERT, preview, CSV, TSV,
+JSONL and Tree JSONL output, and in YAML, JSON, TOML and Excel configurations.
+
+## Related values in one row
+
+All generators of a row describe the same person, address, company and card. The
+reading belongs to the name, and the postal code to the prefecture and city.
+
+For a second address or person in the same row, add a group name after `@`.
+Columns with the same group belong together:
+
+```yaml
+columns:
+  BILLING_ZIP:
+    generator: address.postalCode
+  BILLING_CITY:
+    generator: address.city
+  SHIPPING_ZIP:
+    generator: address.postalCode@shipping
+  SHIPPING_CITY:
+    generator: address.city@shipping
+```
+
+`formatExpression` and `nullRate` also apply to generated values. For example,
+`_value.replace(' ', '')` removes the space between family and given name.
+A `lookupGroup` takes precedence over `generator`, and `generator` over `values`
+and `nextValue`.
+
+## Locale
+
+The locale is the first of these that is set:
+
+1. `locale` in the configuration of the table
+2. `dataLocale` of the command or Gradle task
+3. the JVM default locale, if there is data for its language
+
+Set one of the first two when the result must not depend on the computer. `ja`
+selects `ja-JP`, but `en-GB` is an error rather than United States data.
+
+## Generators
+
+| Generator | `ja-JP` | `en-US` | Example |
+|---|---|---|---|
+| `person.fullName` | Yes | Yes | 佐藤 花子, Mary Smith |
+| `person.lastName`, `person.firstName` | Yes | Yes | 佐藤, Mary |
+| `person.fullNameKana`, `person.lastNameKana`, `person.firstNameKana` | Yes | No | サトウ ハナコ |
+| `person.fullNameRoman` | Yes | No | Hanako Sato |
+| `person.gender` | Yes | Yes | MALE, FEMALE |
+| `internet.email` (unique) | Yes | Yes | hanako.sato.0k3f9z@example.com |
+| `internet.userName` (unique) | Yes | Yes | hanako.sato.0k3f9z |
+| `phone.number`, `phone.digits` | Yes | Yes | 03-0123-4567, 212-555-0123 |
+| `phone.mobile`, `phone.mobileDigits` | Yes | No | 090-0123-4567 |
+| `address.postalCode` | Yes | Yes | 162-0062, 10001 |
+| `address.postalCodeDigits` | Yes | No | 1620062 |
+| `address.region`, `address.regionCode` | Yes | Yes | 東京都 and 13, New York and NY |
+| `address.city`, `address.street`, `address.full` | Yes | Yes | 新宿区, 120 Oak Street |
+| `address.town`, `address.houseNumber` | Yes | No | 市谷加賀町, 1-2-3 |
+| `address.countryCode` | Yes | Yes | JP, US |
+| `company.name` | Yes | Yes | 株式会社青空商事 |
+| `payment.cardNumber`, `payment.cardBrand` | Yes | Yes | 4111111111111111, VISA |
+| `payment.syntheticCardNumber` (unique) | Yes | Yes | 16 digits starting with 9999 |
+
+Only the generators marked unique give a different value for every row of a run.
+Use them for columns with a unique key. An unknown name fails before any data is
+written and lists the available names.
+
+## Is the data real?
+
+- Email addresses use the reserved domains `example.com`, `example.net` and
+  `example.org`.
+- Japanese phone numbers have a local number that starts with 0, which the
+  numbering plan does not assign. United States numbers use 555-0100 to 555-0199,
+  the range for fictional use.
+- `payment.cardNumber` picks one of a few numbers that payment services publish for
+  tests. `payment.syntheticCardNumber` passes the check digit test but belongs to no
+  card brand, so a brand check rejects it.
+- Names are random combinations of common names, and companies of common words.
+  They can match a real person or company by coincidence.
+- Postal code, region and city are real and belong together. The house number is
+  random, so an address can exist. Do not send mail to generated addresses.
+
+The Japanese addresses are an excerpt of the postal code data of Japan Post with
+places in all 47 prefectures. The data is not a statistical sample of a population.
+
+## Repeatable values
+
+With `randomSeed` the same configuration gives the same values. Adding or removing
+another column does not change them. A new version of `sqlapp-testdata` can contain
+other names and addresses and then gives other values.
+
+## Add a language, a region or your own data
+
+Implement `dev.sqlapp.data.db.command.generator.testdata.TestDataProvider` from
+`sqlapp-command`, and name the class in the file
+`META-INF/services/dev.sqlapp.data.db.command.generator.testdata.TestDataProvider`
+of your JAR:
+
+```java
+public class EmployeeDataProvider implements TestDataProvider {
+    @Override
+    public Locale getLocale() {
+        return Locale.ROOT; // for every locale
+    }
+
+    @Override
+    public Set<String> getGeneratorNames() {
+        return Set.of("employee.code");
+    }
+
+    @Override
+    public TestDataRow createRow(TestDataContext context) {
+        return name -> "E" + (100000 + context.uniqueNumber("employee", 900000));
+    }
+}
+```
+
+Take random values from `context.random("part")` so that `randomSeed` works. Two
+providers for the same locale must not supply the same generator name. Implement
+`inferGenerator` to suggest generators in templates.

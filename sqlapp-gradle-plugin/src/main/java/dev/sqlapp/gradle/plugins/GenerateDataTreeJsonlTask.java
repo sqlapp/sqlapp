@@ -68,6 +68,11 @@ public abstract class GenerateDataTreeJsonlTask extends AbstractDirectoryTask<Ge
 	@Optional
 	public abstract Property<String> getBaseTime();
 
+	/** Language tag, such as ja-JP, of generated names, addresses and similar data. */
+	@Input
+	@Optional
+	public abstract Property<String> getDataLocale();
+
 	@Input
 	@Optional
 	public abstract Property<Long> getMaxRootRows();
@@ -124,6 +129,7 @@ public abstract class GenerateDataTreeJsonlTask extends AbstractDirectoryTask<Ge
 			command.setRootTableName(getRootTableName().get());
 		}
 		command.setRandomSeed(getRandomSeed().getOrNull());
+		command.setDataLocale(getDataLocale().getOrNull());
 		if (getBaseTime().isPresent()) {
 			command.setBaseTime(LocalDateTime.parse(getBaseTime().get()));
 		}

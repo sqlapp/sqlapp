@@ -210,6 +210,11 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 
 	private Long randomSeed;
 	private LocalDateTime baseTime;
+	/**
+	 * Language tag, such as ja-JP, of the data that column generators produce in
+	 * configurations without {@code locale}. Null uses the JVM default locale.
+	 */
+	private String dataLocale;
 
 	private Map<String, List<TableGeneratorConfig>> tableConfigs;
 
@@ -336,6 +341,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				validateCustomSqlHooks(table, config);
 				config.check();
 				config.validateExpressions();
+				config.resolveGenerators(dataLocale);
 				final List<String> unconfigured = config.getUnconfiguredRequiredColumns(table);
 				if (!unconfigured.isEmpty()) {
 					final String message = "Generator table=" + table.getSchemaName() + "." + table.getName()

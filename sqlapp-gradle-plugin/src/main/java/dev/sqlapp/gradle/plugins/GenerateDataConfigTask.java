@@ -98,6 +98,11 @@ public abstract class GenerateDataConfigTask extends AbstractDbTask<GenerateData
 	@Input
 	public abstract Property<Boolean> getMinimal();
 
+	/** Language tag, such as ja-JP, of generated names, addresses and similar data. */
+	@Input
+	@Optional
+	public abstract Property<String> getDataLocale();
+
 	public GenerateDataConfigTask() {
 		getMinimal().convention(false);
 	}
@@ -109,6 +114,9 @@ public abstract class GenerateDataConfigTask extends AbstractDbTask<GenerateData
 		}
 		if (getOverwriteMode().isPresent()) {
 			command.setOverwriteMode(getOverwriteMode().get());
+		}
+		if (getDataLocale().isPresent()) {
+			command.setDataLocale(getDataLocale().get());
 		}
 		if (getMinimal().get()) {
 			command.setMinimal(true);

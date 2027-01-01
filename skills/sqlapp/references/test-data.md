@@ -89,6 +89,12 @@ queries:
   quotes. Use the built-in random functions and `_baseTime` instead of `UUID.randomUUID()`
   and `now()`, so that a run can be repeated.
 
+For realistic names, addresses, email addresses or card numbers, add
+`dev.sqlapp:sqlapp-testdata` to the `runtimeClasspath` of the tasks, set
+`dataLocale = 'ja-JP'` or `'en-US'`, and use for example `generator: person.fullName`,
+`internet.email` or `address.postalCode` instead of `nextValue`. The values of one row
+belong together. See [realistic test data](https://sqlapp.dev/docs/data/realistic-test-data.html).
+
 All fields and functions are in the
 [generator reference](https://sqlapp.dev/docs/data/generator-reference.html).
 
