@@ -50,4 +50,10 @@ public class Db2_1150 extends Db2_1110 {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.db2.purge.Db2RowPurgeSupport(this);
 	}
+
+	/** Slow query report from the package cache. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.db2.slowquery.Db2SlowQueryReader();
+	}
 }

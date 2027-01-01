@@ -59,7 +59,7 @@
 | [列のリネーム宣言](column-renames.md) | 意図した列名変更を宣言し、差分 SQL やリスク診断で削除＋追加と区別 |
 | [パーティションの保守](partition-maintenance.md) | 日付パーティションのポリシー、計画、不足パーティションの作成、実行記録、cron 利用 |
 | [索引と統計情報の保守](index-maintenance.md) | 共有の保守フローで索引の再構築・再編成と表統計の更新を計画。MySQL 5.7以降とMariaDB 10.5以降のInnoDB表の明示的再構築にも対応 |
-| [遅いクエリのレポート](slow-query-report.md) | PostgreSQLの `pg_stat_statements`、MySQL・MariaDBのステートメントダイジェスト、Oracle共有プール、SQL Server Query Storeから読み取り専用のJSON・HTMLレポートを生成 |
+| [遅いクエリのレポート](slow-query-report.md) | PostgreSQLの `pg_stat_statements`、MySQL・MariaDBのステートメントダイジェスト、Oracle共有プール、Db2パッケージキャッシュ、SAP HANAプランキャッシュ、SQL Server Query Storeから読み取り専用のJSON・HTMLレポートを生成 |
 
 ## プラグインの適用 {#applying-the-plugin}
 

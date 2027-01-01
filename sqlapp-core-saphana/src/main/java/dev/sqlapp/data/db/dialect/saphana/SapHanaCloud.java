@@ -37,4 +37,10 @@ public class SapHanaCloud extends SapHana {
 	public SqlFactoryRegistry createSqlFactoryRegistry() {
 		return new SapHanaCloudSqlFactoryRegistry(this);
 	}
+
+	/** Not verified on a HANA Cloud tenant, so the reader of the platform is not inherited. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return null;
+	}
 }

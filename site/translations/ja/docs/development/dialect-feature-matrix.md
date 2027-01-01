@@ -40,7 +40,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 34 | 7 | 3 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
-| Db2 LUW | 35 | 1 | 6 | 8 | 0 |
+| Db2 LUW | 36 | 1 | 5 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
 | Db2 for i | 21 | 0 | 18 | 11 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
@@ -48,7 +48,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 32 | 0 | 6 | 12 | 0 |
+| SAP HANA | 33 | 0 | 5 | 12 | 0 |
 | Informix | 35 | 1 | 5 | 8 | 1 |
 | SAP ASE | 21 | 5 | 17 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
@@ -336,7 +336,7 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
-| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
+| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | OK |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
@@ -344,7 +344,7 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
-| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
+| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
@@ -391,6 +391,9 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyDB Omni 15、16、17 で実行したうえで、
 2027-01-01 に `OK` へ更新しました。EDB EPAS は `TODO` のままです。イメージの取得に EDB の
 サブスクリプションが必要で、継承したコードを実行できていないため、有効にしていません。
+
+スロークエリレポートは、Db2 11.5.8、12.1.5 と HANA express 2.00.088 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)と
+SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にしていません。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

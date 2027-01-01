@@ -445,4 +445,10 @@ public class SapHana extends Dialect {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.saphana.purge.SapHanaRowPurgeSupport(this);
 	}
+
+	/** Slow query report from the SQL plan cache. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.saphana.slowquery.SapHanaSlowQueryReader();
+	}
 }

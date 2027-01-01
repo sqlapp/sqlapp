@@ -48,7 +48,7 @@
   "docs/gradle-plugin/migration-reports.md": "79794c52697f85eda0a502408356f55bc02fafccecc00b9ebeef7cd1d1c85a68",
   "docs/gradle-plugin/normalization-and-legacy-migration.md": "86ddbccdec6d6641c4a84bc73f4dcc02c7a0a084a8fcd687c25c482b75bbec44",
   "docs/gradle-plugin/oracle-migration-assessment.md": "59a30f174019da633539501c402b5303de23d91c4bc9fc88d9ef70f128913c48",
-  "docs/gradle-plugin/README.md": "99193e4497283e708212ff4c2a3f754778f8f045e6722fa4f75e3f291188cc63",
+  "docs/gradle-plugin/README.md": "89d26513f0773e6ea9ca5c2c718b7934c9253e39183a14f5ae7177fb6b1abf23",
   "docs/gradle-plugin/schema-sql-and-html.md": "944ca618c0d90322a7c29d0db04a9fd9bc22a5c909610d121537b56f29b4e80e",
   "docs/gradle-plugin/snapshot.md": "e4e70a5932ef4509d1dbe103dfb71d4d168a223a43e7caeb1d05a3df41b66135",
   "docs/gradle-plugin/task-reference.md": "1d4e27b11d679f7e0c507939c164809614095f6b8e97fa472fb0fadf1eb92bac",
@@ -102,9 +102,10 @@
   "docs/gradle-plugin/index-maintenance.md": "df22f7716eafafcee50ee6322396075efd64bd4abe3b808120d59adcc3397b86",
   "sqlapp-core-tidb/README.md": "555ab06011547885232045c6c41e784ec97cc36df2e78afc1f59618e2bec1da2",
   "sqlapp-core-opengauss/README.md": "474daeb79a94bb8058d26119931b3c9c153bc112a46da69f874990655bcd7e00",
-  "docs/gradle-plugin/slow-query-report.md": "2c40c895041c6463f701c697a09bfcd5a9beb5948a8bc97e2a822a7ae6d0678d",
+  "docs/gradle-plugin/slow-query-report.md": "bbf7201afcf9fdecf0eb7070c54965fe74b4e39fa257a8a8f03636cabc9e5af3",
   "docs/data/generator-reference.md": "e0ef2785ac3e27f21668e04a350f39bcddcb27ac7cc20a729090d211a3f2532b",
   "docs/development/dialect-feature-matrix.md": "ba0a4f2a0c9152939529d79f3808f2adcef72aaa451a5df67ddac31eb51eb2fc",
   "docs/gradle-plugin/migration-replay.md": "735597f2327fc9e55381222d3039a963c660c0afb4341f6c29b0235dd74c3889",
-  "docs/gradle-plugin/java-entities.md": "286b22d4b470fbecbbb26c01b9128bda5f8f2d10906d48db589e0745b96469d4"
+  "docs/gradle-plugin/java-entities.md": "286b22d4b470fbecbbb26c01b9128bda5f8f2d10906d48db589e0745b96469d4",
+  "docs/development/slow-query-report.md": "259b2ebda2ef93525ab5ed86bad8febc0d6d7313bd0243106cbf46d6b8289695"
 }

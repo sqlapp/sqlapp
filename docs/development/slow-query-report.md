@@ -4,7 +4,8 @@ Status: Phases 1 and 2 are implemented (2026-12-26) for
 PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store),
 including baseline comparison and `failOnRegression`; see the
 [slow query report guide](../gradle-plugin/slow-query-report.md). Phase 3 is
-implemented for [MySQL](#mysql) 5.7+, [MariaDB](#mariadb) 10.5+ and [Oracle](#oracle) 12c+. Phase 4 is
+implemented for [MySQL](#mysql) 5.7+, [MariaDB](#mariadb) 10.5+ [Oracle](#oracle) 12c+,
+[Db2](#db2) 11.5+ and [SAP HANA](#sap-hana) 2.0. Phase 4 is
 implemented as [schema context](#schema-context) (2026-12-27).
 
 TiDB 7.5+ also implements interval reporting from completed cluster statement-summary history. It always marks reports incomplete because retention and eviction can omit executions. The [TiDB scope](../../sqlapp-core-tidb/README.md#slow-query-reporting) describes boundaries, privacy and identity requirements. This does not enable the MySQL/Oracle phase.
@@ -73,8 +74,8 @@ Each report records:
 
 - the format version, database product and version, database identity, and the
   time of the report;
-- `source`: `PG_STAT_STATEMENTS`, `EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`, `V_SQL`
-  or `QUERY_STORE`, with the extension version or the options that affect the
+- `source`: `PG_STAT_STATEMENTS`, `EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`, `V_SQL`,
+  `DB2_PACKAGE_CACHE`, `M_SQL_PLAN_CACHE` or `QUERY_STORE`, with the extension version or the options that affect the
   result;
 - `aggregation`: `CUMULATIVE` (since the last reset) or `INTERVAL`;
 - the start and end of the measured period. The start is `null` when it is
@@ -326,6 +327,40 @@ on 2026-12-26:
 - Not verified: 12c, 19c and 21c, a cluster, a standby and a database that is not a
   container.
 
+## Db2
+
+Supported from Db2 for Linux, UNIX and Windows 11.5. The source is
+`MON_GET_PKG_CACHE_STMT` for all members. Checked on 11.5.8 and 12.1.5 on 2027-01-01:
+
+- Statements that differ only in literals or comments have the same `STMTID`, so it is the
+  identifier.
+- DDL and `RUNSTATS` on a table remove the entries that use it, and a `GRANT` removes all
+  dynamic entries. `INSERT_TIMESTAMP` is then later than the baseline, which shows that the
+  counters started again.
+- With `MON_ACT_METRICS` `NONE` executions are counted and their times stay zero. Only
+  `NUM_COORD_EXEC_WITH_METRICS` is used, so a mean is never too low, and the other
+  executions make the report incomplete.
+- Static SQL of procedures has entries of its own, and the `CALL` includes its time, so no
+  total is calculated.
+- The identity has the host, the instance and the creation time of the schema `SYSIBM`.
+- Not verified: several members (pureScale, database partitions).
+
+## SAP HANA
+
+Supported for SAP HANA 2.0. The source is `M_SQL_PLAN_CACHE`. Checked on SAP HANA express
+2.00.088 on 2027-01-01:
+
+- `STATEMENT_HASH` differs for each literal. Entries of several users are added up.
+- DDL makes HANA prepare a statement again. It keeps the counters and changes
+  `LAST_PREPARATION_TIMESTAMP`, which is therefore the start of the counters only while
+  `PREPARATION_COUNT` is 1. Otherwise the start is unknown.
+- Without `CATALOG READ` the view returns only the statements of the user, without an error.
+- SQL of procedures has entries of its own, and the `CALL` includes its time, so no total is
+  calculated.
+- The identity has the system ID, the host and the creation time of the schema `SYS`, which
+  stay the same after a restart.
+- Not verified: several hosts, and HANA Cloud, whose dialect returns no reader.
+
 ## Masking SQL text
 
 Literals can remain in every source. Query Store keeps the text as the user sent
@@ -465,14 +500,14 @@ never a regression.
 
 ### Cumulative sources
 
-PostgreSQL, MySQL, MariaDB and Oracle values grow from the last reset, so two reports of the same database
+PostgreSQL, MySQL, MariaDB, Oracle, Db2 and SAP HANA values grow from the last reset, so two reports of the same database
 overlap. The current period is found for each statement:
 
 | Case | Current period |
 |---|---|
 | No reset since the baseline | Current values minus baseline values |
-| `stats_reset`, or `stats_since` (MySQL and MariaDB: `FIRST_SEEN`, Oracle: `LAST_LOAD_TIME`) of the entry, is later than the baseline | Current values as they are |
-| Not known (PostgreSQL 13 and earlier, and Oracle) and no value decreased | Current values minus baseline values, marked as an estimate |
+| `stats_reset`, or `stats_since` (MySQL and MariaDB: `FIRST_SEEN`, Oracle: `LAST_LOAD_TIME`, Db2: `INSERT_TIMESTAMP`, SAP HANA: `LAST_PREPARATION_TIMESTAMP`) of the entry, is later than the baseline | Current values as they are |
+| Not known (PostgreSQL 13 and earlier, Oracle, Db2 and SAP HANA) and no value decreased | Current values minus baseline values, marked as an estimate |
 | Not known, and a value decreased | `NOT_COMPARABLE` |
 
 Each compared statement records `resetOccurred` and the real start of its current
@@ -493,7 +528,7 @@ what changed and does not name a cause.
 | Module | Changes |
 |---|---|
 | `sqlapp-core` | Package `dev.sqlapp.data.db.slowquery`: report model, reader interface, comparison without JDBC, masker; `Dialect.createSlowQueryReader()`, `null` when not supported |
-| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql`, `sqlapp-core-oracle` | Readers and SQL for each version |
+| `sqlapp-core-postgres`, `sqlapp-core-sqlserver`, `sqlapp-core-mysql`, `sqlapp-core-oracle`, `sqlapp-core-db2`, `sqlapp-core-saphana` | Readers and SQL for each version |
 | `sqlapp-command` | `ReportSlowQueriesCommand`, JSON and HTML output |
 | `sqlapp-gradle-plugin` | `ReportSlowQueriesTask`, exposing properties only |
 
@@ -510,6 +545,8 @@ for the whole set, never one query for each statement.
    - MySQL: implemented, see [MySQL](#mysql).
    - MariaDB: implemented, see [MariaDB](#mariadb).
    - Oracle: implemented, see [Oracle](#oracle).
+   - Db2: implemented, see [Db2](#db2).
+   - SAP HANA: implemented, see [SAP HANA](#sap-hana).
 4. Schema context: implemented, see [Schema context](#schema-context).
 
 This work is planned after the `statistics` section of
@@ -538,6 +575,10 @@ statistics are a common cause of slow statements.
 - Docker, Oracle 18c XE and 23ai Free: grouping of literals, subtraction, a counter
   restarted by DDL, statements of `SYS`, a login without the privileges, and a
   statement that is only in `V$SQLSTATS`, simulated by a view that hides its cursor.
+- Docker, Db2 11.5.8 and 12.1.5: grouping of literals, subtraction, a counter restarted by
+  DDL, a login without and with the documented privileges, and executions without metrics.
+- Docker, SAP HANA express 2.00.088: separate literals, a login without `CATALOG READ`,
+  subtraction across DDL, a cleared plan cache and disabled statistics.
 - Docker, PostgreSQL 17, MySQL 8.4, MariaDB 11.4, SQL Server 2022 and Oracle 23ai Free: a Schema
   XML of `exportSchemaXml` with the statement of the same database, with row
   counts, indexes and a partitioned table.

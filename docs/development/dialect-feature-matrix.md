@@ -40,7 +40,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 34 | 7 | 3 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
-| Db2 LUW | 35 | 1 | 6 | 8 | 0 |
+| Db2 LUW | 36 | 1 | 5 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
 | Db2 for i | 21 | 0 | 18 | 11 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
@@ -48,7 +48,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 32 | 0 | 6 | 12 | 0 |
+| SAP HANA | 33 | 0 | 5 | 12 | 0 |
 | Informix | 35 | 1 | 5 | 8 | 1 |
 | SAP ASE | 21 | 5 | 17 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
@@ -334,7 +334,7 @@ SQL Server atomic table replacement is `OK` from 2005 for transactional row repl
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
-| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
+| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | OK |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
@@ -342,7 +342,7 @@ SQL Server atomic table replacement is `OK` from 2005 for transactional row repl
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
-| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
+| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
@@ -391,6 +391,9 @@ coordination. See [scope and recovery limits](../../sqlapp-core-mysql/README.md#
 AlloyDB index maintenance and the slow query report were updated to `OK` on 2027-01-01 after
 they ran on AlloyDB Omni 15, 16 and 17. EDB EPAS stays `TODO`: its images need an EDB
 subscription, so the inherited code was not run on it and is not enabled.
+
+The slow query report was updated to `OK` for Db2 LUW (11.5+) and SAP HANA 2.0 on 2027-01-01
+after it ran on Db2 11.5.8 and 12.1.5 and on HANA express 2.00.088. HANA Cloud is not enabled.
 
 ## SQL operations and transactions
 

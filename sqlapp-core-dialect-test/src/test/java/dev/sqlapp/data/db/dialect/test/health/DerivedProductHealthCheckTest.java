@@ -262,6 +262,15 @@ class DerivedProductHealthCheckTest {
 	}
 
 	@Test
+	void slowQueryReportOfDb2AndHanaIsNotInherited() {
+		final DialectResolver resolver = DialectResolver.getInstance();
+		assertNotNull(resolver.getDialect("DB2", 11, 5, null).createSlowQueryReader());
+		assertNotNull(resolver.getDialect("HDB", 2, 0, null).createSlowQueryReader());
+		// Not verified on a HANA Cloud tenant
+		assertNull(resolver.getDialect("HDB", 4, 0, null).createSlowQueryReader());
+	}
+
+	@Test
 	void slowQueryReportOfMySqlIsNotInherited() {
 		assertNotNull(DialectResolver.getInstance().getDialect("MySQL", 8, 4, null).createSlowQueryReader());
 		// Products with a reader of their own do not use the one of MySQL

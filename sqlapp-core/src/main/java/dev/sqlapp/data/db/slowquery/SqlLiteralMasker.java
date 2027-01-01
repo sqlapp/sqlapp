@@ -78,6 +78,12 @@ public final class SqlLiteralMasker {
 
 		/** Oracle, where a backslash has no special meaning. */
 		public static final Options ORACLE = new Options(false, false, false, false, true, false, true);
+
+		/** Db2, where block comments nest and {@code #} is part of identifiers. */
+		public static final Options DB2 = new Options(true, false, false, false, true, false, true);
+
+		/** SAP HANA, where block comments do not nest and {@code #} is part of identifiers. */
+		public static final Options SAP_HANA = new Options(false, false, false, false, true, false, true);
 	}
 
 	/**
