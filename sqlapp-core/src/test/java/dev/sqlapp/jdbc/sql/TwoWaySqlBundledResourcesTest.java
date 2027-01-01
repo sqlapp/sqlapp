@@ -193,6 +193,9 @@ class TwoWaySqlBundledResourcesTest {
 		context.put("fileId", List.of(1));
 		context.put("functionName", List.of("FN_A"));
 		context.put("grantee", List.of("GRANTEE_A"));
+		context.put("granteeHost", "localhost");
+		context.put("granteeKind", "N");
+		context.put("granteeUser", "USR_A");
 		context.put("hasPageSize", Boolean.TRUE);
 		context.put("id", List.of(1));
 		context.put("indexName", List.of("IDX_A"));
