@@ -37,9 +37,9 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		static final List<String[]> FIRST_NAMES = TsvResource.read(BASE + "first-names.tsv");
 		static final List<String[]> ADDRESSES = TsvResource.read(BASE + "addresses.tsv");
 		static final List<String[]> STREETS = TsvResource.read(BASE + "streets.tsv");
-		static final List<String> COMPANY_NAMES = TsvResource.read(BASE + "company-words.tsv", "name");
-		static final List<String> BUSINESSES = TsvResource.read(BASE + "company-words.tsv", "business");
-		static final List<String> SUFFIXES = TsvResource.read(BASE + "company-words.tsv", "suffix");
+		static final List<String> BRANDS = TsvResource.read(BASE + "company-words.tsv", "brand");
+		static final List<String> INDUSTRIES = TsvResource.read(BASE + "company-words.tsv", "industry");
+		static final List<String> LEGAL_FORMS = TsvResource.read(BASE + "company-words.tsv", "legalForm");
 	}
 
 	public UsEnglishTestDataProvider() {
@@ -58,7 +58,7 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		define("address.full",
 				r -> r.street() + ", " + r.address[3] + ", " + r.address[1] + " " + r.address[0], 60);
 		define("address.countryCode", r -> "US", 2);
-		define("company.name", Row::company, 35);
+		define("company.name", Row::company, 41);
 	}
 
 	@Override
@@ -103,8 +103,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 
 		private String company() {
 			final Random random = context.random("company");
-			return TsvResource.pick(Data.COMPANY_NAMES, random) + " " + TsvResource.pick(Data.BUSINESSES, random) + " "
-					+ TsvResource.pick(Data.SUFFIXES, random);
+			return TsvResource.pick(Data.BRANDS, random) + " " + TsvResource.pick(Data.INDUSTRIES, random) + " "
+					+ TsvResource.pick(Data.LEGAL_FORMS, random);
 		}
 	}
 }

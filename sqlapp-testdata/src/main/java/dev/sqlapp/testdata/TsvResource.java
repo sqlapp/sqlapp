@@ -25,6 +25,7 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 
@@ -50,9 +51,14 @@ final class TsvResource {
 		}
 	}
 
-	/** Reads the second column of the rows whose first column is {@code key}. */
+	/**
+	 * Reads the second column of the rows whose first column is {@code key}. A text
+	 * appears as often as the weight in the optional third column says.
+	 */
 	static List<String> read(final String path, final String key) {
-		return read(path).stream().filter(row -> row[0].equals(key)).map(row -> row[1]).toList();
+		return read(path).stream().filter(row -> row[0].equals(key))
+				.flatMap(row -> Collections.nCopies(row.length > 2 ? Integer.parseInt(row[2]) : 1, row[1]).stream())
+				.toList();
 	}
 
 	static <T> T pick(final List<T> list, final Random random) {

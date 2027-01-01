@@ -36,8 +36,9 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 		static final List<String[]> LAST_NAMES = TsvResource.read(BASE + "last-names.tsv");
 		static final List<String[]> FIRST_NAMES = TsvResource.read(BASE + "first-names.tsv");
 		static final List<String[]> ADDRESSES = TsvResource.read(BASE + "addresses.tsv");
-		static final List<String> COMPANY_NAMES = TsvResource.read(BASE + "company-words.tsv", "name");
-		static final List<String> BUSINESSES = TsvResource.read(BASE + "company-words.tsv", "business");
+		static final List<String> BRANDS = TsvResource.read(BASE + "company-words.tsv", "brand");
+		static final List<String> INDUSTRIES = TsvResource.read(BASE + "company-words.tsv", "industry");
+		static final List<String> LEGAL_FORMS = TsvResource.read(BASE + "company-words.tsv", "legalForm");
 	}
 
 	public JapaneseTestDataProvider() {
@@ -64,7 +65,7 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 		define("address.street", r -> r.address[4] + r.houseNumber(), 16);
 		define("address.full", r -> r.address[2] + r.address[3] + r.address[4] + r.houseNumber(), 30);
 		define("address.countryCode", r -> "JP", 2);
-		define("company.name", Row::company, 15);
+		define("company.name", Row::company, 17);
 	}
 
 	@Override
@@ -124,9 +125,9 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 
 		private String company() {
 			final Random random = context.random("company");
-			final String name = TsvResource.pick(Data.COMPANY_NAMES, random)
-					+ TsvResource.pick(Data.BUSINESSES, random);
-			return random.nextBoolean() ? "株式会社" + name : name + "株式会社";
+			final String name = TsvResource.pick(Data.BRANDS, random) + TsvResource.pick(Data.INDUSTRIES, random);
+			final String legalForm = TsvResource.pick(Data.LEGAL_FORMS, random);
+			return random.nextBoolean() ? legalForm + name : name + legalForm;
 		}
 	}
 }

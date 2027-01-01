@@ -139,6 +139,38 @@ class TestDataProviderTest {
 	}
 
 	@Test
+	void companyNamesFitTheDeclaredLengthInEveryCombination() {
+		for (final AbstractTestDataProvider<?> provider : providers()) {
+			final boolean japan = provider instanceof JapaneseTestDataProvider;
+			int length = japan ? 0 : 2; // the spaces
+			for (final String part : List.of("brand", "industry", "legalForm")) {
+				final List<String> words = TsvResource.read((japan ? "ja-JP" : "en-US") + "/company-words.tsv", part);
+				assertTrue(words.size() >= 100, part);
+				length += words.stream().mapToInt(String::length).max().orElseThrow();
+			}
+			final int max = provider.getDefinitions().get("company.name").maxLength();
+			assertTrue(length <= max, length + " > " + max);
+		}
+	}
+
+	@Test
+	void mostJapaneseCompaniesAreStockCompanies() {
+		int stock = 0;
+		final Set<String> forms = new HashSet<>();
+		for (int i = 0; i < ROWS; i++) {
+			final String name = row(new JapaneseTestDataProvider(), i).get("company.name").toString();
+			for (final String form : List.of("株式会社", "有限会社", "合同会社", "合資会社", "合名会社")) {
+				if (name.startsWith(form) || name.endsWith(form)) {
+					forms.add(form);
+					stock += form.equals("株式会社") ? 1 : 0;
+				}
+			}
+		}
+		assertEquals(5, forms.size());
+		assertTrue(stock > ROWS * 0.75 && stock < ROWS * 0.85, "" + stock);
+	}
+
+	@Test
 	void groupsAreIndependentAndRepeatable() {
 		final JapaneseTestDataProvider provider = new JapaneseTestDataProvider();
 		final TestDataContext context = new TestDataContext(1, 0, 2);
