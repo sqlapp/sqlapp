@@ -56,7 +56,7 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		define("address.city", r -> r.address[3], 20);
 		define("address.street", Row::street, 25);
 		define("address.full",
-				r -> r.street() + ", " + r.address[3] + ", " + r.address[1] + " " + r.address[0], 55);
+				r -> r.street() + ", " + r.address[3] + ", " + r.address[1] + " " + r.address[0], 60);
 		define("address.countryCode", r -> "US", 2);
 		define("company.name", Row::company, 35);
 	}
@@ -83,7 +83,12 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 
 		@Override
 		protected String asciiName() {
-			return (firstName[0] + "." + lastName).toLowerCase(Locale.ROOT);
+			return letters(firstName[0]) + "." + letters(lastName);
+		}
+
+		/** Removes the apostrophe of O'Brien and the space of De Leon. */
+		private static String letters(final String name) {
+			return name.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
 		}
 
 		private String street() {

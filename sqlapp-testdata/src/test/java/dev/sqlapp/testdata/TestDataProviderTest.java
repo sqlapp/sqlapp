@@ -81,7 +81,7 @@ class TestDataProviderTest {
 		for (int i = 0; i < 2000; i++) {
 			final TestDataRow row = row(new JapaneseTestDataProvider(), i);
 			final String phone = row.get("phone.number").toString();
-			assertTrue(phone.matches("0\\d{1,3}-0\\d{1,3}-\\d{4}"), phone);
+			assertTrue(phone.matches("0\\d{1,4}-0\\d{0,3}-\\d{4}"), phone);
 			assertEquals(10, row.get("phone.digits").toString().length());
 			assertEquals(phone.replace("-", ""), row.get("phone.digits"));
 			assertTrue(row.get("phone.mobile").toString().matches("0[789]0-0\\d{3}-\\d{4}"));
@@ -111,6 +111,30 @@ class TestDataProviderTest {
 					&& a[4].equals(row.get("address.town"))));
 			assertEquals("" + row.get("address.region") + row.get("address.city") + row.get("address.street"),
 					row.get("address.full"));
+		}
+	}
+
+	@Test
+	void listsHaveEnoughValidEntries() {
+		for (final String locale : List.of("ja-JP/", "en-US/")) {
+			final boolean japan = locale.startsWith("ja");
+			final List<String[]> addresses = TsvResource.read(locale + "addresses.tsv");
+			assertEquals(10_000, addresses.size());
+			assertEquals(10_000, addresses.stream().map(a -> String.join("\t", a)).distinct().count());
+			for (final String[] a : addresses) {
+				assertTrue(a[0].matches(japan ? "\\d{3}-\\d{4}" : "\\d{5}"), a[0]);
+				assertTrue(a[a.length - 1].matches(japan ? "0[1-9]\\d{0,3}" : "[2-9]\\d{2}"), () -> String.join(" ", a));
+			}
+			for (final String file : List.of("last-names.tsv", "first-names.tsv")) {
+				final List<String[]> names = TsvResource.read(locale + file);
+				assertEquals(1000, names.size());
+				if (japan) {
+					names.forEach(n -> assertTrue(n[1].matches("[ァ-ヶー]+") && n[2].matches("[a-z]+"), n[0]));
+				}
+			}
+			final List<String[]> firstNames = TsvResource.read(locale + "first-names.tsv");
+			assertEquals(500, firstNames.stream().filter(n -> n[n.length - 1].equals("MALE")).count());
+			assertEquals(500, firstNames.stream().filter(n -> n[n.length - 1].equals("FEMALE")).count());
 		}
 	}
 

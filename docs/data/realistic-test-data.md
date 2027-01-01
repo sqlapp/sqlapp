@@ -136,8 +136,12 @@ written and lists the available names.
 - Postal code, region and city are real and belong together. The house number is
   random, so an address can exist. Do not send mail to generated addresses.
 
-The Japanese addresses are an excerpt of the postal code data of Japan Post with
-places in all 47 prefectures. The data is not a statistical sample of a population.
+Each locale has 10,000 places, 1,000 family names and 1,000 given names (500 male,
+500 female). The places cover all 47 prefectures, and all 50 states and
+Washington, D.C. The area code of a phone number belongs to the city. All entries
+are equally likely, so the data is not a statistical sample of a population.
+Family names such as `O'Brien` contain an apostrophe, as real data does. The
+[module README](../../sqlapp-testdata/README.md#data-sources) lists the data sources.
 
 ## Repeatable values
 
