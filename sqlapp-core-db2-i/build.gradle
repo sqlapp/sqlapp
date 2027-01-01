@@ -36,9 +36,10 @@ def externalSuite = {
 }
 tasks.register('db2IExternalTest', Test) {
  configure externalSuite
- description = 'Tests Db2 for i schema, routines, JDBC batches and generated MERGE in an authorized schema.'
+ description = 'Tests Db2 for i schema, routines, JDBC batches, MERGE and row purge in an authorized schema.'
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IExternalTest'
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IBulkExternalTest'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IRowPurgeExternalTest'
 }
 tasks.register('db2ITriggerExternalTest', Test) {
  configure externalSuite

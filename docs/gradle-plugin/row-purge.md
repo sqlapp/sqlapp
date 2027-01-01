@@ -20,8 +20,10 @@ Db2 LUW 11.5 and later, SAP HANA 2.0 and later, YugabyteDB YSQL 15, openGauss
 CockroachDB 24.3 and 25.4, Firebird 4.0 and later, SAP ASE 15.7 and later,
 HSQLDB 2.4 and later, SQLite, DuckDB (with `requireIndex: false`), Microsoft
 Access through UCanAccess, and H2 2.x (tests and embedded use). Db2 12 for z/OS
-(function level 500) and 13, Db2 for i 7.4 to 7.6 and Apache Phoenix 4.7 and
-later are supported from their documentation and not tested on a server. Other
+(function level 500) and 13 and Apache Phoenix 4.7 and
+later are supported from their documentation and not tested on a server.
+Db2 for i 7.4 to 7.6 is implemented; basic Java plan/apply was verified on 7.5,
+while 7.4 and 7.6 remain untested. Other
 databases, including YugabyteDB YSQL 11, Firebird 3.0, HiRDB, Cloud Spanner and
 the analytical engines ClickHouse, Vertica, Databricks and Dr.Sum, are reported
 as `UNSUPPORTED`. The design, including the databases planned next, is in
@@ -365,7 +367,7 @@ When the start record cannot be written, the table is not purged.
   -913 are a lock timeout with reason code `00C9008E` and a deadlock with
   `00C90088`. The run lock is kept in the JVM only, with an `IN_JVM_RUN_LOCK`
   warning.
-- **Db2 for i** (7.4 to 7.6; from the documentation, not tested on a server):
+- **Db2 for i** (7.4 to 7.6; basic Java plan/apply tested on PUB400 7.5 with jt400 21.0.7 on 2027-01-01; 7.4/7.6 untested):
   `DELETE ... FETCH FIRST ? ROWS ONLY`; no key is needed and no `skipLocked`.
   SQL tables are purged, partitioned or not; a distributed (DB2 Multisystem)
   table and a table with a system period are refused. The rows are deleted
@@ -378,6 +380,11 @@ When the start record cannot be written, the table is not purged.
   `query timeout mechanism=cancel`, or `statementTimeout` is enforced by the
   query governor from the estimated time only. The run lock is kept in the JVM
   only, with an `IN_JVM_RUN_LOCK` warning.
+  The 7.5 tests use journaled regular SQL tables with READ_COMMITTED and verify
+  bounded/exact counts, approval, deletion caps, rollback, expiry equality/NULL/
+  filter protection and refusal after FK, policy or index changes. Command/YAML
+  handling, partitioned/temporal tables, cascades, trigger effects, contention and
+  timeout enforcement were not tested on IBM i.
 - **Apache Phoenix** (4.7 and later; from the documentation, not tested on a
   server): `DELETE ... LIMIT ?`; no key is needed and no `skipLocked`. With auto
   commit off, Phoenix reads the rows of a batch and sends their deletes at the

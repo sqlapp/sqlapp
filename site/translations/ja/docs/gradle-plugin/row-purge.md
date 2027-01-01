@@ -13,7 +13,7 @@
 対応するデータベース: PostgreSQL 10 以降、MySQL 8.0 以降、Aurora MySQL 3.x と 8.4(MySQL と同じに動くと仮定。Aurora では未確認)、MariaDB 10.5 以降、Oracle Database 18c 以降、
 SQL Server 2016 SP1 以降、Db2 LUW 11.5 以降、SAP HANA 2.0 以降、YugabyteDB YSQL 15、openGauss 5.0 以降(いずれも通常の表とパーティション表)、
 Informix 14.10、CockroachDB 24.3 と 25.4、Firebird 4.0 以降、SAP ASE 15.7 以降、HSQLDB 2.4 以降、SQLite、DuckDB(`requireIndex: false` で)、UCanAccess を通した Microsoft Access、H2 2.x(テストと組み込み用)。
-Db2 12 for z/OS(機能レベル 500)と 13、Db2 for i 7.4 から 7.6、Apache Phoenix 4.7 以降は、ドキュメントに基づいて対応しており、サーバーでは試験していません。
+Db2 12 for z/OS(機能レベル 500)と 13、Apache Phoenix 4.7 以降は、ドキュメントに基づいて対応しており、サーバーでは試験していません。Db2 for i 7.4から7.6は実装済みで、Java APIによる基本的な計画・適用を7.5で検証しました。7.4と7.6は未検証です。
 YugabyteDB YSQL 11、Firebird 3.0、HiRDB、Cloud Spanner、分析用エンジンの ClickHouse・Vertica・Databricks・Dr.Sum を含むほかのデータベースは
 `UNSUPPORTED` と報告します。次に対応する予定のデータベースを含む設計は
 [行パージのメンテナンス](../development/row-purge-maintenance.md)にあります。
@@ -270,13 +270,14 @@ maintenance/runs/20261225T030000Z-<run id>/
   Db2 12 にはこの特殊レジスターがありません。バッチはサブシステムのパラメーター `IRLMRWT` が許す間ロックを待ち、
   JDBC の問い合わせタイムアウトである `statementTimeout` がそれを終わらせます。SQLCODE -911 と -913 は、理由コードが `00C9008E` ならロックのタイムアウト、
   `00C90088` ならデッドロックです。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
-- **Db2 for i**（7.4 から 7.6。ドキュメントに基づき、サーバーでは試験していません）: `DELETE ... FETCH FIRST ? ROWS ONLY` で削除します。
+- **Db2 for i**（7.4から7.6。2027-01-01にPUB400 7.5とjt400 21.0.7でJava APIによる基本的な計画・適用を検証。7.4／7.6は未検証）: `DELETE ... FETCH FIRST ? ROWS ONLY` で削除します。
   キーは不要で、`skipLocked` には対応しません。SQL の表を、パーティションの有無にかかわらず削除します。分散（DB2 Multisystem）表とシステム期間を持つ表は断ります。
   行はコミットメント制御の下で削除するので、表はジャーナル処理されている必要があります。そうでなければ最初のバッチが SQL7008 で失敗します。
   数えるのはバイナリー基数インデックスだけで、エンコード・ベクトル・インデックスは数えません。Db2 for i にはセッションのロックのタイムアウトがありません。
   バッチはファイルのレコード待機時間（`WAITRCD`、既定は 60 秒）の間、行のロックを待ち、SQL0913 はロックのタイムアウトです。`lockTimeout` は使いません。
   IBM Toolbox for Java（jt400）では接続プロパティー `query timeout mechanism=cancel` を設定してください。設定しないと、
   `statementTimeout` は見積もり時間だけに基づいて照会管理機能が適用します。実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
+  7.5の試験では、ジャーナル処理した通常のSQL表とREAD_COMMITTEDを使い、上限付き／正確な件数取得、承認、削除上限、ロールバック、期限ちょうど・NULL・フィルター対象外の行の保持、外部キー・ポリシー・索引変更による拒否を検証しました。コマンド／YAML、パーティション表・時制表、連鎖削除、トリガーの作用、競合、タイムアウトの実効性はIBM iでは未検証です。
 - **Apache Phoenix**（4.7 以降。ドキュメントに基づき、サーバーでは試験していません）: `DELETE ... LIMIT ?` で削除します。キーは不要で、`skipLocked` には対応しません。
   自動コミットがオフのとき、Phoenix はバッチの行を読み、その削除をコミットのときに送るので、`batchSize` は `phoenix.mutate.maxSize` より小さくしてください。
   Phoenix の `DATE`、`TIME`、`TIMESTAMP` の値はエポックからのミリ秒で表した時点です。カットオフはその時点としてバインドし、

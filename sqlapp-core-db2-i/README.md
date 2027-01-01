@@ -433,6 +433,34 @@ test explicitly journals only its own tables. This is correctness evidence for
 the tested paths, not a throughput benchmark, concurrent-writer test or evidence
 for staged bulk upsert, bulk migration recovery or generated-key capture APIs.
 
+## Row purge
+
+Row purge uses the shared RowPurgeMaintenance planner and RowPurgeApplier with
+the IBM i inspector and native DELETE/FETCH FIRST batch strategy. The inspector
+reads system-period metadata with a bulk join to QSYS2.SYSPERIODS, keeping four
+catalog queries per group of at most 300 tables. It refuses system-period and
+distributed tables and reports incoming foreign keys and DELETE triggers.
+
+The external regression suite exercises plan counts, approval, deletion caps,
+rollback, the exclusive expiry boundary, NULLs and structured filters. It also
+checks the default refusal of referenced tables and refusal after a policy or
+required-index change. It uses journaled ordinary SQL tables and explicitly sets
+READ_COMMITTED. Lock contention, timeout enforcement, temporal and partitioned
+tables, cascades and DELETE-trigger effects are not covered by this suite. The
+cooperative run lock excludes only runs of the same JVM.
+
+These three Java plan/apply cases passed on PUB400 IBM i 7.5 with jt400 21.0.7
+on 2027-01-01, including four inspector queries for two tables. The inspector's
+period lookup uses a join because IBM i 7.5 rejects EXISTS inside the earlier
+CASE expression. Command/YAML file handling and persistent run-record files are
+outside these Java API tests.
+
+Run just these cases against an authorized schema using the environment below:
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2IExternalTest --tests '*Db2IRowPurgeExternalTest'
+```
+
 ## Limits and verification
 
 The opt-in external suite was run on PUB400, IBM i 7.5, with Java 25 and IBM
@@ -445,7 +473,8 @@ SQL procedure and scalar/table-function metadata and complete-definition replay
 are also verified, including TIMESTAMP(12) overloads and INOUT/OUT parameters.
 JDBC batch and single-row MERGE were additionally verified on 2027-01-01 as
 described above. IBM i 7.4 and 7.6, triggers, advanced storage/security features,
-bulk migration recovery and row purge remain unverified on a server. Unit tests also cover
+bulk migration recovery and advanced row-purge scenarios remain unverified on a server.
+The basic row-purge Java plan/apply paths above were verified on 2027-01-01. Unit tests also cover
 mocked catalog conversion, query counts and generated SQL; those checks alone
 are not real-engine evidence.
 
