@@ -7,6 +7,26 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Test data generator: generator column and data locale
+
+Generator configurations have two new optional settings: `locale` on the table and
+`generator` on a column. Existing YAML, JSON, TOML and Excel files need no change.
+
+- Generated Excel templates have a new generator column after the format expression in
+  the Column sheet, so the value columns start one column further to the right. The
+  Table sheet has a cell for the data locale next to the schema name. sqlapp still
+  reads workbooks without them. Check scripts that read or write cells by position.
+- `generator` needs the optional `sqlapp-testdata` JAR. When the JAR is on the class
+  path, `GenerateDataConfigTask` suggests generators for columns with clear names
+  such as `EMAIL`, instead of the previous expressions. Without the JAR the
+  suggested values do not change.
+- The tasks `GenerateDataTask`, `GenerateDataFileTask` and `GenerateDataTreeJsonlTask`
+  now work with the Gradle configuration cache. Before, a configuration with an
+  expression that used a variable failed with "is not a valid expression". Remove
+  `--no-configuration-cache` if you added it for this reason.
+
+See [realistic test data](data/realistic-test-data.md).
+
 ## SQL Server linked servers
 
 From 2005, PublicDbLink metadata now excludes local/legacy remote server entries

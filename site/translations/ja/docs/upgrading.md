@@ -4,6 +4,25 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## テストデータ生成のジェネレーター列とデータのロケール {#test-data-generator-generator-column-and-data-locale}
+
+ジェネレーターの設定に、任意の項目が2つ増えました。テーブルの `locale` と、カラムの
+`generator` です。既存のYAML、JSON、TOML、Excelのファイルを変更する必要はありません。
+
+- 生成されるExcelテンプレートでは、Columnシートの書式の式の後にジェネレーター列が増え、値の列が
+  1列ずつ右にずれます。Tableシートには、スキーマ名の隣にデータのロケールのセルが増えます。
+  これらがないブックも引き続き読み込めます。セルの位置を指定して読み書きするスクリプトは
+  確認してください。
+- `generator` には、任意の `sqlapp-testdata` JARが必要です。JARがクラスパスにあると、
+  `GenerateDataConfigTask` は `EMAIL` のように意味が明確なカラムに、従来の式の代わりに
+  ジェネレーターを提案します。JARがなければ、提案される値は変わりません。
+- `GenerateDataTask`、`GenerateDataFileTask`、`GenerateDataTreeJsonlTask` が、Gradleの
+  configuration cacheで動くようになりました。以前は、変数を使う式がある設定が
+  「is not a valid expression」で失敗していました。この理由で `--no-configuration-cache` を
+  付けていた場合は、外してください。
+
+[現実的なテストデータ](data/realistic-test-data.md)を参照してください。
+
 ## SQL Serverのリンクサーバー {#sql-server-linked-servers}
 
 2005以降のPublicDbLinkメタデータはローカル・旧式のリモートサーバーを除外し、ログイン対応の
