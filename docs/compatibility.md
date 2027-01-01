@@ -42,6 +42,11 @@ refreshes existing statistics objects only. See the scope for
 [HANA](../sqlapp-core-saphana/docs/dialect.md#table-statistics), [ASE](../sqlapp-core-sybase/README.md#table-statistics) and
 [Vertica](../sqlapp-core-vertica/README.md#table-statistics).
 
+Apache Phoenix supports the same operation through `UPDATE STATISTICS` as of
+2027-01-01. The disposable-container test passed on 5.0.0, and the statements were
+run by hand on 5.3.2; 4.x was not run. See the
+[scope](../sqlapp-core-phoenix/README.md#table-statistics).
+
 ## Migration replay verification
 
 On 2026-12-28, disposable-container replay tests passed on PostgreSQL 18.4,

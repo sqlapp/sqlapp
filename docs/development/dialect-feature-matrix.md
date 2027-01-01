@@ -58,7 +58,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
-| Phoenix | 10 | 2 | 5 | 33 | 0 |
+| Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 21 | 3 | 6 | 20 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
 | SQLite | 18 | 0 | 4 | 28 | 0 |
@@ -423,7 +423,7 @@ subscription, so the inherited code was not run on it and is not enabled.
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
 | Cloud Spanner | N/A | N/A | TODO | N/A | N/A | N/A |
-| Phoenix | N/A | N/A | TODO | N/A | N/A | N/A |
+| Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
 | SQLite | OK | N/A | OK | TODO | N/A | N/A |
@@ -444,6 +444,8 @@ statistics. Verified on 18c XE and Oracle Free 23.26.4. See
 Db2 LUW and Informix statistics updates are `OK` through `SqlType.ANALYZE`. Db2 calls `RUNSTATS` and gathers distribution and index statistics by default; verified on 11.5.8 and 12.1.5. Informix uses `UPDATE STATISTICS` with the server default mode; verified on 12.10, 14.10 and 15.0. See the scope for [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) and [Informix](../../sqlapp-core-informix/README.md#table-statistics).
 
 SAP HANA, SAP ASE and Vertica statistics updates are `OK` through `SqlType.ANALYZE`. HANA uses `REFRESH STATISTICS`, which needs existing statistics objects; ASE uses `UPDATE STATISTICS` with a selectable column scope; Vertica uses `ANALYZE_STATISTICS`. Verified on HANA express 2.00.088, ASE 16 and Vertica 25.1. See the scope for [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics), [ASE](../../sqlapp-core-sybase/README.md#table-statistics) and [Vertica](../../sqlapp-core-vertica/README.md#table-statistics).
+
+Phoenix statistics updates are `OK` through `SqlType.ANALYZE`, using `UPDATE STATISTICS` for the table and its indexes by default. Verified on 5.0.0 and 5.3.2. See the [scope](../../sqlapp-core-phoenix/README.md#table-statistics).
 
 ## PostgreSQL-only features
 

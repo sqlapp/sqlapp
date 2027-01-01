@@ -58,7 +58,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
-| Phoenix | 10 | 2 | 5 | 33 | 0 |
+| Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 21 | 3 | 6 | 20 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
 | SQLite | 18 | 0 | 4 | 28 | 0 |
@@ -421,7 +421,7 @@ AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyD
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
 | Cloud Spanner | N/A | N/A | TODO | N/A | N/A | N/A |
-| Phoenix | N/A | N/A | TODO | N/A | N/A | N/A |
+| Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
 | SQLite | OK | N/A | OK | TODO | N/A | N/A |
@@ -442,6 +442,8 @@ Oracle の統計更新は10g以降で `OK` です。`SqlType.ANALYZE` から
 Db2 LUW と Informix の統計更新は `SqlType.ANALYZE` で `OK` です。Db2 は `RUNSTATS` を呼び出し、既定で分布統計とインデックス統計も収集します。11.5.8 と 12.1.5 で検証しました。Informix は `UPDATE STATISTICS` をサーバー既定のモードで生成します。12.10、14.10、15.0 で検証しました。対応範囲は [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) と [Informix](../../sqlapp-core-informix/README.md#table-statistics) を参照してください。
 
 SAP HANA、SAP ASE、Vertica の統計更新は `SqlType.ANALYZE` で `OK` です。HANA は `REFRESH STATISTICS` を使い、既存の統計オブジェクトが必要です。ASE は `UPDATE STATISTICS` を使い、対象列の範囲を選べます。Vertica は `ANALYZE_STATISTICS` を使います。HANA express 2.00.088、ASE 16、Vertica 25.1 で検証しました。対応範囲は [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics)、[ASE](../../sqlapp-core-sybase/README.md#table-statistics)、[Vertica](../../sqlapp-core-vertica/README.md#table-statistics) を参照してください。
+
+Phoenix の統計更新は `SqlType.ANALYZE` で `OK` です。`UPDATE STATISTICS` を使い、既定では表とその索引を対象にします。5.0.0 と 5.3.2 で検証しました。[対応範囲](../../sqlapp-core-phoenix/README.md#table-statistics)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

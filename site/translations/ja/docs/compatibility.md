@@ -33,6 +33,10 @@ HANA Cloud を含むその他のバージョンでは実行していません。
 [HANA](../sqlapp-core-saphana/docs/dialect.md#table-statistics)、[ASE](../sqlapp-core-sybase/README.md#table-statistics)、
 [Vertica](../sqlapp-core-vertica/README.md#table-statistics) を参照してください。
 
+2027-01-01 時点で、Apache Phoenix も `UPDATE STATISTICS` により同じ操作に対応しました。
+使い捨てコンテナテストは 5.0.0 で成功し、5.3.2 では同じ文を手動で実行して確認しました。4.x では実行していません。
+[対応範囲](../sqlapp-core-phoenix/README.md#table-statistics)を参照してください。
+
 ## マイグレーション再生の検証 {#migration-replay-verification}
 
 2026-12-28 に、使い捨てコンテナで PostgreSQL 18.4、MySQL 8.4.13
