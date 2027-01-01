@@ -1050,7 +1050,7 @@ SQL Server では索引メンテナンスも加わります。[索引メンテ�
 - SQL Server 2005 以降では、`Dialect.createMaintenanceSessionSupport()` は、セッションに対する実行ロックも取る `SqlServerMaintenanceSessionSupport` を返します。パーティションメンテナンスは引き続き `createPartitionApplySupport()` を使います。
 - パーティションの履歴は、実行ディレクトリの `indexes-*.json` も読みません。
 
-SQL Server の[統計メンテナンス](gradle-plugin/statistics-maintenance.md)が加わり、すべての種類がそろいます。
+SQL Server と PostgreSQL の[統計メンテナンス](gradle-plugin/statistics-maintenance.md)が加わり、すべての種類がそろいます。
 
 - `statistics` セクションは、拒否されるのではなく読まれるようになります。`MaintenancePolicyFile.Policies` では、`housekeeping` の前に要素 `statistics` が加わります。
 - すべての種類が実装済みになったので、`MaintenanceKind.isImplemented()` を削除しました。

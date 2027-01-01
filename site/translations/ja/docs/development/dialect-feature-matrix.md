@@ -479,4 +479,4 @@ Db2 for z/OS の統計更新は `SqlType.ANALYZE` で `OK` です。`SYSPROC.DSN
 
 ## PostgreSQL 自体の未開発機能 {#gaps-on-postgresql-itself}
 
-比較対象の機能はすべて実装済みです。統計は `SqlType.ANALYZE` で更新できます。`planMaintenance` と `applyMaintenance` で実行する `maintenance.yaml` の `statistics` セクションは SQL Server だけが実装済みで、PostgreSQL には残っています。[統計メンテナンス](../gradle-plugin/statistics-maintenance.md)を参照してください。
+比較対象の機能はすべて実装済みです。統計は `SqlType.ANALYZE` で更新できます。`planMaintenance` と `applyMaintenance` で実行する `maintenance.yaml` の `statistics` セクションは SQL Server と PostgreSQL だけが実装済みです。[統計メンテナンス](../gradle-plugin/statistics-maintenance.md)を参照してください。

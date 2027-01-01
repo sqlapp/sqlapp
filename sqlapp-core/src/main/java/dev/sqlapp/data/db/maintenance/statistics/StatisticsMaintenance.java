@@ -41,6 +41,13 @@ public final class StatisticsMaintenance {
 		Map<String, List<StatisticsPlanIssue>> issues = new LinkedHashMap<>();
 		Map<String, List<TableIdentity>> selected = StatisticsPlanner.select(policies, support.tables(connection),
 				issues);
+		for (StatisticsPolicy policy : policies) {
+			String problem = support.sampleProblem(policy.sample());
+			if (problem != null) {
+				issues.computeIfAbsent(policy.id(), k -> new ArrayList<>())
+						.add(StatisticsPlanIssue.error(StatisticsPlanIssue.Code.SAMPLE_NOT_SUPPORTED, problem));
+			}
+		}
 		Set<Long> ids = new LinkedHashSet<>();
 		selected.values().forEach(tables -> tables.forEach(t -> ids.add(t.id())));
 		Map<Long, List<StatisticsMeasurement>> byTable = new HashMap<>();

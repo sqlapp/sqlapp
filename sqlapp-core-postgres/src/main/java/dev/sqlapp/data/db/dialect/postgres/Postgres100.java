@@ -136,6 +136,18 @@ public class Postgres100 extends Postgres96 {
 	}
 
 	/**
+	 * Statistics maintenance of PostgreSQL itself; products built on it do not
+	 * inherit it.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.statistics.StatisticsMaintenanceSupport createStatisticsMaintenanceSupport() {
+		if (!PARTITION_MAINTENANCE_DIALECTS.contains(getClass())) {
+			return null;
+		}
+		return new dev.sqlapp.data.db.dialect.postgres.maintenance.PostgresStatisticsMaintenanceSupport();
+	}
+
+	/**
 	 * Health check of PostgreSQL itself; products built on it do not inherit it.
 	 */
 	@Override

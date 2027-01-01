@@ -483,4 +483,4 @@ These have no shared Schema model or SPI, so they are not compared with other di
 
 ## Gaps on PostgreSQL itself
 
-Every compared feature is implemented. Statistics are updated with `SqlType.ANALYZE`; the `statistics` section of `maintenance.yaml`, run by `planMaintenance` and `applyMaintenance`, is implemented for SQL Server only and remains for PostgreSQL. See [statistics maintenance](../gradle-plugin/statistics-maintenance.md).
+Every compared feature is implemented. Statistics are updated with `SqlType.ANALYZE`; the `statistics` section of `maintenance.yaml`, run by `planMaintenance` and `applyMaintenance`, is implemented for SQL Server and PostgreSQL only. See [statistics maintenance](../gradle-plugin/statistics-maintenance.md).

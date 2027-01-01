@@ -40,6 +40,23 @@ public interface StatisticsMaintenanceSupport {
 	 */
 	String updatePermissionProblem(Connection connection, TableIdentity table) throws SQLException;
 
+	/** @return why the database cannot update with the sample, or {@code null} */
+	default String sampleProblem(StatisticsPolicy.Sample sample) {
+		return null;
+	}
+
+	/**
+	 * Whether the update of some statistics also updates others of the same table,
+	 * so that those need no statement of their own. Statistics that cover others are
+	 * measured before them.
+	 *
+	 * @param updated the statistics that were updated
+	 * @param other   other statistics of the table
+	 */
+	default boolean covers(StatisticsMeasurement updated, StatisticsMeasurement other) {
+		return false;
+	}
+
 	/** @return the statement that updates the statistics */
 	String update(StatisticsMeasurement measurement, StatisticsPolicy.Sample sample);
 }

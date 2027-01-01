@@ -15,7 +15,7 @@ public record StatisticsPlanIssue(Severity severity, Code code, String message) 
 
 	public enum Code {
 		TABLE_NOT_FOUND, AMBIGUOUS_TABLE, EXCLUDE_MATCHES_NOTHING, DUPLICATE_POLICY_ID, DUPLICATE_POLICY_TABLE,
-		NOT_MEASURED, UNSUPPORTED
+		SAMPLE_NOT_SUPPORTED, NOT_MEASURED, UNSUPPORTED
 	}
 
 	static StatisticsPlanIssue error(Code code, String message) {

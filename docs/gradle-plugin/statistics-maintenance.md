@@ -10,8 +10,9 @@ measures them at that point, so statistics that an index rebuild has just
 updated are not updated twice.
 
 Supported databases: SQL Server 2008 R2 SP2, 2012 SP1 and later, Azure SQL
-Database and Azure SQL Managed Instance. Every other database is reported as
-`UNSUPPORTED`. The design is in
+Database, Azure SQL Managed Instance, and
+[PostgreSQL 10 and later](#postgresql). Every other database, including
+products built on PostgreSQL, is reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#statistics-maintenance).
 
 ## Minimal example
@@ -59,6 +60,9 @@ Statistics are updated when one of these is true:
 
 Every error names its place, such as `statistics[0].maxAge`, and the file is
 refused as a whole.
+
+The exclusions, permissions and statements below are those of SQL Server; see
+[PostgreSQL](#postgresql) for its own.
 
 Automatic updates that were switched off stay off: statistics with
 `NORECOMPUTE` are updated with `NORECOMPUTE`. Without it, SQL Server would turn
@@ -135,9 +139,49 @@ maintenance/runs/20270101T030000Z-<run id>/
 
 Only a table with statistics to update has a file of its own.
 
+## PostgreSQL {#postgresql}
+
+`ANALYZE` updates all statistics of a table together, so each plan item is a
+table, such as `app.orders`. It counts the rows modified since the last
+`ANALYZE`, manual or by autovacuum. Autovacuum already analyzes busy tables;
+this section is for what it does not cover:
+
+- **Partitioned tables.** Autovacuum analyzes partitions but never the
+  partitioned table itself, whose statistics the planner needs for queries over
+  several partitions. From PostgreSQL 14 it is an item of its own, next to its
+  partitions. Before 14 the server does not record when it was analyzed: it is
+  `EXCLUDED`, and only its partitions are maintained.
+- Tables with `autovacuum_enabled = off`, and tables without statistics after a
+  restore or an upgrade.
+
+The modifications of a partitioned table are estimated: the change in the number
+of rows since its last `ANALYZE`, plus the modifications that its partitions
+still count. Updates in a partition that autovacuum has analyzed since, or a new
+partition that replaces an old one of the same size, are not seen. Set `maxAge`
+to cover them.
+
+`ANALYZE` of a partitioned table also analyzes all its partitions. Those that
+were stale too are `APPLIED` with the message `covered by the statement of ...`
+and have no statement of their own.
+
+- **`sample`** must be `DEFAULT`. `ANALYZE` has no sampling option; set the
+  statistics target with `default_statistics_target` or
+  `ALTER TABLE ... SET STATISTICS` instead. Another value is `VALIDATION_FAILED`.
+- **Permissions.** Every user can plan. To apply, the user must own the table and
+  its partitions or the database, or from PostgreSQL 17 have `MAINTAIN` on them.
+  `ANALYZE` only warns without permission, so sqlapp checks first and reports
+  `NOT_APPLIED`.
+- Foreign tables, materialized views and temporary tables are not maintained.
+- After `pg_stat_reset()` or a crash of the server, PostgreSQL no longer knows
+  when tables were analyzed, and the next run analyzes every table with rows.
+
 ## Verification
 
-Tested on 2027-01-01 with SQL Server 2017, 2022 and 2025 in containers: stale,
+PostgreSQL was tested on 2027-01-01 with versions 10, 13, 14, 17 and 18 in
+containers: stale, up-to-date, never analyzed and empty tables, partitioned
+tables with two levels, the approved plan, missing permissions and `MAINTAIN`.
+
+SQL Server was tested on 2027-01-01 with SQL Server 2017, 2022 and 2025 in containers: stale,
 up-to-date and never updated statistics, `NORECOMPUTE`, exclusion of columnstore,
 incremental and disabled-index statistics, the approved plan, the run lock,
 missing permissions, and index rebuilds followed by statistics in one run.
@@ -153,5 +197,5 @@ detailed results. Below the commands, `StatisticsMaintenance.plan` plans
 policies on a connection, `StatisticsPlanner.decide` decides for one measured
 statistics object without database access, and `StatisticsApplier.apply`
 applies. A dialect provides `Dialect.createStatisticsMaintenanceSupport()`. To
-update the statistics of one table without a policy, use
+update the statistics of one SQL Server table without a policy, use
 [`SqlType.ANALYZE`](../../sqlapp-core-sqlserver/README.md#table-statistics).

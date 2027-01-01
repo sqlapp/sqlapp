@@ -8,7 +8,8 @@
 統計を二重に更新することはありません。
 
 対応するデータベースは、SQL Server 2008 R2 SP2、2012 SP1 以降、Azure SQL Database、
-Azure SQL Managed Instance です。ほかのデータベースは `UNSUPPORTED` と報告します。設計は
+Azure SQL Managed Instance、[PostgreSQL 10 以降](#postgresql)です。PostgreSQL をもとにした製品を
+含め、ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#statistics-maintenance)にあります。
 
 ## 最小の例 {#minimal-example}
@@ -55,6 +56,8 @@ tasks.named('applyMaintenance') {
 | `statementTimeout` | `PT1H` | 1 つの文の最長時間。`PT1S` から `P1D`。 |
 
 どのエラーも `statistics[0].maxAge` のようにその場所を示し、ファイル全体を拒否します。
+
+以下の除外、権限、実行する文は SQL Server のものです。PostgreSQL については [PostgreSQL](#postgresql) を参照してください。
 
 自動更新を止めてある統計は、止めたままにします。`NORECOMPUTE` の統計は `NORECOMPUTE` を付けて
 更新します。付けないと、SQL Server は自動更新を再び有効にします。
@@ -122,9 +125,46 @@ maintenance/runs/20270101T030000Z-<run id>/
 
 テーブルごとのファイルは、更新する統計があるテーブルにだけあります。
 
+## PostgreSQL {#postgresql}
+
+`ANALYZE` はテーブルのすべての統計をまとめて更新するので、計画の項目は `app.orders` のように
+テーブル単位です。手動または autovacuum による前回の `ANALYZE` から変更された行を数えます。
+更新の多いテーブルは autovacuum がすでに解析しています。このセクションが役立つのは、autovacuum が
+扱わない次のものです。
+
+- **パーティションテーブル。** autovacuum はパーティションを解析しますが、パーティションテーブル自体は
+  解析しません。その統計は、複数のパーティションにまたがる問い合わせでプランナーが必要とします。
+  PostgreSQL 14 以降では、パーティションと並ぶ独立した項目になります。14 より前のサーバーはいつ解析したかを
+  記録しないので `EXCLUDED` とし、パーティションだけをメンテナンスします。
+- `autovacuum_enabled = off` のテーブルと、リストアやアップグレードの後で統計がないテーブル。
+
+パーティションテーブルの変更数は推定値です。前回の `ANALYZE` からの行数の変化に、パーティションが
+まだ数えている変更を足します。その後に autovacuum が解析したパーティションでの更新や、古い
+パーティションが同じ大きさの新しいものに入れ替わったことは分かりません。これらには `maxAge` を
+設定してください。
+
+パーティションテーブルの `ANALYZE` は、すべてのパーティションも解析します。同じく古くなっていた
+パーティションは、`covered by the statement of ...` というメッセージ付きの `APPLIED` になり、
+個別の文は実行しません。
+
+- **`sample`** は `DEFAULT` だけです。`ANALYZE` にはサンプリングのオプションがないので、代わりに
+  `default_statistics_target` または `ALTER TABLE ... SET STATISTICS` で統計ターゲットを設定して
+  ください。ほかの値は `VALIDATION_FAILED` になります。
+- **権限。** 計画はどのユーザーでもできます。適用には、テーブルとそのパーティション、または
+  データベースの所有者であることが必要です。PostgreSQL 17 以降では、それらに対する `MAINTAIN` でも
+  かまいません。`ANALYZE` は権限がなくても警告を出すだけなので、sqlapp は先に確かめて `NOT_APPLIED` と
+  報告します。
+- 外部テーブル、マテリアライズドビュー、一時テーブルはメンテナンスしません。
+- `pg_stat_reset()` の後やサーバーのクラッシュの後は、PostgreSQL がいつ解析したかを失うので、次の実行で
+  行のあるすべてのテーブルを解析します。
+
 ## 検証 {#verification}
 
-2027-01-01 に、コンテナの SQL Server 2017、2022、2025 でテストしました。対象は、古い統計、古くない
+PostgreSQL は、2027-01-01 にコンテナのバージョン 10、13、14、17、18 でテストしました。対象は、古い
+テーブル、古くないテーブル、一度も解析されていないテーブル、空のテーブル、2 階層のパーティション
+テーブル、承認済みの計画、権限の不足、`MAINTAIN` です。
+
+SQL Server は、2027-01-01 に、コンテナの SQL Server 2017、2022、2025 でテストしました。対象は、古い統計、古くない
 統計、一度も更新されていない統計、`NORECOMPUTE`、列ストア、増分、無効化された索引の統計の除外、
 承認済みの計画、実行ロック、権限の不足、1 回の実行での索引の再構築に続く統計の更新です。
 次はサーバーで実行していません。2017 より前のバージョンと Azure SQL(バージョンの確認は単体テスト
@@ -136,6 +176,6 @@ maintenance/runs/20270101T030000Z-<run id>/
 詳しい結果は `getStatisticsResults()` と `getStatisticsResult()` が返します。コマンドの下では、
 `StatisticsMaintenance.plan` が接続上でポリシーを計画し、`StatisticsPlanner.decide` がデータベースに
 アクセスせずに 1 つの測定済みの統計オブジェクトについて判定し、`StatisticsApplier.apply` が適用します。
-Dialect は `Dialect.createStatisticsMaintenanceSupport()` を提供します。ポリシーを使わずに 1 つの
-テーブルの統計を更新するには、
+Dialect は `Dialect.createStatisticsMaintenanceSupport()` を提供します。ポリシーを使わずに SQL Server の
+1 つのテーブルの統計を更新するには、
 [`SqlType.ANALYZE`](../../sqlapp-core-sqlserver/README.md#table-statistics) を使います。

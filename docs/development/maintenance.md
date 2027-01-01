@@ -11,7 +11,7 @@ SQL, see the [index maintenance guide](../gradle-plugin/index-maintenance.md)
 and [Implementation notes](#index-implementation-notes). Phase 5 is implemented
 (2026-12-26): the `housekeeping` section with `RUN_RECORD_DELETE`, host-level
 `.maintenance.lock`, and `attentionRequired` summary output. Phase 4 is
-implemented (2027-01-01): the `statistics` section for SQL Server, see the
+implemented (2027-01-01): the `statistics` section for SQL Server and PostgreSQL, see the
 [statistics maintenance guide](../gradle-plugin/statistics-maintenance.md) and
 [Implementation notes](#statistics-implementation-notes). The rest of this
 document is not implemented.
@@ -60,7 +60,7 @@ Agreed on 2026-12-26:
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
 | Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
-| Statistics | `statistics` | `UPDATE STATISTICS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later |
+| Statistics | `statistics` | `UPDATE STATISTICS` or `ANALYZE` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+ |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
 The kinds always run in this order in one apply:
@@ -669,6 +669,27 @@ Phase 4 implements this section with these decisions and deviations:
   `statistics-<object id>.json`, plus a `statistics` section in `run.json`.
 - **`maxDuration`** applies to statistics as well as to indexes.
 
+### Statistics on PostgreSQL
+
+PostgreSQL 10+ is implemented (2027-01-01) with these decisions:
+
+- **One item per table**, because `ANALYZE` updates all statistics of a table.
+  The name of the statistics is `null`, and the key is `schema.table`.
+- **The partitioned table is an item** from PostgreSQL 14, because autovacuum
+  never analyzes it. The server counts no modifications for it, so they are the
+  difference between `reltuples` of the partitions and its own, plus
+  `n_mod_since_analyze` of the partitions.
+- **No `ANALYZE ONLY`** on PostgreSQL 18. It would leave the counters of the
+  partitions as they are, and the partitioned table would be stale on every run.
+- **`StatisticsMaintenanceSupport.covers`** tells the applier that the statement
+  of the partitioned table also analyzed a partition, so it runs once.
+- **`StatisticsMaintenanceSupport.sampleProblem`** rejects a `sample` that the
+  database does not have, instead of ignoring it.
+- **Permissions are checked first**, because `ANALYZE` without permission
+  succeeds with a warning.
+
+See the [public guide](../gradle-plugin/statistics-maintenance.md#postgresql).
+
 ## Housekeeping
 
 ```yaml
@@ -796,7 +817,7 @@ These are incompatible changes, allowed before 1.0 and to be listed in
 5. **Housekeeping** of run records.
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
-   extension; indexes implemented 2026-12-26), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
+   extension; implemented 2026-12-26 for indexes and 2027-01-01 for statistics), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
    `RUNSTATS`), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`).
 
 Phases 2 and 3 do not depend on each other after phase 1.

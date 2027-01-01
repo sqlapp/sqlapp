@@ -9,7 +9,7 @@
 [実装上の注記](#index-implementation-notes)を参照してください。フェーズ 5 も実装済みです
 (2026-12-26): `RUN_RECORD_DELETE` を使う `housekeeping` セクション、ホスト単位の
 `.maintenance.lock`、サマリーの `attentionRequired` です。フェーズ 4 も実装済みです
-(2027-01-01): SQL Server の `statistics` セクションです。
+(2027-01-01): SQL Server と PostgreSQL の `statistics` セクションです。
 [統計メンテナンスのガイド](../gradle-plugin/statistics-maintenance.md)と
 [実装上の注記](#statistics-implementation-notes)を参照してください。この文書の残りはまだ実装されていません。
 
@@ -53,7 +53,7 @@ sqlapp 自身の実行記録の後片付けを追加します。新しい種類�
 | パーティション | `partitions` | パーティションの DDL: 作成、切り離し、退避、削除、デフォルトパーティションからの行の移動 | 既存: PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、SAP HANA、Db2、Informix、ClickHouse、Vertica |
 | 行パージ | `rowPurge` | 期限切れの行を分割して `DELETE` | [行パージのメンテナンス](row-purge-maintenance.md)の仕様のとおり |
 | 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築） |
-| 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS` | SQL Server 2008 R2 SP2、2012 SP1 以降 |
+| 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS` または `ANALYZE` | SQL Server 2008 R2 SP2、2012 SP1 以降、PostgreSQL 10 以降 |
 | 後片付け | `housekeeping` | ローカルの実行記録ディレクトリから古い sqlapp の実行記録を削除 | すべてのデータベース(ローカルファイルのみ) |
 
 1 回の apply の中では、種類は常に次の順に実行します。
@@ -610,6 +610,24 @@ UPDATE STATISTICS [dbo].[orders] [stats_name] [WITH FULLSCAN | SAMPLE 20 PERCENT
   `statistics-<object id>.json` と、`run.json` の `statistics` セクションです。
 - **`maxDuration`** は、索引と同じく統計にも適用します。
 
+### PostgreSQL の統計 {#statistics-on-postgresql}
+
+PostgreSQL 10 以降は、次の決定に基づいて実装済みです(2027-01-01)。
+
+- **項目はテーブルごとに 1 つ。** `ANALYZE` はテーブルのすべての統計を更新するためです。統計の名前は
+  `null`、キーは `schema.table` です。
+- **パーティションテーブルも項目にする**(PostgreSQL 14 以降)。autovacuum が解析しないためです。サーバーは
+  その変更を数えないので、パーティションとそれ自体の `reltuples` の差に、パーティションの
+  `n_mod_since_analyze` を足します。
+- **PostgreSQL 18 の `ANALYZE ONLY` は使わない。** パーティションのカウンターがそのまま残り、
+  パーティションテーブルが毎回古いと判定されるためです。
+- **`StatisticsMaintenanceSupport.covers`** は、パーティションテーブルの文がパーティションも解析したことを
+  applier に伝えます。文は 1 回だけ実行されます。
+- **`StatisticsMaintenanceSupport.sampleProblem`** は、データベースにない `sample` を無視せずに拒否します。
+- **権限は先に確かめる。** 権限のない `ANALYZE` は、警告を出して成功するためです。
+
+[公開ガイド](../gradle-plugin/statistics-maintenance.md#postgresql)を参照してください。
+
 ## 後片付け {#housekeeping}
 
 ```yaml
@@ -725,7 +743,7 @@ housekeeping:
    二重に更新しません。実装済み(2027-01-01)。[実装上の注記](#statistics-implementation-notes)を参照。
 5. 実行記録の**後片付け**。
 6. 索引と統計の**対象データベースの追加**: PostgreSQL(`ANALYZE`、12 以降の
-   `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化。索引は 2026-12-26 に実装済み)、Db2
+   `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化。索引は 2026-12-26、統計は 2027-01-01 に実装済み)、Db2
    (`REORG INDEXES ... CLEANUP` または完全な `REORG INDEXES`、`RUNSTATS`)、Oracle
    (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`)。
 

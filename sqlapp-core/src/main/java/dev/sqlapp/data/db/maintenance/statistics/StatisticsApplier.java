@@ -181,7 +181,12 @@ public class StatisticsApplier {
 			}
 			List<StatisticsItemResult> results = new ArrayList<>();
 			for (StatisticsPlanItem item : items) {
-				results.add(applyItem(context, policy, table, item));
+				StatisticsMeasurement covering = item.action() != Action.UPDATE ? null
+						: results.stream().filter(r -> r.status() == Status.APPLIED).map(r -> r.item().measurement())
+								.filter(m -> context.support.covers(m, item.measurement())).findFirst().orElse(null);
+				results.add(covering == null ? applyItem(context, policy, table, item)
+						: new StatisticsItemResult(policy.id(), table, item, Status.APPLIED, null, 0, null,
+								"covered by the statement of " + covering.key()));
 			}
 			context.results.addAll(results);
 			try {

@@ -119,6 +119,12 @@ The `indexes` section of `maintenance.yaml` measures B-tree indexes with the `pg
 extension and rebuilds them with `REINDEX INDEX CONCURRENTLY` from PostgreSQL 12. See
 [index maintenance](../docs/gradle-plugin/index-maintenance.md#postgresql).
 
+## Statistics maintenance
+
+The `statistics` section of `maintenance.yaml` runs `ANALYZE` for stale tables and, from
+PostgreSQL 14, for partitioned tables, which autovacuum never analyzes. See
+[statistics maintenance](../docs/gradle-plugin/statistics-maintenance.md#postgresql).
+
 ## PostgreSQL 19
 
 PostgreSQL 19 resolves to `Postgres190` (`DialectHolder.postgreSQL190`).

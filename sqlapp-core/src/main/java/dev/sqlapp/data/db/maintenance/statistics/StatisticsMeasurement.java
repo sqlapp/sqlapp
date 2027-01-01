@@ -10,7 +10,8 @@ import java.util.Objects;
  * @param schemaName         schema of the table
  * @param tableName          table
  * @param tableId            ID of the table
- * @param name               name of the statistics
+ * @param name               name of the statistics, or {@code null} when the
+ *                           database updates all statistics of a table together
  * @param statisticsId       ID of the statistics in the table
  * @param tableRows          rows of the table now
  * @param rows               rows of the table at the last update, or
@@ -32,11 +33,10 @@ public record StatisticsMeasurement(String schemaName, String tableName, long ta
 
 	public StatisticsMeasurement {
 		Objects.requireNonNull(tableName, "tableName");
-		Objects.requireNonNull(name, "name");
 	}
 
-	/** @return the key in plans: {@code schema.table.statistics} */
+	/** @return the key in plans: {@code schema.table.statistics}, or {@code schema.table} without a name */
 	public String key() {
-		return schemaName + "." + tableName + "." + name;
+		return schemaName + "." + tableName + (name == null ? "" : "." + name);
 	}
 }

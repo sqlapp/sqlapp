@@ -44,6 +44,7 @@ class StatisticsApplierTest {
 	List<StatisticsMeasurement> underLock;
 	String unsupported;
 	String permission;
+	String sampleProblem;
 	boolean startRecordFails;
 
 	static StatisticsMeasurement stale(String name) {
@@ -74,6 +75,16 @@ class StatisticsApplierTest {
 		@Override
 		public String updatePermissionProblem(Connection connection, TableIdentity table) {
 			return permission;
+		}
+
+		@Override
+		public String sampleProblem(StatisticsPolicy.Sample sample) {
+			return sampleProblem;
+		}
+
+		@Override
+		public boolean covers(StatisticsMeasurement updated, StatisticsMeasurement other) {
+			return updated.name().equals("parent");
 		}
 
 		@Override
@@ -249,6 +260,30 @@ class StatisticsApplierTest {
 		assertEquals("42000", result.results().getFirst().sqlState());
 		assertFalse(result.isSuccessful());
 		assertTrue(events.contains("unlock 100"));
+	}
+
+	@Test
+	void statisticsCoveredByAnAppliedUpdateNeedNoStatement() throws SQLException {
+		measurements = List.of(stale("parent"), stale("a"), fresh("b"));
+		StatisticsApplyResult result = apply(null, null);
+		assertEquals(List.of(Status.APPLIED, Status.APPLIED, Status.NO_CHANGE), statuses(result));
+		assertEquals(List.of("UPDATE parent DEFAULT"), executed);
+		assertEquals("covered by the statement of dbo.orders.parent", result.results().get(1).message());
+
+		executed.clear();
+		failing.add("UPDATE parent DEFAULT");
+		assertEquals(List.of(Status.FAILED, Status.APPLIED, Status.NO_CHANGE), statuses(apply(null, null)));
+		assertEquals(List.of("UPDATE parent DEFAULT", "UPDATE a DEFAULT"), executed);
+	}
+
+	@Test
+	void aSampleTheDatabaseDoesNotHaveIsAnError() throws SQLException {
+		measurements = List.of(stale("a"));
+		sampleProblem = "no sampling option";
+		StatisticsApplyResult result = apply(null, null);
+		assertEquals(List.of(Status.VALIDATION_FAILED), statuses(result));
+		assertEquals("no sampling option", result.results().getFirst().message());
+		assertEquals(List.of(), executed);
 	}
 
 	@Test

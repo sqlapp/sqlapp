@@ -1216,7 +1216,7 @@ Index maintenance joins them for SQL Server; see
   directory.
 
 [Statistics maintenance](gradle-plugin/statistics-maintenance.md) for SQL Server
-completes the kinds:
+and PostgreSQL completes the kinds:
 
 - The `statistics` section is read instead of being rejected.
   `MaintenancePolicyFile.Policies` has the component `statistics` before
