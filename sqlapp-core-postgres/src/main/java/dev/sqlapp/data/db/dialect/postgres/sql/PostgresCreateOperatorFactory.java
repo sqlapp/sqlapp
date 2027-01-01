@@ -28,6 +28,7 @@ import dev.sqlapp.data.db.sql.AbstractCreateOperatorFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Operator;
+import dev.sqlapp.data.schemas.OperatorArgument;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -46,80 +47,122 @@ public class PostgresCreateOperatorFactory extends AbstractCreateOperatorFactory
 		return sqlList;
 	}
 
+	/**
+	 * PostgreSQL has no {@code CREATE OR REPLACE OPERATOR}. The function, the
+	 * commutator and the negator are in the schema of the operator unless they name
+	 * another one; an estimator without a schema name is found by the search path.
+	 */
 	protected void addCreateObject(final Operator obj, PostgresSqlBuilder builder) {
-		builder.create().or().replace().operator();
-		builder.name(obj).space()._add("(");
+		builder.create().operator().space();
+		addQualifiedName(obj, null, obj.getName(), builder);
+		builder.space()._add("(");
 		builder.appendIndent(1);
+		boolean first = true;
 		if (obj.getFunctionName() != null) {
-			builder.lineBreak();
+			first = separator(first, builder);
 			builder.procedure().eq();
-			if (!CommonUtils.eq(obj.getSchemaName(), obj.getFunctionSchemaName())
-					&& !CommonUtils.isEmpty(obj.getFunctionSchemaName())) {
-				builder._add(obj.getFunctionSchemaName() + ".");
-			}
-			builder._add(obj.getFunctionName());
+			addQualifiedFunctionName(obj, obj.getFunctionSchemaName(), obj.getFunctionName(), builder);
 		}
 		if (obj.getLeftArgument() != null) {
-			builder.lineBreak();
+			first = separator(first, builder);
 			builder.leftarg().eq();
-			builder._add(obj.getLeftArgument().getDataTypeName());
+			addType(obj.getLeftArgument(), builder);
 		}
 		if (obj.getRightArgument() != null) {
-			builder.lineBreak();
+			first = separator(first, builder);
 			builder.rightarg().eq();
-			builder._add(obj.getRightArgument().getDataTypeName());
+			addType(obj.getRightArgument(), builder);
 		}
-		if (obj.getCommutativeOperator() != null) {
-			builder.lineBreak();
+		if (obj.getCommutativeOperatorName() != null) {
+			first = separator(first, builder);
 			builder.commutator().eq();
-			if (!CommonUtils.eq(obj.getSchemaName(), obj.getCommutativeOperator().getSchemaName())
-					&& !CommonUtils.isEmpty(obj.getCommutativeOperator().getSchemaName())) {
-				builder.operator()._add("(" + obj.getCommutativeOperator().getSchemaName() + ".");
-				builder._add(obj.getCommutativeOperatorName() + ")");
-			} else {
-				builder._add(obj.getCommutativeOperatorName());
-			}
+			addOperatorReference(obj, obj.getCommutativeOperatorSchemaName(), obj.getCommutativeOperatorName(), builder);
 		}
-		if (obj.getNegationOperator() != null) {
-			builder.lineBreak();
+		if (obj.getNegationOperatorName() != null) {
+			first = separator(first, builder);
 			builder.negator().eq();
-			if (!CommonUtils.eq(obj.getSchemaName(), obj.getNegationOperator().getSchemaName())
-					&& !CommonUtils.isEmpty(obj.getNegationOperator().getSchemaName())) {
-				builder.operator()._add("(" + obj.getNegationOperator().getSchemaName() + ".");
-				builder._add(obj.getNegationOperatorName() + ")");
-			} else {
-				builder._add(obj.getNegationOperatorName());
-			}
+			addOperatorReference(obj, obj.getNegationOperatorSchemaName(), obj.getNegationOperatorName(), builder);
 		}
-		if (obj.getRestrictFunction() != null) {
-			builder.lineBreak();
+		if (obj.getRestrictFunctionName() != null) {
+			first = separator(first, builder);
 			builder.restrict().eq();
-			if (!CommonUtils.eq(obj.getSchemaName(), obj.getRestrictFunction().getSchemaName())
-					&& !CommonUtils.isEmpty(obj.getRestrictFunction().getSchemaName())) {
-				builder._add(obj.getRestrictFunction().getSchemaName() + ".");
-			}
-			builder._add(obj.getRestrictFunctionName());
+			addEstimator(obj.getRestrictFunctionSchemaName(), obj.getRestrictFunctionName(), builder);
 		}
-		if (obj.getJoinFunction() != null) {
-			builder.lineBreak();
+		if (obj.getJoinFunctionName() != null) {
+			first = separator(first, builder);
 			builder.join().eq();
-			if (!CommonUtils.eq(obj.getSchemaName(), obj.getJoinFunction().getSchemaName())
-					&& !CommonUtils.isEmpty(obj.getJoinFunction().getSchemaName())) {
-				builder._add(obj.getJoinFunction().getSchemaName() + ".");
-			}
-			builder._add(obj.getJoinFunctionName());
+			addEstimator(obj.getJoinFunctionSchemaName(), obj.getJoinFunctionName(), builder);
 		}
 		if (obj.isHashes()) {
-			builder.lineBreak();
+			first = separator(first, builder);
 			builder.hashes();
 		}
 		if (obj.isMerges()) {
-			builder.lineBreak();
+			first = separator(first, builder);
 			builder.merges();
 		}
 		builder.appendIndent(-1);
 		builder.lineBreak();
 		builder._add(")");
+	}
+
+	private static boolean separator(boolean first, PostgresSqlBuilder builder) {
+		if (!first) {
+			builder._add(",");
+		}
+		builder.lineBreak();
+		return false;
+	}
+
+	/** A type that the dialect knows has no name of its own, only a data type. */
+	static void addType(OperatorArgument argument, PostgresSqlBuilder builder) {
+		if (CommonUtils.isEmpty(argument.getDataTypeName())) {
+			builder.typeDefinition(argument);
+		} else {
+			builder._add(argument.getDataTypeName());
+		}
+	}
+
+	/** An operator name is never quoted. */
+	private void addQualifiedName(Operator obj, String schemaName, String name, PostgresSqlBuilder builder) {
+		addSchemaName(obj, schemaName, builder);
+		builder._add(name);
+	}
+
+	private void addOperatorReference(Operator obj, String schemaName, String name, PostgresSqlBuilder builder) {
+		if (isQualified(obj, schemaName)) {
+			builder._add("OPERATOR(");
+			addQualifiedName(obj, schemaName, name, builder);
+			builder._add(")");
+		} else {
+			builder._add(name);
+		}
+	}
+
+	private void addQualifiedFunctionName(Operator obj, String schemaName, String name, PostgresSqlBuilder builder) {
+		addSchemaName(obj, schemaName, builder);
+		builder._add(getDialect().quote(name));
+	}
+
+	private void addEstimator(String schemaName, String name, PostgresSqlBuilder builder) {
+		if (!CommonUtils.isEmpty(schemaName)) {
+			builder._add(getDialect().quote(schemaName))._add(".");
+		}
+		builder._add(getDialect().quote(name));
+	}
+
+	private void addSchemaName(Operator obj, String schemaName, PostgresSqlBuilder builder) {
+		if (isQualified(obj, schemaName)) {
+			String name = CommonUtils.isEmpty(schemaName) ? obj.getSchemaName() : schemaName;
+			builder._add(getDialect().quote(name))._add(".");
+		}
+	}
+
+	private boolean isQualified(Operator obj, String schemaName) {
+		if (CommonUtils.isEmpty(schemaName) || CommonUtils.eq(obj.getSchemaName(), schemaName)) {
+			return getOptions().isDecorateSchemaName() && !CommonUtils.isEmpty(obj.getSchemaName());
+		}
+		return true;
 	}
 
 }

@@ -337,7 +337,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 	@Override
 	public OperatorArgument getRightArgument() {
 		if (this.rightArgument != null) {
-			this.leftArgument.setParent(this);
+			this.rightArgument.setParent(this);
 		}
 		return rightArgument;
 	}
@@ -349,7 +349,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 		}
 		this.rightArgument = rightArgument;
 		if (this.rightArgument != null) {
-			this.leftArgument.setDialect(this.getDialect());
+			this.rightArgument.setDialect(this.getDialect());
 			this.rightArgument.setParent(this);
 		}
 		renewParent();

@@ -195,6 +195,19 @@ privileges. Extension configuration-table data is not part of metadata export.
 Dedicated HTML object pages and a portable shared object model remain separate
 work; the payload remains accessible through the Schema specifics.
 
+## Operators
+
+Operators use the shared `Operator` model, not `PostgresSchemaObject`. The reader
+keeps prefix and postfix operators, the element type of array arguments
+(`int4[]`), the schemas of the function, commutator and negator, and the HASHES
+and MERGES flags. The CREATE factory emits `CREATE OPERATOR` without `OR REPLACE`,
+which PostgreSQL does not have, so creating an operator that exists fails. The
+DROP factory names both argument types and uses `NONE` for a missing one.
+
+`PostgresOperatorRoundTripDockerTest` reads operators, restores them from XML,
+drops and creates them, and compares `pg_operator` on PostgreSQL 10.23 and 18.4.
+It does not cover operator classes and families.
+
 ## Native partitions
 
 A partition (a table with a `PartitionParent`) is created with

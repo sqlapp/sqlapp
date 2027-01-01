@@ -20,6 +20,8 @@
 package dev.sqlapp.data.schemas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 import java.io.StringReader;
 
@@ -114,6 +116,25 @@ public class OperatorTest extends AbstractDbObjectTest<Operator> {
 		operator.setRestrictFunctionSchemaName("s4").setRestrictFunctionName("eqsel");
 		operator.setJoinFunctionSchemaName("s5").setJoinFunctionName("eqjoinsel");
 		assertReferences(operator);
+	}
+
+	@Test
+	public void prefixOperatorHasOnlyARightArgument() throws Exception {
+		Catalog catalog = new Catalog("db");
+		Schema schema = new Schema("app");
+		catalog.getSchemas().add(schema);
+		Operator operator = new Operator("!!!");
+		schema.getOperators().add(operator);
+		operator.setRightArgument(new OperatorArgument("int4[]"));
+		assertPrefix(operator);
+		Catalog read = SchemaUtils.readXml(new StringReader(catalog.asXml()));
+		assertPrefix(read.getSchemas().get("app").getOperators().get(0));
+	}
+
+	private static void assertPrefix(Operator operator) {
+		assertNull(operator.getLeftArgument());
+		assertEquals("int4[]", operator.getRightArgument().getDataTypeName());
+		assertSame(operator, operator.getRightArgument().getParent());
 	}
 
 	private static void assertReferences(Operator operator) {
