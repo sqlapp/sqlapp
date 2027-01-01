@@ -18,7 +18,9 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
  * Reads TiDB 7.6 and later check constraints from
  * {@code information_schema.TIDB_CHECK_CONSTRAINTS}. TiDB does not list CHECK
  * constraints in {@code TABLE_CONSTRAINTS}, which the MySQL reader joins, and
- * reports no {@code ENFORCED} state.
+ * reports no {@code ENFORCED} state. Exception to batched retrieval: one
+ * {@code SHOW CREATE TABLE} per table with CHECKs supplies that missing state;
+ * no supported bulk catalog exposes it. Tables without CHECKs cost no extra query.
  */
 public class TiDbCheckConstraintReader extends CheckConstraintReader {
 	/**
@@ -45,6 +47,30 @@ public class TiDbCheckConstraintReader extends CheckConstraintReader {
 				result.add(constraint);
 			}
 		});
+		if (result.isEmpty()) return result;
+		var tables = new java.util.LinkedHashMap<List<String>, List<CheckConstraint>>();
+		for (var constraint : result) {
+			tables.computeIfAbsent(List.of(constraint.getSchemaName(), constraint.getTableName()),
+					key -> new ArrayList<>()).add(constraint);
+		}
+		try (var statement = connection.createStatement()) {
+			for (var entry : tables.entrySet()) {
+				String name = TiDbCheckConstraintDdl.quote(entry.getKey().get(0)) + "."
+						+ TiDbCheckConstraintDdl.quote(entry.getKey().get(1));
+				try (var rows = statement.executeQuery("SHOW CREATE TABLE " + name)) {
+					if (!rows.next()) throw new SQLException("No SHOW CREATE TABLE result for " + name);
+					String ddl = rows.getString(2);
+					for (var constraint : entry.getValue()) {
+						Boolean enforced = TiDbCheckConstraintDdl.enforced(ddl, constraint);
+						if (enforced == null) throw new SQLException("TiDB CHECK definition changed while reading "
+								+ name + ": " + constraint.getName());
+						constraint.setEnforced(enforced);
+					}
+				}
+			}
+		} catch (SQLException failure) {
+			throw new IllegalStateException("Failed to read TiDB CHECK enforcement with SHOW CREATE TABLE", failure);
+		}
 		return result;
 	}
 }

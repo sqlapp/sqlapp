@@ -50,7 +50,7 @@ sqlapp 自身の実行記録の後片付けを追加します。新しい種類�
 |---|---|---|---|
 | パーティション | `partitions` | パーティションの DDL: 作成、切り離し、退避、削除、デフォルトパーティションからの行の移動 | 既存: PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、SAP HANA、Db2、Informix、ClickHouse、Vertica |
 | 行パージ | `rowPurge` | 期限切れの行を分割して `DELETE` | [行パージのメンテナンス](row-purge-maintenance.md)の仕様のとおり |
-| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、MariaDB 10.5以降（明示的なInnoDB再構築） |
+| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築） |
 | 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS` | SQL Server 2008 R2 SP2、2012 SP1 以降 |
 | 後片付け | `housekeeping` | ローカルの実行記録ディレクトリから古い sqlapp の実行記録を削除 | すべてのデータベース(ローカルファイルのみ) |
 
@@ -335,6 +335,13 @@ TABLE項目を1件作り、INPLACEとNONE／EXCLUSIVEを明示してALTER TABLE 
 文書化した例外です。IDの楽観的検査と協調ロックを使うため、外部DDLの調整が必要です。
 指標は未測定でnullとして出力します。必須の未対応設定は拒否し、自動ロック強化や再試行はしません。
 制限は[公開ガイド](../gradle-plugin/index-maintenance.md#mariadb)を参照してください。
+
+MySQL 5.7以降でも、明示的なInnoDB表全体の再構築に対応します。5.7のリーダーは
+INNODB_SYS_TABLESを使い、8.0以降はINNODB_TABLESへ差し替えます。5.7専用の索引セッションは
+サーバーID、協調ロック、メタデータロック/JDBCタイムアウトを再利用し、原子的DDLは保証しません。
+新しい版のセッション動作は維持します。同名一時表はSHOW CREATE TABLEで確認し、呼び出し側の
+SQLモードは変えません。圧縮された大小文字対応形式のファイル名は明示的に拒否します。
+他のMySQL派生製品では有効にしません。[対応範囲と必要権限](../gradle-plugin/index-maintenance.md#mysql)を参照してください。
 
 ### 索引の判定 {#index-decision}
 

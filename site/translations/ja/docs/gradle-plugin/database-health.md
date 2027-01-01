@@ -12,8 +12,12 @@
 
 対応するデータベース:
 
-- **PostgreSQL 10 以降。** Aurora、AlloyDB、EDB、YugabyteDB、CockroachDB など、PostgreSQL を基にした
+- **PostgreSQL 10 以降。** Aurora、AlloyDB、EDB、YugabyteDB など、PostgreSQL を基にした
   製品には対応していません。
+- **CockroachDB 24.3 以降。** v24.3.39 と v25.4.24 で試験済みです。シーケンスの利用状況
+  (`HLT001`、`HLT002`)、無効な索引 (`HLT003`)、未検証の制約 (`HLT008`) を検査します。
+  周回 (`HLT006`、`HLT007`)、パーティション索引のアタッチ (`HLT005`)、
+  `NOT ENFORCED` (`HLT009`) は CockroachDB には適用しません。
 - **SQL Server 2016 以降と Azure SQL。** SQL Server 2017 と 2022 で試験済みです。SQL Server 2016 と
   Azure SQL では試験していません。
 - **MySQL 5.7 以降。** 5.7、8.0、8.4、9 で試験済みです。Aurora MySQL、OceanBase など
@@ -51,13 +55,13 @@ checkDatabaseHealth {
 |---|---|---|---|
 | `HLT001` | シーケンスまたは IDENTITY 列の値を `warnAtPercent` 以上使っている | `WARNING` | すべて |
 | `HLT002` | 値を `errorAtPercent` 以上使っている、または残りがない | `ERROR` | すべて |
-| `HLT003` | 索引が無効(invalid)である。並行操作が完了しなかった、または Oracle で索引が `UNUSABLE` か、その関数が有効でない | `ERROR` | PostgreSQL、Oracle |
+| `HLT003` | 索引が無効(invalid)である。並行操作が完了しなかった、または Oracle で索引が `UNUSABLE` か、その関数が有効でない | `ERROR` | PostgreSQL、CockroachDB、Oracle |
 | `HLT004` | 索引が無効化(disabled)されている | `WARNING` | SQL Server、MySQL(MyISAM)、MariaDB(MyISAM、Aria) |
 | `HLT005` | パーティションテーブルの索引に、アタッチされていないパーティションがある | `INFO` | PostgreSQL |
 | `HLT006` | トランザクション ID またはマルチトランザクション ID を `wraparoundWarnAtPercent` 以上使っている | `WARNING` | PostgreSQL |
 | `HLT007` | 同じく `wraparoundErrorAtPercent` 以上使っている | `ERROR` | PostgreSQL |
-| `HLT008` | 制約が検証されていない。既存の行が違反している可能性がある | `WARNING` | PostgreSQL、SQL Server、Oracle |
-| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | MariaDB と TiDB 以外のすべて。MySQL では 8.0.16 以降の CHECK 制約 |
+| `HLT008` | 制約が検証されていない。既存の行が違反している可能性がある | `WARNING` | PostgreSQL、CockroachDB、SQL Server、Oracle |
+| `HLT009` | 制約が無効化されている、または `NOT ENFORCED` である。どの行も検査されない | `INFO` | MariaDB、TiDB、CockroachDB 以外のすべて。MySQL では 8.0.16 以降の CHECK 制約 |
 
 シーケンスの上限は、シーケンス自身の範囲と、値を入れる列の型の範囲のうち最も狭いものです。`integer` 列に
 値を入れる `bigint` シーケンスは、列の上限に近づいた時点で報告します。分かるのは `DEFAULT` がその
@@ -140,9 +144,9 @@ MySQL は、`foreign_key_checks = 0` でロードした後などに、既存の�
 検査できなかったものは「判定不能」として報告します。`checkSchemaDrift` や `diagnoseDdlRisk` と違い、
 既定でタスクは失敗します。
 
-- **PostgreSQL:** シーケンスの最終値を読むには、そのシーケンスの `SELECT` または `USAGE` が必要です。
-  ロール `pg_read_all_data`(PostgreSQL 14 以降)があれば、全シーケンスを読めます。索引、制約、周回のルールに
-  権限は不要です。
+- **PostgreSQL と CockroachDB:** シーケンスの最終値を読むには、そのシーケンスの `SELECT` または `USAGE` が必要です。
+  PostgreSQL 14 以降では、ロール `pg_read_all_data` があれば全シーケンスを読めます。
+  索引、制約、PostgreSQL の周回のルールに権限は不要です。
 - **SQL Server:** カタログビューは、ユーザーに見えないオブジェクトをエラーなしで省きます。データベースの
   `VIEW DEFINITION` を付与してください。ほかの権限は不要です。
 - **SQL Server:** 列のデフォルトがスキーマなしでシーケンスを参照し、同じ名前のシーケンスが複数の

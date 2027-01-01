@@ -26,7 +26,8 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 
 	/**
 	 * Documentation-verified single-row {@code MERGE INTO ... USING (SELECT CAST(...) FROM SYSIBM.SYSDUMMY1)}
-	 * (IBM i 7.4–7.6 and Db2 for z/OS 12 FL500+ / 13; not verified against a live server).
+	 * (IBM i 7.4–7.6 and Db2 for z/OS 12 FL500+ / 13). IBM i 7.5 is exercised by
+	 * the IBM i external suite; other host targets remain documentation-verified.
 	 */
 	@Override
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
@@ -35,7 +36,8 @@ public abstract class AbstractDb2HostDialect extends Db2 {
 
 	/**
 	 * Documentation-verified {@code SELECT COUNT_BIG(*) FROM (...) sqlapp_count}
-	 * wrapper (IBM i 7.4–7.6 and Db2 for z/OS 12 / 13; not verified against a live server).
+	 * wrapper (IBM i 7.4–7.6 and Db2 for z/OS 12 / 13). IBM i 7.5 is exercised by
+	 * the IBM i external suite; other host targets remain documentation-verified.
 	 */
 	@Override
 	public CountSqlSyntax getCountSqlSyntax() {

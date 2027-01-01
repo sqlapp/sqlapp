@@ -30,6 +30,11 @@ import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.RunLockHolders;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlan;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionRunRecorder;
 import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
@@ -309,6 +314,73 @@ public class OraclePartitionApplySupport implements PartitionApplySupport {
 			return create;
 		}
 		return checkLockTablePrivilege(connection, parent.schemaName(), parent.tableName());
+	}
+
+	@Override
+	public PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent, PartitionPolicy policy,
+			String partitionSchemaName) throws SQLException {
+		if (policy == null || policy.expiry() == null
+				|| policy.expiry().action() != PartitionExpiry.Action.DROP_PARTITION) {
+			return checkDetachPermissions(connection, parent, partitionSchemaName);
+		}
+		return checkTablePrivilege(connection, parent.schemaName(), "ALTER ANY TABLE");
+	}
+
+	@Override
+	public String validateBeforeExpiry(Connection connection, TableIdentity parent, PartitionPolicy policy,
+			PartitionPlan plan, PlannedPartition target) throws SQLException {
+		if (policy == null || policy.expiry() == null
+				|| policy.expiry().action() != PartitionExpiry.Action.DROP_PARTITION) {
+			return null;
+		}
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT COUNT(*) FROM ALL_TAB_PARTITIONS WHERE UPPER(TABLE_OWNER) = UPPER(?) AND UPPER(TABLE_NAME) = UPPER(?)")) {
+			ps.setString(1, parent.schemaName());
+			ps.setString(2, parent.tableName());
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next() && rs.getInt(1) <= 1) {
+					return "Cannot drop the only remaining partition " + target.name() + " on " + parent.schemaName()
+							+ "." + parent.tableName();
+				}
+			}
+		}
+		return null;
+	}
+
+	@Override
+	public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+			PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+			throws SQLException {
+		if (action != PartitionExpiry.Action.DROP_PARTITION) {
+			PartitionApplySupport.super.executeExpiry(connection, parent, action, expiry, lockTimeout,
+					statementTimeout, executed);
+			return;
+		}
+		if (expiry.sql().isEmpty()) {
+			throw new SQLException("No SQL generated for Oracle DROP_PARTITION of " + expiry.name());
+		}
+		Integer timeout = detachTimeouts.get(connection);
+		int querySecs = timeout != null && timeout > 0 ? timeout : queryTimeoutSeconds(statementTimeout);
+		for (SqlOperation op : expiry.sql()) {
+			try (Statement st = connection.createStatement()) {
+				if (querySecs > 0) {
+					st.setQueryTimeout(querySecs);
+				}
+				st.execute(op.getSqlText());
+			}
+			executed.add(op.getSqlText());
+		}
+	}
+
+	@Override
+	public PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, TableIdentity parent,
+			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, boolean uncertain)
+			throws SQLException {
+		if (action != PartitionExpiry.Action.DROP_PARTITION
+				|| partitionExists(connection, parent.schemaName(), parent.tableName(), target.name())) {
+			return PartitionExpiryResult.Status.NEEDS_REVIEW;
+		}
+		return uncertain ? PartitionExpiryResult.Status.VERIFIED_APPLIED : PartitionExpiryResult.Status.APPLIED;
 	}
 
 	@Override

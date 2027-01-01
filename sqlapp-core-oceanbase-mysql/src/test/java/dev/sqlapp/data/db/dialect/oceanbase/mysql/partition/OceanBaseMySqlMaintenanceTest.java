@@ -44,7 +44,8 @@ class OceanBaseMySqlMaintenanceTest {
 	void partitionDdlSupportsCreateRangeAndDropPartitionOnly() {
 		OceanBaseMySqlPartitionDdlFactory factory = new OceanBaseMySqlPartitionDdlFactory();
 		assertEquals(
-				Set.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DROP_PARTITION, PartitionOperation.INITIALIZE),
+				Set.of(PartitionOperation.CREATE_RANGE, PartitionOperation.DROP_PARTITION, PartitionOperation.INITIALIZE,
+						PartitionOperation.INITIALIZE_HASH_SUBPARTITION),
 				factory.supportedOperations());
 		assertFalse(factory.finishesPendingDetaches());
 		assertTrue(factory.upperBoundsOnly());
@@ -113,7 +114,7 @@ class OceanBaseMySqlMaintenanceTest {
 	}
 
 	@Test
-	void subpartitioningRemainsUnsupportedOnOceanBase() {
+	void supportsHashAndKeySubpartitionInitializationAndDropPartitionExpiryOnOceanBase() {
 		var dialect = new OceanBaseMySql43();
 		var catalog = new dev.sqlapp.data.schemas.Catalog("shop");
 		catalog.setDialect(dialect);
@@ -142,9 +143,38 @@ class OceanBaseMySqlMaintenanceTest {
 				t -> dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.EmptyTableCheck.ofEmpty());
 		var result = dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance.plan(catalog, List.of(policy), opts)
 				.results().getFirst();
-		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult.Status.UNSUPPORTED,
-				result.status());
-		assertTrue(result.issues().stream().anyMatch(
-				i -> i.code() == dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code.UNSUPPORTED_OPERATION));
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult.Status.CHANGES, result.status(),
+				() -> result.issues().toString());
+		String initSql = result.plan().initialization().sql().getFirst().getSqlText();
+		assertTrue(initSql.contains("SUBPARTITION BY KEY (`tenant_id`) SUBPARTITIONS 4"), initSql);
+
+		// Existing KEY subpartitioned table supports ahead ADD PARTITION and DROP_PARTITION expiry
+		Partitioning part = new Partitioning(PartitioningType.RangeColumns);
+		part.getPartitioningColumns().add("created_at");
+		part.setSubPartitioningType(PartitioningType.Key);
+		part.getSubPartitioningColumns().add("tenant_id");
+		var pOld = new dev.sqlapp.data.schemas.Partition("events_p202603").setHighValue("'2026-04-01 00:00:00'");
+		var pCur = new dev.sqlapp.data.schemas.Partition("events_p202606").setHighValue("'2026-07-01 00:00:00'");
+		for (int i = 0; i < 4; i++) {
+			pOld.getSubPartitions().add(new dev.sqlapp.data.schemas.SubPartition("events_p202603sp" + i));
+			pCur.getSubPartitions().add(new dev.sqlapp.data.schemas.SubPartition("events_p202606sp" + i));
+		}
+		part.getPartitions().add(pOld);
+		part.getPartitions().add(pCur);
+		events.setPartitioning(part);
+
+		var dropPolicy = new dev.sqlapp.data.db.maintenance.partition.PartitionPolicy("events-monthly", "shop", "events",
+				dev.sqlapp.data.db.maintenance.partition.PartitionInterval.MONTH, java.time.ZoneId.of("UTC"), 1, 2, null,
+				dev.sqlapp.data.db.maintenance.partition.PartitionExpiry.dropPartition(1), null, null, null,
+				"created_at", null, new dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy(
+						dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		var dropRes = dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance
+				.plan(catalog, List.of(dropPolicy), opts).results().getFirst();
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult.Status.CHANGES, dropRes.status(),
+				() -> dropRes.issues().toString());
+		assertEquals(1, dropRes.plan().creates().size());
+		assertEquals(1, dropRes.plan().expiries().size());
+		assertEquals("ALTER TABLE `shop`.`events` DROP PARTITION `events_p202603`",
+				dropRes.plan().expiries().getFirst().sql().getFirst().getSqlText());
 	}
 }

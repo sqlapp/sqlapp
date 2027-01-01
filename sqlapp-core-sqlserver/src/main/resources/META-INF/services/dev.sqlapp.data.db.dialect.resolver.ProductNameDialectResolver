@@ -1,1 +1,2 @@
 dev.sqlapp.data.db.dialect.sqlserver.resolver.SqlServerDialectResolver
+dev.sqlapp.data.db.dialect.sqlserver.resolver.AzureSqlDatabaseDialectResolver

@@ -22,6 +22,35 @@ GUI **ジョブ設定→挿入方法（詳細）** はこのフィールドを�
 
 既存の YAML はフィールドを省略できますが、以前の Java コンストラクターは引き続き使用できます。 `TransferJobConfiguration` は、`insertMethod` レコード コンポーネントを追加します。 Java レコード分解パターンには追加コンポーネントが含まれている必要があります。
 
+## MySQLの検証付きテーブル置換 {#mysql-verified-table-replacement}
+
+MySQL 8.0.3以降は、既存のJDBC_DIRECTのレビュー・実行エントリーポイントでTABLE_REPLACEに
+対応します。1つのSchema内にある永続・非パーティションInnoDB表を事前に用意し、ターゲットの
+JDBC URLでデフォルトのデータベースを選択してください。
+
+```yaml
+targetPreparation: TABLE_REPLACE
+schemaMode: REQUIRE_EXISTING
+verify: true
+```
+
+ネイティブのLIKEでステージを作り、全ステージをコピー・検証してから、各ターゲットとステージを
+原子的に交換します。全表の公開後だけ、記録したIDで検査して削除します。システムSchema、双方向のFK関係、トリガー、
+CHECK、同名一時表、未対応の名前形式は拒否します。MySQLは複製時にCHECK名を生成し直すため、
+ここでは黙って変更しません。ネイティブのトランザクション状態を確認するため、JdbcConnectionへの
+unwrapに対応するConnector/JとUTF-8/utf8mb4が必要です。自動コミットを有効にし、手動・XAを含む
+トランザクションが開始されていない状態で使います。PROCESS、直接付与したSELECT/TRIGGERによる
+メタデータ可視性と、ランダムなステージ名を含めたCREATE/ALTER/DROP/INSERT権限が必要です。
+
+既存の公開ジャーナルと表ごとのOutcomeが復旧の証拠を保持します。コピー・検証の失敗ではターゲットを
+置換せずステージを残します。公開の失敗では一部だけ完了したり結果が不確実になったりするため、
+両方の名前とIDを保持し、ジャーナルとサーバーを確認してから改めてレビューしてください。
+ジョブ全体のロールバックや失敗時の自動削除はありません。外部の書き込みとDDLを停止・調整し、
+接続先を1サーバーに固定してください。協調ロックと楽観的なID/DDL検査は任意のDDLを排除しません。
+セッションのモード、引用符、タイムゾーン、メタデータロックの待機時間は復元します。
+STAGED_REPLACEと派生製品の対応は変わりません。
+[対応範囲と必要権限の詳細](../../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
+
 ## MariaDBの検証付きテーブル置換 {#mariadb-verified-table-replacement}
 
 MariaDB 10.6.1以降で、既存のJDBC_DIRECT経路による検証付きのテーブル単位の置換に対応します。
@@ -501,7 +530,7 @@ TiDB も、ターゲット接続に `tidb.assumeWritesStopped=true` を明示し
 ターゲットの行変更はトランザクションにまとめますが、外部の停止の強制や表構造の原子的な置換は行いません。
 レビュー SQL は前提を何もしないコメントとして記録します。[TiDB の条件](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
-対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
 
 DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
 
@@ -600,3 +629,28 @@ String、Nullable(String) と LowCardinality ラッパーを hex で読み、Jav
 不正な UTF-8 は値やキーをログに出さずエラーにします。検証では復号後のテキストを
 比較します。元の Schema は別に保持します。FixedString と入れ子の String は
 ネイティブのバイナリ表現を維持し、対象外と報告します。
+
+## SQL Serverのステージング後の行置換 {#sql-server-staged-row-replacement}
+
+SQL Server 2005以降では、既存の検証付きJDBC・ファイル転送で
+targetPreparation: STAGED_REPLACEを利用できます。既存のテーブル、索引、権限、制約を
+維持して行を置換します。テーブル構造の交換やTABLE_REPLACEへの対応ではありません。
+最終トランザクションは空テーブルを含めTABLOCKX/HOLDLOCKロックを名前順に取得し、
+子から親の順に削除して、親から子の順に挿入します。通常の同時書き込みはトランザクションの
+終了まで待機します。NOLOCKによるダーティリードは保証の対象外です。
+
+ステージのCREATE/DROP、対象のSELECT/DELETE/INSERTに加え、データベースの
+VIEW DEFINITION権限が必要です。カタログ検証は集合単位の1クエリで行い、ロック取得後に
+再検証します。スキーマ名とテーブル名はカタログの表記に合わせてください。
+無効化されたものも含むユーザートリガー、computed/rowversion列、indexed viewへの依存、
+レプリケーション、CDC/change tracking、FileTable、メモリ最適化、temporal履歴、RLS、
+外部ストレージ、graph、ledgerを持つテーブルは拒否します。通常の外部キーは共通の依存順序と
+対象外参照の検証を利用します。ロールバックしてもidentityの採番は進み得ます。
+ネイティブbulkとJDBC_BATCHは制約検査と呼び出し側のトランザクションを維持します。
+共通のステージ作成処理は、CREATEの後で、その新規テーブルに操作メタデータが紐づく
+ALTERだけを許可します。最終投入には実行器のINSERT用の制約・トリガー設定を使います。
+
+このプロバイダーはSQL Server 2000、Azure SQL Database、SAP ASEでは有効になりません。
+Managed InstanceはSQL Serverの製品経路を利用しますが未検証です。この機能では
+SQL Server 2005–2016、2019、2022も未検証です。Docker検証の結果はSQL Serverモジュールの
+READMEに記載します。

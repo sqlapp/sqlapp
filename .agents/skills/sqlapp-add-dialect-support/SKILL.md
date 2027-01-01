@@ -1,11 +1,22 @@
 ---
 name: sqlapp-add-dialect-support
-description: Extend an existing sqlapp feature to another database or version, for example slow query report, index usage report, health check, row purge, partition maintenance or index maintenance. Covers the reader or support class, version gate, derived products, unit and Docker tests, compatibility matrix and translations. Use for requests such as "reportIndexUsageをDb2に対応して", "MariaDBでもslow queryを使えるようにして" or "support row purge on Vertica". Not for reviewing a dialect (sqlapp-dialect-review) or adding a new Gradle task (sqlapp-add-gradle-task).
+description: Enhance a sqlapp database Dialect's metadata readers or extend an existing feature to another database or version, such as slow query reports, health checks or maintenance. Covers metadata fidelity, version gates, derived products, tests and documentation. Use for requests such as "Dialectのメタデータ取得を改善して", "reportIndexUsageをDb2に対応して" or "support row purge on Vertica". Not for reviewing a dialect (sqlapp-dialect-review) or adding a new Gradle task (sqlapp-add-gradle-task).
 metadata:
   internal: true
 ---
 
 # Extend a feature to another database
+
+## Metadata reader enhancements
+
+For metadata reader changes, read
+[the metadata checklist](references/metadata-checklist.md) before implementation.
+Identify the affected readers, shared Schema properties, SQL factories and tests;
+follow the metadata through Schema XML and DDL recreation. Apply the relevant
+checklist cases to implementation and regression tests. Check the version resolver
+and derived Dialects, and report API/model changes and unverified DB versions.
+The feature-hook workflow below applies when extending an optional feature;
+metadata improvements do not require introducing such a hook.
 
 The feature already has a database-independent part in `sqlapp-core` and a hook in
 `Dialect` that returns `null` for "not supported". The work is one implementation in the

@@ -44,6 +44,38 @@ Existing YAML may omit the field, and the prior Java constructors remain
 available. `TransferJobConfiguration` adds an `insertMethod` record component;
 Java record deconstruction patterns must include the additional component.
 
+## MySQL verified table replacement {#mysql-verified-table-replacement}
+
+MySQL 8.0.3+ supports TABLE_REPLACE through the existing JDBC_DIRECT review/execute
+entry point. Use existing permanent, unpartitioned InnoDB targets in one schema,
+with a default database selected in the target JDBC URL:
+
+```yaml
+targetPreparation: TABLE_REPLACE
+schemaMode: REQUIRE_EXISTING
+verify: true
+```
+
+The workflow creates native LIKE stages, copies and verifies every stage, then
+atomically exchanges each target and stage and performs recorded-ID cleanup only
+after all tables publish. System schemas, FK relationships in either direction, triggers, CHECKs,
+temporary shadows and unsupported name encodings are refused. MySQL regenerates
+CHECK names when cloning; they are not silently changed here. Connector/J with
+JdbcConnection unwrapping and UTF-8/utf8mb4 is required to verify native transaction
+state. Auto-commit must be enabled without an active manual or XA transaction.
+PROCESS and directly granted SELECT/TRIGGER metadata visibility are needed, plus
+CREATE/ALTER/DROP/INSERT permissions covering random stage names.
+
+The existing publication journal and per-table Outcome retain recovery evidence.
+Copy/verification failure retains stages without replacing targets. A publication
+failure can be partial or uncertain: retain both names/IDs, inspect the journal
+and server, then perform a fresh review. There is no job-wide rollback or automatic
+failure cleanup. Stop/coordinate writers and DDL externally, and pin one server;
+advisory locks and optimistic ID/DDL guards do not fence arbitrary DDL. Session
+mode, quoting, time zone and metadata-lock timeout are restored. STAGED_REPLACE
+and derived-product support are unchanged. See the
+[full scope and permissions](../../sqlapp-core-mysql/README.md#verified-table-replacement).
+
 ## MariaDB verified table replacement {#mariadb-verified-table-replacement}
 
 MariaDB 10.6.1+ supports verified per-table replacement with the existing
@@ -1465,7 +1497,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1685,3 +1717,31 @@ String, Nullable(String) and their LowCardinality wrappers are read as hex and
 decoded in Java. Invalid UTF-8 fails without logging values or keys. Verification
 compares decoded text. Original source Schema is retained separately; FixedString
 and nested String retain native binary semantics and are reported as excluded.
+
+## SQL Server staged row replacement
+
+SQL Server 2005+ supports targetPreparation: STAGED_REPLACE through the existing
+verified JDBC/file transfer workflow. This replaces rows, preserving the target
+object, indexes, grants and constraints; it does not exchange table structures or
+implement TABLE_REPLACE. The final transaction obtains TABLOCKX/HOLDLOCK locks in
+stable name order, including empty tables, and deletes children before parents,
+then inserts parents before children. Ordinary concurrent writers wait until the
+transaction ends. Dirty readers using NOLOCK are outside this guarantee.
+
+Database VIEW DEFINITION is required in addition to staging CREATE/DROP and target
+SELECT/DELETE/INSERT privileges. Catalog validation uses one set-based query and
+runs again after locking. Use exact catalog spelling for schema/table names.
+Tables with user triggers (including disabled triggers), computed/rowversion
+columns, indexed-view dependencies, replication, CDC/change tracking, FileTable,
+memory optimization, temporal history, RLS, external storage, graph or ledger
+features are rejected. Ordinary foreign keys use the shared dependency ordering
+and out-of-scope reference checks. Identity allocation can advance after rollback.
+Native bulk and JDBC_BATCH retain constraint checking and transaction ownership.
+The shared staging path accepts ALTER follow-ups only after CREATE and only when
+the operation metadata belongs to that newly created table. Final insertion uses
+the executor's INSERT constraint/trigger defaults.
+
+SQL Server 2000, Azure SQL Database and SAP ASE are not enabled by this provider.
+Managed Instance uses the SQL Server product path but has not been verified.
+SQL Server 2005–2016, 2019 and 2022 have not been run for this feature. Docker
+verification is recorded in the SQL Server module README.

@@ -15,10 +15,69 @@ contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, [PostgreSQL 10 and later](#postgresql), and [MariaDB 10.5+](#mariadb). Every other
+Managed Instance, [PostgreSQL 10 and later](#postgresql), [MySQL 5.7+](#mysql), and [MariaDB 10.5+](#mariadb). Every other
 database, including SQL Server 2000 and the products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
+
+## MySQL {#mysql}
+
+MySQL 5.7+ supports explicit whole-table rebuilds through the existing
+planMaintenance/applyMaintenance workflow. Use explicit tables and strategy
+REBUILD; threshold policies and measurement-only settings are rejected.
+Each permanent, unpartitioned InnoDB table produces one TABLE item with a null
+index name. Fragmentation, page count and density remain unknown/null; DATA_FREE
+is not used as a fragmentation estimate. No extra task or mandatory option is added.
+
+```yaml
+indexes:
+  - id: selected-tables
+    tables: [app.orders]
+    strategy: REBUILD
+```
+
+Online rebuilds use ALTER TABLE ... FORCE, ALGORITHM=INPLACE, LOCK=NONE.
+Unsupported shapes, including FULLTEXT cases, fail without retrying with stronger
+locks or COPY. With rebuild.online: OFF the lock is EXCLUSIVE and
+INDEX_REBUILD_OFFLINE must be allowed. Short metadata locks still occur.
+REORGANIZE, resumable rebuilds and SQL Server tuning options are unsupported.
+Other engines, views, partitioned tables and session temporary shadows are refused.
+ASCII, quoted punctuation and uncased Unicode names such as Japanese are supported,
+including reserved filename suffixes such as aux. Compressed case-mapped InnoDB
+identifier encodings (for example accented Latin, Greek and Cyrillic) are not yet
+supported: explicitly selecting these names fails validation instead of guessing IDs.
+
+PROCESS is required for InnoDB table IDs, plus metadata visibility and the server's
+effective ALTER/CREATE/INSERT privileges for the selected tables. Two bulk queries
+read identities and eligibility, using INNODB_SYS_TABLES on 5.7 and INNODB_TABLES
+on 8.0+. Before every mutation, IDs are rechecked and SHOW CREATE TABLE rejects a
+temporary shadow. This per-operation query is necessary because the catalog does
+not identify session temporary shadows. The server checks effective DDL grants;
+permission, lock and SQL errors are recorded as failures.
+
+Existing approved plans, cooperative run locks and budgets apply. Pin one server
+and coordinate external DDL; identity checks are optimistic and advisory locks do
+not exclude application DDL. DDL implicitly commits, including on 5.7 without atomic
+DDL: a timeout, disconnect or crash may leave an uncertain outcome. Inspect the
+server and run record before retrying. MySQL 5.7 uses index-only session support
+with metadata-lock and JDBC statement timeouts; 8.0+ retains its existing session
+support. Session settings are restored. There is no transaction-wide rollback,
+automatic retry, replication/failover qualification or separate statistics update.
+Aurora MySQL, TiDB and OceanBase are not implicitly enabled; MariaDB keeps its own support.
+
+Verification on 2026-12-31: MySqlIndexMaintenanceDockerTest passed on disposable
+MySQL 5.7.44, 8.0.46, 8.4.13 and 9.7.4 with Connector/J 26.10.0, plus
+lower_case_table_names=1 on 5.7.44 and 8.4.13. It checks command planning,
+approved plans, online/offline gates, data/definition preservation, quoting and
+Japanese names, PROCESS/DDL denial, temporary shadows with ANSI_QUOTES and
+NO_BACKSLASH_ESCAPES, lock timeouts, cooperative locks, identity drift, unsupported
+name encodings and online FULLTEXT failure without lock escalation. Exact 5.7.0
+is unit/resolver coverage only; production databases, crash recovery, replication
+and failover were not exercised.
+
+Vendor references: [online DDL](https://dev.mysql.com/doc/refman/8.4/en/innodb-online-ddl-operations.html),
+[ALTER privileges](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html),
+[identifier mapping](https://dev.mysql.com/doc/refman/8.4/en/identifier-mapping.html).
 
 ## MariaDB {#mariadb}
 

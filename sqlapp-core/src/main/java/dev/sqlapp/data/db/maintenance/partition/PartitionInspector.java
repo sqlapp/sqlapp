@@ -51,6 +51,18 @@ public interface PartitionInspector {
 	}
 
 	/**
+	 * Checks whether {@code policy}'s {@code expiry} configuration is supported on
+	 * a table with {@code subpartitionBy}. Called both before initialization and on
+	 * already-partitioned tables.
+	 */
+	default List<PartitionPlanIssue> validateSubpartitionedExpiry(Table parent, PartitionPolicy policy,
+			Collection<Table> tables) {
+		return List.of(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+				PartitionPlanIssue.Code.UNSUPPORTED_OPERATION, null, null,
+				"Expiry is not supported on subpartitioned tables; remove expiry from the policy " + policy.id()));
+	}
+
+	/**
 	 * Optional fingerprint of a {@code MOVE} target table (UUID and structural
 	 * summary) included in {@code stateFingerprint} so target table replacement or
 	 * schema drift invalidates an approved plan.

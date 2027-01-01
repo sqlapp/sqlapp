@@ -46,7 +46,7 @@ class TableRenameSupportTest {
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "Firebird,5,0", "CockroachDB,25,2", "Db2,12,1", "Informix,14,10", "HDB,2,0",
+	@CsvSource({ "Firebird,5,0", "Db2,12,1", "Informix,14,10", "HDB,2,0",
 			"Vertica,24,1", "Spanner,1,0", "Adaptive Server Enterprise,16,0" })
 	void unsupportedDatabasesReportTheTableInsteadOfDroppingIt(final String product, final int major,
 			final int minor) {
@@ -71,5 +71,13 @@ class TableRenameSupportTest {
 		assertTrue(dialect.supportsTableRename());
 		assertEquals(List.of("ALTER TABLE S.A RENAME TO S.B"), rename(dialect).stream()
 				.map(operation -> operation.getSqlText().replace("`", "").replaceAll("\\s+", " ").trim()).toList());
+	}
+
+	@Test
+	void cockroachRenamesTheTable() {
+		final Dialect dialect = DialectResolver.getInstance().getDialect("CockroachDB", 25, 4);
+		assertTrue(dialect.supportsTableRename());
+		assertEquals(List.of("ALTER TABLE S.A RENAME TO B"), rename(dialect).stream()
+				.map(operation -> operation.getSqlText().replace("\"", "").replaceAll("\\s+", " ").trim()).toList());
 	}
 }

@@ -444,7 +444,9 @@ public class PartitionPlanner {
 			ExistingPartition.Kind kind = kinds.getOrDefault(
 					PartitionMaintenance.qualified(partition.schemaName(), partition.name()),
 					ExistingPartition.Kind.TABLE);
-			if (kind != ExistingPartition.Kind.TABLE) {
+			boolean allowedKind = kind == ExistingPartition.Kind.TABLE
+					|| (policy.subpartitionBy() != null && kind == ExistingPartition.Kind.PARTITIONED_TABLE);
+			if (!allowedKind) {
 				issues.add(new PartitionPlanIssue(Severity.WARNING, Code.EXPIRED_NOT_AUTOMATIC, partition.name(), null,
 						"The expired partition " + partition.name() + " is a " + kind
 								+ ", not an ordinary table; it is not detached automatically"));
@@ -1259,10 +1261,10 @@ public class PartitionPlanner {
 					List.of());
 		}
 		if (policy.subpartitionBy() != null) {
-			Column subCol = findColumn(parent, policy.subpartitionBy().column());
-			if (subCol == null) {
-				issues.add(error(Code.UNSUPPORTED_KEY, null, null, "subpartitionBy column not found on "
-						+ parent.getName() + ": " + policy.subpartitionBy().column()));
+			try {
+				policy.subpartitionBy().resolveColumn(parent);
+			} catch (IllegalArgumentException e) {
+				issues.add(error(Code.UNSUPPORTED_KEY, null, null, e.getMessage()));
 				return new PartitionPlan(policy, now, current, key, true, List.of(), null, List.of(), List.of(), 0,
 						issues, List.of());
 			}

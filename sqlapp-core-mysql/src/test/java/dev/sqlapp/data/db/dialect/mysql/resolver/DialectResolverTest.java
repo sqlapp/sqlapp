@@ -101,7 +101,7 @@ public class DialectResolverTest {
 		assertEquals(dev.sqlapp.data.db.dialect.mysql.MySql801.class, resolver.getDialect(8, 0, 1).getClass());
 		for (int minor = 1; minor <= 3; minor++) {
 			for (Integer revision : new Integer[] { null, 0, 1 }) {
-				assertEquals(dev.sqlapp.data.db.dialect.mysql.MySql8019.class,
+				assertEquals(dev.sqlapp.data.db.dialect.mysql.MySql8023.class,
 						resolver.getDialect(8, minor, revision).getClass(), "8." + minor + "." + revision);
 			}
 		}

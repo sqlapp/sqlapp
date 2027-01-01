@@ -19,12 +19,16 @@
 
 package dev.sqlapp.data.db.dialect.sqlserver.metadata;
 
+import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.HashMap;
+import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.TableSpaceFileReader;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.TableSpace;
+import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 
@@ -50,11 +54,34 @@ public class SqlServer2005TableSpaceReader extends SqlServer2000TableSpaceReader
 		TableSpace obj = super.createStorageSpace(rs);
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		setSpecifics(rs, "type_desc", "type", obj);
+		obj.setDefault(rs.getBoolean("is_default"));
+		obj.setReadOnly(rs.getBoolean("is_read_only"));
+		setSpecifics(rs, "has_files", obj);
 		return obj;
 	}
 
 	@Override
 	protected TableSpaceFileReader newTableSpaceFileReader() {
 		return new SqlServer2005TableSpaceFileReader(this.getDialect());
+	}
+
+	@Override
+	protected void setMetadataDetail(Connection connection, ParametersContext context, List<TableSpace> spaces) {
+		if (spaces.isEmpty())
+			return;
+		final var byName = new HashMap<String, TableSpace>();
+		for (var space : spaces)
+			byName.put(space.getName(), space);
+		// One file query for the requested set, including groups with no files.
+		for (var file : getTableSpaceFileReader().getAllFull(connection, context)) {
+			var space = byName.get(file.getTableSpaceName());
+			if (space != null)
+				space.getTableSpaceFiles().add(file);
+		}
+	}
+
+	@Override
+	protected void setMetadataDetail(Connection connection, TableSpace space) {
+		space.setDialect(getDialect()); // Files were attached by the batch hook above.
 	}
 }

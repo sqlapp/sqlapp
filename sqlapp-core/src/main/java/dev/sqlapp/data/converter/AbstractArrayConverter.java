@@ -84,30 +84,25 @@ public abstract class AbstractArrayConverter<T, S> implements Converter<T> {
 
 	@Override
 	public T convertObject(final Object value, final Connection conn) {
-		return convertObjectInternal(value, conn, false);
-	}
-
-	private T convertObjectInternal(final Object value, final Connection conn, final boolean copyElements) {
 		if (value instanceof Supplier<?> supplier) {
-			return convertObjectInternal(supplier.get(), conn, copyElements);
+			return convertObject(supplier.get(), conn);
 		} else if (value instanceof java.util.Optional<?> optional) {
-			return convertObjectInternal(optional.orElse(null), conn, copyElements);
+			return convertObject(optional.orElse(null), conn);
 		} else if (value instanceof java.util.OptionalInt optionalInt) {
-			return convertObjectInternal(optionalInt.isPresent() ? optionalInt.getAsInt() : null, conn, copyElements);
+			return convertObject(optionalInt.isPresent() ? optionalInt.getAsInt() : null, conn);
 		} else if (value instanceof java.util.OptionalLong optionalLong) {
-			return convertObjectInternal(optionalLong.isPresent() ? optionalLong.getAsLong() : null, conn, copyElements);
+			return convertObject(optionalLong.isPresent() ? optionalLong.getAsLong() : null, conn);
 		} else if (value instanceof java.util.OptionalDouble optionalDouble) {
-			return convertObjectInternal(optionalDouble.isPresent() ? optionalDouble.getAsDouble() : null, conn,
-					copyElements);
+			return convertObject(optionalDouble.isPresent() ? optionalDouble.getAsDouble() : null, conn);
 		}
 		if (value == null) {
-			return copyElements ? null : getDefaultValue();
+			return getDefaultValue();
 		} else if (value.getClass().isArray()) {
 			final int size = Array.getLength(value);
 			final T array = newArrayInstance(size);
 			for (int i = 0; i < size; i++) {
 				final Object obj = Array.get(value, i);
-				setArray(array, i, convertElement(obj, conn, copyElements));
+				setArray(array, i, unitConverter.convertObject(obj, conn));
 			}
 			return array;
 		} else if (value instanceof Collection) {
@@ -115,7 +110,7 @@ public abstract class AbstractArrayConverter<T, S> implements Converter<T> {
 			final T array = newArrayInstance(c.size());
 			int i = 0;
 			for (final Object obj : c) {
-				setArray(array, i, convertElement(obj, conn, copyElements));
+				setArray(array, i, unitConverter.convertObject(obj, conn));
 				i++;
 			}
 			return array;
@@ -123,7 +118,7 @@ public abstract class AbstractArrayConverter<T, S> implements Converter<T> {
 			final Iterable<?> c = (Iterable<?>) value;
 			final List<S> list = CommonUtils.list();
 			for (final Object obj : c) {
-				list.add(convertElement(obj, conn, copyElements));
+				list.add(unitConverter.convertObject(obj, conn));
 			}
 			final T array = newArrayInstance(list.size());
 			for (int i = 0; i < list.size(); i++) {
@@ -136,13 +131,13 @@ public abstract class AbstractArrayConverter<T, S> implements Converter<T> {
 			try {
 				arr = c.getArray();
 				if (arr == null) {
-					return copyElements ? null : getDefaultValue();
+					return getDefaultValue();
 				}
 				final int size = Array.getLength(arr);
 				final T array = newArrayInstance(size);
 				for (int i = 0; i < size; i++) {
 					final Object obj = Array.get(arr, i);
-					setArray(array, i, convertElement(obj, conn, copyElements));
+					setArray(array, i, unitConverter.convertObject(obj, conn));
 				}
 				return array;
 			} catch (final SQLException e) {
@@ -155,15 +150,8 @@ public abstract class AbstractArrayConverter<T, S> implements Converter<T> {
 			}
 		}
 		final T array = newArrayInstance(1);
-		setArray(array, 0, convertElement(value, conn, copyElements));
+		setArray(array, 0, unitConverter.convertObject(value, conn));
 		return array;
-	}
-
-	private S convertElement(final Object obj, final Connection conn, final boolean copyElements) {
-		if (copyElements) {
-			return unitConverter.copy(obj);
-		}
-		return unitConverter.convertObject(obj, conn);
 	}
 
 	protected void setArray(final T array, final int i, final S value) {
@@ -214,7 +202,15 @@ public abstract class AbstractArrayConverter<T, S> implements Converter<T> {
 		if (value == null) {
 			return null;
 		}
-		return convertObjectInternal(value, null, true);
+		final T array = convertObject(value);
+		if (array == null) {
+			return null;
+		}
+		// Conversion allocates the array; only its elements still need copying.
+		for (int i = 0, size = Array.getLength(array); i < size; i++) {
+			setArray(array, i, unitConverter.copy(Array.get(array, i)));
+		}
+		return array;
 	}
 
 	@Override

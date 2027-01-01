@@ -38,4 +38,8 @@ public class SqlServer2014SchemaReader extends SqlServer2012SchemaReader {
 	protected TableReader newTableReader() {
 		return new SqlServer2014TableReader(this.getDialect());
 	}
+	@Override
+	protected dev.sqlapp.data.db.metadata.TypeReader newTypeReader() {
+		return new SqlServer2014TypeReader(getDialect());
+	}
 }

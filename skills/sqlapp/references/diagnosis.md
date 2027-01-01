@@ -10,9 +10,9 @@ change the database only after the user agrees.
 
 | Question | Use | Databases |
 |---|---|---|
-| Is something about to fail? Sequences that run out, invalid indexes, unvalidated constraints, transaction ID wraparound | `checkDatabaseHealth` | PostgreSQL, SQL Server, MySQL, MariaDB, TiDB, Oracle |
-| Which statements take the time? Did a release make them slower? | `reportSlowQueries` | PostgreSQL, MySQL, Oracle, SQL Server, TiDB |
-| Which indexes are duplicate or unused? | `reportIndexUsage` | PostgreSQL, SQL Server, MySQL, MariaDB, TiDB, Oracle |
+| Is something about to fail? Sequences that run out, invalid indexes, unvalidated constraints, transaction ID wraparound | `checkDatabaseHealth` | PostgreSQL, CockroachDB, SQL Server, MySQL, MariaDB, TiDB, Oracle |
+| Which statements take the time? Did a release make them slower? | `reportSlowQueries` | PostgreSQL, CockroachDB, MySQL, Oracle, SQL Server, TiDB |
+| Which indexes are duplicate or unused? | `reportIndexUsage` | PostgreSQL, CockroachDB, SQL Server, MySQL, MariaDB, TiDB, Oracle |
 | Does the database still match the expected schema? | `checkSchemaDrift` | Those that `exportSchemaXml` reads |
 
 Minimum versions are in the guides. Products built on another one, such as Aurora or
@@ -82,7 +82,7 @@ Run `./gradlew reportSlowQueries`.
    run the statement; `EXPLAIN ANALYZE` **does**, also an `UPDATE` or `DELETE`.
 
 PostgreSQL, MySQL and Oracle count since the last reset, so the numbers can include old
-problems. SQL Server and TiDB report a period, `window`, 24 hours by default; do not set
+problems. SQL Server, TiDB and CockroachDB report a period, `window`, 24 hours by default; do not set
 `window` for the others.
 
 Literals are masked, but table and column names are not: treat the report like a schema

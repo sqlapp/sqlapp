@@ -66,6 +66,20 @@ public class CockroachCreateCatalogFactory extends AbstractCreateCatalogFactory<
 		return result;
 	}
 
+	@Override
+	protected void addCreateDbObjectCollection(String propertyName,
+			dev.sqlapp.data.schemas.AbstractDbObjectCollection<?> collection, List<SqlOperation> sqlList) {
+		if (collection instanceof dev.sqlapp.data.schemas.RoleCollection
+				|| collection instanceof dev.sqlapp.data.schemas.UserCollection
+				|| collection instanceof dev.sqlapp.data.schemas.RoleMemberCollection
+				|| collection instanceof dev.sqlapp.data.schemas.ObjectPrivilegeCollection
+				|| collection instanceof dev.sqlapp.data.schemas.RoutinePrivilegeCollection
+				|| collection instanceof dev.sqlapp.data.schemas.ColumnPrivilegeCollection) {
+			return;
+		}
+		super.addCreateDbObjectCollection(propertyName, collection, sqlList);
+	}
+
 	private void add(List<SqlOperation> result, Catalog catalog, String clause) {
 		addSql(result, createSqlBuilder()._add("ALTER DATABASE ")._add(CockroachPlacement.quote(catalog.getName()))
 				.space()._add(clause), SqlType.ALTER, catalog);

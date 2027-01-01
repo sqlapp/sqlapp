@@ -65,7 +65,7 @@ replacement does not change the registry.
 | Target | Accepted input and result |
 |---|---|
 | `Character` / `char` | A `Character` or a `CharSequence` containing exactly one UTF-16 code unit |
-| `Character[]` | Arrays, collections, iterables, JDBC arrays, or one scalar value; null elements are retained |
+| `Character[]` | A complete `CharSequence`, or element conversion from arrays, collections, iterables, JDBC arrays, or one scalar value; null elements are retained |
 | `char[]` | A complete `CharSequence`, or element conversion from an array, collection, iterable, or JDBC array |
 | `Boolean` and boolean arrays | Boolean values and configured text/number forms such as `true`/`false`, `yes`/`no`, and `1`/`0` |
 | `Number` | Existing `Number` values, or other values parsed to the configured number class; the default is `BigDecimal` |
@@ -80,6 +80,12 @@ behavior and is null unless another default was supplied.
 Array conversions return a new array. A configured array default supplied by a
 `Supplier` is evaluated when the default is requested, and the returned array
 is copied.
+
+Array converters unwrap nested suppliers and optionals before applying the
+target conversion, including splitting text into character arrays. Their
+`copy(...)` method accepts the same inputs as conversion, converts elements to
+the target type, and copies mutable elements so the result is independent of
+the source. Copying a null input returns null.
 
 ## Character conversion
 
@@ -127,8 +133,27 @@ Number decimal = converters.convertObject("42.25", Number.class);
 Use `setNumberConverter(...)` on an independent `Converters` instance when the
 application requires another default number representation or number format.
 Conversions to concrete numeric targets continue to use their corresponding
-converter and range rules. Values with an invalid format, a fractional part
-that the target does not accept, or an overflow raise `ConverterException`.
+converter and range rules. Integer targets truncate fractional parts toward
+zero, including when parsing localized text with a configured `NumberFormat`.
+The complete text must be valid; trailing nonnumeric characters and values
+outside the target range after truncation raise `ConverterException`.
+
+## Duration approximation
+
+`DurationConverter` uses the same approximation for interval text,
+`IntervalValue`, and `Period` (including other supported calendar periods).
+Years and months are first combined into total months. Each complete group of
+12 months counts as 365.25 days; each remaining month counts as 30 days.
+Days count as 24 hours, and the time part retains nanosecond precision.
+Negative and mixed-sign year/month fields are normalized before conversion.
+
+For example, `P12M`, `P1Y`, and `Period.ofMonths(12)` all become 365.25 days.
+This is a fixed approximation without a reference date, not an exact calendar
+calculation. It is not additive across the 12-month boundary: converting two
+6-month periods separately produces a different sum from converting 12 months.
+For actual elapsed time, apply the calendar period to an explicit starting date
+and time zone, then measure the elapsed time. The strict
+`IntervalValue.toDuration()` method continues to reject months and calendar days.
 
 ## Month, day, and weekday types
 

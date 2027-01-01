@@ -1,5 +1,734 @@
 # SQL Server dialect
 
+## Linked server metadata and removal
+
+SQL Server 2005+ linked servers are represented by PublicDbLink in a Catalog.
+They are instance-wide objects: catalogName is inventory context, not a database
+boundary for DROP. The reader now returns one row per linked server in one query,
+excluding the local server and legacy remote-server registrations. It retains
+server ID, data source, remote catalog, product/provider and stable server options.
+It no longer joins login mappings into server rows, so multiple mappings do not
+duplicate a server or select an arbitrary remote user. Login mappings/passwords
+are not represented; null userId means not read, not evidence of no mapping.
+Provider strings are omitted because they can contain credentials. Visibility
+depends on native server permissions; hidden entries remain unknown.
+
+DROP uses the existing SQL factory registry. Its safe default preserves login
+mappings: the server rejects removal when associated mappings remain.
+
+```java
+var link = new PublicDbLink("warehouse");
+var registry = dialect.createSqlFactoryRegistry();
+var drop = registry.createSqlRequired(link, SqlType.DROP);
+
+var factory = (SqlServer2005DropPublicDbLinkFactory) registry.getSqlFactory(link, SqlType.DROP);
+factory.setDropLogins(true); // Explicitly remove associated login mappings too
+var dropWithMappings = factory.createSql(link);
+```
+
+Generated SQL checks that the selected name still identifies a nonlocal linked
+server before calling sp_dropserver. Names use escaped Unicode string parameters;
+server-local IDs are not replay identifiers. Missing/invisible entries, native
+permission/replication/transaction errors and nonzero procedure return status are
+failures, not successful skips. No remote connection/query is performed by metadata
+reading or SQL generation. Execute outside user transactions; generation never
+commits caller work or changes session settings.
+
+ALTER ANY LINKED SERVER is required for DROP. Full catalog visibility can require
+additional server permissions, including VIEW SERVER SECURITY STATE on 2022+.
+CREATE, ALTER, login provisioning and credential replay remain outside support,
+so the feature matrix marks this Partial. Azure SQL Database explicitly disables
+this DROP; unlike service-managed filegroups, linked servers are not silently
+skipped. Managed Instance retains the native path, without live-service testing.
+SQL Server 2000 and SAP ASE are unchanged. See
+[Microsoft sp_dropserver](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-dropserver-transact-sql)
+and [sys.servers visibility](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-servers-transact-sql).
+
+On 2027-01-01, `SqlServerLinkedServerDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), using Microsoft JDBC 14.1.1.0. It covers
+nine local catalog registrations in one query, multiple login mappings without
+duplicate links, quoted Unicode/apostrophe names, XML, server options, default/
+explicit mapping removal, permission and transaction errors, missing/local server
+protection and concatenated DROP batches. It registers and removes entries only;
+no remote connectivity is tested. SQL Server 2005–2016, 2019, 2022 and Managed
+Instance were not run for this feature. Azure SQL Database exclusion and the
+2000/2005 boundary have unit coverage.
+
+## Table types
+
+From SQL Server 2008, Type CREATE/DROP supports basic disk-based table types
+through the normal SQL factory registry. Modeled CREATE supports built-in scalar
+columns, their declared order, dimensions, collation, nullability, defaults and
+IDENTITY seed/increment. It does not change the Type model or Schema XML format.
+
+```java
+var batch = new Type("order_batch").setSchemaName("sales");
+batch.getColumns().add(new TypeColumn("description").setDataType(DataType.NVARCHAR).setLength(80));
+batch.getColumns().add(new TypeColumn("amount").setDataType(DataType.DECIMAL).setLength(18).setScale(2));
+var registry = dialect.createSqlFactoryRegistry();
+var create = registry.createSqlRequired(batch, SqlType.CREATE);
+var drop = registry.createSqlRequired(batch, SqlType.DROP);
+```
+
+Support is partial. Modeled CREATE rejects indexes/PK/UNIQUE, CHECKs, computed
+columns, memory-optimized types, alias/CLR column types and unsupported column
+options rather than losing them. Their presence is recorded as Type specifics
+by the reader, including through XML. Old metadata without safety classification
+must be reread or explicitly reviewed; it is not proof of an ordinary type.
+An explicit complete CREATE TYPE in definition is replayed verbatim, including
+its original schema/name, and can cover advanced cases outside modeled generation.
+It is caller-supplied DDL, not reconstructed automatically from incomplete metadata.
+ALTER, dependency removal, grants and extended comments are outside this scope.
+
+Table types and columns are read in two set-based queries. The column reader
+preserves Unicode character/byte lengths, numeric precision/scale, fractional
+precision including zero, per-column nullability and collation, identity seed/
+increment, defaults and native order. The memory-optimized catalog column is
+queried only by the 2014+ reader. Type reader objectName now accepts a literal
+name, including dots; use separate schema/catalog setters. Metadata visibility
+depends on native permissions. Read all required definitions with sufficient
+visibility before planning recreation; hidden/unsupported information must not
+be removed from the saved model to bypass classification.
+
+CREATE needs CREATE TYPE in the database and ALTER on the schema. Native DROP
+permission/dependency errors propagate, and the type is never replaced by
+dropping dependent objects. Existing alias-type Domain factories and SQL Server
+2000/2005 remain unchanged. Azure SQL Database inherits this table-type support,
+unlike its service-managed filegroups, but is not live-tested for this feature.
+See [Microsoft CREATE TYPE](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-type-transact-sql)
+and [table type catalog](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-table-types-transact-sql).
+
+On 2027-01-01, `SqlServerTableTypeDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), using Microsoft JDBC 14.1.1.0. It covers
+15 types in two queries, literal quoted names/filter reuse, XML-to-DDL replay,
+Unicode/MAX columns, numeric/FLOAT and zero fractional precision, identity and
+default behavior, privileges, unsupported CHECK/key classification, dependent
+procedure refusal and rollback. SQL Server 2008–2016, 2019, 2022 and Azure services
+were not run for this feature; unit tests cover the 2005/2008 and 2012/2014 gates.
+
+## Empty filegroup creation and deletion
+
+
+Azure SQL Database is an exception: TableSpace CREATE/DROP is a no-op. It emits
+only a skip comment, including for PRIMARY or filegroups imported from another
+server, without applying empty-filegroup validation. The comment keeps the skip
+visible and also works with `createSqlRequired`; no filegroup DDL is emitted.
+Metadata reading is retained. Live resolution of EngineEdition 5 now returns
+`AzureSqlDatabase`, using the existing SQL Server 2022 capability baseline.
+Managed Instance (EngineEdition 8) keeps the regular SQL Server behavior below.
+Schema XML records `productName="Azure SQL Database"` and retains the JDBC
+version numbers. Reading the XML restores the dedicated dialect and filegroup
+skip without a connection. New offline targets can explicitly select
+`new AzureSqlDatabase()` or resolve the product name Azure SQL Database.
+Old XML recording Microsoft SQL Server 12 remains ambiguous; reread it through
+the Azure connection rather than guessing. No new XML attributes or shared model
+changes are needed. Tests cover JDBC engine detection, XML round trips and both
+CREATE/DROP paths; no live Azure
+service was accessed. See [Microsoft's platform distinction](https://learn.microsoft.com/en-us/sql/relational-databases/partitions/create-partitioned-tables-and-indexes).
+
+From SQL Server 2005, TableSpace CREATE/DROP supports empty ordinary row-data
+filegroups. A catalog name is mandatory: ALTER DATABASE must target the intended
+database explicitly. Database and filegroup names are raw identifiers and are
+quoted. The entry point creates a read/write, nondefault filegroup with no files:
+
+```java
+var group = new TableSpace("archive").setCatalogName("application_db");
+var registry = dialect.createSqlFactoryRegistry();
+var create = registry.createSqlRequired(group, SqlType.CREATE);
+var drop = registry.createSqlRequired(group, SqlType.DROP);
+```
+
+This is partial tablespace support. Attach data files separately with explicit
+target-server storage configuration before placing tables/indexes there.
+Generation never creates, removes or relocates data files. Nonempty groups,
+PRIMARY, default/read-only groups, FILESTREAM/memory-optimized groups and
+owner/location/comment/unknown options are rejected. State changes, renames,
+autogrowth settings and physical file lifecycle are outside this API. Native
+emptiness and permission errors propagate if the model has become stale.
+
+The reader now retains `isDefault`, `readOnly` and `specifics.has_files` through
+XML, alongside the native group type. Older metadata that includes a type but
+no file-presence marker must be reread or explicitly confirmed empty before
+generation; missing information is not evidence that a group contains no files.
+Basic metadata uses one query. Full metadata attaches all files with one extra
+batch query, replacing the earlier query per filegroup; empty groups are retained
+and reused-reader filters remain effective.
+
+ALTER permission on the database (or higher applicable privileges) is required.
+Execute these operations in auto-commit mode, outside explicit/implicit
+transactions; generation does not change connection state or commit caller work.
+The dialect-wide transactional DDL flag does not override this native operation
+restriction. SQL Server 2000 and shared XML/model APIs are unchanged.
+See [Microsoft's filegroup options](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-database-transact-sql-file-and-filegroup-options)
+and [ALTER DATABASE transaction rules](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-database-transact-sql).
+
+On 2027-01-01, `SqlServerTableSpaceDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), with Microsoft JDBC 14.1.1.0. It covers
+quoted names, XML/recreation, two-query full metadata for 22 groups, filtered
+reader reuse, default/read-only/file-presence flags, database ALTER permission,
+native refusal of nonempty/stale drops and explicit transactions. Only its owned
+containers create a physical file fixture for testing metadata flags. SQL Server
+2005–2016, 2019, 2022 and Azure services were not run for this feature; unit tests
+cover 2000/2005 resolution through 2025.
+
+## Database user creation and deletion
+
+SQL Server 2005+ supports object-level User CREATE/DROP for SQL database users.
+A hand-authored user without a login name creates a WITHOUT LOGIN principal;
+`loginUserName` instead maps it to an existing server login by name. No password
+or server login is created. Optional `defaultSchemaName` sets DEFAULT_SCHEMA.
+Names are raw identifiers and are always quoted.
+
+```java
+var user = new User("application").setDefaultSchemaName("sales");
+var registry = dialect.createSqlFactoryRegistry();
+var withoutLogin = registry.createSqlRequired(user, SqlType.CREATE);
+user.setLoginUserName("existing_application_login");
+var mapped = registry.createSqlRequired(user, SqlType.CREATE);
+var drop = registry.createSqlRequired(user, SqlType.DROP);
+```
+
+From 2012 the one-query user reader joins server principals and records
+`specifics.authentication_type` as NONE, INSTANCE, DATABASE or WINDOWS, in addition
+to the existing principal type and default schema. A missing/invisible/orphaned
+INSTANCE login is an explicit CREATE error, never a WITHOUT LOGIN fallback.
+For older metadata without this classification, provide the visible login name,
+or explicitly confirm NONE for a user known to be WITHOUT LOGIN. Unclassified
+principal IDs are rejected. Built-in dbo/guest/sys/INFORMATION_SCHEMA users are
+protected. Other principal kinds and contained/Windows/external authentication
+remain outside CREATE support; Windows users remain readable as before.
+
+Use ALTER ANY USER (or higher applicable privileges) to create/drop these users.
+Login metadata visibility is separate: an invisible server principal must be
+resolved explicitly by an authorized caller. DROP preserves the server login;
+native ownership errors propagate without transferring or dropping owned
+securables. Grants and role memberships must be restored separately through their
+existing APIs. ALTER, SID preservation for WITHOUT LOGIN users, passwords,
+authentication policy/default language, extended comments and server-principal
+provisioning are outside this scope. Unsupported modeled CREATE options fail
+explicitly. Reader IDs/timestamps and owning-principal specifics are inventory,
+not replay identifiers. Generation does not change transaction/session state.
+SQL Server 2000, shared model/XML formats and derived products are unchanged.
+
+On 2027-01-01, `SqlServerUserDockerTest` passed on disposable SQL Server 2017
+(14.00.3580) and 2025 (17.00.5075), with Microsoft JDBC 14.1.1.0. It covers quoted
+Unicode names, XML/recreation, login SID mapping by name, default schema, one
+metadata query for many users, privileges, invisible/orphaned logins, owned-schema
+refusal and rollback. SQL Server 2005–2016, 2019, 2022 and Azure services were not
+run for this feature; unit tests cover the 2000/2005 and 2008/2012 boundaries.
+See [CREATE USER](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-user-transact-sql),
+[DROP USER](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-user-transact-sql)
+and [principal metadata](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-principals-transact-sql).
+
+## Dynamic data masking
+
+SQL Server 2016+ represents dynamic data masks with `Column.maskingFunction`,
+not standalone Mask objects. The existing set-based column readers retain the
+function through Schema XML, and table/column CREATE includes MASKED WITH.
+Mask-only differences on existing ordinary tables now generate ADD MASKED WITH
+(also for replacement) or DROP MASKED through the normal ALTER table factory.
+Set a function to add/replace it, or null/empty to remove it. Blank nonempty
+functions fail explicitly. Function grammar, type eligibility and newer functions
+are validated by the server; for example datetime masking needs SQL Server 2022.
+
+```java
+var target = original.clone();
+target.getColumns().get("email").setMaskingFunction("email()");
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.getSqlFactory(target, SqlType.ALTER).createDiffSql(original.diff(target));
+```
+
+Change a mask separately from other properties of the same column; combined
+changes fail instead of silently omitting the mask. Temporal table mask diffs
+remain outside the existing temporal ALTER subset. A computed column cannot
+carry a mask. Native dependency/type restrictions and execution failures are
+propagated; no data or dependent objects are rebuilt automatically. SQL Server
+2005–2014 explicitly reject mask changes; SQL Server 2000 is unchanged.
+
+Adding/replacing/removing a mask needs ALTER on the table and ALTER ANY MASK.
+Creation uses the usual CREATE TABLE/schema permissions. SELECT without UNMASK
+returns masked values; UNMASK or administrative CONTROL exposes the originals.
+Masking does not change stored data or replace access control. Grants are managed
+separately, and this change adds no permission factories. See
+[Microsoft's masking documentation](https://learn.microsoft.com/en-us/sql/relational-databases/security/dynamic-data-masking).
+
+Mask function literals now use Unicode SQL strings. Readers decode the catalog's
+doubled apostrophes before storing the function; generation escapes them once.
+Reread older snapshots containing apostrophes before recreation; their metadata
+values/fingerprints can change. Shared XML/YAML formats are unchanged.
+
+On 2027-01-01, `SqlServerColumnMaskDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), using Microsoft JDBC 14.1.1.0. It verifies
+add/replace/drop, quoted Unicode names/padding and apostrophes, permissions,
+masked/unmasked results, existing column metadata, XML-to-CREATE replay, rollback
+and unchanged stored values. SQL Server 2016, 2019, 2022 and Azure services were
+not run for this feature; unit tests cover the 2014/2016 boundary through 2025.
+
+## Index reorganization
+
+From SQL Server 2005, `SqlType.OPTIMIZE` for a Table generates
+`ALTER INDEX ALL ON [schema].[table] REORGANIZE`. This is explicit index
+maintenance for ordinary disk-based rowstore tables. It uses the server default
+LOB compaction and does not require a populated index model. Optional selection:
+
+```java
+var table = new Table("orders").setSchemaName("sales");
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.createSqlRequired(table, SqlType.OPTIMIZE);
+
+var factory = (SqlServerOptimizeTableFactory) registry.getSqlFactory(table, SqlType.OPTIMIZE);
+factory.setIndexNames(List.of("ix_orders_date")); // Raw names, not SQL fragments
+factory.setLobCompaction(false);
+var selected = factory.createSql(table);
+```
+
+An empty name list restores ALL; selected names produce one operation each in
+input order. An index literally named ALL is quoted as an identifier.
+`lobCompaction` null omits the option (server default ON); false/true emit OFF/ON.
+Generation preserves the Table model and honors schema decoration. Execute the
+operations explicitly; generation does not measure fragmentation or check live
+eligibility. Use the existing index maintenance plan/apply workflow for measured
+policies and detailed execution status.
+
+The caller needs ALTER on the table. Disabled indexes, ALLOW_PAGE_LOCKS=OFF,
+missing indexes and other server restrictions cause native execution errors.
+There is no automatic repair, skip or fallback to REBUILD. ALL and multiple
+operations can leave partial maintenance when a later index fails. Rowstore
+reorganization runs online, but explicit transactions can increase blocking and
+ROLLBACK does not undo it. Generation does not change transaction mode.
+It does not update statistics, shrink database files, compact heap data pages
+or guarantee less fragmentation. Use ANALYZE for statistics. Indexed views,
+memory-optimized tables, columnstore-specific behavior/options, partition
+selection and rebuild options are outside this entry point's scope.
+SQL Server 2000 and shared APIs are unchanged; later SQL Server dialects inherit
+the factory. See [Microsoft ALTER INDEX](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-index-transact-sql)
+for native behavior, permissions and restrictions.
+
+On 2027-01-01, `SqlServerOptimizeTableDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), using Microsoft JDBC 14.1.1.0. It covers
+ALL/selected rowstore indexes, LOB options, quoted Unicode names, ALTER permission
+and native errors for disabled/missing indexes and disallowed page locks, while
+preserving rows. These tests establish execution semantics, not a performance
+benefit. SQL Server 2005–2016, 2019, 2022 and Azure services were not run for this
+feature; resolver/SQL unit tests cover 2005–2025.
+
+## Legacy rules
+
+SQL Server 2005+ supports standalone legacy rule CREATE/DROP through the SQL
+factory registry. CREATE requires the complete executable statement in
+`Rule.definition`, as retained by the existing batch reader. It is replayed
+unchanged, including its original schema/name; renaming the model does not
+rewrite it. Missing definitions fail explicitly. Execute CREATE in its own
+batch. DROP quotes the model schema and name. Bindings, grants, comments, ALTER
+and automatic unbinding are excluded; the server rejects DROP of bound rules.
+SQL Server 2000 keeps its existing path. SQL/XML unit tests cover 2005–2025
+resolution; this feature has not been tested on a live server. No shared model
+or API compatibility changes are introduced.
+
+[CREATE RULE](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-rule-transact-sql)
+requires CREATE RULE in the database and ALTER on the schema;
+[DROP RULE](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-rule-transact-sql)
+requires ALTER on the schema. Metadata visibility depends on caller permissions.
+Microsoft deprecates rules in favor of CHECK constraints; this supports existing
+databases.
+
+## Alias data types
+
+From SQL Server 2005, ordinary scalar alias types are read as Domain and support
+object-level CREATE and DROP through the existing registry:
+
+```java
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Domain;
+
+var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var alias = new Domain("amount").setSchemaName("dbo")
+    .setDataType(DataType.DECIMAL).setLength(21).setScale(4).setNotNull(true);
+var create = registry.createSqlRequired(alias, SqlType.CREATE);
+var drop = registry.createSqlRequired(alias, SqlType.DROP);
+```
+
+Execute the returned SqlOperation objects on the selected database, as in the
+statistics example below. Generation does not execute SQL or manage a transaction.
+The basic statement is CREATE TYPE dbo.amount FROM DECIMAL(21,4) NOT NULL;
+DROP uses DROP TYPE, with no implicit cascade, dependency removal or replacement.
+Create needs CREATE TYPE in the database and ALTER on the schema. Drop needs
+CONTROL on the type or ALTER on the schema, and the server refuses a type that
+is still used by columns or other dependent objects. REFERENCES permissions for
+type consumers must be restored separately; no implicit public grant is added.
+Per-type ownership overrides and permissions are not read or replayed here.
+
+The model keeps the base type, character length, numeric precision/scale and
+nullability. Native byte length is supplemental octetLength. MAX types are read
+with the shared native size representation. TIME/DATETIME2/DATETIMEOFFSET use
+length for fractional precision (including zero), and require 2008+. The reader
+fetches all requested aliases in one joined query; schema/name filters are bound
+parameters. setObjectName now accepts a literal alias name, including dots;
+setSchemaName and setCatalogName are separate filters. Joins use native type IDs rather than name comparisons; system
+sysname, CLR and table types are excluded. The query no longer references the
+2008-only is_table_type column from its 2005 path. Native metadata visibility
+still applies. The original base_type_name is retained in specifics so legacy
+TEXT/NTEXT/IMAGE bases can be distinguished from MAX types after Schema XML.
+
+For character aliases with a modeled collation, CREATE includes a database-
+collation check in the same operation. SQL Server CREATE TYPE FROM has no COLLATE
+clause; a different current database collation raises an error and does not
+create the alias. Recreate in a database with the matching collation. No database
+setting is changed. Without modeled collation, the native database default applies.
+
+Legacy bound DEFAULT/RULE names and presence flags survive XML even when their
+names are hidden. Such aliases remain readable, but automatic CREATE rejects
+them rather than discarding bindings. Definition overrides, domain checks,
+column lists, arrays, identity, formulas, defaults and other unsupported settings
+require separate vendor DDL. CLR types, table types, their lifecycle and alias
+ALTER/replacement are outside this entry point. Resolve dependencies explicitly.
+
+Columns with an explicit Column.setDomain reference emit the schema-qualified
+alias identity, using shared named-reference validation. SQL Server 2005+ now
+reports TYPE_NAME as the default domain-reference semantics. Explicit logical
+ASSOCIATION references are rejected by this native-type generation path. This does not add
+automatic alias binding to existing table-column metadata readers. SQL Server
+2000 and shared Schema XML/YAML formats are unchanged. Reader improvements change
+some earlier Domain values; see [upgrade notes](../docs/upgrading.md#sql-server-alias-types).
+See Microsoft's [CREATE TYPE](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-type-transact-sql)
+and [DROP TYPE](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-type-transact-sql),
+and [recorded verification](../docs/compatibility.md#sql-server-alias-type-verification).
+
+## Table statistics
+
+SQL Server 2005+ supports table-level statistics updates through the existing
+`SqlType.ANALYZE` entry point:
+
+```java
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Table;
+
+var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var operations = registry.createSqlRequired(new Table("items").setSchemaName("dbo"), SqlType.ANALYZE);
+try (var statement = connection.createStatement()) {
+    for (var operation : operations) {
+        statement.execute(operation.getSqlText());
+    }
+}
+```
+
+This generates one `UPDATE STATISTICS [dbo].[items]` statement and returns the
+usual SqlOperation list; generation does not execute SQL or change the Table.
+The server updates all existing statistics on that table with its default
+sampling. This does not create missing statistics or refresh every table in the
+database. Names use SQL Server quoting and the existing decorateSchemaName option;
+when a schema is omitted, native name resolution applies. The caller selects the
+connected database; catalogName is not emitted as a cross-database target.
+
+ALTER permission on the table is required. Server errors, including insufficient
+permissions and unsupported targets, propagate to the caller. Execution follows
+the caller's connection and transaction; the factory does not change autocommit,
+commit or roll back. The native operation can take locks, use tempdb and trigger
+plan recompilation. It is explicit maintenance, with no automatic scheduling or
+change to database-wide automatic-statistics settings.
+
+### Selected statistics and sampling
+
+Optional SQL Server settings live on SqlServerAnalyzeTableFactory. Obtain the
+factory from the selected registry, configure it, then generate through that same
+instance (a new registry lookup does not retain instance settings):
+
+```java
+import java.util.List;
+import dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServerAnalyzeTableFactory;
+import dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServerAnalyzeTableFactory.Sampling;
+
+var table = new Table("items").setSchemaName("dbo");
+var factory = (SqlServerAnalyzeTableFactory) registry.getSqlFactory(table, SqlType.ANALYZE);
+factory.setStatisticsNames(List.of("items_value_stats", "items_id_index"));
+factory.setSampling(Sampling.percent(20));
+var selectedOperations = factory.createSql(table);
+```
+
+Names identify existing native statistics or indexes, not columns. They are raw
+identifiers, quoted by the generator; missing targets fail on execution. The
+name list is copied, immutable when read, nonblank and free of exact duplicates.
+An empty list (the default) targets all existing table statistics. Each selected
+name produces one SqlOperation, in input order, using syntax available from
+2005. Executing multiple operations can partly succeed: caller code owns error
+handling and any transaction required for the group.
+
+Sampling is one immutable value, so modes cannot be combined. Use
+Sampling.serverDefault() (the default), Sampling.fullScan(), Sampling.percent(int),
+Sampling.rows(long) or Sampling.resample(). Percent accepts integers from 0 through 100; rows accepts nonnegative 64-bit integers. Numeric output is
+locale-independent. The Sampling constructor rejects missing amounts, out-of-range values and amounts attached to non-SAMPLE modes. A null
+sampling configuration or null name list is invalid. To clear settings, use an
+empty list and Sampling.serverDefault().
+
+FULLSCAN scans all rows. SAMPLE percentages and row counts are approximate:
+SQL Server samples pages and may read more rows than requested, especially for
+small tables. Zero is accepted as explicit native syntax but produces statistics
+without data. RESAMPLE reuses each statistic's previous sample rate and can
+therefore perform a full scan. No PERSIST_SAMPLE_PERCENT setting is added.
+
+Partition options, MAXDOP, indexed views and statistics creation remain outside
+this entry point. SQL Server 2000, shared models/formats and version resolution
+are unchanged. Both default and optional paths are enabled from 2005.
+See Microsoft's [UPDATE STATISTICS specification](https://learn.microsoft.com/en-us/sql/t-sql/statements/update-statistics-transact-sql)
+and [recorded verification](../docs/compatibility.md#sql-server-statistics-verification).
+
+## Routine permissions
+
+SQL Server 2005+ reads explicit permissions on T-SQL procedures (P), scalar
+functions (FN), inline table-valued functions (IF) and multistatement table-valued
+functions (TF) into RoutinePrivilege. Use the same permission API:
+
+```java
+import dev.sqlapp.data.schemas.RoutinePrivilege;
+
+RoutinePrivilege permission = new RoutinePrivilege().setSchemaName("dbo")
+    .setObjectName("calculate_total").setGranteeName("app_reader").setPrivilege("EXECUTE");
+SqlServerPermissions.apply(connection, permission);
+SqlServerPermissions.revoke(connection, permission);
+```
+
+The reader joins sys.database_permissions, sys.objects, schemas and principal
+names in one query, with class=1/minor_id=0 and the four routine kinds above.
+The common reader's objectName filter is supported; advanced callers can cast to
+SqlServer2005RoutinePrivilegeReader and setSchemaName for a schema filter. Names
+remain schema-qualified model identities, including case-sensitive and quoted
+names. The same SQL routine permission rows are no longer also returned in
+ObjectPrivilege. CLR procedures/functions/aggregates and extended procedures
+keep their earlier object-permission reading and remain outside generation.
+Permissions use native schema/object identity; numbered procedure-specific
+identities are not synthesized. Table-valued-function column exceptions are not
+added to the permission generator.
+
+GRANT, DENY, REVOKE, grantor AS, WITH GRANT OPTION and explicit CASCADE use the
+same validators/generators as table/view permissions. The metadata OBJECT_TYPE
+selects the vocabulary: procedures allow EXECUTE, scalar functions EXECUTE and
+REFERENCES, and table-valued functions SELECT, REFERENCES, INSERT, UPDATE and
+DELETE. All four kinds also allow ALTER, CONTROL, TAKE OWNERSHIP and VIEW
+DEFINITION. A permission statement does not make a function writable; the server
+still governs valid actions. supportsRoutinePermission(kind, permission) exposes
+this generator vocabulary without checking authorization. With no metadata kind,
+offline generation accepts the union, while the connection API checks against
+the actual native target kind before DCL. Newer permission names and ALL fail
+instead of being broadened. A distinct specificName is rejected because SQL
+Server permissions target one schema/object identity; an equal, redundant
+specificName is preserved through XML and accepted. hierarchy keeps its shared
+default true; false is unsupported.
+
+State, grantor, grantee, grantability and native kind survive Schema XML. Hidden
+principal names are not replaced with the acting user; provide missing names
+explicitly. Metadata remains subject to native visibility and does not expand
+fixed-role/inherited permissions or supply permission timestamps. The execution
+API checks catalog identity, preserves the input/session and caller transaction,
+and returns executed SqlOperation objects. Create routines/principals and
+establish grantors' rights first; preserve grant-chain order and use the caller's
+transaction when a replay group must be atomic. No grant-chain planner,
+permission diff, implicit cascade or security configuration change is added.
+SQL Server 2000, shared XML/YAML formats, dependencies and version resolution are
+unchanged. Existing object/column permission entry points keep their scope.
+
+See Microsoft's [object permissions](https://learn.microsoft.com/en-us/sql/t-sql/statements/grant-object-permissions-transact-sql)
+and [object kinds](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-objects-transact-sql),
+plus [recorded verification](../docs/compatibility.md#sql-server-routine-permission-verification).
+
+## Table, view and column permissions
+
+SQL Server 2005+ supports explicit table/view permissions through ObjectPrivilege
+and column permissions through ColumnPrivilege. The common entry point applies
+one permission in the current database:
+
+```java
+import dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerPermissions;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
+
+ObjectPrivilege permission = new ObjectPrivilege().setSchemaName("dbo")
+    .setObjectName("items").setGranteeName("app_reader").setPrivilege("SELECT");
+SqlServerPermissions.apply(connection, permission);
+SqlServerPermissions.revoke(connection, permission);
+```
+
+Objects and database principals must already exist. Schema and object names are
+separate raw identifiers; column and principal names use the same bracket quoting
+and validation. The supported object permissions are ALTER, CONTROL, DELETE,
+INSERT, REFERENCES, SELECT, TAKE OWNERSHIP, UPDATE and VIEW DEFINITION. Column
+permissions are SELECT, UPDATE and REFERENCES. ALL, newer/vendor-specific names
+such as UNMASK and other object kinds require separate explicit DDL rather than
+being silently mapped to a broader permission. The connection API checks that
+the target is a table/view and that an explicit catalogName resolves to the
+current database. Raw factories require the caller to select the intended DB.
+
+The apply overloads use the modeled PrivilegeState: null/Grant generates GRANT,
+Deny generates DENY and Revoke generates REVOKE, including column exceptions.
+The registry exposes the same apply behavior under SqlType.GRANT. SqlType.REVOKE
+and the revoke overloads explicitly remove the identified permission, regardless
+of the recorded state, including its grant option. isGrantable=true adds WITH
+GRANT OPTION only for GRANT; contradictory DENY/REVOKE states fail application.
+A grantorName generates AS with the quoted database principal name. Omitting it
+on a hand-authored model uses native grantor selection. Metadata always retains
+the visible grantor name; if a read row has a hidden grantor, explicitly supply
+it before replay. Source principal/object IDs are not used for target identity.
+
+No cascading action is implicit. Advanced callers may set specifics.CASCADE to
+the string true for DENY or REVOKE, accepting native effects on downstream grants;
+otherwise dependent grants can make the operation fail. Other specifics are
+rejected except the reader's OBJECT_TYPE metadata. Revoking just the grant option
+without revoking the permission is outside this API. Table/view permissions use
+the shared model's default hierarchy=true because they apply to columns, including
+future columns; hierarchy=false is rejected. Per-column exceptions remain separate
+objects. specificName is not used for these securables and is rejected.
+
+The readers use one joined query each. Object rows are restricted to class=1,
+minor_id=0; column rows to class=1 and actual columns. Schema/object/column filters
+are honored without per-object queries. They retain state, grantor, grantee,
+grantability and OBJECT_TYPE through Schema XML. Permission creation/modification
+times are not supplied by the catalog and are not inferred from object timestamps.
+Other object permissions remain readable but are rejected by these table/view
+factories; supported T-SQL routine rows now use RoutinePrivilege instead. Metadata visibility remains native and may hide rows or principal
+names: restricted results are not a complete inventory. VIEW DEFINITION or the
+appropriate security visibility permissions (including VIEW SECURITY DEFINITION
+on newer servers) are needed for a complete authorized audit. Fixed-role and
+inherited permissions are not expanded into explicit rows.
+
+The API preserves the caller's transaction, autocommit and session database and
+returns the executed SqlOperation list. Native authorization, grantor impersonation
+and dependency failures propagate. No membership or other permission set is
+reconciled. For XML replay, create objects/principals and establish grantors' rights
+first, apply object permissions before column exceptions, and preserve any grant
+chain ordering. Use a caller-owned transaction when the full replay must roll back
+on failure. SQL Server's column GRANT can override a table DENY under its native
+rules; a column REVOKE exception is different from DENY. The API preserves these
+states and lets the server evaluate effective permissions.
+
+Schema/database/server permissions, permission diffs, automatic grant-chain
+planning and effective-permission computation are outside this extension. SQL
+Server 2000 keeps its older behavior. No shared model/XML/YAML format, dependency,
+task or version-resolution change is made. Azure services remain unverified.
+See Microsoft [GRANT](https://learn.microsoft.com/en-us/sql/t-sql/statements/grant-object-permissions-transact-sql),
+[DENY](https://learn.microsoft.com/en-us/sql/t-sql/statements/deny-object-permissions-transact-sql),
+[REVOKE](https://learn.microsoft.com/en-us/sql/t-sql/statements/revoke-object-permissions-transact-sql)
+and [permission catalog](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-permissions-transact-sql)
+references, and [recorded verification](../docs/compatibility.md#sql-server-object-and-column-permission-verification).
+
+## Database role creation and deletion
+
+SQL Server 2005+ reads user-defined database roles and generates object-level
+CREATE/DROP. The common entry point uses the executing database principal as
+owner, following the native default:
+
+```java
+import dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerRoles;
+
+SqlServerRoles.create(connection, "app_reader");
+SqlServerRoles.drop(connection, "app_reader");
+```
+
+The model overload accepts a Role and composes the existing SQL factory registry;
+returned SqlOperation objects retain the executed SQL. Set the optional
+`role.getSpecifics().put("owning_user_name", "owner_principal")` to preserve or
+choose an owner (a database user or role, not a schema or server login).
+Names are raw identifiers, quoted as one bracket-delimited part, including dots,
+Unicode and embedded closing brackets. Names and owners need 1..128 UTF-16 units,
+without control characters or malformed Unicode. The API does not parse supplied
+names as multipart SQL.
+
+The API operates in the current database, checks an explicit catalogName against
+the server's resolved database identity and never switches databases. For a
+cross-database replay, explicitly rebind the model to the intended target database
+or select the matching connection. Raw/offline factories emit unqualified
+CREATE/DROP ROLE; the caller must execute them in the intended database. The
+connection API preserves the input model, session context and caller transaction;
+it does not change autocommit, commit or roll back. Errors for missing or
+duplicate roles and insufficient permissions propagate.
+
+The existing reader fetches principals and owners in one joined catalog query,
+without per-role SELECTs. Metadata retains type=DATABASE_ROLE or APPLICATION_ROLE,
+owning_user_name, owning_principal_id and is_fixed_role in specifics; the source
+principal ID is also retained as metadata. IDs are local runtime information and
+are not used to identify principals when recreating a role. The type and owner
+name survive Schema XML. If the owner row is hidden by metadata permissions, an
+owner ID without an owner name is not replayed as the executing user: supply the
+owner explicitly. Unclassified metadata with an ID also needs an explicit
+DATABASE_ROLE type before generation.
+
+CREATE requires CREATE ROLE or suitable administrative permission. Naming a
+different owner requires the corresponding impersonation/role ownership
+permissions. DROP requires ALTER ANY ROLE, CONTROL on that role or an applicable
+administrative role. Metadata visibility is restricted by native permissions;
+ALTER ANY ROLE or membership exposes user-defined roles, and access to owner
+principals is separately controlled. A restricted account's list is not a complete
+inventory. See Microsoft's [CREATE ROLE](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-role-transact-sql),
+[DROP ROLE](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-role-transact-sql)
+and [database principals](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-principals-transact-sql)
+references.
+
+Fixed database roles and public are protected. Application roles remain readable,
+but their passwords are not exported and their CREATE/DROP is rejected rather
+than converted to an ordinary role. Server roles, role renaming/ownership changes,
+permission grants and extended properties are outside this lifecycle extension.
+[Database role membership](#database-role-membership) is available separately from 2012. For CREATE, unsupported
+options, grantable=true and remarks fail generation. A role with members or owned
+securables cannot be dropped until the caller explicitly resolves those native
+dependencies; DROP does not automatically revoke memberships, transfer ownership or remove
+owned objects. SQL Server 2000 keeps its existing reader and no new role factory.
+There is no shared model/XML/YAML format, dependency or task change. Azure SQL
+Database/Managed Instance use the existing SQL Server dialect path; live service
+verification is not included. See [recorded verification](../docs/compatibility.md#sql-server-database-role-verification).
+
+## Database role membership
+
+SQL Server 2012+ reads and generates direct database-role memberships with
+ALTER ROLE ADD MEMBER / DROP MEMBER. The existing high-level API handles one edge:
+
+```java
+SqlServerRoles.addMember(connection, "app_reader", "app_user");
+SqlServerRoles.removeMember(connection, "app_reader", "app_user");
+```
+
+Both database principals must already exist. A database user or user-defined role
+can be a member, so nested roles use the same entry point. Fixed database roles
+can be targets where native permissions permit; public membership is implicit and
+cannot be changed. This does not create users, roles or logins. Names use the same
+raw-identifier validation/quoting as role creation, never multipart SQL parsing.
+
+For XML replay, pass each RoleMember to the addMember/removeMember overloads;
+the registry maps SqlType.GRANT/REVOKE to the same factories. Create all required
+roles and users before adding edges. Only the specified direct edge changes;
+other memberships and direct object permissions are untouched. Transitive edges
+and public membership are not materialized. Recreating roles/memberships does not
+restore separate permission grants. Each returned SqlOperation list retains the
+executed DDL. The API preserves caller-owned transactions, session context and
+autocommit and checks an explicit catalogName against the current database.
+Use a caller-owned transaction for a multi-edge restore that must be atomic;
+this API does not silently reconcile or replace an entire membership set.
+
+The existing reader joins sys.database_role_members and database principals in
+one query, including filtered reads by grantee. It preserves direct user/role
+names through Schema XML without new fields or per-edge queries. Native metadata
+visibility still applies: an account can see its own memberships; viewing other
+memberships needs database VIEW DEFINITION or an applicable administrative role,
+and principal visibility can further limit the joined names. Restricted results
+are not a complete inventory. See Microsoft's
+[membership catalog](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-role-members-transact-sql).
+
+Adding/removing members requires ALTER on the target role, ALTER ANY ROLE or an
+applicable administrative membership; fixed-role changes additionally require
+db_owner membership. Native rules govern principal types, circular nesting,
+missing principals and repeated add/remove operations, and failures propagate.
+ADMIN OPTION, per-user default-role settings and arbitrary membership specifics
+are rejected on both operations. Server-role membership, permission grants,
+role activation policy and automatic dependency resolution are outside scope.
+See [ALTER ROLE](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-role-transact-sql).
+
+SQL Server 2000–2008/R2 retains metadata-only membership support. No deprecated
+stored-procedure fallback is added. Azure SQL Database/Managed Instance use the
+existing SQL Server dialect path but are not tested against a live service.
+Shared Schema XML/YAML, version resolution, dependencies and Gradle tasks are
+unchanged. See [recorded verification](../docs/compatibility.md#sql-server-role-membership-verification).
+
 ## Synonyms (SQL Server 2005 and later)
 
 Synonyms support metadata reading, CREATE, DROP and target changes through the
@@ -593,3 +1322,42 @@ in this test matrix.
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*sqlserver.SqlServerExplicitSqlOperationTest' -PtestcontainersReuse=false
 ```
+
+## SQL Server staged row replacement
+
+SQL Server 2005+ supports targetPreparation: STAGED_REPLACE through the existing
+verified JDBC/file transfer workflow. This replaces rows, preserving the target
+object, indexes, grants and constraints; it does not exchange table structures or
+implement TABLE_REPLACE. The final transaction obtains TABLOCKX/HOLDLOCK locks in
+stable name order, including empty tables, and deletes children before parents,
+then inserts parents before children. Ordinary concurrent writers wait until the
+transaction ends. Dirty readers using NOLOCK are outside this guarantee.
+
+Database VIEW DEFINITION is required in addition to staging CREATE/DROP and target
+SELECT/DELETE/INSERT privileges. Catalog validation uses one set-based query and
+runs again after locking. Use exact catalog spelling for schema/table names.
+Tables with user triggers (including disabled triggers), computed/rowversion
+columns, indexed-view dependencies, replication, CDC/change tracking, FileTable,
+memory optimization, temporal history, RLS, external storage, graph or ledger
+features are rejected. Ordinary foreign keys use the shared dependency ordering
+and out-of-scope reference checks. Identity allocation can advance after rollback.
+Native bulk and JDBC_BATCH retain constraint checking and transaction ownership.
+The shared staging path accepts ALTER follow-ups only after CREATE and only when
+the operation metadata belongs to that newly created table. Final insertion uses
+the executor's INSERT constraint/trigger defaults.
+
+SQL Server 2000, Azure SQL Database and SAP ASE are not enabled by this provider.
+Managed Instance uses the SQL Server product path but has not been verified.
+SQL Server 2005–2016, 2019 and 2022 have not been run for this feature. Docker
+verification is recorded in the SQL Server module README.
+
+On 2027-01-01, SqlServerAtomicTableReplacementDockerTest passed on disposable
+SQL Server 2017 (14.00.3580) and 2025 (17.00.5075) with Microsoft JDBC 14.1.1.0.
+It covers one-query inspection of nine tables and empty-table writer
+exclusion, rollback and commit, quoted lock identifiers, insufficient privileges,
+trigger/computed/RLS/temporal/indexed-view rejection and related-table replacement
+through TransferJobExecutionService using JDBC_BATCH and NATIVE. CHECK failures
+roll back both tables. No existing or external database is used.
+
+Native behavior references: [table hints](https://learn.microsoft.com/en-us/sql/t-sql/queries/hints-transact-sql-table?view=sql-server-ver17)
+and [sys.tables versioned columns](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-tables-transact-sql).

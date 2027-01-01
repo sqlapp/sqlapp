@@ -76,14 +76,16 @@ public class TiDb75CheckConstraintReader extends CheckConstraintReader {
 				final String ddl;
 				try (var rows = statement.executeQuery("SHOW CREATE TABLE " + quote(table[0]) + "." + quote(table[1]))) {
 					if (!rows.next()) {
-						continue;
+						throw new SQLException("No SHOW CREATE TABLE result for " + table[0] + "." + table[1]);
 					}
 					ddl = rows.getString(2);
 				}
 				for (final CheckConstraint check : checks.get(table[0])) {
-					if (ddl.contains("CONSTRAINT " + quote(check.getName()) + " CHECK (" + check.getExpression() + ")")) {
+					Boolean enforced = TiDbCheckConstraintDdl.enforced(ddl, check);
+					if (enforced != null) {
 						final CheckConstraint constraint = check.clone();
 						constraint.setTableName(table[1]);
+						constraint.setEnforced(enforced);
 						result.add(constraint);
 					}
 				}

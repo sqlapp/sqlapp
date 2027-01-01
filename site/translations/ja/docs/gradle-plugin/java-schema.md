@@ -77,8 +77,8 @@ public record TenantEvent(@DbId long id, @DbId int tenantId,
 プロパティを指し、`count` には各期間のHASH分割数を2以上で明示する必要があります。
 生成YAMLではプロパティを `subpartitionBy.column` に解決し、`type: HASH` を出力します。
 共有メンテナンスプランナーがDB固有のキー型、制約、対応バージョンを検証し、
-未対応の設定は無視せず報告します。MySQL、MariaDB、PostgreSQL 11以降、Oracle 18c以降で
-HASHサブパーティションの初期化に対応します（MySQLとMariaDBでは、対応する非整数列に自動で
+未対応の設定は無視せず報告します。MySQL、MariaDB、OceanBase 4.2+ MySQL、PostgreSQL 11以降、Oracle 18c以降、SAP HANA 2.0以降で
+HASHサブパーティションの初期化に対応します（MySQL、MariaDB、OceanBase MySQLでは、対応する非整数列に自動で
 `SUBPARTITION BY KEY` を使います）。主キーと一意キーには必要な
 パーティションキーを含めます。この例では両方のキーを主キーに含めています。
 

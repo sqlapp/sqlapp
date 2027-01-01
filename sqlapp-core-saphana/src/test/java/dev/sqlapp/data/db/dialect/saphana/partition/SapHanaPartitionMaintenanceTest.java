@@ -137,7 +137,7 @@ class SapHanaPartitionMaintenanceTest {
 				.anyMatch(PartitionPlanIssue::isError));
 
 		Table subpartitioned = dateTable(false);
-		subpartitioned.getPartitioning().setSubPartitioningType(PartitioningType.Hash);
+		subpartitioned.getPartitioning().setSubPartitioningType(PartitioningType.Range);
 		assertTrue(inspector.validateTable(subpartitioned, List.of(subpartitioned)).stream()
 				.anyMatch(PartitionPlanIssue::isError));
 

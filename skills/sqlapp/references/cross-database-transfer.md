@@ -17,6 +17,13 @@ job YAML -> review (no changes) -> approval of its fingerprint -> execution -> r
 
 Start with `transferDatabase` unless the user needs one of the others.
 
+For a verified refresh of existing MySQL 8.0.3+ targets, the direct JDBC job also
+supports TABLE_REPLACE with REQUIRE_EXISTING and verification enabled. It stages
+all copies before per-table publication; coordinate external writes/DDL and keep
+the publication journal and retained tables after failure. Connector/J native
+transaction-state access and supported InnoDB shapes are required. See
+[MySQL replacement scope](https://sqlapp.dev/docs/gradle-plugin/direct-transfer.html#mysql-verified-table-replacement).
+
 Assessment tasks exist for two sources only. For Access to Oracle or SQL Server, run
 `assessDatabaseMigration` first; for Oracle, `assessMigration`. For other sources the
 review below is the assessment.

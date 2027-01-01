@@ -6,8 +6,9 @@ import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.dialect.db2.i.metadata.Db2I75CatalogReader;
 
 /**
- * Experimental Db2 for i 7.5 basic table/key support; not verified against a
- * server. {@link Db2I74} and {@link Db2I76} share the same catalog resources.
+ * Experimental Db2 for i 7.5 support. Basic table/key/index, view, sequence and
+ * scalar round trips are verified on IBM i 7.5; advanced features remain
+ * experimental. {@link Db2I74} and {@link Db2I76} share the same catalog resources.
  */
 public class Db2I75 extends AbstractDb2HostDialect {
 	private static final long serialVersionUID = 1L;
@@ -19,6 +20,9 @@ public class Db2I75 extends AbstractDb2HostDialect {
 	@Override
 	protected void registerDataType() {
 		super.registerDataType();
+		// QSYS2.SYSCOLUMNS uses VARG for varying graphic columns.
+		getDbDataTypes().getDbTypeStrict(dev.sqlapp.data.db.datatype.DataType.NVARCHAR)
+				.addColumnTypeMatcher(createColumnTypeMatcher("VARG"));
 		if (supportsNativeBoolean())
 			getDbDataTypes().addBoolean();
 	}

@@ -5,3 +5,47 @@ dependencies {
  api project(':sqlapp-core-db2')
  testImplementation project(':sqlapp-core-test')
 }
+
+// Explicitly requested external tests only; never wired into test or check.
+sourceSets {
+ externalTest {
+  compileClasspath += sourceSets.main.output
+  runtimeClasspath += output + compileClasspath
+ }
+}
+configurations {
+ externalTestImplementation.extendsFrom testImplementation
+ externalTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+dependencies {
+ // IBM Toolbox is needed only for the opt-in IBM i server tests.
+ externalTestRuntimeOnly 'net.sf.jt400:jt400:21.0.7'
+}
+def externalSuite = {
+ group = 'verification'
+ testClassesDirs = sourceSets.externalTest.output.classesDirs
+ classpath = sourceSets.externalTest.runtimeClasspath
+ useJUnitPlatform()
+ outputs.upToDateWhen { false }
+ outputs.doNotCacheIf('External database state must be verified on every run') { true }
+ doFirst {
+  if (System.getenv('SQLAPP_DB2_I_ALLOW_DESTRUCTIVE_TESTS') != 'true') {
+   throw new GradleException('Set SQLAPP_DB2_I_ALLOW_DESTRUCTIVE_TESTS=true only for an authorized test schema.')
+  }
+ }
+}
+tasks.register('db2IExternalTest', Test) {
+ configure externalSuite
+ description = 'Tests Db2 for i schema, routines, types, aliases, variables, temporal history, JDBC batches, MERGE and row purge in an authorized schema.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IExternalTest'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IBulkExternalTest'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IRowPurgeExternalTest'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITypeAliasVariableExternalTest'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IIndexGenerationExternalTest'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITemporalExternalTest'
+}
+tasks.register('db2ITriggerExternalTest', Test) {
+ configure externalSuite
+ description = 'Tests Db2 for i triggers; requires explicit CREATE/DROP TRIGGER authority.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITriggerExternalTest'
+}

@@ -159,4 +159,92 @@ class OceanBaseMySqlPartitionInitializeDockerTest {
 		assertTrue(nonEmpty.issues().stream().anyMatch(i -> i.code() == PartitionPlanIssue.Code.TABLE_NOT_EMPTY),
 				() -> nonEmpty.issues().toString());
 	}
+
+	@Test
+	void initializesKeySubpartitionsAddsAheadAndDropsExpiredPeriodOnOceanBase() throws Exception {
+		LocalDate currentMonth = LocalDate.now(ZoneOffset.UTC).withDayOfMonth(1);
+		LocalDate oldMonth = currentMonth.minusMonths(2);
+
+		try (Connection conn = dataSource.getConnection(); Statement st = conn.createStatement()) {
+			st.execute("CREATE TABLE init_sub_events ("
+					+ "id BIGINT NOT NULL, created_at DATETIME NOT NULL, tenant_id VARCHAR(36) NOT NULL, "
+					+ "PRIMARY KEY (id, created_at, tenant_id))");
+		}
+
+		Path policy = directory.resolve("ob-sub-policy.yaml");
+		Files.writeString(policy, """
+				partitions:
+				  - id: init-sub-events
+				    table: %s.init_sub_events
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    partitionBy: created_at
+				    start: "%s"
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				""".formatted(database, oldMonth.toString()), StandardCharsets.UTF_8);
+
+		ApplyMaintenanceCommand initCmd = new ApplyMaintenanceCommand();
+		initCmd.setDataSource(dataSource);
+		initCmd.setPolicyFile(policy.toFile());
+		initCmd.setRunDirectory(directory.resolve("sub-runs-1").toFile());
+		initCmd.run();
+		assertEquals(PartitionParentApplyResult.Status.APPLIED,
+				initCmd.getPartitionResult().results().getFirst().status());
+
+		try (Connection conn = dataSource.getConnection(); Statement st = conn.createStatement()) {
+			st.execute("INSERT INTO init_sub_events VALUES (1, '" + oldMonth + " 12:00:00', 'tenant-a')");
+			st.execute("INSERT INTO init_sub_events VALUES (2, '" + currentMonth + " 12:00:00', 'tenant-b')");
+		}
+
+		// Ahead + DROP_PARTITION on subpartitioned table
+		Files.writeString(policy, """
+				partitions:
+				  - id: init-sub-events
+				    table: %s.init_sub_events
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 1
+				    retention:
+				      months: 1
+				    partitionBy: created_at
+				    subpartitionBy:
+				      type: HASH
+				      column: tenant_id
+				      count: 4
+				    expiry:
+				      action: DROP_PARTITION
+				      maxPerRun: 1
+				""".formatted(database), StandardCharsets.UTF_8);
+
+		ApplyMaintenanceCommand nextCmd = new ApplyMaintenanceCommand();
+		nextCmd.setDataSource(dataSource);
+		nextCmd.setPolicyFile(policy.toFile());
+		nextCmd.setRunDirectory(directory.resolve("sub-runs-2").toFile());
+		nextCmd.setAllowedOperations(java.util.Set.of(dev.sqlapp.data.db.maintenance.MaintenanceOperation.PARTITION_DROP));
+		nextCmd.run();
+		assertEquals(PartitionParentApplyResult.Status.APPLIED,
+				nextCmd.getPartitionResult().results().getFirst().status());
+		assertEquals(dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult.Status.APPLIED,
+				nextCmd.getPartitionResult().results().getFirst().expiry().status());
+
+		try (Connection conn = dataSource.getConnection(); Statement st = conn.createStatement()) {
+			try (ResultSet rs = st.executeQuery(
+					"SELECT MAX(SUBPARTITION_METHOD), COUNT(DISTINCT PARTITION_NAME), COUNT(*) "
+							+ "FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = '" + database
+							+ "' AND TABLE_NAME = 'init_sub_events' AND SUBPARTITION_NAME IS NOT NULL")) {
+				assertTrue(rs.next());
+				assertEquals("KEY", rs.getString(1));
+				assertEquals(3, rs.getInt(2));
+				assertEquals(12, rs.getInt(3));
+			}
+			try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM init_sub_events")) {
+				assertTrue(rs.next());
+				assertEquals(1, rs.getInt(1));
+			}
+		}
+	}
 }

@@ -305,6 +305,11 @@ Catalog values that cannot be represented fail instead of being dropped.
 | Generated columns | ROW BEGIN/END, TRANSACTION START ID, ROW CHANGE TIMESTAMP, IMPLICITLY HIDDEN | Same |
 | Access control | Column masks, explicit row permissions, ACTIVATE ROW/COLUMN ACCESS CONTROL | Same |
 
+Index recreation appends COMMENT ON INDEX when remarks are present, including
+when the index is created as part of a table. The index owner schema, embedded
+quotes and trailing comment spaces are preserved. This corrects comment loss
+on IBM i 7.4–7.6 and Db2 for z/OS 12/13.
+
 DDL notes:
 
 - Table CREATE emits `PERIOD` clauses before the keys, and separate

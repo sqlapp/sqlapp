@@ -27,7 +27,7 @@ Dialect dialect = DialectResolver.getInstance()
 ## Verified scope
 
 The minimum release is 24.3. The disposable single-node qualification matrix
-uses **v24.3.39** and **v25.4.24**, with 40 real-engine tests per image. Later
+uses **v24.3.39** and **v25.4.24**, with 49 real-engine tests per image. Later
 releases resolve to the same baseline but need separate qualification.
 
 Use a current patch release with PostgreSQL JDBC 42.7.15 or later. That driver
@@ -41,6 +41,14 @@ The current database's user schemas, tables, columns, primary/unique/check and
 foreign-key constraints, indexes, views, sequences, enum types and SQL/PLpgSQL
 functions are supported. Function overloads use argument signatures as stable
 identities across recreation.
+
+Procedures use the same Function model with `ROUTINE_KIND=PROCEDURE`. On 24.3,
+complete procedure definitions are matched by catalog identity, so overloads
+with identical bodies retain their own argument types. Missing complete
+definitions fail explicitly. Top-level LIST/RANGE partition metadata follows
+the current primary index even after a primary-key replacement and preserves
+quoted RANGE bounds containing ` TO `. Index usage reports retain key order,
+sort direction and separate STORING columns.
 
 Metadata retains executable CREATE definitions for tables, indexes, views,
 sequences, enum types and functions. Supplementary columns and constraints

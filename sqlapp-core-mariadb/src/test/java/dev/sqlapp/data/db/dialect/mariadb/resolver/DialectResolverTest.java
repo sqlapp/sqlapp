@@ -89,7 +89,7 @@ public class DialectResolverTest {
 				"MySqlColumn564Reader", 10, 2, 4);
 		assertMetadataReaders("MariadbCatalog10_27Reader", "MariadbSchema10_27Reader", "MariadbTable10_27Reader",
 				"MariadbColumn10_27Reader", 10, 2, 7);
-		assertMetadataReaders("MariadbCatalog10_27Reader", "MariadbSchema10_27Reader", "MariadbTable10_27Reader",
+		assertMetadataReaders("MariadbCatalog10_35Reader", "MariadbSchema10_35Reader", "MariadbTable10_27Reader",
 				"MariadbColumn10_27Reader", 10, 11, 8);
 		assertMetadataReaders("MariadbCatalog11_40Reader", "MariadbSchema11_40Reader", "MariadbTable11_40Reader",
 				"MariadbColumn11_40Reader", 11, 4, 9);
@@ -118,7 +118,7 @@ public class DialectResolverTest {
 		for (int minor = 0; minor < 4; minor++) {
 			Dialect dialect = DialectResolver.getInstance().getDialect("MariaDB", 11, minor, 9);
 			assertEquals(Mariadb10_70.class, dialect.getClass());
-			assertMetadataReaders("MariadbCatalog10_27Reader", "MariadbSchema10_27Reader", "MariadbTable10_27Reader",
+			assertMetadataReaders("MariadbCatalog10_35Reader", "MariadbSchema10_35Reader", "MariadbTable10_27Reader",
 					"MariadbColumn10_27Reader", 11, minor, 9);
 			assertEquals("MariadbSequence10_30Reader",
 					dialect.getCatalogReader().getSchemaReader().getSequenceReader().getClass().getSimpleName());

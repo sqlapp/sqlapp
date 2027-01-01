@@ -36,14 +36,14 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | AlloyDB | 40 | 7 | 2 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
-| CockroachDB | 23 | 0 | 18 | 6 | 3 |
+| CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
-| Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 32 | 9 | 4 | 5 | 0 |
+| Oracle | 33 | 7 | 4 | 6 | 0 |
+| SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
-| MySQL | 34 | 1 | 3 | 12 | 0 |
+| MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
@@ -74,7 +74,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
-| CockroachDB | OK | OK | OK | OK | OK | OK | N/A | TODO | OK |
+| CockroachDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | openGauss | OK | OK | OK | OK | OK | OK | ? | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
@@ -114,10 +114,10 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
-| CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
+| CockroachDB | OK | OK | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
-| SQL Server | OK | N/A | OK | OK | OK | OK | Read | Read | Read | N/A |
+| SQL Server | OK | N/A | OK | OK | OK | OK | OK | Partial | OK | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
 | Db2 for i | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
@@ -143,7 +143,13 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL trigger and domain factories, but the dialect does not read those objects, so they are not counted.
+PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
+
+SQL Server Domain is `OK` for ordinary scalar alias types from 2005: a one-query reader and `CREATE TYPE` / `DROP TYPE` preserve the base type, size and nullability. Collation mismatch and automatic recreation of legacy DEFAULT/RULE bindings are rejected; CLR/table types are excluded. See [scope and usage](../../sqlapp-core-sqlserver/README.md#alias-data-types).
+
+SQL Server Rule supports standalone legacy rule CREATE/DROP from 2005. CREATE replays the complete `definition`; bindings, ALTER and automatic dependency handling are excluded. SQL/XML unit tests only; no live server verification. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#legacy-rules).
+
+SQL Server User-defined type is `Partial` from 2008: two-query table-type metadata plus basic disk-based table-type CREATE/DROP. Modeled CREATE retains built-in columns, order, dimensions, collation, defaults and identity; indexes/keys, CHECKs, computed/memory-optimized types and alias/CLR columns require explicit complete definition DDL. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#table-types).
 
 ## Objects PostgreSQL does not have
 
@@ -157,13 +163,13 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
-| SQL Server | N/A | OK | N/A | Read | TODO | N/A |
+| SQL Server | N/A | OK | N/A | Partial | OK | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
 | Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
 | MySQL | N/A | N/A | OK | N/A | N/A | N/A |
 | Aurora MySQL | N/A | N/A | OK | N/A | N/A | N/A |
-| MariaDB | TODO | N/A | OK | N/A | N/A | N/A |
+| MariaDB | OK | N/A | OK | N/A | N/A | N/A |
 | TiDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | OceanBase (MySQL) | N/A | N/A | OK | N/A | N/A | N/A |
 | SAP HANA | N/A | OK | TODO | TODO | TODO | N/A |
@@ -187,6 +193,12 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 
 openGauss packages are supported in Oracle-compatible (`A`) databases. Specifications and bodies, including initialization blocks, are read from `gs_package` into complete CREATE statements in `definition` and recreated from them. See the [module scope and limitations](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated). This table is excluded from the summary counts, so this correction does not change them.
 
+MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications and bodies retain complete executable definitions, SQL mode and collation context; native replacement restores the attached target body and retains grants. Oracle mode is required before 11.4; 11.4+ also supports SQL/PSM. Set-based readers do not issue SHOW per package. This table is excluded from the summary counts. See the [entry point, permissions and limits](../../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
+
+SQL Server column masks are `OK` from 2016 through `Column.maskingFunction`: batch column metadata, XML, CREATE and mask-only ALTER additions/replacements/removals. These are column attributes, not standalone Mask objects. Functions are server-validated; same-column structural changes and temporal mask diffs must be handled separately. See [scope and evidence](../../sqlapp-core-sqlserver/README.md#dynamic-data-masking).
+
+SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked servers: one-row-per-server metadata and guarded DROP, with explicit opt-in to remove login mappings. CREATE/ALTER and authentication replay are excluded. The local server is protected, provider strings are omitted and login mappings are not collapsed into userId. Azure SQL Database disables this DROP. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal).
+
 ## Security, tablespaces and settings
 
 | Dialect | Role | Role membership | User | Object privilege | Column privilege | Routine privilege | Tablespace | Server settings |
@@ -196,14 +208,14 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
 | EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
-| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
+| CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | Read | Read | Read | Read | Read | TODO | Read | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
-| MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
+| MySQL | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | TiDB | Partial | OK | OK | OK | Partial | N/A | N/A | OK |
@@ -225,9 +237,21 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
+SQL Server routine privileges are `OK` for T-SQL P/FN/IF/TF objects from 2005: a single joined reader returns RoutinePrivilege, separate from ObjectPrivilege, and the shared permission generator preserves states, grantors and grant options. CLR/extended routine kinds remain on the earlier read-only path. See [supported kinds, permissions and replay](../../sqlapp-core-sqlserver/README.md#routine-permissions).
+
+SQL Server object/column privileges are `OK` for the documented table/view permissions from 2005: one query per reader, separate object/column rows and state/grantor/option preservation through XML. GRANT, DENY and column REVOKE exceptions are replayed in native scope; CASCADE is explicit. Other securable kinds and newer permission names remain outside generation. See [supported names, privileges and replay order](../../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions).
+
+SQL Server role membership is `OK` from 2012: direct edges are read in one joined query and generated with ALTER ROLE ADD/DROP MEMBER, including nested user-defined roles. Fixed-role targets require native privileges; public is implicit. ADMIN/default-role flags are unsupported. Earlier versions remain metadata-only. See [scope and replay](../../sqlapp-core-sqlserver/README.md#database-role-membership).
+
+SQL Server Role is `OK` for ordinary user-defined database roles from 2005: metadata plus object-level CREATE/DROP retain the owner by name through XML. Fixed roles/public are protected; application roles remain readable but their lifecycle and server roles are outside this scope. Members and owned securables are not removed automatically. Membership/grant columns retain their own status. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#database-role-creation-and-deletion).
+
+MySQL tablespaces are `OK` for general InnoDB spaces from 5.7.6: one-query tablespace/datafile metadata and object-level CREATE/DROP preserve physical options through XML. System/Undo/temporary/file-per-table spaces, ALTER and table placement are excluded. PROCESS and CREATE TABLESPACE are required; encryption starts at 8.0.13 and growth increments at 8.0.23. See [scope and replay limits](../../sqlapp-core-mysql/README.md#general-innodb-tablespaces).
+
+MySQL user support is `OK` from 5.6.4: explicit host-qualified CREATE/DROP uses runtime passwords and the server default authentication plugin. The connection-based API resolves SQL mode; offline mode-sensitive passwords need explicit context. Metadata/default XML omit credentials; external authentication and lock/expiry/plugin options require separate DDL. Derived products keep their own support. See [scope and usage](../../sqlapp-core-mysql/README.md#user-creation-and-deletion).
+
 On PostgreSQL, `GRANT` / `REVOKE` and the `CREATE` and `ALTER` statements of roles, users and tablespaces are generated from the objects themselves, not by the SQL of a whole catalog; see the [module README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces). The derived products inherit these factories; `OK` marks the ones confirmed on the product, and the others keep `Read`. `Gen` for Aurora MySQL routine privileges means that the inherited MySQL generator exists without a reader.
 
-MariaDB routine privileges were updated to `OK` on 2026-12-30: FUNCTION/PROCEDURE grants are read in one batch and generated for user accounts and hostless roles, retaining grant options. PACKAGE/PACKAGE BODY grants fail explicitly rather than being omitted. See the [scope and required SELECT permissions](../../sqlapp-core-mariadb/README.md#routine-privileges).
+MariaDB routine privileges were updated to `OK` on 2026-12-30: FUNCTION/PROCEDURE grants are read in one batch and generated for user accounts and hostless roles, retaining grant options. PACKAGE/PACKAGE BODY grants are also read/generated from 10.3.5, with one extra bulk native-identity lookup when present; ambiguous or orphaned grants are not replayed. See the [scope and required SELECT permissions](../../sqlapp-core-mariadb/README.md#routine-privileges).
 
 MariaDB role membership was updated to `OK` on 2026-12-30. Direct user/role edges and ADMIN OPTION are read in one batch and generated from 10.0.5. Default roles require 10.1.1 and are restored explicitly, separately from additive grants. Role creation is now `OK`; see the [role lifecycle scope](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion). See the [membership scope and limits](../../sqlapp-core-mariadb/README.md#role-memberships).
 
@@ -236,6 +260,16 @@ MariaDB table/view and column privileges were updated to `OK` on 2026-12-30. Dir
 MariaDB Role was updated to `OK` on 2026-12-30. CREATE/DROP use hostless identifiers from 10.0.5. CREATE adds the native creator admin membership; memberships and privileges are restored separately. Reserved PUBLIC/NONE names are rejected. See the [creation, deletion and replay limits](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
 
 MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qualified identities and CREATE/DROP supports native-password provisioning with explicit runtime credentials. Roles are excluded from user metadata from 10.0.5. Authentication configuration/policy restoration remains outside the scope. See the [user scope and permissions](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
+
+SQL Server User is `OK` from 2005 for SQL database users: object-level CREATE/DROP supports existing login mapping or WITHOUT LOGIN and default schema. From 2012, one-query metadata classifies authentication and refuses to recreate invisible/orphaned INSTANCE mappings without an explicit login. Contained/Windows/external CREATE, login provisioning and ALTER remain excluded. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion).
+
+SQL Server Tablespace is `Partial` from 2005: empty ordinary filegroup CREATE/DROP requires an explicit catalog and never manages data files. Metadata preserves default/read-only flags and file presence; full reads batch file retrieval. File attachment, physical settings, state changes and special filegroup kinds remain outside generation. See [scope and transaction restrictions](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
+
+Azure SQL Database filegroup CREATE/DROP is intentionally skipped with a comment;
+metadata remains readable. Connected EngineEdition 5 resolution, Azure SQL Database
+product identity in Schema XML and explicit offline AzureSqlDatabase selection
+enable this behavior. Managed Instance retains
+SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
 
 ## Data transfer and Transform
 
@@ -246,14 +280,14 @@ MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qua
 | AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
-| CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
+| CockroachDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
-| SQL Server | OK | OK | OK | OK | OK | TODO | OK | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
-| MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
@@ -283,6 +317,8 @@ MariaDB sequence block fetch was updated to `OK` on 2026-12-30 for the 10.3+ seq
 
 MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. The existing verified JDBC_DIRECT path clones and exchanges same-schema permanent, unpartitioned InnoDB tables without foreign keys or triggers. Publication is per table; optimistic ID/DDL guards require externally coordinated writes and DDL. See the [permissions, journal and limits](../../sqlapp-core-mariadb/README.md#verified-table-replacement).
 
+SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database and ASE are excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
+
 ## Partition, row, index and query maintenance
 
 | Dialect | Create partitions | Move default rows | Detach | Archive detached | Drop detached table | Drop / move directly | Row purge | Index maintenance | Slow query report |
@@ -292,14 +328,14 @@ MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. 
 | AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
-| CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
+| CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
-| MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
@@ -321,7 +357,7 @@ MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. 
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
-`—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates. Databricks and Dr.Sum row purge is `N/A`: these analytical engines have no index for an expiry range, and a Delta `DELETE` on Databricks has no row limit and commits on its own; delete expired rows with one statement, or drop partitions. Row purge on Db2 for z/OS, Db2 for i and Phoenix is implemented from the vendor documentation and has not run on a server. HiRDB row purge stays `TODO`.
+`—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates. Databricks and Dr.Sum row purge is `N/A`: these analytical engines have no index for an expiry range, and a Delta `DELETE` on Databricks has no row limit and commits on its own; delete expired rows with one statement, or drop partitions. Basic row-purge Java plan/apply on Db2 for i 7.5 was verified on PUB400 with journaled READ_COMMITTED tables on 2027-01-01; advanced scenarios and 7.4/7.6 remain untested. Row purge on Db2 for z/OS and Phoenix is implemented from the vendor documentation and has not run on a server. HiRDB row purge stays `TODO`.
 
 MariaDB index maintenance was updated to `OK` on 2026-12-30 for 10.5+. Explicit REBUILD policies rebuild permanent, unpartitioned InnoDB tables once, through the existing plan/apply workflow. No logical per-index fragmentation is available; metrics stay unknown and threshold policies are rejected. Online INPLACE/NONE never falls back to stronger locks; explicit offline work requires permission. See the [scope and evidence](../gradle-plugin/index-maintenance.md#mariadb).
 
@@ -337,6 +373,19 @@ plan order, and previously available unselected dependent views are validated
 at run end. Potentially stateful or already unavailable views are reported
 as unverified. See the module README for partial-publication and retry limits.
 
+MySQL index maintenance supports explicit whole-table REBUILD from 5.7 through the
+existing plan/apply workflow. It does not estimate fragmentation; online operations
+never escalate locks automatically. PROCESS and effective ALTER/CREATE/INSERT grants
+are required. Only permanent, unpartitioned InnoDB tables and supported identifier
+encodings are eligible; derived products are not implicitly enabled.
+See [scope, permissions and recovery limits](../gradle-plugin/index-maintenance.md#mysql).
+
+MySQL atomic table replacement supports same-schema permanent, unpartitioned
+InnoDB tables from 8.0.3, without FKs, triggers or CHECKs. It uses the existing
+verified JDBC_DIRECT publication journal and requires Connector/J native
+transaction-state access, direct metadata grants and external writer/DDL
+coordination. See [scope and recovery limits](../../sqlapp-core-mysql/README.md#verified-table-replacement).
+
 ## SQL operations and transactions
 
 | Dialect | Transactional DDL | LOCK TABLE | Analyze statistics | Vacuum / optimize | Validate constraint | COPY stream |
@@ -346,10 +395,10 @@ as unverified. See the module README for partial-publication and retry limits.
 | AlloyDB | OK | OK | OK | OK | OK | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | ? | OK | OK |
-| CockroachDB | OK | ? | ? | ? | OK | OK |
+| CockroachDB | OK | OK | OK | N/A | OK | OK |
 | openGauss | OK | OK | OK | OK | OK | OK |
-| Oracle | N/A | OK | TODO | TODO | OK | N/A |
-| SQL Server | OK | OK | TODO | TODO | OK | N/A |
+| Oracle | N/A | OK | OK | TODO | OK | N/A |
+| SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | TODO | TODO | TODO | N/A |
 | Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
 | Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
@@ -375,7 +424,16 @@ as unverified. See the module README for partial-publication and retry limits.
 | DuckDB | OK | N/A | OK | TODO | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
+SQL Server statistics updates are `OK` for table-level maintenance from 2005. The existing `SqlType.ANALYZE` generates `UPDATE STATISTICS` for all existing table statistics by default. The SQL Server factory optionally selects statistics/index names and `FULLSCAN`, `SAMPLE` or `RESAMPLE`, returning one operation per selected name. Partition options and indexed views are excluded. See [scope and execution](../../sqlapp-core-sqlserver/README.md#table-statistics).
+
 “Transactional DDL” is `isDdlRollbackable()`; here `N/A` means that the dialect treats DDL as not rollbackable. PostgreSQL `ANALYZE` and `VACUUM` options are generated by `PostgresMaintenanceBuilder`. For CockroachDB and YugabyteDB, `?` marks PostgreSQL SQL that is inherited but not confirmed on the product.
+
+SQL Server optimize is `OK` for rowstore index reorganization from 2005 through `SqlType.OPTIMIZE`. The default reorganizes ALL indexes, with optional selected names and LOB compaction. Heap data-page reclamation, statistics updates and rebuilds are excluded; native restrictions propagate as execution errors. See [scope and transaction limits](../../sqlapp-core-sqlserver/README.md#index-reorganization).
+
+Oracle statistics updates are `OK` from 10g through `SqlType.ANALYZE`, using
+`DBMS_STATS.GATHER_TABLE_STATS` with server defaults and optional sampling/index
+statistics. No server execution was verified for this change. See
+[scope, privileges and transaction limits](../../sqlapp-core-oracle/README.md#table-statistics).
 
 ## PostgreSQL-only features
 

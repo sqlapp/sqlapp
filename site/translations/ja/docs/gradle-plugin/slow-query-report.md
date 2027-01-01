@@ -9,8 +9,11 @@
 
 対応するデータベース:
 
-- **PostgreSQL 10 以降**(`pg_stat_statements`)。AlloyDB、Aurora PostgreSQL、CockroachDB、OpenGauss、
+- **PostgreSQL 10 以降**(`pg_stat_statements`)。AlloyDB、Aurora PostgreSQL、OpenGauss、
   YugabyteDB などの派生 Dialect では、自動的には有効になりません。
+- **CockroachDB 24.3 以降** (`crdb_internal.statement_statistics`、v24.3.39 と v25.4.24 で試験済み)。
+  選択中のデータベースについて、時間区間ごとに集計されたクラスター全体の統計を報告します。
+  区間の統計が削除されて文が欠落することがあるため、レポートは不完全として扱います。
 - **MySQL 5.7 以降**(パフォーマンススキーマの文ダイジェスト)。Aurora MySQL などの
   派生 Dialect では、自動的には有効になりません。
 - **MariaDB 10.5 以降**(取得元は同じですが、既定では無効です)。[MariaDB の要件](#mariadb-requirements)を
@@ -46,7 +49,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |

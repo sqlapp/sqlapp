@@ -7,6 +7,253 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server linked servers
+
+From 2005, PublicDbLink metadata now excludes local/legacy remote server entries
+and returns one row per linked server, independent of login mapping count. It
+retains catalog context, server ID, product/provider and server options. userId
+is no longer chosen from an arbitrary login mapping, and provider_string is no
+longer exported because it can contain credentials. Mapping/credential restoration
+is outside this representation. Reread snapshots: collection membership, XML and
+fingerprints change. Schema XML format itself is unchanged.
+
+New DROP generation checks native linked-server identity, preserves login mappings
+by default, and requires explicit dropLogins to remove them. This is instance-wide
+work, requires server ALTER ANY LINKED SERVER and must run outside user transactions.
+CREATE/ALTER remain unsupported. Azure SQL Database disables DROP; SQL Server
+2000 is unchanged. See [scope](../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal).
+
+## SQL Server table types
+
+SQL Server 2008+ adds basic table-type Type CREATE/DROP. Indexed/keyed, checked,
+computed and memory-optimized types require an explicit complete definition;
+classification flags are retained in metadata/XML to prevent lossy recreation.
+Column metadata corrects nullable state, numeric/fractional precision, collation,
+Unicode byte lengths, identity seed/increment and native order. Reread snapshots
+before recreation: values and fingerprints can change. The 2014-only memory
+catalog column is isolated from older versions.
+
+SqlServer2008TypeReader.setObjectName now takes a literal type name, preserving
+dots. Supply schema and catalog with separate setters, rather than a combined
+name. Old metadata without the new safety classification requires review/reread
+before CREATE. Shared XML/model formats and alias-type Domain support are
+unchanged. See [scope](../sqlapp-core-sqlserver/README.md#table-types).
+
+## SQL Server filegroup metadata and lifecycle
+
+For Azure SQL Database, filegroup CREATE/DROP now intentionally produces only
+a skip comment, including PRIMARY and imported filegroups. Connected resolution
+of EngineEdition 5 returns `AzureSqlDatabase` (a SqlServer2022 subtype) instead
+of the shared SqlServer2022 instance; exact-class checks must account for it.
+Managed Instance and ordinary SQL Server keep their existing DDL behavior.
+New Azure SQL Database metadata records `productName="Azure SQL Database"` in
+Schema XML, preserving reported version numbers. XML-only resolution restores
+the dedicated dialect and filegroup skip. Reread old snapshots that only record
+Microsoft SQL Server 12; they cannot identify Azure unambiguously. This product
+name change can affect XML/fingerprints, but introduces no new XML attributes.
+For new offline targets select `new AzureSqlDatabase()` or resolve the explicit
+Azure SQL Database product name. Metadata reading is retained.
+
+From 2005, filegroup metadata now retains default/read-only flags and
+`specifics.has_files`. Reread earlier snapshots; the corrected values can change
+XML and fingerprints. Full reads fetch files in one batch for the requested set,
+instead of one query per filegroup.
+
+TableSpace CREATE/DROP now supports empty ordinary filegroups with an explicit
+catalog. It rejects files, PRIMARY/default/read-only/special groups and older
+typed metadata without an explicit file-presence marker. Physical file lifecycle
+and state changes remain separate. These ALTER DATABASE operations require
+auto-commit mode and cannot run in a caller transaction; generation does not
+commit or change connection state. SQL Server 2000 and shared formats are
+unchanged. See [scope](../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
+
+## SQL Server database users
+
+SQL Server 2005+ adds object-level SQL database user CREATE/DROP. A hand-authored
+User without loginUserName creates WITHOUT LOGIN; with a login name it maps to
+that existing login. Passwords and unsupported CREATE options fail explicitly.
+Built-in users are protected; role memberships and grants remain separate.
+
+From 2012, user metadata adds `specifics.authentication_type` and resolves login
+names through a set-based server-principal join. Invisible/orphaned INSTANCE
+logins now remain unresolved rather than being inferred as WITHOUT LOGIN.
+Recreation requires a visible or explicitly supplied login name. Older metadata
+with no classification and no login needs explicit confirmation of NONE only
+for users known to be WITHOUT LOGIN. Reread snapshots to obtain classification;
+the extra metadata can change XML/fingerprints. Shared formats and SQL Server
+2000 are unchanged. See [user scope](../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion).
+
+## SQL Server dynamic data masks
+
+SQL Server 2016+ now generates mask-only ALTER table differences using
+`Column.maskingFunction`. Previously these differences could emit only a type
+alteration and omit the mask. Change masks separately from other properties of
+the same column; combined changes now fail explicitly. SQL Server 2005–2014
+reject mask differences. Computed-column masks and nonempty blank functions
+also fail rather than being ignored or passed through.
+
+Mask literals now use Unicode strings. Readers decode doubled apostrophes from
+the native catalog; reread earlier snapshots containing apostrophes before
+recreation, since values/fingerprints may change. Shared XML/YAML formats remain
+unchanged. See [scope and permissions](../sqlapp-core-sqlserver/README.md#dynamic-data-masking).
+
+## SQL Server alias types
+
+SQL Server 2005+ adds Domain CREATE/DROP for ordinary scalar aliases. Domain
+references now have TYPE_NAME semantics by default on that dialect, and explicit
+Column.setDomain references generate the alias name. Readers correct numeric
+precision, Unicode character lengths, fractional precision (including zero),
+and native type-ID joins. Domain metadata now excludes system
+sysname and CLR/table types and retains native base names, byte lengths and
+legacy bound DEFAULT/RULE markers. These changes affect metadata XML values and
+fingerprints: reread the source rather than reusing earlier snapshots.
+SqlServer2005DomainReader.setObjectName now takes a literal alias name, preserving
+dots; pass schema and catalog with their separate setters instead of a combined
+name. This changes the earlier inherited dot-splitting behavior.
+
+A modeled character collation must match the current database at CREATE time;
+otherwise generated SQL raises an error without creating the type. Bound defaults
+and rules require separate recreation; ordinary CREATE rejects them. Type grants,
+explicit ownership overrides and alias replacement are outside this scope.
+Shared XML/YAML formats, dependencies, SQL Server 2000 and version resolution
+are unchanged. See [scope and migration limits](../sqlapp-core-sqlserver/README.md#alias-data-types).
+
+## SQL Server routine permissions
+
+From SQL Server 2005, permissions on T-SQL procedures and scalar/inline/multistatement
+functions move from ObjectPrivilege to RoutinePrivilege without duplicate rows.
+Update consumers that read those permissions from the old collection and reread
+metadata/fingerprints. Object/column permission scope remains unchanged. New
+routine GRANT/REVOKE factories and SqlServerPermissions overloads share state,
+grantor and grant-option rules; native kind is checked before execution. CLR and
+other routine kinds keep their previous read-only object-permission path. A
+distinct specificName is unsupported; SQL Server routine ACLs use schema/object
+identity. Shared XML/YAML format and version resolution are unchanged. See [scope,
+permissions and replay](../sqlapp-core-sqlserver/README.md#routine-permissions).
+
+## SQL Server object and column permissions
+
+SQL Server 2005+ adds SqlServerPermissions and ObjectPrivilege/ColumnPrivilege
+GRANT/REVOKE factories. Apply honors Grant/Deny/Revoke state, grantability and the
+recorded grantor; explicit revoke removes the permission. Object and column rows
+are now separated correctly by permission class/minor ID, filters are fixed and
+unavailable column-permission timestamps are no longer read. OBJECT_TYPE is added
+to specifics, so reread metadata/fingerprints can change. Unsupported kinds/names,
+hidden grantors, hierarchy=false and unknown options fail instead of being lost.
+Shared XML/YAML formats, SQL Server 2000 and version resolution are unchanged.
+Replay objects before column exceptions and establish grantors' rights first;
+use a caller-owned transaction for an atomic group. See [scope and permissions](../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions).
+
+## SQL Server role memberships
+
+SQL Server 2012+ now registers RoleMember GRANT/REVOKE factories and adds
+SqlServerRoles.addMember/removeMember. Each call changes one direct database-role
+edge and preserves caller transactions; explicit catalog names must match the
+current database. Users/roles must exist first. ADMIN OPTION, default-role flags,
+unknown membership specifics and explicit public edges are rejected rather than
+ignored. Fixed-role targets retain native authorization rules. SQL Server
+2000–2008/R2 keeps metadata-only membership behavior; shared XML/YAML formats,
+metadata shape and dialect resolution are unchanged. See [scope and permissions](../sqlapp-core-sqlserver/README.md#database-role-membership).
+
+## SQL Server database role lifecycle
+
+SQL Server 2005+ now has CREATE/DROP factories and SqlServerRoles for ordinary
+user-defined database roles. SQL Server 2000 and dialect resolution are unchanged.
+The 2005+ role reader also retains is_fixed_role in specifics, so reread metadata
+and fingerprints can change without a Schema XML/YAML format change. Existing
+owner/type metadata names are preserved; runtime principal IDs are not replayed.
+Application roles remain metadata-only and cannot be emitted as ordinary roles.
+Fixed roles and public are protected. Role membership and grants are separate.
+The execution API checks catalog identity and preserves caller transactions;
+use the intended database for raw generated SQL. See [scope and ownership](../sqlapp-core-sqlserver/README.md#database-role-creation-and-deletion).
+
+## MySQL general tablespaces and version boundaries
+
+MySQL 5.7.6–5.7.x now resolves to MySql576, 8.0.13–8.0.15 to MySql8013,
+and 8.0.23–8.3.x to MySql8023. Numeric TINYINT(1) variants and next-version
+chains include the same boundaries. MySql800, MySql8016 and MySql840 now
+inherit from the new nearest compatible classes. Review exact class and
+next-version comparisons. Offline 5.7 without a patch remains conservative.
+
+Full MySQL catalog reads now include general tablespaces and require PROCESS
+for the InnoDB catalogs. Object-level CREATE/DROP and MySqlTableSpaces are
+additive; shared Schema XML/YAML formats are unchanged. Replaying a tablespace
+creates an empty object and requires an explicit target datafile path and a
+matching InnoDB page size. Table placement is not restored by this extension.
+See [scope and privileges](../sqlapp-core-mysql/README.md#general-innodb-tablespaces).
+
+## MySQL publication and the 8.0.3 boundary
+
+MySQL 8.0.3–8.0.12 now resolves to MySql803, between MySql801 and MySql8013,
+including the numeric TINYINT(1) variant and next-version chain. Review callers
+that compare exact dialect classes. 8.0.0–8.0.2 and offline 8.0 without a patch
+number keep their older branch; later dialects inherit the new branch.
+TABLE_REPLACE requires MySQL 8.0.3+ and Connector/J native transaction-state
+access through JdbcConnection unwrapping. It supports existing permanent,
+unpartitioned InnoDB tables without FKs, triggers or CHECK constraints, with
+explicit metadata/DDL permissions. Publication is per table with retained
+recovery evidence, not a whole-job transaction. Shared APIs, Schema XML and YAML
+formats are unchanged. See [scope and recovery limits](../sqlapp-core-mysql/README.md#verified-table-replacement).
+
+## Consistent duration approximation
+
+`DurationConverter` now combines years and months before approximating calendar
+periods, matching interval text and `IntervalValue` inputs. For example,
+`Period.ofMonths(12)` now produces 365.25 days instead of 360 days, and
+`Period.of(1, -12, 0)` produces zero instead of 5.25 days. Negative month counts
+and other supported calendar periods follow the same normalization.
+Review expectations or persisted durations derived from unnormalized periods.
+Public method signatures and Schema XML are unchanged. The fixed approximation
+is not additive across the 12-month boundary and does not compute actual calendar
+elapsed time; see [duration approximation](data/converters.md#duration-approximation).
+
+## Partition initialization and subpartition validation
+
+PostgreSQL empty-table initialization now restores outgoing foreign keys,
+ownership and table/column grants, including grant options, before dropping the
+original table. Default privileges of the maintenance role are removed from the
+replacement and its new partition tree. Grants issued by non-owners block
+initialization with `INITIALIZATION_BLOCKED`; have the table owner reissue them
+first rather than losing their grant chains.
+
+Subpartition validation rejects multi-column keys and expressions that were
+previously accepted by comparing only the first element. PostgreSQL also rejects
+missing or mixed-modulus hash bounds and distinguishes case-sensitive quoted
+columns. A case-insensitive spelling is still accepted when it resolves uniquely.
+Existing PostgreSQL Schema fixtures must retain the actual hash bounds of leaves.
+These mismatches report `KEY_MISMATCH`; policy YAML and Schema XML formats are
+unchanged. `SubpartitionPolicy.resolveColumn` is an additive API for the same
+unambiguous column resolution used by initialization and validation.
+
+Reconnection verification of initialization checks the key, subpartitioning and
+initial periods instead of treating an empty creation list as success. Review
+earlier initialization runs reported successful after a connection failure.
+
+## MySQL user provisioning
+
+MySQL 5.6.4+ now generates CREATE/DROP for User objects. Supply explicitly
+host-qualified account names and fresh runtime credentials; metadata and default
+XML do not provide passwords. The MySqlUsers entry point reads the live SQL mode
+and uses the server default authentication plugin. Generated SQL contains
+plaintext credentials and account DDL implicitly commits. Offline generation of
+passwords containing backslashes requires the actual target SQL mode. This is an
+additive API with no Schema/XML changes and no automatic enablement on derived
+products. See [scope, permissions and usage](../sqlapp-core-mysql/README.md#user-creation-and-deletion).
+
+## MariaDB package support and the 10.3.5 boundary
+
+MariaDB 10.3.5–10.4 now resolves to Mariadb10_35 instead of Mariadb10_30;
+later branches inherit package support. 10.3.0–10.3.4 and offline 10.3 without
+a patch retain Mariadb10_30. Numeric TINYINT(1) variants have the same boundary.
+MySqlStoredObjectContext adds an execute entry point sharing CREATE context
+restoration. Package / PackageBody use complete CREATE definitions and saved SQL mode and
+collation context; use MariadbPackages for context-aware creation/replacement.
+Pre-11.4 packages require Oracle mode; 11.4+ also supports SQL/PSM. Specification
+replacement removes its body, so provide the target body in the same Schema.
+PACKAGE and PACKAGE BODY grants are no longer rejected from 10.3.5.
+The shared Schema model and XML format are unchanged. Native DDL is not a
+whole-job transaction. See the [scope, privileges and limits](../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
+
 ## Explicit index rebuild strategy
 
 IndexPolicy adds a strategy record component and a Strategy enum. Existing
@@ -655,6 +902,22 @@ for defaults, precedence and typed-output limits.
   `SchemaElkUtils.getPartitionRage` is renamed to `getPartitionRange`.
 
 ## TiDB integrity and maintenance
+
+TiDB 7.5+ now preserves CHECK enforcement during metadata export and DDL
+regeneration. Disabled constraints remain `enforced=false` and generate
+`NOT ENFORCED`; enforcement changes generate `ALTER CHECK`. On 7.6+, reading
+CHECKs now adds one SHOW CREATE query per table with CHECKs, because the bulk
+catalog omits enforcement. The 7.5 path reuses its existing table lookups.
+
+TiDB schema diffs now apply TTL, auto-ID cache, row-ID sharding, placement and
+TiFlash setting changes. Previously these differences could generate no SQL.
+Review pending diffs before applying them: they now take effect. Unsupported
+physical-setting removals and changes to the creation-only pre-split option
+fail explicitly; supply explicit target values or reviewed manual DDL.
+Same-name index/constraint replacements generate separate DROP and ADD statements.
+DDL is nontransactional; a later failure can leave a replacement incomplete.
+Clustered or unknown-clustering primary-key replacement requires a reviewed table
+rebuild. Public method signatures and Schema XML formats are unchanged.
 
 TiDB detach/retirement and transactional staged replacement are opt-in with
 `tidb.assumeWritesStopped=true`. Stop all external writers and DDL and drain

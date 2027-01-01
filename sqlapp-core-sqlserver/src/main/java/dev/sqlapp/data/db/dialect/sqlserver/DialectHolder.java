@@ -22,6 +22,7 @@ package dev.sqlapp.data.db.dialect.sqlserver;
 import dev.sqlapp.data.db.dialect.Dialect;
 
 public class DialectHolder {
+	public final static Dialect defaultAzureSqlDatabase = new AzureSqlDatabase();
 	public final static Dialect defaultDialect2025 = new SqlServer2025(() -> null);
 	public final static Dialect defaultDialect2022 = new SqlServer2022(() -> defaultDialect2025);
 	public final static Dialect defaultDialect2019 = new SqlServer2019(() -> defaultDialect2022);

@@ -38,12 +38,12 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
-| Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 32 | 9 | 4 | 5 | 0 |
+| Oracle | 33 | 7 | 4 | 6 | 0 |
+| SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
-| MySQL | 34 | 1 | 3 | 12 | 0 |
+| MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
@@ -117,7 +117,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
-| SQL Server | OK | N/A | OK | OK | OK | OK | Read | Read | Read | N/A |
+| SQL Server | OK | N/A | OK | OK | OK | OK | OK | Partial | OK | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
 | Db2 for i | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
@@ -145,6 +145,12 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 
 PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。YugabyteDB と openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
 
+SQL ServerのDomainは、2005以降の通常のスカラー別名型の範囲で `OK` です。1クエリの読取と、基底型・サイズ・NULL可否を保持する `CREATE TYPE` / `DROP TYPE` に対応します。照合順序の不一致と古いDEFAULT/RULEバインドの自動再作成は拒否し、CLR型・テーブル型は対象外です。[対応範囲と使用方法](../../sqlapp-core-sqlserver/README.md#alias-data-types)を参照してください。
+
+SQL Server Rule は 2005 以降の独立した legacy rule の CREATE/DROP に対応します。CREATE は完全な `definition` を再利用します。バインド、ALTER、依存関係の自動処理は対象外です。SQL/XML 単体テストのみで、実機では未検証です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#legacy-rules)を参照してください。
+
+SQL Server User-defined type は 2008 以降で `Partial` です。テーブル型のメタデータを2クエリで取得し、基本的なディスクベースのテーブル型の CREATE/DROP に対応します。モデルからの CREATE は組み込み型の列、列順、型の長さ・精度、照合順序、既定値、IDENTITY を保持します。索引・キー、CHECK、計算列・メモリ最適化型、別名型・CLR型の列は完全な定義DDLの明示が必要です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#table-types)を参照してください。
+
 ## PostgreSQL にないオブジェクト {#objects-postgresql-does-not-have}
 
 | Dialect | パッケージ | シノニム / 別名 | イベント / ジョブ | DBリンク | 列マスク | プロジェクション |
@@ -157,13 +163,13 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
-| SQL Server | N/A | OK | N/A | Read | TODO | N/A |
+| SQL Server | N/A | OK | N/A | Partial | OK | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
 | Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
 | MySQL | N/A | N/A | OK | N/A | N/A | N/A |
 | Aurora MySQL | N/A | N/A | OK | N/A | N/A | N/A |
-| MariaDB | TODO | N/A | OK | N/A | N/A | N/A |
+| MariaDB | OK | N/A | OK | N/A | N/A | N/A |
 | TiDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | OceanBase (MySQL) | N/A | N/A | OK | N/A | N/A | N/A |
 | SAP HANA | N/A | OK | TODO | TODO | TODO | N/A |
@@ -187,6 +193,12 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 
 openGauss のパッケージは Oracle 互換（`A`）データベースで対応しています。仕様と本体（初期化ブロックを含む）を `gs_package` から読み取り、完全な CREATE 文として `definition` に保持して再作成します。[モジュールの対応範囲と制限](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated)を参照してください。この表は集計対象外なので、今回の修正で集計値は変わりません。
 
+2026-12-30 に MariaDB のPackageを `OK` に更新しました。10.3.5以降で、仕様と本体の完全な実行可能定義、SQLモード、照合順序を保持します。ネイティブの置換では添付された対象本体を再作成し、権限を保持します。11.4より前はOracleモードが必須で、11.4以降はSQL/PSMにも対応します。リーダーは一括取得で、パッケージごとのSHOWは実行しません。この表は集計対象外です。[利用方法、必要権限、制限](../../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
+
+SQL Server の列マスクは 2016 以降で `OK` です。`Column.maskingFunction` を使い、列メタデータの一括取得、XML、CREATE、マスクのみの ALTER による追加・置換・解除に対応します。独立した Mask オブジェクトではなく列属性です。関数はサーバーで検証し、同じ列の構造変更と temporal テーブルのマスク差分は別途扱う必要があります。[範囲と検証状況](../../sqlapp-core-sqlserver/README.md#dynamic-data-masking)を参照してください。
+
+SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリンクサーバーで `Partial` です。サーバーごとに1行のメタデータと検査付きDROPに対応し、ログイン対応の削除には明示指定が必要です。CREATE/ALTERと認証の再現は対象外です。ローカルサーバーを保護し、プロバイダー文字列は取得せず、複数のログイン対応をuserIdにまとめません。Azure SQL DatabaseではこのDROPを無効にします。[範囲と権限](../../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal)を参照してください。
+
 ## 権限・表領域・設定 {#security-tablespaces-and-settings}
 
 | Dialect | ロール | ロール所属 | ユーザー | オブジェクト権限 | 列権限 | ルーチン権限 | 表領域 | サーバー設定 |
@@ -199,11 +211,11 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | Read | Read | Read | Read | Read | TODO | Read | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
-| MySQL | OK | OK | Read | OK | OK | OK | TODO | OK |
+| MySQL | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | TiDB | Partial | OK | OK | OK | Partial | N/A | N/A | OK |
@@ -225,9 +237,21 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
+SQL Serverのルーチン権限は、2005以降のT-SQLのP/FN/IF/TFを対象に`OK`です。結合した1クエリでObjectPrivilegeとは分けてRoutinePrivilegeへ読み取り、共通の権限生成で状態・付与者・付与オプションを保持します。CLR/拡張ルーチンの種別は、従来の読取のみの経路を維持します。[対応種別・権限・再適用](../../sqlapp-core-sqlserver/README.md#routine-permissions)を参照してください。
+
+SQL Serverのオブジェクト/列権限は、2005以降の資料に明示したテーブル/ビュー権限を対象に`OK`です。リーダーごとに1クエリでオブジェクト/列の行を分離し、状態・付与者・付与オプションをXML経由で保持します。GRANT・DENY・列のREVOKE例外をネイティブの範囲で再適用し、CASCADEは明示指定時のみ使います。ほかの保護対象の種別や新しい権限名は生成対象外です。[対応する権限名・必要権限・再適用順序](../../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions)を参照してください。
+
+SQL Serverのロール所属は2012以降で`OK`です。直接の所属を結合した1クエリで読み取り、ALTER ROLE ADD/DROP MEMBERで生成します。ユーザー定義ロールの入れ子にも対応します。固定ロールへの所属にはネイティブの権限が必要で、publicの所属は暗黙的です。ADMIN/既定ロールのフラグは非対応です。旧版はメタデータ読取のみを維持します。[対応範囲と再適用](../../sqlapp-core-sqlserver/README.md#database-role-membership)を参照してください。
+
+SQL ServerのRoleは、2005以降の通常のユーザー定義DBロールを対象に`OK`です。メタデータとオブジェクト単位のCREATE/DROPで、所有者を名前でXML経由に保持します。固定ロール/publicは保護し、アプリケーションロールは読取のみです。その作成・削除とサーバーロールは対象外です。所属メンバーや所有するセキュリティ保護可能なリソースは自動削除しません。所属・権限付与の列はそれぞれの対応状況を維持します。[対応範囲と権限](../../sqlapp-core-sqlserver/README.md#database-role-creation-and-deletion)を参照してください。
+
+MySQLの表領域は5.7.6以降の一般InnoDB表領域を対象に`OK`です。表領域とデータファイルを1クエリで読み取り、オブジェクト単位のCREATE/DROPとXML経由で物理属性を保持します。システム・Undo・一時・file-per-table表領域、ALTER、テーブル配置は対象外です。PROCESSとCREATE TABLESPACE権限が必要で、暗号化は8.0.13以降、拡張増分は8.0.23以降に対応します。[対応範囲と再作成の制限](../../sqlapp-core-mysql/README.md#general-innodb-tablespaces)を参照してください。
+
+MySQLのユーザー対応は5.6.4以降で`OK`です。ホストを明示したCREATE/DROPで実行時のパスワードとサーバー既定の認証プラグインを使います。接続を受け取るAPIはSQLモードを解決し、オフラインでモード依存のパスワードを扱う場合は明示的なコンテキストが必要です。メタデータと既定のXMLには認証情報を含めません。外部認証、ロック・有効期限・プラグインの指定は別のDDLが必要です。派生製品は各製品の対応を維持します。[対応範囲と使用例](../../sqlapp-core-mysql/README.md#user-creation-and-deletion)を参照してください。
+
 PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の `CREATE` 文と `ALTER` 文は、カタログ全体の SQL には含めず、それぞれのオブジェクトから生成します。[モジュールの README](../../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces)を参照してください。派生製品もこれらのファクトリを継承します。`OK` は製品側で確認したもので、ほかは `Read` のままです。Aurora MySQL のルーチン権限が `Gen` なのは、継承した MySQL の生成処理だけがあり、リーダーがないためです。
 
-2026-12-30 に MariaDB のルーチン権限を `OK` に更新しました。FUNCTION／PROCEDURE の付与を1クエリで読み取り、ユーザーアカウントとホストを持たないロール向けに、付与オプションを保持して生成します。PACKAGE／PACKAGE BODY の付与は省略せず明示エラーにします。[対応範囲と必要なSELECT権限](../../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
+2026-12-30 に MariaDB のルーチン権限を `OK` に更新しました。FUNCTION／PROCEDURE の付与を1クエリで読み取り、ユーザーアカウントとホストを持たないロール向けに、付与オプションを保持して生成します。10.3.5以降ではPACKAGE／PACKAGE BODYの権限も読み取り・生成します。該当する権限がある場合だけ実体名を一括照合し、曖昧・孤立した権限は再適用しません。[対応範囲と必要なSELECT権限](../../sqlapp-core-mariadb/README.md#routine-privileges)を参照してください。
 
 2026-12-30 に MariaDB のロール所属を `OK` に更新しました。10.0.5以降で、ユーザー／ロールへの直接の所属とADMIN OPTIONを1クエリで読み取り、生成します。既定ロールは10.1.1以降で、追加のGRANTとは分けて明示的に復元します。ロール作成は現在 `OK` です。[ロールの作成・削除の対応範囲](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。[所属の対応範囲と制限](../../sqlapp-core-mariadb/README.md#role-memberships)を参照してください。
 
@@ -236,6 +260,16 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 2026-12-30 に MariaDB のRoleを `OK` に更新しました。10.0.5以降でホストを持たない識別子によるCREATE／DROPに対応します。CREATEはDBの仕様により作成者へのadmin付き所属を追加し、所属・権限は別途復元します。予約名のPUBLIC／NONEは拒否します。[作成・削除・再生の制限](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
 
 2026-12-30 に MariaDB のUserを `OK` に更新しました。10.0以降でホストを含むユーザー識別を保持し、実行時の資格情報を明示してネイティブパスワード認証のCREATE／DROPに対応します。10.0.5以降はユーザーメタデータからロールを除外します。認証設定・ポリシーの復元は対応範囲外です。[ユーザーの対応範囲と必要権限](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
+
+SQL Server User は 2005 以降の SQL DB ユーザーで `OK` です。オブジェクト単位の CREATE/DROP で、既存ログインへの対応付けまたは WITHOUT LOGIN と既定スキーマに対応します。2012 以降は単一クエリのメタデータで認証種別を保持し、不可視・孤立した INSTANCE の対応付けはログインの明示なしに再作成しません。包含・Windows・外部認証の CREATE、ログイン作成と ALTER は対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion)を参照してください。
+
+SQL Server Tablespace は 2005 以降で `Partial` です。通常の空ファイルグループの CREATE/DROP にはカタログの明示が必要で、データファイルは操作しません。メタデータは既定・読み取り専用状態とファイルの有無を保持し、詳細読取のファイル取得を一括化しています。ファイルの追加、物理設定、状態変更と特殊なファイルグループの生成は対象外です。[範囲とトランザクション制約](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
+
+Azure SQL DatabaseのファイルグループCREATE/DROPは意図的にスキップし、コメントだけを
+残します。メタデータは引き続き読み取れます。接続時のEngineEdition 5判定、Schema XMLの
+製品識別Azure SQL Database、またはオフラインでのAzureSqlDatabaseの明示選択で有効に
+なります。Managed InstanceはSQL Serverの
+ファイルグループ動作を維持します。[プラットフォーム別の範囲](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 
@@ -249,11 +283,11 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 | CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
-| SQL Server | OK | OK | OK | OK | OK | TODO | OK | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
-| MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
@@ -283,6 +317,8 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 
 2026-12-30 に MariaDB の原子的テーブル置換を `OK` に更新しました。10.6.1以降で、外部キー・トリガーのない同一スキーマ内の永続・非パーティションInnoDB表を、既存の検証付きJDBC_DIRECT経路で複製・交換します。公開は表単位で、ID・DDLの楽観的検査を使うため、書き込みとDDLの外部調整が必要です。[必要権限、ジャーナル、制限](../../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
 
+SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL DatabaseとASEは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
+
 ## パーティション・行・索引・クエリの保守 {#partition-row-index-and-query-maintenance}
 
 | Dialect | パーティション作成 | デフォルト行の移動 | 切り離し | 切り離し表の退避 | 切り離し表の削除 | 直接削除 / 移動 | 行パージ | 索引保守 | スロークエリ |
@@ -299,7 +335,7 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
-| MySQL | OK | OK | OK | OK | OK | — | OK | TODO | OK |
+| MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
@@ -321,7 +357,7 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
-`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。Cloud Spanner の行パージは `N/A` です。Spanner は行削除ポリシー（TTL）で期限の過ぎた行を削除し、Schema モデルはそれを読み取り、生成し、移行します。Databricks と Dr.Sum の行パージは `N/A` です。これらの分析用エンジンには期限の範囲に使うインデックスがなく、Databricks の Delta の `DELETE` には行数の上限がなく、それだけでコミットされます。期限の過ぎた行は 1 つの文で削除するか、パーティションを削除してください。Db2 for z/OS、Db2 for i、Phoenix の行パージはベンダーのドキュメントに基づいて実装し、サーバーでは実行していません。HiRDB の行パージは `TODO` のままです。
+`—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。Cloud Spanner の行パージは `N/A` です。Spanner は行削除ポリシー（TTL）で期限の過ぎた行を削除し、Schema モデルはそれを読み取り、生成し、移行します。Databricks と Dr.Sum の行パージは `N/A` です。これらの分析用エンジンには期限の範囲に使うインデックスがなく、Databricks の Delta の `DELETE` には行数の上限がなく、それだけでコミットされます。期限の過ぎた行は 1 つの文で削除するか、パーティションを削除してください。Db2 for i 7.5の基本的な行パージのJava APIによる計画・適用は、2027-01-01にPUB400のジャーナル処理したREAD_COMMITTEDの表で検証しました。高度なシナリオと7.4／7.6は未検証です。Db2 for z/OS、Phoenix の行パージはベンダーのドキュメントに基づいて実装し、サーバーでは実行していません。HiRDB の行パージは `TODO` のままです。
 
 2026-12-30 に MariaDB の索引保守を `OK` に更新しました。10.5以降で、明示的なREBUILDポリシーにより、永続・非パーティションInnoDB表を既存の計画・適用フローで1回だけ再構築します。索引ごとの論理断片化率は得られないため、指標は未測定とし、閾値方式は拒否します。オンラインはINPLACE／NONEを指定し、強いロックに自動切替しません。明示的なオフライン処理には許可が必要です。[対応範囲と検証](../gradle-plugin/index-maintenance.md#mariadb)を参照してください。
 
@@ -336,6 +372,18 @@ TiDB 固有の喪失情報に CHECK 制約とネイティブの権限を含め�
 副作用の可能性があるビューと既に利用不能なビューは未検証として報告します。
 部分公開と再試行の制限はモジュール README を参照してください。
 
+MySQLの索引メンテナンスは、5.7以降で既存の計画・適用フローによる明示的な表全体のREBUILDに
+対応します。断片化率は推測せず、オンライン実行でロックを自動強化しません。PROCESSと実効的な
+ALTER/CREATE/INSERT権限が必要です。永続・非パーティションInnoDB表と対応する識別子形式だけが
+対象で、派生製品では自動的に有効にしません。
+[対応範囲、権限、復旧の制限](../gradle-plugin/index-maintenance.md#mysql)を参照してください。
+
+MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続・非パーティションInnoDB表に
+対応します。FK・トリガー・CHECKのある表は拒否します。既存の検証付きJDBC_DIRECT公開ジャーナルを
+使い、Connector/Jのネイティブなトランザクション状態確認、直接付与したメタデータ権限、
+外部の書き込みとDDLの調整が必要です。
+[対応範囲と復旧の制限](../../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
+
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 
 | Dialect | DDLロールバック | LOCK TABLE | 統計更新 | VACUUM / 最適化 | 制約の後検証 | COPYストリーム |
@@ -347,8 +395,8 @@ TiDB 固有の喪失情報に CHECK 制約とネイティブの権限を含め�
 | YugabyteDB | OK | OK | OK | ? | OK | OK |
 | CockroachDB | OK | ? | ? | ? | OK | OK |
 | openGauss | OK | OK | OK | OK | OK | OK |
-| Oracle | N/A | OK | TODO | TODO | OK | N/A |
-| SQL Server | OK | OK | TODO | TODO | OK | N/A |
+| Oracle | N/A | OK | OK | TODO | OK | N/A |
+| SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | TODO | TODO | TODO | N/A |
 | Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
 | Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
@@ -375,6 +423,15 @@ TiDB 固有の喪失情報に CHECK 制約とネイティブの権限を含め�
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
 「DDLロールバック」は `isDdlRollbackable()` の値です。この列の `N/A` は、Dialect が DDL をロールバック不可として扱うことを示します。PostgreSQL の `ANALYZE` と `VACUUM` のオプションは `PostgresMaintenanceBuilder` で生成します。CockroachDB と YugabyteDB の `?` は、PostgreSQL の SQL を継承しているものの、製品側で使えるか確認していないことを示します。
+
+SQL Serverの統計更新は2005以降のテーブル単位で `OK` です。既存の `SqlType.ANALYZE` から、既定では全既存統計の `UPDATE STATISTICS` を生成します。SQL Server用ファクトリでは個別統計/インデックス名と `FULLSCAN`・`SAMPLE`・`RESAMPLE` を任意に指定でき、指定名ごとにSQLを返します。パーティション設定やインデックス付きビューは対象外です。[対応範囲と実行方法](../../sqlapp-core-sqlserver/README.md#table-statistics)を参照してください。
+
+SQL Server の optimize は、2005 以降の行ストアインデックス再編成で `OK` です。入口は `SqlType.OPTIMIZE` で、既定では全インデックスを再編成し、任意で対象名と LOB 圧縮を指定できます。ヒープのデータページ回収、統計更新、再構築は対象外で、ネイティブの制限は実行エラーとして伝わります。[範囲とトランザクションの制限](../../sqlapp-core-sqlserver/README.md#index-reorganization)を参照してください。
+
+Oracle の統計更新は10g以降で `OK` です。`SqlType.ANALYZE` から
+`DBMS_STATS.GATHER_TABLE_STATS` を生成し、サーバーの既定設定に従います。
+サンプリング率とインデックス統計の収集は任意で指定できます。今回の変更は実機未検証です。
+[対応範囲、権限、トランザクションの制限](../../sqlapp-core-oracle/README.md#table-statistics)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

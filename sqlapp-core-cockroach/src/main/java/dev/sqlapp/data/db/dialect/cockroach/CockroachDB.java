@@ -158,8 +158,12 @@ public class CockroachDB extends Postgres110 {
 			@Override
 			protected void initializeAllSqls() {
 				super.initializeAllSqls();
-				// CockroachDB does not implement PostgreSQL CHECKPOINT.
+				// CockroachDB does not implement PostgreSQL CHECKPOINT, VACUUM, or column-level GRANT/REVOKE.
 				deregisterSqlFactory(SqlType.CHECKPOINT);
+				deregisterSqlFactory(Table.class, SqlType.DEFRAG);
+				deregisterSqlFactory(Table.class, SqlType.DEFRAG_FULL);
+				deregisterSqlFactory(ColumnPrivilege.class, SqlType.GRANT);
+				deregisterSqlFactory(ColumnPrivilege.class, SqlType.REVOKE);
 				registerSqlFactory(Catalog.class, SqlType.CREATE, CockroachCreateCatalogFactory.class);
 				registerSqlFactory(Schema.class, SqlType.CREATE, CockroachCreateSchemaFactory.class);
 				registerSqlFactory(Schema.class, SqlType.ALTER, CockroachAlterSchemaFactory.class);
@@ -183,6 +187,7 @@ public class CockroachDB extends Postgres110 {
 				registerSqlFactory(Index.class, SqlType.CREATE, CockroachCreateIndexFactory.class);
 				registerSqlFactory(Table.class, SqlType.CREATE, CockroachCreateTableFactory.class);
 				registerSqlFactory(Sequence.class, SqlType.CREATE, CockroachCreateSequenceFactory.class);
+				registerSqlFactory(Trigger.class, SqlType.CREATE, CockroachCreateTriggerFactory.class);
 				registerSqlFactory(Table.class, SqlType.MERGE, CockroachMergeFactory.class);
 			}
 		};
@@ -227,7 +232,22 @@ public class CockroachDB extends Postgres110 {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.health.HealthCatalogReader createHealthCatalogReader() {
+		return new dev.sqlapp.data.db.dialect.cockroach.health.CockroachHealthCatalogReader();
+	}
+
+	@Override
+	public dev.sqlapp.data.db.indexusage.IndexUsageReader createIndexUsageReader() {
+		return new dev.sqlapp.data.db.dialect.cockroach.indexusage.CockroachIndexUsageReader();
+	}
+
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.cockroach.slowquery.CockroachSlowQueryReader(this);
+	}
+
+	@Override
 	public boolean supportsTableRename() {
-		return false;
+		return true;
 	}
 }

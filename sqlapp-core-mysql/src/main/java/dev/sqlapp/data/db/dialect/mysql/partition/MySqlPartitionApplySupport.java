@@ -26,7 +26,15 @@ import java.util.Set;
 import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlan;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionRunRecorder;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;
@@ -498,6 +506,93 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 								+ " (privileges through roles are not seen)");
 	}
 
+	@Override
+	public PermissionCheck checkExpiryPermissions(Connection connection, TableIdentity parent, PartitionPolicy policy,
+			String partitionSchemaName) throws SQLException {
+		if (policy == null || policy.expiry() == null
+				|| policy.expiry().action() != PartitionExpiry.Action.DROP_PARTITION) {
+			return checkDetachPermissions(connection, parent, partitionSchemaName);
+		}
+		if (partitionSchemaName != null && !partitionSchemaName.equals(parent.schemaName())) {
+			return new PermissionCheck(PermissionCheck.Result.DENIED, "A " + productLabel()
+					+ " partition is in the database of its table, not in " + partitionSchemaName);
+		}
+		List<String> missing = new ArrayList<>();
+		for (String privilege : List.of("ALTER", "DROP")) {
+			if (!hasPrivilege(connection, parent.schemaName(), parent.tableName(), privilege)) {
+				missing.add(privilege);
+			}
+		}
+		return missing.isEmpty() ? PermissionCheck.granted()
+				: new PermissionCheck(PermissionCheck.Result.UNKNOWN,
+						"Dropping a partition from " + parent.schemaName() + "." + parent.tableName()
+								+ " needs privileges that are not granted directly to the user: " + missing
+								+ " (privileges through roles are not seen)");
+	}
+
+	@Override
+	public String validateBeforeExpiry(Connection connection, TableIdentity parent, PartitionPolicy policy,
+			PartitionPlan plan, PlannedPartition target) throws SQLException {
+		if (policy == null || policy.expiry() == null
+				|| policy.expiry().action() != PartitionExpiry.Action.DROP_PARTITION) {
+			return null;
+		}
+		if (partitionNames(connection, parent.schemaName(), parent.tableName()).size() <= 1) {
+			return "Cannot drop the only remaining partition " + target.name() + " on " + parent.schemaName() + "."
+					+ parent.tableName();
+		}
+		try {
+			requireNoNullKeyRows(connection, parent, target.name());
+			return null;
+		} catch (SQLException failure) {
+			return failure.getMessage();
+		}
+	}
+
+	@Override
+	public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+			PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+			throws SQLException {
+		if (action != PartitionExpiry.Action.DROP_PARTITION) {
+			PartitionApplySupport.super.executeExpiry(connection, parent, action, expiry, lockTimeout,
+					statementTimeout, executed);
+			return;
+		}
+		List<SqlOperation> sql = expiry.sql();
+		if (sql.isEmpty()) {
+			throw new SQLException("No SQL generated for " + productLabel() + " DROP_PARTITION of " + expiry.name(),
+					"HY000");
+		}
+		int timeout = queryTimeoutSeconds(statementTimeout);
+		if (!requireNoNullKeyRows(connection, parent, expiry.name())) {
+			for (SqlOperation op : sql) {
+				run(connection, op, timeout, executed);
+			}
+			return;
+		}
+		String lock = "LOCK TABLES " + MySqlPartitionDdlFactory.quote(parent.schemaName()) + "."
+				+ MySqlPartitionDdlFactory.quote(parent.tableName()) + " WRITE";
+		run(connection, new SqlOperation(lock, SqlType.LOCK), timeout, executed);
+		try {
+			requireNoNullKeyRows(connection, parent, expiry.name());
+			for (SqlOperation op : sql) {
+				run(connection, op, timeout, executed);
+			}
+		} finally {
+			run(connection, new SqlOperation("UNLOCK TABLES", SqlType.LOCK), 0, executed);
+		}
+	}
+
+	@Override
+	public PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, TableIdentity parent,
+			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, boolean uncertain)
+			throws SQLException {
+		if (action != PartitionExpiry.Action.DROP_PARTITION || partitionExists(connection, parent, target.name())) {
+			return PartitionExpiryResult.Status.NEEDS_REVIEW;
+		}
+		return uncertain ? PartitionExpiryResult.Status.VERIFIED_APPLIED : PartitionExpiryResult.Status.APPLIED;
+	}
+
 	/** Why names that InnoDB encodes are refused. */
 	static final String PLAIN_NAMES = "Expiry on MySQL needs database, table and partition names of letters, digits, _ and $";
 
@@ -554,9 +649,9 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		requirePlain(parent.schemaName(), parent.tableName(), tableName);
 		boolean partition = partitionExists(connection, parent, tableName);
 		Boolean partitioned = tablePartitioned(connection, schemaName, tableName);
-		Long partitionId = partition ? innodbId(connection, partitionKey(parent, tableName), false) : null;
+		Long partitionId = partition ? tryInnodbId(connection, partitionKey(parent, tableName), false) : null;
 		Long tableId = partitioned != null
-				? innodbId(connection, innodbName(schemaName) + "/" + innodbName(tableName), partitioned)
+				? tryInnodbId(connection, innodbName(schemaName) + "/" + innodbName(tableName), partitioned)
 				: null;
 		if (partition && partitioned == null) {
 			return new PartitionState(partitionId, PartitionState.Kind.ATTACHED);
@@ -775,7 +870,7 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 		List<String> names = new ArrayList<>();
 		try (PreparedStatement statement = connection.prepareStatement(
 				"SELECT PARTITION_NAME FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ?"
-						+ " AND PARTITION_NAME IS NOT NULL ORDER BY PARTITION_ORDINAL_POSITION")) {
+						+ " AND PARTITION_NAME IS NOT NULL GROUP BY PARTITION_NAME ORDER BY MIN(PARTITION_ORDINAL_POSITION)")) {
 			statement.setString(1, schemaName);
 			statement.setString(2, tableName);
 			try (ResultSet rs = statement.executeQuery()) {
@@ -811,6 +906,23 @@ public class MySqlPartitionApplySupport implements PartitionApplySupport {
 	protected String partitionKey(TableIdentity parent, String partition) {
 		return innodbName(parent.schemaName()) + "/" + innodbName(parent.tableName()) + "#p#"
 				+ innodbName(partition).toLowerCase(java.util.Locale.ROOT);
+	}
+
+	/**
+	 * Reads the InnoDB {@code TABLE_ID}, returning {@code null} when the user lacks
+	 * {@code PROCESS} (error 1227) — sufficient for {@code DROP_PARTITION}, while
+	 * {@code DETACH} still requires {@code PROCESS} via
+	 * {@link #checkDetachPermissions}.
+	 */
+	protected Long tryInnodbId(Connection connection, String name, boolean partitioned) throws SQLException {
+		try {
+			return innodbId(connection, name, partitioned);
+		} catch (SQLException e) {
+			if (e.getErrorCode() == ER_SPECIFIC_ACCESS_DENIED) {
+				return null;
+			}
+			throw e;
+		}
 	}
 
 	/**

@@ -112,6 +112,9 @@ class PartitionApplierTest {
 		String applyProblem;
 		/** Each CREATE commits on its own, as on MySQL. */
 		boolean createCommitsItself;
+		boolean initialize;
+		boolean initialized;
+		boolean upperBoundsOnly;
 		boolean namesCreatedPartitions = true;
 		/**
 		 * Attached partitions report id 0 until detached into a standalone table (Db2,
@@ -152,10 +155,25 @@ class PartitionApplierTest {
 				return new PartitionDdlFactory() {
 					@Override
 					public Set<PartitionOperation> supportedOperations() {
-						return world.detachSupported ? EnumSet.of(PartitionOperation.CREATE_RANGE,
+						Set<PartitionOperation> operations = world.detachSupported ? EnumSet.of(PartitionOperation.CREATE_RANGE,
 								PartitionOperation.DETACH, PartitionOperation.DETACH_CONCURRENTLY,
 								PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE)
 								: EnumSet.of(PartitionOperation.CREATE_RANGE);
+						if (world.initialize) {
+							operations.add(PartitionOperation.INITIALIZE);
+						}
+						return operations;
+					}
+
+					@Override
+					public List<SqlOperation> initializeTable(Table table, PartitionPolicy policy, PartitionKey key,
+							List<PlannedPartition> periods) {
+						List<SqlOperation> sql = new ArrayList<>();
+						sql.add(new SqlOperation("INITIALIZE " + table.getName(), SqlType.ALTER));
+						for (PlannedPartition period : periods) {
+							sql.addAll(createPartition(table, new Table(period.name()), period.bound()));
+						}
+						return sql;
 					}
 
 					@Override
@@ -199,12 +217,23 @@ class PartitionApplierTest {
 					public boolean namesCreatedPartitions() {
 						return world.namesCreatedPartitions;
 					}
+
+					@Override
+					public boolean upperBoundsOnly() {
+						return world.upperBoundsOnly;
+					}
 				};
 			}
 
 			@Override
 			public PartitionInspector createPartitionInspector() {
 				return new PartitionInspector() {
+					@Override
+					public List<PartitionPlanIssue> validateInitialization(Table table, PartitionPolicy policy,
+							Collection<Table> tables) {
+						return List.of();
+					}
+
 					@Override
 					public List<PartitionPlanIssue> validateExpiry(Table parent, Collection<Table> tables) {
 						if (world.notSwitchable) {
@@ -222,7 +251,9 @@ class PartitionApplierTest {
 							if (table.getPartitionParent() != null
 									&& table.getPartitionParent().getTableName().equals(parent.getName())) {
 								result.add(new ExistingPartition("public", table.getName(), PartitionBound.range(
-										List.of(PartitionBoundValue.of(table.getPartitionParent().getLowValue())),
+										List.of(world.upperBoundsOnly && world.names(parent.getName()).getFirst().equals(table.getName())
+												? PartitionBoundValue.minValue()
+												: PartitionBoundValue.of(table.getPartitionParent().getLowValue())),
 										List.of(PartitionBoundValue.of(table.getPartitionParent().getHighValue())),
 										table.getPartitionParent().getLowValue()), ExistingPartition.Kind.TABLE,
 										world.pendingDetaches.contains("public." + table.getName())));
@@ -310,6 +341,11 @@ class PartitionApplierTest {
 		@Override
 		public PermissionCheck checkPermissions(Connection connection, TableIdentity parent, String schema) {
 			return world.permission;
+		}
+
+		@Override
+		public EmptyTableCheck checkTableEmpty(Connection connection, String schemaName, String tableName) {
+			return EmptyTableCheck.ofEmpty();
 		}
 
 		@Override
@@ -508,6 +544,10 @@ class PartitionApplierTest {
 
 	private static void applyPending(World world) {
 		for (String[] p : world.pending) {
+			if (p[0].equals("INITIALIZE")) {
+				world.initialized = true;
+				continue;
+			}
 			if (p[0].equals("ARCHIVE") || p[0].equals("DROPTABLE")) {
 				Long id = world.standalone.entrySet().stream()
 						.filter(e -> (e.getValue()[0] + "." + e.getValue()[1]).equals(p[1])).map(Map.Entry::getKey)
@@ -558,7 +598,7 @@ class PartitionApplierTest {
 						}
 						world.executed.add(sql);
 						String[] parts = sql.split(" ");
-						if (parts[0].equals("ARCHIVE") || parts[0].equals("DROPTABLE")) {
+						if (parts[0].equals("ARCHIVE") || parts[0].equals("DROPTABLE") || parts[0].equals("INITIALIZE")) {
 							world.pending.add(parts);
 							if (autoCommit[0]) {
 								applyPending(world);
@@ -608,9 +648,11 @@ class PartitionApplierTest {
 			for (String name : world.parents.keySet()) {
 				Table parent = new Table(name);
 				parent.getColumns().add(new Column("created").setDataType(world.keyType));
-				parent.toPartitioning();
-				parent.getPartitioning().setPartitioningType("RANGE");
-				parent.getPartitioning().getPartitioningColumns().add(new ReferenceColumn("created"));
+				if (!world.initialize || world.initialized) {
+					parent.toPartitioning();
+					parent.getPartitioning().setPartitioningType("RANGE");
+					parent.getPartitioning().getPartitioningColumns().add(new ReferenceColumn("created"));
+				}
 				schema.getTables().add(parent);
 				for (String[] p : world.committed.get(name)) {
 					Table child = new Table(p[0]);
@@ -695,6 +737,72 @@ class PartitionApplierTest {
 	private static PartitionPolicy policy(String table) {
 		return new PartitionPolicy(table, "public", table, PartitionInterval.MONTH, ZoneId.of("Asia/Tokyo"), 1, null,
 				null);
+	}
+
+	@Test
+	void verifiesUnappliedInitializationAfterLostCommit() throws Exception {
+		World world = new World().parent("events", 42);
+		world.initialize = true;
+		world.failCommit = true;
+		PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 1, null, null, null, null, null, null, "created", null, null);
+		var result = new PartitionApplier(Clock.fixed(NOW, ZoneOffset.UTC)).apply(connection(world, "initial"),
+				() -> connection(world, "verification"), dialect(world), List.of(policy), PartitionApplyOptions.defaults(),
+				loader(world), new Recorder(world));
+		assertEquals(Status.VERIFIED_NOT_APPLIED, result.results().getFirst().status(),
+				() -> result.results().getFirst().message());
+		assertFalse(world.initialized);
+	}
+
+	@Test
+	void verifiesAppliedInitializationAfterLostCommit() throws Exception {
+		World world = new World().parent("events", 42);
+		world.initialize = true;
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 1, null, null, null, null, null, null, "created", null, null);
+		var result = new PartitionApplier(Clock.fixed(NOW, ZoneOffset.UTC)).apply(connection(world, "initial"),
+				() -> connection(world, "verification"), dialect(world), List.of(policy), PartitionApplyOptions.defaults(),
+				loader(world), new Recorder(world));
+		assertEquals(Status.VERIFIED_APPLIED, result.results().getFirst().status(),
+				() -> result.results().getFirst().message());
+		assertTrue(world.initialized);
+	}
+
+	@Test
+	void verifiesInitialPartitionsWithImplicitLowerBoundsOrDatabaseAssignedNames() throws Exception {
+		for (boolean upperOnly : List.of(false, true)) {
+			World world = new World().parent("events", 42);
+			world.initialize = true;
+			world.failCommit = true;
+			world.commitAppliesAnyway = true;
+			world.upperBoundsOnly = upperOnly;
+			world.namesCreatedPartitions = upperOnly;
+			PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+					ZoneOffset.UTC, 1, null, null, null, null, null, null, "created", null, null);
+			var result = new PartitionApplier(Clock.fixed(NOW, ZoneOffset.UTC)).apply(connection(world, "initial"),
+					() -> connection(world, "verification"), dialect(world), List.of(policy), PartitionApplyOptions.defaults(),
+					loader(world), new Recorder(world));
+			assertEquals(Status.VERIFIED_APPLIED, result.results().getFirst().status(),
+					() -> result.results().getFirst().message());
+		}
+	}
+
+	@Test
+	void requiresReviewForPartiallyAppliedInitialization() throws Exception {
+		World world = new World().parent("events", 42);
+		world.initialize = true;
+		world.failCommit = true;
+		world.commitAppliesAnyway = true;
+		PartitionPolicy policy = new PartitionPolicy("events", "public", "events", PartitionInterval.MONTH,
+				ZoneOffset.UTC, 1, null, null, null, null, null, null, "created", null, null);
+		var result = new PartitionApplier(Clock.fixed(NOW, ZoneOffset.UTC)).apply(connection(world, "initial"), () -> {
+			world.committed.get("events").removeLast();
+			return connection(world, "verification");
+		}, dialect(world), List.of(policy), PartitionApplyOptions.defaults(), loader(world), new Recorder(world));
+		assertEquals(Status.NEEDS_REVIEW, result.results().getFirst().status(),
+				() -> result.results().getFirst().message());
 	}
 
 	private static PartitionApplyResult apply(World world, PartitionApplyOptions options, String... tables)

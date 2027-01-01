@@ -112,6 +112,19 @@ public class TiDb75 extends MySql801 implements TiDB, MySqlModernIndexSupport, M
 		return true;
 	}
 
+	@Override
+	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
+		return constraint instanceof dev.sqlapp.data.schemas.CheckConstraint;
+	}
+
+	@Override
+	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintEnforcementSupport(
+			dev.sqlapp.data.schemas.Constraint constraint) {
+		return constraint instanceof dev.sqlapp.data.schemas.CheckConstraint
+				? dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE
+				: super.getConstraintEnforcementSupport(constraint);
+	}
+
 	/** Keep recursive sequence queries below TiDB's default recursion limit. */
 	@Override
 	public int getSequenceQueryBatchSize() {

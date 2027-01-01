@@ -71,11 +71,20 @@ public class MySqlDialectResolver extends ProductNameDialectResolver {
 				if (minorVersion >= 4) {
 					return DialectHolder.mysql840Dialect;
 				}
-				if (minorVersion > 0 || (revision != null && revision >= 19)) {
+				if (minorVersion > 0 || (revision != null && revision >= 23)) {
+					return DialectHolder.mysql8023Dialect;
+				}
+				if (revision != null && revision >= 19) {
 					return DialectHolder.mysql8019Dialect;
 				}
 				if (revision != null && revision >= 16) {
 					return DialectHolder.mysql8016Dialect;
+				}
+				if (revision != null && revision >= 13) {
+					return DialectHolder.mysql8013Dialect;
+				}
+				if (revision != null && revision >= 3) {
+					return DialectHolder.mysql803Dialect;
 				}
 				if (revision != null && revision >= 1) {
 					return DialectHolder.mysql801Dialect;
@@ -83,6 +92,7 @@ public class MySqlDialectResolver extends ProductNameDialectResolver {
 				return DialectHolder.mysql800Dialect;
 			} else if (majorVersion == 5) {
 				if (minorVersion >= 7) {
+					if (minorVersion > 7 || (revision != null && revision >= 6)) return DialectHolder.mysql576Dialect;
 					return DialectHolder.mysql570Dialect;
 				} else if (minorVersion >= 6) {
 					if (revision != null && revision.intValue() >= 5) {

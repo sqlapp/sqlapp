@@ -44,8 +44,9 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
-				PartitionOperation.DETACH, PartitionOperation.ARCHIVE_TABLE, PartitionOperation.DROP_TABLE,
-				PartitionOperation.INITIALIZE, PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
+				PartitionOperation.DETACH, PartitionOperation.DROP_PARTITION, PartitionOperation.ARCHIVE_TABLE,
+				PartitionOperation.DROP_TABLE, PartitionOperation.INITIALIZE,
+				PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
 	}
 
 	@Override
@@ -185,6 +186,15 @@ public class MySqlPartitionDdlFactory implements PartitionDdlFactory {
 				new SqlOperation("ALTER TABLE " + table + " DROP PARTITION " + quote(partition.getName()),
 						SqlType.DROP_PARTITION),
 				new SqlOperation("UNLOCK TABLES", SqlType.LOCK));
+	}
+
+	@Override
+	public List<SqlOperation> dropPartition(Table parent, Table partition) {
+		if (partition == null || partition.getName() == null || partition.getName().isBlank()) {
+			throw new IllegalArgumentException("MySQL/MariaDB partition name is required");
+		}
+		String sql = "ALTER TABLE " + name(parent) + " DROP PARTITION " + quote(partition.getName());
+		return List.of(new SqlOperation(sql, SqlType.DROP_PARTITION, partition));
 	}
 
 	/** {@code RENAME TABLE} to the archive database; the table id stays. */

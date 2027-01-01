@@ -166,7 +166,10 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				+ "ARRAY(SELECT t.tgname::text || ':' || CASE WHEN (t.tgtype & 1) = 1 AND (t.tgtype & 2) = 2 THEN 'ROW_BEFORE' ELSE 'OTHER' END "
 				+ "FROM pg_catalog.pg_trigger t WHERE t.tgrelid = c.oid AND NOT t.tgisinternal ORDER BY 1), "
 				+ "ARRAY(SELECT s.relname::text FROM pg_catalog.pg_depend d JOIN pg_catalog.pg_class s ON s.oid = d.objid "
-				+ "WHERE d.refobjid = c.oid AND s.relkind = 'S' AND d.deptype = 'a' ORDER BY 1) "
+				+ "WHERE d.refobjid = c.oid AND s.relkind = 'S' AND d.deptype = 'a' ORDER BY 1), "
+				+ "EXISTS (SELECT 1 FROM pg_catalog.aclexplode(c.relacl) a WHERE a.grantor <> c.relowner "
+				+ "UNION ALL SELECT 1 FROM pg_catalog.pg_attribute col, LATERAL pg_catalog.aclexplode(col.attacl) a "
+				+ "WHERE col.attrelid = c.oid AND col.attnum > 0 AND NOT col.attisdropped AND a.grantor <> c.relowner) "
 				+ "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
 				+ "WHERE n.nspname = ? AND c.relname = ?";
 		try (PreparedStatement statement = connection.prepareStatement(sql)) {
@@ -225,6 +228,12 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
 							"Owned SERIAL sequence " + seq + " on " + table.getName()
 									+ " would be dropped by recreate/swap; use IDENTITY or detach sequence ownership first"));
+				}
+				if (rs.getBoolean(9)) {
+					issues.add(new PartitionPlanIssue(PartitionPlanIssue.Severity.ERROR,
+							PartitionPlanIssue.Code.INITIALIZATION_BLOCKED, null, null,
+							"Partition initialization cannot preserve a grant chain issued by a non-owner on "
+									+ table.getName() + "; have the table owner reissue the grants before initializing"));
 				}
 			}
 		}
@@ -549,7 +558,8 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 					return new PartitionState(oid, PartitionState.Kind.DETACH_PENDING);
 				}
 				return new PartitionState(oid,
-						"r".equals(relkind) ? PartitionState.Kind.ATTACHED : PartitionState.Kind.NOT_ORDINARY);
+						"r".equals(relkind) || "p".equals(relkind) ? PartitionState.Kind.ATTACHED
+								: PartitionState.Kind.NOT_ORDINARY);
 			}
 		}
 	}
@@ -617,7 +627,9 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 		}
 		try (PreparedStatement statement = connection.prepareStatement("SELECT c.oid, n.nspname, c.relname, "
 				+ "c.relkind = 'r', c.relispartition, "
-				+ "EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i WHERE i.inhrelid = c.oid OR i.inhparent = c.oid) "
+				+ "EXISTS (SELECT 1 FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class ch ON ch.oid = i.inhrelid "
+				+ "WHERE i.inhrelid = c.oid OR (i.inhparent = c.oid AND NOT (c.relkind = 'p' AND ch.relispartition))), "
+				+ "c.relkind = 'p' "
 				+ "FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace "
 				+ "WHERE c.oid::bigint = ANY (?) ORDER BY c.oid")) {
 			statement.setArray(1, connection.createArrayOf("int8", ids.toArray(new Long[0])));
@@ -625,7 +637,7 @@ public class PostgresPartitionApplySupport implements PartitionApplySupport {
 				while (rs.next()) {
 					long oid = rs.getLong(1);
 					result.put(oid, new TableState(oid, rs.getString(2), rs.getString(3), rs.getBoolean(4),
-							rs.getBoolean(5), rs.getBoolean(6)));
+							rs.getBoolean(5), rs.getBoolean(6), rs.getBoolean(7)));
 				}
 			}
 		}

@@ -77,10 +77,17 @@ CREATE TABLE public.events (
 | `fileGroup` | 任意（SQL Server）。`ALTER PARTITION SCHEME ... NEXT USED`（および初期化時の `ALL TO (...)`、既定は `PRIMARY`）に使うファイルグループです。すでにパーティション化されている表で省略した場合は、最後のパーティションと同じファイルグループを使います。 |
 | `partitionBy` | 任意。空の通常テーブルを初期化する際の RANGE パーティションキー列名です（すでにパーティション化されている表ではキー照合に使われ、不一致時は `KEY_MISMATCH` を報告します）。[空テーブルの初期化](#initializing-an-empty-table)を参照してください。 |
 | `start` | 任意。空テーブルを初期化する際に最初に作成する区間です（`YYYY-MM-DD` または ISO-8601 の地域日時）。すでにパーティション化されている表では無視されます。 |
-| `subpartitionBy` | 任意。MySQL、MariaDB、PostgreSQL 11+、Oracle 18c+ における空テーブル初期化および照合用の複合 `HASH` サブパーティション設定（`type: HASH`、`column`、`count`）です。MySQL と MariaDB では、整数列は `SUBPARTITION BY HASH`、対応する非整数列（`VARCHAR`、`BINARY`、MariaDB の `UUID` など）は `SUBPARTITION BY KEY` を使います（`TEXT`、`BLOB`、`JSON`、空間型は拒否されます）。SQL Server では `UNSUPPORTED_OPERATION` として報告します。 |
+| `subpartitionBy` | 任意。MySQL、MariaDB、OceanBase 4.2+ MySQL、PostgreSQL 11+、Oracle 18c+、SAP HANA 2.0+ における空テーブル初期化および照合用の複合 `HASH` サブパーティション設定（`type: HASH`、`column`、`count`）です。MySQL、MariaDB、OceanBase MySQL では、整数列は `SUBPARTITION BY HASH`、対応する非整数列（`VARCHAR`、`BINARY`、MariaDB の `UUID` など）は `SUBPARTITION BY KEY` を使います（`TEXT`、`BLOB`、`JSON`、空間型は拒否されます）。SQL Server と TiDB では `UNSUPPORTED_OPERATION` として報告します。 |
 | `nameTemplate` | 任意。新しいパーティションの名前です。`{table}` は表の名前、`{start:pattern}` は区間の始まりを `DateTimeFormatter` のパターンで書いたものです。既定は、`HOUR` では `{table}_p{start:yyyyMMddHH}`、`DAY` では `{table}_p{start:yyyyMMdd}`、`MONTH` では `{table}_p{start:yyyyMM}`、`YEAR` では `{table}_p{start:yyyy}`（区間が始まる年）です。現在、`ahead`、保持する区間の名前はすべて違っていなければなりません（`NAME_IN_USE`）。 |
 
 表がすでにパーティション化されている場合、パーティションのキーとその型は表から決まります。`partitionBy`（および `subpartitionBy`）を指定すると、表がポリシーと一致しているかを検証します。未知のキー、型の誤り、足りない値はエラーです。エラーはすべて、`policies[1].retention` のように場所付きで報告され、ファイルが正しくなるまでデータベースは読みません。
+
+サブパーティションのポリシーでは、複数列キーや式ではなく、単一列を指定します。
+列はSchema上の名前との完全一致を優先し、大小文字だけ異なる表記は一意に解決できる場合だけ受け入れます。
+OracleとPostgreSQLでは、解決した列の識別子を比較し、引用識別子の大小文字を区別します。
+PostgreSQLでは、すべての葉の `MODULUS` が設定した分割数に等しく、重複しない `REMAINDER` で
+ハッシュ空間全体を覆う必要もあります。境界が欠落・読取不能、またはmodulusが混在する場合は
+`KEY_MISMATCH` を報告します。
 
 ### 区間と境界 {#periods-and-bounds}
 
@@ -138,13 +145,22 @@ partitions:
 - **空テーブルの保護**: 初期化は空テーブルに対してのみ実行されます。行が存在する表は計画時・適用時ともに `TABLE_NOT_EMPTY` で失敗します。`applyMaintenance` の実行時は、排他ロックを取得したうえで DDL 実行直前にもう一度空であることを確認します。
 - **キーと制約の整合**: 主キーや一意制約・一意インデックスは `partitionBy`（および設定時は `subpartitionBy.column`）を含んでいる必要があります。
 - **スキーマ差分の維持**: 初期化後は、定義側のスキーマが通常の `CREATE TABLE` のままでも、スキーマ比較（`diffSchemaXml`、`generateDiffSql`）は既定で DB 側のパーティション構成を維持します（[アップグレード](../upgrading.md)を参照）。
+- **PostgreSQLの再作成**: 旧テーブルを削除する前に、外向きの外部キーをモデル化されたオプションとともに再作成します。
+  仮想外部キーは論理上の定義だけを維持します。元の所有者と、付与オプションを含むテーブル・列の権限を
+  同じトランザクション内で復元します。再作成した表に余分な既定権限を加えず、新規の期間テーブルと
+  HASHの葉も元の所有者に所属させます。所有者以外が付与元となる権限は、その権限チェーンを正確に再現できないため、
+  DDL前に `INITIALIZATION_BLOCKED` として報告します。初期化前に所有者から権限を再付与してください。
+- **初期化結果が不明な場合**: 接続断やコミット結果不明の後は、RANGEキー、サブパーティション構成、
+  すべての初期期間を検証します。元の空テーブルが変わっていなければ `VERIFIED_NOT_APPLIED`、
+  部分適用や構成の不一致があれば `NEEDS_REVIEW` を報告します。
 - **Dialect ごとの対応**:
-  - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)`（整数列には `HASH`、対応する非整数列には `KEY` を使用し、既存の `HASH` / `KEY` サブパーティション表をどちらも受け入れます）。
-  - **TiDB 7.5+ / OceanBase 4.2+ MySQL**: 空テーブルに対する `ALTER TABLE ... PARTITION BY RANGE ... (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
-  - **PostgreSQL 11+**（および `yb_ddl_transaction_block_enabled` と `enable_object_locking_for_table_locks` を有効にした YugabyteDB 15+、実験的対応の Aurora PostgreSQL、AlloyDB、EDB Oracle）: トランザクション内での再作成と入れ替えにより初期化し、`HASH` サブパーティションのリーフ（`<period>_h<i>`）作成とカタログ上のブロッカー検査（ビュー、ルール、トリガー、外部キー、パブリケーション）を行います。
+  - **MySQL 8.0+ / MariaDB 10.5+**（および Aurora MySQL）: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)`（整数列には `HASH`、対応する非整数列には `KEY` を使用し、既存の `HASH` / `KEY` サブパーティション表をどちらも受け入れます）。期限切れのサブパーティション付き期間は期間単位の `DROP_PARTITION`（`PARTITION_DROP` の許可が必要）に対応します。`DETACH` は自動フォールバックせず `UNSUPPORTED_OPERATION` として拒否されます。
+  - **TiDB 7.5+**: 空テーブルに対する `ALTER TABLE ... PARTITION BY RANGE ... (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
+  - **OceanBase 4.2+ MySQL**: 空テーブルに対する `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)`（整数列には `HASH`、対応する非整数列には `KEY` を使用）。期限切れのサブパーティション付き期間は期間単位の `DROP_PARTITION`（`PARTITION_DROP` の許可が必要）に対応します。
+  - **PostgreSQL 11+**（および `yb_ddl_transaction_block_enabled` と `enable_object_locking_for_table_locks` を有効にした YugabyteDB 15+、実験的対応の Aurora PostgreSQL、AlloyDB、EDB Oracle）: トランザクション内での再作成と入れ替えにより初期化し、`HASH` サブパーティションのリーフ（`<period>_h<i>`）作成とカタログ上のブロッカー検査（ビュー、ルール、トリガー、外部キー、パブリケーション）を行います。期限切れのサブパーティション付き期間は期間単位の `DETACH`（`CONCURRENTLY` を含む）と切り離し後の `drop` に対応します。`ALTER TABLE ... SET SCHEMA` は子リーフを移動しないため、`archive` は `UNSUPPORTED_OPERATION` として拒否されます。
   - **SQL Server 2016 SP1+**: 専用の `PARTITION FUNCTION`（`pf_<schema>_<table>`）と `PARTITION SCHEME`（`ps_<schema>_<table>`）を作成し、クラスター化・非クラスター化の全インデックスと PK/UNIQUE 制約をスキームへ揃えます。`subpartitionBy` は `UNSUPPORTED_OPERATION` として報告します。
-  - **Oracle 18c+（12.2 以降の Dialect モデル）**: `ALTER TABLE ... MODIFY PARTITION BY RANGE (...) [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...) UPDATE INDEXES`。Oracle の DDL は実行直前に暗黙 `COMMIT` を行うため（直前の `LOCK TABLE` が解放される）、`planMaintenance` は初期化中の同時書き込みを運用で止めるよう促す `WARNING` を出力します。
-  - **SAP HANA 2.0+**: 空のカラムテーブルに対する `ALTER TABLE ... PARTITION BY RANGE (<col>) (PARTITION ...)`（自動コミット DDL のため、初期化中の同時書き込みを運用で止めるよう促す `WARNING` を出力。`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
+  - **Oracle 18c+（12.2 以降の Dialect モデル）**: `ALTER TABLE ... MODIFY PARTITION BY RANGE (...) [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...) UPDATE INDEXES`。Oracle の DDL は実行直前に暗黙 `COMMIT` を行うため（直前の `LOCK TABLE` が解放される）、`planMaintenance` は初期化中の同時書き込みを運用で止めるよう促す `WARNING` を出力します。期限切れのサブパーティション付き期間は期間単位の `DROP_PARTITION`（`PARTITION_DROP` の許可が必要）に対応します。`DETACH` は自動フォールバックせず `UNSUPPORTED_OPERATION` として拒否されます。
+  - **SAP HANA 2.0+**: 空のカラムテーブルに対する `ALTER TABLE ... PARTITION BY RANGE (<col>) (PARTITION ...)`（`subpartitionBy` 指定時は heterogeneous の `SUBPARTITION BY HASH (<subcol>) PARTITIONS <count>`。自動コミット DDL のため、初期化中の同時書き込みを運用で止めるよう促す `WARNING` を出力）。
   - **IBM Db2 LUW 11.5 / 12.1**: 外部キー・トリガー・依存ビュー/MQT を持たない空の行編成テーブルに対するトランザクション内での再作成と入れ替え（`CREATE TABLE ... PARTITION BY RANGE (...) (...)`、`DROP TABLE`、`RENAME TABLE`、およびインデックス再作成。`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
   - **IBM Informix 14.10+**: dbspace が判明している空の通常テーブル（非サブテーブル）に対するトランザクション内の `ALTER FRAGMENT ON TABLE ... INIT FRAGMENT BY EXPRESSION (...)`（`subpartitionBy` は `UNSUPPORTED_OPERATION`）。
   - **対象外**: ClickHouse と Vertica は `INSERT` 時にパーティションを自動生成するため、初期化は `UNSUPPORTED_OPERATION` として報告します。
@@ -407,7 +423,8 @@ MySQL 8.0 以降で、パーティションの計画と作成、期限切れの�
 | `RANGE (YEAR(col))` | `DATE` または `DATETIME` | `yearStartMonth` なしの `YEAR` |
 | `RANGE (EXTRACT(YEAR_MONTH FROM col))` | `DATE` または `DATETIME` | `MONTH` 以上 |
 
-ほかのキー、複数列のキー、サブパーティションは `UNSUPPORTED_KEY` です。
+ほかのRANGEキー、複数列のRANGEキーは `UNSUPPORTED_KEY` です。
+単一列のHASH/KEYサブパーティションには、一致する `subpartitionBy` ポリシーが必要です。
 
 - MySQL のパーティションには上限しかなく、新しいパーティションは最も高い上限より上にしか追加できません。`ALTER TABLE ... ALGORITHM=INPLACE, LOCK=NONE, ADD PARTITION` で追加するので、書き込みは止まりません。最も高い上限と現在の区間の間に抜けている区間は、先に 1 区間 1 パーティションで作ります。ポリシーが保つ数より多く抜けていれば、表を止めます（`PERIODS_MISSING`）。
 - `MAXVALUE` パーティションがないと、MySQL は最も高い上限より上の行を拒否します（エラー 1526）。2 回の実行の間を余裕をもって覆う `ahead` を選んでください。たとえば月単位で毎日実行するなら `ahead: 3` です。
@@ -508,7 +525,7 @@ partitions:
           months: 3
 ```
 
-- 対象は `DATE` または `TIMESTAMP`（タイムゾーンなし）の単一列による `RANGE` パーティション分割のみです。コンポジットパーティション（サブパーティション）、インターバルパーティション表（Oracle が自動管理するため）、式のキー、複数列のキー、`TIMESTAMP WITH [LOCAL] TIME ZONE`、表レベルの圧縮が有効なパーティション表は `UNSUPPORTED` / `UNSUPPORTED_OPERATION` として報告します。
+- 対象は `DATE` または `TIMESTAMP`（タイムゾーンなし）の単一列による `RANGE` パーティション分割で、任意で `subpartitionBy` と一致する単一列の `HASH` サブパーティションを指定できます。ほかのサブパーティション方式、インターバルパーティション表（Oracle が自動管理するため）、式のキー、複数列のキー、`TIMESTAMP WITH [LOCAL] TIME ZONE`、表レベルの圧縮が有効なパーティション表は `UNSUPPORTED` / `UNSUPPORTED_OPERATION` として報告します。
 - パーティションは上限のみを持ちます（`VALUES LESS THAN`）。新しいパーティションは Oracle のパーティション保守 DDL パスを再利用して、最も高い上限より上に `ALTER TABLE ... ADD PARTITION` で追加します。
 - `MAXVALUE` パーティションがある場合は `ALTER TABLE ... SPLIT PARTITION` で新しいパーティションを作成します（ローカル索引は `UPDATE INDEXES`、索引構成表では `UPDATE GLOBAL INDEXES` で維持します）。`MAXVALUE` パーティション内の行は `ROWNUM <= maxRows + 1` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`PARTITION_DEFAULT_ROW_MOVE` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
 - Oracle の DDL 文はそれぞれ自動コミットするため、作成と切り離しはデータベーストランザクションの外で実行します。

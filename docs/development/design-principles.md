@@ -2,7 +2,7 @@
 
 [Documentation index](../README.md) · [Development index](README.md)
 
-Status: living record of maintainer decisions. Updated: 2026-12-29.
+Status: living record of maintainer decisions. Updated: 2027-01-01.
 
 This page records cross-cutting rules and decisions that are not obvious from the
 code. Humans and AI agents should read it before changing behavior. Where a rule
@@ -16,6 +16,12 @@ When the maintainer agrees on a new cross-cutting decision, add it here with its
 month, and update or remove entries that it supersedes.
 
 ## Usability before strictness
+
+- Azure SQL Database filegroup CREATE/DROP is intentionally skipped, retaining
+  an explanatory comment rather than rejecting the request. Filegroup metadata
+  stays readable; SQL Server and Managed Instance retain their native lifecycle
+  behavior. This requires a known Azure SQL Database target, not inference from
+  a source filegroup or version 12 alone. (2027-01)
 
 This is the most important viewpoint when choosing a default or a check: start
 from how the feature is really used. Pursuing strictness for its own sake
@@ -72,6 +78,12 @@ is to convert whenever a reasonable value exists rather than reject input.
   callers sometimes pass floating-point values on purpose.
 - Converting an interval string to `Duration` must not drop days. When the value
   contains years or months, still convert as far as possible.
+- `DurationConverter` normalizes years and months to total months for text,
+  `IntervalValue` and `Period` inputs. Complete 12-month groups use 365.25 days
+  and remaining months use 30 days; days use 24 hours. This is a fixed
+  approximation without a reference date, not calendar arithmetic, and is not
+  additive across the 12-month boundary. Negative and mixed-sign year/month
+  fields follow the same normalization. (2026-12)
 - `Instant` to `Duration` keeps its current behavior.
 - String output of date and time values includes milliseconds only when they are
   non-zero.

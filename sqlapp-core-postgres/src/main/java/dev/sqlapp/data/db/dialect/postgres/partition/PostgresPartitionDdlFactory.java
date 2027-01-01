@@ -30,6 +30,7 @@ import dev.sqlapp.data.db.maintenance.partition.SubpartitionPolicy;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Constraint;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.PartitioningType;
@@ -143,7 +144,7 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		periodBuilder.create().table().space().name(partition, true);
 		periodBuilder._add(" PARTITION OF ").name(parent, true).space();
 		appendBound(bound, periodBuilder);
-		periodBuilder._add(" PARTITION BY HASH (")._add(columnName(sub.column()))._add(")");
+		periodBuilder._add(" PARTITION BY HASH (")._add(columnName(sub.resolveColumn(parent).getName()))._add(")");
 		ops.add(new SqlOperation(periodBuilder.toString(), SqlType.ADD_PARTITION, partition));
 		for (int i = 0; i < sub.count(); i++) {
 			Table leaf = new Table(partition.getName() + "_h" + i);
@@ -176,7 +177,7 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		// 2. Rename constraints and standalone indexes on old table to prevent name collisions
 		int seq = 0;
 		for (Constraint constraint : table.getConstraints()) {
-			if (constraint.getName() != null && !constraint.getName().isBlank()) {
+			if (!constraint.isVirtual() && constraint.getName() != null && !constraint.getName().isBlank()) {
 				String tempCon = tempIdentifier(constraint.getName(), "_sqlo" + (++seq));
 				PostgresSqlBuilder renameCon = createSqlBuilder();
 				renameCon._add("ALTER TABLE ").name(oldTable, true)._add(" RENAME CONSTRAINT ")
@@ -207,12 +208,7 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 		create._add(") PARTITION BY RANGE (")._add(columnName(key.columnName()))._add(")");
 		ops.add(new SqlOperation(create.toString(), SqlType.CREATE, table));
 
-		// 4. Drop old empty table
-		PostgresSqlBuilder dropOld = createSqlBuilder();
-		dropOld._add("DROP TABLE ").name(oldTable, true);
-		ops.add(new SqlOperation(dropOld.toString(), SqlType.DROP, oldTable));
-
-		// 5. Create initial period partitions (and HASH subpartitions if configured)
+		// Create initial period partitions (and HASH subpartitions if configured).
 		Table partitionedParent = table.clone();
 		Partitioning part = new Partitioning();
 		part.setPartitioningType(PartitioningType.Range);
@@ -223,6 +219,18 @@ public class PostgresPartitionDdlFactory implements PartitionDdlFactory {
 			periodTable.setSchemaName(period.schemaName() != null ? period.schemaName() : table.getSchemaName());
 			ops.addAll(createPartition(partitionedParent, periodTable, period.bound(), policy));
 		}
+		// LIKE INCLUDING CONSTRAINTS copies CHECK constraints, not foreign keys.
+		var registry = dialect.createSqlFactoryRegistry();
+		registry.getOptions().setDecorateSchemaName(true);
+		for (Constraint constraint : table.getConstraints()) {
+			if (constraint instanceof ForeignKeyConstraint fk && !fk.isVirtual()) {
+				ops.addAll(registry.createSql(fk, SqlType.CREATE));
+			}
+		}
+		ops.add(PostgresPartitionInitialization.restoreSecurity(dialect, table, oldTable));
+		PostgresSqlBuilder dropOld = createSqlBuilder();
+		dropOld._add("DROP TABLE ").name(oldTable, true);
+		ops.add(new SqlOperation(dropOld.toString(), SqlType.DROP, oldTable));
 		return ops;
 	}
 

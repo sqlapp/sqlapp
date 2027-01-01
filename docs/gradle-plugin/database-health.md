@@ -16,7 +16,12 @@ It only reads catalog views. It changes nothing and is separate from
 Supported databases:
 
 - **PostgreSQL 10 and later.** Products built on PostgreSQL, such as Aurora,
-  AlloyDB, EDB, YugabyteDB and CockroachDB, are not supported.
+  AlloyDB, EDB and YugabyteDB, are not supported.
+- **CockroachDB 24.3 and later.** Tested on v24.3.39 and v25.4.24. Checks
+  sequence usage (`HLT001`, `HLT002`), invalid indexes (`HLT003`) and
+  unvalidated constraints (`HLT008`). Wraparound (`HLT006`, `HLT007`),
+  partitioned-index attachment (`HLT005`) and `NOT ENFORCED` (`HLT009`) do not
+  apply to CockroachDB.
 - **SQL Server 2016 and later and Azure SQL.** Tested on SQL Server 2017 and 2022;
   not tested on SQL Server 2016 or Azure SQL.
 - **MySQL 5.7 and later.** Tested on 5.7, 8.0, 8.4 and 9. Products compatible with
@@ -55,13 +60,13 @@ written before the task fails. They never contain the connection URL or the user
 |---|---|---|---|
 | `HLT001` | At least `warnAtPercent` of the values of a sequence or identity column are used | `WARNING` | All |
 | `HLT002` | At least `errorAtPercent` of the values are used, or none is left | `ERROR` | All |
-| `HLT003` | An index is invalid: a concurrent operation did not finish, or on Oracle the index is `UNUSABLE` or its function is not valid | `ERROR` | PostgreSQL, Oracle |
+| `HLT003` | An index is invalid: a concurrent operation did not finish, or on Oracle the index is `UNUSABLE` or its function is not valid | `ERROR` | PostgreSQL, CockroachDB, Oracle |
 | `HLT004` | An index is disabled | `WARNING` | SQL Server, MySQL (MyISAM), MariaDB (MyISAM, Aria) |
 | `HLT005` | The index of a partitioned table is not attached for every partition | `INFO` | PostgreSQL |
 | `HLT006` | At least `wraparoundWarnAtPercent` of the transaction IDs or multixact IDs are used | `WARNING` | PostgreSQL |
 | `HLT007` | At least `wraparoundErrorAtPercent` of them are used | `ERROR` | PostgreSQL |
-| `HLT008` | A constraint is not validated: existing rows can violate it | `WARNING` | PostgreSQL, SQL Server, Oracle |
-| `HLT009` | A constraint is disabled or `NOT ENFORCED`: no row is checked | `INFO` | All except MariaDB and TiDB; on MySQL check constraints from 8.0.16 |
+| `HLT008` | A constraint is not validated: existing rows can violate it | `WARNING` | PostgreSQL, CockroachDB, SQL Server, Oracle |
+| `HLT009` | A constraint is disabled or `NOT ENFORCED`: no row is checked | `INFO` | All except MariaDB, TiDB and CockroachDB; on MySQL check constraints from 8.0.16 |
 
 The limit of a sequence is the narrowest of its own range and the types of the
 columns that it fills. A `bigint` sequence that fills an `integer` column is
@@ -157,9 +162,9 @@ Names are compared exactly, including case. Set `failOnSeverity` and
 What could not be checked is reported as indeterminate, and it fails the task by
 default, unlike in `checkSchemaDrift` and `diagnoseDdlRisk`.
 
-- **PostgreSQL:** the last value of a sequence needs `SELECT` or `USAGE` on the
-  sequence. The role `pg_read_all_data` (PostgreSQL 14 and later) covers every
-  sequence. Indexes, constraints and the wraparound rules need no privilege.
+- **PostgreSQL and CockroachDB:** the last value of a sequence needs `SELECT` or `USAGE` on the
+  sequence. On PostgreSQL 14 and later, the role `pg_read_all_data` covers every
+  sequence. Indexes, constraints and the PostgreSQL wraparound rules need no privilege.
 - **SQL Server:** the catalog views leave out objects that the user may not see,
   without an error. Grant `VIEW DEFINITION` on the database; no other privilege is
   needed.

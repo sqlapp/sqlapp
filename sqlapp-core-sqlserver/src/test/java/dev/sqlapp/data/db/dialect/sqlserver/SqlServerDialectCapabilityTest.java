@@ -102,7 +102,7 @@ class SqlServerDialectCapabilityTest {
 	void azureSqlIsResolvedToLatestDialect() {
 		final var resolver = SqlServerDialectResolver.getInstance();
 		final List<String> queries = new ArrayList<>();
-		assertInstanceOf(SqlServer2022.class,
+		assertInstanceOf(AzureSqlDatabase.class,
 				resolver.resolveDatabaseMetaData(metadata("Microsoft SQL Server", 12, 5, queries)));
 		assertTrue(queries.get(0).contains("SERVERPROPERTY('EngineEdition')"), queries.toString());
 		assertInstanceOf(SqlServer2022.class,
@@ -115,6 +115,37 @@ class SqlServerDialectCapabilityTest {
 		assertNull(resolver.resolveDatabaseMetaData(metadata("Microsoft SQL Server", 16, 5, queries)));
 		assertNull(resolver.resolveDatabaseMetaData(metadata("PostgreSQL", 12, 5, queries)));
 		assertTrue(queries.isEmpty(), queries.toString());
+	}
+
+	@Test
+	void azureDatabaseSkipsFilegroupLifecycleWhileManagedInstanceKeepsIt() {
+		final var resolver = SqlServerDialectResolver.getInstance();
+		final var queries = new ArrayList<String>();
+		final var azure = resolver.resolveDatabaseMetaData(metadata("Microsoft SQL Server", 12, 5, queries));
+		final var managed = resolver.resolveDatabaseMetaData(metadata("Microsoft SQL Server", 12, 8, queries));
+		assertFalse(managed instanceof AzureSqlDatabase);
+		final var primary = new dev.sqlapp.data.schemas.TableSpace("PRIMARY").setDefault(true).setReadOnly(false);
+		primary.getSpecifics().put("has_files", "true");
+		final var imported = new dev.sqlapp.data.schemas.TableSpace("archive").setCatalogName("source");
+		imported.setDialect(dialect(17));
+		imported.getTableSpaceFiles().add(new dev.sqlapp.data.schemas.TableSpaceFile().setName("source_data"));
+		for (final var selected : List.of(azure, new AzureSqlDatabase())) {
+			for (final var space : List.of(primary, imported)) {
+				for (var operation : List.of(SqlType.CREATE, SqlType.DROP)) {
+					var result = selected.createSqlFactoryRegistry().createSqlRequired(space, operation);
+					assertEquals(1, result.size()); assertEquals(SqlType.COMMENT, result.getFirst().getSqlType());
+					assertTrue(result.getFirst().getSqlText().startsWith("-- Skipped filegroup"));
+				}
+			}
+			assertNotNull(selected.getCatalogReader().getTableSpaceReader());
+		}
+		var empty = new dev.sqlapp.data.schemas.TableSpace("archive").setCatalogName("db");
+		assertEquals("ALTER DATABASE [db] ADD FILEGROUP [archive]",
+				managed.createSqlFactoryRegistry().createSqlRequired(empty, SqlType.CREATE).getFirst().getSqlText());
+		assertEquals("ALTER DATABASE [db] REMOVE FILEGROUP [archive]",
+				managed.createSqlFactoryRegistry().createSqlRequired(empty, SqlType.DROP).getFirst().getSqlText());
+		assertThrows(IllegalArgumentException.class,
+				() -> managed.createSqlFactoryRegistry().createSqlRequired(primary, SqlType.CREATE));
 	}
 
 	@Test

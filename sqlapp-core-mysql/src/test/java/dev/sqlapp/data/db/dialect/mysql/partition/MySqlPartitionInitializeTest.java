@@ -19,6 +19,7 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
 import dev.sqlapp.data.db.maintenance.partition.PartitionEnvironment;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
 import dev.sqlapp.data.db.maintenance.partition.PartitionInterval;
 import dev.sqlapp.data.db.maintenance.partition.PartitionMaintenance;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue.Code;
@@ -219,6 +220,29 @@ class MySqlPartitionInitializeTest {
 	}
 
 	@Test
+	void rejectsMultipleSubpartitionKeyColumnsAndExpressions() {
+		Table table = plainEvents("datetime", true);
+		Partitioning part = new Partitioning(PartitioningType.RangeColumns);
+		part.getPartitioningColumns().add("created_at");
+		part.setSubPartitioningType(PartitioningType.Key);
+		part.getSubPartitioningColumns().add("tenant_id");
+		part.setSubPartitionSize(4);
+		table.setPartitioning(part);
+		PartitionPolicy policy = new PartitionPolicy("events-monthly", "shop", "events", PartitionInterval.MONTH,
+				TOKYO, 1, null, null, null, null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		MySqlPartitionInspector inspector = new MySqlPartitionInspector();
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).isEmpty());
+		part.getSubPartitioningColumns().add("id");
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).stream()
+				.anyMatch(i -> i.code() == Code.KEY_MISMATCH));
+		part.getSubPartitioningColumns().clear();
+		part.getSubPartitioningColumns().addExpression("tenant_id");
+		assertTrue(inspector.validateExistingPartitioning(table, policy, null).stream()
+				.anyMatch(i -> i.code() == Code.KEY_MISMATCH));
+	}
+
+	@Test
 	void supportsExistingKeySubpartitionedTableAndRejectsLinearKey() {
 		Table table = plainEvents("datetime", true);
 		table.getColumns().get("tenant_id").setDataType(DataType.VARCHAR).setDataTypeName("varchar(36)");
@@ -253,6 +277,49 @@ class MySqlPartitionInitializeTest {
 		assertEquals(PartitionPolicyResult.Status.VALIDATION_FAILED, linearRes.status());
 		assertTrue(linearRes.issues().stream().anyMatch(i -> i.code() == Code.KEY_MISMATCH),
 				() -> linearRes.issues().toString());
+	}
+
+	@Test
+	void plansDropPartitionForExpiredSubpartitionedPeriodAndRejectsDetach() {
+		Table table = plainEvents("datetime", true);
+		Partitioning part = new Partitioning();
+		part.setPartitioningType(PartitioningType.RangeColumns);
+		part.getPartitioningColumns().add("created_at");
+		part.setSubPartitioningType(PartitioningType.Hash);
+		part.getSubPartitioningColumns().add("tenant_id");
+		Partition p202603 = new Partition("events_p202603").setHighValue("'2026-04-01 00:00:00'");
+		Partition p202606 = new Partition("events_p202606").setHighValue("'2026-07-01 00:00:00'");
+		for (int i = 0; i < 4; i++) {
+			p202603.getSubPartitions().add(new SubPartition("events_p202603sp" + i));
+			p202606.getSubPartitions().add(new SubPartition("events_p202606sp" + i));
+		}
+		part.getPartitions().add(p202603);
+		part.getPartitions().add(p202606);
+		table.setPartitioning(part);
+
+		// DROP_PARTITION is planned for expired period on subpartitioned table
+		PartitionPolicy dropPolicy = new PartitionPolicy("events-monthly", "shop", "events", PartitionInterval.MONTH,
+				TOKYO, 0, 2, null, PartitionExpiry.dropPartition(1), null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult dropRes = PartitionMaintenance.plan(catalog(table), List.of(dropPolicy), options())
+				.results().getFirst();
+		assertEquals(PartitionPolicyResult.Status.CHANGES, dropRes.status(), () -> dropRes.issues().toString());
+		assertEquals(1, dropRes.plan().expiries().size());
+		assertEquals("events_p202603", dropRes.plan().expiries().getFirst().name());
+		assertEquals("ALTER TABLE `shop`.`events` DROP PARTITION `events_p202603`",
+				dropRes.plan().expiries().getFirst().sql().getFirst().getSqlText());
+
+		// DETACH on subpartitioned table is rejected and guides to DROP_PARTITION
+		PartitionPolicy detachPolicy = new PartitionPolicy("events-monthly", "shop", "events", PartitionInterval.MONTH,
+				TOKYO, 0, 2, null, new PartitionExpiry(PartitionExpiry.Action.DETACH, PartitionExpiry.Mode.NORMAL, 1),
+				null, null, null, "created_at", null,
+				new SubpartitionPolicy(SubpartitionPolicy.Type.HASH, "tenant_id", 4));
+		PartitionPolicyResult detachRes = PartitionMaintenance.plan(catalog(table), List.of(detachPolicy), options())
+				.results().getFirst();
+		assertTrue(detachRes.issues().stream().anyMatch(
+				i -> i.code() == Code.UNSUPPORTED_OPERATION && i.message().contains("DROP_PARTITION")),
+				() -> detachRes.issues().toString());
+		assertTrue(detachRes.plan().expiries().isEmpty());
 	}
 
 	@Test

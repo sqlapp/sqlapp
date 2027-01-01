@@ -74,11 +74,21 @@ public class SqlServer2008TypeColumnReader extends TypeColumnReader {
 		Long max_length = SqlServerUtils.getMaxLength(productDataType, byteLength);
 		long precision = rs.getLong("precision");
 		Integer scale = getInteger(rs, "scale");
+		if ("decimal".equalsIgnoreCase(productDataType) || "numeric".equalsIgnoreCase(productDataType)
+				|| "float".equalsIgnoreCase(productDataType))
+			max_length = precision;
+		boolean temporal = "time".equalsIgnoreCase(productDataType) || "datetime2".equalsIgnoreCase(productDataType)
+				|| "datetimeoffset".equalsIgnoreCase(productDataType);
+		if (temporal) {
+			max_length = scale == null ? null : scale.longValue();
+			scale = null;
+		}
 		obj.setNullable(rs.getBoolean("is_nullable"));
 		obj.setIdentity(rs.getBoolean("is_identity"));
-		this.getDialect().setDbType(productDataType, notZero(max_length, precision), scale, obj);
+		this.getDialect().setDbType(productDataType, temporal ? max_length : notZero(max_length, precision), scale, obj);
+		obj.setCollation(getString(rs, "collation_name"));
+		obj.setOctetLength(byteLength);
 		obj.setDefaultValue(SqlServerUtils.unwrapParentheses(getString(rs, "default_definition")));
-		// column.setOctetLength(rs.getInt("CHAR_OCTET_LENGTH"));
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setTypeName(getString(rs, TYPE_NAME));
@@ -91,6 +101,7 @@ public class SqlServer2008TypeColumnReader extends TypeColumnReader {
 		String check_definition = trim(SqlServerUtils.unwrapParentheses(getString(rs, "check_definition")));
 		obj.setCheck(check_definition);
 		setSpecifics(rs, "is_rowguidcol", obj);
+		setSpecifics(rs, "is_user_defined", obj);
 		// setDbSpecificInfo(rs, "is_id_not_for_repl", column);
 		setSpecifics(rs, "xmlschema", obj);
 		return obj;

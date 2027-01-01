@@ -238,6 +238,10 @@ public class SqlServer2005AlterTableFactory extends AbstractAlterTableFactory<Sq
 	protected void addRenameOrAlterColumn(Table originalTable, Table table, DbObjectDifference diff,
 			List<SqlOperation> result) {
 		Column original = diff.getOriginal(Column.class), target = diff.getTarget(Column.class);
+		if (!java.util.Objects.equals(original.getMaskingFunction(), target.getMaskingFunction())) {
+			addAlterMask(table, original, target, result);
+			return;
+		}
 		if (!java.util.Objects.equals(original.getCheckConstraint(), target.getCheckConstraint())) {
 			Column normalized = target.clone();
 			normalized.setCheckConstraint(
@@ -271,6 +275,11 @@ public class SqlServer2005AlterTableFactory extends AbstractAlterTableFactory<Sq
 			builder._add(" DEFAULT ")._add(target.getDefaultValue())._add(" FOR ").name(target);
 			add(result, createOperation(builder.toString(), SqlType.ALTER, original, target));
 		}
+	}
+
+	/** Overridden only by the version that supports dynamic data masking. */
+	protected void addAlterMask(Table table, Column original, Column target, List<SqlOperation> result) {
+		throw new IllegalArgumentException("Changing dynamic data masks requires SQL Server 2016 or later: " + target.getName());
 	}
 
 	@Override

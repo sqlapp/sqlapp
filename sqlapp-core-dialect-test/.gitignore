@@ -7,3 +7,4 @@
 /temp/
 /.classpath
 /.project
+/replay_pid*.log

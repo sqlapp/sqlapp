@@ -65,7 +65,7 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
-				PartitionOperation.INITIALIZE);
+				PartitionOperation.INITIALIZE, PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
 	}
 
 	@Override
@@ -91,7 +91,13 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 			validateRangeBound(bound);
 			String lower = key.toSql(bound.lower().get(0).value());
 			String upper = key.toSql(bound.upper().get(0).value());
-			builder._add("PARTITION ")._add(lower)._add(" <= VALUES < ")._add(upper);
+			if (policy.subpartitionBy() != null) {
+				builder._add("(PARTITION ")._add(lower)._add(" <= VALUES < ")._add(upper)
+						._add(") SUBPARTITION BY HASH (")._add(dialect.quote(policy.subpartitionBy().column()))
+						._add(") PARTITIONS ")._add(policy.subpartitionBy().count());
+			} else {
+				builder._add("PARTITION ")._add(lower)._add(" <= VALUES < ")._add(upper);
+			}
 		}
 		builder._add(")");
 		return List.of(new SqlOperation(builder.toString(), SqlType.ALTER, table));
@@ -127,11 +133,36 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	}
 
 	@Override
+	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound,
+			PartitionPolicy policy) {
+		if (policy == null || policy.subpartitionBy() == null) {
+			return createPartition(parent, partition, bound);
+		}
+		validateRangeBound(bound);
+		SapHanaPartitionKeys.Key key;
+		try {
+			key = SapHanaPartitionKeys.recognize(parent, true);
+		} catch (PartitionKey.UnsupportedKeyException e) {
+			throw new IllegalArgumentException(
+					"The partition key of " + parent.getName() + " is not supported: " + e.getMessage(), e);
+		}
+		String lower = key.toSql(bound.lower().get(0).value());
+		String upper = key.toSql(bound.upper().get(0).value());
+		String rangeExpr = key.expression() != null ? key.expression() : dialect.quote(key.column().getName());
+		SapHanaSqlBuilder builder = builder();
+		builder.alter().table().space().name(parent, true)._add(" ADD PARTITION RANGE (")._add(rangeExpr)
+				._add(") ((PARTITION ")._add(lower)._add(" <= VALUES < ")._add(upper)
+				._add(") SUBPARTITION BY HASH (")._add(dialect.quote(policy.subpartitionBy().column()))
+				._add(") PARTITIONS ")._add(policy.subpartitionBy().count())._add(")");
+		return List.of(new SqlOperation(builder.toString(), SqlType.ADD_PARTITION, partition));
+	}
+
+	@Override
 	public List<SqlOperation> createPartition(Table parent, Table partition, PartitionBound bound) {
 		validateRangeBound(bound);
 		SapHanaPartitionKeys.Key key;
 		try {
-			key = SapHanaPartitionKeys.recognize(parent);
+			key = SapHanaPartitionKeys.recognize(parent, true);
 		} catch (PartitionKey.UnsupportedKeyException e) {
 			throw new IllegalArgumentException(
 					"The partition key of " + parent.getName() + " is not supported: " + e.getMessage(), e);

@@ -26,8 +26,11 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.text.NumberFormat;
 import java.sql.Array;
 import java.sql.Clob;
+import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
@@ -81,6 +84,52 @@ class ConverterRegressionTest {
 		assertArrayEquals(new char[0], converters.convertObject("", char[].class));
 		assertArrayEquals(result, (char[]) converters.copy(result));
 		assertNotSame(result, converters.copy(result));
+	}
+
+	@Test
+	void arrayCopyConvertsElementsBeforeCopying() {
+		final Converter<LocalDate[]> dates = converters.getConverter(LocalDate[].class);
+		assertArrayEquals(new LocalDate[] { LocalDate.of(2026, 12, 31), null },
+				dates.copy(new String[] { "2026-12-31", null }));
+		assertArrayEquals(new Duration[] { Duration.ofHours(2) },
+				converters.getConverter(Duration[].class).copy(List.of("PT2H")));
+	}
+
+	@Test
+	void arrayCopyKeepsMutableElementsIndependent() {
+		final java.util.Date date = new java.util.Date(1234);
+		final java.util.Date[] original = { date, null };
+		final Converter<java.util.Date[]> dates = converters.getConverter(java.util.Date[].class);
+		final java.util.Date[] copied = dates.copy(original);
+		assertArrayEquals(original, copied);
+		assertNotSame(original, copied);
+		assertNotSame(date, copied[0]);
+		copied[0].setTime(5678);
+		assertEquals(1234, date.getTime());
+		dates.setDefaultValue(() -> original);
+		assertNotSame(date, dates.getDefaultValue()[0]);
+		assertNull(dates.copy(null));
+	}
+
+	@Test
+	void characterArraysUnwrapBeforeSpecializedConversion() {
+		final Object supplied = (Supplier<Object>) () -> Optional.of(new StringBuilder("abc"));
+		final char[] expected = { 'a', 'b', 'c' };
+		assertArrayEquals(expected, converters.convertObject(supplied, char[].class));
+		assertArrayEquals(new Character[] { 'a', 'b', 'c' },
+				converters.convertObject(supplied, Character[].class));
+		assertArrayEquals(expected,
+				converters.getConverter(char[].class).convertObject(supplied, null));
+		assertArrayEquals(new char[0],
+				converters.convertObject((Object) (Supplier<String>) () -> "", char[].class));
+		assertNull(converters.getConverter(char[].class).convertObject(Optional.empty()));
+	}
+
+	@Test
+	void characterArrayCopyUsesSpecializedConversion() {
+		assertArrayEquals(new char[] { 'a', 'b', 'c' }, converters.getConverter(char[].class).copy("abc"));
+		assertArrayEquals(new Character[] { 'a', 'b', 'c' },
+				converters.getConverter(Character[].class).copy(Optional.of("abc")));
 	}
 
 	@Test
@@ -195,6 +244,45 @@ class ConverterRegressionTest {
 		assertNumberFormat(Double.class, 12d);
 		assertNumberFormat(BigInteger.class, BigInteger.valueOf(12));
 		assertNumberFormat(BigDecimal.class, BigDecimal.valueOf(12));
+	}
+
+	@Test
+	void formattedIntegralNumbersTruncateFractionsAfterParsingWholeText() {
+		assertFormattedFraction(Byte.class, (byte) 12);
+		assertFormattedFraction(Short.class, (short) 12);
+		assertFormattedFraction(Integer.class, 12);
+		assertFormattedFraction(Long.class, 12L);
+		assertFormattedFraction(BigInteger.class, BigInteger.valueOf(12));
+		final IntegerConverter integer = new IntegerConverter();
+		integer.setNumberFormat(NumberFormat.getNumberInstance(Locale.GERMANY));
+		assertEquals(1234, integer.convertObject("1.234,9"));
+		assertEquals(-1234, integer.convertObject("-1.234,9"));
+		final OptionalIntConverter optionalInt = new OptionalIntConverter();
+		optionalInt.setNumberFormat(NumberFormat.getNumberInstance(Locale.US));
+		assertEquals(java.util.OptionalInt.of(1234), optionalInt.convertObject("1,234.9"));
+		final OptionalLongConverter optionalLong = new OptionalLongConverter();
+		optionalLong.setNumberFormat(NumberFormat.getNumberInstance(Locale.US));
+		assertEquals(java.util.OptionalLong.of(Long.MAX_VALUE),
+				optionalLong.convertObject("9,223,372,036,854,775,807.9"));
+	}
+
+	private <T extends Number> void assertFormattedFraction(final Class<T> type, final T expected) {
+		final AbstractNumberConverter<T> converter = converters.getConverter(type);
+		final NumberFormat format = NumberFormat.getIntegerInstance(Locale.US);
+		converter.setNumberFormat(format);
+		assertTrue(format.isParseIntegerOnly());
+		assertEquals(expected, converter.convertObject("12.9"));
+		assertThrows(ConverterException.class, () -> converter.convertObject("12.9abc"));
+	}
+
+	@Test
+	void formattedIntegralNumbersKeepExactRangeBoundaries() {
+		final LongConverter converter = new LongConverter();
+		converter.setNumberFormat(NumberFormat.getNumberInstance(Locale.US));
+		assertEquals(Long.MAX_VALUE, converter.convertObject("9,223,372,036,854,775,807.9"));
+		assertEquals(Long.MIN_VALUE, converter.convertObject("-9,223,372,036,854,775,808.9"));
+		assertThrows(ConverterException.class, () -> converter.convertObject("9,223,372,036,854,775,808.0"));
+		assertThrows(ConverterException.class, () -> converter.convertObject("-9,223,372,036,854,775,809.0"));
 	}
 
 	private <T extends Number> void assertNumberFormat(final Class<T> type, final T value) {

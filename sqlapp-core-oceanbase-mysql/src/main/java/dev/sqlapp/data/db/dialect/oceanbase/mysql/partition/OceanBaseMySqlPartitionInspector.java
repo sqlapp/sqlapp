@@ -22,7 +22,7 @@ public class OceanBaseMySqlPartitionInspector extends MySqlPartitionInspector {
 	public List<PartitionPlanIssue> validateExpiry(final Table parent, final Collection<Table> tables) {
 		final MySqlPartitionKeys.Key key;
 		try {
-			key = MySqlPartitionKeys.recognize(parent);
+			key = MySqlPartitionKeys.recognize(parent, true);
 		} catch (final PartitionKey.UnsupportedKeyException e) {
 			return List.of();
 		}

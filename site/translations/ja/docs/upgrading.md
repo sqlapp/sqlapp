@@ -4,6 +4,234 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL Serverのリンクサーバー {#sql-server-linked-servers}
+
+2005以降のPublicDbLinkメタデータはローカル・旧式のリモートサーバーを除外し、ログイン対応の
+数にかかわらずリンクサーバーごとに1行を返します。カタログの文脈、サーバーID、製品・
+プロバイダーとサーバーオプションを保持します。userIdに任意のログイン対応を選ばなくなり、
+資格情報を含み得るprovider_stringも出力しません。ログイン対応と資格情報の復元はこの表現の
+対象外です。コレクションの内容、XML、フィンガープリントが変わるため、スナップショットを
+読み直してください。Schema XML形式自体は変わりません。
+
+新しいDROP生成はネイティブのリンクサーバー識別を確認し、既定ではログイン対応を維持します。
+同時に削除するにはdropLoginsを明示してください。操作はインスタンス全体に作用し、サーバーの
+ALTER ANY LINKED SERVER権限と、ユーザートランザクション外での実行が必要です。
+CREATE/ALTERは未対応のままです。Azure SQL DatabaseではDROPを無効にし、SQL Server 2000は
+変更しません。[範囲](../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal)を参照してください。
+
+## SQL Serverのテーブル型 {#sql-server-table-types}
+
+SQL Server 2008以降で基本的なテーブル型のType CREATE/DROPを追加しました。
+索引・キー、CHECK、計算列、メモリ最適化がある型には、完全な定義の明示が必要です。
+欠落した再作成を防ぐため、判定フラグをメタデータとXMLに保持します。列メタデータのNULL可否、
+数値・小数秒精度、照合順序、Unicodeのバイト長、IDENTITYの開始値・増分、列順を修正しました。
+値やフィンガープリントが変わる場合があるため、再作成の前にスナップショットを読み直して
+ください。2014以降だけのメモリ最適化カタログ列は旧版から分離しました。
+
+SqlServer2008TypeReader.setObjectNameはドットを保持した生の型名を受け取るようになりました。
+結合した名前ではなく、スキーマとカタログを別のセッターで指定してください。新しい判定情報が
+ない古いメタデータは、CREATEの前に確認・再取得が必要です。共有のXML・モデル形式と別名型の
+Domain対応は変わりません。[範囲](../sqlapp-core-sqlserver/README.md#table-types)を参照してください。
+
+## SQL Serverのファイルグループのメタデータと作成・削除 {#sql-server-filegroup-metadata-and-lifecycle}
+
+Azure SQL Databaseでは、PRIMARYと移行元のファイルグループを含め、CREATE/DROPは意図的に
+スキップコメントだけを出力します。接続によるEngineEdition 5の解決は、共通のSqlServer2022
+インスタンスではなく `AzureSqlDatabase`（SqlServer2022のサブタイプ）を返すため、クラスの
+完全一致で判定するコードは対応が必要です。Managed Instanceと通常のSQL Serverは既存の
+DDL動作を維持します。新しいAzure SQL DatabaseのメタデータはSchema XMLに
+`productName="Azure SQL Database"` を記録し、報告されたバージョン番号を維持します。
+XMLだけの解決でも専用Dialectとファイルグループのスキップを復元できます。
+Microsoft SQL Server 12だけを記録した古いスナップショットではAzureと一意に区別できないため、
+読み直してください。製品名の変更はXMLやフィンガープリントに影響しますが、新しいXML属性は
+追加しません。新規のオフライン対象は `new AzureSqlDatabase()` または製品名
+Azure SQL Databaseを明示して解決してください。メタデータ読取は維持します。
+
+2005以降のファイルグループのメタデータは、既定・読み取り専用状態と
+`specifics.has_files` を保持するようになりました。値の修正によりXMLやフィンガープリントが
+変わる場合があるため、以前のスナップショットを読み直してください。詳細読取はファイルを
+グループごとに取得せず、要求された集合について一括取得します。
+
+TableSpace CREATE/DROPは、カタログを明示した通常の空ファイルグループに対応しました。
+ファイル、PRIMARY・既定・読み取り専用・特殊なグループ、およびファイルの有無を明示していない
+古い型付きメタデータは拒否します。物理ファイルの操作と状態変更は別途必要です。
+これらのALTER DATABASE操作には自動コミットモードが必要で、呼び出し元のトランザクション内では
+実行できません。生成処理がコミットや接続状態の変更を行うことはありません。SQL Server 2000と
+共有形式は変わりません。[対応範囲](../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
+
+## SQL ServerのDBユーザー {#sql-server-database-users}
+
+SQL Server 2005以降でSQL DBユーザーのオブジェクト単位のCREATE/DROPを追加しました。
+手書きのUserにloginUserNameがなければWITHOUT LOGINで作成し、指定されていれば既存の
+ログインに対応付けます。パスワードと未対応のCREATEオプションは明示エラーです。
+組み込みユーザーは保護し、ロール所属と権限は引き続き別に扱います。
+
+2012以降のユーザーメタデータには `specifics.authentication_type` を追加し、サーバー
+プリンシパルを一括結合してログイン名を解決します。不可視・孤立したINSTANCEのログインは
+WITHOUT LOGINと推測せず未解決として扱います。再作成には可視または明示的に指定した
+ログイン名が必要です。認証種別とログイン名のない古いメタデータでは、WITHOUT LOGINと
+分かっているユーザーに限ってNONEを明示してください。認証種別を取得するには
+スナップショットを読み直してください。追加メタデータによりXMLやフィンガープリントが
+変わる場合があります。共有形式とSQL Server 2000は変わりません。
+[対応範囲](../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion)を参照してください。
+
+## SQL Serverの動的データマスク {#sql-server-dynamic-data-masks}
+
+SQL Server 2016以降で `Column.maskingFunction` を使ったマスクのみのALTERテーブル差分を
+生成するようになりました。以前は型の変更だけを出力し、マスクが反映されない場合がありました。
+同じ列の他のプロパティとマスクの変更は分けてください。同時に変更すると明示エラーにします。
+SQL Server 2005–2014ではマスク差分を拒否します。計算列のマスクと、空文字以外の空白のみの
+関数も、無視したりそのまま渡したりせずエラーにします。
+
+マスクのリテラルはUnicode文字列になりました。readerはネイティブカタログの二重化された
+アポストロフィを復号します。値やフィンガープリントが変わる場合があるため、アポストロフィを
+含む以前のスナップショットは再作成の前に読み直してください。共有のXML/YAML形式は
+変わりません。[範囲と権限](../sqlapp-core-sqlserver/README.md#dynamic-data-masking)を参照してください。
+
+## SQL Serverの別名型 {#sql-server-alias-types}
+
+SQL Server 2005以降で、通常のスカラー別名型のDomain CREATE/DROPを追加しました。
+このDialectのDomain参照は既定でTYPE_NAMEの意味を持ち、Column.setDomainで明示した参照は
+別名型の名前を出力します。読取では数値精度、Unicodeの文字長、ゼロを含む小数秒精度、
+型IDによる結合を修正しました。Domainメタデータからシステムのsysnameと
+CLR型/テーブル型を除外し、ネイティブの基底型名、バイト長、古いDEFAULT/RULEバインドの
+マーカーを保持します。メタデータXMLの値とフィンガープリントに影響するため、以前の
+スナップショットを再利用せずソースを読み直してください。
+SqlServer2005DomainReader.setObjectNameはドットを含めて生の別名型名を受け取ります。
+結合した名前ではなく、スキーマとカタログをそれぞれのセッターで指定してください。
+以前の継承したドット分割の動作から変わります。
+
+文字型の照合順序をモデルで指定した場合、CREATE時の現在のDBと一致する必要があります。
+不一致なら生成SQLはエラーになり、型を作成しません。バインドしたデフォルトとルールは別途
+再作成する必要があり、通常のCREATEでは拒否します。型の権限、明示的な所有者の上書き、
+別名型の置換はこの対応の対象外です。共有XML/YAML形式、依存関係、SQL Server 2000、
+版解決は変わりません。[対応範囲と移行時の制限](../sqlapp-core-sqlserver/README.md#alias-data-types)を参照してください。
+
+## SQL Serverのルーチン権限 {#sql-server-routine-permissions}
+
+SQL Server 2005以降のT-SQLプロシージャとスカラー/インライン/複数文の関数の権限を、
+重複させずObjectPrivilegeからRoutinePrivilegeへ移します。旧コレクションから読んでいた
+利用側を変更し、メタデータ/フィンガープリントを再取得してください。オブジェクト/列権限の
+生成範囲は変わりません。新しいルーチンGRANT/REVOKEファクトリとSqlServerPermissionsの
+オーバーロードは、状態・付与者・再付与オプションの規則を共通化し、実行前にネイティブの
+種別を確認します。CLRやほかのルーチン種別は、従来のオブジェクト権限の読取経路を維持します。
+異なるspecificNameは非対応で、SQL ServerのルーチンACLはスキーマ/オブジェクトの
+同一性を使います。共有XML/YAML形式と版解決は変わりません。
+[対応範囲・権限・再適用](../sqlapp-core-sqlserver/README.md#routine-permissions)を参照してください。
+
+## SQL Serverのオブジェクト・列権限 {#sql-server-object-and-column-permissions}
+
+SQL Server 2005以降にSqlServerPermissionsとObjectPrivilege/ColumnPrivilegeの
+GRANT/REVOKEファクトリを追加します。適用はGrant/Deny/Revokeの状態、再付与の可否、
+記録された付与者に従い、明示的な取消しは権限を削除します。権限クラスとminor IDで
+オブジェクト/列の行を正しく分離し、絞り込みを修正し、取得できない列権限の日時は読みません。
+specificsにOBJECT_TYPEを追加するため、再読取後のメタデータやフィンガープリントは
+変わる場合があります。非対応の種別/権限名、非表示の付与者、hierarchy=false、未知の
+オプションは無視せずエラーにします。共有XML/YAML形式、SQL Server 2000、版解決は
+変わりません。付与者の権限を先に整え、オブジェクト権限の後に列例外を再適用してください。
+一連の処理の原子性が必要なら呼び出し側のトランザクションを使います。
+[対応範囲と権限](../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions)を参照してください。
+
+## SQL Serverのロール所属 {#sql-server-role-memberships}
+
+SQL Server 2012以降にRoleMemberのGRANT/REVOKEファクトリを登録し、
+SqlServerRoles.addMember/removeMemberを追加します。1回の呼び出しでDBロールへの
+直接の所属を1件変更し、呼び出し側のトランザクションを維持します。明示したカタログ名は
+現在のDBと一致する必要があります。ユーザーとロールは事前に存在する必要があります。
+ADMIN OPTION、既定ロールのフラグ、未知の所属specifics、publicへの明示的な所属は、
+無視せずエラーにします。固定ロールへの所属はネイティブの認可規則に従います。
+SQL Server 2000～2008/R2は所属のメタデータ読取のみを維持し、共有XML/YAML形式、
+メタデータの形、Dialectの版解決は変わりません。[対応範囲と権限](../sqlapp-core-sqlserver/README.md#database-role-membership)を参照してください。
+
+## SQL ServerのDBロール作成・削除 {#sql-server-database-role-lifecycle}
+
+SQL Server 2005以降の通常のユーザー定義DBロールに、CREATE/DROPファクトリと
+SqlServerRolesを追加します。SQL Server 2000とDialectの版解決は変わりません。
+2005以降のロールリーダーではspecificsにis_fixed_roleも保持するため、Schema XML/YAMLの
+形式変更はなくても、再読取後のメタデータとフィンガープリントは変わる場合があります。
+既存の所有者・種別のメタデータ名を保ち、実行時のプリンシパルIDは再作成に使いません。
+アプリケーションロールはメタデータ読取のみを保ち、通常ロールとして生成しません。
+固定ロールとpublicは保護対象です。ロール所属と権限付与は別に扱います。
+実行APIはカタログの同一性を確認し、呼び出し側のトランザクションを維持します。
+直接生成したSQLも意図したDBで実行してください。[対応範囲と所有者](../sqlapp-core-sqlserver/README.md#database-role-creation-and-deletion)を参照してください。
+
+## MySQL一般表領域とバージョン境界 {#mysql-general-tablespaces-and-version-boundaries}
+
+MySQL 5.7.6～5.7.xの解決先はMySql576、8.0.13～8.0.15はMySql8013、
+8.0.23～8.3.xはMySql8023になります。数値型TINYINT(1)版と次バージョンの連鎖にも
+同じ境界を追加します。MySql800、MySql8016、MySql840は、新しい最も近い互換クラスを
+継承します。クラスの厳密比較と次バージョンの比較を確認してください。パッチ番号なしの
+オフライン5.7は、対応機能を限定した従来の解決先を維持します。
+
+MySQLカタログ全体の読み取りに一般表領域が加わり、InnoDBカタログに対するPROCESS権限が
+必要になります。オブジェクト単位のCREATE/DROPとMySqlTableSpacesを追加しますが、共有の
+Schema XML/YAML形式は変わりません。表領域の再作成は空のオブジェクトを作り、移行先の
+データファイルパスの明示とInnoDBページサイズの一致が必要です。今回の拡張ではテーブルの
+配置は復元しません。[対応範囲と権限](../sqlapp-core-mysql/README.md#general-innodb-tablespaces)を参照してください。
+
+## MySQL公開機能と8.0.3の境界 {#mysql-publication-and-the-803-boundary}
+
+MySQL 8.0.3～8.0.12の解決先が、MySql801とMySql8013の間に追加したMySql803へ変わります。
+数値型TINYINT(1)版と次バージョンの連鎖も同じ境界です。Dialectのクラスを厳密に比較している
+呼び出し側を確認してください。8.0.0～8.0.2とパッチ番号なしのオフライン8.0は従来の分岐を保ち、
+後続版は新しい分岐を継承します。TABLE_REPLACEにはMySQL 8.0.3以降と、JdbcConnectionへの
+unwrapによるConnector/Jのネイティブなトランザクション状態の確認が必要です。FK・トリガー・
+CHECK制約のない既存の永続・非パーティションInnoDB表に、明示的なメタデータ/DDL権限を使って
+対応します。公開は復旧用の証拠を残す表単位の処理であり、ジョブ全体のトランザクションではありません。
+共有API、Schema XML、YAML形式は変わりません。[対応範囲と復旧の制限](../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
+
+## Duration の近似換算の統一 {#consistent-duration-approximation}
+
+`DurationConverter` は、暦の期間の年と月をまとめてから近似換算し、Interval文字列や
+`IntervalValue` の入力と同じ結果を返すようになりました。たとえば、`Period.ofMonths(12)` は
+従来の360日から365.25日に変わり、`Period.of(1, -12, 0)` は5.25日からゼロに変わります。
+負の月数や、対応する他の暦の期間にも同じ正規化を適用します。
+正規化されていない期間から算出した期待値や保存済みの経過時間を確認してください。
+公開メソッドのシグネチャとSchema XMLは変わりません。この固定の近似では12か月の境界をまたぐと加算性が成り立たず、
+実際の暦に基づく経過時間も計算しません。[Durationの近似換算](data/converters.md#duration-approximation)を参照してください。
+
+## パーティション初期化とサブパーティション検証 {#partition-initialization-and-subpartition-validation}
+
+PostgreSQLの空テーブル初期化では、元の表を削除する前に、外向きの外部キー、所有者、
+付与オプションを含むテーブル・列の権限を復元します。メンテナンスロールの既定権限は、
+再作成する表と新しいパーティションツリーから除去します。所有者以外が付与元となる権限は、
+権限チェーンを失わないよう `INITIALIZATION_BLOCKED` として初期化を止めます。
+先にテーブル所有者から再付与してください。
+
+サブパーティション検証では、先頭要素だけの比較で受け入れていた複数列キーや式を拒否します。
+PostgreSQLではHASH境界の欠落やmodulusの混在も拒否し、引用された列名の大小文字を区別します。
+大小文字を無視した表記も、一意に解決できる場合は引き続き受け入れます。
+既存のPostgreSQL用Schemaフィクスチャには、葉の実際のHASH境界を保持してください。
+これらの不一致は `KEY_MISMATCH` を報告します。ポリシーYAMLとSchema XMLの形式は変わりません。
+`SubpartitionPolicy.resolveColumn` は、初期化と検証で使う同じ一意な列解決のための追加APIです。
+
+初期化後の再接続検証では、空の作成リストを成功とみなす代わりに、キー、サブパーティション構成、
+初期期間を確認します。接続障害後に成功と報告された過去の初期化実行は、状態を再確認してください。
+
+## MySQLユーザーの作成・削除 {#mysql-user-provisioning}
+
+MySQL 5.6.4以降でUserオブジェクトのCREATE/DROPを生成するようになりました。
+ホストを明示したアカウント名と実行時の認証情報を指定してください。メタデータと既定の
+XMLにはパスワードを含めません。MySqlUsersは接続のSQLモードを読み取り、サーバー既定の
+認証プラグインを使います。生成SQLには平文の認証情報が含まれ、アカウントDDLは暗黙に
+コミットされます。バックスラッシュを含むパスワードをオフラインでSQLへ変換するときは、
+実行先のSQLモードを指定する必要があります。APIの追加であり、Schema/XML形式の変更や
+派生製品での自動有効化はありません。[対応範囲、権限、使用例](../sqlapp-core-mysql/README.md#user-creation-and-deletion)を参照してください。
+
+## MariaDBパッケージ対応と10.3.5の境界 {#mariadb-package-support-and-the-1035-boundary}
+
+MariaDB 10.3.5～10.4はMariadb10_30から新しいMariadb10_35へ解決先が変わり、後続版は
+パッケージ対応を継承します。10.3.0～10.3.4と、パッチ番号なしのオフライン10.3は
+Mariadb10_30を維持します。数値型のTINYINT(1)派生系統も同じ境界です。
+MySqlStoredObjectContextに、CREATEと同じコンテキスト復元を使うexecuteを追加しました。
+Package／PackageBodyは完全なCREATE定義と作成時のSQLモード・照合順序を保持し、
+コンテキスト付きの作成・置換にはMariadbPackagesを使います。11.4より前はOracleモードが
+必須で、11.4以降はSQL/PSMも使えます。仕様を置換すると本体が削除されるため、
+同じSchemaに対象の本体も含めてください。10.3.5以降はPACKAGE／PACKAGE BODYの
+権限を拒否せずに読み取り・生成します。共有SchemaモデルとXML形式は変わりません。
+ネイティブDDLはジョブ全体のトランザクションにはなりません。
+[対応範囲、必要権限、制限](../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
+
 ## 明示的な索引再構築方式 {#explicit-index-rebuild-strategy}
 
 IndexPolicyにstrategyレコード成分とStrategy列挙型を追加しました。既存コンストラクターと
@@ -570,6 +798,22 @@ coreとcommandのインスタンス指定APIは引き続き利用できます。
   `SchemaElkUtils.getPartitionRage` を `getPartitionRange` に改名しました。
 
 ## TiDB の整合性と保守 {#tidb-integrity-and-maintenance}
+
+TiDB 7.5 以降では、メタデータのエクスポートと DDL の再生成で CHECK の有効状態を保持します。
+無効な制約は `enforced=false` のまま保持して `NOT ENFORCED` を生成し、
+有効状態の変更には `ALTER CHECK` を生成します。一括カタログには有効状態がないため、
+7.6 以降の CHECK 読み取りでは、CHECK を持つテーブルごとに SHOW CREATE クエリが1回追加されます。
+7.5 では既存のテーブル照会を再利用します。
+
+TiDB のスキーマ差分は、TTL、Auto ID キャッシュ、行 ID シャーディング、配置ポリシー、
+TiFlash の設定変更を適用するようになりました。従来はこれらの差分から SQL が生成されない場合がありました。
+保留中の差分は適用前に確認してください。今後は変更が実際に反映されます。
+未対応の物理設定削除と、作成時専用の事前分割オプションの変更は明示的にエラーにします。
+変更後の値を明示するか、確認済みの手動 DDL を指定してください。
+同名インデックス・制約の置換は、DROP と ADD を別々の文で生成します。
+DDL は非トランザクションであり、後続の失敗で置換が未完了になる場合があります。
+クラスタ化された主キー、またはクラスタ化状態が不明な主キーの置換には、確認済みのテーブル再構築が必要です。
+公開メソッドのシグネチャと Schema XML の形式は変わりません。
 
 TiDB の切り離し・成果物処理・トランザクションによるステージング置換は、
 `tidb.assumeWritesStopped=true` の明示指定で利用できます。計画・ステージング開始前に

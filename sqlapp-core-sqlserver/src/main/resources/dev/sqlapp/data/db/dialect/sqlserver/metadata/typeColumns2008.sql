@@ -2,7 +2,6 @@ SELECT
   DB_NAME() AS catalog_name
 , SCHEMA_NAME(t.schema_id) AS schema_name
 , t.name AS type_name
-, t.is_nullable
 , t.is_assembly_type
 , t.is_table_type
 , c.name AS column_name
@@ -17,12 +16,11 @@ SELECT
 , c.is_rowguidcol
 , c.is_computed
 , c.is_identity
-, IDENT_SEED(st.name + '.' + t.name) AS ident_seed
-, IDENT_INCR(st.name + '.' + t.name) AS ident_increment
-, IDENT_CURRENT(st.name + '.' + t.name) AS ident_current
+, ic.seed_value AS ident_seed
+, ic.increment_value AS ident_increment
 , cc.definition AS formula
 , COALESCE(cc.is_persisted,0) AS formula_persisted
-, CASE WHEN COALESCE(sd.column_id,0) = 0 THEN 0 ELSE 1 END AS has_computed_formula
+, c.is_computed AS has_computed_formula
 , sx.name + '.' + xsc.name AS xmlschema
 , c.is_xml_document
 , ty.is_user_defined
@@ -44,9 +42,11 @@ INNER JOIN sys.schemas st
   ON (o.schema_id = st.schema_id)
 INNER JOIN sys.types ty
   ON (c.user_type_id = ty.user_type_id)
-LEFT OUTER JOIN sys.check_constraints ch
-  ON (c.object_id=ch.parent_object_id
-  AND c.column_id=ch.parent_column_id)
+LEFT OUTER JOIN sys.identity_columns ic
+  ON (c.object_id=ic.object_id AND c.column_id=ic.column_id)
+OUTER APPLY (SELECT TOP (1) definition, name FROM sys.check_constraints checks
+  WHERE c.object_id=checks.parent_object_id AND c.column_id=checks.parent_column_id
+  ORDER BY checks.object_id) ch
 LEFT OUTER JOIN sys.xml_schema_collections xsc
   ON (c.xml_collection_id = xsc.xml_collection_id)
 LEFT OUTER JOIN sys.schemas sx
@@ -54,10 +54,6 @@ LEFT OUTER JOIN sys.schemas sx
 LEFT OUTER JOIN sys.computed_columns cc
  ON (c.column_Id = cc.column_id
  AND c.object_id = cc.object_id)
-LEFT OUTER JOIN sys.sql_dependencies sd
-  ON (c.object_id = sd.referenced_major_id
-  AND c.column_Id = sd.referenced_minor_id
-  AND c.object_id = sd.object_id)
 LEFT OUTER JOIN sys.default_constraints dc
   ON (o.object_id = dc.parent_object_id
   AND c.column_Id = dc.parent_column_id)
@@ -75,4 +71,4 @@ WHERE 1=1
   /*if isNotEmpty(typeName) */
   AND t.name IN /*typeName;type=NVARCHAR*/('%')
   /*end*/
-ORDER BY st.name, t.name
+ORDER BY st.name, t.name, c.column_id

@@ -285,21 +285,41 @@ public interface PartitionApplySupport extends MaintenanceSessionSupport {
 	/**
 	 * A table read by its identifier.
 	 *
-	 * @param id          identifier
-	 * @param schemaName  schema
-	 * @param name        name
-	 * @param ordinary    {@code true} for an ordinary table, not a partitioned,
-	 *                    foreign or other table
-	 * @param partition   {@code true} when it is a partition
-	 * @param inheritance {@code true} when it has an inheritance parent or children
+	 * @param id               identifier
+	 * @param schemaName       schema
+	 * @param name             name
+	 * @param ordinary         {@code true} for an ordinary table, not a
+	 *                         partitioned, foreign or other table
+	 * @param partition        {@code true} when it is a partition
+	 * @param inheritance      {@code true} when it has an inheritance parent or
+	 *                         non-partition inheritance children
+	 * @param partitionedTable {@code true} when it is a partitioned table
+	 *                         ({@code relkind = 'p'})
 	 */
 	record TableState(long id, String schemaName, String name, boolean ordinary, boolean partition,
-			boolean inheritance) {
+			boolean inheritance, boolean partitionedTable) {
+		/**
+		 * Constructor for non-partitioned table states.
+		 */
+		public TableState(long id, String schemaName, String name, boolean ordinary, boolean partition,
+				boolean inheritance) {
+			this(id, schemaName, name, ordinary, partition, inheritance, false);
+		}
+
 		/**
 		 * @return {@code true} when it is an ordinary table on its own
 		 */
 		public boolean isStandalone() {
 			return ordinary && !partition && !inheritance;
+		}
+
+		/**
+		 * @return {@code true} when it can be retired by {@code DROP TABLE}: either a
+		 *         standalone ordinary table, or a detached partitioned table whose
+		 *         only children are its own partitions
+		 */
+		public boolean isDroppable() {
+			return (ordinary || partitionedTable) && !partition && !inheritance;
 		}
 	}
 

@@ -45,11 +45,18 @@ public final class MySqlStoredObjectContext {
 	 */
 	public static List<SqlOperation> create(Connection connection, AbstractSchemaObject<?> object) throws SQLException {
 		var dialect = DialectResolver.getInstance().getDialect(connection);
+		return execute(connection, object, dialect.createSqlFactoryRegistry().createSql(object, SqlType.CREATE));
+	}
+
+	/** Executes factory operations with the same saved-context and restoration semantics as CREATE. */
+	public static List<SqlOperation> execute(Connection connection, AbstractSchemaObject<?> object,
+			List<SqlOperation> operations) throws SQLException {
+		operations = List.copyOf(operations);
+		var dialect = DialectResolver.getInstance().getDialect(connection);
 		if (!"MySQL".equalsIgnoreCase(dialect.getProductName())
 				&& !"MariaDB".equalsIgnoreCase(dialect.getProductName())) {
 			throw new IllegalArgumentException("Stored-object context requires a MySQL or MariaDB connection");
 		}
-		List<SqlOperation> operations = dialect.createSqlFactoryRegistry().createSql(object, SqlType.CREATE);
 		String catalog = connection.getCatalog();
 		String targetCatalog = object.getSchemaName();
 		if (targetCatalog == null && object instanceof Trigger trigger)
@@ -121,6 +128,14 @@ public final class MySqlStoredObjectContext {
 	}
 
 	private static void set(Connection connection, String name, String value) throws SQLException {
+		// Oracle EMPTY_STRING_IS_NULL affects literal parameters; construct an empty
+		// value as an expression so restoring an intentionally empty SQL mode works.
+		if ("".equals(value)) {
+			try (Statement statement = connection.createStatement()) {
+				statement.execute("SET SESSION " + name + " = REPEAT('x',0)");
+			}
+			return;
+		}
 		try (PreparedStatement statement = connection.prepareStatement("SET SESSION " + name + " = ?")) {
 			statement.setString(1, value);
 			statement.execute();

@@ -100,7 +100,7 @@ public class CockroachSchemaReader extends SchemaReader {
 
 	@Override
 	protected TriggerReader newTriggerReader() {
-		return null;
+		return new CockroachTriggerReader(getDialect());
 	}
 
 	@Override

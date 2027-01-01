@@ -67,6 +67,9 @@ public class TiDbSqlFactoryRegistry extends MySql565SqlFactoryRegistry {
 				: TiDbUnsupportedColumnPrivilegeFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Catalog.class, SqlType.CREATE, TiDbCreateCatalogFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, TiDbCreateTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.ALTER, TiDbAlterTableFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.CheckConstraint.class, SqlType.CREATE,
+				TiDbCreateCheckConstraintFactory.class);
 		registerSqlFactory(UniqueConstraint.class, SqlType.CREATE, TiDbCreateUniqueConstraintFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.CREATE, TiDbCreateSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.ALTER, TiDbAlterSequenceFactory.class);

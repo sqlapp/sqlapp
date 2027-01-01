@@ -31,7 +31,7 @@ import dev.sqlapp.data.db.metadata.CatalogReader;
  * @author SATOH
  * 
  */
-public class MySql800 extends MySql570 {
+public class MySql800 extends MySql576 {
 
 	/**
 	 * serialVersionUID
@@ -83,6 +83,12 @@ public class MySql800 extends MySql570 {
 	@Override
 	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {
 		return new dev.sqlapp.data.db.dialect.mysql.purge.MySqlRowPurgeSessionSupport();
+	}
+
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return "MySQL".equalsIgnoreCase(getProductName())
+				? new dev.sqlapp.data.db.dialect.mysql.maintenance.MySql8IndexMaintenanceSupport() : null;
 	}
 
 	/**

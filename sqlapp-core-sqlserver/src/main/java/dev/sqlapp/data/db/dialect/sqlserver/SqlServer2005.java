@@ -223,6 +223,14 @@ public class SqlServer2005 extends SqlServer2000 {
 	}
 
 	@Override
+	public boolean supportsDomain() { return true; }
+
+	@Override
+	public dev.sqlapp.data.schemas.DomainReferenceSemantics getDefaultDomainReferenceSemantics() {
+		return dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME;
+	}
+
+	@Override
 	public boolean setDbType(final DataType dataType, final String productDataType, final Long lengthOrPrecision,
 			final Integer scale, final DataTypeLengthProperties<?> column) {
 		final boolean bool = super.setDbType(dataType, productDataType, lengthOrPrecision, scale, column);

@@ -252,7 +252,8 @@ public final class PartitionRetirement {
 			}
 			boolean recordedSchema = Objects.equals(state.schemaName(), target.schemaName());
 			boolean inArchive = archiveSchema != null && archiveSchema.equals(state.schemaName());
-			if (!state.name().equals(target.name()) || !recordedSchema && !inArchive || !state.isStandalone()) {
+			boolean eligible = archiveSchema != null && !inArchive ? state.isStandalone() : state.isDroppable();
+			if (!state.name().equals(target.name()) || !recordedSchema && !inArchive || !eligible) {
 				issues.add(review(target, "The table " + target.name() + " (identifier " + id
 						+ ") detached by sqlapp is now " + describe(state) + "; it is not archived or dropped"));
 				continue;
@@ -363,7 +364,7 @@ public final class PartitionRetirement {
 	private static String describe(TableState state) {
 		StringBuilder builder = new StringBuilder(PartitionMaintenance.qualified(state.schemaName(), state.name()));
 		if (!state.ordinary()) {
-			builder.append(", not an ordinary table");
+			builder.append(state.partitionedTable() ? ", a partitioned table" : ", not an ordinary table");
 		}
 		if (state.partition()) {
 			builder.append(", a partition");

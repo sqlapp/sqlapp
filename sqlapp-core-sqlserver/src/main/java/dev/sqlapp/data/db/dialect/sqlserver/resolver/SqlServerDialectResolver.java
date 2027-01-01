@@ -89,8 +89,10 @@ public class SqlServerDialectResolver extends ProductNameDialectResolver {
 					throw new IllegalStateException("SERVERPROPERTY('EngineEdition') returned no row");
 				}
 				final int engineEdition = rows.getInt(1);
-				if (engineEdition == ENGINE_EDITION_AZURE_SQL_DATABASE
-						|| engineEdition == ENGINE_EDITION_AZURE_SQL_MANAGED_INSTANCE) {
+				if (engineEdition == ENGINE_EDITION_AZURE_SQL_DATABASE) {
+					return DialectHolder.defaultAzureSqlDatabase;
+				}
+				if (engineEdition == ENGINE_EDITION_AZURE_SQL_MANAGED_INSTANCE) {
 					return DialectHolder.defaultDialect2022;
 				}
 				return null;

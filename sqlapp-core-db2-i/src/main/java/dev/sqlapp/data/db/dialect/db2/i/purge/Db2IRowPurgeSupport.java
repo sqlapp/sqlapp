@@ -21,8 +21,9 @@ import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.Table;
 
 /**
- * Row purge on Db2 for i 7.4 to 7.6, from the documentation; not verified
- * against a server.
+ * Row purge on Db2 for i 7.4 to 7.6. Basic plan/apply, approval checks and
+ * rollback are verified on IBM i 7.5 with journaled regular tables; other
+ * releases and advanced scenarios remain unverified on a server.
  * <p>
  * A batch is {@code DELETE FROM s.t WHERE <predicate> FETCH FIRST ? ROWS ONLY}
  * ({@code db2i-delete-fetch-first}), see {@link Db2HostRowPurgeSupport}; the
@@ -71,9 +72,10 @@ public class Db2IRowPurgeSupport extends Db2HostRowPurgeSupport {
 		for (int from = 0; from < tables.size(); from += CHUNK) {
 			List<Table> chunk = tables.subList(from, Math.min(tables.size(), from + CHUNK));
 			query(connection, "SELECT t.TABLE_SCHEMA, t.TABLE_NAME, t.TABLE_TYPE, t.PARTITION_TABLE, "
-					+ "CASE WHEN EXISTS (SELECT 1 FROM QSYS2.SYSPERIODS p WHERE p.TABLE_SCHEMA = t.TABLE_SCHEMA "
-					+ "AND p.TABLE_NAME = t.TABLE_NAME AND p.PERIOD_TYPE = 'S') THEN 1 ELSE 0 END "
-					+ "FROM QSYS2.SYSTABLES t WHERE " + names("t.TABLE_SCHEMA", "t.TABLE_NAME", chunk.size()), chunk,
+					+ "CASE WHEN p.TABLE_NAME IS NULL THEN 0 ELSE 1 END "
+					+ "FROM QSYS2.SYSTABLES t LEFT JOIN QSYS2.SYSPERIODS p ON p.TABLE_SCHEMA = t.TABLE_SCHEMA "
+					+ "AND p.TABLE_NAME = t.TABLE_NAME AND p.PERIOD_TYPE = 'S' WHERE "
+					+ names("t.TABLE_SCHEMA", "t.TABLE_NAME", chunk.size()), chunk,
 					rs -> found.put(key(rs.getString(1), rs.getString(2)),
 							new Found(trim(rs.getString(3)), trim(rs.getString(4)), rs.getInt(5) == 1,
 									Db2IMaintenanceSessionSupport.identity(rs.getString(1), rs.getString(2)))));

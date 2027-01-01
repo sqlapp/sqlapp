@@ -55,6 +55,23 @@ public class SqlServer2005SqlFactoryRegistry extends SqlServerSqlFactoryRegistry
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.PublicDbLink.class, SqlType.DROP, SqlServer2005DropPublicDbLinkFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.TableSpace.class, SqlType.CREATE, SqlServer2005CreateTableSpaceFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.TableSpace.class, SqlType.DROP, SqlServer2005DropTableSpaceFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.CREATE, SqlServer2005CreateUserFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.DROP, SqlServer2005DropUserFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Rule.class, SqlType.CREATE, SqlServer2005CreateRuleFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Rule.class, SqlType.DROP, SqlServer2005DropRuleFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Domain.class, SqlType.CREATE, SqlServer2005CreateDomainFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Domain.class, SqlType.DROP, SqlServer2005DropDomainFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoutinePrivilege.class, SqlType.GRANT, SqlServer2005GrantRoutinePrivilegeFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoutinePrivilege.class, SqlType.REVOKE, SqlServer2005RevokeRoutinePrivilegeFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.GRANT, SqlServer2005GrantObjectPrivilegeFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.REVOKE, SqlServer2005RevokeObjectPrivilegeFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ColumnPrivilege.class, SqlType.GRANT, SqlServer2005GrantColumnPrivilegeFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ColumnPrivilege.class, SqlType.REVOKE, SqlServer2005RevokeColumnPrivilegeFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Role.class, SqlType.CREATE, SqlServer2005CreateRoleFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Role.class, SqlType.DROP, SqlServer2005DropRoleFactory.class);
 		registerSqlFactory(Synonym.class, SqlType.CREATE, SqlServer2005CreateSynonymFactory.class);
 		registerSqlFactory(Synonym.class, SqlType.ALTER, SqlServer2005AlterSynonymFactory.class);
 		registerSqlFactory(Synonym.class, SqlType.DROP, SqlServer2005DropSynonymFactory.class);
@@ -63,6 +80,8 @@ public class SqlServer2005SqlFactoryRegistry extends SqlServerSqlFactoryRegistry
 				SqlServer2005CreateForeignKeyConstraintFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, SqlServer2005CreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, SqlServer2005AlterTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.ANALYZE, SqlServerAnalyzeTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.OPTIMIZE, SqlServerOptimizeTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.DROP, SqlServer2005DropTableFactory.class);
 		// Index
 		registerSqlFactory(Index.class, SqlType.CREATE, SqlServer2005CreateIndexFactory.class);

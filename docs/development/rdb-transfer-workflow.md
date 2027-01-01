@@ -531,3 +531,30 @@ conversion, keyset copy and verification path. GUI authoring selects CSV/JSONL
 and persists the existing `files.format`; Gradle consumes that same job. CSV
 remains the default. Name-only file mappings now use the same projection; binary/LOB and value-conversion restrictions remain. JSONL rows are flat typed objects, bounded and validated
 before target review; no arbitrary schema inference is performed.
+
+## MySQL verified per-table publication
+
+MySQL 8.0.3+ implements the existing TablePublicationProvider contract for
+JDBC_DIRECT TABLE_REPLACE. The shared review/copy/verify/publication journal is
+unchanged; no dialect branch is added to the facade. Native LIKE clones and
+one three-leg RENAME TABLE publish each pair. Metadata visibility/dependencies
+are inspected in batches; complete native SHOW CREATE and temporary-shadow
+checks require one query per existing object, the documented bulk exception.
+CHECK-bearing targets are rejected because MySQL regenerates schema-unique
+CHECK names in LIKE clones. Fingerprints never discard constraint differences.
+Native Connector/J server-status flags reject active manual/XA transactions
+before publication queries; this avoids relying on optional Performance Schema
+instrumentation. Canonical DDL mode/quoting/timezone and mutation lock timeouts
+are scoped and restored. ID/DDL guards and cooperative locks are optimistic;
+external writes and DDL must be coordinated through cleanup. Recovery retains
+per-table state and object IDs and does not pretend that a partially published
+job was rolled back. See the [public scope](../gradle-plugin/direct-transfer.md#mysql-verified-table-replacement).
+
+## SQL Server transactional staged replacement
+
+SQL Server 2005+ implements AtomicTableReplacementProvider for STAGED_REPLACE.
+The shared copy, verification, dependency ordering and commit/recovery path is
+unchanged. Stable-order TABLOCKX/HOLDLOCK reads lock even empty tables. Catalog
+checks are version-gated and set-based, repeated after locking; side-effecting
+features are excluded. Physical table exchange (TABLE_REPLACE) remains unsupported.
+See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).

@@ -55,22 +55,22 @@ public class CockroachCatalogReader extends CatalogReader {
 
 	@Override
 	protected UserReader newUserReader() {
-		return null;
+		return new CockroachUserReader(getDialect());
 	}
 
 	@Override
 	protected RoleReader newRoleReader() {
-		return null;
+		return new CockroachRoleReader(getDialect());
 	}
 
 	@Override
 	protected ObjectPrivilegeReader newObjectPrivilegeReader() {
-		return null;
+		return new CockroachObjectPrivilegeReader(getDialect());
 	}
 
 	@Override
 	protected RoutinePrivilegeReader newRoutinePrivilegeReader() {
-		return null;
+		return new CockroachRoutinePrivilegeReader(getDialect());
 	}
 
 	@Override
@@ -85,7 +85,7 @@ public class CockroachCatalogReader extends CatalogReader {
 
 	@Override
 	protected RoleMemberReader newRoleMemberReader() {
-		return null;
+		return new CockroachRoleMemberReader(getDialect());
 	}
 
 	@Override
@@ -95,7 +95,7 @@ public class CockroachCatalogReader extends CatalogReader {
 
 	@Override
 	protected SettingReader newSettingReader() {
-		return null;
+		return new CockroachSettingReader(getDialect());
 	}
 
 	@Override

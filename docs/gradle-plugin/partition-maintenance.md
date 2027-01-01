@@ -95,7 +95,7 @@ by setting `partitionBy` (and optionally `start` and `subpartitionBy`); see
 | `fileGroup` | Optional (SQL Server). Target filegroup for `ALTER PARTITION SCHEME ... NEXT USED` (and `ALL TO (...)` during initialization; defaults to `PRIMARY`). When omitted on an already partitioned table, the filegroup of the last partition is reused. |
 | `partitionBy` | Optional. Range partition key column name used to initialize an empty ordinary table (or verify the existing partition key; mismatch reports `KEY_MISMATCH`). See [Initializing an empty table](#initializing-an-empty-table). |
 | `start` | Optional. Earliest period to create when initializing an empty table (`YYYY-MM-DD` or ISO-8601 local date/time). Ignored on an already partitioned table. |
-| `subpartitionBy` | Optional. Composite `HASH` subpartitioning (`type: HASH`, `column`, `count`) for empty-table initialization and verification on MySQL, MariaDB, PostgreSQL 11+ and Oracle 18c+. On MySQL and MariaDB, integer columns use `SUBPARTITION BY HASH` and supported non-integer columns (such as `VARCHAR`, `BINARY`, or MariaDB `UUID`) use `SUBPARTITION BY KEY` (`TEXT`, `BLOB`, `JSON`, and spatial types are rejected). Reported as `UNSUPPORTED_OPERATION` on SQL Server. |
+| `subpartitionBy` | Optional. Composite `HASH` subpartitioning (`type: HASH`, `column`, `count`) for empty-table initialization and verification on MySQL, MariaDB, OceanBase 4.2+ MySQL, PostgreSQL 11+, Oracle 18c+ and SAP HANA 2.0+. On MySQL, MariaDB and OceanBase MySQL, integer columns use `SUBPARTITION BY HASH` and supported non-integer columns (such as `VARCHAR`, `BINARY`, or MariaDB `UUID`) use `SUBPARTITION BY KEY` (`TEXT`, `BLOB`, `JSON`, and spatial types are rejected). Reported as `UNSUPPORTED_OPERATION` on SQL Server and TiDB. |
 | `nameTemplate` | Optional. Name of a new partition. `{table}` is the table name and `{start:pattern}` is the start of the period in a `DateTimeFormatter` pattern. Default `{table}_p{start:yyyyMMddHH}` for `HOUR`, `{table}_p{start:yyyyMMdd}` for `DAY`, `{table}_p{start:yyyyMM}` for `MONTH` and `{table}_p{start:yyyy}` for `YEAR` (the year in which the period starts). The names of the current, `ahead` and retained periods must all differ (`NAME_IN_USE`). |
 
 When the table is already partitioned, the partition key and its type come from
@@ -103,6 +103,14 @@ the table; setting `partitionBy` (and `subpartitionBy`) verifies that the table
 matches the policy. Unknown keys, values of the wrong type and missing values
 are errors. Every error is reported with its place, such as
 `policies[1].retention`, and the database is not read until the file is valid.
+
+Subpartition policies require exactly one column, not a multi-column key or an
+expression. Column resolution prefers the exact Schema name; a spelling that
+differs only in case is accepted only when unambiguous. Oracle and PostgreSQL
+compare the resolved column identity, preserving case-sensitive quoted names.
+PostgreSQL also requires every leaf to have `MODULUS` equal to the configured
+count, with distinct `REMAINDER` values covering the entire hash space. Missing,
+unreadable or mixed-modulus bounds report `KEY_MISMATCH`.
 
 ### Periods and bounds
 
@@ -213,13 +221,26 @@ partitions:
   `generateDiffSql`) preserve DB-side partitioning by default even when the
   source schema definition stays an ordinary `CREATE TABLE` (see
   [Upgrading](../upgrading.md)).
+- **PostgreSQL recreation**: Outgoing foreign keys are recreated with their
+  modeled options before the old table is dropped; virtual foreign keys remain
+  logical only. The original owner and table/column grants, including grant
+  options, are restored in the same transaction. Replacement tables do not gain
+  extra default privileges; newly created period tables and hash leaves belong
+  to the original owner. Grants issued by a non-owner are reported as
+  `INITIALIZATION_BLOCKED` before DDL, since their grant chains cannot be replayed
+  faithfully; have the owner reissue those grants before initialization.
+- **Unknown initialization result**: After a lost connection or unknown commit,
+  verification checks the range key, subpartition configuration and every
+  initial period. It reports `VERIFIED_NOT_APPLIED` when the original empty
+  table is unchanged, or `NEEDS_REVIEW` for partial or mismatched partitioning.
 - **Dialect support**:
-  - **MySQL 8.0+ / MariaDB 10.5+** (and Aurora MySQL): `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)` (`HASH` for integer columns, `KEY` for supported non-integer columns; existing `HASH` and `KEY` subpartitioned tables are both accepted).
-  - **TiDB 7.5+ / OceanBase 4.2+ MySQL**: `ALTER TABLE ... PARTITION BY RANGE ... (...)` on empty tables (`subpartitionBy` is `UNSUPPORTED_OPERATION`).
-  - **PostgreSQL 11+** (and YugabyteDB 15+ with `yb_ddl_transaction_block_enabled` and `enable_object_locking_for_table_locks`, plus experimental Aurora PostgreSQL, AlloyDB, EDB Oracle): transactional recreate and swap with `HASH` subpartition leaves (`<period>_h<i>`) and catalog blocker checks (views, rules, triggers, foreign keys, publications).
+  - **MySQL 8.0+ / MariaDB 10.5+** (and Aurora MySQL): `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)` (`HASH` for integer columns, `KEY` for supported non-integer columns; existing `HASH` and `KEY` subpartitioned tables are both accepted). Expired subpartitioned periods support period-level `DROP_PARTITION` (with `PARTITION_DROP` allowed); `DETACH` is rejected with `UNSUPPORTED_OPERATION` without falling back.
+  - **TiDB 7.5+**: `ALTER TABLE ... PARTITION BY RANGE ... (...)` on empty tables (`subpartitionBy` is `UNSUPPORTED_OPERATION`).
+  - **OceanBase 4.2+ MySQL**: `ALTER TABLE ... PARTITION BY RANGE ... [SUBPARTITION BY HASH|KEY (...) SUBPARTITIONS <count>] (...)` on empty tables (`HASH` for integer columns, `KEY` for supported non-integer columns); expired subpartitioned periods support period-level `DROP_PARTITION` (with `PARTITION_DROP` allowed).
+  - **PostgreSQL 11+** (and YugabyteDB 15+ with `yb_ddl_transaction_block_enabled` and `enable_object_locking_for_table_locks`, plus experimental Aurora PostgreSQL, AlloyDB, EDB Oracle): transactional recreate and swap with `HASH` subpartition leaves (`<period>_h<i>`) and catalog blocker checks (views, rules, triggers, foreign keys, publications). Expired subpartitioned periods support period-level `DETACH` (including `CONCURRENTLY`) and post-detach `drop`; `archive` is rejected with `UNSUPPORTED_OPERATION` because `ALTER TABLE ... SET SCHEMA` does not move child leaves.
   - **SQL Server 2016 SP1+**: creates a dedicated `PARTITION FUNCTION` (`pf_<schema>_<table>`) and `PARTITION SCHEME` (`ps_<schema>_<table>`) and aligns all clustered and non-clustered indexes and PK/UNIQUE constraints onto the scheme. `subpartitionBy` is reported as `UNSUPPORTED_OPERATION`.
-  - **Oracle 18c+ (12.2+ dialect model)**: `ALTER TABLE ... MODIFY PARTITION BY RANGE (...) [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...) UPDATE INDEXES`. Because Oracle DDL performs an implicit `COMMIT` before executing (releasing any preceding `LOCK TABLE`), `planMaintenance` emits a `WARNING` advising operational exclusion of concurrent writers during initialization.
-  - **SAP HANA 2.0+**: `ALTER TABLE ... PARTITION BY RANGE (<col>) (PARTITION ...)` on empty column tables (auto-committing DDL; emits a `WARNING` advising operational exclusion of concurrent writers; `subpartitionBy` is `UNSUPPORTED_OPERATION`).
+  - **Oracle 18c+ (12.2+ dialect model)**: `ALTER TABLE ... MODIFY PARTITION BY RANGE (...) [SUBPARTITION BY HASH (...) SUBPARTITIONS <count>] (...) UPDATE INDEXES`. Because Oracle DDL performs an implicit `COMMIT` before executing (releasing any preceding `LOCK TABLE`), `planMaintenance` emits a `WARNING` advising operational exclusion of concurrent writers during initialization. Expired subpartitioned periods support period-level `DROP_PARTITION` (with `PARTITION_DROP` allowed); `DETACH` is rejected with `UNSUPPORTED_OPERATION` without falling back.
+  - **SAP HANA 2.0+**: `ALTER TABLE ... PARTITION BY RANGE (<col>) (PARTITION ...)` (and heterogeneous `SUBPARTITION BY HASH (<subcol>) PARTITIONS <count>` when `subpartitionBy` is set) on empty column tables (auto-committing DDL; emits a `WARNING` advising operational exclusion of concurrent writers).
   - **IBM Db2 LUW 11.5 / 12.1**: transactional recreate and swap (`CREATE TABLE ... PARTITION BY RANGE (...) (...)`, `DROP TABLE`, `RENAME TABLE`, and index recreation) on empty row-organized tables without foreign keys, triggers, or dependent views/MQTs (`subpartitionBy` is `UNSUPPORTED_OPERATION`).
   - **IBM Informix 14.10+**: transactional `ALTER FRAGMENT ON TABLE ... INIT FRAGMENT BY EXPRESSION (...)` on empty non-subtable tables with a known dbspace (`subpartitionBy` is `UNSUPPORTED_OPERATION`).
   - **Not applicable**: ClickHouse and Vertica create partitions automatically on `INSERT` and report `UNSUPPORTED_OPERATION` for initialization.
@@ -650,7 +671,8 @@ drops expired ones (checked on 8.0, 8.4 and 9). Name the table
 | `RANGE (YEAR(col))` | `DATE` or `DATETIME` | `YEAR` without `yearStartMonth` |
 | `RANGE (EXTRACT(YEAR_MONTH FROM col))` | `DATE` or `DATETIME` | `MONTH` or longer |
 
-Other keys, several key columns and subpartitions are `UNSUPPORTED_KEY`.
+Other range keys and several range key columns are `UNSUPPORTED_KEY`.
+Single-column HASH/KEY subpartitions require a matching `subpartitionBy` policy.
 
 - A MySQL partition has only an upper bound, and new partitions can be added
   only above the highest one. They are added with
@@ -865,7 +887,8 @@ partitions:
 ```
 
 - Only single-column `RANGE` partitioning on `DATE` or `TIMESTAMP` (without time
-  zone) is supported. Composite partitioning (subpartitions), interval-partitioned
+  zone), optionally with single-column `HASH` subpartitioning matching
+  `subpartitionBy`, is supported. Other subpartition strategies, interval-partitioned
   tables (managed automatically by Oracle), expression keys, multi-column keys,
   `TIMESTAMP WITH [LOCAL] TIME ZONE` and table-level compressed partitioned
   tables are reported as `UNSUPPORTED` / `UNSUPPORTED_OPERATION`.
