@@ -72,6 +72,12 @@ final class TsvResource {
 				.toList();
 	}
 
+	/** Repeats each row as often as the weight in its last column says. */
+	static List<String[]> weighted(final List<String[]> rows) {
+		return rows.stream()
+				.flatMap(row -> Collections.nCopies(Integer.parseInt(row[row.length - 1]), row).stream()).toList();
+	}
+
 	/** Reads one column of a row. */
 	static Function<String[], String> column(final int index) {
 		return row -> row[index];

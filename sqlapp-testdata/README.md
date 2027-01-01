@@ -46,4 +46,15 @@ The files are in `src/main/resources/dev/sqlapp/testdata`.
   [Japan Standard Industrial Classification](https://www.soumu.go.jp/toukei_toukatsu/index/seido/sangyo/R05index.htm)
   (2023) and the sectors of [NAICS 2022](https://www.census.gov/naics/). The words of each
   industry were chosen for this module.
+- The coordinates in `ja-JP/addresses.tsv` come from 「大字・町丁目位置参照情報 国土交通省」
+  ([location reference information](https://nlftp.mlit.go.jp/isj/), 2024, files
+  `01000-18.0b` to `47000-18.0b`), edited for this module: the points of a town were
+  averaged, and towns that were not found have the average of the city. The coordinates in
+  `en-US/addresses.tsv` come from the 2020 ZCTA gazetteer named above.
+- `ja-JP/banks.tsv` comes from [zengin-code/source-data](https://github.com/zengin-code/source-data)
+  (MIT License), as of 2026-12-07: banks and credit associations (信用金庫), without foreign
+  banks, credit cooperatives, agricultural cooperatives and Japan Post Bank. Words such as
+  銀行 and 支店 were added to the names.
+- `en-US/banks.tsv` holds the banks with the most offices from the
+  [BankFind data](https://api.fdic.gov/banks/docs/) of the FDIC, as of 2027-01-01.
 - The Japanese names and all other lists were written for this module.

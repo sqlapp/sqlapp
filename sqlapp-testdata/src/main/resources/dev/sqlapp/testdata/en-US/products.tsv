@@ -1,0 +1,510 @@
+# category	name
+Grocery	Organic Honey
+Grocery	Organic Olive Oil
+Grocery	Organic Peanut Butter
+Grocery	Organic Pasta
+Grocery	Organic Tomato Soup
+Grocery	Organic Granola
+Grocery	Organic Strawberry Jam
+Grocery	Organic Trail Mix
+Grocery	Organic Salad Dressing
+Grocery	Low Sodium Honey
+Grocery	Low Sodium Olive Oil
+Grocery	Low Sodium Peanut Butter
+Grocery	Low Sodium Pasta
+Grocery	Low Sodium Tomato Soup
+Grocery	Low Sodium Granola
+Grocery	Low Sodium Strawberry Jam
+Grocery	Low Sodium Trail Mix
+Grocery	Low Sodium Salad Dressing
+Grocery	Family Size Honey
+Grocery	Family Size Olive Oil
+Grocery	Family Size Peanut Butter
+Grocery	Family Size Pasta
+Grocery	Family Size Tomato Soup
+Grocery	Family Size Granola
+Grocery	Family Size Strawberry Jam
+Grocery	Family Size Trail Mix
+Grocery	Family Size Salad Dressing
+Grocery	Gluten-Free Honey
+Grocery	Gluten-Free Olive Oil
+Grocery	Gluten-Free Peanut Butter
+Grocery	Gluten-Free Pasta
+Grocery	Gluten-Free Tomato Soup
+Grocery	Gluten-Free Granola
+Grocery	Gluten-Free Strawberry Jam
+Grocery	Gluten-Free Trail Mix
+Grocery	Gluten-Free Salad Dressing
+Grocery	Natural Honey
+Grocery	Natural Olive Oil
+Grocery	Natural Peanut Butter
+Grocery	Natural Pasta
+Grocery	Natural Tomato Soup
+Grocery	Natural Granola
+Grocery	Natural Strawberry Jam
+Grocery	Natural Trail Mix
+Grocery	Natural Salad Dressing
+Grocery	Classic Honey
+Grocery	Classic Olive Oil
+Grocery	Classic Peanut Butter
+Grocery	Classic Pasta
+Grocery	Classic Tomato Soup
+Grocery	Classic Granola
+Grocery	Classic Strawberry Jam
+Grocery	Classic Trail Mix
+Grocery	Classic Salad Dressing
+Beverages	Organic Green Tea
+Beverages	Organic Black Tea
+Beverages	Organic Ground Coffee
+Beverages	Organic Cold Brew
+Beverages	Organic Sparkling Water
+Beverages	Organic Lemonade
+Beverages	Decaf Green Tea
+Beverages	Decaf Black Tea
+Beverages	Decaf Ground Coffee
+Beverages	Decaf Cold Brew
+Beverages	Decaf Sparkling Water
+Beverages	Decaf Lemonade
+Beverages	Unsweetened Green Tea
+Beverages	Unsweetened Black Tea
+Beverages	Unsweetened Ground Coffee
+Beverages	Unsweetened Cold Brew
+Beverages	Unsweetened Sparkling Water
+Beverages	Unsweetened Lemonade
+Beverages	Sugar-Free Green Tea
+Beverages	Sugar-Free Black Tea
+Beverages	Sugar-Free Ground Coffee
+Beverages	Sugar-Free Cold Brew
+Beverages	Sugar-Free Sparkling Water
+Beverages	Sugar-Free Lemonade
+Beverages	Large Pack Green Tea
+Beverages	Large Pack Black Tea
+Beverages	Large Pack Ground Coffee
+Beverages	Large Pack Cold Brew
+Beverages	Large Pack Sparkling Water
+Beverages	Large Pack Lemonade
+Kitchen	Stainless Steel Mixing Bowl
+Kitchen	Stainless Steel Storage Container
+Kitchen	Stainless Steel Measuring Cup
+Kitchen	Stainless Steel Serving Tray
+Kitchen	Stainless Steel Spatula Set
+Kitchen	Stainless Steel Utensil Holder
+Kitchen	Glass Mixing Bowl
+Kitchen	Glass Storage Container
+Kitchen	Glass Measuring Cup
+Kitchen	Glass Serving Tray
+Kitchen	Glass Spatula Set
+Kitchen	Glass Utensil Holder
+Kitchen	Silicone Mixing Bowl
+Kitchen	Silicone Storage Container
+Kitchen	Silicone Measuring Cup
+Kitchen	Silicone Serving Tray
+Kitchen	Silicone Spatula Set
+Kitchen	Silicone Utensil Holder
+Kitchen	Nonstick Mixing Bowl
+Kitchen	Nonstick Storage Container
+Kitchen	Nonstick Measuring Cup
+Kitchen	Nonstick Serving Tray
+Kitchen	Nonstick Spatula Set
+Kitchen	Nonstick Utensil Holder
+Kitchen	Bamboo Mixing Bowl
+Kitchen	Bamboo Storage Container
+Kitchen	Bamboo Measuring Cup
+Kitchen	Bamboo Serving Tray
+Kitchen	Bamboo Spatula Set
+Kitchen	Bamboo Utensil Holder
+Kitchen	Compact Mixing Bowl
+Kitchen	Compact Storage Container
+Kitchen	Compact Measuring Cup
+Kitchen	Compact Serving Tray
+Kitchen	Compact Spatula Set
+Kitchen	Compact Utensil Holder
+Household	Unscented Hand Soap
+Household	Unscented Laundry Detergent
+Household	Unscented Dish Soap
+Household	Unscented Surface Wipes
+Household	Unscented Shampoo
+Household	Unscented Body Wash
+Household	Refill Hand Soap
+Household	Refill Laundry Detergent
+Household	Refill Dish Soap
+Household	Refill Surface Wipes
+Household	Refill Shampoo
+Household	Refill Body Wash
+Household	Antibacterial Hand Soap
+Household	Antibacterial Laundry Detergent
+Household	Antibacterial Dish Soap
+Household	Antibacterial Surface Wipes
+Household	Antibacterial Shampoo
+Household	Antibacterial Body Wash
+Household	Value Pack Hand Soap
+Household	Value Pack Laundry Detergent
+Household	Value Pack Dish Soap
+Household	Value Pack Surface Wipes
+Household	Value Pack Shampoo
+Household	Value Pack Body Wash
+Household	Sensitive Skin Hand Soap
+Household	Sensitive Skin Laundry Detergent
+Household	Sensitive Skin Dish Soap
+Household	Sensitive Skin Surface Wipes
+Household	Sensitive Skin Shampoo
+Household	Sensitive Skin Body Wash
+Furniture	Wooden Dining Table
+Furniture	Wooden Bookcase
+Furniture	Wooden TV Stand
+Furniture	Wooden Desk
+Furniture	Wooden Side Table
+Furniture	Wooden Bench
+Furniture	Wooden Coat Rack
+Furniture	Oak Dining Table
+Furniture	Oak Bookcase
+Furniture	Oak TV Stand
+Furniture	Oak Desk
+Furniture	Oak Side Table
+Furniture	Oak Bench
+Furniture	Oak Coat Rack
+Furniture	Modern Dining Table
+Furniture	Modern Bookcase
+Furniture	Modern TV Stand
+Furniture	Modern Desk
+Furniture	Modern Side Table
+Furniture	Modern Bench
+Furniture	Modern Coat Rack
+Furniture	Folding Dining Table
+Furniture	Folding Bookcase
+Furniture	Folding TV Stand
+Furniture	Folding Desk
+Furniture	Folding Side Table
+Furniture	Folding Bench
+Furniture	Folding Coat Rack
+Furniture	Steel Dining Table
+Furniture	Steel Bookcase
+Furniture	Steel TV Stand
+Furniture	Steel Desk
+Furniture	Steel Side Table
+Furniture	Steel Bench
+Furniture	Steel Coat Rack
+Furniture	Adjustable Dining Table
+Furniture	Adjustable Bookcase
+Furniture	Adjustable TV Stand
+Furniture	Adjustable Desk
+Furniture	Adjustable Side Table
+Furniture	Adjustable Bench
+Furniture	Adjustable Coat Rack
+Appliances	Cordless Vacuum Cleaner
+Appliances	Cordless Fan
+Appliances	Cordless Humidifier
+Appliances	Cordless Electric Kettle
+Appliances	Cordless Toaster
+Appliances	Cordless Hair Dryer
+Appliances	Cordless Air Purifier
+Appliances	Compact Vacuum Cleaner
+Appliances	Compact Fan
+Appliances	Compact Humidifier
+Appliances	Compact Electric Kettle
+Appliances	Compact Toaster
+Appliances	Compact Hair Dryer
+Appliances	Compact Air Purifier
+Appliances	Quiet Vacuum Cleaner
+Appliances	Quiet Fan
+Appliances	Quiet Humidifier
+Appliances	Quiet Electric Kettle
+Appliances	Quiet Toaster
+Appliances	Quiet Hair Dryer
+Appliances	Quiet Air Purifier
+Appliances	Energy-Saving Vacuum Cleaner
+Appliances	Energy-Saving Fan
+Appliances	Energy-Saving Humidifier
+Appliances	Energy-Saving Electric Kettle
+Appliances	Energy-Saving Toaster
+Appliances	Energy-Saving Hair Dryer
+Appliances	Energy-Saving Air Purifier
+Appliances	White Vacuum Cleaner
+Appliances	White Fan
+Appliances	White Humidifier
+Appliances	White Electric Kettle
+Appliances	White Toaster
+Appliances	White Hair Dryer
+Appliances	White Air Purifier
+Appliances	Black Vacuum Cleaner
+Appliances	Black Fan
+Appliances	Black Humidifier
+Appliances	Black Electric Kettle
+Appliances	Black Toaster
+Appliances	Black Hair Dryer
+Appliances	Black Air Purifier
+Computers	Wireless Mouse
+Computers	Wireless Keyboard
+Computers	Wireless Headset
+Computers	Wireless Speaker
+Computers	Wireless Webcam
+Computers	Wireless Numeric Keypad
+Computers	Slim Mouse
+Computers	Slim Keyboard
+Computers	Slim Headset
+Computers	Slim Speaker
+Computers	Slim Webcam
+Computers	Slim Numeric Keypad
+Computers	Quiet Mouse
+Computers	Quiet Keyboard
+Computers	Quiet Headset
+Computers	Quiet Speaker
+Computers	Quiet Webcam
+Computers	Quiet Numeric Keypad
+Computers	USB Mouse
+Computers	USB Keyboard
+Computers	USB Headset
+Computers	USB Speaker
+Computers	USB Webcam
+Computers	USB Numeric Keypad
+Computers	Bluetooth Mouse
+Computers	Bluetooth Keyboard
+Computers	Bluetooth Headset
+Computers	Bluetooth Speaker
+Computers	Bluetooth Webcam
+Computers	Bluetooth Numeric Keypad
+Computers	Black Mouse
+Computers	Black Keyboard
+Computers	Black Headset
+Computers	Black Speaker
+Computers	Black Webcam
+Computers	Black Numeric Keypad
+Office Supplies	Letter Size Notebook
+Office Supplies	Letter Size Memo Pad
+Office Supplies	Letter Size File Folder
+Office Supplies	Letter Size Ring Binder
+Office Supplies	Letter Size Envelope Pack
+Office Supplies	Letter Size Legal Pad
+Office Supplies	Recycled Notebook
+Office Supplies	Recycled Memo Pad
+Office Supplies	Recycled File Folder
+Office Supplies	Recycled Ring Binder
+Office Supplies	Recycled Envelope Pack
+Office Supplies	Recycled Legal Pad
+Office Supplies	Ruled Notebook
+Office Supplies	Ruled Memo Pad
+Office Supplies	Ruled File Folder
+Office Supplies	Ruled Ring Binder
+Office Supplies	Ruled Envelope Pack
+Office Supplies	Ruled Legal Pad
+Office Supplies	Colored Notebook
+Office Supplies	Colored Memo Pad
+Office Supplies	Colored File Folder
+Office Supplies	Colored Ring Binder
+Office Supplies	Colored Envelope Pack
+Office Supplies	Colored Legal Pad
+Office Supplies	Heavy-Duty Notebook
+Office Supplies	Heavy-Duty Memo Pad
+Office Supplies	Heavy-Duty File Folder
+Office Supplies	Heavy-Duty Ring Binder
+Office Supplies	Heavy-Duty Envelope Pack
+Office Supplies	Heavy-Duty Legal Pad
+Clothing	Cotton T-Shirt
+Clothing	Cotton Polo Shirt
+Clothing	Cotton Chino Pants
+Clothing	Cotton Jacket
+Clothing	Cotton Hoodie
+Clothing	Cotton Cardigan
+Clothing	Cotton Vest
+Clothing	Water-Resistant T-Shirt
+Clothing	Water-Resistant Polo Shirt
+Clothing	Water-Resistant Chino Pants
+Clothing	Water-Resistant Jacket
+Clothing	Water-Resistant Hoodie
+Clothing	Water-Resistant Cardigan
+Clothing	Water-Resistant Vest
+Clothing	Stretch T-Shirt
+Clothing	Stretch Polo Shirt
+Clothing	Stretch Chino Pants
+Clothing	Stretch Jacket
+Clothing	Stretch Hoodie
+Clothing	Stretch Cardigan
+Clothing	Stretch Vest
+Clothing	Navy T-Shirt
+Clothing	Navy Polo Shirt
+Clothing	Navy Chino Pants
+Clothing	Navy Jacket
+Clothing	Navy Hoodie
+Clothing	Navy Cardigan
+Clothing	Navy Vest
+Clothing	Gray T-Shirt
+Clothing	Gray Polo Shirt
+Clothing	Gray Chino Pants
+Clothing	Gray Jacket
+Clothing	Gray Hoodie
+Clothing	Gray Cardigan
+Clothing	Gray Vest
+Clothing	Black T-Shirt
+Clothing	Black Polo Shirt
+Clothing	Black Chino Pants
+Clothing	Black Jacket
+Clothing	Black Hoodie
+Clothing	Black Cardigan
+Clothing	Black Vest
+Shoes & Bags	Leather Sneakers
+Shoes & Bags	Leather Tote Bag
+Shoes & Bags	Leather Backpack
+Shoes & Bags	Leather Shoulder Bag
+Shoes & Bags	Leather Rain Boots
+Shoes & Bags	Leather Duffel Bag
+Shoes & Bags	Lightweight Sneakers
+Shoes & Bags	Lightweight Tote Bag
+Shoes & Bags	Lightweight Backpack
+Shoes & Bags	Lightweight Shoulder Bag
+Shoes & Bags	Lightweight Rain Boots
+Shoes & Bags	Lightweight Duffel Bag
+Shoes & Bags	Canvas Sneakers
+Shoes & Bags	Canvas Tote Bag
+Shoes & Bags	Canvas Backpack
+Shoes & Bags	Canvas Shoulder Bag
+Shoes & Bags	Canvas Rain Boots
+Shoes & Bags	Canvas Duffel Bag
+Shoes & Bags	Navy Sneakers
+Shoes & Bags	Navy Tote Bag
+Shoes & Bags	Navy Backpack
+Shoes & Bags	Navy Shoulder Bag
+Shoes & Bags	Navy Rain Boots
+Shoes & Bags	Navy Duffel Bag
+Shoes & Bags	Waterproof Sneakers
+Shoes & Bags	Waterproof Tote Bag
+Shoes & Bags	Waterproof Backpack
+Shoes & Bags	Waterproof Shoulder Bag
+Shoes & Bags	Waterproof Rain Boots
+Shoes & Bags	Waterproof Duffel Bag
+Sports & Outdoors	Lightweight Tent
+Sports & Outdoors	Lightweight Sleeping Bag
+Sports & Outdoors	Lightweight Lantern
+Sports & Outdoors	Lightweight Camp Chair
+Sports & Outdoors	Lightweight Yoga Mat
+Sports & Outdoors	Lightweight Cooler
+Sports & Outdoors	Lightweight Hiking Pole
+Sports & Outdoors	Folding Tent
+Sports & Outdoors	Folding Sleeping Bag
+Sports & Outdoors	Folding Lantern
+Sports & Outdoors	Folding Camp Chair
+Sports & Outdoors	Folding Yoga Mat
+Sports & Outdoors	Folding Cooler
+Sports & Outdoors	Folding Hiking Pole
+Sports & Outdoors	Waterproof Tent
+Sports & Outdoors	Waterproof Sleeping Bag
+Sports & Outdoors	Waterproof Lantern
+Sports & Outdoors	Waterproof Camp Chair
+Sports & Outdoors	Waterproof Yoga Mat
+Sports & Outdoors	Waterproof Cooler
+Sports & Outdoors	Waterproof Hiking Pole
+Sports & Outdoors	Beginner Tent
+Sports & Outdoors	Beginner Sleeping Bag
+Sports & Outdoors	Beginner Lantern
+Sports & Outdoors	Beginner Camp Chair
+Sports & Outdoors	Beginner Yoga Mat
+Sports & Outdoors	Beginner Cooler
+Sports & Outdoors	Beginner Hiking Pole
+Sports & Outdoors	Large Tent
+Sports & Outdoors	Large Sleeping Bag
+Sports & Outdoors	Large Lantern
+Sports & Outdoors	Large Camp Chair
+Sports & Outdoors	Large Yoga Mat
+Sports & Outdoors	Large Cooler
+Sports & Outdoors	Large Hiking Pole
+Sports & Outdoors	Compact Tent
+Sports & Outdoors	Compact Sleeping Bag
+Sports & Outdoors	Compact Lantern
+Sports & Outdoors	Compact Camp Chair
+Sports & Outdoors	Compact Yoga Mat
+Sports & Outdoors	Compact Cooler
+Sports & Outdoors	Compact Hiking Pole
+Toys	Wooden Building Blocks
+Toys	Wooden Puzzle
+Toys	Wooden Stuffed Bear
+Toys	Wooden Board Game
+Toys	Wooden Train Set
+Toys	Wooden Toy Box
+Toys	Washable Building Blocks
+Toys	Washable Puzzle
+Toys	Washable Stuffed Bear
+Toys	Washable Board Game
+Toys	Washable Train Set
+Toys	Washable Toy Box
+Toys	Classic Building Blocks
+Toys	Classic Puzzle
+Toys	Classic Stuffed Bear
+Toys	Classic Board Game
+Toys	Classic Train Set
+Toys	Classic Toy Box
+Toys	Travel Building Blocks
+Toys	Travel Puzzle
+Toys	Travel Stuffed Bear
+Toys	Travel Board Game
+Toys	Travel Train Set
+Toys	Travel Toy Box
+Toys	Deluxe Building Blocks
+Toys	Deluxe Puzzle
+Toys	Deluxe Stuffed Bear
+Toys	Deluxe Board Game
+Toys	Deluxe Train Set
+Toys	Deluxe Toy Box
+Pet Supplies	Small Dog Bed
+Pet Supplies	Small Dog Food Bowl
+Pet Supplies	Small Dog Collar
+Pet Supplies	Small Dog Carrier
+Pet Supplies	Small Dog Blanket
+Pet Supplies	Small Dog Brush
+Pet Supplies	Large Dog Bed
+Pet Supplies	Large Dog Food Bowl
+Pet Supplies	Large Dog Collar
+Pet Supplies	Large Dog Carrier
+Pet Supplies	Large Dog Blanket
+Pet Supplies	Large Dog Brush
+Pet Supplies	Cat Bed
+Pet Supplies	Cat Food Bowl
+Pet Supplies	Cat Collar
+Pet Supplies	Cat Carrier
+Pet Supplies	Cat Blanket
+Pet Supplies	Cat Brush
+Pet Supplies	Washable Bed
+Pet Supplies	Washable Food Bowl
+Pet Supplies	Washable Collar
+Pet Supplies	Washable Carrier
+Pet Supplies	Washable Blanket
+Pet Supplies	Washable Brush
+Pet Supplies	Non-Slip Bed
+Pet Supplies	Non-Slip Food Bowl
+Pet Supplies	Non-Slip Collar
+Pet Supplies	Non-Slip Carrier
+Pet Supplies	Non-Slip Blanket
+Pet Supplies	Non-Slip Brush
+Garden & Tools	Lightweight Shovel
+Garden & Tools	Lightweight Watering Can
+Garden & Tools	Lightweight Work Gloves
+Garden & Tools	Lightweight Garden Hose
+Garden & Tools	Lightweight Step Ladder
+Garden & Tools	Lightweight Pruning Shears
+Garden & Tools	Lightweight Toolbox
+Garden & Tools	Heavy-Duty Shovel
+Garden & Tools	Heavy-Duty Watering Can
+Garden & Tools	Heavy-Duty Work Gloves
+Garden & Tools	Heavy-Duty Garden Hose
+Garden & Tools	Heavy-Duty Step Ladder
+Garden & Tools	Heavy-Duty Pruning Shears
+Garden & Tools	Heavy-Duty Toolbox
+Garden & Tools	Adjustable Shovel
+Garden & Tools	Adjustable Watering Can
+Garden & Tools	Adjustable Work Gloves
+Garden & Tools	Adjustable Garden Hose
+Garden & Tools	Adjustable Step Ladder
+Garden & Tools	Adjustable Pruning Shears
+Garden & Tools	Adjustable Toolbox
+Garden & Tools	Compact Shovel
+Garden & Tools	Compact Watering Can
+Garden & Tools	Compact Work Gloves
+Garden & Tools	Compact Garden Hose
+Garden & Tools	Compact Step Ladder
+Garden & Tools	Compact Pruning Shears
+Garden & Tools	Compact Toolbox
+Garden & Tools	Home Shovel
+Garden & Tools	Home Watering Can
+Garden & Tools	Home Work Gloves
+Garden & Tools	Home Garden Hose
+Garden & Tools	Home Step Ladder
+Garden & Tools	Home Pruning Shears
+Garden & Tools	Home Toolbox

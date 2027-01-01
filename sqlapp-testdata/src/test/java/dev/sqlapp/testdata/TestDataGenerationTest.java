@@ -249,13 +249,13 @@ class TestDataGenerationTest {
 
 	/** A birth date must fit date, timestamp and text columns, and an age a number. */
 	@Test
-	void birthDatesSuitTheTypeOfTheColumn() throws Exception {
+	void birthDatesAndCoordinatesSuitTheTypeOfTheColumn() throws Exception {
 		try (HikariDataSource ds = dataSource("testdata_birth");
 				Connection connection = ds.getConnection();
 				Statement statement = connection.createStatement()) {
 			statement.execute("DROP TABLE PEOPLE IF EXISTS");
 			statement.execute("CREATE TABLE PEOPLE (ID INTEGER PRIMARY KEY, BIRTH_DATE DATE, BIRTHDAY TIMESTAMP,"
-					+ " DATE_OF_BIRTH VARCHAR(10), AGE INTEGER)");
+					+ " DATE_OF_BIRTH VARCHAR(10), AGE INTEGER, LATITUDE DECIMAL(9,6), LONGITUDE DOUBLE)");
 			final GenerateDataConfigCommand template = new GenerateDataConfigCommand();
 			template.setDataSource(ds);
 			template.setOutputDirectory(directory.toFile());
@@ -269,6 +269,8 @@ class TestDataGenerationTest {
 		for (final String name : List.of("BIRTH_DATE", "BIRTHDAY", "DATE_OF_BIRTH")) {
 			assertEquals("person.birthDate", config.getColumns().get(name).getGenerator());
 		}
+		assertEquals("address.latitude", config.getColumns().get("LATITUDE").getGenerator());
+		assertEquals("address.longitude", config.getColumns().get("LONGITUDE").getGenerator());
 		config.getColumns().get("AGE").setGenerator("person.age");
 		config.setFilter(Map.of("person.age", List.of("30-39")));
 		config.setBaseTime(java.time.LocalDateTime.of(2027, 1, 2, 0, 0));
@@ -291,6 +293,7 @@ class TestDataGenerationTest {
 				int count = 0;
 				while (rs.next()) {
 					count++;
+					assertTrue(rs.getDouble("LATITUDE") > 20 && rs.getDouble("LONGITUDE") > 120);
 					final String date = rs.getDate("BIRTH_DATE").toString();
 					assertEquals(date, rs.getString("DATE_OF_BIRTH"));
 					assertEquals(date + " 00:00:00", rs.getString("BIRTHDAY").substring(0, 19));

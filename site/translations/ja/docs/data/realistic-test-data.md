@@ -121,7 +121,9 @@ columns:
   選びます。
 - 絞り込みに使えるのは、`address.postalCode`、`address.regionCode`、`address.region`、
   `address.city`、`address.town`（`ja-JP` のみ）、`person.lastName`、`person.firstName`、
-  `person.gender`、`company.industry`、`company.industryCode`、`payment.cardBrand` です。
+  `person.gender`、`company.industry`、`company.industryCode`、`product.category`、
+  `product.name`、`bank.name`、`payment.cardBrand` です。`ja-JP` では、`bank.code`、
+  `bank.branchCode`、`bank.branchName` も使えます。
 - `person.age` には、`person.age: 20-39` のように年齢や範囲を書きます。指定しなければ、18歳から
   79歳までです。
 - `address.region@shipping` のようなキーは、そのグループだけに効きます。そのグループでは、
@@ -158,6 +160,7 @@ tasks.named('generateData') {
 | `person.jobTitle`, `company.department` | あり | あり | 課長、営業部 |
 | `internet.email`（一意） | あり | あり | hanako.sato.0k3f9z@example.com |
 | `internet.userName`（一意） | あり | あり | hanako.sato.0k3f9z |
+| `internet.url`, `internet.ipAddress` | あり | あり | https://www.example.com/20483751、192.0.2.10 |
 | `phone.number`, `phone.digits` | あり | あり | 03-0123-4567、212-555-0123 |
 | `phone.mobile`, `phone.mobileDigits` | あり | なし | 090-0123-4567 |
 | `address.postalCode` | あり | あり | 162-0062、10001 |
@@ -166,10 +169,15 @@ tasks.named('generateData') {
 | `address.city`, `address.street`, `address.full` | あり | あり | 新宿区、120 Oak Street |
 | `address.town`, `address.houseNumber` | あり | なし | 市谷加賀町、1-2-3 |
 | `address.regionKana`, `address.cityKana`, `address.townKana` | あり | なし | トウキョウト、シンジュクク、イチガヤカガチョウ |
+| `address.latitude`, `address.longitude` | あり | あり | 35.7006、139.7350 |
 | `address.countryCode` | あり | あり | JP、US |
 | `company.name` | あり | あり | 株式会社青空商事 |
 | `company.nameKana`（法人格は含まない） | あり | なし | アオゾラショウジ |
 | `company.industry`, `company.industryCode` | あり | あり | 卸売業、小売業とI、Constructionと23 |
+| `product.name`, `product.category` | あり | あり | ステンレスボウル、キッチン用品 |
+| `bank.name`, `bank.accountType`, `bank.accountNumber`, `bank.accountHolder` | あり | あり | みずほ銀行、普通、0123456、サトウ ハナコ |
+| `bank.code`, `bank.nameKana`, `bank.branchCode`, `bank.branchName`, `bank.branchNameKana` | あり | なし | 0001、ミズホ、004、丸の内中央支店、マルノウチチユウオウ |
+| `bank.routingNumber` | なし | あり | 99で始まる9桁 |
 | `payment.cardNumber`, `payment.cardBrand` | あり | あり | 4111111111111111、VISA |
 | `payment.maskedCardNumber`, `payment.cardLast4` | あり | あり | ************1111、1111 |
 | `payment.cardHolder`, `payment.cardExpiry` | あり | あり | HANAKO SATO、12/29 |
@@ -191,6 +199,12 @@ tasks.named('generateData') {
 - `payment.maskedCardNumber` と `payment.cardLast4` は、`payment.cardNumber` に対応します。有効期限は
   `baseTime` の1か月後から5年後までです。指定がなければ、今日を基準にします。カード業界の基準
   （PCI DSS）が承認後の保存を禁じているため、セキュリティコードはありません。
+- 銀行は実在のものです。`ja-JP` では支店とコードも実在のもので、カナは振込データの表記です。口座番号と
+  名義は無作為に作るため、口座番号が偶然実在することはあります。**生成した銀行のデータを、実際の決済
+  システムに送らないでください。** `en-US` のルーティング番号は、どの銀行のものでもありません。
+- URLには予約済みのドメイン、IPアドレスには文書用のネットワークを使います。
+- 緯度と経度は、`ja-JP` では町域の中心（分からない場合は市区町村の中心）、`en-US` では郵便番号の区域の
+  中心です。建物の位置ではありません。
 - 年齢は `baseTime` の日（指定がなければ今日）の時点のもので、生年月日と一致します。同じ日付を再現する
   には、`baseTime` と `randomSeed` の両方を指定します。
 - 氏名は一般的な姓と名、会社名は一般的な単語のランダムな組み合わせです。実在の人物や会社と

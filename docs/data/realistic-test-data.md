@@ -123,7 +123,9 @@ still belong to the region.
   codes that start with 10.
 - You can filter by `address.postalCode`, `address.regionCode`, `address.region`,
   `address.city`, `address.town` (`ja-JP` only), `person.lastName`, `person.firstName`,
-  `person.gender`, `company.industry`, `company.industryCode` and `payment.cardBrand`.
+  `person.gender`, `company.industry`, `company.industryCode`, `product.category`,
+  `product.name`, `bank.name`, `payment.cardBrand` and, for `ja-JP`, `bank.code`,
+  `bank.branchCode` and `bank.branchName`.
 - `person.age` takes ages and ranges, such as `person.age: 20-39`. Without it, people are
   18 to 79 years old.
 - A key such as `address.region@shipping` applies only to that group. There it replaces
@@ -159,6 +161,7 @@ data is written. The message names similar or available values.
 | `person.jobTitle`, `company.department` | Yes | Yes | 課長, 営業部 |
 | `internet.email` (unique) | Yes | Yes | hanako.sato.0k3f9z@example.com |
 | `internet.userName` (unique) | Yes | Yes | hanako.sato.0k3f9z |
+| `internet.url`, `internet.ipAddress` | Yes | Yes | https://www.example.com/20483751, 192.0.2.10 |
 | `phone.number`, `phone.digits` | Yes | Yes | 03-0123-4567, 212-555-0123 |
 | `phone.mobile`, `phone.mobileDigits` | Yes | No | 090-0123-4567 |
 | `address.postalCode` | Yes | Yes | 162-0062, 10001 |
@@ -167,10 +170,15 @@ data is written. The message names similar or available values.
 | `address.city`, `address.street`, `address.full` | Yes | Yes | 新宿区, 120 Oak Street |
 | `address.town`, `address.houseNumber` | Yes | No | 市谷加賀町, 1-2-3 |
 | `address.regionKana`, `address.cityKana`, `address.townKana` | Yes | No | トウキョウト, シンジュクク, イチガヤカガチョウ |
+| `address.latitude`, `address.longitude` | Yes | Yes | 35.7006, 139.7350 |
 | `address.countryCode` | Yes | Yes | JP, US |
 | `company.name` | Yes | Yes | 株式会社青空商事 |
 | `company.nameKana` (without the legal form) | Yes | No | アオゾラショウジ |
 | `company.industry`, `company.industryCode` | Yes | Yes | 卸売業、小売業 and I, Construction and 23 |
+| `product.name`, `product.category` | Yes | Yes | ステンレスボウル, キッチン用品 |
+| `bank.name`, `bank.accountType`, `bank.accountNumber`, `bank.accountHolder` | Yes | Yes | みずほ銀行, 普通, 0123456, サトウ ハナコ |
+| `bank.code`, `bank.nameKana`, `bank.branchCode`, `bank.branchName`, `bank.branchNameKana` | Yes | No | 0001, ミズホ, 004, 丸の内中央支店, マルノウチチユウオウ |
+| `bank.routingNumber` | No | Yes | 9 digits starting with 99 |
 | `payment.cardNumber`, `payment.cardBrand` | Yes | Yes | 4111111111111111, VISA |
 | `payment.maskedCardNumber`, `payment.cardLast4` | Yes | Yes | ************1111, 1111 |
 | `payment.cardHolder`, `payment.cardExpiry` | Yes | Yes | HANAKO SATO, 12/29 |
@@ -194,6 +202,13 @@ written and lists the available names.
   expiry is one month to five years after `baseTime`, or after today without it. There is
   no security code, because the card industry rules (PCI DSS) forbid storing it after
   authorization.
+- Banks are real. For `ja-JP` the branches and codes are real too, and the kana is
+  written as in bank transfer files. The account number and its holder are random, so an
+  account number can exist by coincidence. **Never send generated bank data to a real
+  payment system.** The routing number for `en-US` belongs to no bank.
+- URLs use the reserved domains, and IP addresses the networks for documentation.
+- Coordinates are the centre of the town for `ja-JP`, or of the city where the town is
+  unknown, and of the ZIP code area for `en-US`. They do not point to the house.
 - An age is the one on the day of `baseTime`, or today without it, and the birth date
   matches it. Set `baseTime` with `randomSeed` to repeat the same dates.
 - Names are random combinations of common names, and companies of common words.

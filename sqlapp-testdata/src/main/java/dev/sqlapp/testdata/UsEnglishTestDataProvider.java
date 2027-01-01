@@ -19,6 +19,7 @@
 
 package dev.sqlapp.testdata;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -41,7 +42,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 	private static final class Data {
 		static final Lists ALL = new Lists(TsvResource.read(BASE + "last-names.tsv"),
 				TsvResource.read(BASE + "first-names.tsv"), TsvResource.read(BASE + "addresses.tsv"),
-				TsvResource.read(BASE + "company-industries.tsv"));
+				TsvResource.read(BASE + "company-industries.tsv"), TsvResource.weighted(TsvResource.read(BASE + "banks.tsv")),
+				TsvResource.read(BASE + "products.tsv"));
 		static final List<String[]> STREETS = TsvResource.read(BASE + "streets.tsv");
 		static final List<String> BRANDS = TsvResource.read(BASE + "company-words.tsv", "brand");
 		static final List<String> LEGAL_FORMS = TsvResource.read(BASE + "company-words.tsv", "legalForm");
@@ -50,10 +52,11 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 	}
 
 	private record Lists(List<String[]> lastNames, List<String[]> firstNames, List<String[]> addresses,
-			List<String[]> industries) {
+			List<String[]> industries, List<String[]> banks, List<String[]> products) {
 		Lists filter(final TestDataFilter filter) {
 			return new Lists(filter.apply(lastNames, LAST_NAME_FIELDS), filter.apply(firstNames, FIRST_NAME_FIELDS),
-					filter.apply(addresses, ADDRESS_FIELDS), filter.apply(industries, INDUSTRY_FIELDS));
+					filter.apply(addresses, ADDRESS_FIELDS), filter.apply(industries, INDUSTRY_FIELDS),
+					filter.apply(banks, BANK_FIELDS), filter.apply(products, PRODUCT_FIELDS));
 		}
 	}
 
@@ -68,6 +71,10 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 
 	private static final Map<String, Function<String[], String>> INDUSTRY_FIELDS = Map.of("company.industryCode",
 			TsvResource.column(0), "company.industry", TsvResource.column(1));
+
+	private static final Map<String, Function<String[], String>> BANK_FIELDS = Map.of("bank.name", TsvResource.column(0));
+	private static final Map<String, Function<String[], String>> PRODUCT_FIELDS = Map.of("product.category",
+			TsvResource.column(0), "product.name", TsvResource.column(1));
 
 	/** Null until the first row, so that suggesting generators does not load the data. */
 	private volatile Lists lists;
@@ -98,6 +105,15 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		define("company.name", Row::company, 41);
 		define("company.department", Row::department, 24);
 		define("person.jobTitle", Row::jobTitle, 23);
+		define("address.latitude", r -> new BigDecimal(r.address[5]), 8);
+		define("address.longitude", r -> new BigDecimal(r.address[6]), 9);
+		define("bank.name", r -> r.bank[0], 65);
+		define("bank.routingNumber", Row::routingNumber, 9);
+		define("bank.accountType", Row::accountType, 8);
+		define("bank.accountNumber", r -> AbstractRow.randomDigits(r.context.random("bankAccount"), 10), 10);
+		define("bank.accountHolder", r -> r.firstName[0] + " " + r.lastName, 24);
+		define("product.category", r -> r.product[0], 17);
+		define("product.name", r -> r.product[1], 33);
 		define("company.industry", r -> r.industry[1], 72);
 		define("company.industryCode", r -> r.industry[0], 5);
 	}
@@ -116,6 +132,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		names.addAll(LAST_NAME_FIELDS.keySet());
 		names.addAll(FIRST_NAME_FIELDS.keySet());
 		names.addAll(INDUSTRY_FIELDS.keySet());
+		names.addAll(BANK_FIELDS.keySet());
+		names.addAll(PRODUCT_FIELDS.keySet());
 		return names;
 	}
 
@@ -125,13 +143,18 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 	}
 
 	static final class Row extends AbstractRow {
+		private static final int[] ROUTING_WEIGHTS = { 3, 7, 1 };
 		private final String lastName;
 		/** name, gender */
 		private final String[] firstName;
-		/** postalCode, regionCode, region, city, areaCode */
+		/** postalCode, regionCode, region, city, areaCode, latitude, longitude */
 		private final String[] address;
 		/** code, industry, word in the company name */
 		private final String[] industry;
+		/** name, weight */
+		private final String[] bank;
+		/** category, name */
+		private final String[] product;
 
 		private Row(final TestDataContext context, final Common common, final Lists lists) {
 			super(context, common);
@@ -140,11 +163,30 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 			this.firstName = TsvResource.pick(lists.firstNames(), person);
 			this.address = TsvResource.pick(lists.addresses(), context.random("address"));
 			this.industry = TsvResource.pick(lists.industries(), context.random("industry"));
+			this.bank = TsvResource.pick(lists.banks(), context.random("bank"));
+			this.product = TsvResource.pick(lists.products(), context.random("product"));
 		}
 
 		@Override
 		protected String asciiName() {
 			return letters(firstName[0]) + "." + letters(lastName);
+		}
+
+		private String accountType() {
+			return context.random("accountType").nextInt(10) < 6 ? "Checking" : "Savings";
+		}
+
+		/**
+		 * The check digit is valid, but no routing number starts with 99, so the number
+		 * belongs to no bank.
+		 */
+		private String routingNumber() {
+			final String body = "99" + randomDigits(context.random("routingNumber"), 6);
+			int sum = 0;
+			for (int i = 0; i < body.length(); i++) {
+				sum += (body.charAt(i) - '0') * ROUTING_WEIGHTS[i % 3];
+			}
+			return body + (10 - sum % 10) % 10;
 		}
 
 		private String department() {

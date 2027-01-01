@@ -170,9 +170,13 @@ class TestDataProviderTest {
 			for (final String[] a : addresses) {
 				assertTrue(a[0].matches(japan ? "\\d{3}-\\d{4}" : "\\d{5}"), a[0]);
 				if (japan) {
-					assertEquals(10, a.length);
+					assertEquals(12, a.length);
 					assertTrue((a[7] + a[8] + a[9]).matches("[ァ-ヶー・０-９]+"), () -> String.join(" ", a));
 				}
+				final double latitude = Double.parseDouble(a[a.length - 2]);
+				final double longitude = Double.parseDouble(a[a.length - 1]);
+				assertTrue(japan ? latitude > 20 && latitude < 46 && longitude > 122 && longitude < 154
+						: latitude > 18 && latitude < 72 && (longitude < -66 || longitude > 172), () -> String.join(" ", a));
 				assertTrue(a[japan ? 6 : 4].matches(japan ? "0[1-9]\\d{0,3}" : "[2-9]\\d{2}"), () -> String.join(" ", a));
 			}
 			for (final String file : List.of("last-names.tsv", "first-names.tsv")) {
@@ -252,6 +256,38 @@ class TestDataProviderTest {
 		assertEquals(Set.of("トウキョウト"), values(shinjuku, "address.regionKana"));
 		assertEquals(Set.of("シンジュクク"), values(shinjuku, "address.cityKana"));
 		assertEquals(Set.of("イチガヤカガチョウ"), values(shinjuku, "address.townKana"));
+	}
+
+	@Test
+	void bankAndProductValuesBelongTogether() {
+		final List<String[]> banks = TsvResource.read("ja-JP/banks.tsv");
+		banks.forEach(b -> assertTrue(b.length == 6 && b[0].matches("\\d{4}") && b[3].matches("\\d{3}"), b[1]));
+		assertEquals(banks.size(), banks.stream().map(b -> b[0] + b[3]).distinct().count());
+		final JapaneseTestDataProvider japan = new JapaneseTestDataProvider();
+		for (int i = 0; i < 300; i++) {
+			final TestDataRow row = row(japan, i);
+			assertTrue(banks.stream().anyMatch(b -> b[0].equals(row.get("bank.code")) && b[1].equals(row.get("bank.name"))
+					&& b[3].equals(row.get("bank.branchCode")) && b[4].equals(row.get("bank.branchName"))));
+			assertEquals(row.get("person.fullNameKana"), row.get("bank.accountHolder"));
+			assertTrue(row.get("bank.accountNumber").toString().matches("\\d{7}"));
+		}
+		assertEquals(Set.of("0005"), values(japan.filter(new TestDataFilter(
+				Map.of("bank.name", List.of("三菱UFJ銀行"), "product.category", List.of("家具")))), "bank.code"));
+		for (final Object number : values(new UsEnglishTestDataProvider(), "bank.routingNumber")) {
+			final String text = number.toString();
+			int sum = 0;
+			for (int i = 0; i < 9; i++) {
+				sum += (text.charAt(i) - '0') * List.of(3, 7, 1).get(i % 3);
+			}
+			assertTrue(text.startsWith("99") && sum % 10 == 0, text);
+		}
+		for (final AbstractTestDataProvider<?> provider : providers()) {
+			assertTrue(values(provider, "product.category").size() >= 14);
+			assertTrue(values(provider, "internet.ipAddress").stream()
+					.allMatch(a -> a.toString().matches("(192\\.0\\.2|198\\.51\\.100|203\\.0\\.113)\\.\\d{1,3}")));
+			assertTrue(values(provider, "internet.url").stream()
+					.allMatch(u -> u.toString().matches("https://www\\.example\\.(com|net|org)/\\d{8}")));
+		}
 	}
 
 	@Test

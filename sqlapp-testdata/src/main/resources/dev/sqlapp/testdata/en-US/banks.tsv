@@ -1,0 +1,934 @@
+# Source: FDIC BankFind, 2027-01-01, edited.
+# name	weight
+JPMorgan Chase Bank, National Association	272
+Wells Fargo Bank, National Association	207
+Bank of America, National Association	191
+PNC Bank, National Association	121
+U.S. Bank National Association	105
+Truist Bank	97
+Fifth Third Bank, National Association	73
+The Huntington National Bank	72
+Regions Bank	63
+TD Bank, National Association	53
+Citizens Bank, National Association	49
+Manufacturers and Traders Trust Company	48
+Citibank, National Association	48
+KeyBank National Association	47
+BMO Bank National Association	42
+Woodforest National Bank	37
+First-Citizens Bank & Trust Company	34
+Santander Bank, N.A.	28
+Pinnacle Bank	26
+First Horizon Bank	21
+Zions Bancorporation, N.A.	21
+Prosperity Bank	20
+SouthState Bank, National Association	19
+Columbia Bank	24
+First National Bank of Pennsylvania	18
+Old National Bank	18
+First National Bank Texas	18
+Flagstar Bank, National Association	17
+First Interstate Bank	14
+Bank OZK	14
+Renasant Bank	13
+Glacier Bank	13
+Capital One, National Association	13
+Centennial Bank	13
+United Bank	14
+Valley National Bank	12
+Fulton Bank, National Association	11
+Arvest Bank	11
+Frost  Bank	11
+WesBanco Bank, Inc.	11
+Associated Bank, National Association	11
+WaFd Bank	11
+Community Bank, National Association	11
+Simmons Bank	10
+UMB Bank, National Association	10
+Hancock Whitney Bank	10
+United Community Bank	13
+Atlantic Union Bank	9
+Trustmark Bank	9
+Ameris Bank	9
+NBT Bank, National Association	9
+Mechanics Bank	9
+Northwest Bank	9
+The Central Trust Bank	8
+First Financial Bank	14
+Banco Popular de Puerto Rico	8
+Banner Bank	8
+Commerce Bank	8
+Bank of England	8
+Beacon Bank and Trust	8
+Rockland Trust Company	8
+First National Bank of Omaha	7
+Peoples Bank	11
+Provident Bank	7
+First Merchants Bank	7
+TrustCo Bank	7
+FirstBank	7
+Eastern Bank	6
+First Commonwealth Bank	6
+BancFirst	6
+Seacoast National Bank	6
+Nicolet National Bank	6
+First Bank	13
+BOKF, National Association	6
+The Park National Bank	6
+Burke & Herbert Bank & Trust Company	5
+Sunflower Bank, National Association	5
+Great Southern Bank	5
+Equity Bank	5
+East West Bank	5
+City National Bank of West Virginia	5
+NBH Bank	5
+German American Bank	5
+Wilmington Savings Fund Society, FSB	5
+MidFirst Bank	5
+Dollar Bank, Federal Savings Bank	5
+Heartland Bank and Trust Company	4
+Citizens Business Bank, National Association	4
+Stock Yards Bank & Trust Company	4
+First Mid Bank & Trust, National Association	4
+Banc of California	4
+Bank of Hope	4
+First Financial Bank, National Association	4
+CNB Bank	4
+The Farmers National Bank of Canfield	4
+Busey Bank	4
+TowneBank	4
+First Security Bank	5
+1st Source Bank	4
+Academy Bank, National Association	4
+International Bank of Commerce	8
+First United Bank and Trust Company	4
+Horizon Bank	4
+Apple Bank	4
+Community Trust Bank, Inc.	4
+Tri Counties Bank	4
+S&T Bank	4
+Westamerica Bank	4
+BankPlus	4
+Bangor Savings Bank	4
+OceanFirst Bank, National Association	4
+FirstBank Puerto Rico	4
+The Camden National Bank	4
+City National Bank	4
+Southern Bank	3
+FSNB, National Association	3
+Heritage Bank	4
+The Northern Trust Company	3
+Mid Penn Bank	3
+First Community Bank	7
+Capital City Bank	3
+Uplift Bank	3
+Cathay Bank	3
+Independent Bank	4
+Carter Bank & Trust	3
+Centier Bank	3
+Dime Commercial Bank	3
+Bar Harbor Bank & Trust	3
+RCB Bank	3
+TBK BANK, SSB	3
+Midland States Bank	3
+Bank of Colorado	3
+Origin Bank	3
+b1BANK	3
+Tompkins Bank & Trust	3
+The Fidelity Bank	3
+Lake City Bank	3
+CB&S Bank, Inc.	3
+Southside Bank	3
+First American Bank	4
+BankUnited, National Association	3
+Southern Bank and Trust Company	3
+PlainsCapital Bank	3
+Old Second National Bank	3
+ConnectOne Bank	3
+Community Bank of Mississippi	3
+Enterprise Bank & Trust	3
+Arrow Bank National Association	3
+TruNorth Bank	3
+Byline Bank	3
+First State Community Bank	3
+Somerset Trust Company	3
+Bank of Hawaii	3
+Morton Community Bank	3
+Liberty Bank	3
+Cornerstone Bank	4
+Sabine State Bank and Trust Company	3
+BankFirst Financial Services	3
+ChoiceOne Bank	2
+North Shore Bank	2
+Bank First, N.A.	2
+Univest  Bank and Trust Co.	2
+First Hawaiian Bank	2
+Stockman Bank of Montana	2
+Republic Bank & Trust Company	2
+Five Star Bank	3
+Alpine Bank	2
+InterBank	2
+Gate City Bank	2
+Poppy Bank	2
+Washington Trust Bank	2
+Capitol Federal Savings Bank	2
+Oriental Bank	2
+Whitaker Bank	2
+Community National Bank & Trust	2
+Home Bank, National Association	2
+SmartBank	2
+First Citizens Community Bank	2
+Banterra Bank	2
+Colony Bank	2
+VeraBank, National Association	2
+EverBank, National Association	2
+Orrstown Bank	2
+Civista Bank	2
+Guaranty Bank and Trust Company	2
+D. L. Evans Bank	2
+Ion Bank	2
+Wilmington Trust, National Association	2
+Mercantile Bank	2
+HSBC Bank USA, National Association	2
+Frandsen Bank & Trust	2
+Commercial Bank	3
+Community West Bank	2
+Kearny Bank	2
+Gulf Coast Bank and Trust Company	2
+Intrust Bank, National Association	2
+Shore United Bank, National Association	2
+Peoples Security Bank and Trust Company	2
+Texas Regional Bank	2
+Union Savings Bank	3
+Austin Bank, Texas National Association	2
+The City National Bank and Trust Company of Lawton, Oklahoma	2
+The Farmers & Merchants State Bank	2
+Farmers Bank & Trust Company	2
+Ridgewood Savings Bank	2
+Western Alliance Bank	2
+Investar Bank, National Association	2
+United Bank of Iowa	2
+First Farmers Bank & Trust Co.	2
+Union Bank and Trust Company	2
+Vallant Bank	2
+STAR Financial Bank	2
+Wintrust Bank, National Association	2
+Security First Bank	2
+NEXTIER BANK, NATIONAL ASSOCIATION	2
+Builtwell Bank	2
+Fidelity Bank & Trust	2
+Minnwest Bank	2
+Lone Star National Bank	2
+City Bank	2
+Popular Bank	2
+The Bank of Princeton	2
+CorTrust Bank National Association	2
+Amarillo National Bank	2
+Bravera Bank	2
+Bank of the Sierra	2
+The First Bank and Trust Company	2
+Third Federal Savings and Loan Association of Cleveland	2
+El Dorado Savings Bank, F.S.B.	2
+American Savings Bank, National Association	2
+Central National Bank	2
+LCNB National Bank	2
+Citizens & Northern Bank	2
+Middlesex Savings Bank	2
+National Exchange Bank and Trust	2
+Isabella Bank	2
+Farmers & Merchants Bank of Central California	2
+Bank Independent	2
+PeoplesSouth Bank	2
+Salem Five Cents Savings Bank	2
+Hanmi Bank	2
+Security Bank of Kansas City	2
+1st Security Bank of Washington	2
+United Business Bank	2
+ServisFirst Bank	2
+Bell Bank	2
+HomeTrust Bank	2
+Wayne Bank	2
+ACNB Bank	2
+Citizens and Farmers Bank	2
+BTC Bank	2
+The Bank of Missouri	2
+ANB Bank	2
+Johnson Bank	2
+Wilson Bank and Trust	2
+Emprise Bank	2
+Planters Bank & Trust Company	2
+Broadway National Bank	2
+Dacotah Bank	2
+Lawrence Bank	2
+Armstrong Bank	2
+The Washington Trust Company, of Westerly	2
+American Momentum Bank	2
+BNY Mellon, National Association	2
+City National Bank of Florida	2
+Opportunity Bank of Montana	2
+Chemung Canal Trust Company, National Association	2
+The State Bank and Trust Company	1
+Central Bank & Trust Co.	1
+First Federal Bank	2
+Bank of Marin	1
+The Citizens National Bank of Meridian	1
+SKYLINE NATIONAL BANK	1
+The Canandaigua National Bank and Trust Company	1
+First International Bank & Trust	1
+Peoples Bank of Alabama	1
+First Fidelity Bank	2
+The American National Bank of Texas	1
+Texas First Bank	1
+Spencer Savings Bank, SLA	1
+Red River Bank	1
+Primis Bank	1
+Landmark National Bank	1
+The National Bank of Blacksburg	1
+Hawthorn Bank	1
+Farmers and Merchants Bank of Long Beach	1
+First National Bank Alaska	1
+Central Pacific Bank	1
+Parkway Bank and Trust Company	1
+FIDELITY BANK	1
+Blue Ridge Bank,  National Association	1
+BCB Community Bank	1
+Oakstar Bank	1
+Metro City Bank	1
+South Central Bank,  Inc.	1
+Westfield Bank	1
+Anderson Brothers Bank	1
+The Citizens Bank of Philadelphia, Mississippi	1
+BOM Bank	1
+Security Bank & Trust Company	1
+The Citizens Bank	2
+JD Bank	1
+Cambridge Savings Bank	1
+Mascoma Bank	1
+Tri City National Bank	1
+First Bank Midwest	1
+Macatawa Bank, National Association	1
+The First National Bank of Fort Smith	1
+Alerus Financial, National Association	1
+Chambers Bank	1
+The Bank of New York Mellon	1
+Independence Bank of Kentucky	1
+BayCoast Bank	1
+First United Bank	2
+First Guaranty Bank	1
+Bank Iowa	1
+Queensborough National Bank & Trust Company	1
+Bank of Tennessee	1
+Cache Valley Bank	1
+Ocean Bank	1
+Great Plains National Bank	1
+Town Bank, National Association	1
+River Bank & Trust	1
+Royal Business Bank	1
+First American Bank and Trust	1
+Farmers and Merchants Trust Company of Chambersburg	1
+Commercial Bank of Texas, National Association	1
+TownBridge Bank	1
+CBI Bank & Trust	1
+Norway Savings Bank	1
+Citizens Tri-County Bank	1
+Amerant Bank, National Association	1
+Timberland Bank	1
+First Savings Bank	1
+Peoples National Bank , N.A.	1
+American Heritage Bank	1
+The Fidelity Deposit and Discount Bank	1
+First Farmers and Merchants Bank	1
+Central Bank	2
+Maine Community Bank	1
+Centreville Bank	1
+Adams Bank & Trust	1
+Fremont Bank	1
+Consumers National Bank	1
+Rio Bank	1
+Home Federal Bank of Tennessee	1
+Points West Community Bank	1
+Vantage Bank Texas	1
+First National Bank	5
+First United Bank & Trust	1
+Forcht Bank, National Association	1
+Amboy Bank	1
+Journey Bank	1
+The Ephrata National Bank	1
+Security State Bank & Trust	1
+Bank of Eastern Oregon	1
+Marquette Bank	1
+Texas Bank and Trust Company	1
+Pioneer Bank, National Association	1
+The Cape Cod Five Cents Savings Bank	1
+Woori America Bank	1
+Needham Bank	1
+First Palmetto Bank	1
+Unity Bank	2
+Bank of the James	1
+First Bank & Trust	1
+BankWest, Inc.	1
+CCFBank National Association	1
+Third Coast Bank	1
+Merchants Bank, National Association	1
+Apex Bank	1
+Bankers Trust Company	1
+FNBC Bank	1
+Royal Bank	1
+Peoples Bank and Trust Company	1
+Union Bank	2
+National Bank of Commerce	1
+Hills Bank and Trust Company	1
+Bank of Stockton	1
+The Farmers & Merchants Bank	1
+First Arkansas Bank and Trust	1
+Bank of New Hampshire	1
+Relyance Bank	1
+TexasBank	1
+Citizens National Bank	2
+The Monticello Banking Company	1
+First Federal Savings and Loan Association of Lakewood	1
+Main Street Bank Corp.	1
+Penn Community Bank	1
+Northrim Bank	1
+First Northern Bank of Dixon	1
+Southern Michigan Bank & Trust	1
+Ballston Spa National Bank	1
+Crews Bank & Trust	1
+Exchange Bank	1
+PeoplesBank	1
+Peapack Private Bank & Trust	1
+American Bank & Trust	1
+Lake Ridge Bank	1
+First State Bank	4
+Citizens Bank	3
+Wellworth Bank	1
+Bank of Utah	1
+BankNewport	1
+Blackhawk Bank & Trust	1
+First Western Bank & Trust	1
+Republic Bank of Chicago	1
+CTBC Bank Corp. (USA)	1
+Benchmark Community Bank	1
+Bank of Greene	1
+One Community Bank	1
+Falcon International Bank	1
+FCB Banks	1
+Oak Valley Community Bank	1
+American First National Bank	1
+The Fountain Trust Company	1
+One Bank of Tennessee	1
+Horicon Bank	1
+Cornerstone Capital Bank, SSB	1
+Bank Five Nine	1
+Peoples State Bank	1
+The Croghan Colonial Bank	1
+First State Bank Nebraska	1
+Citizens Alliance Bank	1
+Kish Bank	1
+Arthur State Bank	1
+First Southern Bank	1
+Gibsland Bank & Trust Company	1
+Newtown Savings Bank	1
+Royal Banks of Missouri	1
+Plumas Bank	1
+Traditional Bank, Inc.	1
+Prairie State Bank and Trust	1
+Security Federal Bank	1
+Heritage Bank, Inc.	1
+New Peoples Bank, Inc.	1
+The First National Bank in Sioux Falls	1
+PCB Bank	1
+Bryant Bank	1
+Chesapeake Bank	1
+First Keystone Community Bank	1
+The Cecilian Bank	1
+Unified Bank	1
+Midwest BankCentre	1
+PSB Bank	1
+Meredith Village Savings Bank	1
+Community National Bank & Trust of Texas	1
+Bank of Springfield	1
+IncredibleBank	1
+PriorityOne Bank	1
+Fall River Five Cents Savings Bank	1
+Bristol County Savings Bank	1
+Firstrust Savings Bank	1
+First Bank of Alabama	1
+Riverview Bank	1
+The Peoples Bank, Biloxi, Mississippi	1
+Bank of Ann Arbor	1
+Old Plank Trail Community Bank, National Association	1
+QNB Bank	1
+Choice Financial Group	1
+Edmonton State Bank	1
+PB&T Bank	1
+Katahdin Trust Company	1
+Kennebunk Savings Bank	1
+Gateway First Bank	1
+State Bank of Southern Utah	1
+The Bank of Commerce	1
+Fairfield County Bank	1
+Tennessee State Bank	1
+Wallis Bank	1
+Liberty Bank and Trust Company	1
+Montecito Bank & Trust	1
+First Southern National Bank	1
+Sturgis Bank & Trust Company	1
+First Harrison Bank	1
+Preferred Bank	1
+Hinsdale Bank & Trust Company, National Association	1
+ENCORE BANK	1
+Dieterich Bank	1
+First Dakota National Bank	1
+HNB National Bank	1
+Citizens State Bank	1
+The City National Bank of Sulphur Springs	1
+First National Bank and Trust Company of Weatherford	1
+Citizens Bank and Trust	1
+Open Bank	1
+Pendleton Community Bank, Inc.	1
+The Merchants National Bank	1
+THE VINTON COUNTY NATIONAL BANK	1
+The Lyons National Bank	1
+Ameriserv Financial Bank	1
+1st Summit Bank	1
+Park State Bank	1
+Pilot Grove Savings Bank	1
+Security Bank and Trust Company	1
+The Bank of Marion	1
+Fm Bank And Trust	1
+Mabrey Bank	1
+InBank	1
+Alliance Bank	1
+Availa Bank	1
+SouthStar Bank, S.S.B.	1
+Orange Bank & Trust Company	1
+The Union Bank Company	1
+Ives Bank	1
+Rhinebeck Bank	1
+West Alabama Bank & Trust	1
+First US Bank	1
+United Bank & Trust	1
+Thomaston Savings Bank	1
+Machias Savings Bank	1
+Five Points Bank	1
+Bank of Guam	1
+The Conway National Bank	1
+TruPoint Bank	1
+Peoples Community Bank	1
+Country Bank for Savings	1
+WaterStone Bank, SSB	1
+MidCountry Bank	1
+First Federal Bank of Louisiana	1
+Fidelity Bank, National Association	1
+The First National Bank of Hughes Springs	1
+Starion Bank	1
+Virginia National Bank	1
+The Ohio Valley Bank Company	1
+First National Bank of Waterloo	1
+Extraco Banks, National Association	1
+Providence Bank & Trust	1
+Sterling Bank	1
+Coastal Carolina National Bank	1
+Bank of Bird-in-Hand	1
+Farmers & Merchants Bank	1
+CIBC National Trust Company	1
+The Commercial and Savings Bank of Millersburg, Ohio	1
+Bank of Commerce	2
+The Bank of Fayette County	1
+UNICO Bank	1
+Lindell Bank & Trust Company	1
+The Bank of Southside Virginia	1
+Bank Cmg	1
+Flanagan State Bank	1
+First Nebraska Bank	1
+Jackson County Bank	1
+County National Bank	1
+The Peoples State Bank	1
+The Malvern National Bank	1
+Blue Sky Bank	1
+Ulster Savings Bank	1
+Waukesha State Bank	1
+Constitution Bank, National Association	1
+The Bennington State Bank	1
+The First State Bank	1
+Longview Bank	1
+Northwest Community Bank	1
+Heartland Bank	1
+Pinnacle Bank - Wyoming	1
+Dedham Institution for Savings	1
+TrailWest Bank	1
+The Farmers National Bank of Danville	1
+MidSouth Bank	1
+Forward Bank	1
+Rosedale Bank	1
+Manasquan Bank	1
+Legend Bank, N.A.	1
+Grand Savings Bank	1
+The Moody National Bank	1
+Planters Bank, Inc.	1
+Resource Bank, National Association	1
+First National Bank of Eastern Arkansas	1
+Anstaff Bank	1
+Armed Forces Bank, National Association	1
+GNBank, National Association	1
+SouthEast Bank	1
+First Western Trust Bank	1
+Austin Capital Bank SSB	1
+The Honesdale National Bank	1
+The Juniata Valley Bank	1
+Magnolia Bank, Incorporated	1
+Trailmark Bank	1
+The Lowell Five Cent Savings Bank	1
+UniBank for Savings	1
+Jonestown Bank and Trust Company, of Jonestown, Pennsylvania	1
+Central Penn Bank & Trust	1
+Wellington State Bank	1
+Iowa State Bank	1
+Diamond Bank	1
+United Southern Bank	1
+First National Bank of Pulaski	1
+Mid-Missouri Bank	1
+Carolina Bank & Trust Co.	1
+Pilgrim Bank	1
+Bank of Pontiac	1
+Peoples Bank & Trust	1
+M C Bank & Trust Company	1
+Dime Bank	1
+First County Bank	1
+Chelsea Groton Bank	1
+Northern Bank & Trust Company	1
+Security National Bank of Omaha	1
+BankFirst	1
+Lumbee Guaranty Bank	1
+American National Bank & Trust	1
+Florence Bank	1
+Industrial and Commercial Bank of China USA, National Association	1
+Finance Factors, Ltd.	1
+Bonvenu Bank, National Association	1
+The Bank	1
+Cumberland Valley National Bank & Trust Company	1
+First Bank & Trust Co.	1
+Brentwood Bank	1
+First Fed Bank	1
+Somerset Regal Bank	1
+First Federal Savings Bank of Twin Falls	1
+First Savings Bank of Hegewisch	1
+Provident Savings Bank, F.S.B.	1
+Ponce Bank, National Association	1
+WestStar Bank	1
+Shinhan Bank America	1
+Texas National Bank	1
+Coastal Community Bank	1
+EagleBank	1
+Millennium Bank	1
+Davidson Trust Co.	1
+INB, National Association	1
+Deerwood Bank	1
+Troy Bank & Trust Company	1
+California Bank of Commerce, National Association	1
+Foresight Bank	1
+Bank Of Clarke	1
+Bank of Botetourt	1
+First National Bank and Trust Company of Newtown	1
+Community Bank	1
+Hebron Savings Bank	1
+North Easton Savings Bank	1
+Tri-County Bank	1
+VISIONBANK OF IOWA	1
+United Bank of Michigan	1
+The Killbuck Savings Bank Company	1
+Chippewa Valley Bank	1
+Carrollton Bank	1
+Cashmere Valley Bank	1
+Community Bank and Trust	1
+Passumpsic Savings Bank	1
+Northfield Savings Bank	1
+Farmers and Merchants Union Bank	1
+Thumb Bank and Trust	1
+Farmers State Bank	2
+River Bank	1
+Dakota Community Bank & Trust, National Association	1
+Farmers and Merchants Bank	1
+Jefferson Bank	1
+First Century Bank	1
+Artisans' Bank	1
+BankIowa	1
+Bath Savings Institution	1
+CoreFirst Bank & Trust	1
+Ascend Bank	1
+American Bank of Commerce	1
+First Independent Bank	1
+Skowhegan Savings Bank	1
+The Bank of Tampa	1
+Texas Bank	1
+United Mississippi Bank	1
+West Texas National Bank	1
+Community National Bank	1
+Sovereign Bank	1
+Fidelity Co-operative Bank	1
+Reading Co-operative Bank	1
+Guardian Savings Bank	1
+Sturdy Savings Bank	1
+Armor Bank	1
+American Federal Bank	1
+Lincoln FSB of Nebraska	1
+KS Bank, Inc.	1
+The National Bank of Indianapolis	1
+FirstBank Southwest	1
+Crown Bank	1
+Prospect Bank	1
+Eagle Bank and Trust Company	1
+Midwest Heritage Bank, FSB	1
+Dream First Bank, National Association	1
+BNC National Bank	1
+Pathfinder Bank	1
+Commonwealth Business Bank	1
+Harmony Bank	1
+Alma Bank	1
+Guaranty Bank	1
+First PREMIER Bank	1
+The Adirondack Trust Company	1
+Pennian Bank	1
+Lake-Osceola State Bank	1
+Stockmens Bank	1
+Cottonport Bank	1
+Institution for Savings in Newburyport and Its Vicinity	1
+South Shore Bank	1
+Countybank	1
+Eastern Michigan Bank	1
+Wood & Huston Bank	1
+Northview Bank	1
+Enterprise Bank of South Carolina	1
+Central Bank Illinois	1
+Ireland Bank	1
+Legends Bank	1
+The New Washington State Bank	1
+Community Bank of Louisiana	1
+Community Savings Bank	1
+Rolling Hills Bank & Trust	1
+American Bank of Freedom	1
+West Bank	1
+Merchants & Planters' Bank	1
+Peoples Bank of  Kentucky, Inc.	1
+Wilson & Muir Bank & Trust Company	1
+Dairy State Bank	1
+Henderson State Bank	1
+FirsTier Bank	1
+Vintage Bank Kansas	1
+Western Commerce Bank	1
+Union State Bank	1
+Inwood National Bank	1
+Sunwest Bank	1
+Bank of Bridger, National Association	1
+The Village Bank	1
+The Citizens National Bank of Somerset	1
+NorthEast Community Bank	1
+Marquette Savings Bank	1
+The First National Bank of East Texas	1
+BayVanguard Bank	1
+Premier Bank Minnesota	1
+Platte Valley Bank	1
+Peoples Bank of East Tennessee	1
+BayFirst National Bank	1
+Southern First Bank	1
+American Commercial Bank & Trust, National Association	1
+The First National Bank of Carmi	1
+Bank of 1889	1
+First National Bank and Trust Company of Ardmore	1
+Bank 7	1
+Mercer County State Bank	1
+Western National Bank	1
+Herring Bank	1
+Citizens National Bank of Texas	1
+Brannen Bank	1
+Coastal States Bank	1
+South Atlantic Bank	1
+Calvin B. Taylor Banking Company of Berlin, Maryland	1
+The Citizens National Bank of Bluffton	1
+Citizens Bank and Trust Company	1
+Montgomery Bank	1
+KodaBank	1
+The Maries County Bank	1
+Generations Bank	1
+Bank Forward	1
+East Cambridge Savings Bank	1
+Newburyport Five Cents Savings Bank	1
+The Old Fort Banking Company	1
+Bank & Trust Company	1
+Legence Bank	1
+Mid America Bank	1
+Homestead Bank	1
+The Peoples State Bank of Newton, Illinois	1
+First Texas Bank	1
+The Evangeline Bank and Trust Company	1
+F&M Bank	1
+First Western Bank	1
+Midwest Bank	1
+Focus Bank	1
+First Community Bank of the Heartland, Inc.	1
+The Shelby County State Bank	1
+Walden Savings Bank	1
+Dakota Heritage Bank	1
+Bank of Travelers Rest	1
+The Farmers Bank	1
+Partners Bank of New England	1
+FNBT BANK	1
+Outdoor Bank	1
+State Bank	1
+Regional Missouri Bank	1
+First Service Bank	1
+First Midwest Bank of the Ozarks	1
+Firstar Bank	1
+Lakeside Bank	1
+Bank of the Orient	1
+Border Bank	1
+First Kentucky Bank, Inc.	1
+First National Community Bank	1
+American State Bank	1
+Southwest Missouri Bank	1
+Clear Mountain Bank	1
+Texas Community Bank	1
+Golden Bank, National Association	1
+First American Trust, FSB	1
+Cape & Coast Bank	1
+First & Farmers National Bank, Inc.	1
+First Metro Bank	1
+FNB Bank, Inc.	1
+Home Federal Bank	1
+InFirst Bank	1
+Pioneer Bank	1
+First Southern State Bank	1
+First Federal Savings Bank	1
+BankTennessee	1
+Windsor Federal Bank	1
+CFSBANK	1
+Lake Shore Bank	1
+HomeTown  Bank	1
+Presidential Bank, FSB	1
+First Liberty Bank	1
+Ledyard National Bank	1
+Today's Bank	1
+People's Bank of Commerce	1
+Metropolitan Commercial Bank	1
+Resource Bank	1
+Susser Bank	1
+Cogent Bank	1
+Sauk Valley Bank & Trust Company	1
+PS Bank	1
+Citizens Bank of Kansas	1
+Century Bank and Trust	1
+Star Bank	1
+Bank Midwest	1
+Southeastern Bank	1
+Northstar Bank	1
+Bankwell Bank	1
+West Coast Community Bank	1
+First Commerce Bank	1
+SouthPoint Bank	1
+US Metro Bank	1
+Frontier Bank of Texas	1
+Hanover Community Bank	1
+First Northern Bank and Trust Company	1
+BankNorth	1
+Commercial Bank & Trust Co.	1
+SULLIVAN BANK	1
+Signature Bank of Arkansas	1
+Bluestone Bank	1
+The Andover Bank	1
+United Prairie Bank	1
+Hamlin Bank and Trust Company	1
+Texas Champion Bank	1
+First National Bank of Scotia	1
+Community First Bank	1
+Farmers Bank and Trust Company	1
+Farmers Bank	1
+Evolve Bank & Trust	1
+Town & Country Bank	1
+Citizens State Bank of New Castle, Indiana	1
+Solvay Bank	1
+Greenville National Bank	1
+Cross Bank	1
+Sandhills State Bank	1
+Connections Bank	1
+GNB Bank	1
+First State Bank and Trust Company, Inc.	1
+Louisiana National Bank	1
+The Citizens State Bank	1
+First National Bank, Ames, Iowa	1
+Partners Bank	1
+Premier Community Bank	1
+DeMotte State Bank	1
+Watertown Savings Bank	1
+Nebraska Bank	1
+Reliabank Dakota	1
+First State Bank and Trust	1
+BankSouth	1
+The Torrington Savings Bank	1
+Sunmark Community Bank	1
+Labette Bank	1
+Western Bank	1
+Legacy Bank	1
+Androscoggin Savings Bank	1
+Community State Bank	1
+Hawaii National Bank	1
+The Park Bank	1
+Guaranty Bank & Trust Company of Delhi, Louisiana	1
+The Yellowstone Bank	1
+West Gate Bank	1
+Southern Heritage Bank	1
+The National Capital Bank of Washington	1
+Independence Bank	1
+North Valley Bank	1
+South Louisiana Bank	1
+The Bank of New York Mellon Trust Company, National Association	1
+Carroll Bank and Trust	1
+American Nation Bank	1
+Uwharrie Bank	1
+Greenfield Co-operative Bank	1
+American National Bank of Minnesota	1
+Coastal Heritage Bank	1
+Bank of the West	1
+Mechanics Cooperative Bank	1
+St. Charles Bank & Trust Company, National Association	1
+Lake Forest Bank & Trust Company, National Association	1
+Piedmont Federal Savings Bank	1
+Yakima Federal Savings and Loan Association	1
+MCS Bank	1
+Washington Financial Bank	1
+North American Savings Bank, F.S.B.	1
+Catalyst Bank	1
+Equitable Savings and Loan Association	1
+Pointbank	1
+Texas Capital Bank	1
+Customers Bank	1
+American Business Bank	1
+Connecticut Community Bank, National Association	1
+First Central Savings Bank	1
+Synergy Bank	1
+OPTUS Bank	1
+First Montana Bank, Inc.	1
+First Neighbor Bank, National Association	1
+The Bradford National Bank of Greenville	1
+Vision Bank	1
+Stride Bank, National Association	1
+The First National Bank of Jeanerette	1
+Midstates Bank, National Association	1
+The Security National Bank of Sioux City, Iowa	1
+Farmers Bank of Northern Missouri	1
+Exchange Bank & Trust	1
+First Option Bank	1
+The First National Bank of Middle Tennessee	1
+Citizens National Bank of Cheboygan	1
+Superior National Bank	1
+First National Bank North	1
+Fortifi Bank	1
+Georgia Banking Company	1
+Embassy Bank for the Lehigh Valley	1
+Patriot Bank	1
+Commercial Bank of California	1
+State Bank of the Lakes, National Association	1
+Citizens Bank & Trust	1
+Liberty National Bank	1
+Beal Bank USA	1
+Paragon Bank	1

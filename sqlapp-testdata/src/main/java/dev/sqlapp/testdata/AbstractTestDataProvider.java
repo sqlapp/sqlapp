@@ -76,6 +76,8 @@ abstract class AbstractTestDataProvider<R extends AbstractRow> implements TestDa
 		define("person.birthDate", AbstractRow::birthDate, 10);
 		defineUnique("internet.email", AbstractRow::email, 42);
 		defineUnique("internet.userName", AbstractRow::userName, 30);
+		define("internet.url", AbstractRow::url, 32);
+		define("internet.ipAddress", AbstractRow::ipAddress, 14);
 		define("payment.cardBrand", AbstractRow::cardBrand, 10);
 		define("payment.cardNumber", AbstractRow::cardNumber, 16);
 		define("payment.maskedCardNumber", AbstractRow::maskedCardNumber, 16);

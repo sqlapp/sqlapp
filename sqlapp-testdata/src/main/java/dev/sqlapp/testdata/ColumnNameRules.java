@@ -50,6 +50,12 @@ final class ColumnNameRules {
 
 	private static final Set<String> NEEDS_PERSON_TABLE = Set.of("name", "namekana", "kananame", "kana", "furigana",
 			"名前", "名前カナ", "フリガナ", "カナ");
+	/** Companies have branches and accounts too, so these need a bank in the table. */
+	private static final Set<String> NEEDS_BANK = Set.of("branchname", "branchcode", "accountnumber", "accountno",
+			"支店名", "支店名カナ", "支店コード");
+	private static final Set<String> COORDINATES = Set.of("address.latitude", "address.longitude");
+	private static final Set<DataType> FRACTIONS = Set.of(DataType.DECIMAL, DataType.NUMERIC, DataType.DOUBLE,
+			DataType.FLOAT, DataType.REAL);
 	private static final Set<DataType> DATE_TYPES = Set.of(DataType.DATE, DataType.DATETIME, DataType.TIMESTAMP);
 	private static final Set<String> NEEDS_POSTAL_CODE = Set.of("state", "pref");
 
@@ -77,6 +83,19 @@ final class ColumnNameRules {
 		english("person.firstNameKana", "firstnamekana", "givennamekana");
 		english("person.birthDate", "birthdate", "birthday", "dateofbirth", "dob");
 		english("person.jobTitle", "jobtitle");
+		english("internet.url", "url", "website", "homepage");
+		english("internet.ipAddress", "ipaddress", "ipaddr", "clientip", "remoteip");
+		english("address.latitude", "latitude", "lat");
+		english("address.longitude", "longitude", "lng", "lon");
+		english("bank.name", "bankname");
+		english("bank.code", "bankcode");
+		english("bank.branchName", "bankbranchname", "branchname");
+		english("bank.branchCode", "bankbranchcode", "branchcode");
+		english("bank.routingNumber", "routingnumber", "bankroutingnumber");
+		english("bank.accountNumber", "bankaccountnumber", "bankaccountno", "accountnumber", "accountno");
+		english("bank.accountHolder", "accountholder", "accountholdername");
+		english("product.name", "productname", "itemname");
+		english("product.category", "productcategory");
 		english("company.department", "department", "departmentname", "deptname");
 		english("company.nameKana", "companynamekana", "companykana");
 		english("address.regionKana", "prefecturekana", "prefkana", "prefecturenamekana");
@@ -109,6 +128,20 @@ final class ColumnNameRules {
 		japanese(JAPANESE_SUFFIX, "person.fullNameKana", "氏名カナ", "氏名フリガナ", "氏名かな", "氏名ふりがな", "顧客名カナ", "会員名カナ",
 				"社員名カナ");
 		japanese(JAPANESE_SUFFIX, "person.birthDate", "生年月日", "誕生日");
+		japanese(JAPANESE_SUFFIX, "internet.ipAddress", "IPアドレス");
+		japanese(JAPANESE_SUFFIX, "address.latitude", "緯度");
+		japanese(JAPANESE_SUFFIX, "address.longitude", "経度");
+		japanese(JAPANESE_SUFFIX, "bank.name", "銀行名", "金融機関名");
+		japanese(JAPANESE_SUFFIX, "bank.nameKana", "銀行名カナ", "金融機関名カナ");
+		japanese(JAPANESE_SUFFIX, "bank.code", "銀行コード", "金融機関コード");
+		japanese(JAPANESE_SUFFIX, "bank.branchName", "支店名");
+		japanese(JAPANESE_SUFFIX, "bank.branchNameKana", "支店名カナ");
+		japanese(JAPANESE_SUFFIX, "bank.branchCode", "支店コード");
+		japanese(JAPANESE_SUFFIX, "bank.accountType", "口座種別", "預金種目");
+		japanese(JAPANESE_SUFFIX, "bank.accountNumber", "口座番号");
+		japanese(JAPANESE_SUFFIX, "bank.accountHolder", "口座名義", "口座名義人", "口座名義カナ");
+		japanese(JAPANESE_SUFFIX, "product.name", "商品名", "品名");
+		japanese(JAPANESE_SUFFIX, "product.category", "商品カテゴリ", "商品分類");
 		japanese(JAPANESE_SUFFIX, "person.jobTitle", "役職", "役職名");
 		japanese(JAPANESE_SUFFIX, "company.department", "部署", "部署名", "部門名");
 		japanese(JAPANESE_SUFFIX, "company.nameKana", "会社名カナ", "企業名カナ", "法人名カナ", "会社名フリガナ");
@@ -160,11 +193,11 @@ final class ColumnNameRules {
 
 	static <R> Optional<String> infer(final Column column, final Map<String, Definition<R>> definitions) {
 		final DataType type = column.getDataType();
-		if (type == null || !type.isCharacter() && !DATE_TYPES.contains(type)) {
+		if (type == null) {
 			return Optional.empty();
 		}
 		final Match match = match(column);
-		if (match == null || !type.isCharacter() && !match.candidates().contains("person.birthDate")) {
+		if (match == null || !type.isCharacter() && !suits(column, match.candidates().get(0))) {
 			return Optional.empty();
 		}
 		final Table table = column.getTable();
@@ -172,6 +205,10 @@ final class ColumnNameRules {
 			return Optional.empty();
 		}
 		if (NEEDS_POSTAL_CODE.contains(match.key()) && !hasColumn(table, "address.postalCode")) {
+			return Optional.empty();
+		}
+		if (NEEDS_BANK.contains(match.key()) && !hasColumn(table, "bank.name") && !hasColumn(table, "bank.code")
+				&& !hasColumn(table, "bank.routingNumber")) {
 			return Optional.empty();
 		}
 		final List<String> candidates = "address.full".equals(match.candidates().get(0))
@@ -183,6 +220,16 @@ final class ColumnNameRules {
 			return definition != null && (!unique || definition.unique())
 					&& (!type.isCharacter() || length == null || length <= 0 || definition.maxLength() <= length);
 		}).findFirst();
+	}
+
+	/** Whether a column that holds no text can hold the value. */
+	private static boolean suits(final Column column, final String generator) {
+		final DataType type = column.getDataType();
+		if (COORDINATES.contains(generator)) {
+			final boolean exact = type == DataType.DECIMAL || type == DataType.NUMERIC;
+			return FRACTIONS.contains(type) && (!exact || column.getScale() != null && column.getScale() > 0);
+		}
+		return "person.birthDate".equals(generator) && DATE_TYPES.contains(type);
 	}
 
 	private static Match match(final Column column) {

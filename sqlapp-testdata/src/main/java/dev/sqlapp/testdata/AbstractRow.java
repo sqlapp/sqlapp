@@ -33,6 +33,7 @@ import dev.sqlapp.data.db.command.generator.testdata.TestDataContext;
 abstract class AbstractRow {
 	/** Domains reserved for documentation by RFC 2606; mail to them reaches nobody. */
 	private static final List<String> DOMAINS = List.of("example.com", "example.net", "example.org");
+	private static final List<String> NETWORKS = List.of("192.0.2.", "198.51.100.", "203.0.113.");
 	private static final DateTimeFormatter EXPIRY = DateTimeFormatter.ofPattern("MM/yy");
 	private static final int MAX_EXPIRY_MONTHS = 60;
 	private static final int SUFFIX_LENGTH = 6;
@@ -87,6 +88,18 @@ abstract class AbstractRow {
 		final LocalDate first = context.baseDate().minusYears(age() + 1L).plusDays(1);
 		final LocalDate last = context.baseDate().minusYears(age());
 		return first.plusDays(context.random("birthDate").nextInt((int) ChronoUnit.DAYS.between(first, last) + 1));
+	}
+
+	/** A page on a reserved domain. */
+	String url() {
+		final Random random = context.random("url");
+		return "https://www." + TsvResource.pick(DOMAINS, random) + "/" + randomDigits(random, 8);
+	}
+
+	/** An address of the three networks that RFC 5737 reserves for documentation. */
+	String ipAddress() {
+		final Random random = context.random("ipAddress");
+		return TsvResource.pick(NETWORKS, random) + (random.nextInt(254) + 1);
 	}
 
 	private Card card() {
