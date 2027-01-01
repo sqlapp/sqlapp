@@ -1,5 +1,49 @@
 # SQL Server dialect
 
+## Dynamic data masking
+
+SQL Server 2016+ represents dynamic data masks with `Column.maskingFunction`,
+not standalone Mask objects. The existing set-based column readers retain the
+function through Schema XML, and table/column CREATE includes MASKED WITH.
+Mask-only differences on existing ordinary tables now generate ADD MASKED WITH
+(also for replacement) or DROP MASKED through the normal ALTER table factory.
+Set a function to add/replace it, or null/empty to remove it. Blank nonempty
+functions fail explicitly. Function grammar, type eligibility and newer functions
+are validated by the server; for example datetime masking needs SQL Server 2022.
+
+```java
+var target = original.clone();
+target.getColumns().get("email").setMaskingFunction("email()");
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.getSqlFactory(target, SqlType.ALTER).createDiffSql(original.diff(target));
+```
+
+Change a mask separately from other properties of the same column; combined
+changes fail instead of silently omitting the mask. Temporal table mask diffs
+remain outside the existing temporal ALTER subset. A computed column cannot
+carry a mask. Native dependency/type restrictions and execution failures are
+propagated; no data or dependent objects are rebuilt automatically. SQL Server
+2005–2014 explicitly reject mask changes; SQL Server 2000 is unchanged.
+
+Adding/replacing/removing a mask needs ALTER on the table and ALTER ANY MASK.
+Creation uses the usual CREATE TABLE/schema permissions. SELECT without UNMASK
+returns masked values; UNMASK or administrative CONTROL exposes the originals.
+Masking does not change stored data or replace access control. Grants are managed
+separately, and this change adds no permission factories. See
+[Microsoft's masking documentation](https://learn.microsoft.com/en-us/sql/relational-databases/security/dynamic-data-masking).
+
+Mask function literals now use Unicode SQL strings. Readers decode the catalog's
+doubled apostrophes before storing the function; generation escapes them once.
+Reread older snapshots containing apostrophes before recreation; their metadata
+values/fingerprints can change. Shared XML/YAML formats are unchanged.
+
+On 2027-01-01, `SqlServerColumnMaskDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), using Microsoft JDBC 14.1.1.0. It verifies
+add/replace/drop, quoted Unicode names/padding and apostrophes, permissions,
+masked/unmasked results, existing column metadata, XML-to-CREATE replay, rollback
+and unchanged stored values. SQL Server 2016, 2019, 2022 and Azure services were
+not run for this feature; unit tests cover the 2014/2016 boundary through 2025.
+
 ## Index reorganization
 
 From SQL Server 2005, `SqlType.OPTIMIZE` for a Table generates

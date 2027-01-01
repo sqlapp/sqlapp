@@ -40,6 +40,27 @@ import dev.sqlapp.data.schemas.DbObjectDifference;
  */
 public class SqlServer2016AlterTableFactory extends SqlServer2014AlterTableFactory {
 	@Override
+	protected void addAlterMask(Table table, Column original, Column target, List<SqlOperation> result) {
+		// A mask change is its own ALTER COLUMN action, without a type/default clause.
+		Column normalized = target.clone().setMaskingFunction(original.getMaskingFunction());
+		if (!original.equals(normalized))
+			throw new IllegalArgumentException("Change a dynamic data mask separately from other column properties: " + target.getName());
+		boolean hadMask = !dev.sqlapp.util.CommonUtils.isEmpty(original.getMaskingFunction());
+		boolean hasMask = !dev.sqlapp.util.CommonUtils.isEmpty(target.getMaskingFunction());
+		if (!hadMask && !hasMask)
+			return;
+		var builder = createSqlBuilder();
+		builder.setForceQuoteNames(true);
+		builder.alter().table().name(table, getOptions().isDecorateSchemaName())._add(" ALTER COLUMN ").name(target);
+		if (hasMask) {
+			builder._add(" ADD ").maskingDefinition(target.getMaskingFunction());
+		} else {
+			builder._add(" DROP MASKED");
+		}
+		result.add(createOperation(builder.toString(), SqlType.ALTER, original, target));
+	}
+
+	@Override
 	public List<SqlOperation> createDiffSql(DbObjectDifference difference) {
 		Table original = difference.getOriginal(Table.class);
 		Table target = difference.getTarget(Table.class);

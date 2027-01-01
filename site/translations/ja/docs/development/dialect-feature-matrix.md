@@ -161,7 +161,7 @@ SQL Server Rule は 2005 以降の独立した legacy rule の CREATE/DROP に�
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
-| SQL Server | N/A | OK | N/A | Read | TODO | N/A |
+| SQL Server | N/A | OK | N/A | Read | OK | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
 | Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
@@ -192,6 +192,8 @@ SQL Server Rule は 2005 以降の独立した legacy rule の CREATE/DROP に�
 openGauss のパッケージは Oracle 互換（`A`）データベースで対応しています。仕様と本体（初期化ブロックを含む）を `gs_package` から読み取り、完全な CREATE 文として `definition` に保持して再作成します。[モジュールの対応範囲と制限](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated)を参照してください。この表は集計対象外なので、今回の修正で集計値は変わりません。
 
 2026-12-30 に MariaDB のPackageを `OK` に更新しました。10.3.5以降で、仕様と本体の完全な実行可能定義、SQLモード、照合順序を保持します。ネイティブの置換では添付された対象本体を再作成し、権限を保持します。11.4より前はOracleモードが必須で、11.4以降はSQL/PSMにも対応します。リーダーは一括取得で、パッケージごとのSHOWは実行しません。この表は集計対象外です。[利用方法、必要権限、制限](../../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
+
+SQL Server の列マスクは 2016 以降で `OK` です。`Column.maskingFunction` を使い、列メタデータの一括取得、XML、CREATE、マスクのみの ALTER による追加・置換・解除に対応します。独立した Mask オブジェクトではなく列属性です。関数はサーバーで検証し、同じ列の構造変更と temporal テーブルのマスク差分は別途扱う必要があります。[範囲と検証状況](../../sqlapp-core-sqlserver/README.md#dynamic-data-masking)を参照してください。
 
 ## 権限・表領域・設定 {#security-tablespaces-and-settings}
 

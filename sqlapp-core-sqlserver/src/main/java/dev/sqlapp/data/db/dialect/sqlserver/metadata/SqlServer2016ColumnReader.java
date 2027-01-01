@@ -48,7 +48,9 @@ public class SqlServer2016ColumnReader extends SqlServer2012ColumnReader {
 	protected Column createColumn(final ExResultSet rs) throws SQLException {
 		final Column column = super.createColumn(rs);
 		final String maskingFunction = getString(rs, "masking_function");
-		column.setMaskingFunction(maskingFunction);
+		// sys.masked_columns stores apostrophes escaped for an outer SQL literal.
+		// The shared model stores the function itself; the generator escapes it once.
+		column.setMaskingFunction(maskingFunction == null ? null : maskingFunction.replace("''", "'"));
 		column.setHidden(rs.getBoolean("is_hidden"));
 		return column;
 	}

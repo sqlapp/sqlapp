@@ -87,6 +87,14 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 イメージ（`vertica-jdbc:25.3.0-0`）。保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を含む | パーティション保守には 25.1 以降（`Vertica25_1`）が必要で、旧バージョンは `UNSUPPORTED`。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 
 
 
+SQL Server の動的列マスクは 2016 以降でメタデータ・XML・CREATE とマスクのみの ALTER に
+対応します。2027-01-01 に Microsoft JDBC 14.1.1.0 を使い、使い捨ての 2017（14.00.3580）と
+2025（17.00.5075）で `SqlServerColumnMaskDockerTest` が成功しました。追加・置換・解除、
+ALTER ANY MASK と UNMASK、Unicode とアポストロフィを含む置換文字、メタデータ、XML からの
+再作成、ロールバックとデータの維持を検証しました。2016、2019、2022、Azure サービスは
+この機能では未検証です。同じ列の構造変更と temporal テーブルのマスク差分は対象外です。
+[範囲と制限](../sqlapp-core-sqlserver/README.md#dynamic-data-masking)を参照してください。
+
 SQL Server の `SqlType.OPTIMIZE` によるインデックス再編成は、2005 以降の通常のディスクベースの
 行ストアテーブルに対応します。2027-01-01 に Microsoft JDBC 14.1.1.0 を使い、使い捨ての
 SQL Server 2017（14.00.3580）と 2025（17.00.5075）で

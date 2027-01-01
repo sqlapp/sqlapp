@@ -7,6 +7,20 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server dynamic data masks
+
+SQL Server 2016+ now generates mask-only ALTER table differences using
+`Column.maskingFunction`. Previously these differences could emit only a type
+alteration and omit the mask. Change masks separately from other properties of
+the same column; combined changes now fail explicitly. SQL Server 2005–2014
+reject mask differences. Computed-column masks and nonempty blank functions
+also fail rather than being ignored or passed through.
+
+Mask literals now use Unicode strings. Readers decode doubled apostrophes from
+the native catalog; reread earlier snapshots containing apostrophes before
+recreation, since values/fingerprints may change. Shared XML/YAML formats remain
+unchanged. See [scope and permissions](../sqlapp-core-sqlserver/README.md#dynamic-data-masking).
+
 ## SQL Server alias types
 
 SQL Server 2005+ adds Domain CREATE/DROP for ordinary scalar aliases. Domain

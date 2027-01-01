@@ -335,6 +335,8 @@ public class SqlServerSqlBuilder extends AbstractSqlBuilder<SqlServerSqlBuilder>
 			throw new IllegalArgumentException("Temporal tables require SQL Server 2016 or later");
 		}
 		if (!CommonUtils.isEmpty(column.getFormula())) {
+			if (!CommonUtils.isEmpty(column.getMaskingFunction()))
+				throw new IllegalArgumentException("A computed column cannot have a dynamic data mask: " + column.getName());
 			if (column.isFormulaPersisted() && getDialect().compareTo(sqlserver2005) < 0) {
 				throw new IllegalArgumentException(
 						"PERSISTED computed columns require SQL Server 2005 or later. column=" + column.getName());
@@ -360,13 +362,7 @@ public class SqlServerSqlBuilder extends AbstractSqlBuilder<SqlServerSqlBuilder>
 		if (sparse)
 			space()._add("SPARSE");
 		if (!CommonUtils.isEmpty(column.getMaskingFunction())) {
-			if (getDialect().compareTo(sqlserver2016) < 0)
-				throw new IllegalArgumentException(
-						"Dynamic data masking requires SQL Server 2016 or later: " + column.getName());
-			masked().with().space().brackets(() -> {
-				function().space().eq().space()._add("'")._add(column.getMaskingFunction().replace("'", "''"))
-						._add("'");
-			});
+			maskingDefinition(column.getMaskingFunction());
 		}
 		if (column.getTable() != null && getDialect().compareTo(sqlserver2016) >= 0) {
 			for (var period : column.getTable().getTemporalPeriods()) {
@@ -487,6 +483,18 @@ public class SqlServerSqlBuilder extends AbstractSqlBuilder<SqlServerSqlBuilder>
 			return instance();
 		}
 		collate().space()._add(column.getCollation());
+		return instance();
+	}
+
+	/** Shared CREATE/ALTER masking clause; Unicode padding is preserved. */
+	public SqlServerSqlBuilder maskingDefinition(final String maskingFunction) {
+		if (getDialect().compareTo(sqlserver2016) < 0)
+			throw new IllegalArgumentException("Dynamic data masking requires SQL Server 2016 or later");
+		if (maskingFunction == null || maskingFunction.isBlank())
+			throw new IllegalArgumentException("A masking function must be nonblank");
+		masked().with().space().brackets(() -> {
+			function().space().eq().space()._add("N'")._add(maskingFunction.replace("'", "''"))._add("'");
+		});
 		return instance();
 	}
 

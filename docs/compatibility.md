@@ -98,6 +98,14 @@ release checklist must record which integration suites were actually run.
 | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 image (`vertica-jdbc:25.3.0-0`), including retention-based partition maintenance (`DROP_PARTITION` and `MOVE`) | Partition maintenance requires 25.1+ (`Vertica25_1`; older versions are `UNSUPPORTED`). Projection, segmentation, KSAFE, flex-table, and external-table work remains deferred. |
 
 
+SQL Server dynamic column masks support metadata/XML/CREATE and mask-only ALTER
+from 2016. On 2027-01-01, `SqlServerColumnMaskDockerTest` passed on disposable
+2017 (14.00.3580) and 2025 (17.00.5075) with Microsoft JDBC 14.1.1.0, covering
+add/replace/drop, ALTER ANY MASK and UNMASK, Unicode/apostrophe padding, metadata,
+XML recreation, rollback and preserved data. SQL Server 2016, 2019, 2022 and Azure
+services were not run for this feature. Same-column structural changes and
+temporal mask diffs are excluded. See [scope and limits](../sqlapp-core-sqlserver/README.md#dynamic-data-masking).
+
 SQL Server index reorganization through `SqlType.OPTIMIZE` supports 2005 and later
 for ordinary disk-based rowstore tables. On 2027-01-01,
 `SqlServerOptimizeTableDockerTest` passed on disposable SQL Server 2017
