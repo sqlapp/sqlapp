@@ -441,7 +441,7 @@ Oracle の統計更新は10g以降で `OK` です。`SqlType.ANALYZE` から
 
 Db2 LUW と Informix の統計更新は `SqlType.ANALYZE` で `OK` です。Db2 は `RUNSTATS` を呼び出し、既定で分布統計とインデックス統計も収集します。11.5.8 と 12.1.5 で検証しました。Informix は `UPDATE STATISTICS` をサーバー既定のモードで生成します。12.10、14.10、15.0 で検証しました。対応範囲は [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) と [Informix](../../sqlapp-core-informix/README.md#table-statistics) を参照してください。
 
-SAP HANA、SAP ASE、Vertica の統計更新は `SqlType.ANALYZE` で `OK` です。HANA は `REFRESH STATISTICS` を使い、既存の統計オブジェクトが必要です。ASE は `UPDATE STATISTICS` を使い、対象列の範囲を選べます。Vertica は `ANALYZE_STATISTICS` を使います。HANA express 2.00.088、ASE 16、Vertica 25.1 で検証しました。対応範囲は [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics)、[ASE](../../sqlapp-core-sybase/README.md#table-statistics)、[Vertica](../../sqlapp-core-vertica/README.md#table-statistics) を参照してください。
+SAP HANA、SAP ASE、Vertica の統計更新は `SqlType.ANALYZE` で `OK` です。HANA は `REFRESH STATISTICS` を使い、既存の統計オブジェクトが必要です。統計オブジェクトは `SqlType.CREATE_STATISTICS` で作成できます。ASE は `UPDATE STATISTICS` を使い、対象列の範囲を選べます。Vertica は `ANALYZE_STATISTICS` を使います。HANA express 2.00.088、ASE 16、Vertica 25.1 で検証しました。対応範囲は [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics)、[ASE](../../sqlapp-core-sybase/README.md#table-statistics)、[Vertica](../../sqlapp-core-vertica/README.md#table-statistics) を参照してください。
 
 Phoenix の統計更新は `SqlType.ANALYZE` で `OK` です。`UPDATE STATISTICS` を使い、既定では表とその索引を対象にします。5.0.0 と 5.3.2 で検証しました。[対応範囲](../../sqlapp-core-phoenix/README.md#table-statistics)を参照してください。
 

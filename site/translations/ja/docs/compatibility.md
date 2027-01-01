@@ -29,7 +29,8 @@
 
 2027-01-01 時点で、同じ操作に SAP HANA、SAP ASE、Vertica も対応しました。
 使い捨てコンテナテストは HANA express 2.00.088、ASE（16.3 と報告されるサーバー）、Vertica 25.1.0 で成功しました。
-HANA Cloud を含むその他のバージョンでは実行していません。HANA は既存の統計オブジェクトだけを更新します。対応範囲は
+HANA Cloud を含むその他のバージョンでは実行していません。HANA は既存の統計オブジェクトだけを更新します。
+統計オブジェクトは `SqlType.CREATE_STATISTICS` で作成できます。対応範囲は
 [HANA](../sqlapp-core-saphana/docs/dialect.md#table-statistics)、[ASE](../sqlapp-core-sybase/README.md#table-statistics)、
 [Vertica](../sqlapp-core-vertica/README.md#table-statistics) を参照してください。
 

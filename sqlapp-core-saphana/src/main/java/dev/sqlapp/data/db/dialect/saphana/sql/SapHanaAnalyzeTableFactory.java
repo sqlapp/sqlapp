@@ -7,7 +7,8 @@ import dev.sqlapp.data.schemas.Table;
 
 /**
  * Refreshes the existing data statistics objects of a table. SAP HANA creates
- * none by itself, and rejects a table without any (error 1089).
+ * none by itself, and rejects a table without any (error 1089). Create them once
+ * with {@link SapHanaCreateStatisticsFactory}.
  */
 public class SapHanaAnalyzeTableFactory extends AbstractAnalyzeTableFactory<SapHanaSqlBuilder> {
 	@Override

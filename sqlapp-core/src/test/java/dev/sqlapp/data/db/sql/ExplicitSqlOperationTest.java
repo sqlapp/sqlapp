@@ -9,7 +9,8 @@ import dev.sqlapp.jdbc.CopyResult;
 class ExplicitSqlOperationTest {
 	@Test
 	void newOperationsParseWithoutImplicitSchemaChangesOrFallbacks() {
-		for (var type : List.of(SqlType.CHECKPOINT, SqlType.VALIDATE_CONSTRAINT, SqlType.COPY_FROM, SqlType.COPY_TO)) {
+		for (var type : List.of(SqlType.CHECKPOINT, SqlType.VALIDATE_CONSTRAINT, SqlType.COPY_FROM, SqlType.COPY_TO,
+				SqlType.CREATE_STATISTICS)) {
 			assertEquals(type, SqlType.parse(type.name().toLowerCase(java.util.Locale.ROOT)));
 			assertNull(type.getState());
 			assertEquals(0, type.getSurrogates().length);
@@ -17,6 +18,7 @@ class ExplicitSqlOperationTest {
 		}
 		assertEquals(SqlMetaType.OTHER, SqlType.CHECKPOINT.getSqlMetaType());
 		assertTrue(SqlType.VALIDATE_CONSTRAINT.isDdl());
+		assertTrue(SqlType.CREATE_STATISTICS.isDdl());
 		assertTrue(SqlType.COPY_FROM.isDml());
 		assertTrue(SqlType.COPY_TO.isDml());
 	}
