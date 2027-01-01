@@ -39,7 +39,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 40 | 3 | 2 | 5 | 0 |
+| SQL Server | 41 | 3 | 1 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -378,7 +378,7 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 | CockroachDB | OK | ? | ? | ? | OK | OK |
 | openGauss | OK | OK | OK | OK | OK | OK |
 | Oracle | N/A | OK | TODO | TODO | OK | N/A |
-| SQL Server | OK | OK | OK | TODO | OK | N/A |
+| SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | TODO | TODO | TODO | N/A |
 | Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
 | Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
@@ -407,6 +407,8 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 「DDLロールバック」は `isDdlRollbackable()` の値です。この列の `N/A` は、Dialect が DDL をロールバック不可として扱うことを示します。PostgreSQL の `ANALYZE` と `VACUUM` のオプションは `PostgresMaintenanceBuilder` で生成します。CockroachDB と YugabyteDB の `?` は、PostgreSQL の SQL を継承しているものの、製品側で使えるか確認していないことを示します。
 
 SQL Serverの統計更新は2005以降のテーブル単位で `OK` です。既存の `SqlType.ANALYZE` から、既定では全既存統計の `UPDATE STATISTICS` を生成します。SQL Server用ファクトリでは個別統計/インデックス名と `FULLSCAN`・`SAMPLE`・`RESAMPLE` を任意に指定でき、指定名ごとにSQLを返します。パーティション設定やインデックス付きビューは対象外です。[対応範囲と実行方法](../../sqlapp-core-sqlserver/README.md#table-statistics)を参照してください。
+
+SQL Server の optimize は、2005 以降の行ストアインデックス再編成で `OK` です。入口は `SqlType.OPTIMIZE` で、既定では全インデックスを再編成し、任意で対象名と LOB 圧縮を指定できます。ヒープのデータページ回収、統計更新、再構築は対象外で、ネイティブの制限は実行エラーとして伝わります。[範囲とトランザクションの制限](../../sqlapp-core-sqlserver/README.md#index-reorganization)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

@@ -76,6 +76,7 @@ public class SqlServer2005SqlFactoryRegistry extends SqlServerSqlFactoryRegistry
 		registerSqlFactory(Table.class, SqlType.CREATE, SqlServer2005CreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, SqlServer2005AlterTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ANALYZE, SqlServerAnalyzeTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.OPTIMIZE, SqlServerOptimizeTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.DROP, SqlServer2005DropTableFactory.class);
 		// Index
 		registerSqlFactory(Index.class, SqlType.CREATE, SqlServer2005CreateIndexFactory.class);

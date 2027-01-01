@@ -87,6 +87,15 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 イメージ（`vertica-jdbc:25.3.0-0`）。保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を含む | パーティション保守には 25.1 以降（`Vertica25_1`）が必要で、旧バージョンは `UNSUPPORTED`。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 
 
 
+SQL Server の `SqlType.OPTIMIZE` によるインデックス再編成は、2005 以降の通常のディスクベースの
+行ストアテーブルに対応します。2027-01-01 に Microsoft JDBC 14.1.1.0 を使い、使い捨ての
+SQL Server 2017（14.00.3580）と 2025（17.00.5075）で
+`SqlServerOptimizeTableDockerTest` が成功しました。全件・個別インデックス、LOB 設定、引用、
+ALTER 権限、無効・存在しないインデックスとページロック禁止時のネイティブエラー、行の維持を
+確認しました。それ以前の版、2019、2022、Azure サービスはこの機能では未検証です。
+再編成はロールバックで取り消されず、統計更新とヒープデータページの圧縮も行いません。
+[対応範囲と制限](../sqlapp-core-sqlserver/README.md#index-reorganization)を参照してください。
+
 SQL Server のシノニムの CREATE／DROP と参照先の置換は 2005 以降に対応します。
 2026-12-30 に使い捨ての 2017／2025 コンテナで `SqlServerSynonymDockerTest` が成功し、
 メタデータからの再作成、引用符付きの名前、参照先変更、CREATE 権限不足、

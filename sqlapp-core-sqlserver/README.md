@@ -1,5 +1,53 @@
 # SQL Server dialect
 
+## Index reorganization
+
+From SQL Server 2005, `SqlType.OPTIMIZE` for a Table generates
+`ALTER INDEX ALL ON [schema].[table] REORGANIZE`. This is explicit index
+maintenance for ordinary disk-based rowstore tables. It uses the server default
+LOB compaction and does not require a populated index model. Optional selection:
+
+```java
+var table = new Table("orders").setSchemaName("sales");
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.createSqlRequired(table, SqlType.OPTIMIZE);
+
+var factory = (SqlServerOptimizeTableFactory) registry.getSqlFactory(table, SqlType.OPTIMIZE);
+factory.setIndexNames(List.of("ix_orders_date")); // Raw names, not SQL fragments
+factory.setLobCompaction(false);
+var selected = factory.createSql(table);
+```
+
+An empty name list restores ALL; selected names produce one operation each in
+input order. An index literally named ALL is quoted as an identifier.
+`lobCompaction` null omits the option (server default ON); false/true emit OFF/ON.
+Generation preserves the Table model and honors schema decoration. Execute the
+operations explicitly; generation does not measure fragmentation or check live
+eligibility. Use the existing index maintenance plan/apply workflow for measured
+policies and detailed execution status.
+
+The caller needs ALTER on the table. Disabled indexes, ALLOW_PAGE_LOCKS=OFF,
+missing indexes and other server restrictions cause native execution errors.
+There is no automatic repair, skip or fallback to REBUILD. ALL and multiple
+operations can leave partial maintenance when a later index fails. Rowstore
+reorganization runs online, but explicit transactions can increase blocking and
+ROLLBACK does not undo it. Generation does not change transaction mode.
+It does not update statistics, shrink database files, compact heap data pages
+or guarantee less fragmentation. Use ANALYZE for statistics. Indexed views,
+memory-optimized tables, columnstore-specific behavior/options, partition
+selection and rebuild options are outside this entry point's scope.
+SQL Server 2000 and shared APIs are unchanged; later SQL Server dialects inherit
+the factory. See [Microsoft ALTER INDEX](https://learn.microsoft.com/en-us/sql/t-sql/statements/alter-index-transact-sql)
+for native behavior, permissions and restrictions.
+
+On 2027-01-01, `SqlServerOptimizeTableDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), using Microsoft JDBC 14.1.1.0. It covers
+ALL/selected rowstore indexes, LOB options, quoted Unicode names, ALTER permission
+and native errors for disabled/missing indexes and disallowed page locks, while
+preserving rows. These tests establish execution semantics, not a performance
+benefit. SQL Server 2005–2016, 2019, 2022 and Azure services were not run for this
+feature; resolver/SQL unit tests cover 2005–2025.
+
 ## Legacy rules
 
 SQL Server 2005+ supports standalone legacy rule CREATE/DROP through the SQL

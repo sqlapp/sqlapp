@@ -52,6 +52,15 @@ class DerivedProductHealthCheckTest {
 		}
 	}
 	@Test
+	void sqlServerOptimizeFactoryDoesNotReachSybase() {
+		// ASE shares Transact-SQL conventions, but not SQL Server index maintenance syntax.
+		for (final var dialect : List.of(DialectResolver.getInstance().getDialect("ASE", 15, 5, 0),
+				DialectResolver.getInstance().getDialect("ASE", 15, 7, 0))) {
+			assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(new dev.sqlapp.data.schemas.Table("t"), SqlType.OPTIMIZE)
+					instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServerOptimizeTableFactory);
+		}
+	}
+	@Test
 	void sqlServerRoutinePermissionFactoriesStayInSqlServer() {
 		for(final var dialect:List.of(DialectResolver.getInstance().getDialect("MySQL",8,4,0),
 				DialectResolver.getInstance().getDialect("MariaDB",11,4,0),
