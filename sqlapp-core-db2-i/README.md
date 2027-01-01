@@ -652,8 +652,9 @@ Run unit tests with the repository Java 25 Gradle Wrapper:
 ## Table statistics
 
 Optimizer statistics are collected automatically on IBM i 7.4, 7.5 and 7.6.
-Table-level SQL statistics generation is therefore classified as N/A in the
-feature matrix. sqlapp does not register a factory for SqlType.ANALYZE on tables
+Manual statistics collection is classified as TODO in the feature matrix:
+the product provides native APIs, but sqlapp does not wrap them.
+sqlapp does not register a factory for SqlType.ANALYZE on tables
 for this product; requesting it through createSqlRequired fails explicitly.
 This does not provide a manual statistics refresh API.
 
@@ -666,3 +667,32 @@ No IBM i statistics update has been executed for this change.
 References: [IBM i 7.4 statistics management](https://www.ibm.com/docs/en/ssw_ibm_i_74/pdf/rzajqpdf.pdf),
 [Statistics Manager APIs](https://www.ibm.com/docs/en/i/7.5.0?topic=manager-apis),
 and [Update Statistics Collection](https://www.ibm.com/docs/en/i/7.5.0?topic=q-update-statistics-collection-qdbstus-qdbstupdatestatistics).
+
+## Table locking
+
+IBM i 7.4, 7.5 and 7.6 support table-level locks through SqlType.LOCK.
+The default is EXCLUSIVE; use the shared table options to choose SHARE:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getTableOptions().setLockMode(table -> TableLockMode.SHARE);
+var operations = registry.createSqlRequired(table, SqlType.LOCK);
+```
+
+The generated statement is LOCK TABLE followed by the quoted table identity and
+IN SHARE MODE or IN EXCLUSIVE MODE. Schema decoration follows the registry
+options. A missing mode or table name is rejected. EXCLUSIVE MODE ALLOW READ,
+member-specific locks and per-statement wait options are not exposed.
+
+The target must be a base table, not a catalog or declared temporary table.
+The caller manages connection, commitment control and lock lifetime; generation
+neither acquires a lock nor changes autocommit. With commitment control, locks
+normally last until commit or rollback; without it their lifetime follows IBM i
+SQL program/job rules. Native authority, timeout and deadlock errors propagate
+when the caller executes the statement. See IBM's
+[LOCK TABLE reference](https://www.ibm.com/docs/en/i/7.5.0?topic=statements-lock-table)
+for authorization and release rules.
+
+Unit tests cover generated SQL for 7.4–7.6. Execution and concurrent locking have
+not been tested on an IBM i server. Registration is specific to Db2 for i;
+the shared host dialect and z/OS registrations are unchanged.

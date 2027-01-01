@@ -42,7 +42,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 38 | 1 | 3 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 21 | 0 | 18 | 11 | 0 |
+| Db2 for i | 22 | 0 | 18 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -420,7 +420,7 @@ Oracle(18c 以降)は、Oracle 18c XE と 26ai Free で実行したうえで、2
 | SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
 | Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
-| Db2 for i | OK | TODO | N/A | TODO | N/A | N/A |
+| Db2 for i | OK | OK | TODO | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
@@ -464,7 +464,9 @@ Cloud Spanner の統計更新は、データベース全体を対象として `O
 
 Db2 for z/OS の統計更新は `SqlType.ANALYZE` で `OK` です。`SYSPROC.DSNUTILU` で `RUNSTATS` ユーティリティを呼び出します。実行には、戻りコードも確認する `Db2ZosUtilityExecutor` を使ってください。単体テストだけで、サーバーでは実行していません。[対応範囲](../../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
 
-Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
+Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。手動収集に相当する製品機能があるため、マトリクスでは未実装の TODO としています。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
+
+Db2 for i 7.4–7.6 の表ロックは SqlType.LOCK で実装しています（既定は EXCLUSIVE、共通の表オプションで SHARE を指定可能）。SQL 生成の単体テストだけで、サーバーでのロック・同時実行テストは実施していません。[対応範囲と使用例](../../sqlapp-core-db2-i/README.md#table-locking)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

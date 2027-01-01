@@ -46,7 +46,9 @@ Cloud Spanner の文は表名を指定できないため、`SqlType.ANALYZE` は
 単体テストだけで、サーバーでは実行していません。専用の実行クラスが必要です。
 [対応範囲](../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
 
-Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
+Db2 for i 7.4–7.6 は SqlType.LOCK により表ロック SQL（EXCLUSIVE または SHARE）を生成します。SQL 生成の単体テストだけで、サーバーでのロック実行・同時実行は確認していません。[表ロック](../sqlapp-core-db2-i/README.md#table-locking)を参照してください。
+
+Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。手動収集に相当する製品機能があるため、マトリクスでは未実装の TODO としています。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
 
 ## マイグレーション再生の検証 {#migration-replay-verification}
 

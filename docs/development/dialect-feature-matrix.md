@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 38 | 1 | 3 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 21 | 0 | 18 | 11 | 0 |
+| Db2 for i | 22 | 0 | 18 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -425,7 +425,7 @@ and 26ai Free.
 | SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
 | Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
-| Db2 for i | OK | TODO | N/A | TODO | N/A | N/A |
+| Db2 for i | OK | OK | TODO | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
@@ -469,7 +469,9 @@ Cloud Spanner statistics updates are `OK` for the whole database: `ANALYZE` take
 
 Db2 for z/OS statistics updates are `OK` through `SqlType.ANALYZE`, which calls the `RUNSTATS` utility with `SYSPROC.DSNUTILU`. Run the operation with `Db2ZosUtilityExecutor`, which also checks the return code. Unit tests only; it has not run on a server. See the [scope](../../sqlapp-core-db2-zos/README.md#table-statistics).
 
-Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. No statistics update was run on an IBM i server. See the [scope and IBM references](../../sqlapp-core-db2-i/README.md#table-statistics).
+Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. The matrix marks this as TODO because equivalent manual collection exists in the product. No statistics update was run on an IBM i server. See the [scope and IBM references](../../sqlapp-core-db2-i/README.md#table-statistics).
+
+Db2 for i 7.4–7.6 table locking is implemented through SqlType.LOCK (EXCLUSIVE by default, or SHARE through the shared table options). Generated SQL is unit-tested only; no server lock/concurrency test has been run. See [scope and usage](../../sqlapp-core-db2-i/README.md#table-locking).
 
 ## PostgreSQL-only features
 
