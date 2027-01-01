@@ -59,6 +59,10 @@ final class DesignerDocument {
 	private String renamesFingerprint;
 	private boolean renamesUnreadable;
 	private boolean renameEntriesRemoved;
+	private final SavedNames savedNames = new SavedNames();
+	/** Hash of the baseline that the renames are compared with. */
+	private String baselineFingerprint;
+	private String baselineProblem;
 
 	private DesignerDocument(final DbCommonObject<?> root, final DiagramModel diagram) {
 		this.root = root;
@@ -109,6 +113,7 @@ final class DesignerDocument {
 		document.savedPositions = document.diagram.positions();
 		document.readViewpoints();
 		document.readRenames();
+		document.savedNames.record(document.editor.tables());
 		return document;
 	}
 
@@ -136,6 +141,7 @@ final class DesignerDocument {
 		final Path baseline = baselineFile();
 		List<Table> before = null;
 		if (baseline != null && Files.exists(baseline)) {
+			baselineFingerprint = DesignerFiles.fingerprint(baseline);
 			try {
 				before = DiagramModel.tables(SchemaXmlInput.read(baseline).root());
 			} catch (final IOException | RuntimeException e) {
@@ -151,6 +157,55 @@ final class DesignerDocument {
 		if (!entries.isEmpty())
 			problems.add(entries.size() + " entries of " + renamesFile.getFileName()
 					+ " are finished or do not fit. Use Renames to remove them.");
+	}
+
+	/** @return whether the baseline was replaced since the renames were computed */
+	boolean isBaselineChanged() throws IOException {
+		final Path baseline = baselineFile();
+		return baseline != null && (baselineProblem != null
+				|| !java.util.Objects.equals(baselineFingerprint, DesignerFiles.fingerprint(baseline)));
+	}
+
+	/**
+	 * Computes the renames from the present baseline. The edited Schema and its undo
+	 * history stay. {@link #baselineProblem()} tells when it cannot be read.
+	 */
+	void refreshBaseline() throws IOException {
+		final Path baseline = baselineFile();
+		if (!Files.exists(baseline)) {
+			baselineProblem = "The baseline " + baseline + " does not exist any more. Renames are not stored.";
+			return;
+		}
+		final SchemaXmlInput input;
+		final List<Table> before;
+		try {
+			input = SchemaXmlInput.read(baseline);
+			before = DiagramModel.tables(input.root());
+		} catch (final IOException | RuntimeException e) {
+			baselineProblem = "The new baseline cannot be read, so renames are not stored: " + e.getMessage();
+			return;
+		}
+		baselineProblem = null;
+		baselineFingerprint = input.fingerprint();
+		if (renamesUnreadable)
+			return;
+		final RenameDeclarations declared = savedRenames == null ? NO_RENAMES : savedRenames;
+		if (renames == null)
+			renames = new DesignerRenames(editor.tables(), before, declared);
+		renames.rebase(editor.tables(), before, declared, savedNames);
+	}
+
+	/** @return why the baseline cannot be used, or {@code null} */
+	String baselineProblem() {
+		return baselineProblem;
+	}
+
+	List<DesignerRenames.Question> renameQuestions() {
+		return renames == null ? List.of() : renames.questions();
+	}
+
+	void answer(final DesignerRenames.Question question, final String name) {
+		renames.answer(question, name, savedNames);
 	}
 
 	private void readViewpoints() {
@@ -349,6 +404,7 @@ final class DesignerDocument {
 			renamesFingerprint = DesignerFiles.fingerprint(renamesFile(file));
 		}
 		reviewed = true;
+		savedNames.record(editor.tables());
 		editor.saved();
 	}
 

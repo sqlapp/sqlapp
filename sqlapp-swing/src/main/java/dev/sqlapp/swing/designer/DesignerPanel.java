@@ -475,12 +475,12 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 
 	private void undo() {
 		if (document != null && !isBusy() && properties.commit() && document.editor().canUndo())
-			status.setText("Undone: " + document.editor().undo().label);
+			properties.replaceValues(() -> status.setText("Undone: " + document.editor().undo().label));
 	}
 
 	private void redo() {
 		if (document != null && !isBusy() && properties.commit() && document.editor().canRedo())
-			status.setText("Redone: " + document.editor().redo().label);
+			properties.replaceValues(() -> status.setText("Redone: " + document.editor().redo().label));
 	}
 
 	/** Shows the model after a change, an undo or a redo. */
@@ -835,6 +835,13 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 
 	/** Stores what was renamed since the baseline, for the comparison and generateDiffSql. */
 	private void saveRenames() {
+		final String saved = status.getText();
+		if (!followBaseline()) {
+			status.setText(saved + ". " + status.getText());
+			return;
+		}
+		if (!status.getText().equals(saved))
+			status.setText(saved + ". " + status.getText());
 		final var state = document.renames();
 		if (state == null)
 			return;
@@ -866,9 +873,76 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		}
 	}
 
-	private void showRenames() {
-		if (!properties.commit())
+	/** The baseline was replaced, for example after a migration was applied. */
+	void baselineChanged() {
+		// While work is running, the next save or comparison notices the new file.
+		if (document != null && !isBusy())
+			followBaseline();
+	}
+
+	/** @return whether the renames belong to the present baseline */
+	private boolean followBaseline() {
+		try {
+			if (!document.isBaselineChanged())
+				return true;
+			final boolean modified = document.isModified();
+			document.refreshBaseline();
+			if (document.baselineProblem() != null) {
+				status.setText(document.baselineProblem());
+				status.setToolTipText(document.baselineProblem());
+				return false;
+			}
+			askBaselineNames();
+			status.setText("The baseline was replaced. Renames are now recorded from the new baseline.");
+			removeFinishedRenames(modified);
+			update();
+			return true;
+		} catch (final IOException e) {
+			fail("The new baseline cannot be read", e);
+			return false;
+		}
+	}
+
+	private void askBaselineNames() {
+		final Set<Object> asked = SchemaEditor.identitySet();
+		boolean more = true;
+		while (more) {
+			more = false;
+			for (final var question : document.renameQuestions()) {
+				if (!asked.add(question.object()))
+					continue;
+				final String name = prompts.baselineName(question.label(), question.names());
+				if (name != null)
+					document.answer(question, name.isEmpty() ? null : name);
+				// The name of a table decides what is asked about its columns.
+				more = true;
+				break;
+			}
+		}
+	}
+
+	private void removeFinishedRenames(final boolean modified) throws IOException {
+		final var finished = document.renameEntries().stream().filter(DesignerRenames.Entry::done).toList();
+		if (finished.isEmpty())
 			return;
+		final Path file = DesignerDocument.renamesFile(document.file());
+		if (!prompts.confirm("The new baseline has these renames:\n\n"
+				+ String.join("\n", finished.stream().map(DesignerRenames.Entry::toString).toList())
+				+ "\n\nRemove them from " + file.getFileName() + "?", "Finished renames"))
+			return;
+		document.removeRenameEntries(finished);
+		final var state = document.renames();
+		// Unsaved changes of the Schema are not in the file yet; Save stores both.
+		if (!modified && state.storable() && !document.isRenamesFileChangedOnDisk()) {
+			document.saveRenames(state.declarations());
+			status.setText(status.getText() + " Finished entries were removed from " + file.getFileName() + ".");
+		}
+	}
+
+	private void showRenames() {
+		if (!properties.commit() || !followBaseline())
+			return;
+		askBaselineNames();
 		final var state = document.renames();
 		if (state == null) {
 			status.setText(document.problems().stream().filter(problem -> problem.contains("not recorded")).findFirst()
@@ -895,7 +969,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 	}
 
 	private void compareWithBaseline() {
-		if (!properties.commit())
+		if (!properties.commit() || !followBaseline())
 			return;
 		if (document.file() == null || document.isModified()) {
 			status.setText("Save the Schema first; the comparison reads the files.");

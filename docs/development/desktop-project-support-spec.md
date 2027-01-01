@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Design principles](design-principles.md) · [Schema designer](schema-designer-spec.md) · [Desktop distribution](desktop-distribution-spec.md)
 
-Status: stage 1 is implemented; stages 2 and 3 are not. Updated: 2027-01-02.
+Status: stages 1 and 2 are implemented; stage 3 is not. Updated: 2027-01-02.
 
 Agreed with the maintainer on 2027-01-02:
 
@@ -154,9 +154,11 @@ The screen leads through one change. Each step can be used alone.
 - **Risk findings** inform. They do not prevent saving the draft.
 - **Drift**: before applying, **Check drift** compares the connected database with the
   baseline by `CheckSchemaDriftCommand`. It is an offered step, not a condition. See
-  [Results of checks](#results-of-checks).
+  [Results of checks](#results-of-checks). The application exports the metadata first and
+  compares the files, so that the history tables of the migration are not reported as extra.
 - **Update baseline** exports the database to `latest`, shows how it differs from the
-  design, and replaces the baseline after confirmation. Differences are common, because a
+  design, and replaces the baseline after confirmation. The history tables are left out
+  unless the design or the baseline has them, because the next comparison would drop them. Differences are common, because a
   database normalizes types and defaults, so they are shown and do not block. An open
   designer follows the new baseline; see [Baseline and open designer](#baseline-and-open-designer).
 - Generated SQL is a draft. The SQL editor opens it before it is applied.

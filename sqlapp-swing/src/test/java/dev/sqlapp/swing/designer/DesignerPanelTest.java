@@ -65,6 +65,7 @@ class DesignerPanelTest {
 		Path saveFile;
 		Path proposal;
 		String tableName;
+		String baselineName;
 		SaveReview review;
 		int reviews;
 		/** Changes the proposal of the form; null cancels. */
@@ -116,6 +117,12 @@ class DesignerPanelTest {
 		public Path chooseSaveFile(final Path path) {
 			proposal = path;
 			return saveFile;
+		}
+
+		@Override
+		public String baselineName(final String object, final List<String> names) {
+			messages.add(object + names);
+			return baselineName;
 		}
 
 		@Override
@@ -614,6 +621,81 @@ class DesignerPanelTest {
 		await(again);
 		assertFalse(swing(again::isDirty));
 		assertFalse(Files.readString(renames).contains("SALES"));
+	}
+
+	@Test
+	void undoAndRedoOfTheSelectedTableAreNotRevertedByItsFields() throws Exception {
+		final var panel = opened(DesignerFixture.write(DesignerFixture.schema(), directory.resolve("app.xml")));
+		rename(panel, "ORDERS", "SALES");
+		swing(() -> {
+			panel.undo.doClick(0);
+			assertEquals("ORDERS", panel.properties.name.getText());
+			assertFalse(panel.document().editor().canUndo());
+			panel.redo.doClick(0);
+			assertEquals("SALES", panel.properties.name.getText());
+			assertFalse(panel.document().editor().canRedo());
+			return null;
+		});
+	}
+
+	@Test
+	void anOpenDesignFollowsAReplacedBaseline() throws Exception {
+		final Path baseline = DesignerFixture.write(DesignerFixture.schema(),
+				directory.resolve("schemas/baseline/app.xml"));
+		final Path file = DesignerFixture.write(DesignerFixture.schema(), directory.resolve("schemas/design/app.xml"));
+		final Path renames = file.resolveSibling("app.renames.yaml");
+		final var panel = opened(file);
+		final Table orders = swing(() -> panel.document().editor().tables().stream()
+				.filter(table -> table.getName().equals("ORDERS")).findFirst().orElseThrow());
+		rename(panel, "ORDERS", "SALES");
+		saved(panel);
+		// An unsaved change stays, and the file waits for its save.
+		rename(panel, "SALES", "INVOICES");
+		Files.copy(file, baseline, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		swing(() -> {
+			panel.baselineChanged();
+			return null;
+		});
+		assertEquals("INVOICES", orders.getName());
+		assertTrue(answers.messages.getLast().contains("finished"), answers.messages.getLast());
+		assertTrue(Files.readString(renames).contains("ORDERS"));
+		saved(panel);
+		final String second = Files.readString(renames);
+		assertTrue(second.contains("SALES") && second.contains("INVOICES") && !second.contains("ORDERS"), second);
+
+		// Replaced outside the application: noticed by the next save, without a message.
+		Files.copy(file, baseline, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		swing(() -> {
+			panel.undo.doClick(0);
+			return null;
+		});
+		saved(panel);
+		final String back = Files.readString(renames);
+		assertTrue(back.contains("from: \"INVOICES\"") && back.contains("to: \"SALES\""), back);
+
+		// Renames are not written for a baseline that cannot be read.
+		Files.writeString(baseline, "broken");
+		rename(panel, "SALES", "OTHER");
+		saved(panel);
+		assertEquals(back, Files.readString(renames));
+		assertTrue(swing(() -> panel.status.getText()).contains("cannot be read"), panel.status.getText());
+	}
+
+	private void rename(final DesignerPanel panel, final String from, final String to) throws Exception {
+		swing(() -> {
+			select(panel, from);
+			panel.properties.name.setText(to);
+			panel.properties.name.postActionEvent();
+			return null;
+		});
+	}
+
+	private void saved(final DesignerPanel panel) throws Exception {
+		swing(() -> {
+			panel.save.doClick(0);
+			return null;
+		});
+		await(panel);
 	}
 
 	@Test

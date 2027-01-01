@@ -2,7 +2,6 @@
 package dev.sqlapp.swing;
 
 import java.awt.Component;
-import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
@@ -15,11 +14,8 @@ import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
-import javax.swing.JButton;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
@@ -77,15 +73,11 @@ public final class DesktopApplication {
 		final var fileTransfer = new FileTransferPanel();
 		final var mdbTransfer = new MdbTransferPanel();
 
-		final var openDesigner = new JButton("Open Schema designer");
-		final var designerTool = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 16));
-		designerTool.add(openDesigner);
-		designerTool.add(new JLabel("Shows Schema XML as an ER diagram in its own window."));
+		final var steps = new MigrationStepsPanel();
 		final var migrations = new JTabbedPane(JTabbedPane.LEFT, JTabbedPane.SCROLL_TAB_LAYOUT);
-		migrations.addTab("Schema designer", designerTool);
+		migrations.addTab("Steps", steps);
 		migrations.addTab("Schema comparison", comparison);
 		migrations.addTab("Schema migration plan", schemaPlan);
-		migrations.setSelectedComponent(comparison);
 		tabs.addTab("Migrations", null, migrations, "Design, compare, review and apply Schema changes");
 		final var transfers = new JTabbedPane(JTabbedPane.LEFT, JTabbedPane.SCROLL_TAB_LAYOUT);
 		transfers.addTab("Direct JDBC transfer", null, directTransfer,
@@ -191,7 +183,41 @@ public final class DesktopApplication {
 			}
 		});
 		start.designer.addActionListener(event -> designer.open());
-		openDesigner.addActionListener(event -> designer.open());
+		steps.add("Design", "Change the ER diagram of the project, or one Schema XML file, in its own window.",
+				() -> session.project() == null ? "No project" : session.project().name(), "Open Schema designer", () -> {
+					if (session.project() == null)
+						designer.open();
+					else
+						designer.openProject(session.level());
+				});
+		steps.add("Compare", "Generate the SQL between the baseline and the design.", comparison::comparisonState,
+				"Open comparison", () -> NestedTabs.select(tabs, comparison));
+		steps.add("Check risk", "Runs after each comparison. Findings inform; they block nothing.",
+				() -> comparison.risk().text(), "Show risk", () -> {
+					NestedTabs.select(tabs, comparison);
+					comparison.showRiskTab();
+				});
+		steps.add("Save SQL", "Save the next version with its down SQL, and edit it before it is applied.",
+				() -> comparison.savedSql() == null ? "Not saved" : comparison.savedSql().getFileName().toString(),
+				"Open comparison", () -> NestedTabs.select(tabs, comparison));
+		steps.add("Plan and apply", "Check the drift, review the pending versions and apply them.",
+				() -> "Drift: " + schemaPlan.drift().text() + ". Plan: " + schemaPlan.planState(), "Open migration plan",
+				() -> NestedTabs.select(tabs, schemaPlan));
+		steps.add("Update baseline", "Make the changed database the start of the next change.",
+				() -> session.project() == null ? "Needs a project" : " ", "Open migration plan",
+				() -> NestedTabs.select(tabs, schemaPlan));
+		steps.addComponentListener(new java.awt.event.ComponentAdapter() {
+			@Override
+			public void componentShown(final java.awt.event.ComponentEvent event) {
+				steps.refresh();
+			}
+		});
+		session.addListener(change -> steps.refresh());
+		schemaPlan.riskText = comparison::riskForApply;
+		schemaPlan.baselineReceiver = file -> {
+			comparison.filesChanged();
+			designer.baselineChanged();
+		};
 		final var close = new ApplicationClose(activity,
 				() -> JOptionPane.showMessageDialog(frame,
 						"An operation is running. Wait for its result before closing.", "Operation running",

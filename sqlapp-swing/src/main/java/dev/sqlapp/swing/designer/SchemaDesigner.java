@@ -92,6 +92,12 @@ public final class SchemaDesigner {
 			panel.openProject(project, level);
 	}
 
+	/** Tells an open design that its baseline was replaced. */
+	public void baselineChanged() {
+		if (panel != null)
+			panel.baselineChanged();
+	}
+
 	private void close() {
 		if (panel.canDiscardChanges())
 			dispose();

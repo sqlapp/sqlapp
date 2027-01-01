@@ -67,6 +67,14 @@ interface DesignerPrompts {
 	/** @return entries of the rename file to remove */
 	List<DesignerRenames.Entry> renames(List<String> current, List<DesignerRenames.Entry> entries);
 
+	/**
+	 * Asks for the name of a table or column in a new baseline.
+	 *
+	 * @return one of the names, an empty text for a new object, or null to decide
+	 *         later
+	 */
+	String baselineName(String object, List<String> names);
+
 	/** @return the settings, or null */
 	ForeignKeyPanel.Choice foreignKey(SchemaEditor editor, Table child, Table parent, ForeignKeyConstraint existing);
 
@@ -241,7 +249,7 @@ interface DesignerPrompts {
 			final var list = new javax.swing.JList<>(entries.toArray(DesignerRenames.Entry[]::new));
 			list.setVisibleRowCount(6);
 			for (int i = 0; i < entries.size(); i++)
-				if (entries.get(i).finished())
+				if (entries.get(i).done())
 					list.addSelectionInterval(i, i);
 			final var kept = new JPanel(new BorderLayout(0, 4));
 			kept.add(new JLabel("Other entries of the rename file. Select the entries to remove:"),
@@ -252,6 +260,18 @@ interface DesignerPrompts {
 			return JOptionPane.showOptionDialog(owner, panel, "Renames since the baseline", JOptionPane.DEFAULT_OPTION,
 					JOptionPane.PLAIN_MESSAGE, null, choices, choices[1]) == 0 ? list.getSelectedValuesList()
 							: List.of();
+		}
+
+		@Override
+		public String baselineName(final String object, final List<String> names) {
+			final List<String> choices = new java.util.ArrayList<>(names);
+			final String added = "(new, not in the baseline)";
+			choices.add(added);
+			final Object chosen = JOptionPane.showInputDialog(owner,
+					object + "\n\nThe baseline was replaced and the earlier name is not certain.\nWhich name does it have"
+							+ " in the new baseline?",
+					"Name in the baseline", JOptionPane.QUESTION_MESSAGE, null, choices.toArray(), choices.getFirst());
+			return chosen == null ? null : chosen.equals(added) ? "" : (String) chosen;
 		}
 
 		@Override

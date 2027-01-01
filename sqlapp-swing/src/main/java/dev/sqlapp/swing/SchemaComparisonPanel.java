@@ -41,6 +41,30 @@ final class SchemaComparisonPanel extends JPanel {
 	private java.util.function.Predicate<Path> directoryReceiver;
 	/** Folder of the open project for SQL drafts; null without one. */
 	private java.util.function.Supplier<Path> draftDirectory = () -> null;
+	/** Checks the compared files; null for none. */
+	java.util.function.Function<SchemaComparisonService.Request, SchemaCheck> riskChecker;
+	final RSyntaxTextArea downPreview = CodeEditors.create(SyntaxConstants.SYNTAX_STYLE_SQL, false);
+	final ReadOnlyCodePanel downCode = new ReadOnlyCodePanel(downPreview);
+	final RSyntaxTextArea riskPreview = CodeEditors.create(SyntaxConstants.SYNTAX_STYLE_NONE, false);
+	final ReadOnlyCodePanel riskCode = new ReadOnlyCodePanel(riskPreview);
+	final RSyntaxTextArea gradlePreview = CodeEditors.create(SyntaxConstants.SYNTAX_STYLE_GROOVY, false);
+	final ReadOnlyCodePanel gradleCode = new ReadOnlyCodePanel(gradlePreview);
+	final JLabel riskStatus = new JLabel();
+	final JButton checkRisk = new JButton("Check risk");
+	final JTextField description = new JTextField("schema_change", 24);
+	final javax.swing.JCheckBox withDown = new javax.swing.JCheckBox("With down SQL", true);
+	final JButton saveMigration = new JButton("Save migration files");
+	private final JPanel migrationRow = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+	/** Folders of the open project; null without one. */
+	private java.util.function.Supplier<MigrationFolders> migrationFolders = () -> null;
+	private SchemaComparisonService.Request compared;
+	private SchemaCheck risk = SchemaCheck.NOT_CHECKED;
+	private static final int RISK_TAB = 3;
+	private boolean checking;
+
+	/** Where a project keeps its versions; the folders can be missing. */
+	record MigrationFolders(Path project, Path up, Path down) {
+	}
 	private boolean busy;
 	final javax.swing.JTabbedPane tabs = new javax.swing.JTabbedPane();
 	private SchemaComparisonService.Result result;
@@ -76,6 +100,7 @@ final class SchemaComparisonPanel extends JPanel {
 
 	SchemaComparisonPanel() {
 		this(new SchemaComparisonService()::inspect, new SchemaComparisonService()::save);
+		riskChecker = request -> new SchemaCheckService().risk(request.original(), request.target(), request.renames());
 	}
 
 	SchemaComparisonPanel(final Comparer comparer, final Saver saver) {
@@ -96,6 +121,17 @@ final class SchemaComparisonPanel extends JPanel {
 		sqlPreview.setEditable(false);
 		tabs.addTab("Review", reviewCode);
 		tabs.addTab("SQL draft", sqlCode);
+		tabs.addTab("Down SQL", downCode);
+		final var riskPanel = new JPanel(new BorderLayout(4, 4));
+		final var riskHeader = new JPanel(new FlowLayout(FlowLayout.LEFT));
+		riskHeader.add(riskStatus);
+		riskHeader.add(checkRisk);
+		riskPanel.add(riskHeader, BorderLayout.NORTH);
+		riskPanel.add(riskCode, BorderLayout.CENTER);
+		tabs.addTab("Risk", riskPanel);
+		tabs.addTab("Gradle", gradleCode);
+		checkRisk.addActionListener(event -> checkRisk());
+		showRisk(SchemaCheck.NOT_CHECKED);
 		add(tabs, BorderLayout.CENTER);
 		final var footer = new JPanel(new BorderLayout());
 		final var actions = new JPanel(new FlowLayout(FlowLayout.RIGHT));
@@ -108,6 +144,17 @@ final class SchemaComparisonPanel extends JPanel {
 		editSql.addActionListener(event -> editSavedSql());
 		footer.add(statusPanel, BorderLayout.NORTH);
 		footer.add(actions, BorderLayout.SOUTH);
+		final var descriptionLabel = new JLabel("Description for the file name");
+		descriptionLabel.setLabelFor(description);
+		migrationRow.add(descriptionLabel);
+		migrationRow.add(description);
+		migrationRow.add(withDown);
+		migrationRow.add(saveMigration);
+		migrationRow.setVisible(false);
+		footer.add(migrationRow, BorderLayout.CENTER);
+		withDown.setToolTipText("Also saves the SQL back. It restores the structure, not deleted data.");
+		saveMigration.addActionListener(event -> saveMigration());
+		saveMigration.setEnabled(false);
 		add(footer, BorderLayout.SOUTH);
 		save.setEnabled(false);
 		saveSql.setEnabled(false);
@@ -117,6 +164,10 @@ final class SchemaComparisonPanel extends JPanel {
 				() -> busy ? "Wait for the current operation to finish." : "Choose Compare first.");
 		DisabledReason.install(saveSql, () -> busy ? "Wait for the current operation to finish."
 				: result == null ? "Choose Compare first." : "The comparison found no SQL changes to save.");
+		DisabledReason.install(saveMigration, () -> busy ? "Wait for the current operation to finish."
+				: result == null ? "Choose Compare first."
+						: result.statements() == 0 ? "The comparison found no SQL changes to save."
+								: "This comparison is already saved as " + savedSql + ".");
 		DisabledReason.install(useDirectory, () -> busy ? "Wait for the current operation to finish."
 				: result == null ? "Choose Compare first." : savedSql == null ? "Save the SQL draft first." : null);
 		DisabledReason.install(editSql, () -> busy ? "Wait for the current operation to finish."
@@ -265,6 +316,11 @@ final class SchemaComparisonPanel extends JPanel {
 		revision++;
 		result = null;
 		savedSql = null;
+		compared = null;
+		downCode.showText("");
+		gradleCode.showText("");
+		showRisk(SchemaCheck.NOT_CHECKED);
+		saveMigration.setEnabled(false);
 		useDirectory.setEnabled(false);
 		editSql.setEnabled(false);
 		reviewCode.showText("");
@@ -293,6 +349,139 @@ final class SchemaComparisonPanel extends JPanel {
 		return outputDialogs.forOutput(filter, name, target.getText());
 	}
 
+	void setMigrationFolders(final java.util.function.Supplier<MigrationFolders> folders) {
+		migrationFolders = java.util.Objects.requireNonNull(folders);
+		projectChanged();
+	}
+
+	/** Shows the actions for the versions of a project only while one is open. */
+	void projectChanged() {
+		final var folders = migrationFolders.get();
+		migrationRow.setVisible(folders != null);
+		saveMigration.setToolTipText(
+				folders == null ? null : "Saves the next version in " + folders.up() + " and " + folders.down());
+	}
+
+	/** A compared file was replaced, so the review is out of date. */
+	void filesChanged() {
+		if (result != null || compared != null)
+			invalidatePreview();
+	}
+
+	/** @return the state of a step for the overview */
+	String comparisonState() {
+		return result == null ? "Not compared"
+				: result.statements() == 0 ? "No SQL changes"
+						: result.statements() + (result.statements() == 1 ? " SQL statement" : " SQL statements");
+	}
+
+	void showRiskTab() {
+		tabs.setSelectedIndex(RISK_TAB);
+	}
+
+	SchemaCheck risk() {
+		return risk;
+	}
+
+	/** @return the SQL file of the present comparison, or null */
+	Path savedSql() {
+		return savedSql;
+	}
+
+	/** @return what is known about the risk of the SQL that is going to be applied */
+	String riskForApply() {
+		if (savedSql == null)
+			return "DDL risk: not checked for the pending SQL, so the risk is unknown.";
+		return "DDL risk of " + savedSql.getFileName() + ": " + risk.text() + "."
+				+ (risk.known() ? "" : " The risk is unknown.");
+	}
+
+	private void showRisk(final SchemaCheck check) {
+		risk = check;
+		riskStatus.setText("Risk of the changes: " + check.text());
+		riskCode.showText(check.details());
+		checkRisk.setText(check.state() == SchemaCheck.State.FAILED ? "Retry" : "Check risk");
+		checkRisk.setEnabled(compared != null && riskChecker != null && !checking);
+		tabs.setTitleAt(RISK_TAB, "Risk: " + check.text());
+	}
+
+	/** Reads files only. Its result informs and blocks nothing. */
+	private void checkRisk() {
+		if (compared == null || riskChecker == null || checking)
+			return;
+		final var request = compared;
+		final long requested = revision;
+		checking = true;
+		showRisk(SchemaCheck.NOT_CHECKED);
+		riskStatus.setText("Checking the risk of the changes\u2026");
+		new SwingWorker<SchemaCheck, Void>() {
+			@Override
+			protected SchemaCheck doInBackground() {
+				return riskChecker.apply(request);
+			}
+
+			@Override
+			protected void done() {
+				checking = false;
+				SchemaCheck check;
+				try {
+					check = get();
+				} catch (final InterruptedException exception) {
+					Thread.currentThread().interrupt();
+					check = SchemaCheck.NOT_CHECKED;
+				} catch (final ExecutionException exception) {
+					check = SchemaCheck.failed(EditorStatusPanel.failureDetails(exception.getCause()));
+				}
+				if (requested == revision)
+					showRisk(check);
+				else
+					// Another comparison finished while this check was running.
+					checkRisk();
+			}
+		}.execute();
+	}
+
+	/** Saves the next version in the folders of the project. */
+	void saveMigration() {
+		final var folders = migrationFolders.get();
+		if (folders == null || result == null || !saveMigration.isEnabled())
+			return;
+		final var snapshot = result;
+		final long requestedRevision = revision;
+		final String name = description.getText();
+		final boolean back = withDown.isSelected();
+		busy(true);
+		new SwingWorker<SchemaComparisonService.Saved, Void>() {
+			@Override
+			protected SchemaComparisonService.Saved doInBackground() throws Exception {
+				return new SchemaComparisonService().saveMigration(snapshot, folders.up(),
+						back ? folders.down() : null, name);
+			}
+
+			@Override
+			protected void done() {
+				try {
+					final var saved = get();
+					if (revision == requestedRevision)
+						savedSql = saved.up().toAbsolutePath().normalize();
+					status.setText("Saved " + saved.up()
+							+ (saved.down() != null ? " and its down SQL."
+									: back && snapshot.down() != null
+											? ". Down SQL was not saved: " + snapshot.down().problem()
+											: ".")
+							+ " Edit it, or choose 'Use saved SQL directory' to review the migration plan.");
+				} catch (final InterruptedException exception) {
+					Thread.currentThread().interrupt();
+					failure(exception);
+				} catch (final ExecutionException exception) {
+					failure(exception.getCause());
+				} finally {
+					busy(false);
+				}
+			}
+		}.execute();
+	}
+
 	void setDraftDirectory(final java.util.function.Supplier<Path> directory) {
 		draftDirectory = java.util.Objects.requireNonNull(directory);
 	}
@@ -312,6 +501,9 @@ final class SchemaComparisonPanel extends JPanel {
 		compare.setEnabled(!busy);
 		save.setEnabled(!busy && result != null);
 		saveSql.setEnabled(!busy && result != null && result.statements() > 0);
+		saveMigration.setEnabled(!busy && result != null && result.statements() > 0 && savedSql == null);
+		description.setEnabled(!busy);
+		withDown.setEnabled(!busy);
 		useDirectory.setEnabled(!busy && savedSql != null && result != null && directoryReceiver != null);
 		editSql.setEnabled(!busy && savedSql != null && result != null && sqlEditor != null);
 	}
@@ -329,8 +521,7 @@ final class SchemaComparisonPanel extends JPanel {
 				if (before.isEmpty() || after.isEmpty()) {
 					throw new IllegalArgumentException("Select both before and after Schema XML files.");
 				}
-				return comparer.inspect(new SchemaComparisonService.Request(Path.of(before), Path.of(after),
-						renamed.isEmpty() ? null : Path.of(renamed), leaveOutRows));
+				return comparer.inspect(request(before, after, renamed, leaveOutRows));
 			}
 
 			protected void done() {
@@ -338,11 +529,16 @@ final class SchemaComparisonPanel extends JPanel {
 				try {
 					if (revision != requestedRevision)
 						return;
-					final var compared = get();
-					result = compared;
-					inputDialogs.remember(compared.target());
+					result = get();
+					compared = request(before, after, renamed, leaveOutRows);
+					inputDialogs.remember(result.target());
 					reviewCode.showText(result.review());
 					sqlCode.showText(result.sqlDraft());
+					showDown(result.down());
+					final var folders = migrationFolders.get();
+					gradleCode.showText(MigrationGradleGuide.comparison(folders == null ? null : folders.project(),
+							compared.original(), compared.target(), compared.renames()));
+					checkRisk();
 					status.setText("Review generated: " + result.statements()
 							+ " SQL statements. Draft requires review; no SQL executed.");
 				} catch (final InterruptedException exception) {
@@ -359,6 +555,17 @@ final class SchemaComparisonPanel extends JPanel {
 					compare(true);
 			}
 		}.execute();
+	}
+
+	private static SchemaComparisonService.Request request(final String before, final String after,
+			final String renamed, final boolean leaveOutRows) {
+		return new SchemaComparisonService.Request(Path.of(before), Path.of(after),
+				renamed.isEmpty() ? null : Path.of(renamed), leaveOutRows, true);
+	}
+
+	private void showDown(final SchemaComparisonService.Down down) {
+		downCode.showText(down == null ? "" : down.problem() == null ? down.sql()
+				: "-- There is no down SQL: " + down.problem().replaceAll("\\R", "\n-- ") + "\n");
 	}
 
 	private void chooseSave(final boolean sqlDraft) {

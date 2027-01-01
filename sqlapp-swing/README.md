@@ -51,7 +51,7 @@ file or one of the transfers. **More tools** lists the other screens.
 | Tab | Screens |
 |---|---|
 | **Project** | Open a project, see the state of its files and choose the next step |
-| **Migrations** | [Schema designer](#schema-designer), [Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan) |
+| **Migrations** | [Steps](#change-the-schema-step-by-step) from the design to the new baseline, [Schema designer](#schema-designer), [Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan) |
 | **Transfer** | [Direct JDBC transfer](#direct-jdbc-transfer-without-preparing-yaml), [File transfer](#csv-transfer-without-preparing-yaml), [Access file migration](#access-mdb--accdb-migration) |
 | **Reports** | [Saved reports](#saved-migration-reports) |
 | **Tools** | [SQL editor](#edit-migration-sql), [Job YAML editor](#edit-data-job-yaml), [JDBC drivers](#download-jdbc-drivers-from-maven), [Advanced Data Job](#inspect-a-data-migration-plan) |
@@ -71,7 +71,7 @@ started, no file is created and no database is connected.
 | `schemas/baseline`, `schemas/design`, `schemas/latest` | Schema designer and comparison |
 | `src/main/viewpoint/viewpoint.yaml` | Schema designer |
 | `src/main/config/<name>/dataSource.*` | **Saved** connections of every screen |
-| `src/main/sql/migration/up`, `down` | SQL draft and Schema migration plan |
+| `src/main/sql/migration/up`, `down` | Migration files and Schema migration plan |
 | `src/main/generator`, `src/main/foreignkey` | Shown on **Project** only |
 
 - **Project** shows which files exist and how many SQL statements lead from the baseline to
@@ -101,7 +101,7 @@ use an absolute path, because such databases create an empty one where none exis
 ## Schema designer
 
 The designer shows Schema XML as an ER diagram in its own window. Open it from
-**Project** or **Migrations > Schema designer**, or give the file on the command line:
+**Project** or **Migrations > Steps**, or give the file on the command line:
 
 ```shell
 ./gradlew :sqlapp-swing:run --args="/path/to/catalog.xml"
@@ -175,12 +175,15 @@ A comparison treats a rename as DROP and ADD unless it is
 - **Renames** shows the renames, and the entries of the file that are finished, because
   the baseline already has the new name, or that do not fit. You choose what to remove;
   the designer never drops an entry by itself.
+- When the baseline is replaced, by **Update baseline…** or outside the application, an open
+  design continues from the new one. Edits that are not saved and the undo history stay,
+  and the next rename starts from the name in the new baseline. When that name is not
+  certain, the designer asks. While the baseline cannot be read, no renames are written.
 - A name that is used before and after the change, such as two swapped columns, cannot be
   declared. The designer names it; rename through a temporary name in a separate change.
 - **Compare…** opens [Schema comparison](#schema-comparison) with the baseline, the saved
-  design and the rename file. From there, **Save SQL draft…** proposes
-  `src/main/sql/migration/up` when it exists in the project, and **Use saved SQL directory**
-  hands the saved draft straight to **Schema migration plan**.
+  design and the rename file. From there, **Save migration files** writes the next version
+  of the project, and **Schema migration plan** reviews and applies it.
 
 The positions are stored beside the Schema XML, for example
 `catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the
@@ -188,6 +191,50 @@ arrangement. Tables without a stored position are placed near a related table, a
 positions of tables that are not in the file are kept. The designer asks before it
 replaces a layout file that was changed on disk or could not be read, and before it
 discards changes that are not saved.
+
+## Change the Schema step by step
+
+**Migrations > Steps** shows one change of a [project](#open-a-project) from the design to
+the new baseline, with the state of each step and a button to its screen. Each step can be
+used alone.
+
+1. **Design**: change `schemas/design` in the [Schema designer](#schema-designer).
+2. **Compare** the baseline with the design in [Schema comparison](#schema-comparison).
+3. **Check risk** runs after each comparison and shows its findings on the **Risk** tab.
+4. **Save SQL**: **Save migration files** writes the next version in `up` and `down`.
+5. **Plan and apply**: [review the plan](#build-a-schema-migration-plan), check the drift
+   when you want, and [apply](#apply-a-reviewed-schema-migration-plan) the pending versions.
+6. **Update baseline…** on the plan screen exports the database to
+   `schemas/latest/<level>.xml`, shows the SQL that still leads from there to the design, and
+   replaces `schemas/baseline/<level>.xml` after you confirm. An open design then
+   [continues from the new baseline](#schema-designer).
+
+The export has the Schemas of the design and the baseline, without rows. It leaves out the
+history tables `changelog` and `changelog_repeatable`, or the name that you set, unless the
+design or the baseline has them: otherwise the next comparison would drop them. Some
+databases change types and defaults, so remaining SQL is shown and does not block. If the
+export fails or you cancel, the baseline stays.
+
+### Results of the checks
+
+Risk and drift use `DiagnoseDdlRiskCommand` and `CheckSchemaDriftCommand` with their default
+policy. They inform; they do not prevent saving or applying.
+
+| Shown | Meaning |
+|---|---|
+| **Not checked** | Not run, or an input has changed since |
+| **Checked, no findings** | Completed, and everything could be judged |
+| Number of findings | Completed. Items that could not be judged and a failed policy are named |
+| **Check failed, state unknown** | The check itself failed, for example without a connection. The details show the cause, and you can retry |
+
+The confirmation to apply repeats both states and says when one is unknown. The drift check
+compares the connected database with the baseline of the project, or with a file that you
+choose without a project. It reads metadata only and ignores the same history tables.
+Applying a plan or changing the connection makes its result **Not checked** again.
+
+The **Gradle** tab of the comparison and **Gradle settings…** of the plan show settings for
+`generateDiffSql`, `diagnoseDdlRisk`, `migration`, `checkSchemaDrift` and `exportSchemaXml`
+with the same files. The application neither reads nor starts the build.
 
 ## Schema comparison
 
@@ -253,6 +300,15 @@ it is not automatically registered or executed as a migration. Changing either
 input clears both previews and disables their export actions. A failed save keeps
 the comparison result available for retry.
 
+**Down SQL** shows the way back, with the renames reversed. It restores the structure, not
+the data that the change deleted. If it cannot be generated, the tab says why and the
+other results stay.
+
+With a project open, **Save migration files** writes the SQL as the next version: a
+timestamp and your description, with the same name in `up` and `down`. Switch off **With
+down SQL** to leave the second file out. Existing files are never overwritten, and the version is
+higher than those in the folders. If a compared file has changed, compare again first.
+
 After saving, **Use saved SQL directory** selects the file's parent as **Up SQL
 directory** on the Schema migration plan screen. The default save name is a
 17-digit timestamp followed by `_schema_migration_draft.sql`; choose a version and
@@ -316,7 +372,8 @@ migrations and recursive directory scanning. The GUI defaults to UTF-8,
 rejection of out-of-order and non-transactional SQL. Rollback requirements,
 repeatable migrations and recursion are off by default. These are GUI defaults;
 existing command and Gradle defaults are unchanged. Custom history column
-layouts and live Schema drift checks are not exposed in this increment.
+layouts are not exposed. See [Results of the checks](#results-of-the-checks) for
+**Check drift**.
 
 The pool requests JDBC read-only connections; enforcement depends on the
 driver and database. Use an account with the necessary metadata/history read
@@ -393,7 +450,7 @@ Plans with setup/finalize directories are reviewable and savable but cannot
 be applied in the GUI: the existing plan format fingerprints their statement
 counts, not their bodies. Importing a saved plan as executable authorization
 is also not supported; build and review a connected plan in this session.
-Custom history column layouts and live Schema drift checks remain unavailable.
+Custom history column layouts remain unavailable.
 
 ## Edit migration SQL
 

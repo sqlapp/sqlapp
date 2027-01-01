@@ -19,6 +19,7 @@ final class ProjectScreens {
 	private final ProjectSession session;
 	private final ConnectionCatalog connections;
 	private final SchemaMigrationPlanPanel plan;
+	private final SchemaComparisonPanel comparison;
 	private final ProjectDefaults comparisonFiles = new ProjectDefaults();
 	private final ProjectDefaults planFolders = new ProjectDefaults();
 	private boolean projectOpened;
@@ -28,6 +29,7 @@ final class ProjectScreens {
 		this.session = session;
 		this.connections = connections;
 		this.plan = plan;
+		this.comparison = comparison;
 		comparisonFiles.add(comparison.original, () -> schemaFile(Kind.BASELINE));
 		comparisonFiles.add(comparison.target, () -> schemaFile(Kind.DESIGN));
 		comparisonFiles.add(comparison.renames, () -> session.project() == null || session.level() == null ? null
@@ -35,6 +37,10 @@ final class ProjectScreens {
 		planFolders.add(plan.upDirectory, () -> folder(Item.MIGRATION_UP));
 		planFolders.add(plan.downDirectory, () -> folder(Item.MIGRATION_DOWN));
 		comparison.setDraftDirectory(() -> folder(Item.MIGRATION_UP));
+		comparison.setMigrationFolders(() -> session.project() == null ? null
+				: new SchemaComparisonPanel.MigrationFolders(session.project().folder(),
+						session.project().path(Item.MIGRATION_UP), session.project().path(Item.MIGRATION_DOWN)));
+		plan.setProjectFiles(this::schemaFiles);
 		whenShown(comparison, comparisonFiles::refresh);
 		whenShown(plan, planFolders::refresh);
 		session.addListener(this::changed);
@@ -49,7 +55,22 @@ final class ProjectScreens {
 		});
 	}
 
+	private BaselineUpdateService.ProjectFiles schemaFiles() {
+		final SqlappProject project = session.project();
+		final String level = session.level();
+		return project == null || level == null ? null
+				: new BaselineUpdateService.ProjectFiles(project.folder(), project.schemaFile(Kind.BASELINE, level),
+						project.schemaFile(Kind.LATEST, level), project.schemaFile(Kind.DESIGN, level),
+						project.renamesFile(level));
+	}
+
 	private void changed(final Change change) {
+		fill(change);
+		comparison.projectChanged();
+		plan.projectChanged();
+	}
+
+	private void fill(final Change change) {
 		final SqlappProject project = session.project();
 		if (change == Change.PROJECT) {
 			connections.setProjectFolder(project == null ? null : project.path(Item.CONNECTIONS));

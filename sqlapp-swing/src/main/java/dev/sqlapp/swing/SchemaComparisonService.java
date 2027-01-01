@@ -4,6 +4,7 @@ package dev.sqlapp.swing;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import dev.sqlapp.data.db.command.GenerateDiffSqlCommand;
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -21,15 +22,39 @@ final class SchemaComparisonService {
 	/**
 	 * @param renames     rename declarations, or {@code null} for none
 	 * @param withoutRows whether row data in the files is left out
+	 * @param withDown    whether the SQL back to the original is generated too
 	 */
-	record Request(Path original, Path target, Path renames, boolean withoutRows) {
+	record Request(Path original, Path target, Path renames, boolean withoutRows, boolean withDown) {
+		Request(final Path original, final Path target, final Path renames, final boolean withoutRows) {
+			this(original, target, renames, withoutRows, false);
+		}
 	}
 
-	/** @param renames protected as an input file, or {@code null} */
-	record Result(Path original, Path target, Path renames, String review, String sqlDraft, int statements) {
+	/**
+	 * SQL from the target back to the original.
+	 *
+	 * @param problem why there is none, or {@code null}
+	 */
+	record Down(String sql, int statements, String problem) {
+		boolean available() {
+			return problem == null && statements > 0;
+		}
+	}
+
+	/** Names of saved migration files; {@code down} is {@code null} without one. */
+	record Saved(Path up, Path down) {
+	}
+
+	/**
+	 * @param renames protected as an input file, or {@code null}
+	 * @param inputs  hashes of the files that were compared, or {@code null}
+	 * @param down    {@code null} when it was not requested
+	 */
+	record Result(Path original, Path target, Path renames, String review, String sqlDraft, int statements,
+			List<String> inputs, Down down) {
 		Result(final Path original, final Path target, final String review, final String sqlDraft,
 				final int statements) {
-			this(original, target, null, review, sqlDraft, statements);
+			this(original, target, null, review, sqlDraft, statements, null, null);
 		}
 	}
 
@@ -99,11 +124,54 @@ final class SchemaComparisonService {
 		if (command.getSqlOperations().isEmpty()) {
 			text.append("-- No Schema changes.\n");
 		}
+		final var inputs = new java.util.ArrayList<>(List.of(beforeInput.fingerprint(), afterInput.fingerprint()));
+		if (renamesFingerprint != null)
+			inputs.add(renamesFingerprint);
+		final String hashes = "-- Before: " + beforeInput.fingerprint() + "\n-- After: " + afterInput.fingerprint()
+				+ (renamesFingerprint == null ? "" : "\n-- Renames: " + renamesFingerprint) + "\n\n";
+		final Draft up = draft(command, dialect,
+				"-- sqlapp Schema migration SQL draft\n"
+						+ "-- Review destructive changes, delimiters, transactions and rollback before use.\n" + hashes
+						+ notes);
+		return new Result(beforeInput.file(), afterInput.file(), request.renames(), text.toString(), up.sql(),
+				up.statements(), List.copyOf(inputs),
+				request.withDown() && up.statements() > 0 ? down(request, inputs, dialect, hashes) : null);
+	}
+
+	private record Draft(String sql, int statements) {
+	}
+
+	/** A problem with the way back does not hide the SQL of the change itself. */
+	private Down down(final Request request, final List<String> inputs, final Dialect dialect, final String hashes) {
+		try {
+			// Applying renames changes the models, so the files are read again.
+			final var before = read(request.original(), request.withoutRows());
+			final var after = read(request.target(), request.withoutRows());
+			if (!inputs.subList(0, 2).equals(List.of(before.fingerprint(), after.fingerprint())))
+				throw new IOException("A file changed during the comparison. Compare again.");
+			final var command = new GenerateDiffSqlCommand();
+			command.setOriginal(before.root());
+			command.setTarget(after.root());
+			if (request.renames() != null) {
+				command.setRenameDetection(RenameDetection.EXPLICIT);
+				command.setRenamesFile(request.renames().toFile());
+			}
+			command.swap();
+			command.run();
+			final Draft draft = draft(command, dialect,
+					"-- sqlapp Schema migration down SQL draft\n"
+							+ "-- Restores the structure, not the data that the change deleted. Review before use.\n"
+							+ hashes);
+			return new Down(draft.sql(), draft.statements(),
+					draft.statements() == 0 ? "The way back needs no SQL statement." : null);
+		} catch (final IOException | RuntimeException e) {
+			return new Down("", 0, java.util.Objects.toString(e.getMessage(), e.getClass().getSimpleName()));
+		}
+	}
+
+	private static Draft draft(final GenerateDiffSqlCommand command, final Dialect dialect, final String header) {
 		final var writer = new java.io.StringWriter();
-		writer.write("-- sqlapp Schema migration SQL draft\n"
-				+ "-- Review destructive changes, delimiters, transactions and rollback before use.\n" + "-- Before: "
-				+ beforeInput.fingerprint() + "\n-- After: " + afterInput.fingerprint()
-				+ (renamesFingerprint == null ? "" : "\n-- Renames: " + renamesFingerprint) + "\n\n" + notes);
+		writer.write(header);
 		final var operations = command.getSqlOperations().stream().filter(operation -> operation.getSqlText() != null)
 				.toList();
 		for (final var operation : operations) {
@@ -131,7 +199,7 @@ final class SchemaComparisonService {
 				&& (operation.getSqlType() == null || operation.getSqlType().isSql())).count();
 		if (statements == 0)
 			writer.write("-- No Schema changes.\n");
-		return new Result(beforeInput.file(), afterInput.file(), request.renames(), text.toString(), writer.toString(), statements);
+		return new Draft(writer.toString(), statements);
 	}
 
 	void save(final Result result, final Path destination, final boolean sqlDraft) throws IOException {
@@ -152,6 +220,98 @@ final class SchemaComparisonService {
 	static String defaultSqlDraftName() {
 		return java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMddHHmmssSSS"))
 				+ "_schema_migration_draft.sql";
+	}
+
+	/**
+	 * Saves the SQL as a version of the migration. The up and the down file have the
+	 * same name. Nothing is overwritten.
+	 *
+	 * @param down folder for the way back, or {@code null} for none
+	 */
+	Saved saveMigration(final Result result, final Path up, final Path down, final String description)
+			throws IOException {
+		if (result.statements() == 0)
+			throw new IllegalArgumentException("No SQL statements are available to save.");
+		checkInputs(result);
+		final boolean withDown = down != null && result.down() != null && result.down().available();
+		if (withDown && up.toAbsolutePath().normalize().equals(down.toAbsolutePath().normalize()))
+			throw new IllegalArgumentException("The project uses one folder for up and down SQL: " + up);
+		final String name = version(up, down) + "_" + fileDescription(description) + ".sql";
+		Files.createDirectories(up);
+		final Path upFile = up.resolve(name);
+		Path downFile = null;
+		if (withDown) {
+			Files.createDirectories(down);
+			// First, because a down file without its up file is never applied.
+			downFile = create(down.resolve(name), result.down().sql());
+		}
+		try {
+			create(upFile, result.sqlDraft());
+		} catch (final IOException | RuntimeException e) {
+			if (downFile != null)
+				Files.deleteIfExists(downFile);
+			throw e;
+		}
+		return new Saved(upFile, downFile);
+	}
+
+	private static Path create(final Path file, final String text) throws IOException {
+		Files.createFile(file);
+		try {
+			return Files.writeString(file, text);
+		} catch (final IOException e) {
+			Files.deleteIfExists(file);
+			throw e;
+		}
+	}
+
+	private static void checkInputs(final Result result) throws IOException {
+		if (result.inputs() == null)
+			return;
+		final var files = new java.util.ArrayList<>(List.of(result.original(), result.target()));
+		if (result.renames() != null)
+			files.add(result.renames());
+		for (int i = 0; i < files.size(); i++)
+			if (!Files.isRegularFile(files.get(i))
+					|| !result.inputs().get(i).equals(SchemaXmlInput.fingerprint(Files.readAllBytes(files.get(i)))))
+				throw new IllegalArgumentException(
+						files.get(i).getFileName() + " changed after the comparison. Compare again before saving.");
+	}
+
+	/**
+	 * A timestamp in seconds as in hand-written files. It is higher than every
+	 * version in the folders, because a lower one is out of order.
+	 */
+	private static String version(final Path up, final Path down) throws IOException {
+		long highest = 0;
+		for (final Path folder : java.util.Arrays.asList(up, down)) {
+			if (folder == null || !Files.isDirectory(folder))
+				continue;
+			try (var files = Files.list(folder)) {
+				for (final Path file : files.toList()) {
+					final var matcher = VERSION.matcher(file.getFileName().toString());
+					if (matcher.matches())
+						highest = Math.max(highest, Long.parseLong(matcher.group(1)));
+				}
+			}
+		}
+		final var now = java.time.LocalDateTime.now();
+		for (final String pattern : List.of("yyyyMMddHHmmss", "yyyyMMddHHmmssSSS")) {
+			final String version = now.format(java.time.format.DateTimeFormatter.ofPattern(pattern));
+			if (Long.parseLong(version) > highest)
+				return version;
+		}
+		return String.valueOf(Math.addExact(highest, 1));
+	}
+
+	private static final java.util.regex.Pattern VERSION = java.util.regex.Pattern.compile("([0-9]{1,18})_.*\\.sql");
+
+	static String fileDescription(final String description) {
+		final String name = description == null ? ""
+				: description.strip().replaceAll("[^\\p{L}\\p{M}\\p{N}]+", "_").replaceAll("^_+|_+$", "");
+		if (name.isEmpty())
+			throw new IllegalArgumentException("Enter a description for the file name, for example create_customer.");
+		return name.length() > 100 ? name.substring(0, 100) : name;
 	}
 
 	Path migrationDirectory(final Result result, final Path savedDraft) throws IOException {
