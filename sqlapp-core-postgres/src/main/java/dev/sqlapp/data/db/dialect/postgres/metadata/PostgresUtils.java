@@ -233,7 +233,7 @@ public class PostgresUtils extends ReaderUtils {
 			final String writtenSchema = java.util.Objects.equals(ownerSchema, effSchema) ? null : effSchema;
 			column.setTypeStructure(dev.sqlapp.data.schemas.TypeStructure.namedType(writtenSchema, effName));
 			column.setDataType(dev.sqlapp.data.db.datatype.DataType.OTHER);
-			column.setLength((Long) null).setOctetLength((Long) null).setScale(null);
+			column.setLength((Long) null).setScale(null);
 			column.setArrayDimension(isArray ? arrayDimension : 0);
 		}
 	}
@@ -251,7 +251,7 @@ public class PostgresUtils extends ReaderUtils {
 			return;
 		}
 		column.setDataType(dev.sqlapp.data.db.datatype.DataType.DOMAIN);
-		column.setLength((Long) null).setOctetLength((Long) null).setScale(null);
+		column.setLength((Long) null).setScale(null);
 		column.setArrayDimension(arrayDimension);
 	}
 

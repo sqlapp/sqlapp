@@ -103,12 +103,12 @@ public class Db2TypeColumnReader extends TypeColumnReader {
 					obj.setDomainName(productDataType).setDomainSchemaName(writtenSchema)
 							.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME);
 					obj.setDataType(dev.sqlapp.data.db.datatype.DataType.DOMAIN);
-					obj.setLength((Long) null).setOctetLength((Long) null).setScale(null);
+					obj.setLength((Long) null).setScale(null);
 				} else if ("C".equals(metatype) || "F".equals(metatype) || "R".equals(metatype)) {
 					obj.setTypeStructure(
 							dev.sqlapp.data.schemas.TypeStructure.namedType(writtenSchema, productDataType));
 					obj.setDataType(dev.sqlapp.data.db.datatype.DataType.OTHER);
-					obj.setLength((Long) null).setOctetLength((Long) null).setScale(null);
+					obj.setLength((Long) null).setScale(null);
 				}
 			}
 		}

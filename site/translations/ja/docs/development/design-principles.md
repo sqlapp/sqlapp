@@ -84,7 +84,7 @@
 ## データ型と値の意味 {#data-type-and-value-semantics}
 
 - `Column.length`はDB自身の意味に従います。型とDBによって文字数またはバイト数です。
-  バイト数は別に`octetLength`へ保持します。(2026-11)
+  Schemaモデルはバイト数を別に保持しません。宣言されたサイズは必ず`length`に入れます。(2027-01)
 - `TIME WITH TIME ZONE`と`TIMESTAMP WITH TIME ZONE`の値は`OffsetTime`と`OffsetDateTime`で、
   全Dialect共通のcoreで扱います。タイムゾーン情報のない値はUTC固定ではなくJVM既定の
   タイムゾーンで解釈し、その設定は変更できるようにしておきます。

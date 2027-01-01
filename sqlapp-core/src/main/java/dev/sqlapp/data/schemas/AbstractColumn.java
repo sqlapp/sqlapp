@@ -85,8 +85,6 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	private boolean notNull = (Boolean) SchemaProperties.NOT_NULL.getDefaultValue();
 	/** 最大長 */
 	private Long length = null;
-	/** 項目のOctet長 */
-	private Long octetLength = null;
 	/** カラムの文字列のセマンティックス */
 	@SuppressWarnings("unused")
 	private CharacterSemantics characterSemantics = (CharacterSemantics) SchemaProperties.CHARACTER_SEMANTICS
@@ -255,9 +253,6 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 				if (!equals(SchemaProperties.LENGTH, val, equalsHandler)) {
 					return false;
 				}
-				if (!equals(SchemaProperties.OCTET_LENGTH, val, equalsHandler)) {
-					return false;
-				}
 			}
 			// isFixedScale() means "the type has a scale", as in writeXml.
 			if (this.getDataType() == null || this.getDataType().isFixedScale() || this.getDataType().isInterval()) {
@@ -402,39 +397,6 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 	@Override
 	public T setLength(Number maxLength) {
 		this.length = Converters.standard().convertObject(maxLength, Long.class);
-		return instance();
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see dev.sqlapp.data.schemas.LengthProperties#getOctetLength()
-	 */
-	@Override
-	public Long getOctetLength() {
-		return octetLength;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see dev.sqlapp.data.schemas.LengthProperties#setOctetLength(long)
-	 */
-	@Override
-	public T setOctetLength(long octetLength) {
-		this.octetLength = octetLength;
-		return instance();
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see
-	 * dev.sqlapp.data.schemas.LengthProperties#setOctetLength(java.lang.Number)
-	 */
-	@Override
-	public T setOctetLength(Number octetLength) {
-		this.octetLength = Converters.standard().convertObject(octetLength, Long.class);
 		return instance();
 	}
 
@@ -741,7 +703,6 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		builder.add(SchemaProperties.NOT_NULL, this.isNotNull());
 		if (this.getDataType() == null || this.getDataType().isFixedSize() || this.getDataType().isInterval()) {
 			builder.add(SchemaProperties.LENGTH, this.getLength());
-			builder.add(SchemaProperties.OCTET_LENGTH, this.getOctetLength());
 		}
 		if (this.getDataType() == null || this.getDataType().isFixedScale() || this.getDataType().isInterval()) {
 			builder.add(SchemaProperties.SCALE, this.getScale());
@@ -785,9 +746,6 @@ public abstract class AbstractColumn<T extends AbstractColumn<T>> extends Abstra
 		stax.writeAttribute(SchemaProperties.DATA_TYPE_NAME.getLabel(), this.getDataTypeName());
 		if (this.getDataType() == null || this.getDataType().isFixedSize() || this.getDataType().isInterval()) {
 			stax.writeAttribute(SchemaProperties.LENGTH.getLabel(), getLength());
-			if (!CommonUtils.eq(this.getLength(), getOctetLength())) {
-				stax.writeAttribute(SchemaProperties.OCTET_LENGTH.getLabel(), getOctetLength());
-			}
 		}
 		if (this.getDataType() == null || this.getDataType().isFixedScale() || this.getDataType().isInterval()) {
 			stax.writeAttribute(SchemaProperties.SCALE.getLabel(), getScale());

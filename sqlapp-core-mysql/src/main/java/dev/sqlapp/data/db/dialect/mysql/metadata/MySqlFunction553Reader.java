@@ -64,7 +64,6 @@ public class MySqlFunction553Reader extends MySqlFunctionReader {
 			productDataType = getString(rs, "DATA_TYPE");
 		}
 		long maxLength = rs.getLong("CHARACTER_MAXIMUM_LENGTH");
-		long octetLength = rs.getLong("CHARACTER_OCTET_LENGTH");
 		long numericPrecision = rs.getLong("NUMERIC_PRECISION");
 		Integer numericScale = getInteger(rs, "NUMERIC_SCALE");
 		obj.getReturning().setCharacterSet(getString(rs, CHARACTER_SET_NAME));
@@ -72,7 +71,6 @@ public class MySqlFunction553Reader extends MySqlFunctionReader {
 		obj.getReturning().setDataTypeName(productDataType);
 		this.getDialect().setDbType(productDataType, CommonUtils.notZero(maxLength, numericPrecision), numericScale,
 				obj.getReturning());
-		obj.getReturning().setOctetLength(octetLength);
 		if (obj.getReturning().getDataType() == DataType.ENUM || obj.getReturning().getDataType() == DataType.SET) {
 			// FunctionReturning has no value-list property; retain executable type SQL.
 			obj.getReturning().setDefinition(productDataType);

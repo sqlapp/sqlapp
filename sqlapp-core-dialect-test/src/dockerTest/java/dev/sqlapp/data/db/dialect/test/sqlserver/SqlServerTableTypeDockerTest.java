@@ -52,7 +52,6 @@ class SqlServerTableTypeDockerTest {
 				var type = types.stream().filter(t -> NAME.equals(t.getName())).findFirst().orElseThrow();
 				assertEquals(List.of("z", "a", "moment", "id", "ratio", "memo"), type.getColumns().stream().map(col -> col.getName()).toList());
 				assertFalse(type.getColumns().get("z").isNotNull()); assertEquals(16L, type.getColumns().get("z").getLength());
-				assertEquals(32L, type.getColumns().get("z").getOctetLength());
 				assertEquals(35L, type.getColumns().get("a").getLength()); assertEquals(9, type.getColumns().get("a").getScale());
 				assertTrue(type.getColumns().get("a").isNotNull());
 				assertEquals(0L, type.getColumns().get("moment").getLength());

@@ -362,7 +362,7 @@ type consumers must be restored separately; no implicit public grant is added.
 Per-type ownership overrides and permissions are not read or replayed here.
 
 The model keeps the base type, character length, numeric precision/scale and
-nullability. Native byte length is supplemental octetLength. MAX types are read
+nullability. MAX types are read
 with the shared native size representation. TIME/DATETIME2/DATETIMEOFFSET use
 length for fractional precision (including zero), and require 2008+. The reader
 fetches all requested aliases in one joined query; schema/name filters are bound

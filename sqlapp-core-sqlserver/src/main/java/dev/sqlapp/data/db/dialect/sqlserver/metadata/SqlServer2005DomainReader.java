@@ -95,7 +95,6 @@ public class SqlServer2005DomainReader extends DomainReader {
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setCollation(getString(rs, COLLATION_NAME));
-		obj.setOctetLength(byteLength);
 		obj.getSpecifics().put("base_type_name", productDataType);
 		setSpecifics(rs, "rule_name", obj);
 		setSpecifics(rs, "default_name", obj);

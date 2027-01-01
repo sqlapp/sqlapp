@@ -19,7 +19,6 @@
 
 package dev.sqlapp.data.schemas;
 
-import static dev.sqlapp.util.CommonUtils.eq;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
 import java.util.List;
@@ -53,8 +52,6 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 	private String name = null;
 	/** 最大長 */
 	private Long maxLength = null;
-	/** 項目のOctet長 */
-	private Long octetLength = null;
 	/** カラムの文字列のセマンティックス */
 	private CharacterSemantics characterSemantics = null;
 	/** java.sql.Types(VARCHAR,CHAR…) */
@@ -206,9 +203,6 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 		if (!equals(SchemaProperties.LENGTH, val, equalsHandler)) {
 			return false;
 		}
-		if (!equals(SchemaProperties.OCTET_LENGTH, val, equalsHandler)) {
-			return false;
-		}
 		if (!equals(SchemaProperties.CHARACTER_SEMANTICS, val, equalsHandler)) {
 			return false;
 		}
@@ -273,42 +267,6 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 		return instance();
 	}
 
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see dev.sqlapp.data.schemas.LengthProperties#getOctetLength()
-	 */
-	@Override
-	public Long getOctetLength() {
-		if (octetLength != null && this.getLength() != null && this.getLength().longValue() > 0) {
-			return this.getLength();
-		}
-		return octetLength;
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see dev.sqlapp.data.schemas.LengthProperties#setOctetLength(long)
-	 */
-	@Override
-	public FunctionReturning setOctetLength(long octetLength) {
-		this.octetLength = octetLength;
-		return instance();
-	}
-
-	/*
-	 * (non-Javadoc)
-	 * 
-	 * @see
-	 * dev.sqlapp.data.schemas.LengthProperties#setOctetLength(java.lang.Number)
-	 */
-	@Override
-	public FunctionReturning setOctetLength(Number octetLength) {
-		this.octetLength = Converters.standard().convertObject(octetLength, Long.class);
-		return instance();
-	}
-
 	/**
 	 * @return the dialect
 	 */
@@ -368,7 +326,6 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 		builder.add(SchemaProperties.DATA_TYPE_NAME, this.getDataTypeName());
 		builder.add(SchemaProperties.LENGTH, this.maxLength);
 		builder.add(SchemaProperties.SCALE, this.getScale());
-		builder.add(SchemaProperties.OCTET_LENGTH, this.getOctetLength());
 		builder.add(SchemaProperties.CHARACTER_SEMANTICS.getLabel(), this.getCharacterSemantics());
 		builder.add(SchemaProperties.CHARACTER_SET.getLabel(), this.getCharacterSet());
 		builder.add(SchemaProperties.COLLATION.getLabel(), this.getCollation());
@@ -394,9 +351,6 @@ public class FunctionReturning extends AbstractDbObject<FunctionReturning>
 		stax.writeAttribute(SchemaProperties.DATA_TYPE.getLabel(), this.getDataType());
 		stax.writeAttribute(SchemaProperties.DATA_TYPE_NAME.getLabel(), this.getDataTypeName());
 		stax.writeAttribute(SchemaProperties.LENGTH.getLabel(), getLength());
-		if (!eq(this.getLength(), getOctetLength())) {
-			stax.writeAttribute(SchemaProperties.OCTET_LENGTH.getLabel(), getOctetLength());
-		}
 		stax.writeAttribute(SchemaProperties.SCALE.getLabel(), getScale());
 		writeCharacterSemantics(stax);
 		writeCharacterSetName(stax);

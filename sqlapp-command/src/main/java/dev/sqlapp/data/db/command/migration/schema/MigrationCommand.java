@@ -615,9 +615,6 @@ public class MigrationCommand extends AbstractSqlCommand implements NoTransactio
 				if (SchemaProperties.LENGTH.getLabel().equals(propertyName)) {
 					return true;
 				}
-				if (SchemaProperties.OCTET_LENGTH.getLabel().equals(propertyName)) {
-					return true;
-				}
 				if (SchemaProperties.SPECIFICS.getLabel().equals(propertyName)) {
 					return true;
 				}

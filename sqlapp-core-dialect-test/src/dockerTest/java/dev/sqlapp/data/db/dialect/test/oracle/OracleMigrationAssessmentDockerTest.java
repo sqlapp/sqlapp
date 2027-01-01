@@ -87,11 +87,11 @@ class OracleMigrationAssessmentDockerTest {
 					.setCharacterSet("AL32UTF8");
 			final var table = new Table("MIGRATION_CHARSET_TEST");
 			table.getColumns().add(new Column("TEXT_VALUE").setDataType(DataType.VARCHAR).setLength(20)
-					.setOctetLength(20).setCharacterSemantics(CharacterSemantics.Byte));
+					.setCharacterSemantics(CharacterSemantics.Byte));
 			table.getColumns().add(new Column("TEXT_CHAR_VALUE").setDataType(DataType.VARCHAR).setLength(20)
-					.setOctetLength(80).setCharacterSemantics(CharacterSemantics.Char));
+					.setCharacterSemantics(CharacterSemantics.Char));
 			table.getColumns().add(new Column("NATIONAL_VALUE").setDataType(DataType.NVARCHAR).setLength(20)
-					.setOctetLength(40).setCharacterSemantics(CharacterSemantics.Char));
+					.setCharacterSemantics(CharacterSemantics.Char));
 			schema.getTables().add(table);
 			final var schemaFile = directory.resolve("oracle-source.xml").toFile();
 			schema.writeXml(schemaFile);
@@ -168,7 +168,7 @@ class OracleMigrationAssessmentDockerTest {
 		final var schema = new Schema(owner).setProductName("Oracle").setProductMajorVersion(10)
 				.setProductMinorVersion(2).setCharacterSet("JA16SJIS");
 		final var table = new Table("MIGRATION_CHARSET_TEST");
-		table.getColumns().add(new Column("TEXT_VALUE").setDataType(DataType.VARCHAR).setLength(20).setOctetLength(20)
+		table.getColumns().add(new Column("TEXT_VALUE").setDataType(DataType.VARCHAR).setLength(20)
 				.setCharacterSemantics(CharacterSemantics.Byte));
 		schema.getTables().add(table);
 		final var schemaFile = directory.resolve("oracle-10g-ja16sjis-source.xml").toFile();

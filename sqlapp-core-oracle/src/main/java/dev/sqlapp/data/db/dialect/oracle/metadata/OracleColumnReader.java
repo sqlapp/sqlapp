@@ -121,7 +121,8 @@ public class OracleColumnReader extends ColumnReader {
 		boolean nullable = "Y".equalsIgnoreCase(getString(rs, "NULLABLE"));
 		Column column = new Column(column_name);
 		column.setNullable(nullable);
-		this.getDialect().setDbType(productDataType, max_length != null && max_length > 0 ? max_length : precision,
+		this.getDialect().setDbType(productDataType,
+				OracleMetadataUtils.declaredLength(productDataType, max_length, precision, getLong(rs, "DATA_LENGTH")),
 				scale, column);
 		if ("NUMBER".equalsIgnoreCase(productDataType))
 			column.setLength(precision).setScale(scale);
@@ -134,7 +135,6 @@ public class OracleColumnReader extends ColumnReader {
 		if (collectionKind != null)
 			column.getSpecifics().put(OracleIntervalCollections.KIND, collectionKind);
 		column.setDefaultValue(dataDefault);
-		column.setOctetLength(rs.getLong("DATA_LENGTH"));
 		column.setSchemaName(getString(rs, "OWNER"));
 		column.setTableName(getString(rs, TABLE_NAME));
 		// column.setRemarks(getString(rs, "COMMENTS"));

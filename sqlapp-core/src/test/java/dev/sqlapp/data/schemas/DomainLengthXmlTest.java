@@ -12,14 +12,25 @@ class DomainLengthXmlTest {
 	void retainsSourceSizesForDomainsAndArrayDomains() throws Exception {
 		for (DataType dataType : List.of(DataType.BLOB, DataType.CLOB, DataType.NCLOB, DataType.DECIMALFLOAT,
 				DataType.DATALINK)) {
-			Domain domain = new Domain("D").setDataType(dataType).setLength(34L).setOctetLength(68L);
+			Domain domain = new Domain("D").setDataType(dataType).setLength(34L);
 			domain.setArrayDimension(1).setArrayDimensionUpperBound(17);
 			Domain restored = SchemaUtils.readXml(new StringReader(domain.asXml()));
 			assertEquals(34L, restored.getLength(), dataType.toString());
-			assertEquals(68L, restored.getOctetLength(), dataType.toString());
 			assertEquals(17, restored.getArrayDimensionUpperBound());
 			assertEquals(34L, domain.clone().getLength());
 		}
+	}
+
+	@Test
+	void readsXmlWrittenWithTheRemovedOctetLength() throws Exception {
+		Table table = new Table("T");
+		table.getColumns().add(new Column("C").setDataType(DataType.NVARCHAR).setLength(34L));
+		String xml = table.asXml();
+		String old = xml.replace("length=\"34\"", "length=\"34\" octetLength=\"68\"");
+		assertNotEquals(xml, old);
+		Table restored = SchemaUtils.readXml(new StringReader(old));
+		assertEquals(34L, restored.getColumns().get("C").getLength());
+		assertEquals(xml, restored.asXml());
 	}
 
 	@Test

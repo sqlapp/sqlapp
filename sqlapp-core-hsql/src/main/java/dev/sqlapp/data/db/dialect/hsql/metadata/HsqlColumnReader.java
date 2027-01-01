@@ -143,8 +143,6 @@ public class HsqlColumnReader extends ColumnReader {
 		obj.setCatalogName(getString(rs, TABLE_CATALOG));
 		obj.setSchemaName(getString(rs, TABLE_SCHEMA));
 		obj.setTableName(getString(rs, TABLE_NAME));
-		// int char_octet_maxlength=rs.getInt("CHARACTER_OCTET_LENGTH");
-		// column.setOctetLength(char_octet_maxlength);
 		obj.setRemarks(getString(rs, "COMMENT"));
 		return obj;
 	}

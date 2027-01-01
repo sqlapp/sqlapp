@@ -102,8 +102,8 @@ is to convert whenever a reasonable value exists rather than reject input.
 ## Data type and value semantics
 
 - `Column.length` follows the database's own semantics: characters or bytes,
-  depending on the type and database. Byte counts are stored separately in
-  `octetLength`. (2026-11)
+  depending on the type and database. The Schema model does not keep a separate
+  byte count; a declared size must be in `length`. (2027-01)
 - `TIME WITH TIME ZONE` and `TIMESTAMP WITH TIME ZONE` values are `OffsetTime` and
   `OffsetDateTime`, handled in shared core for all dialects. Values without zone
   information are interpreted in the JVM default time zone, which must remain

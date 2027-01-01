@@ -422,11 +422,11 @@ one of two targets:
 | `dev/sqlapp/data/db/metadata/MetadataReader.java` | 674, 694, 745, 784, 806, 826, 983 | 7 | `Standard` | Catalog metadata extraction (`String`/`Boolean`) |
 | `dev/sqlapp/data/db/metadata/ReaderUtils.java` | 33, 44 | 2 | `Standard` | Catalog metadata helpers (`Boolean`/`Integer`) |
 | `dev/sqlapp/data/parameter/ParametersContext.java` | 57 | 1 | `Configured` | User SQL/template parameter conversion |
-| `dev/sqlapp/data/schemas/AbstractColumn.java` | 382, 415, 680 | 3 | `Standard` | Schema model `length`/`octetLength`/`scale` |
+| `dev/sqlapp/data/schemas/AbstractColumn.java` | 382, 680 | 2 | `Standard` | Schema model `length`/`scale` |
 | `dev/sqlapp/data/schemas/Column.java` | 249, 271 | 2 | `Standard` | Used by `LiteralSyntax`, `DefaultBulkMigrationKeysetCodec`, and `BulkMigrationHash` |
 | `dev/sqlapp/data/schemas/DbInfo.java` | 50 | 1 | `Standard` | Schema specifics/statistics map lookup |
 | `dev/sqlapp/data/schemas/Difference.java` | 55, 80, 102, 124 | 4 | `Standard` | Schema diff property value coercion |
-| `dev/sqlapp/data/schemas/FunctionReturning.java` | 272, 308, 344 | 3 | `Standard` | Schema model `maxLength`/`octetLength`/`scale` |
+| `dev/sqlapp/data/schemas/FunctionReturning.java` | 272, 344 | 2 | `Standard` | Schema model `maxLength`/`scale` |
 | `dev/sqlapp/data/schemas/PartitionFunction.java` | 220, 253, 310, 432, 433 | 5 | `Standard` | Schema model length/scale and partition boundary comparison |
 | `dev/sqlapp/data/schemas/SchemaObjectProperties.java` | 4221 | 1 | `Standard` | Schema XML/property serialization |
 | `dev/sqlapp/data/schemas/SchemaProperties.java` | 7853, 7854 | 2 | `Standard` | Schema property deep copy (`clone()`) |

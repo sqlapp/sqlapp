@@ -570,7 +570,7 @@ final class SchemaEditor {
 	}
 
 	private static final List<SchemaProperties> TYPE_PROPERTIES = List.of(SchemaProperties.DATA_TYPE_NAME,
-			SchemaProperties.DATA_TYPE, SchemaProperties.LENGTH, SchemaProperties.OCTET_LENGTH, SchemaProperties.SCALE,
+			SchemaProperties.DATA_TYPE, SchemaProperties.LENGTH, SchemaProperties.SCALE,
 			SchemaProperties.IDENTITY, SchemaProperties.CHARACTER_SEMANTICS, SchemaProperties.ARRAY_DIMENSION,
 			SchemaProperties.ARRAY_DIMENSION_LOWER_BOUND, SchemaProperties.ARRAY_DIMENSION_UPPER_BOUND,
 			SchemaProperties.VALUES, SchemaProperties.TYPE_STRUCTURE, SchemaProperties.VECTOR_ELEMENT_DATA_TYPE,
@@ -613,7 +613,6 @@ final class SchemaEditor {
 		column.setArrayDimension(0);
 		column.setLength((Number) null);
 		column.setScale((Number) null);
-		column.setOctetLength((Number) null);
 		dialect.setDbType(text, null, null, column);
 		final DataType after = column.getDataType();
 		if (after == DataType.OTHER) {

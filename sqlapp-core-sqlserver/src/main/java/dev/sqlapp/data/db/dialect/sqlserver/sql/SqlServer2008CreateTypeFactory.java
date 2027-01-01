@@ -19,7 +19,7 @@ public class SqlServer2008CreateTypeFactory extends AbstractCreateNamedObjectFac
 			DataType.DATE, DataType.TIME, DataType.DATETIME, DataType.SMALLDATETIME, DataType.TIMESTAMP,
 			DataType.TIMESTAMP_WITH_TIMEZONE, DataType.SQLXML);
 	private static final Set<String> COLUMN_PROPERTIES = Set.of("dataType", "dataTypeName", "length", "scale",
-			"octetLength", "notNull", "identity", "identityStartValue", "identityStep", "collation", "defaultValue", "ordinal");
+			"notNull", "identity", "identityStartValue", "identityStep", "collation", "defaultValue", "ordinal");
 
 	@Override
 	protected void addCreateObject(Type type, SqlServerSqlBuilder builder) {

@@ -7,6 +7,17 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Byte length removed from the Schema model
+
+- `octetLength` is removed from columns, arguments, function return types, domains and
+  partition functions, with `SchemaProperties.OCTET_LENGTH`, `OctetLengthProperty` and the
+  Schema `LengthProperties` interface. Use `length`. Schema XML no longer contains the
+  attribute; the attribute in an existing file is ignored.
+- Oracle `RAW` columns and domains now have their size in `length`. Before, `RAW(16)` was
+  generated as `RAW(0)`, and a changed size was not reported as a difference. Export Oracle
+  Schema XML again if it contains `RAW`: a file written before has no `length` for it.
+- The Oracle character set assessment compares only the character length with the database.
+
 ## Test data generator: generator column and data locale
 
 Generator configurations have three new optional settings: `locale` and `filter` on the

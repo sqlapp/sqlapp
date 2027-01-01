@@ -2441,54 +2441,6 @@ public enum SchemaProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
-	OCTET_LENGTH() {
-		@Override
-		public final Class<?> getPropertyClass() {
-			return OctetLengthProperty.class;
-		}
-
-		@Override
-		public Class<?> getValueClass() {
-			return Long.class;
-		}
-
-		@Override
-		public boolean isInstanceof(final Object obj) {
-			return obj instanceof OctetLengthProperty;
-		}
-
-		@Override
-		public final SchemaProperties getDependent() {
-			return LENGTH;
-		}
-
-		@Override
-		public boolean isEnabled(final Object obj) {
-			final SchemaProperties dependent = getDependent();
-			if (dependent != null && dependent.isInstanceof(obj)) {
-				final Long maxLength = (Long) dependent.getValue(obj);
-				if (!CommonUtils.eq(maxLength, this.getValue(obj))) {
-					return true;
-				}
-				return dependent.isEnabled(obj);
-			}
-			return false;
-		}
-
-		@Override
-		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((OctetLengthProperty<?>) obj).setOctetLength(converters.convertObject(value, Long.class));
-			return true;
-		}
-
-		@Override
-		public Long getValue(final Object obj) {
-			if (isGetterInstanceof(obj)) {
-				return ((OctetLengthProperty<?>) obj).getOctetLength();
-			}
-			return null;
-		}
-	},
 	PRECISION() {
 		@Override
 		public final Class<?> getPropertyClass() {

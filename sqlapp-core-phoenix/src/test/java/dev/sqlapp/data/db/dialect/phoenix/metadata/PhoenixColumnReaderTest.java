@@ -125,7 +125,6 @@ class PhoenixColumnReaderTest {
 		assertEquals(1, column.getArrayDimension());
 		assertEquals(10, column.getArrayDimensionUpperBound());
 		assertEquals("column comment", column.getRemarks());
-		assertNull(column.getOctetLength());
 		final var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 		registry.getOptions().setQuateColumnName(true);
 		final String sql = registry.createSql(restored, SqlType.CREATE).get(0).getSqlText();

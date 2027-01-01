@@ -1603,7 +1603,6 @@ class FirebirdSchemaRoundTripTest {
 		assertTrue(original.getColumns().get("LABEL").getDomain().isNotNull());
 		assertFalse(original.getColumns().get("OPTIONAL_VALUE").isNotNull());
 		assertEquals(12L, original.getColumns().get("LABEL").getLength());
-		assertEquals(48L, original.getColumns().get("LABEL").getOctetLength());
 		assertNull(original.getColumns().get("LABEL").getDefaultValue());
 		assertEquals("'fallback'", original.getColumns().get("LABEL").getDomain().getDefaultValue());
 		statement.execute("DROP TABLE FB_TYPES");
@@ -1663,7 +1662,6 @@ class FirebirdSchemaRoundTripTest {
 		assertEquals(2, original.getColumns().get("MATRIX").getArrayDimension());
 		assertEquals("-2:-1,3:5", original.getColumns().get("MATRIX").getSpecifics().get("firebird.array.bounds"));
 		assertEquals("ISO8859_1", original.getColumns().get("LATIN_VALUE").getCharacterSet());
-		assertEquals(10L, original.getColumns().get("LATIN_VALUE").getOctetLength());
 		statement.execute("DROP TABLE FB_ADVANCED");
 		execute(statement, dialect, original, SqlType.CREATE);
 		var recreated = reader.getAllFull(connection).get(0);

@@ -375,12 +375,10 @@ class SchemaDeclarationTest {
 	@Test
 	void statedTypeReplacesTheWholeOldType() {
 		final SchemaDeclarationResult first = initial();
-		table(first.candidate(), "emp").getColumns().get("name").setOctetLength(200);
 		final Table emp = table(SchemaDeclaration.builder().declare(Retyped.class).build()
 				.compile(first.candidate(), first.managedScope()).candidate(), "emp");
 		assertEquals(DataType.NVARCHAR, emp.getColumns().get("name").getDataType());
 		assertEquals(60L, emp.getColumns().get("name").getLength());
-		assertNull(emp.getColumns().get("name").getOctetLength());
 		assertNull(emp.getColumns().get("status").getDefaultValue());
 		assertError(errors(SchemaDeclaration.builder().declare(RetypedWithoutLength.class), first.candidate(),
 				first.managedScope()), ".name", "needs length");

@@ -145,7 +145,7 @@ public class PostgresAlterTableFactory extends AbstractAlterTableFactory<Postgre
 
 	private static final Set<String> TYPE_PROPERTIES = Set.of(SchemaProperties.DATA_TYPE.getLabel(),
 			SchemaProperties.DATA_TYPE_NAME.getLabel(), SchemaProperties.LENGTH.getLabel(),
-			SchemaProperties.OCTET_LENGTH.getLabel(), SchemaProperties.SCALE.getLabel(),
+			SchemaProperties.SCALE.getLabel(),
 			SchemaProperties.ARRAY_DIMENSION.getLabel(), SchemaProperties.ARRAY_DIMENSION_LOWER_BOUND.getLabel(),
 			SchemaProperties.ARRAY_DIMENSION_UPPER_BOUND.getLabel(), "domainName", "domain",
 			SchemaProperties.COLLATION.getLabel());

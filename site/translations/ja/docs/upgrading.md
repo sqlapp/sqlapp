@@ -4,6 +4,16 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## Schemaモデルからのバイト長の削除 {#byte-length-removed-from-the-schema-model}
+
+- `octetLength` を、カラム、引数、関数の戻り値の型、ドメイン、パーティション関数から削除しました。
+  `SchemaProperties.OCTET_LENGTH`、`OctetLengthProperty`、Schemaの `LengthProperties` インターフェイスも
+  削除しました。`length` を使ってください。Schema XML にはこの属性を出力しません。既存のファイルにある属性は無視します。
+- Oracle の `RAW` のカラムとドメインは、サイズを `length` に持つようになりました。以前は `RAW(16)` が
+  `RAW(0)` として生成され、サイズの変更が差分として報告されませんでした。Oracle の Schema XML に `RAW` が
+  含まれる場合は、エクスポートし直してください。以前に書き出したファイルには、その `length` がありません。
+- Oracle の文字セットのアセスメントは、文字の長さだけをデータベースと比較します。
+
 ## テストデータ生成のジェネレーター列とデータのロケール {#test-data-generator-generator-column-and-data-locale}
 
 ジェネレーターの設定に、任意の項目が3つ増えました。テーブルの `locale` と `filter`、カラムの

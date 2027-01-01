@@ -50,7 +50,7 @@ final class OracleCharacterSetAssessment {
 						: column.getCharacterSet();
 				final String source = unknown(modeledSource) ? "UNKNOWN" : modeledSource;
 				final String context = "Source character set=" + source + "; target=AL32UTF8; modeled type=" + type
-						+ "; length=" + column.getLength() + "; source octetLength=" + column.getOctetLength() + ". ";
+						+ "; length=" + column.getLength() + ". ";
 				if (type != DataType.CHAR && type != DataType.VARCHAR) {
 					add(findings, "large-character-data", Severity.REVIEW, id,
 							context + "This character type is outside bounded CHAR/VARCHAR2 column checks.",
@@ -73,7 +73,7 @@ final class OracleCharacterSetAssessment {
 									+ (semantics == CharacterSemantics.Char
 											? "Character semantics do not eliminate data-type byte limits."
 											: "No encoding expansion is expected for valid AL32UTF8 data with unchanged target DDL."),
-							"Verify column semantics and target DDL, applicable CHAR/VARCHAR2 byte limits and MAX_STRING_SIZE. The source octetLength is not the target limit. Validate actual data before declaring the column safe.");
+							"Verify column semantics and target DDL, applicable CHAR/VARCHAR2 byte limits and MAX_STRING_SIZE. Validate actual data before declaring the column safe.");
 				}
 			}
 		}

@@ -99,7 +99,6 @@ public class JdbcProcedureArgumentReader extends RoutineArgumentReader<Procedure
 		}
 		this.getDialect().setDbType(sqlType, productDataType, length, scale, obj);
 		obj.setNullable(allowDBNull);
-		obj.setOctetLength(rs.getLongValue("CHAR_OCTET_LENGTH"));
 		obj.setDirection(switch (rs.getInt("COLUMN_TYPE")) {
 		case DatabaseMetaData.procedureColumnIn -> ParameterDirection.Input;
 		case DatabaseMetaData.procedureColumnOut -> ParameterDirection.Output;

@@ -9,8 +9,8 @@ DDL. A generated-SQL test does not establish that a real DB accepts the SQL.
 ## Type dimensions
 
 - Distinguish character length, byte length, numeric precision/scale and temporal
-  fractional-second precision. `length` follows the DB/type semantics;
-  `octetLength` stores byte length separately. Trace the actual shared properties
+  fractional-second precision. `length` follows the DB/type semantics
+  and must hold the declared size; the model keeps no separate byte length. Trace the actual shared properties
   and type registration before choosing a destination for a catalog field.
 - Do not confuse display width, storage size or binary precision with decimal
   precision. Preserve unspecified/unknown versus explicit zero; account for

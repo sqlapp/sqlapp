@@ -190,11 +190,9 @@ public class Db2ColumnReader extends ColumnReader {
 					obj.setDomainName(productDataType).setDomainSchemaName(writtenSchema)
 							.setDomainReferenceSemantics(dev.sqlapp.data.schemas.DomainReferenceSemantics.TYPE_NAME);
 					obj.setDataType(dev.sqlapp.data.db.datatype.DataType.DOMAIN);
-					obj.setOctetLength((Long) null);
 				} else if ("C".equals(metatype) || "F".equals(metatype) || "R".equals(metatype)) {
 					obj.setTypeStructure(
 							dev.sqlapp.data.schemas.TypeStructure.namedType(writtenSchema, productDataType));
-					obj.setOctetLength((Long) null);
 				}
 			}
 			String codepage = getString(rs, "CODEPAGE");

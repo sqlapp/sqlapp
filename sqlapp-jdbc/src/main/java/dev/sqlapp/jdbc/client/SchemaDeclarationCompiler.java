@@ -761,15 +761,9 @@ final class SchemaDeclarationCompiler {
 		final boolean typeChanged = created || type != before;
 		if (typeChanged) {
 			column.setLength((Number) null);
-			column.setOctetLength((Number) null);
 			column.setScale((Number) null);
 			SchemaProperties.DATA_TYPE_NAME.setValue(column, null);
 			column.setDataType(type);
-		}
-		if (declared.stated.contains(SchemaProperties.LENGTH)
-				&& !Objects.equals(column.getLength(), declared.values.getLength())) {
-			// The byte length of the old size does not describe the new one.
-			column.setOctetLength((Number) null);
 		}
 		for (final SchemaModelProperty property : declared.stated) {
 			property.setValue(column, property.getCloneValue(declared.values));

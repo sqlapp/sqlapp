@@ -258,7 +258,6 @@ class JdbcMetadataReaderTest {
 		var argument = new JdbcProcedureArgumentReader(dialect)
 				.doGetAll(fixture("getProcedureColumns", List.of(column)), new ParametersContext(), null).get(0);
 		assertEquals(Long.valueOf(10), argument.getLength());
-		assertEquals(Long.valueOf(40), argument.getOctetLength());
 	}
 
 	private Function function(String name, String specific) {

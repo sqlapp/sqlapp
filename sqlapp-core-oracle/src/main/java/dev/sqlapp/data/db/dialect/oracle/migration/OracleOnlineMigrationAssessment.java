@@ -367,14 +367,12 @@ final class OracleOnlineMigrationAssessment {
 					}
 					final boolean characterLengthMismatch = modeledColumn.getLength() != null
 							&& modeledColumn.getLength().longValue() != actual.characterLength();
-					final boolean byteLengthMismatch = modeledColumn.getOctetLength() != null
-							&& modeledColumn.getOctetLength().longValue() != actual.byteLength();
-					if (characterLengthMismatch || byteLengthMismatch) {
+					if (characterLengthMismatch) {
 						lengthMismatches++;
 						findings.add(new Finding("oracle.charset.source-length-mismatch", Severity.WARNING,
 								Evidence.DATABASE, id,
-								"Schema evidence reports length=" + modeledColumn.getLength() + "; octetLength="
-										+ modeledColumn.getOctetLength() + "; connected database reports CHAR_LENGTH="
+								"Schema evidence reports length=" + modeledColumn.getLength()
+										+ "; connected database reports CHAR_LENGTH="
 										+ actual.characterLength() + "; DATA_LENGTH=" + actual.byteLength() + ".",
 								"Refresh the Schema snapshot and use live lengths when evaluating AL32UTF8 expansion, target DDL and index limits.",
 								REFERENCE));

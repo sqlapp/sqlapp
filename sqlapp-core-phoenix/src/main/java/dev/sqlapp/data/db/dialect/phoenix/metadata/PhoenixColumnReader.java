@@ -70,7 +70,6 @@ public class PhoenixColumnReader extends JdbcColumnReader {
 			column.setArrayDimension(1);
 		column.setRemarks(rs.getString("REMARKS"));
 		column.setDefaultValue(rs.getString("COLUMN_DEF"));
-		column.setOctetLength(rs.getLongValue("CHAR_OCTET_LENGTH"));
 		return column;
 	}
 }
