@@ -151,8 +151,6 @@ SQL Server Rule は 2005 以降の独立した legacy rule の CREATE/DROP に�
 
 SQL Server User-defined type は 2008 以降で `Partial` です。テーブル型のメタデータを2クエリで取得し、基本的なディスクベースのテーブル型の CREATE/DROP に対応します。モデルからの CREATE は組み込み型の列、列順、型の長さ・精度、照合順序、既定値、IDENTITY を保持します。索引・キー、CHECK、計算列・メモリ最適化型、別名型・CLR型の列は完全な定義DDLの明示が必要です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#table-types)を参照してください。
 
-Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
-
 ## PostgreSQL にないオブジェクト {#objects-postgresql-does-not-have}
 
 | Dialect | パッケージ | シノニム / 別名 | イベント / ジョブ | DBリンク | 列マスク | プロジェクション |
@@ -462,6 +460,8 @@ Phoenix の統計更新は `SqlType.ANALYZE` で `OK` です。`UPDATE STATISTIC
 Cloud Spanner の統計更新は、データベース全体を対象として `OK` です。`ANALYZE` は表名を指定できないため、`SqlType.ANALYZE` を `Catalog` に登録しています。確認したのはエミュレーターだけです。HiRDB は、統計を SQL ではなく `pdgetcst` コマンドで収集するため `N/A` です。対応範囲は [Cloud Spanner](../../sqlapp-core-spanner/README.md#optimizer-statistics) と [HiRDB](../../sqlapp-core-hirdb/README.md#optimizer-statistics) を参照してください。
 
 Db2 for z/OS の統計更新は `SqlType.ANALYZE` で `OK` です。`SYSPROC.DSNUTILU` で `RUNSTATS` ユーティリティを呼び出します。実行には、戻りコードも確認する `Db2ZosUtilityExecutor` を使ってください。単体テストだけで、サーバーでは実行していません。[対応範囲](../../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
+
+Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 
