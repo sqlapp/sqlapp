@@ -27,6 +27,12 @@
 [Db2 LUW](../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) と
 [Informix](../sqlapp-core-informix/README.md#table-statistics) を参照してください。
 
+2027-01-01 時点で、同じ操作に SAP HANA、SAP ASE、Vertica も対応しました。
+使い捨てコンテナテストは HANA express 2.00.088、ASE（16.3 と報告されるサーバー）、Vertica 25.1.0 で成功しました。
+HANA Cloud を含むその他のバージョンでは実行していません。HANA は既存の統計オブジェクトだけを更新します。対応範囲は
+[HANA](../sqlapp-core-saphana/docs/dialect.md#table-statistics)、[ASE](../sqlapp-core-sybase/README.md#table-statistics)、
+[Vertica](../sqlapp-core-vertica/README.md#table-statistics) を参照してください。
+
 ## マイグレーション再生の検証 {#migration-replay-verification}
 
 2026-12-28 に、使い捨てコンテナで PostgreSQL 18.4、MySQL 8.4.13

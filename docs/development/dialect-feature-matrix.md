@@ -48,12 +48,12 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 31 | 0 | 7 | 12 | 0 |
+| SAP HANA | 32 | 0 | 6 | 12 | 0 |
 | Informix | 35 | 1 | 5 | 8 | 1 |
-| SAP ASE | 20 | 5 | 18 | 7 | 0 |
+| SAP ASE | 21 | 5 | 17 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
 | HiRDB | 17 | 2 | 16 | 12 | 3 |
-| Vertica | 20 | 5 | 9 | 16 | 0 |
+| Vertica | 21 | 5 | 8 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
@@ -409,12 +409,12 @@ coordination. See [scope and recovery limits](../../sqlapp-core-mysql/README.md#
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
 | TiDB | N/A | OK | OK | OK | N/A | N/A |
 | OceanBase (MySQL) | N/A | OK | OK | OK | N/A | N/A |
-| SAP HANA | N/A | OK | TODO | TODO | N/A | N/A |
+| SAP HANA | N/A | OK | OK | TODO | N/A | N/A |
 | Informix | OK | TODO | OK | TODO | ? | N/A |
-| SAP ASE | OK | OK | TODO | TODO | N/A | N/A |
+| SAP ASE | OK | OK | OK | TODO | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
 | HiRDB | N/A | OK | TODO | ? | N/A | N/A |
-| Vertica | N/A | TODO | TODO | TODO | N/A | N/A |
+| Vertica | N/A | TODO | OK | TODO | N/A | N/A |
 | ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
@@ -438,6 +438,8 @@ statistics. Verified on 18c XE and Oracle Free 23.26.4. See
 [scope, privileges and transaction limits](../../sqlapp-core-oracle/README.md#table-statistics).
 
 Db2 LUW and Informix statistics updates are `OK` through `SqlType.ANALYZE`. Db2 calls `RUNSTATS` and gathers distribution and index statistics by default; verified on 11.5.8 and 12.1.5. Informix uses `UPDATE STATISTICS` with the server default mode; verified on 12.10, 14.10 and 15.0. See the scope for [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) and [Informix](../../sqlapp-core-informix/README.md#table-statistics).
+
+SAP HANA, SAP ASE and Vertica statistics updates are `OK` through `SqlType.ANALYZE`. HANA uses `REFRESH STATISTICS`, which needs existing statistics objects; ASE uses `UPDATE STATISTICS` with a selectable column scope; Vertica uses `ANALYZE_STATISTICS`. Verified on HANA express 2.00.088, ASE 16 and Vertica 25.1. See the scope for [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics), [ASE](../../sqlapp-core-sybase/README.md#table-statistics) and [Vertica](../../sqlapp-core-vertica/README.md#table-statistics).
 
 ## PostgreSQL-only features
 

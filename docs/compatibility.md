@@ -35,6 +35,13 @@ Informix as of 2027-01-01. Disposable-container tests passed on Db2 11.5.8.0 and
 the scope for [Db2 LUW](../sqlapp-core-db2/docs/dialect-parity.md#table-statistics)
 and [Informix](../sqlapp-core-informix/README.md#table-statistics).
 
+The same operation is available on SAP HANA, SAP ASE and Vertica as of 2027-01-01.
+Disposable-container tests passed on HANA express 2.00.088, ASE (reported as 16.3)
+and Vertica 25.1.0; other versions, including HANA Cloud, were not run. HANA
+refreshes existing statistics objects only. See the scope for
+[HANA](../sqlapp-core-saphana/docs/dialect.md#table-statistics), [ASE](../sqlapp-core-sybase/README.md#table-statistics) and
+[Vertica](../sqlapp-core-vertica/README.md#table-statistics).
+
 ## Migration replay verification
 
 On 2026-12-28, disposable-container replay tests passed on PostgreSQL 18.4,
