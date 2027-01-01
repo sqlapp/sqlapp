@@ -37,6 +37,10 @@ pre-10g behavior. On 2027-01-01 the disposable-container test passed on 18c XE
 server defaults, and the errors for a missing privilege and locked statistics.
 Other versions, including 10g to 12c, were not run.
 
+To gather only the statistics that are out of date, from 18c, use the `statistics`
+section of `maintenance.yaml`: see
+[statistics maintenance](../docs/gradle-plugin/statistics-maintenance.md#oracle).
+
 ## Routine privileges
 
 From Oracle 10g, `EXECUTE` and `DEBUG` grants on standalone functions, standalone

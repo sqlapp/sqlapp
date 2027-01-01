@@ -11,8 +11,8 @@ updated are not updated twice.
 
 Supported databases: SQL Server 2008 R2 SP2, 2012 SP1 and later, Azure SQL
 Database, Azure SQL Managed Instance, and
-[PostgreSQL 10 and later](#postgresql), AlloyDB 15 to 17 and EDB Postgres
-Advanced Server 14 to 17. Every other database, including other products built
+[PostgreSQL 10 and later](#postgresql), AlloyDB 15 to 17, EDB Postgres
+Advanced Server 14 to 17 and [Oracle 18c and later](#oracle). Every other database, including other products built
 on PostgreSQL, is reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#statistics-maintenance).
 
@@ -40,7 +40,8 @@ tasks.named('applyMaintenance') {
 The policy covers every user table. No entry in `allowedOperations` is needed.
 Statistics are updated when one of these is true:
 
-- they were never updated and the table has rows;
+- they were never updated and the table has rows, or the database does not know
+  whether it has rows;
 - at least `minModifications` rows were modified since the last update, and at
   least `modificationRatio` of the rows the table had then;
 - `maxAge` is set and the last update is at least that long ago.
@@ -63,7 +64,7 @@ Every error names its place, such as `statistics[0].maxAge`, and the file is
 refused as a whole.
 
 The exclusions, permissions and statements below are those of SQL Server; see
-[PostgreSQL](#postgresql) for its own.
+[PostgreSQL](#postgresql) and [Oracle](#oracle) for their own.
 
 Automatic updates that were switched off stay off: statistics with
 `NORECOMPUTE` are updated with `NORECOMPUTE`. Without it, SQL Server would turn
@@ -179,7 +180,48 @@ and have no statement of their own.
 AlloyDB and EDB Postgres Advanced Server work the same. Their own tables, in the
 schema `google_ml` of AlloyDB and `sys` of EDB, are left out.
 
+## Oracle {#oracle}
+
+`DBMS_STATS.GATHER_TABLE_STATS` gathers the statistics of a table, its columns
+and its indexes together, so each plan item is a table, such as `APP.ORDERS`, or
+a partition, such as `APP.ORDERS.P2027`. The modifications are those that Oracle
+itself counts since the last gathering. The nightly task of Oracle already
+gathers stale statistics; this section is for a database where that task is off
+or too late, for example right after a large load.
+
+- **Partitioned tables.** When the whole table is stale, one statement gathers the
+  table and its partitions; those that were stale too are `APPLIED` with the message
+  `covered by the statement of ...`. When only a partition is stale, only that
+  partition is gathered, and the statistics of the whole table stay as they are.
+  Subpartitions are not items of their own.
+- **Preferences** of `DBMS_STATS.SET_TABLE_PREFS`, such as `METHOD_OPT` and
+  `INCREMENTAL`, stay in force. With the `GRANULARITY` preference `GLOBAL` the
+  partitions are `EXCLUDED`; with `PARTITION` or `SUBPARTITION` the table itself is.
+- **`sample`**: `DEFAULT` keeps the preference of the table, which is
+  `AUTO_SAMPLE_SIZE` unless changed. `FULLSCAN` and a percentage set
+  `estimate_percent`, with which Oracle cannot use its faster automatic method.
+  `RESAMPLE` is `VALIDATION_FAILED`.
+- **Excluded**: locked statistics and external tables. Temporary tables are not
+  maintained.
+- **Permissions to plan.** The owner can plan their own tables. Oracle hides the
+  counts of other users' tables without an error, so for those the user needs
+  `SELECT` on `SYS.DBA_TAB_MODIFICATIONS`, for example through
+  `SELECT_CATALOG_ROLE`. Without it they are `NOT_MEASURED` and the plan is
+  `VALIDATION_FAILED`; use `tables` to choose only your own.
+- **Permissions to apply.** The user must own the table or have `ANALYZE ANY`, from
+  23ai also when it is granted on the schema only.
+- A partition that was dropped or exchanged does not count as a modification of the
+  table. Set `maxAge` to cover this.
+
 ## Verification
+
+Oracle was tested on 2027-01-02 with 18c XE and 26ai Free (23.26.4) in
+containers: stale, up-to-date,
+deleted and locked statistics, an empty table, an index-organized table with
+overflow, partitions, subpartitions, a locked partition, the `GRANULARITY`
+preference, a percentage, the approved plan, missing permissions and, on 26ai,
+`ANALYZE ANY` granted on the schema only. Versions 19c and 21c were not tested, nor
+were external tables.
 
 PostgreSQL was tested on 2027-01-01 with versions 10, 13, 14, 17 and 18 in
 containers: stale, up-to-date, never analyzed and empty tables, partitioned

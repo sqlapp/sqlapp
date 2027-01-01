@@ -13,7 +13,7 @@ import java.util.Objects;
  * @param name               name of the statistics, or {@code null} when the
  *                           database updates all statistics of a table together
  * @param statisticsId       ID of the statistics in the table
- * @param tableRows          rows of the table now
+ * @param tableRows          rows of the table now, or -1 when unknown
  * @param rows               rows of the table at the last update, or
  *                           {@code null} when never updated
  * @param modifications      rows modified since the last update, or

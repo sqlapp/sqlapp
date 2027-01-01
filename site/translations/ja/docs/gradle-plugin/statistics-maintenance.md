@@ -9,7 +9,7 @@
 
 対応するデータベースは、SQL Server 2008 R2 SP2、2012 SP1 以降、Azure SQL Database、
 Azure SQL Managed Instance、[PostgreSQL 10 以降](#postgresql)、AlloyDB 15 から 17、EDB Postgres
-Advanced Server 14 から 17 です。PostgreSQL をもとにしたほかの製品を含め、それ以外のデータベースは `UNSUPPORTED` と報告します。設計は
+Advanced Server 14 から 17、[Oracle 18c 以降](#oracle)です。PostgreSQL をもとにしたほかの製品を含め、それ以外のデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#statistics-maintenance)にあります。
 
 ## 最小の例 {#minimal-example}
@@ -36,7 +36,7 @@ tasks.named('applyMaintenance') {
 このポリシーはすべてのユーザーテーブルを対象にします。`allowedOperations` への指定は不要です。
 次のどれかに当てはまる統計を更新します。
 
-- 一度も更新されておらず、テーブルに行がある
+- 一度も更新されておらず、テーブルに行があるか、行があるかどうかをデータベースが把握していない
 - 前回の更新から `minModifications` 行以上が変更され、それが前回の更新時の行数の
   `modificationRatio` 以上である
 - `maxAge` が設定されていて、前回の更新からその期間以上たっている
@@ -57,7 +57,7 @@ tasks.named('applyMaintenance') {
 
 どのエラーも `statistics[0].maxAge` のようにその場所を示し、ファイル全体を拒否します。
 
-以下の除外、権限、実行する文は SQL Server のものです。PostgreSQL については [PostgreSQL](#postgresql) を参照してください。
+以下の除外、権限、実行する文は SQL Server のものです。ほかは [PostgreSQL](#postgresql) と [Oracle](#oracle) を参照してください。
 
 自動更新を止めてある統計は、止めたままにします。`NORECOMPUTE` の統計は `NORECOMPUTE` を付けて
 更新します。付けないと、SQL Server は自動更新を再び有効にします。
@@ -161,7 +161,38 @@ maintenance/runs/20270101T030000Z-<run id>/
 AlloyDB と EDB Postgres Advanced Server でも動作は同じです。製品自身のテーブル(AlloyDB のスキーマ
 `google_ml` と EDB のスキーマ `sys`)は対象から除きます。
 
+## Oracle {#oracle}
+
+`DBMS_STATS.GATHER_TABLE_STATS` は、テーブル、その列、その索引の統計をまとめて収集します。そのため、
+計画の項目は `APP.ORDERS` のようなテーブルか、`APP.ORDERS.P2027` のようなパーティションです。変更数は、
+前回の収集から Oracle 自身が数えたものです。古い統計は Oracle の夜間タスクがすでに収集しています。この
+セクションが役立つのは、そのタスクを止めているデータベースや、大量のロードの直後のように夜間では遅い場合です。
+
+- **パーティションテーブル。** テーブル全体が古いときは、1 つの文でテーブルとパーティションを収集します。
+  同じく古くなっていたパーティションは、`covered by the statement of ...` というメッセージ付きの `APPLIED` に
+  なります。パーティションだけが古いときは、そのパーティションだけを収集し、テーブル全体の統計は
+  そのまま残します。サブパーティションは独立した項目になりません。
+- `METHOD_OPT` や `INCREMENTAL` など、`DBMS_STATS.SET_TABLE_PREFS` の**設定**は、そのまま有効です。
+  `GRANULARITY` の設定が `GLOBAL` ならパーティションを、`PARTITION` または `SUBPARTITION` ならテーブル自体を
+  `EXCLUDED` にします。
+- **`sample`**: `DEFAULT` はテーブルの設定に従います。変更していなければ `AUTO_SAMPLE_SIZE` です。`FULLSCAN` と
+  パーセントは `estimate_percent` を指定するので、Oracle は高速な自動の方法を使えません。`RESAMPLE` は
+  `VALIDATION_FAILED` になります。
+- **対象外**: ロックされた統計と外部テーブル。一時テーブルはメンテナンスしません。
+- **計画の権限。** 所有者は自分のテーブルを計画できます。Oracle はほかのユーザーのテーブルの変更数を、
+  エラーを出さずに隠します。そのため、それらには `SYS.DBA_TAB_MODIFICATIONS` に対する `SELECT` が必要です。
+  たとえば `SELECT_CATALOG_ROLE` で与えられます。権限がなければ `NOT_MEASURED` とし、計画は
+  `VALIDATION_FAILED` になります。自分のテーブルだけを選ぶには `tables` を使ってください。
+- **適用の権限。** テーブルの所有者であるか、`ANALYZE ANY` が必要です。23ai 以降では、スキーマだけに
+  与えたものでもかまいません。
+- パーティションの削除や交換は、テーブルの変更として数えられません。これらには `maxAge` を設定してください。
+
 ## 検証 {#verification}
+
+Oracle は、2027-01-02 にコンテナの 18c XE と 26ai Free（23.26.4）でテストしました。対象は、古い統計、古くない統計、削除された
+統計、ロックされた統計、空のテーブル、オーバーフローのある索引構成表、パーティション、サブパーティション、
+ロックされたパーティション、`GRANULARITY` の設定、パーセントの指定、承認済みの計画、権限の不足、
+26ai ではスキーマだけに与えた `ANALYZE ANY` です。19c、21c と外部テーブルではテストしていません。
 
 PostgreSQL は、2027-01-01 にコンテナのバージョン 10、13、14、17、18 でテストしました。対象は、古い
 テーブル、古くないテーブル、一度も解析されていないテーブル、空のテーブル、2 階層のパーティション

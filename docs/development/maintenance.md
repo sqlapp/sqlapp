@@ -60,7 +60,7 @@ Agreed on 2026-12-26:
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
 | Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, Db2 LUW 11.5+, Oracle 18c+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
-| Statistics | `statistics` | `UPDATE STATISTICS` or `ANALYZE` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+, AlloyDB 15 to 17, EDB EPAS 14 to 17 |
+| Statistics | `statistics` | `UPDATE STATISTICS`, `ANALYZE` or `DBMS_STATS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+, AlloyDB 15 to 17, EDB EPAS 14 to 17, Oracle 18c+ |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
 The kinds always run in this order in one apply:
@@ -715,6 +715,29 @@ PostgreSQL 10+ is implemented (2027-01-01) with these decisions:
 
 See the [public guide](../gradle-plugin/statistics-maintenance.md#postgresql).
 
+### Statistics on Oracle
+
+Oracle 18c+ is implemented (2027-01-02) with these decisions:
+
+- **A table and each of its partitions are items.** The table statement uses the
+  preferences of the table and covers the partitions; a partition alone is gathered
+  with `granularity => 'PARTITION'`, which does not read the other partitions.
+- **Modifications come from `*_TAB_MODIFICATIONS` without a flush**, which needs
+  `ANALYZE ANY`. On 18c and 23ai the views show counts that are still in memory, but
+  for the lowest level only, so the sum of the partitions is used when it is higher
+  than the count of the table. Partition counts older than the statistics of the
+  table are left out of that sum; otherwise a locked partition would keep the table
+  stale forever.
+- **Tables of other users need `DBA_TAB_MODIFICATIONS`.** `ALL_TAB_MODIFICATIONS`
+  leaves them out without an error, which would look like no modifications: on 23ai
+  even with `ANALYZE ANY`, on 18c for partitioned tables with `SELECT` only.
+- **The number of rows can be unknown** (`tableRows` is -1, `null` in the plan): no
+  statistics, no counts, but a segment, as after `DELETE_TABLE_STATS`. Such a table is
+  gathered. Without a segment it is empty and left alone, because statistics of an
+  empty table mislead the optimizer after the first load.
+
+See the [public guide](../gradle-plugin/statistics-maintenance.md#oracle).
+
 ## Housekeeping
 
 ```yaml
@@ -843,7 +866,7 @@ These are incompatible changes, allowed before 1.0 and to be listed in
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
    extension; implemented 2026-12-26 for indexes and 2027-01-01 for statistics), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
-   `RUNSTATS`; indexes implemented 2027-01-01), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`; indexes implemented 2027-01-02).
+   `RUNSTATS`; indexes implemented 2027-01-01), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`; implemented 2027-01-02).
 
 Phases 2 and 3 do not depend on each other after phase 1.
 

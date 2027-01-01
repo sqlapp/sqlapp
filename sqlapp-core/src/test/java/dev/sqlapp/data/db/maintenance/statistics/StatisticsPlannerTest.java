@@ -24,6 +24,13 @@ class StatisticsPlannerTest {
 				LocalDateTime.of(2026, 12, 25, 1, 0), age, false, null, null);
 	}
 
+	@Test
+	void anUnknownNumberOfRowsIsUpdated() {
+		StatisticsPlanItem item = StatisticsPlanner.decide(new StatisticsPolicy("p"), neverUpdated(-1));
+		assertEquals(StatisticsPlanItem.Action.UPDATE, item.action());
+		assertEquals("never updated, and the number of rows is not known", item.rule());
+	}
+
 	static StatisticsMeasurement neverUpdated(long tableRows) {
 		return new StatisticsMeasurement("dbo", "orders", 100, "ix", 2, tableRows, null, null, null, null, false, null,
 				null);

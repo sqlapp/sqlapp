@@ -53,7 +53,7 @@ sqlapp 自身の実行記録の後片付けを追加します。新しい種類�
 | パーティション | `partitions` | パーティションの DDL: 作成、切り離し、退避、削除、デフォルトパーティションからの行の移動 | 既存: PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、SAP HANA、Db2、Informix、ClickHouse、Vertica |
 | 行パージ | `rowPurge` | 期限切れの行を分割して `DELETE` | [行パージのメンテナンス](row-purge-maintenance.md)の仕様のとおり |
 | 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、Db2 LUW 11.5以降、Oracle 18c以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築） |
-| 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS` または `ANALYZE` | SQL Server 2008 R2 SP2、2012 SP1 以降、PostgreSQL 10 以降、AlloyDB 15〜17、EDB EPAS 14〜17 |
+| 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS`、`ANALYZE`、または `DBMS_STATS` | SQL Server 2008 R2 SP2、2012 SP1 以降、PostgreSQL 10 以降、AlloyDB 15〜17、EDB EPAS 14〜17、Oracle 18c 以降 |
 | 後片付け | `housekeeping` | ローカルの実行記録ディレクトリから古い sqlapp の実行記録を削除 | すべてのデータベース(ローカルファイルのみ) |
 
 1 回の apply の中では、種類は常に次の順に実行します。
@@ -651,6 +651,27 @@ PostgreSQL 10 以降は、次の決定に基づいて実装済みです(2027-01-
 
 [公開ガイド](../gradle-plugin/statistics-maintenance.md#postgresql)を参照してください。
 
+### Oracle の統計 {#statistics-on-oracle}
+
+Oracle 18c 以降は、次の決定に基づいて実装済みです(2027-01-02)。
+
+- **テーブルと、その各パーティションを項目にする。** テーブルの文はテーブルの設定に従い、パーティションも
+  まとめて収集します。パーティションだけのときは `granularity => 'PARTITION'` で収集し、ほかの
+  パーティションは読みません。
+- **変更数は `*_TAB_MODIFICATIONS` からフラッシュせずに読む。** フラッシュには `ANALYZE ANY` が必要です。
+  18c と 23ai のビューは、まだメモリにある変更数も示しますが、最下位のレベルだけです。そのため、
+  パーティションの合計がテーブルの変更数より多ければ、合計を使います。テーブルの統計より古い
+  パーティションの変更数は合計に含めません。含めると、ロックされたパーティションのためにテーブルが
+  いつまでも古いままになります。
+- **ほかのユーザーのテーブルには `DBA_TAB_MODIFICATIONS` が必要。** `ALL_TAB_MODIFICATIONS` はそれらを
+  エラーなしで省くので、変更がないように見えます。23ai では `ANALYZE ANY` があっても、18c では `SELECT` だけの
+  パーティションテーブルで起こります。
+- **行数が分からないことがある**(`tableRows` は -1、計画では `null`)。`DELETE_TABLE_STATS` の後のように、
+  統計も変更数もなく、セグメントはある場合です。このテーブルは収集します。セグメントがなければ空なので、
+  何もしません。空のテーブルの統計は、最初のロードの後でオプティマイザーを誤らせるためです。
+
+[公開ガイド](../gradle-plugin/statistics-maintenance.md#oracle)を参照してください。
+
 ## 後片付け {#housekeeping}
 
 ```yaml
@@ -768,7 +789,7 @@ housekeeping:
 6. 索引と統計の**対象データベースの追加**: PostgreSQL(`ANALYZE`、12 以降の
    `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化。索引は 2026-12-26、統計は 2027-01-01 に実装済み)、Db2
    (`REORG INDEXES ... CLEANUP` または完全な `REORG INDEXES`、`RUNSTATS`。索引は 2027-01-01 に実装済み)、Oracle
-   (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`。索引は 2027-01-02 に実装済み)。
+   (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`。2027-01-02 に実装済み)。
 
 フェーズ 1 の後、フェーズ 2 と 3 は互いに依存しません。
 

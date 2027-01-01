@@ -48,7 +48,7 @@
   "docs/gradle-plugin/migration-reports.md": "79794c52697f85eda0a502408356f55bc02fafccecc00b9ebeef7cd1d1c85a68",
   "docs/gradle-plugin/normalization-and-legacy-migration.md": "86ddbccdec6d6641c4a84bc73f4dcc02c7a0a084a8fcd687c25c482b75bbec44",
   "docs/gradle-plugin/oracle-migration-assessment.md": "59a30f174019da633539501c402b5303de23d91c4bc9fc88d9ef70f128913c48",
-  "docs/gradle-plugin/README.md": "e05ee82fdd10ac06278688a68bc20f3a0e4bbc7fff75360c9b9f6161f45d8edc",
+  "docs/gradle-plugin/README.md": "d326f021b449121242cb8476600fba4d8290e6d35c7ad748f425751b354dfa3e",
   "docs/gradle-plugin/schema-sql-and-html.md": "944ca618c0d90322a7c29d0db04a9fd9bc22a5c909610d121537b56f29b4e80e",
   "docs/gradle-plugin/snapshot.md": "e4e70a5932ef4509d1dbe103dfb71d4d168a223a43e7caeb1d05a3df41b66135",
   "docs/gradle-plugin/task-reference.md": "dfd737f9ff75620e41b7dd5e8936db61a5b9688fd6ead51f033c3fb1cc725043",
@@ -108,6 +108,6 @@
   "docs/gradle-plugin/migration-replay.md": "735597f2327fc9e55381222d3039a963c660c0afb4341f6c29b0235dd74c3889",
   "docs/gradle-plugin/java-entities.md": "286b22d4b470fbecbbb26c01b9128bda5f8f2d10906d48db589e0745b96469d4",
   "docs/development/slow-query-report.md": "45a8081c10ebf8e3d88f5961c9c9212f46df88c07bd55027c35f879dd818ccb8",
-  "docs/gradle-plugin/statistics-maintenance.md": "a21e8547d9116a909685a1300e3feb5a5ff48cd8ada5be2a9a0dd704b18591b7",
+  "docs/gradle-plugin/statistics-maintenance.md": "a39864830affce5562c47ba08a3c880233a54ce54299cd20dceb7c415fe8b2ce",
   "docs/data/realistic-test-data.md": "2c18331f1e0ab5c51d9ead967faeefc34729308468000f2107a1c6829816e633"
 }

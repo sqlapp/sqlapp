@@ -14,7 +14,7 @@ import dev.sqlapp.data.db.maintenance.statistics.StatisticsPlanItem.Action;
  * Decides, without database access, which statistics are stale. Statistics are
  * updated when
  * <ul>
- * <li>they were never updated and the table has rows,</li>
+ * <li>they were never updated and the table has rows or may have rows,</li>
  * <li>{@code modifications >= max(minModifications, rows * modificationRatio)},
  * or</li>
  * <li>{@code maxAge} is set and the last update is at least that long ago.</li>
@@ -81,6 +81,9 @@ public final class StatisticsPlanner {
 			return new StatisticsPlanItem(m, Action.INVALID, m.problem());
 		}
 		if (m.lastUpdated() == null) {
+			if (m.tableRows() < 0) {
+				return new StatisticsPlanItem(m, Action.UPDATE, "never updated, and the number of rows is not known");
+			}
 			return m.tableRows() > 0
 					? new StatisticsPlanItem(m, Action.UPDATE, "never updated, and the table has " + m.tableRows() + " rows")
 					: new StatisticsPlanItem(m, Action.NONE, "never updated, and the table is empty");

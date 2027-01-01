@@ -115,12 +115,18 @@ public class OracleIndexMaintenanceSupport implements IndexMaintenanceSupport {
 
 	@Override
 	public List<TableIdentity> tables(Connection connection) throws SQLException {
+		return userTables(connection);
+	}
+
+	/** The user tables, without the overflow and mapping tables of index-organized tables. */
+	static List<TableIdentity> userTables(Connection connection) throws SQLException {
 		List<TableIdentity> tables = new ArrayList<>();
 		try (PreparedStatement ps = connection.prepareStatement(
 				"SELECT o.OBJECT_ID, t.OWNER, t.TABLE_NAME FROM ALL_TABLES t JOIN ALL_USERS u ON u.USERNAME = t.OWNER "
 						+ "JOIN ALL_OBJECTS o ON o.OWNER = t.OWNER AND o.OBJECT_NAME = t.TABLE_NAME "
 						+ "AND o.OBJECT_TYPE = 'TABLE' WHERE u.ORACLE_MAINTAINED = 'N' AND t.TEMPORARY = 'N' "
-						+ "AND t.DROPPED = 'NO' AND t.SECONDARY = 'N' ORDER BY t.OWNER, t.TABLE_NAME");
+						+ "AND t.DROPPED = 'NO' AND t.SECONDARY = 'N' AND (t.IOT_TYPE IS NULL OR t.IOT_TYPE = 'IOT') "
+						+ "ORDER BY t.OWNER, t.TABLE_NAME");
 				ResultSet rs = ps.executeQuery()) {
 			while (rs.next()) {
 				tables.add(new TableIdentity(rs.getLong(1), rs.getString(2), rs.getString(3)));
