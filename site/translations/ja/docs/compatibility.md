@@ -529,3 +529,11 @@ HiRDB も同じ変更で削除しましたが、その後、HiRDB Version 10 だ
 
 日付付きの実装・検証の記録は[互換性とデータベース検証の履歴](compatibility-history.md)に移しました。
 各項目は記録した時点の状態で、後の項目で置き換えられている場合があります。
+
+SQL Serverのステージング後の行置換は2005以降に対応します。2027-01-01に使い捨ての
+SQL Server 2017と2025でSqlServerAtomicTableReplacementDockerTestが成功しました。
+空テーブルへの書き込みの排他、トランザクションのロールバック、RLS・temporal・indexed viewの
+拒否、JDBC_BATCH・ネイティブbulkによる関連テーブルの置換と制約違反時のロールバックを
+検証しました。旧バージョン、2019、2022、Managed Instanceは未検証で、Azure SQL Databaseは
+有効にしていません。[範囲と権限](../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を
+参照してください。

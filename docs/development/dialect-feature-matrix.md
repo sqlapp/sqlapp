@@ -39,7 +39,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 42 | 2 | 1 | 5 | 0 |
+| SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -283,7 +283,7 @@ SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-co
 | CockroachDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
-| SQL Server | OK | OK | OK | OK | OK | TODO | OK | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
@@ -316,6 +316,8 @@ TiDB native-password user creation/deletion (with explicit runtime passwords), r
 MariaDB sequence block fetch was updated to `OK` on 2026-12-30 for the 10.3+ sequence branch. The existing generator fetches actual values in batches of at most 1,000, without recursive CTEs or arithmetic extrapolation. Counts, ordering and native CYCLE/exhaustion semantics are preserved; contiguous or gap-free reservation is not guaranteed. See the [entry point, permissions and limits](../../sqlapp-core-mariadb/README.md#sequence-batch-fetch).
 
 MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. The existing verified JDBC_DIRECT path clones and exchanges same-schema permanent, unpartitioned InnoDB tables without foreign keys or triggers. Publication is per table; optimistic ID/DDL guards require externally coordinated writes and DDL. See the [permissions, journal and limits](../../sqlapp-core-mariadb/README.md#verified-table-replacement).
+
+SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database and ASE are excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
 
 ## Partition, row, index and query maintenance
 

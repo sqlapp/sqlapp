@@ -629,3 +629,11 @@ that fallback to generate or execute database-specific migration SQL.
 Dated implementation and verification records are kept in [Compatibility and database verification history](compatibility-history.md).
 Each entry describes the state when it was recorded; later entries can
 supersede earlier ones.
+
+SQL Server staged row replacement is available from 2005. Disposable SQL Server
+2017 and 2025 passed SqlServerAtomicTableReplacementDockerTest on 2027-01-01,
+covering empty-table writer exclusion, transactional rollback, RLS/temporal/indexed
+view rejection and related-table JDBC_BATCH/native bulk replacement including
+constraint-failure rollback. Older versions, 2019, 2022 and Managed Instance
+were not run; Azure SQL Database is not enabled. See the
+[scope and privileges](../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).

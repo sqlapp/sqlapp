@@ -549,3 +549,12 @@ are scoped and restored. ID/DDL guards and cooperative locks are optimistic;
 external writes and DDL must be coordinated through cleanup. Recovery retains
 per-table state and object IDs and does not pretend that a partially published
 job was rolled back. See the [public scope](../gradle-plugin/direct-transfer.md#mysql-verified-table-replacement).
+
+## SQL Server transactional staged replacement
+
+SQL Server 2005+ implements AtomicTableReplacementProvider for STAGED_REPLACE.
+The shared copy, verification, dependency ordering and commit/recovery path is
+unchanged. Stable-order TABLOCKX/HOLDLOCK reads lock even empty tables. Catalog
+checks are version-gated and set-based, repeated after locking; side-effecting
+features are excluded. Physical table exchange (TABLE_REPLACE) remains unsupported.
+See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).

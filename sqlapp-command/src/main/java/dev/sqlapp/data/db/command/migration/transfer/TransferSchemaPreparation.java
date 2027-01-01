@@ -655,11 +655,12 @@ public final class TransferSchemaPreparation {
 					continue;
 				}
 				if (operation.getSqlText() == null || operation.getSqlText().isBlank()
-						|| operation.getSqlType() != SqlType.CREATE)
+						|| !(operation.getSqlType() == SqlType.CREATE
+								|| emittedCreate && creationFollowup(operation, target)))
 					throw new ValidationException(
-							"Missing-table preparation requires executable CREATE operations only. Prepare tables separately and use REQUIRE_EXISTING.");
+							"Missing-table preparation requires CREATE followed only by changes attached to the newly created table. Prepare tables separately and use REQUIRE_EXISTING.");
 				statements.add(new Statement(task.getTaskId(), operation.getSqlText()));
-				emittedCreate = true;
+				emittedCreate |= operation.getSqlType() == SqlType.CREATE;
 			}
 			if (!emittedCreate)
 				throw new ValidationException(
@@ -818,6 +819,15 @@ public final class TransferSchemaPreparation {
 				"sha256:" + dev.sqlapp.util.MessageDigests.SHA256
 						.checksumAsString(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)),
 				statements, warnings);
+	}
+
+	/** CREATE factories may finish native options/constraint state with ALTER. */
+	static boolean creationFollowup(dev.sqlapp.data.db.sql.SqlOperation operation, Table table) {
+		if (operation.getSqlType() != SqlType.ALTER) return false;
+		var objects = java.util.stream.Stream.of(operation.getOriginals(), operation.getTargets())
+				.filter(java.util.Objects::nonNull).flatMap(java.util.Arrays::stream).toList();
+		return !objects.isEmpty() && objects.stream().allMatch(object -> object != null
+				&& (object == table || object.getAncestor(Table.class) == table));
 	}
 
 	private static String diagnosticName(String name) {

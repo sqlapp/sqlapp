@@ -1322,3 +1322,42 @@ in this test matrix.
 ```shell
 ./gradlew :sqlapp-core-dialect-test:dockerTest --tests '*sqlserver.SqlServerExplicitSqlOperationTest' -PtestcontainersReuse=false
 ```
+
+## SQL Server staged row replacement
+
+SQL Server 2005+ supports targetPreparation: STAGED_REPLACE through the existing
+verified JDBC/file transfer workflow. This replaces rows, preserving the target
+object, indexes, grants and constraints; it does not exchange table structures or
+implement TABLE_REPLACE. The final transaction obtains TABLOCKX/HOLDLOCK locks in
+stable name order, including empty tables, and deletes children before parents,
+then inserts parents before children. Ordinary concurrent writers wait until the
+transaction ends. Dirty readers using NOLOCK are outside this guarantee.
+
+Database VIEW DEFINITION is required in addition to staging CREATE/DROP and target
+SELECT/DELETE/INSERT privileges. Catalog validation uses one set-based query and
+runs again after locking. Use exact catalog spelling for schema/table names.
+Tables with user triggers (including disabled triggers), computed/rowversion
+columns, indexed-view dependencies, replication, CDC/change tracking, FileTable,
+memory optimization, temporal history, RLS, external storage, graph or ledger
+features are rejected. Ordinary foreign keys use the shared dependency ordering
+and out-of-scope reference checks. Identity allocation can advance after rollback.
+Native bulk and JDBC_BATCH retain constraint checking and transaction ownership.
+The shared staging path accepts ALTER follow-ups only after CREATE and only when
+the operation metadata belongs to that newly created table. Final insertion uses
+the executor's INSERT constraint/trigger defaults.
+
+SQL Server 2000, Azure SQL Database and SAP ASE are not enabled by this provider.
+Managed Instance uses the SQL Server product path but has not been verified.
+SQL Server 2005–2016, 2019 and 2022 have not been run for this feature. Docker
+verification is recorded in the SQL Server module README.
+
+On 2027-01-01, SqlServerAtomicTableReplacementDockerTest passed on disposable
+SQL Server 2017 (14.00.3580) and 2025 (17.00.5075) with Microsoft JDBC 14.1.1.0.
+It covers one-query inspection of nine tables and empty-table writer
+exclusion, rollback and commit, quoted lock identifiers, insufficient privileges,
+trigger/computed/RLS/temporal/indexed-view rejection and related-table replacement
+through TransferJobExecutionService using JDBC_BATCH and NATIVE. CHECK failures
+roll back both tables. No existing or external database is used.
+
+Native behavior references: [table hints](https://learn.microsoft.com/en-us/sql/t-sql/queries/hints-transact-sql-table?view=sql-server-ver17)
+and [sys.tables versioned columns](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-tables-transact-sql).

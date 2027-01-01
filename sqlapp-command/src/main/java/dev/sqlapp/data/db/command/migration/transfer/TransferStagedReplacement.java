@@ -655,7 +655,9 @@ public final class TransferStagedReplacement {
 					var stage = stageTable(finalTable, target(plan, id), stable);
 					finalTable.setRowIteratorHandler(ignored -> stage.getRows().iterator());
 					var insert = BulkInsertResolver.resolve(dialect, configuration.effectiveInsertMethod());
+					var defaults = insert.insertOptions(true);
 					var options = BulkOption.builder().keepIdentity(true).keepNulls(true)
+							.checkConstraints(defaults.isCheckConstraints()).fireTriggers(defaults.isFireTriggers())
 							.insertMethod(configuration.effectiveInsertMethod());
 					// Verification chunk size is a JDBC batch hint, not a native transport option.
 					// In particular PostgreSQL COPY streams rows and rejects batchSize.

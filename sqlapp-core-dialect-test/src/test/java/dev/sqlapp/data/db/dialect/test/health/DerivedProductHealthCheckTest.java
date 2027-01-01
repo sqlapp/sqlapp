@@ -35,6 +35,12 @@ import dev.sqlapp.data.schemas.User;
 /** Products built on another one must not inherit its health check and index usage report. */
 class DerivedProductHealthCheckTest {
 	@Test
+	void sqlServerStagedReplacementDoesNotLeakToAzureOrAse() {
+		var provider = new dev.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerAtomicTableReplacementProvider();
+		assertFalse(provider.supports(new dev.sqlapp.data.db.dialect.sqlserver.AzureSqlDatabase()));
+		assertFalse(provider.supports(DialectResolver.getInstance().getDialect("ASE", 15, 7, 0)));
+	}
+	@Test
 	void sqlServerAliasFactoriesStayInSqlServer() {
 		for(var dialect:List.of(DialectResolver.getInstance().getDialect("MySQL",8,4,0),
 				DialectResolver.getInstance().getDialect("MariaDB",11,4,0),DialectResolver.getInstance().getDialect("PostgreSQL",16,0,0))) {

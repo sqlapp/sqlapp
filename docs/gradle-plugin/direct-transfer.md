@@ -1497,7 +1497,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1717,3 +1717,31 @@ String, Nullable(String) and their LowCardinality wrappers are read as hex and
 decoded in Java. Invalid UTF-8 fails without logging values or keys. Verification
 compares decoded text. Original source Schema is retained separately; FixedString
 and nested String retain native binary semantics and are reported as excluded.
+
+## SQL Server staged row replacement
+
+SQL Server 2005+ supports targetPreparation: STAGED_REPLACE through the existing
+verified JDBC/file transfer workflow. This replaces rows, preserving the target
+object, indexes, grants and constraints; it does not exchange table structures or
+implement TABLE_REPLACE. The final transaction obtains TABLOCKX/HOLDLOCK locks in
+stable name order, including empty tables, and deletes children before parents,
+then inserts parents before children. Ordinary concurrent writers wait until the
+transaction ends. Dirty readers using NOLOCK are outside this guarantee.
+
+Database VIEW DEFINITION is required in addition to staging CREATE/DROP and target
+SELECT/DELETE/INSERT privileges. Catalog validation uses one set-based query and
+runs again after locking. Use exact catalog spelling for schema/table names.
+Tables with user triggers (including disabled triggers), computed/rowversion
+columns, indexed-view dependencies, replication, CDC/change tracking, FileTable,
+memory optimization, temporal history, RLS, external storage, graph or ledger
+features are rejected. Ordinary foreign keys use the shared dependency ordering
+and out-of-scope reference checks. Identity allocation can advance after rollback.
+Native bulk and JDBC_BATCH retain constraint checking and transaction ownership.
+The shared staging path accepts ALTER follow-ups only after CREATE and only when
+the operation metadata belongs to that newly created table. Final insertion uses
+the executor's INSERT constraint/trigger defaults.
+
+SQL Server 2000, Azure SQL Database and SAP ASE are not enabled by this provider.
+Managed Instance uses the SQL Server product path but has not been verified.
+SQL Server 2005–2016, 2019 and 2022 have not been run for this feature. Docker
+verification is recorded in the SQL Server module README.

@@ -39,7 +39,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 42 | 2 | 1 | 5 | 0 |
+| SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -283,7 +283,7 @@ Azure SQL DatabaseのファイルグループCREATE/DROPは意図的にスキッ
 | CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
-| SQL Server | OK | OK | OK | OK | OK | TODO | OK | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
@@ -316,6 +316,8 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 2026-12-30 に MariaDB のシーケンス一括採番を `OK` に更新しました。10.3以降のシーケンス対応系統で、既存のジェネレーターが最大1,000件ずつ実際の採番値を取得します。再帰CTEや計算による補間は使いません。件数・順序とDBのCYCLE・枯渇時の動作を保持しますが、連続範囲や欠番なしの予約は保証しません。[利用方法、必要権限、制限](../../sqlapp-core-mariadb/README.md#sequence-batch-fetch)を参照してください。
 
 2026-12-30 に MariaDB の原子的テーブル置換を `OK` に更新しました。10.6.1以降で、外部キー・トリガーのない同一スキーマ内の永続・非パーティションInnoDB表を、既存の検証付きJDBC_DIRECT経路で複製・交換します。公開は表単位で、ID・DDLの楽観的検査を使うため、書き込みとDDLの外部調整が必要です。[必要権限、ジャーナル、制限](../../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
+
+SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL DatabaseとASEは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
 
 ## パーティション・行・索引・クエリの保守 {#partition-row-index-and-query-maintenance}
 
