@@ -63,7 +63,8 @@ public class Db2HostDomainFactory extends SimpleSqlFactory<Domain, Db2SqlBuilder
 					|| ("T".equals(kind) && "CHAR".equals(source)));
 			boolean iString = ibmI && source != null
 					&& Set.of("CHAR", "VARCHAR", "GRAPHIC", "VARGRAPHIC", "CLOB", "DBCLOB").contains(source);
-			if (!"SYSIBM".equals(fields.get("DB2_HOST_SOURCE_SCHEMA")) || source == null
+			if (!("SYSIBM".equals(fields.get("DB2_HOST_SOURCE_SCHEMA"))
+					|| (ibmI && "QSYS2".equals(fields.get("DB2_HOST_SOURCE_SCHEMA")))) || source == null
 					|| !Set.of("T", "A").contains(kind == null ? "" : kind)
 					|| (!Set.of("SMALLINT", "INTEGER", "BIGINT", "DECIMAL", "NUMERIC", "REAL", "DOUBLE",
 							"DOUBLE PRECISION").contains(source) && !zosString && !iString && !binary && !datetime

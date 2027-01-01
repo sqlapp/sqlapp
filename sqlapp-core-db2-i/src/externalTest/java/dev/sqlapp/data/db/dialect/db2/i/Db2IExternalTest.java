@@ -362,7 +362,7 @@ class Db2IExternalTest {
 
 		void create(String type, String name, String sql) throws SQLException {
 			sql(sql);
-			drops.put(type + ":" + name, "DROP " + type + " " + qualified(name));
+			drops.put(type + ":" + name, "DROP " + type + " " + qualified(name) + ("TYPE".equals(type) ? " RESTRICT" : ""));
 		}
 
 		void drop(String type, String name) throws SQLException {

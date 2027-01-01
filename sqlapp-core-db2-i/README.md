@@ -232,6 +232,9 @@ precision/scale, string length, datetime precision, CCSID, normalization, alloca
 rules and exact cardinality are retained. Storage length is preserved separately
 from decimal precision and datetime precision. Native attributes use
 `specifics["DB2_HOST_..."]` and survive XML.
+The native source schemas QSYS2 (observed on IBM i 7.5) and SYSIBM are recognized
+without losing the original schema in specifics. This applies to IBM i 7.4–7.6;
+the z/OS source-schema rules remain unchanged.
 
 Modeled CREATE supports numeric, CHAR, VARCHAR, GRAPHIC, VARGRAPHIC, BINARY,
 and VARBINARY DISTINCT types with explicit STRONG or WEAK TYPE RULES, and
@@ -474,7 +477,17 @@ are also verified, including TIMESTAMP(12) overloads and INOUT/OUT parameters.
 JDBC batch and single-row MERGE were additionally verified on 2027-01-01 as
 described above. IBM i 7.4 and 7.6, triggers, advanced storage/security features,
 bulk migration recovery and advanced row-purge scenarios remain unverified on a server.
-The basic row-purge Java plan/apply paths above were verified on 2027-01-01. Unit tests also cover
+The basic row-purge Java plan/apply paths above were verified on 2027-01-01.
+On the same date, three additional cases verified DECIMAL(12,3) and TIMESTAMP(12)
+DISTINCT types, INTEGER ARRAY[4], a column using a DISTINCT type, local table
+aliases, and global variables with expression defaults, CCSID 1208 and
+TIMESTAMP(12). Each object passes through Schema XML and generated-DDL
+recreation; the recreated column, aliases and variables are used in SQL.
+Each reader fetches its selected types, aliases or variables in one query.
+Alias-to-alias creation was rejected by IBM i with SQL0513; local aliases in
+this suite refer directly to the base table. Other type families, remote/member
+aliases and global-variable security contexts remain unverified on a server.
+Unit tests also cover
 mocked catalog conversion, query counts and generated SQL; those checks alone
 are not real-engine evidence.
 

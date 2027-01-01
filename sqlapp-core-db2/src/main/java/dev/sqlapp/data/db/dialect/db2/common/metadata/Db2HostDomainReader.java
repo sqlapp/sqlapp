@@ -36,6 +36,8 @@ final class Db2HostDomainReader extends DomainReader {
 				type.setSchemaName(required(rs, "SCHEMA_NAME"));
 				String kind = required(rs, "METATYPE"), source = required(rs, "SOURCE_TYPE"),
 						schema = required(rs, "SOURCE_SCHEMA");
+				boolean nativeSource = "SYSIBM".equals(schema)
+						|| ("db2-i".equals(getDialect().getSimpleName()) && "QSYS2".equals(schema));
 				if (!Set.of("T", "A", "L").contains(kind))
 					throw new SQLException("Unknown host type kind: " + kind);
 				var fields = type.getSpecifics();
@@ -50,7 +52,7 @@ final class Db2HostDomainReader extends DomainReader {
 				}
 				Long length = rs.getLongValue("TYPE_LENGTH");
 				Integer scale = rs.getInteger("TYPE_SCALE");
-				if ("SYSIBM".equals(schema) && "TIMESTAMP".equals(source) && scale != null) {
+				if (nativeSource && "TIMESTAMP".equals(source) && scale != null) {
 					fields.put("DB2_HOST_TIMESTAMP_PRECISION", scale.toString());
 					fields.put("DB2_HOST_LENGTH_UNIT", "FRACTIONAL_SECOND_DIGITS");
 					length = scale.longValue();
@@ -77,11 +79,11 @@ final class Db2HostDomainReader extends DomainReader {
 						case null, default -> null;
 						};
 				}
-				if ("SYSIBM".equals(schema) && "db2-i".equals(getDialect().getSimpleName())
+				if (nativeSource && "db2-i".equals(getDialect().getSimpleName())
 						&& "DATALINK".equals(source)) {
 					type.setDataType(DataType.DATALINK);
 					type.setLength(length);
-				} else if (!"SYSIBM".equals(schema) || mappedSource == null
+				} else if (!nativeSource || mappedSource == null
 						|| !getDialect().setDbType(mappedSource, length, scale, type)) {
 					type.setDataType(DataType.OTHER);
 					type.setDataTypeName(Db2CreationContext.qualified(schema, source));
@@ -89,9 +91,9 @@ final class Db2HostDomainReader extends DomainReader {
 					type.setScale(scale);
 				}
 				// Preserve the source length even for native mappings with no size.
-				if ("SYSIBM".equals(schema) && Set.of("BLOB", "CLOB", "DBCLOB").contains(source))
+				if (nativeSource && Set.of("BLOB", "CLOB", "DBCLOB").contains(source))
 					type.setLength(length);
-				if ("SYSIBM".equals(schema) && "DBCLOB".equals(source))
+				if (nativeSource && "DBCLOB".equals(source))
 					type.setDataType(DataType.NCLOB);
 				if (!"T".equals(kind)) {
 					type.setArrayDimension(1);

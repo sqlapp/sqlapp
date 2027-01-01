@@ -47,6 +47,15 @@ class Db2I75TypeTest {
 	}
 
 	@Test
+	void acceptsLegacySysibmSourceSchemaAfterXml() throws Exception {
+		Domain type = read("distinct");
+		assertEquals("QSYS2", type.getSpecifics().get("DB2_HOST_SOURCE_SCHEMA"));
+		type.getSpecifics().put("DB2_HOST_SOURCE_SCHEMA", "SYSIBM");
+		Domain restored = SchemaUtils.readXml(new StringReader(type.asXml()));
+		assertTrue(create(restored).contains("AS DECIMAL(12,0) WITH STRONG TYPE RULES"));
+	}
+
+	@Test
 	void changedModelTypeCannotBeSilentlyOverriddenByCatalogSpecifics() {
 		Domain type = read("distinct");
 		type.setDataType(DataType.VARCHAR);
@@ -495,7 +504,7 @@ class Db2I75TypeTest {
 				case "vargraphic", "vargraphic-array", "dbclob", "dbclob-array" -> "1200";
 				default -> null;
 				};
-				var first = row("SCHEMA_NAME", "App", "DOMAIN_NAME", "Amount", "SOURCE_SCHEMA", "SYSIBM", "SOURCE_TYPE",
+				var first = row("SCHEMA_NAME", "App", "DOMAIN_NAME", "Amount", "SOURCE_SCHEMA", "QSYS2", "SOURCE_TYPE",
 						source, "METATYPE",
 						mode.equals("unknown") ? "?"
 								: mode.equals("associative") ? "L" : mode.contains("array") ? "A" : "T",
