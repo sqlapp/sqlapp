@@ -49,6 +49,11 @@ produces features that nobody uses. (2026-12)
   `sqlapp-command` and Gradle, including scheduled (cron) runs. `sqlapp-swing`
   makes features easier to use; it may also run them but is not the primary
   execution path. (2026-12)
+- sqlapp Desktop mainly supports a Gradle project that uses sqlapp: ER diagram
+  maintenance, Schema change management and test data. Transfer between databases stays
+  available without a project but is not its main purpose. It relies on the usual project
+  folders and shared commands; it does not start Gradle or read build scripts. See
+  [Desktop project support](desktop-project-support-spec.md). (2027-01)
 
 ## Performance
 

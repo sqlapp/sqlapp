@@ -20,6 +20,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review proposed Schema-to-Java runtime entity generation | [Entity generation specification](sqlapp-jdbc-entity-generation-spec.md) |
 | Review the proposed graphical Schema XML editor | [Schema designer specification](schema-designer-spec.md) |
 | Continue table rename declarations | [Table rename declarations](table-renames-spec.md) |
+| Review the planned Gradle project support of sqlapp Desktop | [Desktop project support](desktop-project-support-spec.md) |
 | Review proposed desktop packages for Windows, macOS and Linux | [Desktop distribution](desktop-distribution-spec.md) |
 | Review the design for importing CSV and TSV files with sqlapp-jdbc | [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md) |
 | Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
