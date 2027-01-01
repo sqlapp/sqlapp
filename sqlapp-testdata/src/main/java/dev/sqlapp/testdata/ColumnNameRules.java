@@ -86,6 +86,8 @@ final class ColumnNameRules {
 		english("phone.mobile,phone.mobileDigits,phone.number,phone.digits", "mobile", "mobileno", "mobilenumber",
 				"mobilephone", "cellphone");
 		english("company.name", "company", "companyname", "corporatename");
+		english("company.industry,company.industryCode", "industry", "industryname");
+		english("company.industryCode", "industrycode", "industrycd");
 		english("payment.cardNumber,payment.syntheticCardNumber", "cardnumber", "cardno", "creditcard",
 				"creditcardnumber", "creditcardno");
 
@@ -104,6 +106,8 @@ final class ColumnNameRules {
 		japanese(JAPANESE_SUFFIX, "phone.number,phone.digits", "電話番号", "FAX番号");
 		japanese(JAPANESE_SUFFIX, "phone.mobile,phone.mobileDigits", "携帯電話番号", "携帯番号", "携帯電話");
 		japanese(JAPANESE_SUFFIX, "company.name", "会社名", "企業名", "法人名");
+		japanese(JAPANESE_SUFFIX, "company.industry,company.industryCode", "業種", "業種名");
+		japanese(JAPANESE_SUFFIX, "company.industryCode", "業種コード");
 		japanese(JAPANESE_SUFFIX, "payment.cardNumber,payment.syntheticCardNumber", "カード番号");
 		japanese(JAPANESE_EXACT, "person.fullName", "名前");
 		japanese(JAPANESE_EXACT, "person.fullNameKana", "名前カナ", "フリガナ", "カナ");

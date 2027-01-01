@@ -147,7 +147,7 @@ public final class TestDataFilter {
 						"Invalid filter: " + part.trim() + ". Use for example address.region=東京都,神奈川県");
 			}
 			final List<String> values = new ArrayList<>();
-			for (final String value : part.substring(at + 1).split("[,、]")) {
+			for (final String value : part.substring(at + 1).split(",")) {
 				if (!value.isBlank()) {
 					values.add(value.trim());
 				}
@@ -167,7 +167,9 @@ public final class TestDataFilter {
 		if (CommonUtils.isEmpty(conditions)) {
 			return null;
 		}
-		return conditions.entrySet().stream().map(e -> e.getKey() + "=" + String.join(",", e.getValue()))
+		return conditions.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue().stream()
+				// A comma would separate values; * matches it.
+				.map(v -> v.replaceAll("[,;\\r\\n]", "*")).collect(Collectors.joining(",")))
 				.collect(Collectors.joining("; "));
 	}
 }

@@ -42,4 +42,8 @@ The files are in `src/main/resources/dev/sqlapp/testdata`.
 - `en-US/last-names.tsv` holds the 1,000 most frequent surnames of the 2010 census, and
   `en-US/first-names.tsv` the 500 most frequent male and female names of the 1990
   census, both of the [U.S. Census Bureau](https://www.census.gov/topics/population/genealogy/data.html).
+- The industries in `company-industries.tsv` are the divisions of the
+  [Japan Standard Industrial Classification](https://www.soumu.go.jp/toukei_toukatsu/index/seido/sangyo/R05index.htm)
+  (2023) and the sectors of [NAICS 2022](https://www.census.gov/naics/). The words of each
+  industry were chosen for this module.
 - The Japanese names and all other lists were written for this module.

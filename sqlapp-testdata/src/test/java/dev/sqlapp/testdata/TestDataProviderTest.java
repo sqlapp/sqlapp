@@ -189,13 +189,48 @@ class TestDataProviderTest {
 			final boolean japan = provider instanceof JapaneseTestDataProvider;
 			int length = japan ? 0 : 2; // the spaces
 			for (final String part : List.of("brand", "industry", "legalForm")) {
-				final List<String> words = TsvResource.read((japan ? "ja-JP" : "en-US") + "/company-words.tsv", part);
+				final String directory = japan ? "ja-JP/" : "en-US/";
+				final List<String> words = part.equals("industry")
+						? TsvResource.read(directory + "company-industries.tsv").stream().map(r -> r[2]).toList()
+						: TsvResource.read(directory + "company-words.tsv", part);
 				assertTrue(words.size() >= 100, part);
 				length += words.stream().mapToInt(String::length).max().orElseThrow();
 			}
 			final int max = provider.getDefinitions().get("company.name").maxLength();
 			assertTrue(length <= max, length + " > " + max);
 		}
+	}
+
+	@Test
+	void companyNamesMatchTheIndustry() {
+		for (final AbstractTestDataProvider<?> provider : providers()) {
+			final boolean japan = provider instanceof JapaneseTestDataProvider;
+			final List<String[]> industries = TsvResource
+					.read((japan ? "ja-JP" : "en-US") + "/company-industries.tsv");
+			assertTrue(industries.stream().allMatch(r -> r.length == 3));
+			assertEquals(japan ? 17 : 19, industries.stream().map(r -> r[0]).distinct().count());
+			assertEquals(japan ? 17 : 19, values(provider, "company.industry").size());
+			for (int i = 0; i < 500; i++) {
+				final TestDataRow row = row(provider, i);
+				final String name = row.get("company.name").toString();
+				assertTrue(industries.stream().anyMatch(r -> r[0].equals(row.get("company.industryCode"))
+						&& r[1].equals(row.get("company.industry")) && name.contains(r[2])), name);
+			}
+		}
+		final TestDataProvider builders = new JapaneseTestDataProvider()
+				.filter(new TestDataFilter(Map.of("company.industry", List.of("建設業"))));
+		assertEquals(Set.of("D"), values(builders, "company.industryCode"));
+	}
+
+	@Test
+	void theTextFormOfAFilterSelectsNamesWithCommas() {
+		final String retail = "卸売業、小売業";
+		assertEquals(Map.of("company.industry", List.of(retail)),
+				TestDataFilter.parse("company.industry=" + retail));
+		final String farming = "Agriculture, Forestry, Fishing and Hunting";
+		final String text = TestDataFilter.format(Map.of("company.industry", List.of(farming)));
+		assertEquals(Set.of(farming), values(new UsEnglishTestDataProvider()
+				.filter(new TestDataFilter(TestDataFilter.parse(text))), "company.industry"));
 	}
 
 	@Test

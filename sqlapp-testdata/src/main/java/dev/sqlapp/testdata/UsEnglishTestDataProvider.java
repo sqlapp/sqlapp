@@ -40,17 +40,18 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 	/** Loaded on first use and shared by all instances. */
 	private static final class Data {
 		static final Lists ALL = new Lists(TsvResource.read(BASE + "last-names.tsv"),
-				TsvResource.read(BASE + "first-names.tsv"), TsvResource.read(BASE + "addresses.tsv"));
+				TsvResource.read(BASE + "first-names.tsv"), TsvResource.read(BASE + "addresses.tsv"),
+				TsvResource.read(BASE + "company-industries.tsv"));
 		static final List<String[]> STREETS = TsvResource.read(BASE + "streets.tsv");
 		static final List<String> BRANDS = TsvResource.read(BASE + "company-words.tsv", "brand");
-		static final List<String> INDUSTRIES = TsvResource.read(BASE + "company-words.tsv", "industry");
 		static final List<String> LEGAL_FORMS = TsvResource.read(BASE + "company-words.tsv", "legalForm");
 	}
 
-	private record Lists(List<String[]> lastNames, List<String[]> firstNames, List<String[]> addresses) {
+	private record Lists(List<String[]> lastNames, List<String[]> firstNames, List<String[]> addresses,
+			List<String[]> industries) {
 		Lists filter(final TestDataFilter filter) {
 			return new Lists(filter.apply(lastNames, LAST_NAME_FIELDS), filter.apply(firstNames, FIRST_NAME_FIELDS),
-					filter.apply(addresses, ADDRESS_FIELDS));
+					filter.apply(addresses, ADDRESS_FIELDS), filter.apply(industries, INDUSTRY_FIELDS));
 		}
 	}
 
@@ -62,6 +63,9 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 			"address.regionCode", TsvResource.column(1),
 			"address.region", TsvResource.column(2),
 			"address.city", TsvResource.column(3));
+
+	private static final Map<String, Function<String[], String>> INDUSTRY_FIELDS = Map.of("company.industryCode",
+			TsvResource.column(0), "company.industry", TsvResource.column(1));
 
 	/** Null until the first row, so that suggesting generators does not load the data. */
 	private volatile Lists lists;
@@ -90,6 +94,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 				r -> r.street() + ", " + r.address[3] + ", " + r.address[1] + " " + r.address[0], 60);
 		define("address.countryCode", r -> "US", 2);
 		define("company.name", Row::company, 41);
+		define("company.industry", r -> r.industry[1], 72);
+		define("company.industryCode", r -> r.industry[0], 5);
 	}
 
 	@Override
@@ -105,6 +111,7 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		final Set<String> names = new TreeSet<>(ADDRESS_FIELDS.keySet());
 		names.addAll(LAST_NAME_FIELDS.keySet());
 		names.addAll(FIRST_NAME_FIELDS.keySet());
+		names.addAll(INDUSTRY_FIELDS.keySet());
 		return names;
 	}
 
@@ -119,6 +126,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		private final String[] firstName;
 		/** postalCode, regionCode, region, city, areaCode */
 		private final String[] address;
+		/** code, industry, word in the company name */
+		private final String[] industry;
 
 		private Row(final TestDataContext context, final List<Card> cards, final Lists lists) {
 			super(context, cards);
@@ -126,6 +135,7 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 			this.lastName = TsvResource.pick(lists.lastNames(), person)[0];
 			this.firstName = TsvResource.pick(lists.firstNames(), person);
 			this.address = TsvResource.pick(lists.addresses(), context.random("address"));
+			this.industry = TsvResource.pick(lists.industries(), context.random("industry"));
 		}
 
 		@Override
@@ -150,7 +160,7 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 
 		private String company() {
 			final Random random = context.random("company");
-			return TsvResource.pick(Data.BRANDS, random) + " " + TsvResource.pick(Data.INDUSTRIES, random) + " "
+			return TsvResource.pick(Data.BRANDS, random) + " " + industry[2] + " "
 					+ TsvResource.pick(Data.LEGAL_FORMS, random);
 		}
 	}

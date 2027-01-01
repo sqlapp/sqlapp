@@ -123,7 +123,7 @@ still belong to the region.
   codes that start with 10.
 - You can filter by `address.postalCode`, `address.regionCode`, `address.region`,
   `address.city`, `address.town` (`ja-JP` only), `person.lastName`, `person.firstName`,
-  `person.gender` and `payment.cardBrand`.
+  `person.gender`, `company.industry`, `company.industryCode` and `payment.cardBrand`.
 - A key such as `address.region@shipping` applies only to that group. There it replaces
   the condition of `address.region`.
 
@@ -138,7 +138,8 @@ tasks.named('generateData') {
 A `filter` in the configuration of a table replaces `dataFilter` as a whole, and
 `filter: {}` turns it off for the table. In Excel, write
 `address.region=東京都,神奈川県; person.gender=FEMALE` in the data filter cell of the
-Table sheet.
+Table sheet. A comma separates values there, so use the code or `*` for a name that
+contains one: `company.industryCode=11` or `company.industry=Agriculture*`.
 
 A value without data, an unknown key or a combination without data fails before any
 data is written. The message names similar or available values.
@@ -163,6 +164,7 @@ data is written. The message names similar or available values.
 | `address.town`, `address.houseNumber` | Yes | No | 市谷加賀町, 1-2-3 |
 | `address.countryCode` | Yes | Yes | JP, US |
 | `company.name` | Yes | Yes | 株式会社青空商事 |
+| `company.industry`, `company.industryCode` | Yes | Yes | 卸売業、小売業 and I, Construction and 23 |
 | `payment.cardNumber`, `payment.cardBrand` | Yes | Yes | 4111111111111111, VISA |
 | `payment.syntheticCardNumber` (unique) | Yes | Yes | 16 digits starting with 9999 |
 
@@ -184,6 +186,11 @@ written and lists the available names.
   They can match a real person or company by coincidence.
 - Postal code, region and city are real and belong together. The house number is
   random, so an address can exist. Do not send mail to generated addresses.
+
+The industries are the divisions of the Japan Standard Industrial Classification (2023)
+for `ja-JP` and the sectors of NAICS 2022 for `en-US`, without public administration.
+The company name suits the industry: 株式会社青空建設 is in 建設業. Official names have up
+to 72 characters; use `company.industryCode` for a short column.
 
 Each locale has 1,000 family names and 1,000 given names (500 male, 500 female).
 `ja-JP` has about 110,000 places in all 47 prefectures, and `en-US` about 23,000 in all

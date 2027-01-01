@@ -1,0 +1,186 @@
+# The industries of NAICS 2022, and the words that company names use for them.
+# code	industry	word
+11	Agriculture, Forestry, Fishing and Hunting	Agriculture
+11	Agriculture, Forestry, Fishing and Hunting	Farms
+11	Agriculture, Forestry, Fishing and Hunting	Fisheries
+11	Agriculture, Forestry, Fishing and Hunting	Nurseries
+11	Agriculture, Forestry, Fishing and Hunting	Produce
+11	Agriculture, Forestry, Fishing and Hunting	Dairy
+11	Agriculture, Forestry, Fishing and Hunting	Seafood
+11	Agriculture, Forestry, Fishing and Hunting	Orchards
+11	Agriculture, Forestry, Fishing and Hunting	Ranch
+11	Agriculture, Forestry, Fishing and Hunting	Forestry
+21	Mining, Quarrying, and Oil and Gas Extraction	Mining
+21	Mining, Quarrying, and Oil and Gas Extraction	Petroleum
+21	Mining, Quarrying, and Oil and Gas Extraction	Quarries
+21	Mining, Quarrying, and Oil and Gas Extraction	Minerals
+21	Mining, Quarrying, and Oil and Gas Extraction	Drilling
+22	Utilities	Utilities
+22	Utilities	Power
+22	Utilities	Energy
+22	Utilities	Gas
+22	Utilities	Water
+22	Utilities	Electric
+23	Construction	Construction
+23	Construction	Builders
+23	Construction	Contractors
+23	Construction	Fencing
+23	Construction	Flooring
+23	Construction	Heating
+23	Construction	Homes
+23	Construction	Irrigation
+23	Construction	Plumbing
+23	Construction	Roofing
+23	Construction	Solar
+23	Construction	Development
+31-33	Manufacturing	Industries
+31-33	Manufacturing	Foods
+31-33	Manufacturing	Electronics
+31-33	Manufacturing	Printing
+31-33	Manufacturing	Manufacturing
+31-33	Manufacturing	Aerospace
+31-33	Manufacturing	Apparel
+31-33	Manufacturing	Appliances
+31-33	Manufacturing	Automotive
+31-33	Manufacturing	Beverages
+31-33	Manufacturing	Brewing
+31-33	Manufacturing	Ceramics
+31-33	Manufacturing	Chemicals
+31-33	Manufacturing	Cosmetics
+31-33	Manufacturing	Equipment
+31-33	Manufacturing	Fabrication
+31-33	Manufacturing	Foundry
+31-33	Manufacturing	Furniture
+31-33	Manufacturing	Glass
+31-33	Manufacturing	Instruments
+31-33	Manufacturing	Lighting
+31-33	Manufacturing	Lumber
+31-33	Manufacturing	Machinery
+31-33	Manufacturing	Materials
+31-33	Manufacturing	Metals
+31-33	Manufacturing	Optics
+31-33	Manufacturing	Packaging
+31-33	Manufacturing	Paints
+31-33	Manufacturing	Paper
+31-33	Manufacturing	Plastics
+31-33	Manufacturing	Precision
+31-33	Manufacturing	Products
+31-33	Manufacturing	Refrigeration
+31-33	Manufacturing	Robotics
+31-33	Manufacturing	Rubber
+31-33	Manufacturing	Semiconductor
+31-33	Manufacturing	Steel
+31-33	Manufacturing	Textiles
+31-33	Manufacturing	Tires
+31-33	Manufacturing	Tools
+31-33	Manufacturing	Toys
+31-33	Manufacturing	Welding
+31-33	Manufacturing	Wines
+31-33	Manufacturing	Woodworking
+31-33	Manufacturing	Technologies
+42	Wholesale Trade	Trading
+42	Wholesale Trade	Distribution
+42	Wholesale Trade	Exports
+42	Wholesale Trade	Imports
+42	Wholesale Trade	Supply
+42	Wholesale Trade	Wholesale
+42	Wholesale Trade	Equipment
+42	Wholesale Trade	Materials
+42	Wholesale Trade	Products
+44-45	Retail Trade	Bakery
+44-45	Retail Trade	Books
+44-45	Retail Trade	Clothing
+44-45	Retail Trade	Fashion
+44-45	Retail Trade	Florists
+44-45	Retail Trade	Gardens
+44-45	Retail Trade	Hardware
+44-45	Retail Trade	Jewelry
+44-45	Retail Trade	Motors
+44-45	Retail Trade	Outfitters
+44-45	Retail Trade	Pharmacy
+44-45	Retail Trade	Retail
+44-45	Retail Trade	Sports
+44-45	Retail Trade	Stores
+48-49	Transportation and Warehousing	Logistics
+48-49	Transportation and Warehousing	Airlines
+48-49	Transportation and Warehousing	Aviation
+48-49	Transportation and Warehousing	Delivery
+48-49	Transportation and Warehousing	Freight
+48-49	Transportation and Warehousing	Marine
+48-49	Transportation and Warehousing	Railways
+48-49	Transportation and Warehousing	Shipping
+48-49	Transportation and Warehousing	Storage
+48-49	Transportation and Warehousing	Transport
+48-49	Transportation and Warehousing	Trucking
+48-49	Transportation and Warehousing	Warehousing
+51	Information	Broadcasting
+51	Information	Communications
+51	Information	Data
+51	Information	Films
+51	Information	Media
+51	Information	Music
+51	Information	Networks
+51	Information	Publishing
+51	Information	Software
+51	Information	Telecom
+52	Finance and Insurance	Banking
+52	Finance and Insurance	Capital
+52	Finance and Insurance	Finance
+52	Finance and Insurance	Insurance
+52	Finance and Insurance	Investments
+52	Finance and Insurance	Ventures
+53	Real Estate and Rental and Leasing	Leasing
+53	Real Estate and Rental and Leasing	Properties
+53	Real Estate and Rental and Leasing	Real Estate
+53	Real Estate and Rental and Leasing	Rentals
+54	Professional, Scientific, and Technical Services	Systems
+54	Professional, Scientific, and Technical Services	Advertising
+54	Professional, Scientific, and Technical Services	Analytics
+54	Professional, Scientific, and Technical Services	Architects
+54	Professional, Scientific, and Technical Services	Computers
+54	Professional, Scientific, and Technical Services	Consulting
+54	Professional, Scientific, and Technical Services	Design
+54	Professional, Scientific, and Technical Services	Engineering
+54	Professional, Scientific, and Technical Services	Graphics
+54	Professional, Scientific, and Technical Services	Interiors
+54	Professional, Scientific, and Technical Services	Laboratories
+54	Professional, Scientific, and Technical Services	Marketing
+54	Professional, Scientific, and Technical Services	Photography
+54	Professional, Scientific, and Technical Services	Research
+54	Professional, Scientific, and Technical Services	Solutions
+54	Professional, Scientific, and Technical Services	Technologies
+54	Professional, Scientific, and Technical Services	Veterinary
+54	Professional, Scientific, and Technical Services	Partners
+55	Management of Companies and Enterprises	Group
+55	Management of Companies and Enterprises	Holdings
+56	Administrative and Support and Waste Management and Remediation Services	Services
+56	Administrative and Support and Waste Management and Remediation Services	Cleaning
+56	Administrative and Support and Waste Management and Remediation Services	Events
+56	Administrative and Support and Waste Management and Remediation Services	Landscaping
+56	Administrative and Support and Waste Management and Remediation Services	Pest Control
+56	Administrative and Support and Waste Management and Remediation Services	Recycling
+56	Administrative and Support and Waste Management and Remediation Services	Security
+56	Administrative and Support and Waste Management and Remediation Services	Staffing
+56	Administrative and Support and Waste Management and Remediation Services	Travel
+61	Educational Services	Education
+61	Educational Services	Training
+61	Educational Services	Academy
+61	Educational Services	Learning
+62	Health Care and Social Assistance	Healthcare
+62	Health Care and Social Assistance	Medical
+62	Health Care and Social Assistance	Home Care
+62	Health Care and Social Assistance	Clinics
+71	Arts, Entertainment, and Recreation	Entertainment
+71	Arts, Entertainment, and Recreation	Fitness
+71	Arts, Entertainment, and Recreation	Recreation
+71	Arts, Entertainment, and Recreation	Arts
+72	Accommodation and Food Services	Catering
+72	Accommodation and Food Services	Coffee
+72	Accommodation and Food Services	Hospitality
+72	Accommodation and Food Services	Hotels
+72	Accommodation and Food Services	Resorts
+72	Accommodation and Food Services	Restaurants
+81	Other Services (except Public Administration)	Laundry
+81	Other Services (except Public Administration)	Maintenance
+81	Other Services (except Public Administration)	Repair
+81	Other Services (except Public Administration)	Services

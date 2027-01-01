@@ -121,7 +121,7 @@ columns:
   選びます。
 - 絞り込みに使えるのは、`address.postalCode`、`address.regionCode`、`address.region`、
   `address.city`、`address.town`（`ja-JP` のみ）、`person.lastName`、`person.firstName`、
-  `person.gender`、`payment.cardBrand` です。
+  `person.gender`、`company.industry`、`company.industryCode`、`payment.cardBrand` です。
 - `address.region@shipping` のようなキーは、そのグループだけに効きます。そのグループでは、
   `address.region` の条件の代わりになります。
 
@@ -136,7 +136,9 @@ tasks.named('generateData') {
 
 テーブルの設定の `filter` は、`dataFilter` 全体の代わりになります。`filter: {}` と書くと、その
 テーブルでは絞り込みません。Excelでは、Tableシートのデータの絞り込みのセルに
-`address.region=東京都,神奈川県; person.gender=FEMALE` のように書きます。
+`address.region=東京都,神奈川県; person.gender=FEMALE` のように書きます。ここではコンマが値の区切りに
+なるため、コンマを含む名前には、`company.industryCode=11` のようにコードを使うか、
+`company.industry=Agriculture*` のように `*` を使います。
 
 データがない値、未知のキー、該当するデータがない組み合わせは、データを書き込む前にエラーに
 なります。メッセージには、似た値や使える値が表示されます。
@@ -161,6 +163,7 @@ tasks.named('generateData') {
 | `address.town`, `address.houseNumber` | あり | なし | 市谷加賀町、1-2-3 |
 | `address.countryCode` | あり | あり | JP、US |
 | `company.name` | あり | あり | 株式会社青空商事 |
+| `company.industry`, `company.industryCode` | あり | あり | 卸売業、小売業とI、Constructionと23 |
 | `payment.cardNumber`, `payment.cardBrand` | あり | あり | 4111111111111111、VISA |
 | `payment.syntheticCardNumber`（一意） | あり | あり | 9999で始まる16桁 |
 
@@ -181,6 +184,10 @@ tasks.named('generateData') {
   偶然一致することがあります。
 - 郵便番号、都道府県・州、市区町村は実在し、互いに対応します。番地はランダムなので、住所が
   実在することがあります。生成した住所に郵便物を送らないでください。
+
+業種は、`ja-JP` が日本標準産業分類（令和5年7月告示）の大分類、`en-US` がNAICS 2022のセクターです。
+公務は含みません。会社名は業種に合います。たとえば、株式会社青空建設は建設業です。正式名称は最長で
+72文字あるため、短いカラムには `company.industryCode` を使ってください。
 
 どちらのロケールにも、1000件の姓と1000件の名（男女各500件）があります。場所は、`ja-JP` が
 47都道府県すべての約11万件、`en-US` が50州とワシントンD.C.の約2万3千件です。電話番号の市外局番は
