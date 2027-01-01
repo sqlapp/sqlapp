@@ -44,6 +44,18 @@ class DerivedProductHealthCheckTest {
 		}
 	}
 	@Test
+	void oracleRoutinePrivilegesAreNotEnabledByOracleCompatibilityModes() {
+		for (final Dialect dialect : List.of(new EdbOracle14(), new EdbOracle18(),
+				new dev.sqlapp.data.db.dialect.opengauss.OpenGaussA(7, 0, 0),
+				new OceanBaseMySql43())) {
+			for (final SqlType type : List.of(SqlType.GRANT, SqlType.REVOKE))
+				assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(new dev.sqlapp.data.schemas.RoutinePrivilege(), type)
+						instanceof dev.sqlapp.data.db.dialect.oracle.sql.OracleGrantRoutinePrivilegeFactory);
+			assertFalse(dialect.getCatalogReader().getRoutinePrivilegeReader()
+					instanceof dev.sqlapp.data.db.dialect.oracle.metadata.OracleRoutinePrivilegeReader);
+		}
+	}
+	@Test
 	void sqlServerStagedReplacementDoesNotLeakToAzureOrAse() {
 		var provider = new dev.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerAtomicTableReplacementProvider();
 		assertFalse(provider.supports(new dev.sqlapp.data.db.dialect.sqlserver.AzureSqlDatabase()));

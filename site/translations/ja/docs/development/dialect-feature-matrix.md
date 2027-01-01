@@ -38,7 +38,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
-| Oracle | 33 | 7 | 4 | 6 | 0 |
+| Oracle | 34 | 7 | 3 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
@@ -210,7 +210,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
-| Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
+| Oracle | Read | Read | Read | Read | Read | OK | Read | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
@@ -270,6 +270,8 @@ Azure SQL DatabaseのファイルグループCREATE/DROPは意図的にスキッ
 製品識別Azure SQL Database、またはオフラインでのAzureSqlDatabaseの明示選択で有効に
 なります。Managed InstanceはSQL Serverの
 ファイルグループ動作を維持します。[プラットフォーム別の範囲](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
+
+Oracle のルーチン権限は10g以降で `OK` です。単独のルーチンとパッケージに対する `EXECUTE` と `DEBUG` の付与を1クエリで読み取り、`GRANT` / `REVOKE` を生成します。すべての付与を取得するには `DBA_TAB_PRIVS` を参照できる必要があります。[対応範囲、権限、再適用](../../sqlapp-core-oracle/README.md#routine-privileges)を参照してください。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 

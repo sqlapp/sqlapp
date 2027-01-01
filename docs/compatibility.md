@@ -23,6 +23,12 @@ not run on any server version. Disposable 18c XE / 23ai Free tests are provided,
 but Docker access was denied in this session. See the
 [statistics scope and privileges](../sqlapp-core-oracle/README.md#table-statistics).
 
+Oracle routine privileges (`EXECUTE` and `DEBUG` on standalone routines and
+packages) are read and generated from 10g as of 2027-01-01. Disposable-container
+tests passed on 18c XE (18.4) and Oracle Free 23.26.4; other versions were not
+run. See the
+[routine privilege scope](../sqlapp-core-oracle/README.md#routine-privileges).
+
 ## Migration replay verification
 
 On 2026-12-28, disposable-container replay tests passed on PostgreSQL 18.4,

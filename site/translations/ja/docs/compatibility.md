@@ -16,6 +16,11 @@
 使い捨てコンテナテストを追加しましたが、このセッションではDockerへのアクセスが拒否されました。
 [統計更新の対応範囲と権限](../sqlapp-core-oracle/README.md#table-statistics)を参照してください。
 
+2027-01-01 時点で、Oracle 10g以降のルーチン権限（単独のルーチンとパッケージに対する
+`EXECUTE` と `DEBUG`）の読み取りとSQL生成に対応しました。使い捨てコンテナテストは
+18c XE（18.4）と Oracle Free 23.26.4 で成功しました。その他のバージョンでは実行していません。
+[ルーチン権限の対応範囲](../sqlapp-core-oracle/README.md#routine-privileges)を参照してください。
+
 ## マイグレーション再生の検証 {#migration-replay-verification}
 
 2026-12-28 に、使い捨てコンテナで PostgreSQL 18.4、MySQL 8.4.13

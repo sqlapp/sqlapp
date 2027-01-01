@@ -38,7 +38,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
-| Oracle | 33 | 7 | 4 | 6 | 0 |
+| Oracle | 34 | 7 | 3 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
@@ -210,7 +210,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
-| Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
+| Oracle | Read | Read | Read | Read | Read | OK | Read | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
@@ -270,6 +270,8 @@ metadata remains readable. Connected EngineEdition 5 resolution, Azure SQL Datab
 product identity in Schema XML and explicit offline AzureSqlDatabase selection
 enable this behavior. Managed Instance retains
 SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
+
+Oracle routine privileges are `OK` from 10g: `EXECUTE` and `DEBUG` grants on standalone routines and packages are read in one query and generated as `GRANT` / `REVOKE`. A complete inventory needs access to `DBA_TAB_PRIVS`. See [scope, permissions and replay](../../sqlapp-core-oracle/README.md#routine-privileges).
 
 ## Data transfer and Transform
 

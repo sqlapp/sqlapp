@@ -36,6 +36,49 @@ pre-10g behavior. Disposable 18c XE / 23ai Free tests are provided but have not 
 for this change because Docker access was denied. Statistics gathering is not
 verified on any server version for this change, including 10g and 26ai.
 
+## Routine privileges
+
+From Oracle 10g, `EXECUTE` and `DEBUG` grants on standalone functions, standalone
+procedures and packages are read into `Catalog.routinePrivileges` and generated
+from a `RoutinePrivilege` with `SqlType.GRANT` and `SqlType.REVOKE`. For example:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var privilege = new RoutinePrivilege().setSchemaName("APP").setObjectName("PKG")
+		.setGranteeName("APP_READER");
+var operations = registry.createSqlRequired(privilege, SqlType.GRANT);
+```
+
+The privilege defaults to `EXECUTE`. Names are raw identifiers and are always
+quoted, so write them in the case stored in the dictionary; only `PUBLIC` is a
+keyword. `grantable` adds `WITH GRANT OPTION`, which Oracle does not accept for
+roles. Oracle grants a whole package and has no routine signatures, so a
+different `specificName` is rejected, as are other privilege names and `DENY`.
+`hierarchy` has no meaning for Oracle routines and is not used.
+
+All grants come from one query. `DBA_TAB_PRIVS` and `DBA_OBJECTS` are used when
+the connection has `SELECT` on `DBA_TAB_PRIVS`, for example through the `DBA`
+role. Otherwise `ALL_TAB_PRIVS` is used, which shows only the grants that concern
+the current user, its enabled roles or `PUBLIC`; the result is then not a complete
+inventory. System privileges such as `EXECUTE ANY PROCEDURE`, and grants on types,
+libraries and other object kinds, are not routine privileges.
+
+The existing object privilege reader is unchanged and still lists routine grants
+as `ObjectPrivilege` too. Object privilege SQL is not generated for Oracle, so a
+grant is not replayed twice.
+
+`grantorName` is metadata only: Oracle records the executing user as the grantor.
+Execute each statement as the original grantor, in particular `REVOKE`, and
+restore `WITH GRANT OPTION` grants before the grants that depend on them.
+`GRANT` and `REVOKE` are DDL and commit the current transaction.
+
+Resolver unit tests cover 10, 11, 12, 18, 19, 21, 23 and 26. On 2027-01-01 the
+disposable-container test passed on 18c XE (18.4) and Oracle Free 23.26.4: reading
+as the owner, a DBA and an unrelated user, XML, `REVOKE` and `GRANT` replay,
+quoted names, a role, `PUBLIC`, a package and a denied grant. Other versions,
+including 10g to 12c, were not run.
+
 ## Scheduler job inventory
 
 Oracle 10g and later expose accessible Scheduler jobs through the normal
