@@ -471,7 +471,7 @@ Db2 for z/OS statistics updates are `OK` through `SqlType.ANALYZE`, which calls 
 
 Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. The matrix marks this as TODO because equivalent manual collection exists in the product. No statistics update was run on an IBM i server. See the [scope and IBM references](../../sqlapp-core-db2-i/README.md#table-statistics).
 
-Db2 for i 7.4–7.6 table locking is implemented through SqlType.LOCK (EXCLUSIVE by default, or SHARE through the shared table options). Generated SQL is unit-tested only; no server lock/concurrency test has been run. See [scope and usage](../../sqlapp-core-db2-i/README.md#table-locking).
+Db2 for i 7.4–7.6 table locking is implemented through SqlType.LOCK (EXCLUSIVE by default, or SHARE through the shared table options). Two external tests passed on PUB400 IBM i 7.5 with jt400 21.0.7 on 2027-01-02: SHARE compatibility, EXCLUSIVE waiting and acquisition after commit/rollback with CLOSE_CURSORS_AT_COMMIT. Toolbox's default HOLD behavior retains explicit locks; 7.4/7.6 have unit tests only. See [scope and usage](../../sqlapp-core-db2-i/README.md#table-locking).
 
 ## PostgreSQL-only features
 

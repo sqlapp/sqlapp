@@ -688,11 +688,31 @@ The target must be a base table, not a catalog or declared temporary table.
 The caller manages connection, commitment control and lock lifetime; generation
 neither acquires a lock nor changes autocommit. With commitment control, locks
 normally last until commit or rollback; without it their lifetime follows IBM i
-SQL program/job rules. Native authority, timeout and deadlock errors propagate
+SQL program/job rules. IBM Toolbox defaults to holding cursors across commit,
+which also retains explicitly acquired table locks with COMMIT/ROLLBACK HOLD.
+For release at the transaction boundary, set
+`connection.setHoldability(ResultSet.CLOSE_CURSORS_AT_COMMIT)` before acquiring
+the lock. Otherwise, explicitly release locks according to the server's rules;
+do not assume that JDBC commit alone releases them.
+Native authority, timeout and deadlock errors propagate
 when the caller executes the statement. See IBM's
 [LOCK TABLE reference](https://www.ibm.com/docs/en/i/7.5.0?topic=statements-lock-table)
 for authorization and release rules.
 
-Unit tests cover generated SQL for 7.4–7.6. Execution and concurrent locking have
-not been tested on an IBM i server. Registration is specific to Db2 for i;
+Unit tests cover generated SQL for 7.4–7.6. Two external tests passed on PUB400
+IBM i 7.5 with jt400 21.0.7 on 2027-01-02: compatible SHARE locks, a waiting
+EXCLUSIVE lock and acquisition after commit/rollback with CLOSE_CURSORS_AT_COMMIT.
+7.4/7.6 have not been tested on a server. Registration is specific to Db2 for i;
 the shared host dialect and z/OS registrations are unchanged.
+
+Run the dedicated external locking test only with the authorized test-schema
+settings described above:
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2ILockExternalTest
+```
+
+It creates its own journaled table, checks SHARE compatibility and conflicts
+with an EXCLUSIVE lock on a second connection, then checks release on commit
+and rollback. It uses the existing external fixture (IBM i 7.5+), requires
+journal/receiver creation authority, and never locks a pre-existing table.

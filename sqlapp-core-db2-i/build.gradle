@@ -49,3 +49,10 @@ tasks.register('db2ITriggerExternalTest', Test) {
  description = 'Tests Db2 for i triggers; requires explicit CREATE/DROP TRIGGER authority.'
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITriggerExternalTest'
 }
+
+tasks.register('db2ILockExternalTest', Test) {
+ configure externalSuite
+ testLogging.showStandardStreams = true
+ description = 'Tests generated IBM i table locks on owned journaled tables using two connections.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ILockExternalTest'
+}
