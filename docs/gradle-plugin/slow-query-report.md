@@ -12,8 +12,11 @@ configuration, resets statistics, enables extensions or runs `EXPLAIN`.
 Supported databases:
 
 - **PostgreSQL 10 and later** (`pg_stat_statements`). Derived dialects such as
-  AlloyDB, Aurora PostgreSQL, OpenGauss and YugabyteDB are not
+  Aurora PostgreSQL, EDB Postgres Advanced Server, OpenGauss and YugabyteDB are not
   enabled automatically.
+- **AlloyDB 15 to 17** (the same source, tested on AlloyDB Omni 15.17.0, 16.8.0 and
+  17.9.0; not tested on managed Google Cloud AlloyDB). See
+  [AlloyDB requirements](#alloydb-requirements).
 - **CockroachDB 24.3 and later** (`crdb_internal.statement_statistics`, tested
   on v24.3.39 and v25.4.24). Reports interval-bucketed cluster statistics for
   the selected database; bucket eviction can omit statements, so reports are
@@ -187,6 +190,13 @@ reports like schema documents.
   PostgreSQL 14 and later) and membership in `pg_read_all_stats`. Without
   `pg_read_all_stats`, other users' rows are separated into `hiddenStatements`
   and the report is marked incomplete rather than merging them into rankings.
+
+## AlloyDB requirements
+
+The [PostgreSQL requirements](#postgresql-requirements) apply. AlloyDB Omni does not load
+`pg_stat_statements` by default. Add it to the end of the current value of
+`shared_preload_libraries` and restart; do not replace the value, because the other
+libraries in it belong to AlloyDB.
 
 ## MySQL requirements
 

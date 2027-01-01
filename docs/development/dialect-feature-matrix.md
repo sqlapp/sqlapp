@@ -33,7 +33,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 |---|--:|--:|--:|--:|--:|
 | **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
-| AlloyDB | 40 | 7 | 2 | 1 | 0 |
+| AlloyDB | 42 | 7 | 0 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
@@ -327,7 +327,7 @@ SQL Server atomic table replacement is `OK` from 2005 for transactional row repl
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| AlloyDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
@@ -387,6 +387,10 @@ InnoDB tables from 8.0.3, without FKs, triggers or CHECKs. It uses the existing
 verified JDBC_DIRECT publication journal and requires Connector/J native
 transaction-state access, direct metadata grants and external writer/DDL
 coordination. See [scope and recovery limits](../../sqlapp-core-mysql/README.md#verified-table-replacement).
+
+AlloyDB index maintenance and the slow query report were updated to `OK` on 2027-01-01 after
+they ran on AlloyDB Omni 15, 16 and 17. EDB EPAS stays `TODO`: its images need an EDB
+subscription, so the inherited code was not run on it and is not enabled.
 
 ## SQL operations and transactions
 
@@ -459,4 +463,4 @@ These have no shared Schema model or SPI, so they are not compared with other di
 
 ## Gaps on PostgreSQL itself
 
-Every compared feature is implemented. Statistics maintenance remains, which no dialect implements yet.
+Every compared feature is implemented. Statistics are updated with `SqlType.ANALYZE`; a statistics section of `maintenance.yaml`, run by `planMaintenance` and `applyMaintenance`, remains and no dialect implements it yet.

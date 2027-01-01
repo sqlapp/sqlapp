@@ -15,8 +15,8 @@ contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, [PostgreSQL 10 and later](#postgresql), [MySQL 5.7+](#mysql), and [MariaDB 10.5+](#mariadb). Every other
-database, including SQL Server 2000 and the products built on PostgreSQL, is
+Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [MySQL 5.7+](#mysql), and [MariaDB 10.5+](#mariadb). Every other
+database, including SQL Server 2000 and the other products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
 
@@ -238,6 +238,14 @@ PostgreSQL uses the same policy, plan and apply, with these differences:
 at `statementTimeout` or the lock timeout, PostgreSQL keeps the old index and leaves an
 invalid one with the suffix `_ccnew` or `_ccold`. sqlapp reports it as `EXCLUDED` in
 the next plan and does not drop it; drop it yourself with `DROP INDEX CONCURRENTLY`.
+
+## AlloyDB
+
+AlloyDB works like [PostgreSQL](#postgresql), with online rebuilds on every supported
+version. The tables in the schema `google_ml`, which belong to an extension of AlloyDB,
+are never selected. ScaNN indexes are reported as `EXCLUDED`, like every index that is not
+a B-tree. Tested on AlloyDB Omni 15.17.0, 16.8.0 and 17.9.0; not tested on managed Google
+Cloud AlloyDB.
 
 ## Planning
 

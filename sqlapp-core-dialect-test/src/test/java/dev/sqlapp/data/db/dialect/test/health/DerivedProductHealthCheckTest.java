@@ -227,6 +227,16 @@ class DerivedProductHealthCheckTest {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
+		// Index maintenance and the slow query report are enabled on AlloyDB only, where they ran on a real engine.
+		for (final Dialect dialect : List.of(new AlloyDB15(), new AlloyDB17())) {
+			assertNotNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
+			assertNotNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
+		}
+		for (final Dialect dialect : List.of(new AuroraPostgres14(), new AuroraPostgres17(), new EdbOracle14(),
+				new EdbOracle18(), new Yugabyte11(), new Yugabyte15(), new OpenGauss(7, 0, 0))) {
+			assertNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
+			assertNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
+		}
 		// CockroachDB has its own health check, index usage, and slow query readers instead of inheriting PostgreSQL's.
 		final Dialect cockroach = new CockroachDB();
 		assertNotEquals("PostgresHealthCatalogReader", cockroach.createHealthCatalogReader().getClass().getSimpleName());

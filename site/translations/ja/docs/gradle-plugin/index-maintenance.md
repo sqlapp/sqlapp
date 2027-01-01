@@ -14,7 +14,7 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにした製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
 
@@ -220,6 +220,13 @@ PostgreSQL でもポリシー、計画、適用は同じです。違いは次の
 タイムアウトなどで失敗すると、PostgreSQL は元の索引を残し、末尾が `_ccnew` または `_ccold` の
 無効な索引も残します。sqlapp は次の計画でそれを `EXCLUDED` と報告し、削除はしません。
 `DROP INDEX CONCURRENTLY` で削除してください。
+
+## AlloyDB {#alloydb}
+
+AlloyDB の動作は [PostgreSQL](#postgresql) と同じで、対応するすべてのバージョンでオンラインで再構築
+します。スキーマ `google_ml` の表は、AlloyDB の拡張のものなので、対象に選びません。
+ScaNN 索引は、B-tree 以外のほかの索引と同じく `EXCLUDED` と報告します。AlloyDB Omni 15.17.0、
+16.8.0、17.9.0 で試験済みです。マネージドの Google Cloud AlloyDB では試験していません。
 
 ## 計画 {#planning}
 

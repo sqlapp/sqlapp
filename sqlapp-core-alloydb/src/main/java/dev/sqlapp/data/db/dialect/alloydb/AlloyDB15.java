@@ -42,4 +42,24 @@ public class AlloyDB15 extends Postgres150 implements AlloyDB {
 		return true;
 	}
 
+	/**
+	 * Index maintenance with {@code pgstattuple}. Verified on AlloyDB Omni 15
+	 * ({@code google/alloydbomni:15.17.0}); managed Google Cloud AlloyDB remains
+	 * unverified.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.alloydb.maintenance.AlloyDBIndexMaintenanceSupport();
+	}
+
+	/**
+	 * Slow query reporting with {@code pg_stat_statements}. Verified on AlloyDB
+	 * Omni 15 ({@code google/alloydbomni:15.17.0}); managed Google Cloud AlloyDB
+	 * remains unverified.
+	 */
+	@Override
+	protected boolean supportsSlowQueryReport() {
+		return true;
+	}
+
 }

@@ -9,8 +9,11 @@
 
 対応するデータベース:
 
-- **PostgreSQL 10 以降**(`pg_stat_statements`)。AlloyDB、Aurora PostgreSQL、OpenGauss、
-  YugabyteDB などの派生 Dialect では、自動的には有効になりません。
+- **PostgreSQL 10 以降**(`pg_stat_statements`)。Aurora PostgreSQL、EDB Postgres Advanced Server、
+  OpenGauss、YugabyteDB などの派生 Dialect では、自動的には有効になりません。
+- **AlloyDB 15〜17**(取得元は同じです。AlloyDB Omni 15.17.0、16.8.0、17.9.0 で試験済みで、
+  マネージドの Google Cloud AlloyDB では試験していません)。[AlloyDB の要件](#alloydb-requirements)を
+  参照してください。
 - **CockroachDB 24.3 以降** (`crdb_internal.statement_statistics`、v24.3.39 と v25.4.24 で試験済み)。
   選択中のデータベースについて、時間区間ごとに集計されたクラスター全体の統計を報告します。
   区間の統計が削除されて文が欠落することがあるため、レポートは不完全として扱います。
@@ -160,6 +163,12 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 - `pg_stat_statements`(PostgreSQL 14 以降では `pg_stat_statements_info` も)に対する `SELECT` と、
   `pg_read_all_stats` のメンバーシップを付与してください。`pg_read_all_stats` がない場合、ほかのユーザーの行は
   順位表に混ぜずに `hiddenStatements` へ分け、レポートを不完全と記録します。
+
+## AlloyDB の要件 {#alloydb-requirements}
+
+[PostgreSQL の要件](#postgresql-requirements)がそのまま当てはまります。AlloyDB Omni は、既定では
+`pg_stat_statements` を読み込みません。`shared_preload_libraries` の現在の値の末尾に追加して再起動して
+ください。値に含まれるほかのライブラリは AlloyDB のものなので、置き換えないでください。
 
 ## MySQL の要件 {#mysql-requirements}
 

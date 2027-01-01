@@ -97,7 +97,7 @@ class PostgresSlowQueryReaderTest {
 				// Unmaskable backslash in standard string
 				new RawRow(400L, "SELECT 'secret\\value'", 1, 10.0, 10.0, 5, true, reset));
 
-		SlowQueryReport report = PostgresSlowQueryReader.buildReport(meta, caps, info,
+		SlowQueryReport report = PostgresSlowQueryReader.buildReport("PostgreSQL", meta, caps, info,
 				new DatabaseIdentity("sys", "16384", "app"), rows, SlowQueryReadOptions.defaults());
 
 		assertEquals(SlowQuerySource.PG_STAT_STATEMENTS, report.source());
@@ -147,7 +147,7 @@ class PostgresSlowQueryReaderTest {
 		ExtensionCapabilities caps = ExtensionCapabilities.fromVersion("1.8");
 		List<RawRow> rows = List.of(new RawRow(1L, "SELECT 1", 10, 100.0, 20.0, 10, null, null));
 
-		SlowQueryReport report = PostgresSlowQueryReader.buildReport(meta, caps, new StatsInfo(null, null),
+		SlowQueryReport report = PostgresSlowQueryReader.buildReport("PostgreSQL", meta, caps, new StatsInfo(null, null),
 				DatabaseIdentity.UNKNOWN, rows, SlowQueryReadOptions.defaults());
 		assertNull(report.totalMeasuredTimeMs());
 		assertNull(report.periodStart());
@@ -161,7 +161,7 @@ class PostgresSlowQueryReaderTest {
 		ExtensionCapabilities caps = ExtensionCapabilities.fromVersion("1.11");
 		List<RawRow> rows = List.of(new RawRow(1L, "SELECT 1", 10, 100.0, 20.0, 10, true, null));
 
-		SlowQueryReport report = PostgresSlowQueryReader.buildReport(meta, caps, new StatsInfo(null, null, true),
+		SlowQueryReport report = PostgresSlowQueryReader.buildReport("PostgreSQL", meta, caps, new StatsInfo(null, null, true),
 				DatabaseIdentity.UNKNOWN, rows, SlowQueryReadOptions.defaults());
 		assertFalse(report.complete());
 		assertTrue(report.incompleteReasons().stream().anyMatch(s -> s.contains("pg_stat_statements_info")));

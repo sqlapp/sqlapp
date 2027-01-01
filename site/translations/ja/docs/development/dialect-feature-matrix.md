@@ -33,7 +33,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 |---|--:|--:|--:|--:|--:|
 | **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
-| AlloyDB | 40 | 7 | 2 | 1 | 0 |
+| AlloyDB | 42 | 7 | 0 | 1 | 0 |
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
@@ -327,7 +327,7 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| AlloyDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
@@ -385,6 +385,10 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 使い、Connector/Jのネイティブなトランザクション状態確認、直接付与したメタデータ権限、
 外部の書き込みとDDLの調整が必要です。
 [対応範囲と復旧の制限](../../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
+
+AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyDB Omni 15、16、17 で実行したうえで、
+2027-01-01 に `OK` へ更新しました。EDB EPAS は `TODO` のままです。イメージの取得に EDB の
+サブスクリプションが必要で、継承したコードを実行できていないため、有効にしていません。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 
@@ -457,4 +461,4 @@ SAP HANA、SAP ASE、Vertica の統計更新は `SqlType.ANALYZE` で `OK` で�
 
 ## PostgreSQL 自体の未開発機能 {#gaps-on-postgresql-itself}
 
-比較対象の機能はすべて実装済みです。残っているのは統計の保守で、まだどの Dialect も実装していません。
+比較対象の機能はすべて実装済みです。統計は `SqlType.ANALYZE` で更新できます。残っているのは、`planMaintenance` と `applyMaintenance` で実行する `maintenance.yaml` の統計セクションで、まだどの Dialect も実装していません。

@@ -10,6 +10,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.index.IndexEnvironment;
@@ -51,15 +52,22 @@ public class PostgresIndexMaintenanceSupport implements IndexMaintenanceSupport 
 			+ "JOIN pg_catalog.pg_class c ON c.oid = tree.id AND c.relkind = 'r' "
 			+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace) ";
 
+	private final String product;
+
+	/** @param product the product name shown in plans and reasons */
+	public PostgresIndexMaintenanceSupport(String product) {
+		this.product = Objects.requireNonNull(product, "product");
+	}
+
 	@Override
 	public IndexEnvironment environment(Connection connection) throws SQLException {
-		return environment(connection.getMetaData().getDatabaseMajorVersion());
+		return environment(product, connection.getMetaData().getDatabaseMajorVersion());
 	}
 
 	/** The features of a major version. */
-	static IndexEnvironment environment(int majorVersion) {
+	static IndexEnvironment environment(String product, int majorVersion) {
 		boolean concurrently = majorVersion >= 12;
-		return new IndexEnvironment("PostgreSQL", majorVersion, concurrently, concurrently, concurrently, false, false,
+		return new IndexEnvironment(product, majorVersion, concurrently, concurrently, concurrently, false, false,
 				false, false);
 	}
 

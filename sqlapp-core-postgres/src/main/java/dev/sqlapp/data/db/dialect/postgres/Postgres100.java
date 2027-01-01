@@ -132,7 +132,7 @@ public class Postgres100 extends Postgres96 {
 		if (!PARTITION_MAINTENANCE_DIALECTS.contains(getClass())) {
 			return null;
 		}
-		return new dev.sqlapp.data.db.dialect.postgres.maintenance.PostgresIndexMaintenanceSupport();
+		return new dev.sqlapp.data.db.dialect.postgres.maintenance.PostgresIndexMaintenanceSupport(getProductName());
 	}
 
 	/**
@@ -166,9 +166,18 @@ public class Postgres100 extends Postgres96 {
 			Postgres110.class, Postgres120.class, Postgres130.class, Postgres140.class, Postgres150.class,
 			Postgres160.class, Postgres170.class, Postgres180.class, Postgres190.class);
 
+	/**
+	 * @return {@code true} when slow query reporting is supported by this product
+	 *         and version. Products built on PostgreSQL enable it in their own
+	 *         dialect once it is checked.
+	 */
+	protected boolean supportsSlowQueryReport() {
+		return SLOW_QUERY_DIALECTS.contains(getClass());
+	}
+
 	@Override
 	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
-		if (!SLOW_QUERY_DIALECTS.contains(getClass())) {
+		if (!supportsSlowQueryReport()) {
 			return null;
 		}
 		return new dev.sqlapp.data.db.dialect.postgres.slowquery.PostgresSlowQueryReader(this);
