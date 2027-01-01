@@ -33,6 +33,8 @@ public class SqlServer2008SqlFactoryRegistry extends SqlServer2005SqlFactoryRegi
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.Type.class, SqlType.CREATE, SqlServer2008CreateTypeFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Type.class, SqlType.DROP, SqlServer2008DropTypeFactory.class);
 		// Table
 		registerSqlFactory(Table.class, SqlType.CREATE, SqlServer2008CreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, SqlServer2008AlterTableFactory.class);

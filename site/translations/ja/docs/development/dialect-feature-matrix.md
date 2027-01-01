@@ -117,7 +117,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
-| SQL Server | OK | N/A | OK | OK | OK | OK | OK | Read | OK | N/A |
+| SQL Server | OK | N/A | OK | OK | OK | OK | OK | Partial | OK | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
 | Db2 for i | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
@@ -148,6 +148,8 @@ PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDU
 SQL ServerのDomainは、2005以降の通常のスカラー別名型の範囲で `OK` です。1クエリの読取と、基底型・サイズ・NULL可否を保持する `CREATE TYPE` / `DROP TYPE` に対応します。照合順序の不一致と古いDEFAULT/RULEバインドの自動再作成は拒否し、CLR型・テーブル型は対象外です。[対応範囲と使用方法](../../sqlapp-core-sqlserver/README.md#alias-data-types)を参照してください。
 
 SQL Server Rule は 2005 以降の独立した legacy rule の CREATE/DROP に対応します。CREATE は完全な `definition` を再利用します。バインド、ALTER、依存関係の自動処理は対象外です。SQL/XML 単体テストのみで、実機では未検証です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#legacy-rules)を参照してください。
+
+SQL Server User-defined type は 2008 以降で `Partial` です。テーブル型のメタデータを2クエリで取得し、基本的なディスクベースのテーブル型の CREATE/DROP に対応します。モデルからの CREATE は組み込み型の列、列順、型の長さ・精度、照合順序、既定値、IDENTITY を保持します。索引・キー、CHECK、計算列・メモリ最適化型、別名型・CLR型の列は完全な定義DDLの明示が必要です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#table-types)を参照してください。
 
 ## PostgreSQL にないオブジェクト {#objects-postgresql-does-not-have}
 

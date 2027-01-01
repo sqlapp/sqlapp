@@ -98,6 +98,17 @@ release checklist must record which integration suites were actually run.
 | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 image (`vertica-jdbc:25.3.0-0`), including retention-based partition maintenance (`DROP_PARTITION` and `MOVE`) | Partition maintenance requires 25.1+ (`Vertica25_1`; older versions are `UNSUPPORTED`). Projection, segmentation, KSAFE, flex-table, and external-table work remains deferred. |
 
 
+SQL Server table-type CREATE/DROP is partial from 2008. On 2027-01-01,
+`SqlServerTableTypeDockerTest` passed on disposable 2017 (14.00.3580) and 2025
+(17.00.5075), with Microsoft JDBC 14.1.1.0. It verifies two-query full metadata
+for 15 types, quoted names/filter reuse, XML/DDL recreation, Unicode/MAX,
+numeric/FLOAT and fractional precision, identity/default behavior, privileges,
+unsupported key/CHECK classification, dependency errors and rollback. Modeled
+CREATE excludes indexes/keys, CHECKs, computed/memory-optimized types and alias/CLR
+columns; explicit complete definition DDL can cover advanced cases. Earlier
+versions, 2019, 2022 and Azure were not run for this feature. See
+[scope and permissions](../sqlapp-core-sqlserver/README.md#table-types).
+
 Azure SQL Database filegroup CREATE/DROP is a no-op with a skip comment. JDBC
 EngineEdition 5 resolves to AzureSqlDatabase, retaining the 2022 capability
 baseline. Schema XML records the Azure SQL Database product name with reported

@@ -4,6 +4,20 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL Serverのテーブル型 {#sql-server-table-types}
+
+SQL Server 2008以降で基本的なテーブル型のType CREATE/DROPを追加しました。
+索引・キー、CHECK、計算列、メモリ最適化がある型には、完全な定義の明示が必要です。
+欠落した再作成を防ぐため、判定フラグをメタデータとXMLに保持します。列メタデータのNULL可否、
+数値・小数秒精度、照合順序、Unicodeのバイト長、IDENTITYの開始値・増分、列順を修正しました。
+値やフィンガープリントが変わる場合があるため、再作成の前にスナップショットを読み直して
+ください。2014以降だけのメモリ最適化カタログ列は旧版から分離しました。
+
+SqlServer2008TypeReader.setObjectNameはドットを保持した生の型名を受け取るようになりました。
+結合した名前ではなく、スキーマとカタログを別のセッターで指定してください。新しい判定情報が
+ない古いメタデータは、CREATEの前に確認・再取得が必要です。共有のXML・モデル形式と別名型の
+Domain対応は変わりません。[範囲](../sqlapp-core-sqlserver/README.md#table-types)を参照してください。
+
 ## SQL Serverのファイルグループのメタデータと作成・削除 {#sql-server-filegroup-metadata-and-lifecycle}
 
 Azure SQL Databaseでは、PRIMARYと移行元のファイルグループを含め、CREATE/DROPは意図的に

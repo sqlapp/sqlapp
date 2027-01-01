@@ -7,6 +7,22 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server table types
+
+SQL Server 2008+ adds basic table-type Type CREATE/DROP. Indexed/keyed, checked,
+computed and memory-optimized types require an explicit complete definition;
+classification flags are retained in metadata/XML to prevent lossy recreation.
+Column metadata corrects nullable state, numeric/fractional precision, collation,
+Unicode byte lengths, identity seed/increment and native order. Reread snapshots
+before recreation: values and fingerprints can change. The 2014-only memory
+catalog column is isolated from older versions.
+
+SqlServer2008TypeReader.setObjectName now takes a literal type name, preserving
+dots. Supply schema and catalog with separate setters, rather than a combined
+name. Old metadata without the new safety classification requires review/reread
+before CREATE. Shared XML/model formats and alias-type Domain support are
+unchanged. See [scope](../sqlapp-core-sqlserver/README.md#table-types).
+
 ## SQL Server filegroup metadata and lifecycle
 
 For Azure SQL Database, filegroup CREATE/DROP now intentionally produces only

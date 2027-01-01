@@ -42,6 +42,11 @@ import dev.sqlapp.jdbc.sql.node.SqlNode;
  * 
  */
 public class SqlServer2008TypeReader extends TypeReader {
+	private String typeName;
+
+	/** Raw name, including literal dots; pass schema/catalog through their setters. */
+	@Override public void setObjectName(String name) { typeName = name; }
+	@Override public String getObjectName() { return typeName; }
 
 	protected SqlServer2008TypeReader(Dialect dialect) {
 		super(dialect);
@@ -72,6 +77,12 @@ public class SqlServer2008TypeReader extends TypeReader {
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setCollation(getString(rs, COLLATION_NAME));
+		obj.setId(getString(rs, "user_type_id"));
+		obj.getSpecifics().put("type", "TABLE_TYPE");
+		setSpecifics(rs, "is_memory_optimized", obj);
+		setSpecifics(rs, "has_indexes", obj);
+		setSpecifics(rs, "has_checks", obj);
+		setSpecifics(rs, "has_computed_columns", obj);
 		setSpecifics(rs, "assembly_name", obj);
 		setSpecifics(rs, "assembly_class", obj);
 		return obj;

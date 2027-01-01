@@ -1,6 +1,59 @@
 # SQL Server dialect
 
+## Table types
+
+From SQL Server 2008, Type CREATE/DROP supports basic disk-based table types
+through the normal SQL factory registry. Modeled CREATE supports built-in scalar
+columns, their declared order, dimensions, collation, nullability, defaults and
+IDENTITY seed/increment. It does not change the Type model or Schema XML format.
+
+```java
+var batch = new Type("order_batch").setSchemaName("sales");
+batch.getColumns().add(new TypeColumn("description").setDataType(DataType.NVARCHAR).setLength(80));
+batch.getColumns().add(new TypeColumn("amount").setDataType(DataType.DECIMAL).setLength(18).setScale(2));
+var registry = dialect.createSqlFactoryRegistry();
+var create = registry.createSqlRequired(batch, SqlType.CREATE);
+var drop = registry.createSqlRequired(batch, SqlType.DROP);
+```
+
+Support is partial. Modeled CREATE rejects indexes/PK/UNIQUE, CHECKs, computed
+columns, memory-optimized types, alias/CLR column types and unsupported column
+options rather than losing them. Their presence is recorded as Type specifics
+by the reader, including through XML. Old metadata without safety classification
+must be reread or explicitly reviewed; it is not proof of an ordinary type.
+An explicit complete CREATE TYPE in definition is replayed verbatim, including
+its original schema/name, and can cover advanced cases outside modeled generation.
+It is caller-supplied DDL, not reconstructed automatically from incomplete metadata.
+ALTER, dependency removal, grants and extended comments are outside this scope.
+
+Table types and columns are read in two set-based queries. The column reader
+preserves Unicode character/byte lengths, numeric precision/scale, fractional
+precision including zero, per-column nullability and collation, identity seed/
+increment, defaults and native order. The memory-optimized catalog column is
+queried only by the 2014+ reader. Type reader objectName now accepts a literal
+name, including dots; use separate schema/catalog setters. Metadata visibility
+depends on native permissions. Read all required definitions with sufficient
+visibility before planning recreation; hidden/unsupported information must not
+be removed from the saved model to bypass classification.
+
+CREATE needs CREATE TYPE in the database and ALTER on the schema. Native DROP
+permission/dependency errors propagate, and the type is never replaced by
+dropping dependent objects. Existing alias-type Domain factories and SQL Server
+2000/2005 remain unchanged. Azure SQL Database inherits this table-type support,
+unlike its service-managed filegroups, but is not live-tested for this feature.
+See [Microsoft CREATE TYPE](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-type-transact-sql)
+and [table type catalog](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-table-types-transact-sql).
+
+On 2027-01-01, `SqlServerTableTypeDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), using Microsoft JDBC 14.1.1.0. It covers
+15 types in two queries, literal quoted names/filter reuse, XML-to-DDL replay,
+Unicode/MAX columns, numeric/FLOAT and zero fractional precision, identity and
+default behavior, privileges, unsupported CHECK/key classification, dependent
+procedure refusal and rollback. SQL Server 2008–2016, 2019, 2022 and Azure services
+were not run for this feature; unit tests cover the 2005/2008 and 2012/2014 gates.
+
 ## Empty filegroup creation and deletion
+
 
 Azure SQL Database is an exception: TableSpace CREATE/DROP is a no-op. It emits
 only a skip comment, including for PRIMARY or filegroups imported from another

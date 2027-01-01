@@ -117,7 +117,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | CockroachDB | OK | OK | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
-| SQL Server | OK | N/A | OK | OK | OK | OK | OK | Read | OK | N/A |
+| SQL Server | OK | N/A | OK | OK | OK | OK | OK | Partial | OK | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
 | Db2 for i | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
@@ -148,6 +148,8 @@ PostgreSQL procedures are read and generated through the `Function` model (`ROUT
 SQL Server Domain is `OK` for ordinary scalar alias types from 2005: a one-query reader and `CREATE TYPE` / `DROP TYPE` preserve the base type, size and nullability. Collation mismatch and automatic recreation of legacy DEFAULT/RULE bindings are rejected; CLR/table types are excluded. See [scope and usage](../../sqlapp-core-sqlserver/README.md#alias-data-types).
 
 SQL Server Rule supports standalone legacy rule CREATE/DROP from 2005. CREATE replays the complete `definition`; bindings, ALTER and automatic dependency handling are excluded. SQL/XML unit tests only; no live server verification. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#legacy-rules).
+
+SQL Server User-defined type is `Partial` from 2008: two-query table-type metadata plus basic disk-based table-type CREATE/DROP. Modeled CREATE retains built-in columns, order, dimensions, collation, defaults and identity; indexes/keys, CHECKs, computed/memory-optimized types and alias/CLR columns require explicit complete definition DDL. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#table-types).
 
 ## Objects PostgreSQL does not have
 

@@ -81,6 +81,15 @@ class DerivedProductHealthCheckTest {
 				instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005DropTableSpaceFactory);
 	}
 	@Test
+	void sqlServerTableTypeFactoriesDoNotReachSybase() {
+		var registry = DialectResolver.getInstance().getDialect("ASE", 15, 7, 0).createSqlFactoryRegistry();
+		var type = new dev.sqlapp.data.schemas.Type("batch");
+		assertFalse(registry.getSqlFactory(type, SqlType.CREATE)
+				instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2008CreateTypeFactory);
+		assertFalse(registry.getSqlFactory(type, SqlType.DROP)
+				instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2008DropTypeFactory);
+	}
+	@Test
 	void sqlServerRoutinePermissionFactoriesStayInSqlServer() {
 		for(final var dialect:List.of(DialectResolver.getInstance().getDialect("MySQL",8,4,0),
 				DialectResolver.getInstance().getDialect("MariaDB",11,4,0),
