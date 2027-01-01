@@ -91,9 +91,9 @@ class TestDataProvidersTest {
 		final ColumnGeneratorConfig column = new ColumnGeneratorConfig();
 		column.setName("NAME");
 		config.addColumn(column);
-		config.resolveGenerators(null);
+		config.resolveGenerators(null, null);
 		column.setGenerator("person.fullName");
-		final String message = message(() -> config.resolveGenerators(null));
+		final String message = message(() -> config.resolveGenerators(null, null));
 		assertTrue(message.contains("sqlapp-testdata") && message.contains("NAME"), message);
 	}
 

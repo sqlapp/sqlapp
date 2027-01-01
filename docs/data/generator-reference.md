@@ -68,6 +68,7 @@ A configuration file (`*.yaml`, `*.yml`, `*.json`, `*.toml`, `*.xlsx`) maps to
 | `randomSeed` | Deterministic seed (`Long`) | Optional; command `randomSeed` overrides this value. |
 | `baseTime` | Fixed `LocalDateTime` (`"2026-01-02T03:04:00"`) | Optional; exposed as `_baseTime`. Command `baseTime` overrides this value. |
 | `locale` | Language tag such as `ja-JP` for column generators | Optional; defaults to the command `dataLocale`. |
+| `filter` | Restricts realistic test data, such as `address.region: [東京都]` ([guide](realistic-test-data.md#use-only-some-of-the-data)) | Optional; defaults to the command `dataFilter`. |
 | `dataSourceExpression` | MVEL expression returning an `Iterable` | Typically `iterator(100)`. Runs **per row** returned by `startValueSql`. |
 | `columnMappingExpression` | MVEL expression returning a `Map` or `null` | Maps each item of `dataSourceExpression` onto the generated row. |
 | `startValueSql` | SQL producing seed/parent rows | One row gives `N` generated rows for `iterator(N)`. |
@@ -179,6 +180,7 @@ Registered automatically from `GeneratorMvelUtils` and `MvelUtils`:
 | `randomSeed` | `GenerateDataInsertCommand` / `GenerateDataTask` | `null` | Deterministic seed for lookups and built-in random helpers. |
 | `baseTime` | `GenerateDataInsertCommand` / `GenerateDataTask` | `null` | Fixed `LocalDateTime` exposed as `_baseTime`. |
 | `dataLocale` | All generator commands and tasks | `null` | Language tag of realistic test data; the JVM default locale when omitted. |
+| `dataFilter` | `GenerateDataInsertCommand` / `GenerateDataTask`, file and Tree JSONL output | `null` | Restricts realistic test data in configurations without `filter`. |
 | `countRowsBeforeInsert` | `GenerateDataInsertCommand` / `GenerateDataTask` | `true` | `false` skips pre-counting sources for faster start on large inputs. |
 | `insertMethod` | `GenerateDataInsertCommand` / `GenerateDataTask` | `JDBC_BATCH` | `JDBC_BATCH`, `AUTO`, or `NATIVE`. |
 | `dmlBatchSize` / `batchesPerCommit` | `GenerateDataInsertCommand` / `GenerateDataTask` | `500` / `Long.MAX_VALUE` | Batch and intermediate commit cadence. |

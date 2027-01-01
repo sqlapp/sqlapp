@@ -73,6 +73,16 @@ public class TableGeneratorConfig {
 	/** Language tag used when {@link #locale} is not set. */
 	@JsonIgnore
 	private String defaultLocale;
+	/**
+	 * Accepted values by generator name, such as {@code address.region}. An empty
+	 * map removes the filter of the command.
+	 */
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+	@com.fasterxml.jackson.annotation.JsonFormat(with = com.fasterxml.jackson.annotation.JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+	private Map<String, List<String>> filter;
+	/** Filter used when {@link #filter} is not set. */
+	@JsonIgnore
+	private Map<String, List<String>> defaultFilter;
 	@JsonIgnore
 	@Getter(lombok.AccessLevel.NONE)
 	@Setter(lombok.AccessLevel.NONE)
@@ -362,9 +372,11 @@ public class TableGeneratorConfig {
 	 *
 	 * @param defaultLocale language tag for a configuration without {@code locale};
 	 *                      null uses the JVM default locale
+	 * @param defaultFilter filter for a configuration without {@code filter}, or null
 	 */
-	public void resolveGenerators(String defaultLocale) {
+	public void resolveGenerators(String defaultLocale, Map<String, List<String>> defaultFilter) {
 		this.defaultLocale = defaultLocale;
+		this.defaultFilter = defaultFilter;
 		resolveGenerators();
 	}
 
@@ -377,12 +389,31 @@ public class TableGeneratorConfig {
 			}
 			try {
 				if (providers == null) {
-					providers = TestDataProviders.resolve(CommonUtils.isBlank(locale) ? defaultLocale : locale);
+					providers = TestDataProviders.resolve(CommonUtils.isBlank(locale) ? defaultLocale : locale)
+							.withFilter(filter == null ? defaultFilter : filter);
 				}
 				col.setResolvedGenerator(providers.getGenerator(col.getGenerator()));
 			} catch (IllegalArgumentException e) {
 				throw new IllegalArgumentException(invalid("Column " + col.getName() + ": " + e.getMessage()).getMessage(),
 						e);
+			}
+		}
+		validateFilterGroups();
+	}
+
+	/** A misspelled group would leave the values unfiltered without notice. */
+	private void validateFilterGroups() {
+		if (filter == null) {
+			return;
+		}
+		final java.util.Set<String> groups = columns.values().stream().map(ColumnGeneratorConfig::getResolvedGenerator)
+				.filter(g -> g != null).map(TestDataProviders.Generator::group)
+				.collect(java.util.stream.Collectors.toSet());
+		for (final String key : filter.keySet()) {
+			final int at = key.indexOf('@');
+			if (groups.isEmpty() || at >= 0 && !groups.contains(key.substring(at + 1).trim())) {
+				throw invalid("filter " + key + " has no effect: no column has a generator"
+						+ (at < 0 ? "" : " with " + key.substring(at).trim()));
 			}
 		}
 	}

@@ -73,6 +73,11 @@ public abstract class GenerateDataTreeJsonlTask extends AbstractDirectoryTask<Ge
 	@Optional
 	public abstract Property<String> getDataLocale();
 
+	/** Accepted values by generator name, such as address.region, for all tables. */
+	@Input
+	@Optional
+	public abstract org.gradle.api.provider.MapProperty<String, java.util.List<String>> getDataFilter();
+
 	@Input
 	@Optional
 	public abstract Property<Long> getMaxRootRows();
@@ -130,6 +135,9 @@ public abstract class GenerateDataTreeJsonlTask extends AbstractDirectoryTask<Ge
 		}
 		command.setRandomSeed(getRandomSeed().getOrNull());
 		command.setDataLocale(getDataLocale().getOrNull());
+		if (!getDataFilter().getOrElse(java.util.Map.of()).isEmpty()) {
+			command.setDataFilter(getDataFilter().get());
+		}
 		if (getBaseTime().isPresent()) {
 			command.setBaseTime(LocalDateTime.parse(getBaseTime().get()));
 		}

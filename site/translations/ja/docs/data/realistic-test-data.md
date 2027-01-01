@@ -93,6 +93,54 @@ columns:
 結果を実行するコンピューターに依存させたくない場合は、1か2を設定してください。`ja` は
 `ja-JP` を選びますが、`en-GB` は米国のデータにはならず、エラーになります。
 
+## 一部のデータだけを使う {#use-only-some-of-the-data}
+
+`filter` は、使うデータを絞り込みます。たとえば、特定の地域の住所だけを使えます。キーは
+ジェネレーター名、値は使いたいものです。
+
+```yaml
+name: CUSTOMERS
+locale: ja-JP
+filter:
+  address.region: [東京都, 神奈川県]
+  person.gender: FEMALE
+dataSourceExpression: iterator(1000)
+columns:
+  PREFECTURE:
+    generator: address.region
+  CITY:
+    generator: address.city
+  PHONE:
+    generator: phone.number
+```
+
+住所そのものを絞り込むため、市区町村、郵便番号、市外局番は地域に対応したままです。
+
+- すべてのキーについて、いずれかの値に一致したものを使います。
+- `*` は任意の文字列を表します。`横浜市*` は横浜市のすべての区、`10*` は10で始まる郵便番号を
+  選びます。
+- 絞り込みに使えるのは、`address.postalCode`、`address.regionCode`、`address.region`、
+  `address.city`、`address.town`（`ja-JP` のみ）、`person.lastName`、`person.firstName`、
+  `person.gender`、`payment.cardBrand` です。
+- `address.region@shipping` のようなキーは、そのグループだけに効きます。そのグループでは、
+  `address.region` の条件の代わりになります。
+
+すべてのテーブルに同じ絞り込みを使うには、コマンドまたはGradleタスクに `dataFilter` を
+設定します。
+
+```groovy
+tasks.named('generateData') {
+    dataFilter = ['address.city': ['横浜市*', '川崎市*']]
+}
+```
+
+テーブルの設定の `filter` は、`dataFilter` 全体の代わりになります。`filter: {}` と書くと、その
+テーブルでは絞り込みません。Excelでは、Tableシートのデータの絞り込みのセルに
+`address.region=東京都,神奈川県; person.gender=FEMALE` のように書きます。
+
+データがない値、未知のキー、該当するデータがない組み合わせは、データを書き込む前にエラーに
+なります。メッセージには、似た値や使える値が表示されます。
+
 ## ジェネレーター {#generators}
 
 | ジェネレーター | `ja-JP` | `en-US` | 例 |
@@ -134,9 +182,9 @@ columns:
 - 郵便番号、都道府県・州、市区町村は実在し、互いに対応します。番地はランダムなので、住所が
   実在することがあります。生成した住所に郵便物を送らないでください。
 
-どちらのロケールにも、1万件の場所、1000件の姓、1000件の名（男女各500件）があります。場所は
-47都道府県すべてと、米国の50州およびワシントンD.C.を含みます。電話番号の市外局番は市区町村に
-対応します。どの項目も同じ確率で選ばれるため、人口の統計的な標本ではありません。
+どちらのロケールにも、1000件の姓と1000件の名（男女各500件）があります。場所は、`ja-JP` が
+47都道府県すべての約11万件、`en-US` が50州とワシントンD.C.の約2万3千件です。電話番号の市外局番は
+市区町村に対応します。米国の一部の小さな市では、番号が分かっている最も近い市のものを使います。どの項目も同じ確率で選ばれるため、人口の統計的な標本ではありません。
 `O'Brien` のように、実際のデータと同じくアポストロフィを含む姓もあります。データの出典は
 [モジュールのREADME](../../sqlapp-testdata/README.md#data-sources)にあります。
 
@@ -174,4 +222,5 @@ public class EmployeeDataProvider implements TestDataProvider {
 
 `randomSeed` が効くように、乱数は `context.random("part")` から取得してください。同じ
 ロケールの2つのプロバイダーが、同じジェネレーター名を提供することはできません。テンプレートで
-ジェネレーターを提案するには `inferGenerator` を実装します。
+ジェネレーターを提案するには `inferGenerator` を、`filter` に対応するには `getFilterNames` と
+`filter` を実装します。

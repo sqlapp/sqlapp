@@ -387,7 +387,9 @@ another sqlapp task.
 `GenerateDataConfigTask`, `GenerateDataTask`, `GenerateDataFileTask` and
 `GenerateDataTreeJsonlTask` accept optional `dataLocale` (`Property<String>`, `@Input`,
 no default), the language tag of [realistic test data](../data/realistic-test-data.md)
-such as `ja-JP`. It needs `sqlapp-testdata` on `runtimeClasspath`.
+such as `ja-JP`. It needs `sqlapp-testdata` on `runtimeClasspath`. The last three also
+accept optional `dataFilter` (`MapProperty<String, List<String>>`, `@Input`), which
+[restricts the data](../data/realistic-test-data.md#use-only-some-of-the-data).
 
 `GenerateDataTask` additionally accepts optional `randomSeed` (`Property<Long>`)
 and `baseTime` (`Property<String>`, ISO local date/time, for example

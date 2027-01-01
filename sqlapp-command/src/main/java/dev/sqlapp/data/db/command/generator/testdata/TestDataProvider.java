@@ -55,6 +55,27 @@ public interface TestDataProvider {
 	TestDataRow createRow(TestDataContext context);
 
 	/**
+	 * Generator names that {@link #filter(TestDataFilter)} supports.
+	 *
+	 * @return subset of {@link #getGeneratorNames()}; empty when the data cannot be
+	 *         filtered
+	 */
+	default Set<String> getFilterNames() {
+		return Set.of();
+	}
+
+	/**
+	 * Creates a provider that chooses only from matching data.
+	 *
+	 * @param filter conditions; all names are in {@link #getFilterNames()}
+	 * @return restricted provider
+	 * @throws IllegalArgumentException if no data matches
+	 */
+	default TestDataProvider filter(final TestDataFilter filter) {
+		return this;
+	}
+
+	/**
 	 * Suggests a generator for a column when configuration templates are created.
 	 *
 	 * @param column column of the Schema model

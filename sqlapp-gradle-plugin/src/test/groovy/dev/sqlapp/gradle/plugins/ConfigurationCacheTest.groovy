@@ -613,6 +613,7 @@ tasks.register('genData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
     includeSchemas = ['PUBLIC']
     directory = file('gen')
     includes.add('**/*.yaml')
+    dataFilter = ['address.postalCode': ['10*', '90*']]
     preview = true
     previewReportFile = file('preview.json')
     evaluator.addAllStaticMethodsImport(Functions)
@@ -624,6 +625,7 @@ tasks.register('genFile', dev.sqlapp.gradle.plugins.GenerateDataFileTask) {
     includeSchemas = ['PUBLIC']
     directory = file('gen')
     includes.add('**/*.yaml')
+    dataFilter = ['address.postalCode': ['10*', '90*']]
     outputDirectory = file('files')
     evaluator.addAllStaticMethodsImport(Functions)
     evaluator { addPackageImport('java.math') }
@@ -634,6 +636,7 @@ tasks.register('genTree', dev.sqlapp.gradle.plugins.GenerateDataTreeJsonlTask) {
     includeSchemas = ['PUBLIC']
     directory = file('gen')
     includes.add('**/*.yaml')
+    dataFilter = ['address.postalCode': ['10*', '90*']]
     outputFile = file('tree.jsonl')
     evaluator.addAllStaticMethodsImport(Functions)
     evaluator { addPackageImport('java.math') }
@@ -653,7 +656,7 @@ class Functions {
 		def verify = { String path ->
 			def output = new File(testProjectDir, path).getText('UTF-8')
 			assertTrue((output =~ /<[^<>]+@example\.(com|net|org)>UP/).find(), output)
-			assertTrue((output =~ /\d{3}-\d{4}/).find(), output)
+			assertTrue((output =~ /\b(10|90)\d-\d{4}/).find(), output)
 		}
 		runTwiceWithConfigCache(':genData', true) { verify('preview.json') }
 		runTwiceWithConfigCache(':genFile', true) { verify('files/CUSTOMERS.csv') }

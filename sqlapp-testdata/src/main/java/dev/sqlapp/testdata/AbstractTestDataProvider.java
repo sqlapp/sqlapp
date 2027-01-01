@@ -21,13 +21,16 @@ package dev.sqlapp.testdata;
 
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Function;
 
 import dev.sqlapp.data.db.command.generator.testdata.TestDataContext;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataFilter;
 import dev.sqlapp.data.db.command.generator.testdata.TestDataProvider;
 import dev.sqlapp.data.db.command.generator.testdata.TestDataRow;
 import dev.sqlapp.data.schemas.Column;
@@ -46,11 +49,19 @@ abstract class AbstractTestDataProvider<R extends AbstractRow> implements TestDa
 	record Definition<R>(Function<R, Object> value, int maxLength, boolean unique) {
 	}
 
+	private static final Map<String, Function<AbstractRow.Card, String>> CARD_FIELDS = Map.of("payment.cardBrand",
+			AbstractRow.Card::brand);
+
 	private final Locale locale;
+	/** Null when the data is not restricted. */
+	protected final TestDataFilter filter;
+	protected final List<AbstractRow.Card> cards;
 	private final Map<String, Definition<R>> definitions = new LinkedHashMap<>();
 
-	protected AbstractTestDataProvider(final Locale locale) {
+	protected AbstractTestDataProvider(final Locale locale, final TestDataFilter filter) {
 		this.locale = locale;
+		this.filter = filter;
+		this.cards = filter == null ? AbstractRow.TEST_CARDS : filter.apply(AbstractRow.TEST_CARDS, CARD_FIELDS);
 		defineUnique("internet.email", AbstractRow::email, 42);
 		defineUnique("internet.userName", AbstractRow::userName, 30);
 		define("payment.cardBrand", AbstractRow::cardBrand, 10);
@@ -67,6 +78,16 @@ abstract class AbstractTestDataProvider<R extends AbstractRow> implements TestDa
 	}
 
 	protected abstract R newRow(TestDataContext context);
+
+	/** Fields of the locale data that a filter can use. */
+	protected abstract Set<String> getLocaleFilterNames();
+
+	@Override
+	public Set<String> getFilterNames() {
+		final Set<String> names = new TreeSet<>(getLocaleFilterNames());
+		names.addAll(CARD_FIELDS.keySet());
+		return names;
+	}
 
 	Map<String, Definition<R>> getDefinitions() {
 		return definitions;

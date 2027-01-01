@@ -21,9 +21,15 @@ package dev.sqlapp.testdata;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Random;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Function;
 
 import dev.sqlapp.data.db.command.generator.testdata.TestDataContext;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataFilter;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataProvider;
 
 /**
  * Test data for the United States ({@code en-US}).
@@ -33,17 +39,42 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 
 	/** Loaded on first use and shared by all instances. */
 	private static final class Data {
-		static final List<String[]> LAST_NAMES = TsvResource.read(BASE + "last-names.tsv");
-		static final List<String[]> FIRST_NAMES = TsvResource.read(BASE + "first-names.tsv");
-		static final List<String[]> ADDRESSES = TsvResource.read(BASE + "addresses.tsv");
+		static final Lists ALL = new Lists(TsvResource.read(BASE + "last-names.tsv"),
+				TsvResource.read(BASE + "first-names.tsv"), TsvResource.read(BASE + "addresses.tsv"));
 		static final List<String[]> STREETS = TsvResource.read(BASE + "streets.tsv");
 		static final List<String> BRANDS = TsvResource.read(BASE + "company-words.tsv", "brand");
 		static final List<String> INDUSTRIES = TsvResource.read(BASE + "company-words.tsv", "industry");
 		static final List<String> LEGAL_FORMS = TsvResource.read(BASE + "company-words.tsv", "legalForm");
 	}
 
+	private record Lists(List<String[]> lastNames, List<String[]> firstNames, List<String[]> addresses) {
+		Lists filter(final TestDataFilter filter) {
+			return new Lists(filter.apply(lastNames, LAST_NAME_FIELDS), filter.apply(firstNames, FIRST_NAME_FIELDS),
+					filter.apply(addresses, ADDRESS_FIELDS));
+		}
+	}
+
+	private static final Map<String, Function<String[], String>> LAST_NAME_FIELDS = Map.of("person.lastName",
+			TsvResource.column(0));
+	private static final Map<String, Function<String[], String>> FIRST_NAME_FIELDS = Map.of("person.firstName",
+			TsvResource.column(0), "person.gender", TsvResource.column(1));
+	private static final Map<String, Function<String[], String>> ADDRESS_FIELDS = Map.of("address.postalCode", TsvResource.column(0),
+			"address.regionCode", TsvResource.column(1),
+			"address.region", TsvResource.column(2),
+			"address.city", TsvResource.column(3));
+
+	/** Null until the first row, so that suggesting generators does not load the data. */
+	private volatile Lists lists;
+
 	public UsEnglishTestDataProvider() {
-		super(Locale.US);
+		this(null);
+	}
+
+	private UsEnglishTestDataProvider(final TestDataFilter filter) {
+		super(Locale.US, filter);
+		if (filter != null) {
+			this.lists = Data.ALL.filter(filter);
+		}
 		define("person.fullName", r -> r.firstName[0] + " " + r.lastName, 24);
 		define("person.lastName", r -> r.lastName, 12);
 		define("person.firstName", r -> r.firstName[0], 12);
@@ -63,7 +94,23 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 
 	@Override
 	protected Row newRow(final TestDataContext context) {
-		return new Row(context);
+		if (lists == null) {
+			lists = Data.ALL;
+		}
+		return new Row(context, cards, lists);
+	}
+
+	@Override
+	protected Set<String> getLocaleFilterNames() {
+		final Set<String> names = new TreeSet<>(ADDRESS_FIELDS.keySet());
+		names.addAll(LAST_NAME_FIELDS.keySet());
+		names.addAll(FIRST_NAME_FIELDS.keySet());
+		return names;
+	}
+
+	@Override
+	public TestDataProvider filter(final TestDataFilter filter) {
+		return new UsEnglishTestDataProvider(filter);
 	}
 
 	static final class Row extends AbstractRow {
@@ -73,12 +120,12 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		/** postalCode, regionCode, region, city, areaCode */
 		private final String[] address;
 
-		private Row(final TestDataContext context) {
-			super(context);
+		private Row(final TestDataContext context, final List<Card> cards, final Lists lists) {
+			super(context, cards);
 			final Random person = context.random("person");
-			this.lastName = TsvResource.pick(Data.LAST_NAMES, person)[0];
-			this.firstName = TsvResource.pick(Data.FIRST_NAMES, person);
-			this.address = TsvResource.pick(Data.ADDRESSES, context.random("address"));
+			this.lastName = TsvResource.pick(lists.lastNames(), person)[0];
+			this.firstName = TsvResource.pick(lists.firstNames(), person);
+			this.address = TsvResource.pick(lists.addresses(), context.random("address"));
 		}
 
 		@Override

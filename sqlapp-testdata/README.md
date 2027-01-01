@@ -22,10 +22,10 @@ rules and how to add your own data.
 
 The files are in `src/main/resources/dev/sqlapp/testdata`.
 
-- Postal codes, prefectures, cities and towns in `ja-JP/addresses.tsv` are an excerpt
-  of the [postal code data of Japan Post](https://www.post.japanpost.jp/zipcode/dl/utf-readme.html),
+- Postal codes, prefectures, cities and towns in `ja-JP/addresses.tsv` come from the [postal code data of Japan Post](https://www.post.japanpost.jp/zipcode/dl/utf-readme.html),
   downloaded on 2027-01-02. Japan Post claims no copyright on this data and allows
-  free distribution.
+  free distribution. Entries that are not a single plain town name, such as those with
+  house number ranges, are left out.
 - The Japanese area codes come from the
   [list of area codes](https://www.soumu.go.jp/main_sosiki/joho_tsusin/top/tel_number/shigai_list.html)
   of the Ministry of Internal Affairs and Communications, as of 2026-03-01 (edited:
@@ -35,7 +35,10 @@ The files are in `src/main/resources/dev/sqlapp/testdata`.
   of the U.S. Census Bureau. The area codes come from the
   [central office code report](https://nanpa.com/reports/co-code-reports/cocodes_assign)
   of NANPA. The area codes of the largest cities and 89 of the places were entered
-  by hand.
+  by hand. Cities that the report does not name have the area code of the nearest city
+  in the same state that it does, by the coordinates of the
+  [2020 ZCTA gazetteer](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html).
+  In a sample of known cities this gave the same code for 81%.
 - `en-US/last-names.tsv` holds the 1,000 most frequent surnames of the 2010 census, and
   `en-US/first-names.tsv` the 500 most frequent male and female names of the 1990
   census, both of the [U.S. Census Bureau](https://www.census.gov/topics/population/genealogy/data.html).

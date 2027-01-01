@@ -63,6 +63,8 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 	@Setter(lombok.AccessLevel.NONE)
 	private List<String> previewNotes = List.of();
 	private Long randomSeed;
+	/** Accepted values by generator name, such as {@code address.region}. */
+	private Map<String, List<String>> dataFilter;
 	private java.time.LocalDateTime baseTime;
 	private boolean isCloseDataSourceInternal;
 	/** Whether the insert step, which closes the DataSource, has been started. */
@@ -145,6 +147,7 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 		command.setRandomSeed(randomSeed);
 		command.setBaseTime(baseTime);
 		command.setDataLocale(getDataLocale());
+		command.setDataFilter(dataFilter);
 		command.setBatchesPerCommit(this.getBatchesPerCommit());
 		command.setDmlBatchSize(dmlBatchSize);
 		command.setCommitLogEnabled(this.isCommitLogEnabled());

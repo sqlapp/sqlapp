@@ -21,6 +21,7 @@ package dev.sqlapp.data.db.command.generator.testdata;
 
 import java.util.HashMap;
 import java.util.IllformedLocaleException;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -38,10 +39,18 @@ import dev.sqlapp.util.CommonUtils;
 public final class TestDataProviders {
 	private final Locale locale;
 	private final List<TestDataProvider> providers;
+	/** Conditions by group; the empty group applies to all groups. */
+	private final Map<String, Map<String, List<String>>> filters;
+	private final Map<Key, TestDataProvider> filtered = new HashMap<>();
 
-	private TestDataProviders(final Locale locale, final List<TestDataProvider> providers) {
+	private record Key(TestDataProvider provider, String group) {
+	}
+
+	private TestDataProviders(final Locale locale, final List<TestDataProvider> providers,
+			final Map<String, Map<String, List<String>>> filters) {
 		this.locale = locale;
 		this.providers = providers;
+		this.filters = filters;
 	}
 
 	/**
@@ -97,7 +106,7 @@ public final class TestDataProviders {
 
 	private static TestDataProviders create(final Locale locale, final List<TestDataProvider> all) {
 		return new TestDataProviders(locale,
-				all.stream().filter(p -> isCommon(p) || p.getLocale().equals(locale)).toList());
+				all.stream().filter(p -> isCommon(p) || p.getLocale().equals(locale)).toList(), Map.of());
 	}
 
 	private static boolean isCommon(final TestDataProvider provider) {
@@ -153,6 +162,51 @@ public final class TestDataProviders {
 	}
 
 	/**
+	 * Restricts the data.
+	 *
+	 * @param filter accepted values by generator name, see {@link TestDataFilter}.
+	 *               {@code name@group} applies to this group only and replaces the
+	 *               condition of {@code name} there. Null or empty does not restrict.
+	 * @return providers with the filter
+	 */
+	public TestDataProviders withFilter(final Map<String, List<String>> filter) {
+		final Map<String, Map<String, List<String>>> map = new LinkedHashMap<>();
+		if (filter != null) {
+			filter.forEach((key, values) -> {
+				final String[] parts = split("filter", key);
+				if (providers.stream().noneMatch(p -> p.getFilterNames().contains(parts[0]))) {
+					final TreeSet<String> names = new TreeSet<>();
+					providers.forEach(p -> names.addAll(p.getFilterNames()));
+					throw new IllegalArgumentException("Cannot filter by " + parts[0] + " for locale "
+							+ locale.toLanguageTag() + ". Available names: " + String.join(", ", names));
+				}
+				map.computeIfAbsent(parts[1], k -> new LinkedHashMap<>()).put(parts[0], values);
+			});
+		}
+		return new TestDataProviders(locale, providers, map);
+	}
+
+	private TestDataProvider filter(final TestDataProvider provider, final String group) {
+		return filtered.computeIfAbsent(new Key(provider, group), key -> {
+			final Map<String, List<String>> conditions = new LinkedHashMap<>(filters.getOrDefault("", Map.of()));
+			conditions.putAll(filters.getOrDefault(group, Map.of()));
+			conditions.keySet().retainAll(provider.getFilterNames());
+			return conditions.isEmpty() ? provider : provider.filter(new TestDataFilter(conditions));
+		});
+	}
+
+	/** Splits {@code name@group}; the group is empty when there is none. */
+	private static String[] split(final String setting, final String value) {
+		final String text = value.trim();
+		final int at = text.indexOf('@');
+		final String group = at < 0 ? "" : text.substring(at + 1);
+		if (at >= 0 && group.isBlank()) {
+			throw new IllegalArgumentException(setting + " has an empty group after @: " + value);
+		}
+		return new String[] { at < 0 ? text : text.substring(0, at), group };
+	}
+
+	/**
 	 * Resolves the {@code generator} setting of a column.
 	 *
 	 * @param generator {@code name} or {@code name@group}. Columns of one row with
@@ -160,13 +214,9 @@ public final class TestDataProviders {
 	 * @return resolved generator
 	 */
 	public Generator getGenerator(final String generator) {
-		final String text = generator.trim();
-		final int at = text.indexOf('@');
-		final String name = at < 0 ? text : text.substring(0, at);
-		final String group = at < 0 ? "" : text.substring(at + 1);
-		if (at >= 0 && group.isBlank()) {
-			throw new IllegalArgumentException("generator has an empty group after @: " + generator);
-		}
+		final String[] parts = split("generator", generator);
+		final String name = parts[0];
+		final String group = parts[1];
 		final List<TestDataProvider> matches = providers.stream().filter(p -> p.getGeneratorNames().contains(name))
 				.toList();
 		if (matches.isEmpty()) {
@@ -179,7 +229,7 @@ public final class TestDataProviders {
 			throw new IllegalArgumentException("Several providers supply generator " + name + ": "
 					+ matches.stream().map(p -> p.getClass().getName()).collect(Collectors.joining(", ")));
 		}
-		return new Generator(matches.get(0), name, group);
+		return new Generator(filter(matches.get(0), group), name, group);
 	}
 
 	/**
@@ -196,9 +246,6 @@ public final class TestDataProviders {
 	 * The values of one table row, created on first use.
 	 */
 	public static final class Row {
-		private record Key(TestDataProvider provider, String group) {
-		}
-
 		private final TestDataContext context;
 		private final Map<Key, TestDataRow> rows = new HashMap<>();
 

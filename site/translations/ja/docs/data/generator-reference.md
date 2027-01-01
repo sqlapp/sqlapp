@@ -58,6 +58,7 @@ YAML または JSON でテストデータ生成設定を作成・編集・検証
 | `randomSeed` | 再現用シード（`Long`） | 任意。コマンド側の `randomSeed` が優先されます。 |
 | `baseTime` | 固定の `LocalDateTime`（`"2026-01-02T03:04:00"`） | 任意。`_baseTime` として公開されます。コマンド側の `baseTime` が優先されます。 |
 | `locale` | カラムのジェネレーターに使う `ja-JP` などの言語タグ | 任意。省略時はコマンドの `dataLocale`。 |
+| `filter` | 現実的なテストデータの絞り込み。例: `address.region: [東京都]`（[ガイド](realistic-test-data.md#use-only-some-of-the-data)） | 任意。省略時はコマンドの `dataFilter`。 |
 | `dataSourceExpression` | `Iterable` を返す MVEL 式 | 通常は `iterator(100)`。`startValueSql` が返す**各行ごと**に評価されます。 |
 | `columnMappingExpression` | `Map` または `null` を返す MVEL 式 | `dataSourceExpression` の各要素を生成行にマッピングします。 |
 | `startValueSql` | シード／親行を取得する SQL | 1行返すと `iterator(N)` に対して `N` 行生成されます。 |
@@ -157,6 +158,7 @@ YAML または JSON でテストデータ生成設定を作成・編集・検証
 | `randomSeed` | `GenerateDataInsertCommand` / `GenerateDataTask` | `null` | ルックアップと組み込み乱数ヘルパーの再現用シード。 |
 | `baseTime` | `GenerateDataInsertCommand` / `GenerateDataTask` | `null` | `_baseTime` として公開する固定の `LocalDateTime`。 |
 | `dataLocale` | すべてのジェネレーターコマンドとタスク | `null` | 現実的なテストデータの言語タグ。省略時は JVM の既定ロケール。 |
+| `dataFilter` | `GenerateDataInsertCommand` / `GenerateDataTask`、ファイル出力、Tree JSONL 出力 | `null` | `filter` のない設定で、現実的なテストデータを絞り込みます。 |
 | `countRowsBeforeInsert` | `GenerateDataInsertCommand` / `GenerateDataTask` | `true` | `false` にすると事前件数カウントを省略し、大規模入力の開始を高速化します。 |
 | `insertMethod` | `GenerateDataInsertCommand` / `GenerateDataTask` | `JDBC_BATCH` | `JDBC_BATCH`, `AUTO`, または `NATIVE`。 |
 | `dmlBatchSize` / `batchesPerCommit` | `GenerateDataInsertCommand` / `GenerateDataTask` | `500` / `Long.MAX_VALUE` | バッチサイズおよび中間コミット間隔。 |

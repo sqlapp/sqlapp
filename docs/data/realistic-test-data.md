@@ -94,6 +94,55 @@ The locale is the first of these that is set:
 Set one of the first two when the result must not depend on the computer. `ja`
 selects `ja-JP`, but `en-GB` is an error rather than United States data.
 
+## Use only some of the data
+
+`filter` restricts the data, for example to the addresses of some regions. The keys
+are generator names, and the values are those to use:
+
+```yaml
+name: CUSTOMERS
+locale: ja-JP
+filter:
+  address.region: [東京都, 神奈川県]
+  person.gender: FEMALE
+dataSourceExpression: iterator(1000)
+columns:
+  PREFECTURE:
+    generator: address.region
+  CITY:
+    generator: address.city
+  PHONE:
+    generator: phone.number
+```
+
+The filter selects whole addresses, so the city, the postal code and the area code
+still belong to the region.
+
+- An entry must match one value of every key.
+- `*` stands for any text: `横浜市*` selects all wards of Yokohama, and `10*` the postal
+  codes that start with 10.
+- You can filter by `address.postalCode`, `address.regionCode`, `address.region`,
+  `address.city`, `address.town` (`ja-JP` only), `person.lastName`, `person.firstName`,
+  `person.gender` and `payment.cardBrand`.
+- A key such as `address.region@shipping` applies only to that group. There it replaces
+  the condition of `address.region`.
+
+To use one filter for all tables, set `dataFilter` on the command or Gradle task:
+
+```groovy
+tasks.named('generateData') {
+    dataFilter = ['address.city': ['横浜市*', '川崎市*']]
+}
+```
+
+A `filter` in the configuration of a table replaces `dataFilter` as a whole, and
+`filter: {}` turns it off for the table. In Excel, write
+`address.region=東京都,神奈川県; person.gender=FEMALE` in the data filter cell of the
+Table sheet.
+
+A value without data, an unknown key or a combination without data fails before any
+data is written. The message names similar or available values.
+
 ## Generators
 
 | Generator | `ja-JP` | `en-US` | Example |
@@ -136,9 +185,10 @@ written and lists the available names.
 - Postal code, region and city are real and belong together. The house number is
   random, so an address can exist. Do not send mail to generated addresses.
 
-Each locale has 10,000 places, 1,000 family names and 1,000 given names (500 male,
-500 female). The places cover all 47 prefectures, and all 50 states and
-Washington, D.C. The area code of a phone number belongs to the city. All entries
+Each locale has 1,000 family names and 1,000 given names (500 male, 500 female).
+`ja-JP` has about 110,000 places in all 47 prefectures, and `en-US` about 23,000 in all
+50 states and Washington, D.C. The area code of a phone number belongs to the city. For
+some smaller cities in the United States it is the one of the nearest known city. All entries
 are equally likely, so the data is not a statistical sample of a population.
 Family names such as `O'Brien` contain an apostrophe, as real data does. The
 [module README](../../sqlapp-testdata/README.md#data-sources) lists the data sources.
@@ -177,4 +227,5 @@ public class EmployeeDataProvider implements TestDataProvider {
 
 Take random values from `context.random("part")` so that `randomSeed` works. Two
 providers for the same locale must not supply the same generator name. Implement
-`inferGenerator` to suggest generators in templates.
+`inferGenerator` to suggest generators in templates, and `getFilterNames` and `filter` to
+support `filter`.

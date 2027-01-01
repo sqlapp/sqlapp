@@ -338,7 +338,9 @@ tasks.register('exportCustomerData', ExportDataTask) {
 `GenerateDataConfigTask`、`GenerateDataTask`、`GenerateDataFileTask`、
 `GenerateDataTreeJsonlTask` は、オプションの `dataLocale`（`Property<String>`、`@Input`、
 デフォルト値なし）を受け入れます。`ja-JP` のような、[現実的なテストデータ](../data/realistic-test-data.md)の
-言語タグです。`runtimeClasspath` に `sqlapp-testdata` が必要です。
+言語タグです。`runtimeClasspath` に `sqlapp-testdata` が必要です。後の3つは、
+[データを絞り込む](../data/realistic-test-data.md#use-only-some-of-the-data)オプションの
+`dataFilter`（`MapProperty<String, List<String>>`、`@Input`）も受け入れます。
 
 `GenerateDataTask` は、オプションの `randomSeed` (`Property<Long>`) および `baseTime` (`Property<String>`、ISO ローカル日付/時刻、たとえば `2026-01-02T03:04:00`) をさらに受け入れます。どちらも、デフォルト値のない `@Input` プロパティです。 `countRowsBeforeInsert` (`Property<Boolean>`、`@Input`、従来の `true`) は、正確な合計/パーセント表示を維持します。 `false` に設定すると、カウントのみのソース スキャンをスキップし、代わりに処理された行、経過時間、およびスループットを表示します。構成はオプションであり、Gradle タスクのキャッシュには影響しません。
 

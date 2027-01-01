@@ -21,10 +21,12 @@ package dev.sqlapp.testdata;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import dev.sqlapp.data.db.command.generator.testdata.TestDataContext;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataFilter;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataProvider;
 import dev.sqlapp.data.db.command.generator.testdata.TestDataRow;
 
 class TestDataProviderTest {
@@ -96,6 +100,46 @@ class TestDataProviderTest {
 		}
 	}
 
+	private static Set<Object> values(final TestDataProvider provider, final String name) {
+		final Set<Object> values = new HashSet<>();
+		for (int i = 0; i < 3000; i++) {
+			values.add(provider.createRow(new TestDataContext(i * 7919L, i, 42L)).get(name));
+		}
+		return values;
+	}
+
+	private static String filterError(final Map<String, List<String>> conditions) {
+		return assertThrows(IllegalArgumentException.class,
+				() -> new JapaneseTestDataProvider().filter(new TestDataFilter(conditions))).getMessage();
+	}
+
+	@Test
+	void filtersRestrictTheWholeAddressPersonAndCard() {
+		final TestDataProvider provider = new JapaneseTestDataProvider()
+				.filter(new TestDataFilter(Map.of("address.region", List.of("東京都", "神奈川県"), "address.city",
+						List.of("横浜市*", "新宿区"), "person.gender", List.of("FEMALE"), "payment.cardBrand", List.of("JCB"))));
+		assertEquals(Set.of("東京都", "神奈川県"), values(provider, "address.region"));
+		final Set<Object> cities = values(provider, "address.city");
+		assertEquals(19, cities.size(), cities::toString);
+		assertTrue(cities.stream().allMatch(c -> c.equals("新宿区") || c.toString().startsWith("横浜市")));
+		assertTrue(values(provider, "phone.number").stream().allMatch(p -> p.toString().matches("(03|045)-.*")));
+		assertEquals(Set.of("FEMALE"), values(provider, "person.gender"));
+		assertEquals(Set.of("JCB"), values(provider, "payment.cardBrand"));
+		assertEquals(Set.of("California"), values(new UsEnglishTestDataProvider()
+				.filter(new TestDataFilter(Map.of("address.postalCode", List.of("90*")))), "address.region"));
+	}
+
+	@Test
+	void filtersThatMatchNothingAreExplained() {
+		assertTrue(filterError(Map.of("address.region", List.of("東京"))).contains("東京都"));
+		assertTrue(filterError(Map.of("person.gender", List.of("X"))).contains("MALE, FEMALE"));
+		final String message = filterError(
+				Map.of("address.region", List.of("大阪府"), "address.city", List.of("新宿区")));
+		assertTrue(message.contains("whole filter") && message.contains("address.city=新宿区"), message);
+		assertTrue(assertThrows(IllegalArgumentException.class,
+				() -> new TestDataFilter(Map.of("address.region", List.of()))).getMessage().contains("no value"));
+	}
+
 	@Test
 	void valuesOfOneRowBelongTogether() {
 		final JapaneseTestDataProvider provider = new JapaneseTestDataProvider();
@@ -119,8 +163,9 @@ class TestDataProviderTest {
 		for (final String locale : List.of("ja-JP/", "en-US/")) {
 			final boolean japan = locale.startsWith("ja");
 			final List<String[]> addresses = TsvResource.read(locale + "addresses.tsv");
-			assertEquals(10_000, addresses.size());
-			assertEquals(10_000, addresses.stream().map(a -> String.join("\t", a)).distinct().count());
+			final int count = japan ? 110_537 : 23_188;
+			assertEquals(count, addresses.size());
+			assertEquals(count, addresses.stream().map(a -> String.join("\t", a)).distinct().count());
 			for (final String[] a : addresses) {
 				assertTrue(a[0].matches(japan ? "\\d{3}-\\d{4}" : "\\d{5}"), a[0]);
 				assertTrue(a[a.length - 1].matches(japan ? "0[1-9]\\d{0,3}" : "[2-9]\\d{2}"), () -> String.join(" ", a));

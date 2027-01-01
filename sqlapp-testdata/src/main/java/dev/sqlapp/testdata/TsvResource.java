@@ -26,8 +26,11 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.function.Function;
 
 /**
  * Reads the tab-separated data files of this module. Lines that start with
@@ -43,8 +46,16 @@ final class TsvResource {
 				throw new IllegalStateException("Missing test data resource: " + path);
 			}
 			try (BufferedReader reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8))) {
-				return reader.lines().filter(line -> !line.isBlank() && !line.startsWith("#"))
-						.map(line -> line.split("\t", -1)).toList();
+				// Regions and cities repeat in many rows; share them to save memory.
+				final Map<String, String> texts = new HashMap<>();
+				return reader.lines().filter(line -> !line.isBlank() && !line.startsWith("#")).map(line -> {
+					final String[] row = line.split("\t", -1);
+					for (int i = 0; i < row.length; i++) {
+						final String shared = texts.putIfAbsent(row[i], row[i]);
+						row[i] = shared == null ? row[i] : shared;
+					}
+					return row;
+				}).toList();
 			}
 		} catch (IOException e) {
 			throw new UncheckedIOException("Failed to read test data resource: " + path, e);
@@ -59,6 +70,11 @@ final class TsvResource {
 		return read(path).stream().filter(row -> row[0].equals(key))
 				.flatMap(row -> Collections.nCopies(row.length > 2 ? Integer.parseInt(row[2]) : 1, row[1]).stream())
 				.toList();
+	}
+
+	/** Reads one column of a row. */
+	static Function<String[], String> column(final int index) {
+		return row -> row[index];
 	}
 
 	static <T> T pick(final List<T> list, final Random random) {

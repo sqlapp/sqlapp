@@ -38,11 +38,14 @@ import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
 import dev.sqlapp.data.db.datatype.DataType;
 
 class GeneratorWorkbookGeneratorColumnTest {
+	private static final java.util.Map<String, List<String>> FILTER = java.util.Map.of("address.region",
+			List.of("東京都", "大阪府"), "person.gender", List.of("FEMALE"));
 
 	private static Workbook write(final Locale locale) {
 		final TableGeneratorConfig config = new TableGeneratorConfig();
 		config.setName("T");
 		config.setLocale("ja-JP");
+		config.setFilter(FILTER);
 		final ColumnGeneratorConfig name = new ColumnGeneratorConfig();
 		name.setName("NAME");
 		name.setDataType(DataType.VARCHAR);
@@ -69,6 +72,7 @@ class GeneratorWorkbookGeneratorColumnTest {
 		try (Workbook workbook = write(Locale.forLanguageTag(language))) {
 			final TableGeneratorConfig config = GeneratorConfigWorkbook.readWorkbook(workbook);
 			assertEquals("ja-JP", config.getLocale());
+			assertEquals(FILTER, config.getFilter());
 			assertEquals("person.fullName", config.getColumns().get("NAME").getGenerator());
 			assertNull(config.getColumns().get("STATUS").getGenerator());
 			assertEquals(List.of("A", "B"), config.getColumns().get("STATUS").getValues());

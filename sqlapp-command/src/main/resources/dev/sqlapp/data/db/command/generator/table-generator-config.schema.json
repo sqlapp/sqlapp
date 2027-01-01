@@ -27,6 +27,16 @@
       "type": ["string", "null"],
       "description": "Language tag (e.g. 'ja-JP') of the data that column generators produce. Defaults to the command or task dataLocale, then to the JVM default locale."
     },
+    "filter": {
+      "type": ["object", "null"],
+      "description": "Restricts the data that column generators choose from, by generator name (e.g. {'address.region': ['東京都']}). * matches any text; name@group applies to one group. Defaults to the command or task dataFilter.",
+      "additionalProperties": {
+        "anyOf": [
+          { "type": ["string", "number"] },
+          { "type": "array", "items": { "type": ["string", "number"] }, "minItems": 1 }
+        ]
+      }
+    },
     "startCountSql": {
       "type": ["string", "null"],
       "description": "Optional diagnostic SQL executed before generation (skipped in preview)."

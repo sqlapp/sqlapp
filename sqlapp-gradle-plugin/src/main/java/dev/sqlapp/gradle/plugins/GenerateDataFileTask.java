@@ -67,6 +67,11 @@ public abstract class GenerateDataFileTask extends AbstractDirectoryTask<Generat
 	@Optional
 	public abstract Property<String> getDataLocale();
 
+	/** Accepted values by generator name, such as address.region, for all tables. */
+	@Input
+	@Optional
+	public abstract org.gradle.api.provider.MapProperty<String, java.util.List<String>> getDataFilter();
+
 	@Input
 	@Optional
 	public abstract Property<Long> getMaxRowsPerTable();
@@ -114,6 +119,9 @@ public abstract class GenerateDataFileTask extends AbstractDirectoryTask<Generat
 		super.beforeRun(command);
 		command.setRandomSeed(getRandomSeed().getOrNull());
 		command.setDataLocale(getDataLocale().getOrNull());
+		if (!getDataFilter().getOrElse(java.util.Map.of()).isEmpty()) {
+			command.setDataFilter(getDataFilter().get());
+		}
 		if (getBaseTime().isPresent()) {
 			command.setBaseTime(LocalDateTime.parse(getBaseTime().get()));
 		}

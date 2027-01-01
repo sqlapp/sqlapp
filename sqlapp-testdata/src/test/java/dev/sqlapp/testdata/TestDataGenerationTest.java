@@ -94,6 +94,9 @@ class TestDataGenerationTest {
 		assertEquals("internet.email", config.getColumns().get("EMAIL").getGenerator());
 		assertEquals("address.region", config.getColumns().get("PREF").getGenerator());
 		assertNull(config.getColumns().get("NOTE").getGenerator());
+		assertNull(config.getFilter());
+		config.setFilter(Map.of("address.region", List.of("東京都", "大阪府")));
+		new TableGeneratorConfigFactory().writeFile(directory.toFile(), java.util.Locale.JAPANESE, config);
 
 		final HikariDataSource target = new HikariDataSource();
 		target.setJdbcUrl("jdbc:hsqldb:mem:" + db);
@@ -119,6 +122,7 @@ class TestDataGenerationTest {
 				assertTrue(addresses.stream()
 						.anyMatch(a -> a[0].equals(zip) && a[2].equals(pref) && a[3].equals(city)), zip + pref + city);
 				assertTrue(rs.getString("EMAIL").contains("@example."));
+				assertTrue(pref.equals("東京都") || pref.equals("大阪府"), pref);
 			}
 			assertEquals(100, count);
 		}
@@ -141,12 +145,18 @@ class TestDataGenerationTest {
 
 	private List<String> csv(final String name, final String dataLocale, final Long seed,
 			final TableGeneratorConfig config) throws Exception {
+		return csv(name, dataLocale, seed, config, null);
+	}
+
+	private List<String> csv(final String name, final String dataLocale, final Long seed,
+			final TableGeneratorConfig config, final Map<String, List<String>> filter) throws Exception {
 		final GenerateDataFileCommand command = new GenerateDataFileCommand();
 		command.setDataSource(dataSource("testdata_files"));
 		command.setIncludeTables("CUSTOMERS");
 		command.setOutputDirectory(directory.resolve(name).toFile());
 		command.setTableConfigs(Map.of("CUSTOMERS", List.of(config)));
 		command.setDataLocale(dataLocale);
+		command.setDataFilter(filter);
 		command.setRandomSeed(seed);
 		command.run();
 		return Files.readAllLines(command.getWrittenFiles().get("CUSTOMERS").toPath());
@@ -194,6 +204,39 @@ class TestDataGenerationTest {
 			different += values.get(0).equals(values.get(1)) ? 0 : 1;
 		}
 		assertTrue(different > 0);
+	}
+
+	@Test
+	void theFilterOfTheConfigurationReplacesTheOneOfTheCommand() throws Exception {
+		final Map<String, List<String>> command = Map.of("address.region", List.of("沖縄県"));
+		final TableGeneratorConfig config = config("ja-JP", "PREF=address.region", "NOTE=address.region@shipping");
+		assertRegions(csv("a", null, 1L, config, command), "沖縄県", "沖縄県");
+		config.setFilter(Map.of("address.region", List.of("東京都"), "address.region@shipping", List.of("大阪府")));
+		assertRegions(csv("b", null, 1L, config, command), "東京都", "大阪府");
+		config.setFilter(Map.of("address.region@shiping", List.of("大阪府")));
+		assertTrue(assertThrows(RuntimeException.class, () -> csv("c", null, 1L, config, command)).toString()
+				.contains("has no effect"));
+		config.setFilter(Map.of("address.full", List.of("大阪府")));
+		final String message = assertThrows(RuntimeException.class, () -> csv("d", null, 1L, config, command))
+				.toString();
+		assertTrue(message.contains("Cannot filter by address.full") && message.contains("address.region,"), message);
+		config.setFilter(Map.of());
+		assertTrue(csv("e", null, 1L, config, command).stream().anyMatch(l -> !l.contains("沖縄県") && l.contains("県")));
+	}
+
+	private static void assertRegions(final List<String> lines, final String pref, final String note) {
+		for (final String line : lines.subList(1, 6)) {
+			assertEquals(List.of(pref, note),
+					java.util.Arrays.stream(line.split(",")).filter(v -> !v.isEmpty()).toList());
+		}
+	}
+
+	@Test
+	void aSingleFilterValueNeedsNoList() throws Exception {
+		final Path file = directory.resolve("single.yaml");
+		Files.writeString(file, "name: CUSTOMERS\nfilter:\n  address.regionCode: 13\n");
+		assertEquals(Map.of("address.regionCode", List.of("13")),
+				new TableGeneratorConfigFactory().fromFile(file.toFile()).getFilter());
 	}
 
 	@Test

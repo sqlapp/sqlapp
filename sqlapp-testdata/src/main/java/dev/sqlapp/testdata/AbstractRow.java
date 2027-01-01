@@ -33,11 +33,11 @@ abstract class AbstractRow {
 	private static final int SUFFIX_LENGTH = 6;
 	private static final long SUFFIX_BOUND = 2_176_782_336L; // 36^6
 
-	private record Card(String brand, String number) {
+	record Card(String brand, String number) {
 	}
 
 	/** Numbers that payment services publish for tests. They cannot be charged. */
-	private static final List<Card> TEST_CARDS = List.of(new Card("VISA", "4111111111111111"),
+	static final List<Card> TEST_CARDS = List.of(new Card("VISA", "4111111111111111"),
 			new Card("VISA", "4242424242424242"), new Card("MASTERCARD", "5555555555554444"),
 			new Card("MASTERCARD", "5105105105105100"), new Card("AMEX", "378282246310005"),
 			new Card("AMEX", "371449635398431"), new Card("DISCOVER", "6011111111111117"),
@@ -45,9 +45,11 @@ abstract class AbstractRow {
 			new Card("JCB", "3530111333300000"), new Card("JCB", "3566002020360505"));
 
 	protected final TestDataContext context;
+	private final List<Card> cards;
 
-	protected AbstractRow(final TestDataContext context) {
+	protected AbstractRow(final TestDataContext context, final List<Card> cards) {
 		this.context = context;
+		this.cards = cards;
 	}
 
 	/** First and last name in lower-case ASCII letters, such as {@code taro.sato}. */
@@ -64,7 +66,7 @@ abstract class AbstractRow {
 	}
 
 	private Card card() {
-		return TsvResource.pick(TEST_CARDS, context.random("card"));
+		return TsvResource.pick(cards, context.random("card"));
 	}
 
 	String cardBrand() {

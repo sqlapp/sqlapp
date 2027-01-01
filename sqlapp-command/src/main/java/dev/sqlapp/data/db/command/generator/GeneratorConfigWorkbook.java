@@ -47,6 +47,7 @@ import dev.sqlapp.data.db.command.generator.config.FileGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.QueryGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataFilter;
 import dev.sqlapp.data.db.command.util.ExcelCommandUtils;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.command.util.ExcelUtils;
@@ -68,9 +69,12 @@ public enum GeneratorConfigWorkbook {
 			setCellValue(row, j, getMessage(locale, schemaName), null, cellStyleHeader);
 			setCellValue(row, j + 1, getMessage(locale, dataLocale), getMessage(locale, dataLocaleComment),
 					cellStyleHeader);
+			setCellValue(row, j + 2, getMessage(locale, dataFilter), getMessage(locale, dataFilterComment),
+					cellStyleHeader);
 			row = ExcelUtils.getOrCreateRow(sheet, i++);
 			setCellValue(row, j, config.getSchemaName(), null, cellStyle);
 			setCellValue(row, j + 1, config.getLocale(), null, cellStyle);
+			setCellValue(row, j + 2, TestDataFilter.format(config.getFilter()), null, cellStyle);
 			//
 			row = ExcelUtils.getOrCreateRow(sheet, i++);
 			setCellValue(row, j, getMessage(locale, tableName), null, cellStyleHeader);
@@ -138,6 +142,8 @@ public enum GeneratorConfigWorkbook {
 			config.setSchemaName(ExcelUtils.getCellValue(cell, String.class));
 			final String localeValue = ExcelUtils.getCellValue(ExcelUtils.getOrCreateCell(row, j + 1), String.class);
 			config.setLocale(CommonUtils.isBlank(localeValue) ? null : localeValue);
+			config.setFilter(TestDataFilter
+					.parse(ExcelUtils.getCellValue(ExcelUtils.getOrCreateCell(row, j + 2), String.class)));
 			i++;
 			row = sheet.getRow(i++);
 			cell = ExcelUtils.getOrCreateCell(row, j);
@@ -578,6 +584,8 @@ public enum GeneratorConfigWorkbook {
 	private static final String tableName = "tableName";
 	private static final String columnName = "columnName";
 	private static final String dataType = "dataType";
+	private static final String dataFilter = "dataFilter";
+	private static final String dataFilterComment = "dataFilterComment";
 	private static final String dataLocale = "dataLocale";
 	private static final String dataLocaleComment = "dataLocaleComment";
 	private static final String generator = "generator";

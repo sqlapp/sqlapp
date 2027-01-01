@@ -215,6 +215,11 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	 * configurations without {@code locale}. Null uses the JVM default locale.
 	 */
 	private String dataLocale;
+	/**
+	 * Accepted values by generator name, such as {@code address.region}, for
+	 * configurations without {@code filter}.
+	 */
+	private Map<String, List<String>> dataFilter;
 
 	private Map<String, List<TableGeneratorConfig>> tableConfigs;
 
@@ -341,7 +346,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				validateCustomSqlHooks(table, config);
 				config.check();
 				config.validateExpressions();
-				config.resolveGenerators(dataLocale);
+				config.resolveGenerators(dataLocale, dataFilter);
 				final List<String> unconfigured = config.getUnconfiguredRequiredColumns(table);
 				if (!unconfigured.isEmpty()) {
 					final String message = "Generator table=" + table.getSchemaName() + "." + table.getName()
