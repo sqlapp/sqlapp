@@ -60,7 +60,7 @@ Agreed on 2026-12-26:
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
 | Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, Db2 LUW 11.5+, Oracle 18c+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
-| Statistics | `statistics` | `UPDATE STATISTICS` or `ANALYZE` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+ |
+| Statistics | `statistics` | `UPDATE STATISTICS` or `ANALYZE` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+, AlloyDB 15 to 17, EDB EPAS 14 to 17 |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
 The kinds always run in this order in one apply:

@@ -25,14 +25,16 @@ AlloyDB / AlloyDB Omni 15–17 enables `planMaintenance` and
 and 17 containers (`AlloyDBOmniPartitionMaintenanceDockerTest`); managed
 Google Cloud AlloyDB remains **experimental / real-service unverified**.
 
-### Index maintenance and slow query report
+### Index and statistics maintenance and slow query report
 
-AlloyDB / AlloyDB Omni 15–17 supports the `indexes` section of `maintenance.yaml`
-([index maintenance](../docs/gradle-plugin/index-maintenance.md#alloydb)) and
+AlloyDB / AlloyDB Omni 15–17 supports the `indexes` and `statistics` sections of
+`maintenance.yaml` ([index maintenance](../docs/gradle-plugin/index-maintenance.md#alloydb),
+[statistics maintenance](../docs/gradle-plugin/statistics-maintenance.md#postgresql)) and
 `reportSlowQueries`
 ([requirements](../docs/gradle-plugin/slow-query-report.md#alloydb-requirements)).
-Both are verified on the official AlloyDB Omni 15, 16 and 17 containers
-(`AlloyDBIndexMaintenanceDockerTest`, `AlloyDBSlowQueryDockerTest`); managed
+They are verified on the official AlloyDB Omni 15, 16 and 17 containers
+(`AlloyDBIndexMaintenanceDockerTest`, `AlloyDBStatisticsMaintenanceDockerTest`,
+`AlloyDBSlowQueryDockerTest`); managed
 Google Cloud AlloyDB remains **real-service unverified**.
 
 ### Rules, roles, privileges and tablespaces

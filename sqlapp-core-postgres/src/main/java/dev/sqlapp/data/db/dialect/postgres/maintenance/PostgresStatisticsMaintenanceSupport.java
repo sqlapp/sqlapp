@@ -14,6 +14,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.statistics.StatisticsMaintenanceSupport;
@@ -40,6 +41,18 @@ import dev.sqlapp.data.db.maintenance.statistics.StatisticsPolicy;
  */
 public class PostgresStatisticsMaintenanceSupport implements StatisticsMaintenanceSupport {
 
+	private final Set<String> productSchemas;
+
+	/**
+	 * @param productSchemas schemas with tables of the product itself, which are left
+	 *                       out: the owner of the application tables does not own
+	 *                       them, so a policy for the whole database would always
+	 *                       fail on them
+	 */
+	public PostgresStatisticsMaintenanceSupport(String... productSchemas) {
+		this.productSchemas = Set.of(productSchemas);
+	}
+
 	@Override
 	public String unsupportedReason(Connection connection) {
 		return null;
@@ -47,7 +60,8 @@ public class PostgresStatisticsMaintenanceSupport implements StatisticsMaintenan
 
 	@Override
 	public List<TableIdentity> tables(Connection connection) throws SQLException {
-		return PostgresIndexMaintenanceSupport.userTables(connection);
+		return PostgresIndexMaintenanceSupport.userTables(connection).stream()
+				.filter(t -> !productSchemas.contains(t.schemaName())).toList();
 	}
 
 	@Override
@@ -70,7 +84,11 @@ public class PostgresStatisticsMaintenanceSupport implements StatisticsMaintenan
 		return result;
 	}
 
-	/** {@code reltuples} is -1, or 0 before PostgreSQL 14, when it is unknown. */
+	/**
+	 * {@code reltuples} is -1, or 0 before PostgreSQL 14, when it is unknown. The
+	 * times can be NULL, which GREATEST ignores on PostgreSQL but not on EDB
+	 * Postgres Advanced Server in Oracle compatibility mode, so MAX takes the later.
+	 */
 	private static final String MEASURE = LEAVES + ", measured AS (SELECT l.root_id, l.id, l.nspname, l.relname, "
 			+ "GREATEST(c.reltuples, 0)::bigint AS analyzed_rows, "
 			+ "pg_catalog.pg_stat_get_live_tuples(l.id) AS live_rows, "
@@ -90,9 +108,9 @@ public class PostgresStatisticsMaintenanceSupport implements StatisticsMaintenan
 			+ "EXTRACT(EPOCH FROM pg_catalog.clock_timestamp() - a.last_analyze)::bigint, "
 			+ "COALESCE((SELECT NOT o.option_value::boolean FROM pg_catalog.pg_options_to_table(c.reloptions) o "
 			+ "WHERE o.option_name = 'autovacuum_enabled'), false) "
-			+ "FROM items i JOIN pg_catalog.pg_class c ON c.oid = i.id CROSS JOIN LATERAL (SELECT GREATEST("
-			+ "pg_catalog.pg_stat_get_last_analyze_time(i.id), pg_catalog.pg_stat_get_last_autoanalyze_time(i.id)) "
-			+ "AS last_analyze) a ORDER BY i.partitioned DESC, i.nspname, i.relname";
+			+ "FROM items i JOIN pg_catalog.pg_class c ON c.oid = i.id CROSS JOIN LATERAL (SELECT MAX(t.analyzed) "
+			+ "AS last_analyze FROM (VALUES (pg_catalog.pg_stat_get_last_analyze_time(i.id)), "
+			+ "(pg_catalog.pg_stat_get_last_autoanalyze_time(i.id))) t(analyzed)) a ORDER BY i.partitioned DESC, i.nspname, i.relname";
 
 	private static StatisticsMeasurement measurement(ResultSet rs, int majorVersion) throws SQLException {
 		boolean partitioned = rs.getBoolean(5);

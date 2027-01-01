@@ -45,7 +45,8 @@ that a database was initialized in Oracle compatibility mode.
   declarative partitioning (creation, default-partition row move, `DETACH` /
   `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real EPAS
   execution and EDB-specific partition extensions remain unverified.
-- Index maintenance ([guide](../docs/gradle-plugin/index-maintenance.md#edb-postgres-advanced-server))
+- Index maintenance ([guide](../docs/gradle-plugin/index-maintenance.md#edb-postgres-advanced-server)),
+  statistics maintenance ([guide](../docs/gradle-plugin/statistics-maintenance.md#postgresql))
   and `reportSlowQueries` ([requirements](../docs/gradle-plugin/slow-query-report.md#edb-requirements))
   on EPAS 14–17. Not enabled on EPAS 18, which was not available for a test.
 - Rules, roles, users, role memberships, object and column privileges and tablespaces are read,
@@ -133,7 +134,8 @@ PostgreSQL does not emulate Oracle SPL, packages, synonyms or database links.
 Module tests cover EDB resolution, types, SPL definitions, package DDL/XML,
 synonym DDL and explicit database-link validation/escaping.
 
-`EdbOracleIndexMaintenanceDockerTest`, `EdbOracleSlowQueryDockerTest` and
+`EdbOracleIndexMaintenanceDockerTest`, `EdbOracleStatisticsMaintenanceDockerTest`,
+`EdbOracleSlowQueryDockerTest` and
 `EdbOracleRuleAndSecurityDockerTest` run on disposable EPAS 14.18, 15.13, 16.9 and 17.5
 containers in Oracle compatibility mode (2027-01-01). They read the whole catalog, including
 `sys`, and restore it from Schema XML. The images on quay.io are deprecated and under the

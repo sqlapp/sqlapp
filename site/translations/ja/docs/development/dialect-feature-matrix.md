@@ -484,4 +484,4 @@ Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます
 
 ## PostgreSQL 自体の未開発機能 {#gaps-on-postgresql-itself}
 
-比較対象の機能はすべて実装済みです。統計は `SqlType.ANALYZE` で更新できます。`planMaintenance` と `applyMaintenance` で実行する `maintenance.yaml` の `statistics` セクションは SQL Server と PostgreSQL だけが実装済みです。[統計メンテナンス](../gradle-plugin/statistics-maintenance.md)を参照してください。
+比較対象の機能はすべて実装済みです。統計は `SqlType.ANALYZE` で更新できます。`planMaintenance` と `applyMaintenance` で実行する `maintenance.yaml` の `statistics` セクションは SQL Server、PostgreSQL、AlloyDB、EDB EPAS だけが実装済みです。[統計メンテナンス](../gradle-plugin/statistics-maintenance.md)を参照してください。

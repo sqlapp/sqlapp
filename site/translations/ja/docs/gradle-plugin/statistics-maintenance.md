@@ -8,8 +8,8 @@
 統計を二重に更新することはありません。
 
 対応するデータベースは、SQL Server 2008 R2 SP2、2012 SP1 以降、Azure SQL Database、
-Azure SQL Managed Instance、[PostgreSQL 10 以降](#postgresql)です。PostgreSQL をもとにした製品を
-含め、ほかのデータベースは `UNSUPPORTED` と報告します。設計は
+Azure SQL Managed Instance、[PostgreSQL 10 以降](#postgresql)、AlloyDB 15 から 17、EDB Postgres
+Advanced Server 14 から 17 です。PostgreSQL をもとにしたほかの製品を含め、それ以外のデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#statistics-maintenance)にあります。
 
 ## 最小の例 {#minimal-example}
@@ -158,11 +158,17 @@ maintenance/runs/20270101T030000Z-<run id>/
 - `pg_stat_reset()` の後やサーバーのクラッシュの後は、PostgreSQL がいつ解析したかを失うので、次の実行で
   行のあるすべてのテーブルを解析します。
 
+AlloyDB と EDB Postgres Advanced Server でも動作は同じです。製品自身のテーブル(AlloyDB のスキーマ
+`google_ml` と EDB のスキーマ `sys`)は対象から除きます。
+
 ## 検証 {#verification}
 
 PostgreSQL は、2027-01-01 にコンテナのバージョン 10、13、14、17、18 でテストしました。対象は、古い
 テーブル、古くないテーブル、一度も解析されていないテーブル、空のテーブル、2 階層のパーティション
-テーブル、承認済みの計画、権限の不足、`MAINTAIN` です。
+テーブル、承認済みの計画、権限の不足、`MAINTAIN` です。AlloyDB Omni 15.17、16.8、17.9 と
+EDB Postgres Advanced Server 14.18、15.13、16.9、17.5 は、2027-01-02 に、アプリケーションのテーブルの
+所有者でテストしました。対象は、古いテーブル、古くないテーブル、パーティションテーブルです。
+マネージドの Google Cloud AlloyDB ではテストしていません。
 
 SQL Server は、2027-01-01 に、コンテナの SQL Server 2017、2022、2025 でテストしました。対象は、古い統計、古くない
 統計、一度も更新されていない統計、`NORECOMPUTE`、列ストア、増分、無効化された索引の統計の除外、

@@ -73,6 +73,14 @@ public class EdbOracle14 extends Postgres140 implements EdbOracle {
 	}
 
 	/**
+	 * Statistics maintenance with {@code ANALYZE}. Verified on EPAS 14.18.0.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.statistics.StatisticsMaintenanceSupport createStatisticsMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.postgres.maintenance.PostgresStatisticsMaintenanceSupport("sys");
+	}
+
+	/**
 	 * Index maintenance with {@code pgstattuple}. Verified on EPAS 14.18.0.
 	 */
 	@Override

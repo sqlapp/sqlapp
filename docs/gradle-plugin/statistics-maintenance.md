@@ -11,8 +11,9 @@ updated are not updated twice.
 
 Supported databases: SQL Server 2008 R2 SP2, 2012 SP1 and later, Azure SQL
 Database, Azure SQL Managed Instance, and
-[PostgreSQL 10 and later](#postgresql). Every other database, including
-products built on PostgreSQL, is reported as `UNSUPPORTED`. The design is in
+[PostgreSQL 10 and later](#postgresql), AlloyDB 15 to 17 and EDB Postgres
+Advanced Server 14 to 17. Every other database, including other products built
+on PostgreSQL, is reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#statistics-maintenance).
 
 ## Minimal example
@@ -175,11 +176,18 @@ and have no statement of their own.
 - After `pg_stat_reset()` or a crash of the server, PostgreSQL no longer knows
   when tables were analyzed, and the next run analyzes every table with rows.
 
+AlloyDB and EDB Postgres Advanced Server work the same. Their own tables, in the
+schema `google_ml` of AlloyDB and `sys` of EDB, are left out.
+
 ## Verification
 
 PostgreSQL was tested on 2027-01-01 with versions 10, 13, 14, 17 and 18 in
 containers: stale, up-to-date, never analyzed and empty tables, partitioned
 tables with two levels, the approved plan, missing permissions and `MAINTAIN`.
+AlloyDB Omni 15.17, 16.8 and 17.9 and EDB Postgres Advanced Server 14.18, 15.13,
+16.9 and 17.5 were tested on 2027-01-02 with the owner of the application tables:
+stale and up-to-date tables and a partitioned table. Managed Google Cloud AlloyDB
+was not tested.
 
 SQL Server was tested on 2027-01-01 with SQL Server 2017, 2022 and 2025 in containers: stale,
 up-to-date and never updated statistics, `NORECOMPUTE`, exclusion of columnstore,

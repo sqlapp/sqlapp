@@ -43,6 +43,16 @@ public class AlloyDB16 extends Postgres160 implements AlloyDB {
 	}
 
 	/**
+	 * Statistics maintenance with {@code ANALYZE}. Verified on AlloyDB Omni 16
+	 * ({@code google/alloydbomni:16.8.0}); managed Google Cloud AlloyDB remains
+	 * unverified.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.statistics.StatisticsMaintenanceSupport createStatisticsMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.postgres.maintenance.PostgresStatisticsMaintenanceSupport("google_ml");
+	}
+
+	/**
 	 * Index maintenance with {@code pgstattuple}. Verified on AlloyDB Omni 16
 	 * ({@code google/alloydbomni:16.8.0}); managed Google Cloud AlloyDB remains
 	 * unverified.

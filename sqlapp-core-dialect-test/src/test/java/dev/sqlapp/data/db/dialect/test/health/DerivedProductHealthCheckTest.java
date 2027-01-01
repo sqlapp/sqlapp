@@ -231,23 +231,27 @@ class DerivedProductHealthCheckTest {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
-		// Index maintenance and the slow query report are enabled on AlloyDB and EDB 14 to 17, where they ran on a real engine.
+		// Index and statistics maintenance and the slow query report are enabled on AlloyDB and EDB 14 to 17, where they ran on a real engine.
 		for (final Dialect dialect : List.of(new AlloyDB15(), new AlloyDB17(), new EdbOracle14(), new EdbOracle15(),
 				new EdbOracle16(), new EdbOracle17())) {
 			assertNotNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
+			assertNotNull(dialect.createStatisticsMaintenanceSupport(), dialect.getClass().getName());
 			assertNotNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
 		}
 		for (final Dialect dialect : List.of(new AuroraPostgres14(), new AuroraPostgres17(), new EdbOracle18(),
 				new Yugabyte11(), new Yugabyte15())) {
 			assertNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
+			assertNull(dialect.createStatisticsMaintenanceSupport(), dialect.getClass().getName());
 			assertNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
 		}
 		// openGauss has a slow query reader of its own
 		final Dialect openGauss = new OpenGauss(7, 0, 0);
 		assertNull(openGauss.createIndexMaintenanceSupport());
+		assertNull(openGauss.createStatisticsMaintenanceSupport());
 		assertEquals("OpenGaussSlowQueryReader", openGauss.createSlowQueryReader().getClass().getSimpleName());
 		// CockroachDB has its own health check, index usage, and slow query readers instead of inheriting PostgreSQL's.
 		final Dialect cockroach = new CockroachDB();
+		assertNull(cockroach.createStatisticsMaintenanceSupport());
 		assertNotEquals("PostgresHealthCatalogReader", cockroach.createHealthCatalogReader().getClass().getSimpleName());
 		assertNotEquals("PostgresIndexUsageReader", cockroach.createIndexUsageReader().getClass().getSimpleName());
 		assertNotEquals("PostgresSlowQueryReader", cockroach.createSlowQueryReader().getClass().getSimpleName());
