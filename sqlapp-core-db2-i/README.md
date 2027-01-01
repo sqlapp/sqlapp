@@ -503,8 +503,20 @@ Hidden row-change timestamp columns retain ALWAYS/BY DEFAULT generation through
 XML/DDL recreation, remain absent from SELECT *, and generate newer timestamps
 on UPDATE. BY DEFAULT also accepts an explicitly supplied timestamp.
 Full metadata uses six queries for the selected table set, including two tables
-in the generated-column case. Partitioned indexes and other generated-column
-kinds are still unverified on a server.
+in the generated-column case. Partitioned indexes and generated auditing
+expressions remain unverified on a server.
+
+Two temporal-history cases on the same server/date verify SYSTEM_TIME periods,
+hidden TIMESTAMP(12) ROW BEGIN/END and TRANSACTION START ID columns, history-table
+identity and ON DELETE ADD EXTRA ROW both enabled and omitted. Both tables are
+read in six queries, passed through Schema XML, dropped and recreated from
+schema-generated DDL. ADD VERSIONING follows both CREATE TABLE operations even
+when the temporal table precedes its history table in the model. After recreation,
+UPDATE and DELETE preserve history, FOR SYSTEM_TIME FROM ... TO queries return
+the prior version, and the optional extra deleted row has equal period endpoints.
+These tests use explicitly journaled tables with READ_COMMITTED. Unjournaled
+operation, other isolation levels, native I/O, cross-schema pairs and temporal
+migration/recovery scenarios are not verified.
 
 Unit tests also cover
 mocked catalog conversion, query counts and generated SQL; those checks alone
@@ -536,10 +548,10 @@ No external database is accessed by the unit tests or the default Gradle test ta
 Run the external suite only against an explicitly authorized existing test schema.
 It creates unique temporary test objects, writes fixture rows and drops only
 objects successfully created by that run, including when an assertion fails.
-The foreign-key write test also creates a dedicated journal and receiver and
-journals only its own tables; these objects are deleted after the tables. This
-requires authority to create journals/receivers and run journaling commands in
-the selected schema. No existing journal configuration is changed. See IBM's
+The foreign-key write, row-purge and temporal-history tests create dedicated
+journals and receivers and journal only their own tables; these objects are
+deleted after the tables. This requires authority to create journals/receivers
+and run journaling commands in the selected schema. No existing journal configuration is changed. See IBM's
 [referential-constraint journaling requirements](https://www.ibm.com/docs/en/i/7.5.0?topic=rules-details-specifying-referential-constraint-rulesjournaling-requirements).
 It does not create/drop the schema or delete pre-existing objects. Abrupt process
 termination can leave fixtures behind; cleanup failures fail the test and include
@@ -563,6 +575,9 @@ still bundles no JDBC driver. Session CURRENT SCHEMA is set to the supplied
 schema so unqualified constraint names use the same schema as the test tables.
 SQL routine tests also require authority to create, drop and execute SQL
 procedures and functions in that schema.
+Temporal-history cases also require authority to ALTER their owned table pairs
+to add and drop versioning. They use READ_COMMITTED and unlink the pair before
+dropping the tables; no existing versioning or journaling is changed.
 
 Trigger tests have a separate opt-in entry point using the same environment:
 
