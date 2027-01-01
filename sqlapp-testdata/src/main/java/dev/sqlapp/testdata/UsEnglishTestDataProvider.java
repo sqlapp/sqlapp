@@ -143,6 +143,11 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 			return letters(firstName[0]) + "." + letters(lastName);
 		}
 
+		@Override
+		protected String cardHolder() {
+			return (firstName[0] + " " + lastName).toUpperCase(Locale.ROOT);
+		}
+
 		/** Removes the apostrophe of O'Brien and the space of De Leon. */
 		private static String letters(final String name) {
 			return name.toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");

@@ -19,6 +19,7 @@
 
 package dev.sqlapp.testdata;
 
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Random;
 
@@ -30,6 +31,8 @@ import dev.sqlapp.data.db.command.generator.testdata.TestDataContext;
 abstract class AbstractRow {
 	/** Domains reserved for documentation by RFC 2606; mail to them reaches nobody. */
 	private static final List<String> DOMAINS = List.of("example.com", "example.net", "example.org");
+	private static final DateTimeFormatter EXPIRY = DateTimeFormatter.ofPattern("MM/yy");
+	private static final int MAX_EXPIRY_MONTHS = 60;
 	private static final int SUFFIX_LENGTH = 6;
 	private static final long SUFFIX_BOUND = 2_176_782_336L; // 36^6
 
@@ -55,6 +58,9 @@ abstract class AbstractRow {
 	/** First and last name in lower-case ASCII letters, such as {@code taro.sato}. */
 	protected abstract String asciiName();
 
+	/** Name of the person as it is printed on a card, such as {@code TARO SATO}. */
+	protected abstract String cardHolder();
+
 	/** The suffix keeps user names and addresses unique within a run. */
 	String userName() {
 		final String suffix = Long.toString(context.uniqueNumber("userName", SUFFIX_BOUND), 36);
@@ -75,6 +81,21 @@ abstract class AbstractRow {
 
 	String cardNumber() {
 		return card().number();
+	}
+
+	String cardLast4() {
+		final String number = cardNumber();
+		return number.substring(number.length() - 4);
+	}
+
+	String maskedCardNumber() {
+		return "*".repeat(cardNumber().length() - 4) + cardLast4();
+	}
+
+	/** One month to five years after the base date, so that the card is valid. */
+	String cardExpiry() {
+		return context.baseDate().plusMonths(1L + context.random("cardExpiry").nextInt(MAX_EXPIRY_MONTHS))
+				.format(EXPIRY);
 	}
 
 	/**

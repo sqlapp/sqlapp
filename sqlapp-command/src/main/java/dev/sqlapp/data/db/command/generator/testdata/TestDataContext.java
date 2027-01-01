@@ -19,6 +19,7 @@
 
 package dev.sqlapp.data.db.command.generator.testdata;
 
+import java.time.LocalDate;
 import java.util.Random;
 
 /**
@@ -31,8 +32,10 @@ import java.util.Random;
  *                table in this run
  * @param runSeed random value that is the same for all rows of the table in
  *                this run
+ * @param baseDate date that relative dates, such as an expiry date, start from:
+ *                the configured {@code baseTime}, or today
  */
-public record TestDataContext(long rowSeed, long index, long runSeed) {
+public record TestDataContext(long rowSeed, long index, long runSeed, LocalDate baseDate) {
 
 	private static final long MAX_UNIQUE_BOUND = 100_000_000_000_000L;
 	private static final long UNIQUE_STEP = 48271L;
@@ -75,7 +78,7 @@ public record TestDataContext(long rowSeed, long index, long runSeed) {
 	 * @return context of the group
 	 */
 	public TestDataContext group(final String group) {
-		return group.isEmpty() ? this : new TestDataContext(mix(rowSeed, group), index, mix(runSeed, group));
+		return group.isEmpty() ? this : new TestDataContext(mix(rowSeed, group), index, mix(runSeed, group), baseDate);
 	}
 
 	private static long mix(final long seed, final String text) {

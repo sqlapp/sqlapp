@@ -608,7 +608,8 @@ public class TableGeneratorConfig {
 		if (generatorRandom != null) {
 			// One seed for each row, whatever columns are configured.
 			generatorRow = new TestDataProviders.Row(
-					new TestDataContext(generatorRandom.nextLong(), index, generatorRunSeed));
+					new TestDataContext(generatorRandom.nextLong(), index, generatorRunSeed,
+							baseTime == null ? java.time.LocalDate.now() : baseTime.toLocalDate()));
 		}
 		final Map<String, Object> map = CommonUtils.linkedMap();
 		map.put("_baseTime", baseTime);

@@ -56,6 +56,9 @@ class ColumnNameRulesTest {
 			"商品,名前,50,-", "顧客マスタ,名前,50,person.fullName", "店舗,配送先郵便番号,8,address.postalCode",
 			"店舗,都道府県コード,2,address.regionCode", "店舗,携帯電話番号,20,phone.mobile", "顧客,姓,20,person.lastName",
 			"商品,商品名,50,-", "COMPANIES,INDUSTRY,50,company.industry", "COMPANIES,INDUSTRY_CODE,1,company.industryCode",
+			"PAYMENTS,MASKED_CARD_NUMBER,16,payment.maskedCardNumber", "PAYMENTS,CARD_LAST4,4,payment.cardLast4",
+			"PAYMENTS,CARD_HOLDER_NAME,50,payment.cardHolder", "PAYMENTS,CARD_EXPIRY,5,payment.cardExpiry",
+			"決済,カード名義,50,payment.cardHolder", "決済,カード番号下4桁,4,payment.cardLast4",
 			"取引先,業種,50,company.industry", "取引先,業種コード,1,company.industryCode" })
 	void suggestsGeneratorsForClearNames(final String table, final String name, final long length,
 			final String expected) {

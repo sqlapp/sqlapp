@@ -39,6 +39,7 @@ import dev.sqlapp.data.db.command.generator.testdata.TestDataProvider;
 import dev.sqlapp.data.db.command.generator.testdata.TestDataRow;
 
 class TestDataProviderTest {
+	private static final java.time.LocalDate BASE = java.time.LocalDate.of(2026, 12, 31);
 	private static final int ROWS = 20_000;
 
 	static List<AbstractTestDataProvider<?>> providers() {
@@ -46,7 +47,7 @@ class TestDataProviderTest {
 	}
 
 	private static TestDataRow row(final AbstractTestDataProvider<?> provider, final int index) {
-		return provider.createRow(new TestDataContext(index * 7919L, index, 42L));
+		return provider.createRow(new TestDataContext(index * 7919L, index, 42L, BASE));
 	}
 
 	@ParameterizedTest
@@ -103,7 +104,7 @@ class TestDataProviderTest {
 	private static Set<Object> values(final TestDataProvider provider, final String name) {
 		final Set<Object> values = new HashSet<>();
 		for (int i = 0; i < 3000; i++) {
-			values.add(provider.createRow(new TestDataContext(i * 7919L, i, 42L)).get(name));
+			values.add(provider.createRow(new TestDataContext(i * 7919L, i, 42L, BASE)).get(name));
 		}
 		return values;
 	}
@@ -202,6 +203,26 @@ class TestDataProviderTest {
 	}
 
 	@Test
+	void cardValuesBelongTogether() {
+		for (final AbstractTestDataProvider<?> provider : providers()) {
+			for (int i = 0; i < 1000; i++) {
+				final TestDataRow row = row(provider, i);
+				final String number = row.get("payment.cardNumber").toString();
+				final String last4 = row.get("payment.cardLast4").toString();
+				assertEquals(4, last4.length());
+				assertTrue(number.endsWith(last4));
+				assertEquals(number.replaceAll(".(?=.{4})", "*"), row.get("payment.maskedCardNumber"));
+				final java.time.YearMonth expiry = java.time.YearMonth.parse(row.get("payment.cardExpiry").toString(),
+						java.time.format.DateTimeFormatter.ofPattern("MM/yy"));
+				assertTrue(!expiry.isBefore(java.time.YearMonth.of(2027, 1))
+						&& !expiry.isAfter(java.time.YearMonth.of(2031, 12)), expiry.toString());
+				assertEquals(row.get(provider instanceof JapaneseTestDataProvider ? "person.fullNameRoman"
+						: "person.fullName").toString().toUpperCase(java.util.Locale.ROOT), row.get("payment.cardHolder"));
+			}
+		}
+	}
+
+	@Test
 	void companyNamesMatchTheIndustry() {
 		for (final AbstractTestDataProvider<?> provider : providers()) {
 			final boolean japan = provider instanceof JapaneseTestDataProvider;
@@ -253,9 +274,9 @@ class TestDataProviderTest {
 	@Test
 	void groupsAreIndependentAndRepeatable() {
 		final JapaneseTestDataProvider provider = new JapaneseTestDataProvider();
-		final TestDataContext context = new TestDataContext(1, 0, 2);
+		final TestDataContext context = new TestDataContext(1, 0, 2, BASE);
 		final Object email = provider.createRow(context).get("internet.email");
-		assertEquals(email, provider.createRow(new TestDataContext(1, 0, 2)).get("internet.email"));
+		assertEquals(email, provider.createRow(new TestDataContext(1, 0, 2, BASE)).get("internet.email"));
 		assertNotEquals(email, provider.createRow(context.group("contact")).get("internet.email"));
 	}
 }

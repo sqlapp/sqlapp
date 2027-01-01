@@ -166,6 +166,8 @@ data is written. The message names similar or available values.
 | `company.name` | Yes | Yes | 株式会社青空商事 |
 | `company.industry`, `company.industryCode` | Yes | Yes | 卸売業、小売業 and I, Construction and 23 |
 | `payment.cardNumber`, `payment.cardBrand` | Yes | Yes | 4111111111111111, VISA |
+| `payment.maskedCardNumber`, `payment.cardLast4` | Yes | Yes | ************1111, 1111 |
+| `payment.cardHolder`, `payment.cardExpiry` | Yes | Yes | HANAKO SATO, 12/29 |
 | `payment.syntheticCardNumber` (unique) | Yes | Yes | 16 digits starting with 9999 |
 
 Only the generators marked unique give a different value for every row of a run.
@@ -182,6 +184,10 @@ written and lists the available names.
 - `payment.cardNumber` picks one of a few numbers that payment services publish for
   tests. `payment.syntheticCardNumber` passes the check digit test but belongs to no
   card brand, so a brand check rejects it.
+- `payment.maskedCardNumber` and `payment.cardLast4` belong to `payment.cardNumber`. The
+  expiry is one month to five years after `baseTime`, or after today without it. There is
+  no security code, because the card industry rules (PCI DSS) forbid storing it after
+  authorization.
 - Names are random combinations of common names, and companies of common words.
   They can match a real person or company by coincidence.
 - Postal code, region and city are real and belong together. The house number is

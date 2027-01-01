@@ -66,6 +66,10 @@ abstract class AbstractTestDataProvider<R extends AbstractRow> implements TestDa
 		defineUnique("internet.userName", AbstractRow::userName, 30);
 		define("payment.cardBrand", AbstractRow::cardBrand, 10);
 		define("payment.cardNumber", AbstractRow::cardNumber, 16);
+		define("payment.maskedCardNumber", AbstractRow::maskedCardNumber, 16);
+		define("payment.cardLast4", AbstractRow::cardLast4, 4);
+		define("payment.cardHolder", AbstractRow::cardHolder, 25);
+		define("payment.cardExpiry", AbstractRow::cardExpiry, 5);
 		defineUnique("payment.syntheticCardNumber", AbstractRow::syntheticCardNumber, 16);
 	}
 

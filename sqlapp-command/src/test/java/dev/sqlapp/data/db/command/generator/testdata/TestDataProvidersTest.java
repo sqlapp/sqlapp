@@ -101,7 +101,7 @@ class TestDataProvidersTest {
 	void uniqueNumbersDoNotRepeatWithinTheBound() {
 		final Set<Long> numbers = new HashSet<>();
 		for (int i = 0; i < 1000; i++) {
-			final long number = new TestDataContext(i, i, 5L).uniqueNumber("p", 1000);
+			final long number = new TestDataContext(i, i, 5L, java.time.LocalDate.EPOCH).uniqueNumber("p", 1000);
 			assertTrue(number >= 0 && number < 1000);
 			numbers.add(number);
 		}

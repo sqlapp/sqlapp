@@ -90,6 +90,10 @@ final class ColumnNameRules {
 		english("company.industryCode", "industrycode", "industrycd");
 		english("payment.cardNumber,payment.syntheticCardNumber", "cardnumber", "cardno", "creditcard",
 				"creditcardnumber", "creditcardno");
+		english("payment.maskedCardNumber", "maskedcardnumber", "maskedcardno", "cardnumbermasked");
+		english("payment.cardLast4", "cardlast4", "cardlastfour", "cardnumberlast4");
+		english("payment.cardHolder", "cardholder", "cardholdername");
+		english("payment.cardExpiry", "cardexpiry", "cardexpiration", "cardexpirydate", "cardexpirationdate");
 
 		japanese(JAPANESE_SUFFIX, "internet.email", "メールアドレス", "Eメール", "電子メール");
 		japanese(JAPANESE_SUFFIX, "person.fullName", "氏名", "顧客名", "会員名", "社員名", "従業員名", "担当者名");
@@ -109,6 +113,10 @@ final class ColumnNameRules {
 		japanese(JAPANESE_SUFFIX, "company.industry,company.industryCode", "業種", "業種名");
 		japanese(JAPANESE_SUFFIX, "company.industryCode", "業種コード");
 		japanese(JAPANESE_SUFFIX, "payment.cardNumber,payment.syntheticCardNumber", "カード番号");
+		japanese(JAPANESE_SUFFIX, "payment.maskedCardNumber", "マスク済みカード番号");
+		japanese(JAPANESE_SUFFIX, "payment.cardLast4", "カード番号下4桁");
+		japanese(JAPANESE_SUFFIX, "payment.cardHolder", "カード名義", "カード名義人");
+		japanese(JAPANESE_SUFFIX, "payment.cardExpiry", "カード有効期限");
 		japanese(JAPANESE_EXACT, "person.fullName", "名前");
 		japanese(JAPANESE_EXACT, "person.fullNameKana", "名前カナ", "フリガナ", "カナ");
 		japanese(JAPANESE_EXACT, "person.lastName", "姓", "名字", "苗字");

@@ -156,6 +156,11 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 			return firstName[2] + "." + lastName[2];
 		}
 
+		@Override
+		protected String cardHolder() {
+			return (firstName[2] + " " + lastName[2]).toUpperCase(Locale.ROOT);
+		}
+
 		private String houseNumber() {
 			final Random random = context.random("houseNumber");
 			if ("1".equals(address[5])) {

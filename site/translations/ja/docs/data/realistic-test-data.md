@@ -165,6 +165,8 @@ tasks.named('generateData') {
 | `company.name` | あり | あり | 株式会社青空商事 |
 | `company.industry`, `company.industryCode` | あり | あり | 卸売業、小売業とI、Constructionと23 |
 | `payment.cardNumber`, `payment.cardBrand` | あり | あり | 4111111111111111、VISA |
+| `payment.maskedCardNumber`, `payment.cardLast4` | あり | あり | ************1111、1111 |
+| `payment.cardHolder`, `payment.cardExpiry` | あり | あり | HANAKO SATO、12/29 |
 | `payment.syntheticCardNumber`（一意） | あり | あり | 9999で始まる16桁 |
 
 1回の実行で行ごとに異なる値になるのは、「一意」と書いたジェネレーターだけです。一意キーの
@@ -180,6 +182,9 @@ tasks.named('generateData') {
 - `payment.cardNumber` は、決済サービスがテスト用に公開している少数の番号から選びます。
   `payment.syntheticCardNumber` はチェックディジットの検査には通りますが、どのカードブランドにも
   属さないため、ブランドの検査では拒否されます。
+- `payment.maskedCardNumber` と `payment.cardLast4` は、`payment.cardNumber` に対応します。有効期限は
+  `baseTime` の1か月後から5年後までです。指定がなければ、今日を基準にします。カード業界の基準
+  （PCI DSS）が承認後の保存を禁じているため、セキュリティコードはありません。
 - 氏名は一般的な姓と名、会社名は一般的な単語のランダムな組み合わせです。実在の人物や会社と
   偶然一致することがあります。
 - 郵便番号、都道府県・州、市区町村は実在し、互いに対応します。番地はランダムなので、住所が

@@ -232,6 +232,14 @@ class TestDataGenerationTest {
 	}
 
 	@Test
+	void theBaseTimeDecidesTheCardExpiry() throws Exception {
+		final TableGeneratorConfig config = config("ja-JP", "NOTE=payment.cardExpiry");
+		config.setBaseTime(java.time.LocalDateTime.of(2040, 1, 1, 0, 0));
+		final List<String> lines = csv("expiry", null, 1L, config);
+		assertTrue(lines.subList(1, 6).stream().allMatch(l -> l.matches(".*\\d\\d/4[0-5].*")), lines::toString);
+	}
+
+	@Test
 	void aSingleFilterValueNeedsNoList() throws Exception {
 		final Path file = directory.resolve("single.yaml");
 		Files.writeString(file, "name: CUSTOMERS\nfilter:\n  address.regionCode: 13\n");
