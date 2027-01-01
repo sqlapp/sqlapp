@@ -1,5 +1,25 @@
 # SQL Server dialect
 
+## Legacy rules
+
+SQL Server 2005+ supports standalone legacy rule CREATE/DROP through the SQL
+factory registry. CREATE requires the complete executable statement in
+`Rule.definition`, as retained by the existing batch reader. It is replayed
+unchanged, including its original schema/name; renaming the model does not
+rewrite it. Missing definitions fail explicitly. Execute CREATE in its own
+batch. DROP quotes the model schema and name. Bindings, grants, comments, ALTER
+and automatic unbinding are excluded; the server rejects DROP of bound rules.
+SQL Server 2000 keeps its existing path. SQL/XML unit tests cover 2005–2025
+resolution; this feature has not been tested on a live server. No shared model
+or API compatibility changes are introduced.
+
+[CREATE RULE](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-rule-transact-sql)
+requires CREATE RULE in the database and ALTER on the schema;
+[DROP RULE](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-rule-transact-sql)
+requires ALTER on the schema. Metadata visibility depends on caller permissions.
+Microsoft deprecates rules in favor of CHECK constraints; this supports existing
+databases.
+
 ## Alias data types
 
 From SQL Server 2005, ordinary scalar alias types are read as Domain and support
