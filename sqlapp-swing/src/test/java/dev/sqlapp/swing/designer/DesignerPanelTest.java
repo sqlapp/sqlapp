@@ -19,9 +19,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
@@ -43,6 +41,8 @@ import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoint;
 import dev.sqlapp.swing.designer.LayoutFile.Position;
+import dev.sqlapp.swing.project.MemoryProjectStore;
+import dev.sqlapp.swing.project.SqlappProject;
 
 class DesignerPanelTest {
 	@TempDir
@@ -51,7 +51,7 @@ class DesignerPanelTest {
 	private final Answers answers = new Answers();
 
 	/** Files of projects without the usual folders. */
-	private final Map<Path, Path> remembered = new HashMap<>();
+	private final MemoryProjectStore remembered = new MemoryProjectStore();
 
 	private static final class Answers implements DesignerPrompts {
 		boolean confirm = true;
@@ -92,12 +92,12 @@ class DesignerPanelTest {
 		}
 
 		@Override
-		public DesignerProject.Source chooseSource(final List<DesignerProject.Source> sources) {
+		public SqlappProject.Source chooseSource(final List<SqlappProject.Source> sources) {
 			return sources.getFirst();
 		}
 
 		@Override
-		public Boolean createDesign(final DesignerProject.Source source, final Path design) {
+		public Boolean createDesign(final SqlappProject.Source source, final Path design) {
 			return create;
 		}
 
@@ -205,17 +205,7 @@ class DesignerPanelTest {
 	private DesignerPanel panel() throws Exception {
 		return swing(() -> {
 			final var panel = new DesignerPanel();
-			panel.setPrompts(answers, new ProjectFiles() {
-				@Override
-				public Path get(final Path project) {
-					return remembered.get(project);
-				}
-
-				@Override
-				public void put(final Path project, final Path file) {
-					remembered.put(project, file);
-				}
-			});
+			panel.setPrompts(answers, remembered);
 			panel.setSize(1000, 700);
 			panel.canvas.setSize(1000, 600);
 			return panel;
@@ -349,7 +339,7 @@ class DesignerPanelTest {
 				""");
 		final var panel = panel();
 		swing(() -> {
-			panel.openProject(directory);
+			panel.openProject(new SqlappProject(directory), null);
 			return null;
 		});
 		await(panel);
@@ -363,7 +353,7 @@ class DesignerPanelTest {
 			assertEquals(2, panel.document().diagram().shownNodes().size());
 			return null;
 		});
-		assertEquals(DesignerProject.Kind.DESIGN, new DesignerProject(directory).sources().getFirst().kind());
+		assertEquals(SqlappProject.Kind.DESIGN, new SqlappProject(directory).sources().getFirst().kind());
 	}
 
 	@Test
@@ -379,7 +369,7 @@ class DesignerPanelTest {
 		await(panel);
 		assertEquals(document, swing(panel::document));
 		assertTrue(swing(() -> panel.status.getText()).contains("Catalog or Schema root"));
-		assertNull(DesignerProject.containing(table));
+		assertNull(SqlappProject.containing(table));
 	}
 
 	@Test
@@ -423,7 +413,7 @@ class DesignerPanelTest {
 		final Path design = directory.toAbsolutePath().normalize().resolve("schemas/design/APP.xml");
 		answers.saveFile = design;
 		swing(() -> {
-			panel.openProject(directory);
+			panel.openProject(new SqlappProject(directory), null);
 			assertFalse(panel.isDirty());
 			answers.tableName = "customers";
 			panel.addTable.doClick(0);
@@ -818,7 +808,7 @@ class DesignerPanelTest {
 		for (int i = 0; i < 2; i++) {
 			final var panel = panel();
 			swing(() -> {
-				panel.openProject(directory);
+				panel.openProject(new SqlappProject(directory), null);
 				return null;
 			});
 			await(panel);
@@ -929,5 +919,29 @@ class DesignerPanelTest {
 			return null;
 		});
 		assertEquals(externallyChanged, Files.readString(viewpointFile));
+	}
+
+	@Test
+	void aProjectWithOtherFoldersUsesThemForTheBaselineAndSaving() throws Exception {
+		DesignerFixture.write(DesignerFixture.schema(), directory.resolve("old/app.xml"));
+		final Path file = DesignerFixture.write(DesignerFixture.schema(), directory.resolve("model/app.xml"));
+		final var project = new SqlappProject(directory, java.util.Map.of(SqlappProject.Item.DESIGN, Path.of("model"),
+				SqlappProject.Item.BASELINE, Path.of("old")));
+		final var panel = panel();
+		swing(() -> {
+			panel.openProject(project, "app");
+			return null;
+		});
+		await(panel);
+		swing(() -> {
+			assertEquals(file.toAbsolutePath().normalize(), panel.document().file());
+			assertEquals(directory.toAbsolutePath().normalize().resolve("old/app.xml"),
+					panel.document().baselineFile());
+			assertTrue(panel.showsDesign(project, "app"));
+			assertFalse(panel.showsDesign(project, "other"));
+			panel.saveAs.doClick(0);
+			assertEquals(directory.toAbsolutePath().normalize().resolve("model/app.xml"), answers.proposal);
+			return null;
+		});
 	}
 }

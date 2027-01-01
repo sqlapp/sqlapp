@@ -20,7 +20,7 @@ import javax.swing.JTextArea;
 import javax.swing.JToggleButton;
 
 /** Task-oriented navigation; never opens files, connects or executes jobs. */
-final class MigrationStartPanel extends JPanel {
+final class ProjectStartPanel extends JPanel {
 	private static final long serialVersionUID = 1L;
 
 	enum Destination {
@@ -33,42 +33,34 @@ final class MigrationStartPanel extends JPanel {
 	final JToggleButton more = new JToggleButton("More tools");
 	final JPanel tools = new JPanel(new GridLayout(0, 2, 8, 4));
 
-	MigrationStartPanel(Consumer<Destination> navigate) {
+	ProjectStartPanel(final JPanel project, final Consumer<Destination> navigate) {
 		super(new BorderLayout());
 		Objects.requireNonNull(navigate);
 		final var content = new Content();
 		content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
-		final var heading = new JPanel(new BorderLayout(0, 8));
-		final var title = new JLabel("Move schemas and data between databases");
+		final var heading = new JPanel(new BorderLayout(0, 16));
+		final var title = new JLabel("Design, change and fill the database of your project");
 		title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
 		heading.add(title, BorderLayout.NORTH);
-		heading.add(new JLabel("Choose direct JDBC or a file package. Review the target before importing."),
-				BorderLayout.SOUTH);
+		heading.add(project, BorderLayout.CENTER);
 		content.add(heading, BorderLayout.NORTH);
-		final var cards = new JPanel(new GridLayout(5, 1, 0, 12));
-		cards.add(card("Direct JDBC transfer",
-				"Create one job for GUI and Gradle from connections and selected tables, then review the plan.\n"
-						+ "No YAML preparation is needed. Choose schema only to create missing tables without copying rows.",
-				button(Destination.DATA, "Open direct transfer", navigate)));
-		cards.add(card("Transfer with a file package",
-				"Create a shared GUI / Gradle job, export the source, then import the package when ready.\n"
-						+ "Import needs only the target connection. Review existing empty targets or optional table creation.",
-				button(Destination.FILE, "Open file transfer", navigate)));
-		cards.add(card("Migrate an Access file",
-				"Select or drop an MDB / ACCDB file, then choose tables and a target database.\n"
-						+ "No source JDBC URL is needed. Transfer schema and data, or schema only, using a shared GUI / Gradle job.",
-				button(Destination.MDB, "Open Access migration", navigate)));
-		cards.add(card("View a Schema as a diagram",
-				"Open Schema XML as an ER diagram, arrange the tables and save their positions.\n"
+		final var cards = new JPanel(new GridLayout(2, 1, 0, 12));
+		cards.add(card("Open a Schema file",
+				"Show one Schema XML file as an ER diagram and edit it, with or without a project.\n"
 						+ "The designer opens in its own window. It does not connect to a database.",
 				designer));
-		cards.add(card("Review saved results",
-				"Open saved migration or verification reports to inspect results.\n"
-						+ "Saved reports do not check the current database state.",
-				button(Destination.REPORTS, "Open reports", navigate)));
-		content.add(cards, BorderLayout.CENTER);
+		cards.add(card("Transfer data between databases",
+				"Copy schemas and rows directly, by a file package, or from an Access MDB / ACCDB file.\n"
+						+ "No project and no YAML preparation is needed. Review the target before importing.",
+				button(Destination.DATA, "Direct JDBC", navigate), button(Destination.FILE, "File package", navigate),
+				button(Destination.MDB, "Access file", navigate)));
+		// Keeps the cards at their height in a tall window.
+		final var top = new JPanel(new BorderLayout());
+		top.add(cards, BorderLayout.NORTH);
+		content.add(top, BorderLayout.CENTER);
 		tools.add(button(Destination.COMPARE, "Compare Schema definitions", navigate));
 		tools.add(button(Destination.SCHEMA_PLAN, "Review / apply SQL migrations", navigate));
+		tools.add(button(Destination.REPORTS, "Saved reports", navigate));
 		tools.add(button(Destination.SQL_EDITOR, "SQL editor", navigate));
 		tools.add(button(Destination.JOB_EDITOR, "Job YAML editor", navigate));
 		tools.add(button(Destination.DRIVERS, "JDBC drivers", navigate));
@@ -136,7 +128,7 @@ final class MigrationStartPanel extends JPanel {
 		return button;
 	}
 
-	private JPanel card(String title, String description, JButton action) {
+	private JPanel card(String title, String description, JButton... buttons) {
 		final var card = new JPanel(new BorderLayout(16, 8));
 		card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
 				BorderFactory.createEmptyBorder(16, 16, 16, 16)));
@@ -151,13 +143,15 @@ final class MigrationStartPanel extends JPanel {
 		text.setOpaque(false);
 		text.setFocusable(false);
 		card.add(text, BorderLayout.CENTER);
-		final var actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-		actions.add(action);
+		final var actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+		for (final var button : buttons)
+			actions.add(button);
 		card.add(actions, BorderLayout.EAST);
 		return card;
 	}
 
-	static MigrationStartPanel install(JTabbedPane tabs, Map<Destination, ? extends Component> destinations) {
+	static ProjectStartPanel install(JTabbedPane tabs, JPanel project,
+			Map<Destination, ? extends Component> destinations) {
 		final var targets = new EnumMap<Destination, Component>(Destination.class);
 		for (var destination : Destination.values()) {
 			final var target = destinations.get(destination);
@@ -165,8 +159,9 @@ final class MigrationStartPanel extends JPanel {
 				throw new IllegalArgumentException("Missing tool tab for " + destination);
 			targets.put(destination, target);
 		}
-		final var start = new MigrationStartPanel(destination -> NestedTabs.select(tabs, targets.get(destination)));
-		tabs.insertTab("Start", null, start, "Choose a migration task", 0);
+		final var start = new ProjectStartPanel(project,
+				destination -> NestedTabs.select(tabs, targets.get(destination)));
+		tabs.insertTab("Project", null, start, "Open a project or choose a task", 0);
 		tabs.setSelectedComponent(start);
 		return start;
 	}

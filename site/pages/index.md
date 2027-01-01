@@ -33,7 +33,7 @@ features:
     details: PostgreSQL, Oracle, SQL Server, MySQL, MariaDB, Db2, DuckDB, ClickHouse, TiDB, OceanBase, openGauss and cloud/distributed databases—plus products few tools cover, including HiRDB, Dr.Sum, Db2 for i, Db2 for z/OS and Microsoft Access.
     link: /docs/compatibility#database-dialect-matrix
   - title: sqlapp Desktop & Java libraries
-    details: Design ER diagrams, compare schemas, and run JDBC/CSV/Access transfers without YAML in sqlapp Desktop (portable packages with Java included)—or use Java entity generation and experimental sqlapp-jdbc (with Spring Boot starter).
+    details: Edit the ER diagram of a Gradle project, compare schemas and review migrations, and run JDBC/CSV/Access transfers without YAML in sqlapp Desktop (portable packages with Java included)—or use Java entity generation and experimental sqlapp-jdbc (with Spring Boot starter).
     link: /sqlapp-swing/README
   - title: Schema change safety & DB diagnostics
     details: Generate diff SQL, replay SQL history, catch DDL risks before deploy, rehearse on disposable DBs, detect drift, publish PR SARIF—and run read-only health checks, index usage, slow query reports, and planned maintenance.
@@ -70,7 +70,7 @@ In the generated HTML site, clicking a table heading in the SVG diagram opens it
 | Generate offline HTML & clickable ER diagrams (with partitions, viewpoints & DDL) | [HTML database documentation](/docs/schema/html-documentation) |
 | Generate relational test data (up to millions of rows) from Excel rules | [Relational test-data generation](/docs/data/test-data-generation) |
 | Transfer & verify data between databases, or modernize a legacy schema | [Data movement & migration](/docs/migration/README) · [Staged Migration](/docs/gradle-plugin/migration-models#staged-migration) |
-| Design schemas, compare & transfer visually without YAML | [sqlapp Desktop](/sqlapp-swing/README) |
+| Design and change a project's schema, or transfer data, in a GUI | [sqlapp Desktop](/sqlapp-swing/README) |
 | Generate Java entities & run 2-way SQL / object-tree writes *(sqlapp-jdbc: experimental)* | [Java entity generation](/docs/gradle-plugin/java-entities) · [sqlapp-jdbc](/docs/data/sqlapp-jdbc) · [Java API](/docs/getting-started/java-api) |
 | Check schema changes for data-loss risks, drift, replay, or CI SARIF alerts | [DDL risk diagnostics](/docs/gradle-plugin/ddl-risk-diagnostics) · [Schema drift](/docs/gradle-plugin/schema-drift) · [Migration replay](/docs/gradle-plugin/migration-replay) |
 | Diagnose live databases & plan recurring maintenance | [Health check](/docs/gradle-plugin/database-health) · [Index usage](/docs/gradle-plugin/index-usage) · [Slow queries](/docs/gradle-plugin/slow-query-report) · [Partitions](/docs/gradle-plugin/partition-maintenance) · [Row purge](/docs/gradle-plugin/row-purge) |

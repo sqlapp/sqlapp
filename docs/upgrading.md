@@ -642,6 +642,11 @@ packaged folder, launcher and files are named `sqlapp-desktop` instead of
 settings in `~/.sqlapp` are unchanged. See the
 [desktop guide](../sqlapp-swing/README.md#packages-with-java-included).
 
+The application now opens on **Project** and groups its screens by **Migrations**,
+**Transfer**, **Reports** and **Tools**. The main class is
+`dev.sqlapp.swing.DesktopApplication` instead of `dev.sqlapp.swing.MigrationApplication`;
+update own launch configurations. Gradle `run` and the packaged launchers need no change.
+
 ## Setup and finalize SQL without pending migrations
 
 `migration` and `replayMigrations` now skip `setupSqlDirectory` and

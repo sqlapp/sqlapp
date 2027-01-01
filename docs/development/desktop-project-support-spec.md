@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Design principles](design-principles.md) · [Schema designer](schema-designer-spec.md) · [Desktop distribution](desktop-distribution-spec.md)
 
-Status: specification, not implemented. Updated: 2027-01-02.
+Status: stage 1 is implemented; stages 2 and 3 are not. Updated: 2027-01-02.
 
 Agreed with the maintainer on 2027-01-02:
 
@@ -41,7 +41,7 @@ work interactively.
 
 ## Current state
 
-Checked in the code on 2027-01-02:
+Checked in the code on 2027-01-02, before stage 1:
 
 | Area | Today | Missing |
 |---|---|---|
@@ -85,8 +85,13 @@ Rules:
   the user remembered for work without a project is not overwritten.
 - Screens are filled from the project but stay editable. A value the user has changed is
   not replaced until another project is opened.
-- Changing the project asks about unsaved work and is refused while an operation runs,
-  by the same checks as closing the application.
+- Changing the project is refused while an operation runs. The designer asks about unsaved
+  changes and closes, because it shows the project. The SQL and job editors keep their
+  text, so they do not ask.
+- Another project always clears the connection of the one before, so that its SQL does not
+  meet the wrong database.
+- A relative path in the URL of a file database is resolved from the folder in which the
+  application was started. The Project screen points this out.
 - The last project is offered on **Start**, not opened automatically.
 
 ### Agreement with Gradle
@@ -95,7 +100,7 @@ Settings in a build script, such as another folder, filter or SQL option, are no
 the application. Its result can then differ from the Gradle task. To keep this visible:
 
 - each screen shows the files, connection and options it uses before it runs;
-- it names the corresponding Gradle task and offers a configuration to copy, as the
+- from stage 2, it names the corresponding Gradle task and offers a configuration to copy, as the
   transfer screens do. The example registers some tasks itself, for example `generateData`;
   the text says so instead of claiming that the plugin provides them;
 - defaults are those of the command. Where a screen differs for safety, it says so;

@@ -1,12 +1,19 @@
 # sqlapp Desktop
 
-sqlapp Desktop (module `sqlapp-swing`) is a desktop GUI for database migration, data transfer, and
-schema comparison built on the shared sqlapp Schema model. Use it when you want
-to inspect connections, preview plans, and run transfers visually—without
-writing Gradle scripts or YAML job files first.
+sqlapp Desktop (module `sqlapp-swing`) helps you design and change the database of a Gradle
+project that uses sqlapp: edit the ER diagram, compare it with the baseline, and review and
+apply the migrations. It also moves schemas and data between databases, with or without a
+project, without writing Gradle scripts or YAML job files first.
 
 ## What you can do
 
+- **Work on a Gradle project**: open its folder once, and the designer, the comparison, the
+  migration plan and the connections use its files ([Open a project](#open-a-project)).
+- **Edit a Schema as an ER diagram**: change tables, columns, keys and indexes, arrange the
+  tables and save the Schema XML ([Schema designer](#schema-designer)).
+- **Compare schemas and review/apply migration plans**: diff Schema XML or live
+  databases, preview SQL statement boundaries, and apply reviewed migration
+  plans ([Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan)).
 - **Transfer directly between databases without YAML**: choose source and target
   connections, review tables and mappings, and run dependency-ordered transfers
   with row/hash verification ([Direct JDBC transfer](#direct-jdbc-transfer-without-preparing-yaml)).
@@ -15,11 +22,6 @@ writing Gradle scripts or YAML job files first.
   eligibility ([CSV transfer](#csv-transfer-without-preparing-yaml)).
 - **Migrate Microsoft Access (`MDB` / `ACCDB`) databases**: inspect Access
   tables and plan migration to target RDBs ([Access migration](#access-mdb--accdb-migration)).
-- **Compare schemas and review/apply migration plans**: diff Schema XML or live
-  databases, preview SQL statement boundaries, and apply reviewed migration
-  plans ([Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan)).
-- **View a Schema as an ER diagram**: open Schema XML, arrange the tables and
-  store their positions beside the file ([Schema designer](#schema-designer)).
 - **Manage JDBC drivers and reusable profiles**: download JDBC drivers from
   Maven (saved under `~/.sqlapp/drivers`) or load local JARs, and reuse named
   connection profiles ([Download JDBC drivers](#download-jdbc-drivers-from-maven),
@@ -38,243 +40,603 @@ Run on a Java 25 graphical desktop from the repository root:
 
 On macOS/Linux, use `./gradlew :sqlapp-swing:run`. To package the application with
 Java for computers without Java/Gradle, see
-[Packages with Java included](#packages-with-java-included) below.
+[Packages with Java included](#packages-with-java-included).
 
-## Packages with Java included
+## Navigation
 
-Build a portable package from the repository root with a Java 25 JDK. The task creates
-the package for the system it runs on; it cannot build for another system.
+The tabs follow the work: **Project**, **Migrations**, **Transfer**, **Reports** and
+**Tools**. The application opens on **Project**, where you open a project, a single Schema
+file or one of the transfers. **More tools** lists the other screens.
 
-```powershell
-# Windows
-.\gradlew.bat :sqlapp-swing:desktopPortable
-```
+| Tab | Screens |
+|---|---|
+| **Project** | Open a project, see the state of its files and choose the next step |
+| **Migrations** | [Schema designer](#schema-designer), [Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan) |
+| **Transfer** | [Direct JDBC transfer](#direct-jdbc-transfer-without-preparing-yaml), [File transfer](#csv-transfer-without-preparing-yaml), [Access file migration](#access-mdb--accdb-migration) |
+| **Reports** | [Saved reports](#saved-migration-reports) |
+| **Tools** | [SQL editor](#edit-migration-sql), [Job YAML editor](#edit-data-job-yaml), [JDBC drivers](#download-jdbc-drivers-from-maven), [Advanced Data Job](#inspect-a-data-migration-plan) |
+
+Changing the tab does not clear inputs, replace unsaved edits, connect to a database or
+approve a migration. Transfers work the same with and without a project.
+
+## Open a project
+
+**Open project…** takes the folder of a Gradle project that uses sqlapp, such as
+[`examples/gradle`](../examples/gradle/README.md). You can also give the folder on the
+command line. Opening a project reads file names and the Schema XML only: Gradle is not
+started, no file is created and no database is connected.
+
+| Path in the project | Used by |
+|---|---|
+| `schemas/baseline`, `schemas/design`, `schemas/latest` | Schema designer and comparison |
+| `src/main/viewpoint/viewpoint.yaml` | Schema designer |
+| `src/main/config/<name>/dataSource.*` | **Saved** connections of every screen |
+| `src/main/sql/migration/up`, `down` | SQL draft and Schema migration plan |
+| `src/main/generator`, `src/main/foreignkey` | Shown on **Project** only |
+
+- **Project** shows which files exist and how many SQL statements lead from the baseline to
+  the design. It does not say what is applied in a database; review the migrations for that.
+- A missing folder is not an error. **Create folder** creates it when you ask for it.
+- **Schema** selects the file name, such as `catalog` for `catalog.xml`, when the project has
+  several. **Connection** selects a saved connection and fills it in on **Schema migration
+  plan**. It does not connect. A single connection is selected for you.
+- Schema comparison and Schema migration plan are filled from the project. A value that you
+  change stays until you open another project or select another Schema or connection.
+  Another project always clears the connection of the one before.
+- **Project settings…** is for a project with other folders. The paths, the selected Schema
+  and the connection are remembered on this computer. Nothing is written in the project.
+- While a project is open, the connection folder is the one of the project. The folder that
+  you chose for work without a project returns with **Close project**.
+- The project cannot be changed while an operation runs. The designer asks about changes
+  that are not saved and then closes, because it shows the project. The SQL and job
+  editors keep their text.
+
+Settings in a build script, for example another folder or a filter, are not read, so a
+Gradle task can give another result. Compare the paths when the results differ. A
+connection URL with a relative path, such as `jdbc:hsqldb:file:./hsqltestdb/sample` of the
+example, is resolved from the folder in which the application was started, not from the
+project folder; **Project** points this out. Start the application in the project folder or
+use an absolute path, because such databases create an empty one where none exists.
+
+## Schema designer
+
+The designer shows Schema XML as an ER diagram in its own window. Open it from
+**Project** or **Migrations > Schema designer**, or give the file on the command line:
 
 ```shell
-# macOS and Linux
-./gradlew :sqlapp-swing:desktopPortable
+./gradlew :sqlapp-swing:run --args="/path/to/catalog.xml"
 ```
 
-The package is written to `sqlapp-swing/build/distributions/` as
-`sqlapp-desktop-<version>-<system>-<architecture>-portable`:
+It changes tables, columns, primary keys, foreign keys, indexes, unique and check
+constraints, and project viewpoints, and saves the Schema XML. It does not connect to a
+database.
 
-| System | File | Start after extracting | Status |
-|---|---|---|---|
-| Windows x64 | `.zip` | `sqlapp-desktop/sqlapp-desktop.exe` | Started on Windows 11, 2026-12-28 |
-| Linux x64 | `.tar.gz` | `sqlapp-desktop/bin/sqlapp-desktop` | Started in an Amazon Linux 2023 container with a virtual display, 2026-12-28; not verified on a real desktop |
-| macOS ARM64 | `.zip` | `sqlapp-desktop.app` | Not verified on a real desktop |
+- **Open project** opens the project for the whole application, as on
+  [**Project**](#open-a-project), and shows its design. Without a design, it offers the files in
+  `schemas/baseline` and `schemas/latest` and to copy one to `schemas/design`. For a project without these files, create a new Schema or choose a file in
+  another folder; the choice is remembered on this computer.
+- **New Schema** asks for a name and, optionally, the database product and version. The
+  product decides which data types are offered.
+- **Open file** opens one Schema XML file with a Catalog or Schema root, in any folder.
+- Drag the background, or use the wheel or the arrow keys, to move the view. Hold Ctrl
+  (Cmd on macOS) with the wheel to zoom. **Fit** shows the whole diagram.
+- Click a table to highlight its relations. Hold Ctrl, Cmd or Shift to select several
+  tables, and drag them to move them. **Arrange all** calculates a new layout for the
+  shown tables. **Undo** and **Redo** cover both.
+- **Search** finds physical and logical names of tables and columns. Press Enter for the
+  next match.
+- For a file in one of the project folders above, the viewpoint list shows the
+  [viewpoints](../docs/schema/viewpoints.md) of `src/main/viewpoint/viewpoint.yaml`. Use
+  **Viewpoints…** to add, edit or delete viewpoints in that file. A number such as `+2`
+  below a table counts its relations to tables that are not shown.
+- Logical foreign keys are dashed. Lines can cross tables. When zoomed out, only the
+  table names are drawn.
 
-No system Java installation or Gradle is needed on the recipient's computer.
-Extract the entire package and keep its folders together; the launcher alone does not
-work. The Java 25 toolchain must match the build JVM architecture, and the JDK must
-include its `jmods` folder. Amazon Corretto does; some other distributions do not.
+### Edit a Schema
 
-Packages are unsigned. On macOS, Gatekeeper blocks a downloaded copy: after trying to
-open it once, allow it in **System Settings > Privacy & Security**. macOS does not accept
-a bundle version that starts with zero, so Finder shows the version with one added to
-the first number (1.96.0 for 0.96.0); the file name has the real version.
+- Select one table to edit it in the panel on the right: names, remarks, columns,
+  foreign keys, indexes, unique constraints and check constraints. Double-click a table
+  to go to its name.
+- **Add table** places a table in the middle of the view. The Delete key or **Delete
+  table** removes the selected tables. When foreign keys, constraints or indexes use a
+  table or column, they are listed and deleted with it after a confirmation.
+- Enter a type with or without its length, such as `VARCHAR(30)`. Other names than the
+  offered ones are accepted. Columns that refer to a named Type or Domain show the
+  referenced name in the table properties and on the diagram; entering a plain type
+  clears the reference and **Undo** restores it.
+- **Connect** adds a foreign key: click the referencing table and then the referenced
+  table, or drag between them. The form proposes the primary key and matching columns;
+  *(new column)* creates the referencing column. A logical foreign key documents a relation
+  and produces no constraint.
+- **Undo** and **Redo** cover the last 200 changes and moves.
+- **Check** lists incomplete definitions, for example a table without a primary key or a
+  foreign key with different types. They can still be saved.
+- Renaming updates keys, indexes and foreign keys, but not SQL text in views, routines
+  and check expressions. The designer names the objects to check.
+- Partitions, views and routines cannot be edited here. They stay in the Schema.
 
-The task first runs `verifyDesktopImage`: it compares the
-packaged JARs and license notices with their inputs, checks launcher settings, and uses the bundled
-Java to check JDBC service discovery, SQLite native loading with an in-memory
-query, HSQLDB and UI-library initialization. Run it separately with
-`./gradlew :sqlapp-swing:verifyDesktopImage`. These headless checks do not
-replace a graphical launch check on a clean recipient machine or testing each
-external database/driver combination.
+### Save
 
-[`scripts/check_desktop_package.sh`](../scripts/check_desktop_package.sh) extracts a
-package, starts the application and checks that it keeps running. The
-`Desktop application` workflow does all of this on the three systems and keeps the
-packages as workflow results for 14 days.
+**Save** writes the Schema XML and the table positions. The file is written completely
+from the model, so comments and attributes that sqlapp does not read are lost. The first
+save of a file shows your changes, the differences that come only from rewriting, and
+what is lost. **Save as** writes another file and proposes `schemas/design` in a project.
+Saving in `schemas/baseline` or `schemas/latest` needs a confirmation. After a table was
+renamed, the designer offers to change the viewpoint file of the project.
 
-### Windows installer
+A comparison treats a rename as DROP and ADD unless it is
+[declared](../docs/gradle-plugin/column-renames.md). When tables or columns were renamed,
+**Save** therefore offers to record it beside the Schema XML, for example in
+`catalog.renames.yaml` for `catalog.xml`. Commit this file too.
 
-For a per-user EXE installer with Start Menu and desktop shortcuts:
+- In a project the names are compared with `schemas/baseline/<level>.xml`; a design
+  without a baseline has no renames. For another file they are compared with the names at
+  opening. An existing rename file is continued, so a design can take several sessions.
+- **Renames** shows the renames, and the entries of the file that are finished, because
+  the baseline already has the new name, or that do not fit. You choose what to remove;
+  the designer never drops an entry by itself.
+- A name that is used before and after the change, such as two swapped columns, cannot be
+  declared. The designer names it; rename through a temporary name in a separate change.
+- **Compare…** opens [Schema comparison](#schema-comparison) with the baseline, the saved
+  design and the rename file. From there, **Save SQL draft…** proposes
+  `src/main/sql/migration/up` when it exists in the project, and **Use saved SQL directory**
+  hands the saved draft straight to **Schema migration plan**.
+
+The positions are stored beside the Schema XML, for example
+`catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the
+arrangement. Tables without a stored position are placed near a related table, and
+positions of tables that are not in the file are kept. The designer asks before it
+replaces a layout file that was changed on disk or could not be read, and before it
+discards changes that are not saved.
+
+## Schema comparison
+
+Use **Read DB…** beside either XML input to capture that side from a database.
+Choose an existing writable destination folder, enter a connection (or load a
+profile), and use **Test connection** or **Choose schema…** if needed. Blank Schema
+means the current schema and fails explicitly if it cannot be resolved uniquely.
+Editing the URL, username or driver clears the Schema choice back to current.
+**Read and use Schema XML** reads full Schema metadata through the shared dialect
+reader, including supported views, sequences and routines; it does not attach a
+row iterator, dump table rows or execute migration SQL. Available objects depend
+on the dialect and the account's metadata permissions. Connection pools request
+read-only mode and close afterward.
+
+Each capture writes UTF-8 `schema.xml` atomically inside a unique `schema-*`
+child of the chosen folder. Existing XML files are not overwritten. The result
+fills only the selected Before/After input and invalidates the old comparison;
+**Compare** remains explicit and both sides must use the same database product.
+Cancel or failure retains the previous inputs and review. The dialog blocks
+closing while a capture or profile operation is running. Password copies are
+cleared after operations and the password field is cleared on successful capture
+or cancellation. Failure details redact the supplied URL and password. Reading
+from DB is explicit; ordinary XML comparison remains offline. A failed write may
+leave an empty capture folder; an input change during capture can leave a saved
+XML file without selecting it, and the status gives its path.
+
+Select **Before Schema XML** (current structure) and **After Schema XML**
+(desired structure), then click **Compare**. The target Schema's database
+product/version selects the existing sqlapp SQL factory. Both files must have
+the same root, a `catalog` or a single `schema`, and use the same database product. Row data
+is not compared: when a file has rows, the screen offers to compare without them.
+
+**Renames (optional)** takes a file with
+[rename declarations](../docs/gradle-plugin/column-renames.md). Without it a renamed table
+or column is a DROP and an ADD, which loses its data. Declarations that are unused or
+already applied are listed at the top of the review and the draft. A table rename is an
+error for a database for which sqlapp does not generate it.
+The runtime includes all 29 production dialect modules: HSQLDB, PostgreSQL,
+MySQL, Oracle, SQL Server, SQLite, DuckDB, ClickHouse, Access (MDB), Db2,
+Db2 for z/OS, Db2 for i, Dr.Sum, Firebird, H2, Informix, MariaDB,
+Aurora PostgreSQL, Aurora MySQL, EDB Postgres Advanced Server, AlloyDB,
+YugabyteDB, CockroachDB, SAP HANA, Spanner, Databricks, Sybase, Vertica
+and Phoenix. These use the shared SQL generators without GUI-specific SQL
+generation. Dialect availability does not install a JDBC driver: use
+**JDBC drivers** for drivers not bundled with the application. Adding dialects
+does not imply that every migration feature is supported by every database;
+the shared planners retain their dialect-specific capability checks.
+
+Comparison runs in the background without opening database connections.
+**Save review** writes the displayed text in UTF-8. This is a review artifact,
+not an executable migration script: statement delimiters, destructive changes,
+transaction behavior and rollback must be reviewed before creating migration
+SQL files.
+
+The **SQL draft** tab renders the shared factory's SQL using the target
+dialect's delimiter policy, including delimiter changes and resets when supplied. **Save SQL draft…** writes that exact UTF-8
+snapshot to a `.sql` file, including SHA-256 fingerprints of the input XML bytes.
+Later file edits do not regenerate the displayed draft during saving. Both
+export actions protect the input files, including existing hard-link aliases.
+SQL export is disabled when there are no SQL statements. This is a draft requiring
+review of vendor delimiters, destructive changes, transactions and rollback;
+it is not automatically registered or executed as a migration. Changing either
+input clears both previews and disables their export actions. A failed save keeps
+the comparison result available for retry.
+
+After saving, **Use saved SQL directory** selects the file's parent as **Up SQL
+directory** on the Schema migration plan screen. The default save name is a
+17-digit timestamp followed by `_schema_migration_draft.sql`; choose a version and
+description suitable for your migration history. The shared migration reader must
+recognize the saved name as `<numeric version>_<description>.sql` and must find no
+duplicate versions in that directory. The saved bytes must still match the draft.
+Changing the comparison inputs disables this action until another draft is saved.
+A busy plan screen refuses the handoff and leaves the saved draft available for retry.
+This action clears the previous plan and keeps the existing connection, target
+version, rollback directories and policy settings. Review those settings and all
+SQL files in the selected directory before connecting to build a new plan; the
+handoff performs no database connection or SQL execution. It does not infer a
+next database version or generate rollback SQL.
+
+## Build a Schema migration plan
+
+Both connected plan screens offer **Show results only**. This temporarily hides
+the input settings and gives the reviewed summary, task tables and details more
+space, especially in smaller windows. **Show input settings** restores the form
+and its previous divider position. Inputs, review, audit results and execution
+eligibility are retained; changing presentation never rebuilds or approves a
+plan. The control is disabled while the screen is busy. SQL-directory, Job YAML
+and driver-class handoffs restore the relevant inputs before editing them.
+
+**Build URL…** and **Test connection** are available here as well as in Data
+migration. The shared URL form supports PostgreSQL, MySQL, SQL Server and Oracle
+service names. Applying the preview changes only the JDBC URL and invalidates
+the old plan; cancellation retains the connection and review. Existing URL
+options are not carried over. Credentials, driver classes, SQL directories and
+policy choices are retained.
+
+**Test connection** works before choosing any SQL directory. It uses the same
+short-lived read-only connection check as Data migration and displays the product
+and version. It does not inspect migration history, read SQL files, create a
+history table or approve execution. Password copies are cleared after the check;
+the field remains available for the next action. Errors are shown in **Details…**
+with the supplied JDBC URL and password redacted.
+
+Open **Schema migration plan**, enter the JDBC URL, username, password and
+**Up SQL directory**, then click **Review plan**. This action
+connects to the chosen database and reads its metadata and migration history.
+It calls the existing `MigrationPlanCommand`: up, setup and finalize SQL are
+not executed, and missing history tables are not created. The connection pool
+is closed after planning. Comparison and saved-report browsing remain offline.
+
+The result lists pending migrations, transaction and rollback information,
+known blockers, policy settings, setup/finalize statement counts and the
+database identity fingerprint. **Save plan JSON** saves the displayed artifact
+in the existing `MigrationPlanArtifact` format, preserving its creation time
+and fingerprint. It can be reopened in **Reports** or supplied to
+the existing CLI/Gradle expected-plan workflow. Saving does not approve or
+execute the plan. Changes to connection, directory or policy settings invalidate
+the plan and disable plan saving/applying until a new plan is built. The last
+execution audit, if available, remains separately savable while editing inputs.
+
+**Advanced options** exposes optional down/setup/finalize directories, an
+upper version bound, history-table name, driver class, checksum policy,
+out-of-order and non-transactional rejection, rollback requirements, repeatable
+migrations and recursive directory scanning. The GUI defaults to UTF-8,
+`changelog`, all available versions, checksum recording/validation, and
+rejection of out-of-order and non-transactional SQL. Rollback requirements,
+repeatable migrations and recursion are off by default. These are GUI defaults;
+existing command and Gradle defaults are unchanged. Custom history column
+layouts and live Schema drift checks are not exposed in this increment.
+
+The pool requests JDBC read-only connections; enforcement depends on the
+driver and database. Use an account with the necessary metadata/history read
+permissions. Passwords are not saved in artifacts or settings. The password
+field and working character buffer are cleared on each planning attempt;
+re-enter the password for another attempt. Connection acquisition has a
+10-second pool timeout; driver/network timeouts are driver-specific. There is
+no cancellation control for planning yet.
+
+The current distribution includes HSQLDB, PostgreSQL, MySQL, SQL Server and
+SQLite JDBC drivers. Oracle's dialect is included, but its JDBC driver must be
+provided separately: download it in **JDBC drivers › Download from Maven**, or
+load local JARs there without restarting. Specifying a driver class alone does not install its JAR.
+Alternatively, after `:sqlapp-swing:installDist`, launch on Windows with a local
+Oracle driver on the runtime classpath:
 
 ```powershell
-.\gradlew.bat :sqlapp-swing:desktopInstaller
+java -cp "sqlapp-swing/build/install/sqlapp-swing/lib/*;C:/drivers/ojdbc11.jar" dev.sqlapp.swing.DesktopApplication
 ```
 
-Install a WiX version supported by the selected JDK's `jpackage` and expose its
-tools on `PATH` first. WiX is not needed for the portable package. The installer is
-written to `sqlapp-swing/build/desktop/installer/`. Its upgrade UUID remains
-stable between releases. Use increasing numeric `major.minor.patch` versions;
-the default is the project version. For snapshot builds, supply for example
-`-PdesktopVersion=0.80.1`. Windows Installer version limits apply (major/minor
-0–255, patch 0–65535). The installer is unsigned; signing and automatic updates are
-not configured by these tasks. There is no installer for macOS or Linux yet.
+For an entirely local trial, put the following in a directory as
+`0000000010_create_customer.sql`:
 
-### Contents
-
-`desktopImage` creates the unpacked application in
-`sqlapp-swing/build/desktop/image/`. `desktopRuntime` uses `jlink`
-with all modules and service bindings from the Java 25 JDK, deliberately keeping
-optional JDBC-driver functionality instead of inferring a minimal runtime from
-the bundled drivers. Native access uses the same JVM options as Gradle `run`.
-Dependency JARs, their service descriptors, native libraries and embedded license
-notices remain intact. sqlapp's copyright/license notice (`LICENSE.txt`) and the
-complete GPL/LGPL texts (`COPYING`, `COPYING.LESSER`) are included under
-`legal/sqlapp` in the application folder (`app` on Windows, `lib/app` on Linux,
-`Contents/app` on macOS) and verified by `verifyDesktopImage`;
-the runtime retains its own legal notices. Third-party notices and supplemental
-license texts are included there under `legal/third-party`, with an offline index
-in `THIRD-PARTY-NOTICES.txt`. The selected JDK's root license/exception files and
-module notices are also preserved under `legal/java`. Before publishing,
-provide any required corresponding source and build material alongside the
-release. Rebuild packages when the bundled Java needs updating.
-
-The **JDBC drivers** screen downloads drivers such as Oracle's from Maven
-(saved under `~/.sqlapp/drivers` and loaded at every start) and still accepts
-session-only local driver JARs, as in the Gradle-launched application. Choose writable user folders for jobs, profiles and results;
-do not use the installation folder for working data. No database is contacted
-by the packaging tasks. Existing `run`, `installDist` and `distZip` remain
-available; the latter distributions require Java 25 on the recipient's machine.
-Single-JAR packaging is not part of these native distribution tasks.
-
-The Java-required `installDist`, `distZip` and `distTar` distributions also
-include these three files under `legal/sqlapp`. Run
-`./gradlew.bat :sqlapp-swing:verifyDistributionLicenses` to check the installed
-distribution, and `:sqlapp-swing:verifyJarLicenses` to check the module JARs.
-Both checks run as part of `check`. Third-party notices are also included in
-these Java-required distributions under `legal/third-party`. Missing sqlapp
-license files, unreviewed runtime dependencies, or changed/missing third-party
-notices fail packaging. See [the license maintenance instructions](https://github.com/sqlapp/sqlapp/blob/main/sqlapp-swing/legal/README.md)
-for the reviewed inventory, provenance, dependency updates and source-delivery
-scope. License texts are available offline; packaging does not fetch them.
-
-Run on a Java 25 graphical desktop from the repository root:
-
-```powershell
-.\gradlew.bat :sqlapp-swing:run
+```sql
+CREATE TABLE customer (id INTEGER PRIMARY KEY, name VARCHAR(100));
 ```
 
-Gradle `run` and generated distribution scripts enable native access with
-`--enable-native-access=ALL-UNNAMED`. FlatLaf uses native libraries, and JDK 24+
-requires explicit native-access permission to avoid restricted-method warnings.
-See [JEP 472](https://openjdk.org/jeps/472).
+Use `jdbc:hsqldb:mem:sqlapp_gui_demo`, username `SA`, an empty password and
+that directory. The generated plan contains version 10, while its SQL remains
+unapplied. This in-memory database exists only in the running Java process.
 
-For Eclipse, refresh the `sqlapp-swing` project and run the shared
-`MigrationApplication.launch` configuration (Java Application). If you already
-have a launch configuration, add `--enable-native-access=ALL-UNNAMED` under
-**Run Configurations → Arguments → VM arguments**, not Program arguments.
-Gradle's application JVM options do not automatically update existing Eclipse
-Java Application launch configurations. These options permit native code in
-classpath libraries; they do not disable native functionality or suppress other
-JVM warnings. No machine-wide environment variable or Eclipse installation
-setting is required.
+## Apply a reviewed Schema migration plan
 
-If a direct-transfer action reports `IncompatibleClassChangeError` (including
-`NoSuchMethodError` or `AbstractMethodError`), the loaded Java classes are not
-binary-compatible. Stop the application, refresh the Gradle project in Eclipse,
-use **Project → Clean**, and restart. Check the launch classpath for duplicate or
-older sqlapp/JDBC JARs. Rebuild all sqlapp modules together rather than replacing
-one library in an existing distribution. Summary and Details retain the failure
-stage, Java version and bounded call-site information without raw driver messages
-or connection values. Share those call sites if a clean restart still fails;
-the error type alone cannot identify the incompatible dependency. A failed review
-does not authorize transfer execution. No automatic retry is performed.
-For failures during file/JAR/VFS class discovery, the diagnostic also identifies
-the **Failed class candidate** and underlying linkage-error type. Discovery keeps
-failing rather than silently skipping an incompatible class. The shared core
-exposes this context through the additive `ClassSearchLinkageError` subtype of
-`IncompatibleClassChangeError`, with the original error retained as its cause.
-An obsolete Eclipse output directory can survive an incremental rebuild. If
-`bin/default` precedes `bin/main` on the launch classpath, stale generated enum
-subclasses such as `DbObjects$*.class` can fail the JVM's permitted-subclass
-check. Check the actual source-folder output paths; when they use `bin/main`
-and `bin/test`, stop the application and move the unused generated `bin/default`
-directory outside the classpath, retaining a backup. Restart with consistent
-outputs. Cleaning only the active output folders may leave that obsolete folder
-behind. Changes to output files do not replace classes already loaded by a
-running JVM.
+After building a connected plan, review the pending SQL files and the displayed
+plan. **Execute reviewed plan** becomes available when the plan has pending
+versioned/repeatable migrations, no known blockers, and no setup/finalize
+directories. The confirmation dialog shows the connection, selected plan and
+fingerprint and asks for the password again. **Cancel** is the default choice.
+Only choosing **Apply** starts a writable database operation.
 
-## Appearance and code views
+The adapter first rebuilds the plan using a read-only connection and compares
+it with the reviewed artifact using the shared fingerprint implementation.
+Changed SQL, repeatables, policies, migration history or database identity
+require a new review. It then passes the exact reviewed artifact and fingerprint
+to `MigrationCommand` as the expected plan. The command retains its own
+validation, concurrency checks, transaction boundaries and failure recovery.
+Planning remains read-only; execution uses a separate writable connection pool
+and the same captured connection/settings. No new execution semantics are
+implemented in the GUI.
 
-### Access MDB / ACCDB migration
+The current plan is consumed on every execution attempt, including failure;
+applying again requires building and reviewing a new plan. While applying,
+inputs and execution buttons are disabled, and the application blocks normal
+window closing. There is no force-cancel, live statement progress, down
+migration or automatic repair control in this increment.
 
-Choose **Start → Open Access migration** (or **Access file migration**), then
-browse for or drop an existing `.mdb` / `.accdb` file. Enter only the target
-connection, an optional Access password and a working folder. Choose **New
-Access migration job…**, select tables and choose data transfer or schema only.
-Review warnings and Schema SQL, then explicitly confirm execution. The file
-selection itself does not open a connection. The MDB dialect and its existing
-UCanAccess 5.2.0 dependency are bundled with the desktop distribution, so this
-source does not require adding a driver JAR manually.
+The result shows committed versions/repeatables and, on SQL failure, the
+existing command's statement position, SQL state, rollback/history recovery
+outcomes and recovery advice. A returned rollback does not establish that all
+DDL effects were undone. Inspect the actual database after failure before
+repairing history or retrying.
 
-Inside **Access file migration**, choose **File transfer** to export the
-selected Access file through the common CSV workflow. Create **New Access CSV
-job…**, choose tables and optional target-table creation, then export. Use
-**Continue to import this package…** to select the exported package automatically.
-Import uses only the target connection: the Access file selector is hidden and
-the original MDB/ACCDB need not be available. The direct and CSV workflows share
-the file selection but keep their jobs, reviews, passwords and results separate.
-Changing the selected file invalidates both workflows' prior reviews. The same
-CSV job remains usable with Gradle `exportTransferFile` / `importTransferFile`.
+**Save last result JSON** saves the existing `MigrationExecutionReport` without
+changing its fingerprint. It can be reopened in **Reports** as
+**Schema execution result**. The last audit remains available for saving when
+inputs change or a new plan is built. Save it before starting another
+execution or closing the app; execution reports are retained in memory until
+explicitly saved. If a failure occurs before the execution command produces
+an audit, the screen reports that no audit is available and disables audit
+saving. A save failure retains the in-memory audit for another save attempt.
 
-The table picker reports data-copy eligible and unavailable counts. **Unavailable
-for data copy** shows restrictions such as missing keys or unsupported values;
-it can be combined with text search and retains all existing selections, including
-hidden ones. Review **Availability** for the precise reason. This view does not
-relax unrelated restrictions. Direct-job creation permits keyless tables with a
-**full-scan INSERT** warning; duplicates and NULLs are preserved and hash-multiset
-verification is used. MERGE and resume are unavailable. **Switch to schema only**
-still selects definitions without row copy. CSV jobs retain their existing
-numeric-key and value-type rules.
+GUI application currently supports up and enabled repeatable SQL only.
+Plans with setup/finalize directories are reviewable and savable but cannot
+be applied in the GUI: the existing plan format fingerprints their statement
+counts, not their bodies. Importing a saved plan as executable authorization
+is also not supported; build and review a connected plan in this session.
+Custom history column layouts and live Schema drift checks remain unavailable.
 
-After selecting a child table, **Include referenced tables** optionally includes
-its transitive foreign-key parent tables from the captured Schema, including
-rows hidden by the current filter. Clear the filter or inspect the selection
-count/details to review every added table before saving. No job is saved and no
-database is opened by this action. The XML byte fingerprint is rechecked first.
-Missing/ambiguous references and parents unavailable in the current data-copy
-mode leave the complete selection unchanged, with an actionable explanation.
-Schema-only and direct full-scan INSERT can include keyless parents; CSV eligibility remains enforced.
-This action adds parents, not child/descendant tables, and does not bypass the
-ordinary ordering, cycle or execution checks. It is optional when referenced
-tables already exist at the target and are intentionally outside the job.
+## Edit migration SQL
 
-When missing-table CREATE planning adjusts repeated constraint or index names,
-**Summary** highlights the number of name-adjustment warnings. In **Warnings**,
-filter for **Target / Object names** or `[SCHEMA_NAME_ADJUSTED]` to inspect the
-recorded original name, table and target name. Check the corresponding **Schema
-SQL** and any application code or scripts that refer to these names. The notice
-describes the plan, not proof of execution; use the recorded SQL progress to see
-completed or uncertain attempts. Source Schema retains its original names.
+Open **SQL editor** to create or repair a SQL file, or choose **Edit saved SQL…**
+after saving a Schema comparison draft. SQL editing uses RSyntaxTextArea and the
+same search, literal replacement, line navigation and native undo history as the
+YAML editor. Opening another file, New and closing the application ask before
+discarding unsaved SQL. Reads and writes run in the background; closing is blocked
+during these operations.
 
-This screen composes the common direct-transfer service: saved YAML, warning
-policies, optional missing-table creation / schema differences, SQL drafts and
-partial-failure evidence retain the same behavior. Access forms, reports and VBA
-are outside table/schema transfer. Data transfer retains the common keyset and
-primary-key requirements; schema-only transfer does not require data-copy keys.
-Changing or clearing the selected file invalidates the prior review. Missing
-files and paths containing semicolons are rejected before opening the source;
-no new Access database is created. Source files are protected from SQL-draft
-overwrite, including file aliases.
+SQL text is saved verbatim as strict UTF-8, including comments and CRLF/LF line
+endings, up to 1 MiB. Files use the lowercase `.sql` extension expected by migration
+planning. **Save as…** creates a new file; existing files must be opened before
+editing. **Save** checks the opened SHA-256 before writing and again immediately
+before atomic replacement. External changes leave the file and editor buffer
+intact. These optimistic checks are not a cross-process file lock.
 
-Use the unchanged saved YAML with `transferDatabase` as shown in the **Gradle**
-tab. Add the `sqlapp-core-mdb` dialect (and the target dialect/driver) to that
-project's runtime dependencies and supply, for example,
-`SOURCE_JDBC_URL=jdbc:ucanaccess://C:/data/source.mdb` in the Gradle process
-environment. The file path and optional password remain runtime connection
-settings, not credentials embedded in the YAML.
+**Use saved SQL directory** is available only for a clean saved buffer. It
+rechecks the saved bytes and uses the existing migration reader to validate the
+versioned filename and directory version uniqueness, then selects the Up SQL
+directory and invalidates the previous plan. It does not connect or execute SQL.
+Syntax highlighting is not SQL validation: review vendor delimiters and the
+complete directory contents, then build a fresh plan against the intended database.
+Rollback SQL is not generated automatically.
 
-Generated local MDB tests cover Japanese and space-containing file, table and
-column names, Japanese text values, foreign keys and schema-only transfer to
-embedded HSQL. This does not establish compatibility with every existing Access
-file, collation or complex field. See the MDB module's documented Japanese
-index-collation write restriction in [its README](../sqlapp-core-mdb/README.md).
+The standalone command-module API is `MigrationSqlEditorIO`: `read` returns the
+exact text and SHA-256 snapshot, `write` accepts that fingerprint (or null to
+create a new file), and `migrationDirectory` checks the saved snapshot against
+the existing version-file reader. It has no JDBC or Swing dependency.
 
-### Navigation
+## Preview SQL statement boundaries
 
-The application opens on **Start**, with four task-oriented entry points:
-**Direct JDBC transfer**, **CSV package**, **Access file migration**, and **Review saved results**.
-The transfer entries explain the connection/table/review flow without requiring
-YAML preparation. **More tools** reveals Schema comparison, SQL migration
-planning, SQL and Job YAML editors, JDBC driver management and **Advanced Data Job**.
-All existing tool tabs remain available.
-Start actions only switch to the existing tab; they do not clear inputs, replace
-unsaved edits, load files, connect to a database or approve/execute a migration.
-Return to **Start** at any time to choose another task.
+In **SQL editor**, select **SQL splitting** product and enter an explicit **DB
+version** (`15`, `15.0` or `15.0.1`), then choose **Inspect boundaries**. Nothing
+is inferred from a JDBC URL, and no connection is opened. The **Statement
+boundaries** tab shows the resolved dialect class, SQL statement/batch and comment
+counts, and each part returned by the shared dialect splitter. Select a row to
+view its complete SQL in a read-only syntax view. **Previous part** / **Next part**
+move through the currently visible rows. **Hide comments** and **Filter parts**
+(case-insensitive literal matching across each part's full text) narrow the list;
+the displayed count distinguishes visible parts from all parser parts. Sorting
+part numbers or character counts is numeric. **Copy part** copies the selected
+parser output unchanged, including comments if selected. The parser may remove
+statement delimiters: this action does not produce an approved executable script.
+Clipboard failures are reported and retain the selected part for retry. The original buffer, saved file
+and undo history are unchanged. Editing SQL or changing the product/version
+invalidates the preview; results completed for older inputs are discarded. Search,
+line navigation and replacement switch back to the source editor; opening a file
+or choosing New also selects that editor tab.
+
+Select a preview part and choose **Find in SQL** to select its text in the SQL
+editor. This uses a case-sensitive literal match, including multiline text; it
+does not infer source positions from the splitter. Only a unique match is
+selected. Multiple matches or changed parser whitespace/delimiters produce an
+explanation and retain the existing source selection. The operation does not
+edit SQL, change the search settings, save a file or approve a migration.
+
+This is the existing parser's interpretation, not a syntax validator or an
+execution approval. SQL Server `GO` batches and repetitions use the shared
+splitter's behavior, so a part is not necessarily one SQL statement. MySQL
+`DELIMITER` changes and PostgreSQL dollar-quoted bodies (including anonymous
+`DO` blocks) use their dialect parsers. See the
+[splitter review](../docs/development/sql-splitter-review.md) for version boundaries
+and dialect-specific limits. Review stored-program
+boundaries manually; this GUI does not patch or hide shared parser limitations.
+
+The additive command-module API is `MigrationSqlInspection.inspect(text, product,
+version)`. Results retain every nonblank parser part and the resolved dialect,
+with no JDBC or Swing dependency. Input is limited to 1 MiB of valid UTF-8 text.
+
+## Reuse connection profiles
+
+The **Connection profile** / **Profile** row in Schema planning and both data
+connection forms provides **Load…** and **Save…**. These read and write the same
+data source settings files that Gradle tasks load with
+`dataSource { properties ... }` (`.yaml`, `.yml`, `.properties`, `.json`, `.xml`;
+for example `src/main/config/local/dataSource.properties`). Save writes the JDBC
+URL, username and optional driver class as YAML (default `dataSource.yaml`) and
+keeps other settings already in that file. If the form still matches a loaded
+settings file, Save carries that file's other settings to the selected YAML,
+including when saving under a new name or replacing another file. Password text
+is removed on save; password environment-variable references are retained.
+Load fills those three fields. When
+the file provides a password, directly or through `passwordEnv`, it is placed in
+the password field for this session only; otherwise the field is cleared and the
+status asks for it. When a form still matches a loaded or saved settings file,
+the transfer screens' **Gradle** tab references that file with `properties`
+instead of `SOURCE_JDBC_*` / `TARGET_JDBC_*` environment variables.
+
+Loading also invalidates any reviewed plan, so connect and inspect again before
+execution.
+
+### Named connections
+
+The **Saved** row of every source/target connection form, and the **Saved
+connection** row of **Schema migration plan**, lists named connections from one
+connection folder shared by all screens. Choose the folder
+with **Folder…**, typically a Gradle project's `src/main/config`; it is
+remembered for the next start. An open [project](#open-a-project) provides its own folder,
+and **Folder…** then changes it for that project until it is opened again. Each subfolder holding a
+`dataSource.yaml`, `.yml`, `.properties`, `.json` or `.xml` file is one
+connection, named after the subfolder, which is the layout a build script
+references with `properties "src/main/config/<name>/dataSource.properties"`.
+
+- Selecting a name loads that file like **Load…**, including a password from the
+  file or its `passwordEnv` variable for this session.
+- **Save as…** writes the form's URL, username and driver class to
+  `<folder>/<name>/dataSource.yaml` without a password. Names use letters,
+  digits, `.`, `_` and `-`.
+- Editing the URL, username or driver class detaches the form from the named
+  connection; the row then shows `(none)`.
+- A new job YAML created from **Direct transfer** or **File transfer** uses the
+  selected saved connection names as its `source` / `target` runtime connection
+  names, so the Gradle task can bind `<name>/dataSource.*` to the same names.
+  A side without a saved connection keeps the default `source` / `target`;
+  choosing the same saved connection on both sides gives one shared name, and a
+  folder name the job rule rejects (it must start with a letter) falls back to
+  the default.
+- While a form still matches its settings file, connections opened by the GUI
+  also apply the file's other settings, such as `schema`, `catalog` and
+  `dataSource.*` driver properties, including with drivers added through the
+  JDBC drivers screen. The form's URL, username, driver class and
+  password, and the GUI's own read-only, pool-size and timeout limits, take
+  precedence over the file. Loading never opens a DB
+connection, runs migration SQL or changes SQL/YAML paths and execution policies.
+A profile saved from any of these forms can be loaded into the others.
+
+Saving never writes a password; a password typed or loaded into the form is
+used only for the next explicit connection attempt. Common embedded URL credentials, including password/token properties,
+URL userinfo and Oracle user/password syntax, are rejected on both read and
+write. Remove secrets from URLs before saving; custom driver properties must
+also be reviewed because arbitrary vendor URL formats cannot be exhaustively
+classified. Settings files are ordinary unencrypted text and can contain
+sensitive host and account names; a file holding a password belongs outside
+version control.
+
+Legacy JSON profiles (with `formatVersion`) can still be loaded. A concise
+legacy profile is:
+
+```json
+{
+  "formatVersion": 1,
+  "jdbcUrl": "jdbc:hsqldb:mem:example",
+  "username": "SA"
+}
+```
+
+`username` and `driverClass` default to empty strings when omitted. GUI saves
+include both. Other fields, unsupported versions, duplicate keys, trailing
+JSON, invalid UTF-8 and files over 64 KiB are rejected. Invalid loads leave the
+current fields and password intact. Failures appear beside the profile actions;
+hover over the status for details. Reads and writes run in the background.
+A pending load is discarded if inputs change or the connection form becomes
+busy before loading finishes. Saves capture the settings at the time of the
+click and replace files atomically where supported, with overwrite confirmation.
+If the URL, username or driver changes during saving, the result explicitly
+states that the newer inputs are not saved; save again to write them. Password
+changes do not affect this message because passwords are excluded. Disabling a
+profile panel immediately disables both file actions, and reenabling it during
+an operation keeps them disabled until that operation finishes.
+
+There is no automatic profile store, home-directory setting, saved password,
+startup connection or driver download. Driver classes still need to be on the
+application's runtime classpath or loaded from **JDBC drivers**. Execution retains its existing connection
+confirmation, password re-entry and live identity/fingerprint checks.
+
+## Download JDBC drivers from Maven
+
+Drivers that are not bundled, such as Oracle, DuckDB, MariaDB, H2, IBM Db2,
+Firebird and Snowflake, can be downloaded in **JDBC drivers › Download from
+Maven**, as in DBeaver:
+
+1. Choose the **Driver**, or **Other (Maven coordinate)** and enter
+   `groupId:artifactId` (optionally `:version[:classifier]`).
+2. **Find versions** reads `maven-metadata.xml` and selects the release; any
+   listed or typed version can be used.
+3. **Download and load** reads the POMs, resolves the runtime dependencies
+   (parent POMs, properties, dependency management and imported BOMs; compile
+   and runtime scope; optional dependencies and exclusions skipped; nearest
+   version wins), downloads every JAR, and loads the driver. **Cancel** stops it.
+
+- Every POM and JAR is checked against the repository's `.sha256`, `.sha512` or
+  `.sha1` file. A mismatch or a missing checksum discards the download. This
+  checks transfer integrity, not who published the driver: use trusted drivers.
+- Files are saved in `~/.sqlapp/drivers/repository/` in Maven layout and listed
+  in `~/.sqlapp/drivers/drivers.yaml`. Listed drivers are loaded again at every
+  start (local files only; no network). Downloading another version of the same
+  driver replaces its list entry; restart to switch from an already loaded
+  version.
+- **Remove** takes a driver off the start list and deletes JARs no other listed
+  driver uses. A JAR that is loaded and locked is kept and reported.
+- **Repositories…** sets the repository URLs, tried in order, in
+  `~/.sqlapp/drivers/settings.yaml`; the default is Maven Central. `https`,
+  `http` and `file:` URLs are accepted; user names or passwords in URLs are
+  rejected. Java's proxy settings (`https.proxyHost` and so on) are used.
+- Profiles in POMs and version ranges are not supported; such a dependency is
+  reported. Download that JAR separately and load it as a local file.
+- When a connection's JDBC URL has no driver and no driver class is set, the
+  error names the driver to download. For a catalog driver (for example a
+  `jdbc:oracle:` URL), the application offers once per session to open
+  **JDBC drivers** with that driver selected and its versions listed. Nothing is
+  downloaded until you choose **Download and load**.
+
+## Add JDBC driver JARs
+
+Open **JDBC drivers**, optionally enter the JDBC driver class, then choose
+**Load driver JARs…** and select the driver JAR and its dependency JARs together.
+When the class is blank, JDBC service definitions in the selected libraries are
+used to discover drivers. For a legacy driver without a service definition,
+enter its fully qualified class, for example `oracle.jdbc.OracleDriver`.
+The list shows the loaded JAR paths and detected classes; **Details…** explains
+load failures. Only load trusted local JARs: loading initializes their Java code.
+Loading does not open a database connection.
+
+Successful additions are immediately available to Schema planning/execution
+and both source/target data connections. Use the existing JDBC URL and credentials;
+choose a class in **Loaded driver** and use **Use for Schema**, **Use for source**
+or **Use for target** to fill that connection's driver class without typing it.
+The destination tab opens with Advanced options visible; URL, username and
+password are retained. Changing the driver invalidates the current reviewed
+plan, so inspect/build a new plan before execution. Handoff is refused while
+operations are running and can be retried. Class selection does not connect.
+In **Advanced options**, specify the loaded driver class if multiple added
+drivers accept that URL. Bundled drivers retain priority for automatic URL
+selection. When adding another driver, select its common dependency JARs again
+with the new driver JAR; dependencies already used by another library are allowed.
+The current driver selection stays unchanged after adding another library.
+Added libraries do not replace bundled classes. If the same JAR contains another
+driver class that was not registered through its service definition, enter that
+fully qualified class and select the same JARs again to register it explicitly.
+Selecting the same path twice in one load, selecting only already loaded JARs
+without specifying an unregistered class, or registering an already loaded driver
+class is rejected. Duplicate classes are checked before initialization for
+explicit names and discovered service providers. Restart to change driver versions.
+Local JARs stay loaded for the application session; there is no unload, file
+copy or persisted JAR list for them. Select them again after restarting, or use
+**Download from Maven** for a driver that should load at every start.
+Connection profiles keep their existing format and do not include JAR paths.
+Adding a JAR supplies a JDBC driver, not a new sqlapp database dialect.
+
+Loading runs off the UI thread and disables duplicate loads. Wait for existing
+operations to finish before loading. The application also blocks closing while
+a load is running. A failed load leaves the previously loaded libraries available.
 
 ## Direct JDBC transfer without preparing YAML
 
@@ -340,7 +702,7 @@ The target schema namespace must exist; views/routines/triggers/grants and a
 complete database clone are outside this table-copy path. Real heterogeneous database
 behavior remains unverified here; product differences default to warnings and
 strict mode can reject them. The existing Data Job YAML format, editors, pause
-controls and advanced reports remain in **Advanced Data Job** under **More tools**.
+controls and advanced reports remain in **Advanced Data Job** on **Tools**.
 
 **Job settings…** opens an offline form for an existing common job. Adjust the
 target schema, missing-table creation, chunk size, verification and WARN/ERROR
@@ -574,6 +936,80 @@ modules and existing artifact formats have no GUI dependency. Both jars are
 included by `installDist`. Modern Docking has been evaluated as an option for
 future simultaneous pane layouts; the current workflow retains its tabs.
 
+## Access MDB / ACCDB migration
+
+Choose **Start → Open Access migration** (or **Access file migration**), then
+browse for or drop an existing `.mdb` / `.accdb` file. Enter only the target
+connection, an optional Access password and a working folder. Choose **New
+Access migration job…**, select tables and choose data transfer or schema only.
+Review warnings and Schema SQL, then explicitly confirm execution. The file
+selection itself does not open a connection. The MDB dialect and its existing
+UCanAccess 5.2.0 dependency are bundled with the desktop distribution, so this
+source does not require adding a driver JAR manually.
+
+Inside **Access file migration**, choose **File transfer** to export the
+selected Access file through the common CSV workflow. Create **New Access CSV
+job…**, choose tables and optional target-table creation, then export. Use
+**Continue to import this package…** to select the exported package automatically.
+Import uses only the target connection: the Access file selector is hidden and
+the original MDB/ACCDB need not be available. The direct and CSV workflows share
+the file selection but keep their jobs, reviews, passwords and results separate.
+Changing the selected file invalidates both workflows' prior reviews. The same
+CSV job remains usable with Gradle `exportTransferFile` / `importTransferFile`.
+
+The table picker reports data-copy eligible and unavailable counts. **Unavailable
+for data copy** shows restrictions such as missing keys or unsupported values;
+it can be combined with text search and retains all existing selections, including
+hidden ones. Review **Availability** for the precise reason. This view does not
+relax unrelated restrictions. Direct-job creation permits keyless tables with a
+**full-scan INSERT** warning; duplicates and NULLs are preserved and hash-multiset
+verification is used. MERGE and resume are unavailable. **Switch to schema only**
+still selects definitions without row copy. CSV jobs retain their existing
+numeric-key and value-type rules.
+
+After selecting a child table, **Include referenced tables** optionally includes
+its transitive foreign-key parent tables from the captured Schema, including
+rows hidden by the current filter. Clear the filter or inspect the selection
+count/details to review every added table before saving. No job is saved and no
+database is opened by this action. The XML byte fingerprint is rechecked first.
+Missing/ambiguous references and parents unavailable in the current data-copy
+mode leave the complete selection unchanged, with an actionable explanation.
+Schema-only and direct full-scan INSERT can include keyless parents; CSV eligibility remains enforced.
+This action adds parents, not child/descendant tables, and does not bypass the
+ordinary ordering, cycle or execution checks. It is optional when referenced
+tables already exist at the target and are intentionally outside the job.
+
+When missing-table CREATE planning adjusts repeated constraint or index names,
+**Summary** highlights the number of name-adjustment warnings. In **Warnings**,
+filter for **Target / Object names** or `[SCHEMA_NAME_ADJUSTED]` to inspect the
+recorded original name, table and target name. Check the corresponding **Schema
+SQL** and any application code or scripts that refer to these names. The notice
+describes the plan, not proof of execution; use the recorded SQL progress to see
+completed or uncertain attempts. Source Schema retains its original names.
+
+This screen composes the common direct-transfer service: saved YAML, warning
+policies, optional missing-table creation / schema differences, SQL drafts and
+partial-failure evidence retain the same behavior. Access forms, reports and VBA
+are outside table/schema transfer. Data transfer retains the common keyset and
+primary-key requirements; schema-only transfer does not require data-copy keys.
+Changing or clearing the selected file invalidates the prior review. Missing
+files and paths containing semicolons are rejected before opening the source;
+no new Access database is created. Source files are protected from SQL-draft
+overwrite, including file aliases.
+
+Use the unchanged saved YAML with `transferDatabase` as shown in the **Gradle**
+tab. Add the `sqlapp-core-mdb` dialect (and the target dialect/driver) to that
+project's runtime dependencies and supply, for example,
+`SOURCE_JDBC_URL=jdbc:ucanaccess://C:/data/source.mdb` in the Gradle process
+environment. The file path and optional password remain runtime connection
+settings, not credentials embedded in the YAML.
+
+Generated local MDB tests cover Japanese and space-containing file, table and
+column names, Japanese text values, foreign keys and schema-only transfer to
+embedded HSQL. This does not establish compatibility with every existing Access
+file, collation or complex field. See the MDB module's documented Japanese
+index-collation write restriction in [its README](../sqlapp-core-mdb/README.md).
+
 ## Drag and drop files
 
 Drag local files from the file manager to these targets instead of using Browse/Open:
@@ -705,75 +1141,6 @@ Connection-profile Details includes the successfully loaded or saved file path;
 passwords remain excluded from the profile format. Profile controls use a
 compact layout so Load, Save and Details remain available in the data source
 and target forms.
-
-## Edit migration SQL
-
-Open **SQL editor** to create or repair a SQL file, or choose **Edit saved SQL…**
-after saving a Schema comparison draft. SQL editing uses RSyntaxTextArea and the
-same search, literal replacement, line navigation and native undo history as the
-YAML editor. Opening another file, New and closing the application ask before
-discarding unsaved SQL. Reads and writes run in the background; closing is blocked
-during these operations.
-
-SQL text is saved verbatim as strict UTF-8, including comments and CRLF/LF line
-endings, up to 1 MiB. Files use the lowercase `.sql` extension expected by migration
-planning. **Save as…** creates a new file; existing files must be opened before
-editing. **Save** checks the opened SHA-256 before writing and again immediately
-before atomic replacement. External changes leave the file and editor buffer
-intact. These optimistic checks are not a cross-process file lock.
-
-**Use saved SQL directory** is available only for a clean saved buffer. It
-rechecks the saved bytes and uses the existing migration reader to validate the
-versioned filename and directory version uniqueness, then selects the Up SQL
-directory and invalidates the previous plan. It does not connect or execute SQL.
-Syntax highlighting is not SQL validation: review vendor delimiters and the
-complete directory contents, then build a fresh plan against the intended database.
-Rollback SQL is not generated automatically.
-
-The standalone command-module API is `MigrationSqlEditorIO`: `read` returns the
-exact text and SHA-256 snapshot, `write` accepts that fingerprint (or null to
-create a new file), and `migrationDirectory` checks the saved snapshot against
-the existing version-file reader. It has no JDBC or Swing dependency.
-
-## Preview SQL statement boundaries
-
-In **SQL editor**, select **SQL splitting** product and enter an explicit **DB
-version** (`15`, `15.0` or `15.0.1`), then choose **Inspect boundaries**. Nothing
-is inferred from a JDBC URL, and no connection is opened. The **Statement
-boundaries** tab shows the resolved dialect class, SQL statement/batch and comment
-counts, and each part returned by the shared dialect splitter. Select a row to
-view its complete SQL in a read-only syntax view. **Previous part** / **Next part**
-move through the currently visible rows. **Hide comments** and **Filter parts**
-(case-insensitive literal matching across each part's full text) narrow the list;
-the displayed count distinguishes visible parts from all parser parts. Sorting
-part numbers or character counts is numeric. **Copy part** copies the selected
-parser output unchanged, including comments if selected. The parser may remove
-statement delimiters: this action does not produce an approved executable script.
-Clipboard failures are reported and retain the selected part for retry. The original buffer, saved file
-and undo history are unchanged. Editing SQL or changing the product/version
-invalidates the preview; results completed for older inputs are discarded. Search,
-line navigation and replacement switch back to the source editor; opening a file
-or choosing New also selects that editor tab.
-
-Select a preview part and choose **Find in SQL** to select its text in the SQL
-editor. This uses a case-sensitive literal match, including multiline text; it
-does not infer source positions from the splitter. Only a unique match is
-selected. Multiple matches or changed parser whitespace/delimiters produce an
-explanation and retain the existing source selection. The operation does not
-edit SQL, change the search settings, save a file or approve a migration.
-
-This is the existing parser's interpretation, not a syntax validator or an
-execution approval. SQL Server `GO` batches and repetitions use the shared
-splitter's behavior, so a part is not necessarily one SQL statement. MySQL
-`DELIMITER` changes and PostgreSQL dollar-quoted bodies (including anonymous
-`DO` blocks) use their dialect parsers. See the
-[splitter review](../docs/development/sql-splitter-review.md) for version boundaries
-and dialect-specific limits. Review stored-program
-boundaries manually; this GUI does not patch or hide shared parser limitations.
-
-The additive command-module API is `MigrationSqlInspection.inspect(text, product,
-version)`. Results retain every nonblank parser part and the resolved dialect,
-with no JDBC or Swing dependency. Input is limited to 1 MiB of valid UTF-8 text.
 
 ## Create a job from Schema XML
 
@@ -992,477 +1359,6 @@ The report viewer's **Details…** includes the loaded file, selected format and
 summary, or the attempted file/format and diagnostics after a failed read.
 Changing the file or format clears these details with the previous result.
 
-## Reuse connection profiles
-
-The **Connection profile** / **Profile** row in Schema planning and both data
-connection forms provides **Load…** and **Save…**. These read and write the same
-data source settings files that Gradle tasks load with
-`dataSource { properties ... }` (`.yaml`, `.yml`, `.properties`, `.json`, `.xml`;
-for example `src/main/config/local/dataSource.properties`). Save writes the JDBC
-URL, username and optional driver class as YAML (default `dataSource.yaml`) and
-keeps other settings already in that file. If the form still matches a loaded
-settings file, Save carries that file's other settings to the selected YAML,
-including when saving under a new name or replacing another file. Password text
-is removed on save; password environment-variable references are retained.
-Load fills those three fields. When
-the file provides a password, directly or through `passwordEnv`, it is placed in
-the password field for this session only; otherwise the field is cleared and the
-status asks for it. When a form still matches a loaded or saved settings file,
-the transfer screens' **Gradle** tab references that file with `properties`
-instead of `SOURCE_JDBC_*` / `TARGET_JDBC_*` environment variables.
-
-Loading also invalidates any reviewed plan, so connect and inspect again before
-execution.
-
-### Named connections
-
-The **Saved** row of every source/target connection form, and the **Saved
-connection** row of **Schema migration plan**, lists named connections from one
-connection folder shared by all screens. Choose the folder
-with **Folder…**, typically a Gradle project's `src/main/config`; it is
-remembered for the next start. Each subfolder holding a
-`dataSource.yaml`, `.yml`, `.properties`, `.json` or `.xml` file is one
-connection, named after the subfolder, which is the layout a build script
-references with `properties "src/main/config/<name>/dataSource.properties"`.
-
-- Selecting a name loads that file like **Load…**, including a password from the
-  file or its `passwordEnv` variable for this session.
-- **Save as…** writes the form's URL, username and driver class to
-  `<folder>/<name>/dataSource.yaml` without a password. Names use letters,
-  digits, `.`, `_` and `-`.
-- Editing the URL, username or driver class detaches the form from the named
-  connection; the row then shows `(none)`.
-- A new job YAML created from **Direct transfer** or **File transfer** uses the
-  selected saved connection names as its `source` / `target` runtime connection
-  names, so the Gradle task can bind `<name>/dataSource.*` to the same names.
-  A side without a saved connection keeps the default `source` / `target`;
-  choosing the same saved connection on both sides gives one shared name, and a
-  folder name the job rule rejects (it must start with a letter) falls back to
-  the default.
-- While a form still matches its settings file, connections opened by the GUI
-  also apply the file's other settings, such as `schema`, `catalog` and
-  `dataSource.*` driver properties, including with drivers added through the
-  JDBC drivers screen. The form's URL, username, driver class and
-  password, and the GUI's own read-only, pool-size and timeout limits, take
-  precedence over the file. Loading never opens a DB
-connection, runs migration SQL or changes SQL/YAML paths and execution policies.
-A profile saved from any of these forms can be loaded into the others.
-
-Saving never writes a password; a password typed or loaded into the form is
-used only for the next explicit connection attempt. Common embedded URL credentials, including password/token properties,
-URL userinfo and Oracle user/password syntax, are rejected on both read and
-write. Remove secrets from URLs before saving; custom driver properties must
-also be reviewed because arbitrary vendor URL formats cannot be exhaustively
-classified. Settings files are ordinary unencrypted text and can contain
-sensitive host and account names; a file holding a password belongs outside
-version control.
-
-Legacy JSON profiles (with `formatVersion`) can still be loaded. A concise
-legacy profile is:
-
-```json
-{
-  "formatVersion": 1,
-  "jdbcUrl": "jdbc:hsqldb:mem:example",
-  "username": "SA"
-}
-```
-
-`username` and `driverClass` default to empty strings when omitted. GUI saves
-include both. Other fields, unsupported versions, duplicate keys, trailing
-JSON, invalid UTF-8 and files over 64 KiB are rejected. Invalid loads leave the
-current fields and password intact. Failures appear beside the profile actions;
-hover over the status for details. Reads and writes run in the background.
-A pending load is discarded if inputs change or the connection form becomes
-busy before loading finishes. Saves capture the settings at the time of the
-click and replace files atomically where supported, with overwrite confirmation.
-If the URL, username or driver changes during saving, the result explicitly
-states that the newer inputs are not saved; save again to write them. Password
-changes do not affect this message because passwords are excluded. Disabling a
-profile panel immediately disables both file actions, and reenabling it during
-an operation keeps them disabled until that operation finishes.
-
-There is no automatic profile store, home-directory setting, saved password,
-startup connection or driver download. Driver classes still need to be on the
-application's runtime classpath or loaded from **JDBC drivers**. Execution retains its existing connection
-confirmation, password re-entry and live identity/fingerprint checks.
-
-## Download JDBC drivers from Maven
-
-Drivers that are not bundled, such as Oracle, DuckDB, MariaDB, H2, IBM Db2,
-Firebird and Snowflake, can be downloaded in **JDBC drivers › Download from
-Maven**, as in DBeaver:
-
-1. Choose the **Driver**, or **Other (Maven coordinate)** and enter
-   `groupId:artifactId` (optionally `:version[:classifier]`).
-2. **Find versions** reads `maven-metadata.xml` and selects the release; any
-   listed or typed version can be used.
-3. **Download and load** reads the POMs, resolves the runtime dependencies
-   (parent POMs, properties, dependency management and imported BOMs; compile
-   and runtime scope; optional dependencies and exclusions skipped; nearest
-   version wins), downloads every JAR, and loads the driver. **Cancel** stops it.
-
-- Every POM and JAR is checked against the repository's `.sha256`, `.sha512` or
-  `.sha1` file. A mismatch or a missing checksum discards the download. This
-  checks transfer integrity, not who published the driver: use trusted drivers.
-- Files are saved in `~/.sqlapp/drivers/repository/` in Maven layout and listed
-  in `~/.sqlapp/drivers/drivers.yaml`. Listed drivers are loaded again at every
-  start (local files only; no network). Downloading another version of the same
-  driver replaces its list entry; restart to switch from an already loaded
-  version.
-- **Remove** takes a driver off the start list and deletes JARs no other listed
-  driver uses. A JAR that is loaded and locked is kept and reported.
-- **Repositories…** sets the repository URLs, tried in order, in
-  `~/.sqlapp/drivers/settings.yaml`; the default is Maven Central. `https`,
-  `http` and `file:` URLs are accepted; user names or passwords in URLs are
-  rejected. Java's proxy settings (`https.proxyHost` and so on) are used.
-- Profiles in POMs and version ranges are not supported; such a dependency is
-  reported. Download that JAR separately and load it as a local file.
-- When a connection's JDBC URL has no driver and no driver class is set, the
-  error names the driver to download. For a catalog driver (for example a
-  `jdbc:oracle:` URL), the application offers once per session to open
-  **JDBC drivers** with that driver selected and its versions listed. Nothing is
-  downloaded until you choose **Download and load**.
-
-## Add JDBC driver JARs
-
-Open **JDBC drivers**, optionally enter the JDBC driver class, then choose
-**Load driver JARs…** and select the driver JAR and its dependency JARs together.
-When the class is blank, JDBC service definitions in the selected libraries are
-used to discover drivers. For a legacy driver without a service definition,
-enter its fully qualified class, for example `oracle.jdbc.OracleDriver`.
-The list shows the loaded JAR paths and detected classes; **Details…** explains
-load failures. Only load trusted local JARs: loading initializes their Java code.
-Loading does not open a database connection.
-
-Successful additions are immediately available to Schema planning/execution
-and both source/target data connections. Use the existing JDBC URL and credentials;
-choose a class in **Loaded driver** and use **Use for Schema**, **Use for source**
-or **Use for target** to fill that connection's driver class without typing it.
-The destination tab opens with Advanced options visible; URL, username and
-password are retained. Changing the driver invalidates the current reviewed
-plan, so inspect/build a new plan before execution. Handoff is refused while
-operations are running and can be retried. Class selection does not connect.
-In **Advanced options**, specify the loaded driver class if multiple added
-drivers accept that URL. Bundled drivers retain priority for automatic URL
-selection. When adding another driver, select its common dependency JARs again
-with the new driver JAR; dependencies already used by another library are allowed.
-The current driver selection stays unchanged after adding another library.
-Added libraries do not replace bundled classes. If the same JAR contains another
-driver class that was not registered through its service definition, enter that
-fully qualified class and select the same JARs again to register it explicitly.
-Selecting the same path twice in one load, selecting only already loaded JARs
-without specifying an unregistered class, or registering an already loaded driver
-class is rejected. Duplicate classes are checked before initialization for
-explicit names and discovered service providers. Restart to change driver versions.
-Local JARs stay loaded for the application session; there is no unload, file
-copy or persisted JAR list for them. Select them again after restarting, or use
-**Download from Maven** for a driver that should load at every start.
-Connection profiles keep their existing format and do not include JAR paths.
-Adding a JAR supplies a JDBC driver, not a new sqlapp database dialect.
-
-Loading runs off the UI thread and disables duplicate loads. Wait for existing
-operations to finish before loading. The application also blocks closing while
-a load is running. A failed load leaves the previously loaded libraries available.
-
-## Schema designer
-
-The designer shows Schema XML as an ER diagram in its own window. Open it from
-**Start** or **Tools > Schema designer**, or give the file on the command line:
-
-```shell
-./gradlew :sqlapp-swing:run --args="/path/to/catalog.xml"
-```
-
-It changes tables, columns, primary keys, foreign keys, indexes, unique and check
-constraints, and project viewpoints, and saves the Schema XML. It does not connect to a
-database.
-
-- **Open project** takes a Gradle project folder and offers the files in
-  `schemas/design`, `schemas/baseline` and `schemas/latest`. For a baseline or an
-  export without a design, it offers to copy the file to `schemas/design`. Gradle is
-  not started. For a project without these files, create a new Schema or choose a file in
-  another folder; the choice is remembered on this computer.
-- **New Schema** asks for a name and, optionally, the database product and version. The
-  product decides which data types are offered.
-- **Open file** opens one Schema XML file with a Catalog or Schema root, in any folder.
-- Drag the background, or use the wheel or the arrow keys, to move the view. Hold Ctrl
-  (Cmd on macOS) with the wheel to zoom. **Fit** shows the whole diagram.
-- Click a table to highlight its relations. Hold Ctrl, Cmd or Shift to select several
-  tables, and drag them to move them. **Arrange all** calculates a new layout for the
-  shown tables. **Undo** and **Redo** cover both.
-- **Search** finds physical and logical names of tables and columns. Press Enter for the
-  next match.
-- For a file in one of the project folders above, the viewpoint list shows the
-  [viewpoints](../docs/schema/viewpoints.md) of `src/main/viewpoint/viewpoint.yaml`. Use
-  **Viewpoints…** to add, edit or delete viewpoints in that file. A number such as `+2`
-  below a table counts its relations to tables that are not shown.
-- Logical foreign keys are dashed. Lines can cross tables. When zoomed out, only the
-  table names are drawn.
-
-### Edit a Schema
-
-- Select one table to edit it in the panel on the right: names, remarks, columns,
-  foreign keys, indexes, unique constraints and check constraints. Double-click a table
-  to go to its name.
-- **Add table** places a table in the middle of the view. The Delete key or **Delete
-  table** removes the selected tables. When foreign keys, constraints or indexes use a
-  table or column, they are listed and deleted with it after a confirmation.
-- Enter a type with or without its length, such as `VARCHAR(30)`. Other names than the
-  offered ones are accepted. Columns that refer to a named Type or Domain show the
-  referenced name in the table properties and on the diagram; entering a plain type
-  clears the reference and **Undo** restores it.
-- **Connect** adds a foreign key: click the referencing table and then the referenced
-  table, or drag between them. The form proposes the primary key and matching columns;
-  *(new column)* creates the referencing column. A logical foreign key documents a relation
-  and produces no constraint.
-- **Undo** and **Redo** cover the last 200 changes and moves.
-- **Check** lists incomplete definitions, for example a table without a primary key or a
-  foreign key with different types. They can still be saved.
-- Renaming updates keys, indexes and foreign keys, but not SQL text in views, routines
-  and check expressions. The designer names the objects to check.
-- Partitions, views and routines cannot be edited here. They stay in the Schema.
-
-### Save
-
-**Save** writes the Schema XML and the table positions. The file is written completely
-from the model, so comments and attributes that sqlapp does not read are lost. The first
-save of a file shows your changes, the differences that come only from rewriting, and
-what is lost. **Save as** writes another file and proposes `schemas/design` in a project.
-Saving in `schemas/baseline` or `schemas/latest` needs a confirmation. After a table was
-renamed, the designer offers to change the viewpoint file of the project.
-
-A comparison treats a rename as DROP and ADD unless it is
-[declared](../docs/gradle-plugin/column-renames.md). When tables or columns were renamed,
-**Save** therefore offers to record it beside the Schema XML, for example in
-`catalog.renames.yaml` for `catalog.xml`. Commit this file too.
-
-- In a project the names are compared with `schemas/baseline/<level>.xml`; a design
-  without a baseline has no renames. For another file they are compared with the names at
-  opening. An existing rename file is continued, so a design can take several sessions.
-- **Renames** shows the renames, and the entries of the file that are finished, because
-  the baseline already has the new name, or that do not fit. You choose what to remove;
-  the designer never drops an entry by itself.
-- A name that is used before and after the change, such as two swapped columns, cannot be
-  declared. The designer names it; rename through a temporary name in a separate change.
-- **Compare…** opens [Schema comparison](#schema-comparison) with the baseline, the saved
-  design and the rename file. From there, **Save SQL draft…** proposes
-  `src/main/sql/migration/up` when it exists in the project, and **Use saved SQL directory**
-  hands the saved draft straight to **Schema migration plan**.
-
-The positions are stored beside the Schema XML, for example
-`catalog.layout.yaml` for `catalog.xml`. Commit it with the Schema XML to share the
-arrangement. Tables without a stored position are placed near a related table, and
-positions of tables that are not in the file are kept. The designer asks before it
-replaces a layout file that was changed on disk or could not be read, and before it
-discards changes that are not saved.
-
-## Schema comparison
-
-Use **Read DB…** beside either XML input to capture that side from a database.
-Choose an existing writable destination folder, enter a connection (or load a
-profile), and use **Test connection** or **Choose schema…** if needed. Blank Schema
-means the current schema and fails explicitly if it cannot be resolved uniquely.
-Editing the URL, username or driver clears the Schema choice back to current.
-**Read and use Schema XML** reads full Schema metadata through the shared dialect
-reader, including supported views, sequences and routines; it does not attach a
-row iterator, dump table rows or execute migration SQL. Available objects depend
-on the dialect and the account's metadata permissions. Connection pools request
-read-only mode and close afterward.
-
-Each capture writes UTF-8 `schema.xml` atomically inside a unique `schema-*`
-child of the chosen folder. Existing XML files are not overwritten. The result
-fills only the selected Before/After input and invalidates the old comparison;
-**Compare** remains explicit and both sides must use the same database product.
-Cancel or failure retains the previous inputs and review. The dialog blocks
-closing while a capture or profile operation is running. Password copies are
-cleared after operations and the password field is cleared on successful capture
-or cancellation. Failure details redact the supplied URL and password. Reading
-from DB is explicit; ordinary XML comparison remains offline. A failed write may
-leave an empty capture folder; an input change during capture can leave a saved
-XML file without selecting it, and the status gives its path.
-
-Select **Before Schema XML** (current structure) and **After Schema XML**
-(desired structure), then click **Compare**. The target Schema's database
-product/version selects the existing sqlapp SQL factory. Both files must have
-the same root, a `catalog` or a single `schema`, and use the same database product. Row data
-is not compared: when a file has rows, the screen offers to compare without them.
-
-**Renames (optional)** takes a file with
-[rename declarations](../docs/gradle-plugin/column-renames.md). Without it a renamed table
-or column is a DROP and an ADD, which loses its data. Declarations that are unused or
-already applied are listed at the top of the review and the draft. A table rename is an
-error for a database for which sqlapp does not generate it.
-The runtime includes all 29 production dialect modules: HSQLDB, PostgreSQL,
-MySQL, Oracle, SQL Server, SQLite, DuckDB, ClickHouse, Access (MDB), Db2,
-Db2 for z/OS, Db2 for i, Dr.Sum, Firebird, H2, Informix, MariaDB,
-Aurora PostgreSQL, Aurora MySQL, EDB Postgres Advanced Server, AlloyDB,
-YugabyteDB, CockroachDB, SAP HANA, Spanner, Databricks, Sybase, Vertica
-and Phoenix. These use the shared SQL generators without GUI-specific SQL
-generation. Dialect availability does not install a JDBC driver: use
-**JDBC drivers** for drivers not bundled with the application. Adding dialects
-does not imply that every migration feature is supported by every database;
-the shared planners retain their dialect-specific capability checks.
-
-Comparison runs in the background without opening database connections.
-**Save review** writes the displayed text in UTF-8. This is a review artifact,
-not an executable migration script: statement delimiters, destructive changes,
-transaction behavior and rollback must be reviewed before creating migration
-SQL files.
-
-The **SQL draft** tab renders the shared factory's SQL using the target
-dialect's delimiter policy, including delimiter changes and resets when supplied. **Save SQL draft…** writes that exact UTF-8
-snapshot to a `.sql` file, including SHA-256 fingerprints of the input XML bytes.
-Later file edits do not regenerate the displayed draft during saving. Both
-export actions protect the input files, including existing hard-link aliases.
-SQL export is disabled when there are no SQL statements. This is a draft requiring
-review of vendor delimiters, destructive changes, transactions and rollback;
-it is not automatically registered or executed as a migration. Changing either
-input clears both previews and disables their export actions. A failed save keeps
-the comparison result available for retry.
-
-After saving, **Use saved SQL directory** selects the file's parent as **Up SQL
-directory** on the Schema migration plan screen. The default save name is a
-17-digit timestamp followed by `_schema_migration_draft.sql`; choose a version and
-description suitable for your migration history. The shared migration reader must
-recognize the saved name as `<numeric version>_<description>.sql` and must find no
-duplicate versions in that directory. The saved bytes must still match the draft.
-Changing the comparison inputs disables this action until another draft is saved.
-A busy plan screen refuses the handoff and leaves the saved draft available for retry.
-This action clears the previous plan and keeps the existing connection, target
-version, rollback directories and policy settings. Review those settings and all
-SQL files in the selected directory before connecting to build a new plan; the
-handoff performs no database connection or SQL execution. It does not infer a
-next database version or generate rollback SQL.
-
-## Build a Schema migration plan
-
-Both connected plan screens offer **Show results only**. This temporarily hides
-the input settings and gives the reviewed summary, task tables and details more
-space, especially in smaller windows. **Show input settings** restores the form
-and its previous divider position. Inputs, review, audit results and execution
-eligibility are retained; changing presentation never rebuilds or approves a
-plan. The control is disabled while the screen is busy. SQL-directory, Job YAML
-and driver-class handoffs restore the relevant inputs before editing them.
-
-**Build URL…** and **Test connection** are available here as well as in Data
-migration. The shared URL form supports PostgreSQL, MySQL, SQL Server and Oracle
-service names. Applying the preview changes only the JDBC URL and invalidates
-the old plan; cancellation retains the connection and review. Existing URL
-options are not carried over. Credentials, driver classes, SQL directories and
-policy choices are retained.
-
-**Test connection** works before choosing any SQL directory. It uses the same
-short-lived read-only connection check as Data migration and displays the product
-and version. It does not inspect migration history, read SQL files, create a
-history table or approve execution. Password copies are cleared after the check;
-the field remains available for the next action. Errors are shown in **Details…**
-with the supplied JDBC URL and password redacted.
-
-Open **Schema migration plan**, enter the JDBC URL, username, password and
-**Up SQL directory**, then click **Review plan**. This action
-connects to the chosen database and reads its metadata and migration history.
-It calls the existing `MigrationPlanCommand`: up, setup and finalize SQL are
-not executed, and missing history tables are not created. The connection pool
-is closed after planning. Comparison and saved-report browsing remain offline.
-
-The result lists pending migrations, transaction and rollback information,
-known blockers, policy settings, setup/finalize statement counts and the
-database identity fingerprint. **Save plan JSON** saves the displayed artifact
-in the existing `MigrationPlanArtifact` format, preserving its creation time
-and fingerprint. It can be reopened in **Migration reports** or supplied to
-the existing CLI/Gradle expected-plan workflow. Saving does not approve or
-execute the plan. Changes to connection, directory or policy settings invalidate
-the plan and disable plan saving/applying until a new plan is built. The last
-execution audit, if available, remains separately savable while editing inputs.
-
-**Advanced options** exposes optional down/setup/finalize directories, an
-upper version bound, history-table name, driver class, checksum policy,
-out-of-order and non-transactional rejection, rollback requirements, repeatable
-migrations and recursive directory scanning. The GUI defaults to UTF-8,
-`changelog`, all available versions, checksum recording/validation, and
-rejection of out-of-order and non-transactional SQL. Rollback requirements,
-repeatable migrations and recursion are off by default. These are GUI defaults;
-existing command and Gradle defaults are unchanged. Custom history column
-layouts and live Schema drift checks are not exposed in this increment.
-
-The pool requests JDBC read-only connections; enforcement depends on the
-driver and database. Use an account with the necessary metadata/history read
-permissions. Passwords are not saved in artifacts or settings. The password
-field and working character buffer are cleared on each planning attempt;
-re-enter the password for another attempt. Connection acquisition has a
-10-second pool timeout; driver/network timeouts are driver-specific. There is
-no cancellation control for planning yet.
-
-The current distribution includes HSQLDB, PostgreSQL, MySQL, SQL Server and
-SQLite JDBC drivers. Oracle's dialect is included, but its JDBC driver must be
-provided separately: download it in **JDBC drivers › Download from Maven**, or
-load local JARs there without restarting. Specifying a driver class alone does not install its JAR.
-Alternatively, after `:sqlapp-swing:installDist`, launch on Windows with a local
-Oracle driver on the runtime classpath:
-
-```powershell
-java -cp "sqlapp-swing/build/install/sqlapp-swing/lib/*;C:/drivers/ojdbc11.jar" dev.sqlapp.swing.MigrationApplication
-```
-
-For an entirely local trial, put the following in a directory as
-`0000000010_create_customer.sql`:
-
-```sql
-CREATE TABLE customer (id INTEGER PRIMARY KEY, name VARCHAR(100));
-```
-
-Use `jdbc:hsqldb:mem:sqlapp_gui_demo`, username `SA`, an empty password and
-that directory. The generated plan contains version 10, while its SQL remains
-unapplied. This in-memory database exists only in the running Java process.
-
-## Apply a reviewed Schema migration plan
-
-After building a connected plan, review the pending SQL files and the displayed
-plan. **Execute reviewed plan** becomes available when the plan has pending
-versioned/repeatable migrations, no known blockers, and no setup/finalize
-directories. The confirmation dialog shows the connection, selected plan and
-fingerprint and asks for the password again. **Cancel** is the default choice.
-Only choosing **Apply** starts a writable database operation.
-
-The adapter first rebuilds the plan using a read-only connection and compares
-it with the reviewed artifact using the shared fingerprint implementation.
-Changed SQL, repeatables, policies, migration history or database identity
-require a new review. It then passes the exact reviewed artifact and fingerprint
-to `MigrationCommand` as the expected plan. The command retains its own
-validation, concurrency checks, transaction boundaries and failure recovery.
-Planning remains read-only; execution uses a separate writable connection pool
-and the same captured connection/settings. No new execution semantics are
-implemented in the GUI.
-
-The current plan is consumed on every execution attempt, including failure;
-applying again requires building and reviewing a new plan. While applying,
-inputs and execution buttons are disabled, and the application blocks normal
-window closing. There is no force-cancel, live statement progress, down
-migration or automatic repair control in this increment.
-
-The result shows committed versions/repeatables and, on SQL failure, the
-existing command's statement position, SQL state, rollback/history recovery
-outcomes and recovery advice. A returned rollback does not establish that all
-DDL effects were undone. Inspect the actual database after failure before
-repairing history or retrying.
-
-**Save last result JSON** saves the existing `MigrationExecutionReport` without
-changing its fingerprint. It can be reopened in **Migration reports** as
-**Schema execution result**. The last audit remains available for saving when
-inputs change or a new plan is built. Save it before starting another
-execution or closing the app; execution reports are retained in memory until
-explicitly saved. If a failure occurs before the execution command produces
-an audit, the screen reports that no audit is available and disables audit
-saving. A save failure retains the in-memory audit for another save attempt.
-
-GUI application currently supports up and enabled repeatable SQL only.
-Plans with setup/finalize directories are reviewable and savable but cannot
-be applied in the GUI: the existing plan format fingerprints their statement
-counts, not their bodies. Importing a saved plan as executable authorization
-is also not supported; build and review a connected plan in this session.
-Custom history column layouts and live Schema drift checks remain unavailable.
-
 ## Inspect a data migration plan
 
 For an initial copy, open **Data migration plan** and enter the source and target
@@ -1580,7 +1476,7 @@ task policies and durable identity requirements.
 **Save status JSON** writes the displayed operational snapshot using the
 existing `BulkMigrationOperationalReportIO` format. Its timestamp, plan
 fingerprint, configuration provenance and checkpoint counts are preserved.
-Open it in **Migration reports** as **Data migration status / dry run**.
+Open it in **Reports** as **Data migration status / dry run**.
 The source/target mapping presentation is derived from the job; the saved
 operational format is unchanged, so retain the original YAML and Schema for
 the full migration configuration. The input job cannot be overwritten by
@@ -1654,14 +1550,14 @@ omitted details: the report's per-task `maxReportedMismatches` limit can make th
 larger than the recorded rows. Different keyset fingerprints are noted separately; the shared verifier
 remains the authority for the MATCH/MISMATCH outcome. Missing hashes or keys are labeled
 `not recorded`. The same tab is available when opening saved verification JSON
-in **Migration reports**.
+in **Reports**.
 **Save verification…** exports the completed verification snapshot as standard JSON,
 including when a mismatch made the overall operation fail. It uses the resolved
 isolation and mismatch limit from the executed job; later YAML edits do not change
 the saved result. Verification must be enabled and must have completed.
 The snapshot timestamp is generated by the GUI after execution; a configured YAML
 `verification.targetFile` remains a separately generated artifact. Open either in
-**Migration reports**. A completed execution audit alone does not prove that
+**Reports**. A completed execution audit alone does not prove that
 verification passed. No audit is fabricated when execution fails before one is
 produced; the GUI explicitly reports its absence.
 
@@ -1745,7 +1641,7 @@ and separators. Oversized results are rejected before touching the clipboard;
 filter fewer rows or use the existing full report export. Copying never truncates
 the result or changes the plan, source data, saved report or execution approval.
 
-Open **Migration reports**, select a JSON file, then click **Detect and load**.
+Open **Reports**, select a JSON file, then click **Detect and load**.
 The six supported report types are identified from top-level JSON fields, not
 the filename. Detection still delegates to the existing typed readers for
 version, fingerprint and consistency validation. Unknown or ambiguous formats
@@ -2551,3 +2447,152 @@ replacing existing target rows**. Review lists the staging and final tables.
 The execution summary distinguishes a committed replacement, a rollback, and
 an uncertain outcome. See [Direct transfer](../docs/gradle-plugin/direct-transfer.md#replace-existing-rows-after-staging)
 for supported targets and the shared Gradle YAML option.
+
+## Packages with Java included
+
+Build a portable package from the repository root with a Java 25 JDK. The task creates
+the package for the system it runs on; it cannot build for another system.
+
+```powershell
+# Windows
+.\gradlew.bat :sqlapp-swing:desktopPortable
+```
+
+```shell
+# macOS and Linux
+./gradlew :sqlapp-swing:desktopPortable
+```
+
+The package is written to `sqlapp-swing/build/distributions/` as
+`sqlapp-desktop-<version>-<system>-<architecture>-portable`:
+
+| System | File | Start after extracting | Status |
+|---|---|---|---|
+| Windows x64 | `.zip` | `sqlapp-desktop/sqlapp-desktop.exe` | Started on Windows 11, 2026-12-28 |
+| Linux x64 | `.tar.gz` | `sqlapp-desktop/bin/sqlapp-desktop` | Started in an Amazon Linux 2023 container with a virtual display, 2026-12-28; not verified on a real desktop |
+| macOS ARM64 | `.zip` | `sqlapp-desktop.app` | Not verified on a real desktop |
+
+No system Java installation or Gradle is needed on the recipient's computer.
+Extract the entire package and keep its folders together; the launcher alone does not
+work. The Java 25 toolchain must match the build JVM architecture, and the JDK must
+include its `jmods` folder. Amazon Corretto does; some other distributions do not.
+
+Packages are unsigned. On macOS, Gatekeeper blocks a downloaded copy: after trying to
+open it once, allow it in **System Settings > Privacy & Security**. macOS does not accept
+a bundle version that starts with zero, so Finder shows the version with one added to
+the first number (1.96.0 for 0.96.0); the file name has the real version.
+
+The task first runs `verifyDesktopImage`: it compares the
+packaged JARs and license notices with their inputs, checks launcher settings, and uses the bundled
+Java to check JDBC service discovery, SQLite native loading with an in-memory
+query, HSQLDB and UI-library initialization. Run it separately with
+`./gradlew :sqlapp-swing:verifyDesktopImage`. These headless checks do not
+replace a graphical launch check on a clean recipient machine or testing each
+external database/driver combination.
+
+[`scripts/check_desktop_package.sh`](../scripts/check_desktop_package.sh) extracts a
+package, starts the application and checks that it keeps running. The
+`Desktop application` workflow does all of this on the three systems and keeps the
+packages as workflow results for 14 days.
+
+### Windows installer
+
+For a per-user EXE installer with Start Menu and desktop shortcuts:
+
+```powershell
+.\gradlew.bat :sqlapp-swing:desktopInstaller
+```
+
+Install a WiX version supported by the selected JDK's `jpackage` and expose its
+tools on `PATH` first. WiX is not needed for the portable package. The installer is
+written to `sqlapp-swing/build/desktop/installer/`. Its upgrade UUID remains
+stable between releases. Use increasing numeric `major.minor.patch` versions;
+the default is the project version. For snapshot builds, supply for example
+`-PdesktopVersion=0.80.1`. Windows Installer version limits apply (major/minor
+0–255, patch 0–65535). The installer is unsigned; signing and automatic updates are
+not configured by these tasks. There is no installer for macOS or Linux yet.
+
+### Contents
+
+`desktopImage` creates the unpacked application in
+`sqlapp-swing/build/desktop/image/`. `desktopRuntime` uses `jlink`
+with all modules and service bindings from the Java 25 JDK, deliberately keeping
+optional JDBC-driver functionality instead of inferring a minimal runtime from
+the bundled drivers. Native access uses the same JVM options as Gradle `run`.
+Dependency JARs, their service descriptors, native libraries and embedded license
+notices remain intact. sqlapp's copyright/license notice (`LICENSE.txt`) and the
+complete GPL/LGPL texts (`COPYING`, `COPYING.LESSER`) are included under
+`legal/sqlapp` in the application folder (`app` on Windows, `lib/app` on Linux,
+`Contents/app` on macOS) and verified by `verifyDesktopImage`;
+the runtime retains its own legal notices. Third-party notices and supplemental
+license texts are included there under `legal/third-party`, with an offline index
+in `THIRD-PARTY-NOTICES.txt`. The selected JDK's root license/exception files and
+module notices are also preserved under `legal/java`. Before publishing,
+provide any required corresponding source and build material alongside the
+release. Rebuild packages when the bundled Java needs updating.
+
+The **JDBC drivers** screen downloads drivers such as Oracle's from Maven
+(saved under `~/.sqlapp/drivers` and loaded at every start) and still accepts
+session-only local driver JARs, as in the Gradle-launched application. Choose writable user folders for jobs, profiles and results;
+do not use the installation folder for working data. No database is contacted
+by the packaging tasks. Existing `run`, `installDist` and `distZip` remain
+available; the latter distributions require Java 25 on the recipient's machine.
+Single-JAR packaging is not part of these native distribution tasks.
+
+The Java-required `installDist`, `distZip` and `distTar` distributions also
+include these three files under `legal/sqlapp`. Run
+`./gradlew.bat :sqlapp-swing:verifyDistributionLicenses` to check the installed
+distribution, and `:sqlapp-swing:verifyJarLicenses` to check the module JARs.
+Both checks run as part of `check`. Third-party notices are also included in
+these Java-required distributions under `legal/third-party`. Missing sqlapp
+license files, unreviewed runtime dependencies, or changed/missing third-party
+notices fail packaging. See [the license maintenance instructions](https://github.com/sqlapp/sqlapp/blob/main/sqlapp-swing/legal/README.md)
+for the reviewed inventory, provenance, dependency updates and source-delivery
+scope. License texts are available offline; packaging does not fetch them.
+
+Run on a Java 25 graphical desktop from the repository root:
+
+```powershell
+.\gradlew.bat :sqlapp-swing:run
+```
+
+Gradle `run` and generated distribution scripts enable native access with
+`--enable-native-access=ALL-UNNAMED`. FlatLaf uses native libraries, and JDK 24+
+requires explicit native-access permission to avoid restricted-method warnings.
+See [JEP 472](https://openjdk.org/jeps/472).
+
+For Eclipse, refresh the `sqlapp-swing` project and run
+`dev.sqlapp.swing.DesktopApplication` as a Java Application. Add `--enable-native-access=ALL-UNNAMED` under
+**Run Configurations → Arguments → VM arguments**, not Program arguments.
+Gradle's application JVM options do not automatically update existing Eclipse
+Java Application launch configurations. These options permit native code in
+classpath libraries; they do not disable native functionality or suppress other
+JVM warnings. No machine-wide environment variable or Eclipse installation
+setting is required.
+
+If a direct-transfer action reports `IncompatibleClassChangeError` (including
+`NoSuchMethodError` or `AbstractMethodError`), the loaded Java classes are not
+binary-compatible. Stop the application, refresh the Gradle project in Eclipse,
+use **Project → Clean**, and restart. Check the launch classpath for duplicate or
+older sqlapp/JDBC JARs. Rebuild all sqlapp modules together rather than replacing
+one library in an existing distribution. Summary and Details retain the failure
+stage, Java version and bounded call-site information without raw driver messages
+or connection values. Share those call sites if a clean restart still fails;
+the error type alone cannot identify the incompatible dependency. A failed review
+does not authorize transfer execution. No automatic retry is performed.
+For failures during file/JAR/VFS class discovery, the diagnostic also identifies
+the **Failed class candidate** and underlying linkage-error type. Discovery keeps
+failing rather than silently skipping an incompatible class. The shared core
+exposes this context through the additive `ClassSearchLinkageError` subtype of
+`IncompatibleClassChangeError`, with the original error retained as its cause.
+An obsolete Eclipse output directory can survive an incremental rebuild. If
+`bin/default` precedes `bin/main` on the launch classpath, stale generated enum
+subclasses such as `DbObjects$*.class` can fail the JVM's permitted-subclass
+check. Check the actual source-folder output paths; when they use `bin/main`
+and `bin/test`, stop the application and move the unused generated `bin/default`
+directory outside the classpath, retaining a backup. Restart with consistent
+outputs. Cleaning only the active output folders may leave that obsolete folder
+behind. Changes to output files do not replace classes already loaded by a
+running JVM.
+
+## Appearance and code views

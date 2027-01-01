@@ -39,11 +39,11 @@ The designer is in `sqlapp-swing/src/main/java/dev/sqlapp/swing/designer/`.
 | `DesignerRenames` | Baseline name of each table and column object; the renames are computed from it when saving |
 | `DiagramModel`, `DiagramCanvas` | Layout, drawing and mouse input |
 | `TablePropertiesPanel`, `ForeignKeyPanel` | Forms |
-| `SaveReview`, `DesignerFiles`, `LayoutFile`, `DesignerProject` | First save review, atomic writes, layout file, project folders |
+| `SaveReview`, `DesignerFiles`, `LayoutFile`, `SqlappProject` (package `dev.sqlapp.swing.project`) | First save review, atomic writes, layout file, project folders |
 
 `SchemaComparisonService` and `SchemaComparisonPanel` are one package above. They use
 `GenerateDiffSqlCommand`; `RenamesFile` in `sqlapp-command` reads and writes declarations.
-`MigrationApplication` connects the screens.
+`DesktopApplication` connects the screens.
 
 ## Open tasks
 

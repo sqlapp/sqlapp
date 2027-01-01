@@ -30,7 +30,7 @@ sqlappはGradle Plugin、Javaライブラリ、他のツールに組み込むコ
 | 移行ツール、ドキュメント生成ツール、ETLツールとsqlappを比べる | [sqlappを選ぶ理由](getting-started/why-sqlapp.md) | [用途と出力例](getting-started/use-cases.md) |
 | 3つのワークフローと実際の出力を一度に見る | [デモツアー](getting-started/demo-tour.md) | [用途](getting-started/use-cases.md) |
 | DBなしで試す | [オフラインデモ](getting-started/offline-demo.md) | [HTMLドキュメント](schema/html-documentation.md) |
-| デスクトップGUIでSchema XMLを比較し、移行を確認・適用し、データ計画を調べる | [Swing移行レビュー](../sqlapp-swing/README.md) | [バージョン管理された移行](gradle-plugin/versioned-migrations.md) |
+| デスクトップGUIでプロジェクトのスキーマを設計・比較・移行する、またはデータを転送する | [sqlapp Desktop](../sqlapp-swing/README.md) | [バージョン管理された移行](gradle-plugin/versioned-migrations.md) |
 | Gradleにタスクを追加する | [Gradle Plugin入門](gradle-plugin/getting-started.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | スキーマ変更を適用する前に、データ損失や失敗のリスクを確認する | [DDL リスク診断](gradle-plugin/ddl-risk-diagnostics.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |
 | DB が Schema XML とまだ一致しているかを確認する | [スキーマドリフトの一致検査](gradle-plugin/schema-drift.md) | [タスクリファレンス](gradle-plugin/task-reference.md) |

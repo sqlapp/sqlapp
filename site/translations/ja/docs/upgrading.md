@@ -558,6 +558,11 @@ macOS と Linux のパッケージも作成する `desktopPortable` に置き換
 `~/.sqlapp` の設定は変わりません。
 [デスクトップガイド](../sqlapp-swing/README.md#packages-with-java-included)を参照してください。
 
+アプリケーションは **Project** で開き、画面を **Migrations**、**Transfer**、**Reports**、
+**Tools** にまとめるようになりました。メインクラスは `dev.sqlapp.swing.MigrationApplication` から
+`dev.sqlapp.swing.DesktopApplication` に変わりました。独自の起動設定は更新してください。
+Gradle の `run` とパッケージのランチャーは変更不要です。
+
 ## 適用対象がないときの setup と finalize の SQL {#setup-and-finalize-sql-without-pending-migrations}
 
 `migration` と `replayMigrations` は、未適用の版付き migration も repeatable もない場合、

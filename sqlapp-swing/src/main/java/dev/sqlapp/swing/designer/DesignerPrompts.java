@@ -28,6 +28,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoint;
+import dev.sqlapp.swing.project.SqlappProject;
 
 /** Questions of the designer to the user; replaced in tests. */
 interface DesignerPrompts {
@@ -40,10 +41,10 @@ interface DesignerPrompts {
 
 	void show(String title, List<String> lines);
 
-	DesignerProject.Source chooseSource(List<DesignerProject.Source> sources);
+	SqlappProject.Source chooseSource(List<SqlappProject.Source> sources);
 
 	/** @return true to copy to the design folder, false to view, null to cancel */
-	Boolean createDesign(DesignerProject.Source source, Path design);
+	Boolean createDesign(SqlappProject.Source source, Path design);
 
 	/** @return null to cancel */
 	Start startProject(Path project);
@@ -110,13 +111,13 @@ interface DesignerPrompts {
 		}
 
 		@Override
-		public DesignerProject.Source chooseSource(final List<DesignerProject.Source> sources) {
-			return (DesignerProject.Source) JOptionPane.showInputDialog(owner, "Schema to open:", "Open project",
+		public SqlappProject.Source chooseSource(final List<SqlappProject.Source> sources) {
+			return (SqlappProject.Source) JOptionPane.showInputDialog(owner, "Schema to open:", "Open project",
 					JOptionPane.QUESTION_MESSAGE, null, sources.toArray(), sources.getFirst());
 		}
 
 		@Override
-		public Boolean createDesign(final DesignerProject.Source source, final Path design) {
+		public Boolean createDesign(final SqlappProject.Source source, final Path design) {
 			final Object[] choices = { "Create design", "View only", "Cancel" };
 			final int answer = JOptionPane.showOptionDialog(owner,
 					"There is no design for this Schema yet.\nCopy " + source.file().getFileName() + " to\n" + design
@@ -129,7 +130,7 @@ interface DesignerPrompts {
 		public Start startProject(final Path project) {
 			final Object[] choices = { "New Schema\u2026", "Choose file\u2026", "Cancel" };
 			final int answer = JOptionPane.showOptionDialog(owner,
-					"There is no Schema XML in schemas/design, schemas/baseline or schemas/latest of\n" + project
+					"There is no Schema XML in the design, baseline and export folders of\n" + project
 							+ "\nCreate a new Schema, or choose a file in another folder?"
 							+ "\nThe chosen file is remembered for this project on this computer.",
 					"Open project", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);

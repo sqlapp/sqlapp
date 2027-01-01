@@ -29,6 +29,7 @@ import dev.sqlapp.data.schemas.viewpoint.SchemaViewpointResolver;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoints;
 import dev.sqlapp.swing.SchemaXmlInput;
 import dev.sqlapp.swing.designer.LayoutFile.Position;
+import dev.sqlapp.swing.project.SqlappProject;
 
 /** The Schema that is open in the designer, with its files. */
 final class DesignerDocument {
@@ -43,7 +44,7 @@ final class DesignerDocument {
 	/** References of the viewpoint file with their tables as opened. */
 	private final Map<String, Table> viewpointReferences = new LinkedHashMap<>();
 	/** Project that was opened, also when the file is in another folder. */
-	private DesignerProject project;
+	private SqlappProject project;
 	private Path file;
 	private String fingerprint;
 	private String layoutFingerprint;
@@ -66,7 +67,7 @@ final class DesignerDocument {
 	}
 
 	/** A Schema without a file. */
-	static DesignerDocument create(final Schema schema, final DesignerProject project,
+	static DesignerDocument create(final Schema schema, final SqlappProject project,
 			final DiagramModel.Options options) {
 		final var document = new DesignerDocument(schema,
 				DiagramModel.create(List.of(), Map.of(), options, () -> false));
@@ -80,7 +81,7 @@ final class DesignerDocument {
 	 * Reads the file and its companions. Only a problem with the Schema XML is an
 	 * error; a layout or viewpoint file that cannot be used is reported.
 	 */
-	static DesignerDocument open(final Path file, final DesignerProject project, final DiagramModel.Options options,
+	static DesignerDocument open(final Path file, final SqlappProject project, final DiagramModel.Options options,
 			final BooleanSupplier cancelled) throws IOException {
 		final var input = SchemaXmlInput.read(file);
 		final var tables = DiagramModel.tables(input.root());
@@ -117,8 +118,9 @@ final class DesignerDocument {
 	}
 
 	private void readRenames() throws IOException {
-		final var kind = DesignerProject.kind(file);
-		if (kind == DesignerProject.Kind.BASELINE || kind == DesignerProject.Kind.LATEST)
+		final var owner = project();
+		final var kind = owner == null ? null : owner.kind(file);
+		if (kind == SqlappProject.Kind.BASELINE || kind == SqlappProject.Kind.LATEST)
 			return;
 		final Path renamesFile = renamesFile(file);
 		renamesFingerprint = DesignerFiles.fingerprint(renamesFile);
@@ -131,7 +133,7 @@ final class DesignerDocument {
 				return;
 			}
 		}
-		final Path baseline = DesignerProject.baselineFile(file);
+		final Path baseline = baselineFile();
 		List<Table> before = null;
 		if (baseline != null && Files.exists(baseline)) {
 			try {
@@ -198,7 +200,7 @@ final class DesignerDocument {
 		final var owner = project();
 		if (owner == null)
 			return false;
-		return !java.util.Objects.equals(viewpointsFingerprint, DesignerFiles.fingerprint(owner.viewpointFile()));
+		return !java.util.Objects.equals(viewpointsFingerprint, DesignerFiles.fingerprint(owner.path(SqlappProject.Item.VIEWPOINTS)));
 	}
 
 	List<SchemaViewpoint> viewpointDefinitions() throws IOException {
@@ -216,7 +218,7 @@ final class DesignerDocument {
 		final var owner = project();
 		if (owner == null)
 			throw new IllegalStateException("Viewpoints belong to a project.");
-		final Path target = owner.viewpointFile();
+		final Path target = owner.path(SqlappProject.Item.VIEWPOINTS);
 		Files.createDirectories(target.getParent());
 		final Path temporary = Files.createTempFile(target.getParent(), ".sqlapp-viewpoint-", ".yaml");
 		try {
@@ -252,13 +254,22 @@ final class DesignerDocument {
 
 	private Path viewpointFile() {
 		final var owner = project();
-		return owner == null || !Files.isRegularFile(owner.viewpointFile()) ? null : owner.viewpointFile();
+		return owner == null || !Files.isRegularFile(owner.path(SqlappProject.Item.VIEWPOINTS)) ? null
+				: owner.path(SqlappProject.Item.VIEWPOINTS);
 	}
 
 	/** @return the project of the file, or {@code null} */
-	DesignerProject project() {
-		final var containing = file == null ? null : DesignerProject.containing(file);
+	SqlappProject project() {
+		if (file == null || project != null && project.kind(file) != null)
+			return project;
+		final var containing = SqlappProject.containing(file);
 		return containing == null ? project : containing;
+	}
+
+	/** @return the baseline of this design, or {@code null} for another file */
+	Path baselineFile() {
+		final var owner = project();
+		return file == null || owner == null ? null : owner.baselineFile(file);
 	}
 
 	DiagramModel diagram() {

@@ -277,6 +277,13 @@ final class SchemaMigrationPlanPanel extends JPanel {
 		return panel;
 	}
 
+	/** Forgets the connection, because another project or connection is used. */
+	void clearConnection() {
+		for (final var field : new JTextField[] { jdbcUrl, username, password, driverClass })
+			if (field.getDocument().getLength() > 0)
+				field.setText("");
+	}
+
 	boolean selectUpDirectory(final Path directory) {
 		if (executing || !upDirectory.isEnabled())
 			return false;

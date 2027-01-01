@@ -41,6 +41,8 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.elk.NameMode;
 import dev.sqlapp.swing.MenuShortcuts;
 import dev.sqlapp.swing.designer.LayoutFile.Position;
+import dev.sqlapp.swing.project.ProjectStore;
+import dev.sqlapp.swing.project.SqlappProject;
 
 /** Shows a Schema XML file as a diagram, changes it and saves it. */
 final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions {
@@ -83,7 +85,11 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 	final TablePropertiesPanel properties = new TablePropertiesPanel(this::edit, this);
 
 	private transient DesignerPrompts prompts = new DesignerPrompts.Dialogs(this);
-	private transient ProjectFiles projectFiles = ProjectFiles.PREFERENCES;
+	private transient ProjectStore projectStore = ProjectStore.PREFERENCES;
+	/** The project of the application, or {@code null}. */
+	private transient SqlappProject project;
+	/** Lets the application choose and open a project for all screens. */
+	transient Runnable projectChooser = this::chooseProject;
 	private transient DesignerDocument document;
 	private transient AtomicBoolean cancelled;
 	private transient Path folder;
@@ -141,11 +147,11 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		columns.getAccessibleContext().setAccessibleName("Columns");
 		search.getAccessibleContext().setAccessibleName("Search");
 
-		openProject.addActionListener(event -> chooseProject());
+		openProject.addActionListener(event -> projectChooser.run());
 		openFile.addActionListener(event -> chooseFile());
 		newSchema.addActionListener(event -> {
 			if (!isBusy() && canDiscardChanges())
-				createSchema(null);
+				createSchema(project);
 		});
 		save.addActionListener(event -> save());
 		saveAs.addActionListener(event -> saveAs());
@@ -256,9 +262,9 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		});
 	}
 
-	void setPrompts(final DesignerPrompts prompts, final ProjectFiles projectFiles) {
+	void setPrompts(final DesignerPrompts prompts, final ProjectStore projectStore) {
 		this.prompts = Objects.requireNonNull(prompts);
-		this.projectFiles = Objects.requireNonNull(projectFiles);
+		this.projectStore = Objects.requireNonNull(projectStore);
 	}
 
 	DesignerDocument document() {
@@ -286,7 +292,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		chooser.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
 		chooser.setDialogTitle("Open project folder");
 		if (chooser.showOpenDialog(this) == JFileChooser.APPROVE_OPTION)
-			openProject(chooser.getSelectedFile().toPath());
+			openProject(new SqlappProject(chooser.getSelectedFile().toPath()), null);
 	}
 
 	private void chooseFile() {
@@ -295,22 +301,36 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 			open(file);
 	}
 
-	void openProject(final Path directory) {
+	/** @param project used for files that are opened or saved from now on */
+	void setProject(final SqlappProject project) {
+		this.project = project;
+	}
+
+	/**
+	 * Opens the Schema of a project.
+	 *
+	 * @param level the chosen level, whose design opens without a question;
+	 *              {@code null} to offer all files
+	 */
+	void openProject(final SqlappProject project, final String level) {
 		if (isBusy())
 			return;
-		folder = directory;
-		final var project = new DesignerProject(directory);
+		setProject(project);
+		folder = project.folder();
 		try {
-			final var sources = project.sources();
+			final var sources = project.sources().stream()
+					.filter(source -> level == null || source.level().equals(level)).toList();
 			if (sources.isEmpty()) {
 				startProject(project);
 				return;
 			}
-			final var source = sources.size() == 1 ? sources.getFirst() : prompts.chooseSource(sources);
+			final boolean only = sources.size() == 1
+					|| level != null && !sources.isEmpty() && sources.getFirst().kind() == SqlappProject.Kind.DESIGN;
+			final var source = only ? sources.getFirst() : prompts.chooseSource(sources);
 			if (source == null)
 				return;
 			final Path design = project.designFile(source);
-			if (source.kind() == DesignerProject.Kind.DESIGN || Files.exists(design)) {
+			if (source.kind() == SqlappProject.Kind.DESIGN || Files.exists(design)) {
 				open(source.file());
 				return;
 			}
@@ -328,8 +348,8 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 	}
 
 	/** A project that uses other folders, or has no Schema yet. */
-	private void startProject(final DesignerProject project) {
-		Path file = projectFiles.get(project.folder());
+	private void startProject(final SqlappProject project) {
+		Path file = rememberedFile(project);
 		if (file == null || !Files.isRegularFile(file)) {
 			final var start = prompts.startProject(project.folder());
 			if (start == DesignerPrompts.Start.NEW && canDiscardChanges())
@@ -339,13 +359,28 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 			file = prompts.chooseFile(project.folder());
 			if (file == null)
 				return;
-			projectFiles.put(project.folder(), file);
+			projectStore.put(project.folder(), ProjectStore.SCHEMA_FILE, file.toAbsolutePath().normalize().toString());
 		}
 		if (canDiscardChanges())
 			load(file, project);
 	}
 
-	private void createSchema(final DesignerProject project) {
+	/** @return whether the design of this level is open */
+	boolean showsDesign(final SqlappProject project, final String level) {
+		return level != null && document != null
+				&& project.schemaFile(SqlappProject.Kind.DESIGN, level).equals(document.file());
+	}
+
+	private Path rememberedFile(final SqlappProject project) {
+		final String value = projectStore.get(project.folder(), ProjectStore.SCHEMA_FILE);
+		try {
+			return value == null ? null : Path.of(value);
+		} catch (final java.nio.file.InvalidPathException e) {
+			return null;
+		}
+	}
+
+	private void createSchema(final SqlappProject project) {
 		final Schema schema = prompts.newSchema();
 		if (schema != null) {
 			show(DesignerDocument.create(schema, project, options()));
@@ -361,10 +396,10 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 	}
 
 	private void load(final Path file) {
-		load(file, null);
+		load(file, project != null && project.kind(file) != null ? project : null);
 	}
 
-	private void load(final Path file, final DesignerProject project) {
+	private void load(final Path file, final SqlappProject project) {
 		final var options = options();
 		folder = file.toAbsolutePath().getParent();
 		run("Opening " + file.getFileName() + "\u2026",
@@ -685,7 +720,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 			viewpoint.setMaximumSize(viewpoint.getPreferredSize());
 			updating = false;
 			applyViewpoint();
-			status.setText("Saved " + document.project().viewpointFile());
+			status.setText("Saved " + document.project().path(SqlappProject.Item.VIEWPOINTS));
 		} catch (final IOException e) {
 			fail("The viewpoints cannot be saved", e);
 		}
@@ -754,7 +789,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 		if (document == null || isBusy() || !properties.commit())
 			return;
 		final var project = document.project();
-		final Path directory = project != null ? project.designFolder()
+		final Path directory = project != null ? project.path(SqlappProject.Item.DESIGN)
 				: document.file() != null ? document.file().getParent()
 						: folder != null ? folder : Path.of(System.getProperty("user.home"));
 		final Path file = prompts.chooseSaveFile(directory.resolve(document.proposedFileName()));
@@ -769,11 +804,12 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 
 	/** The baseline and an export have another purpose than a design. */
 	private boolean confirmOrigin(final Path file) {
-		final var kind = DesignerProject.kind(file);
-		if (kind == DesignerProject.Kind.LATEST)
+		final var owner = project != null && project.kind(file) != null ? project : SqlappProject.containing(file);
+		final var kind = owner == null ? null : owner.kind(file);
+		if (kind == SqlappProject.Kind.LATEST)
 			return prompts.confirm("The next export from the database replaces " + file
 					+ ".\nUse Save as to store a design in schemas/design. Save here anyway?", "Save in latest");
-		return kind != DesignerProject.Kind.BASELINE || prompts.confirm(file
+		return kind != SqlappProject.Kind.BASELINE || prompts.confirm(file
 				+ " is the state to compare with. After saving, the changes no longer show up as a difference."
 				+ "\nUse Save as to store a design in schemas/design. Save here anyway?", "Save in baseline");
 	}
@@ -865,7 +901,7 @@ final class DesignerPanel extends JPanel implements TablePropertiesPanel.Actions
 			status.setText("Save the Schema first; the comparison reads the files.");
 			return;
 		}
-		final Path baseline = DesignerProject.baselineFile(document.file());
+		final Path baseline = document.baselineFile();
 		final Path renamesFile = DesignerDocument.renamesFile(document.file());
 		if (!comparison.open(baseline != null && Files.exists(baseline) ? baseline : null, document.file(),
 				Files.exists(renamesFile) ? renamesFile : null))

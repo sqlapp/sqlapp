@@ -45,7 +45,7 @@ sqlappはデータベースを一度だけ読み取って共通のSchemaモデ�
 | リレーション整合性のある大量テストデータを生成する | DBメタデータからのExcelルールテンプレート、FK対応のSQL・ファイルルックアップ、MVEL値生成ルール、JDBCバッチおよびネイティブバルク投入 | [テストデータ生成](docs/data/test-data-generation.md) |
 | 関連するデータを移し、結果を確かめる | 依存関係の順に並べた移行、必要に応じた再開、行数・順序付き行ハッシュによる検証、確認できる修復計画 | [データを移して検証する](docs/getting-started/use-cases.md#move-related-data-and-verify-it) |
 | レガシーなスキーマを段階的にモダナイズする | レガシーデータを作業用DBに取り込み、TransformのSQLモデルで新スキーマを構築・テストしてから移行先へ公開 | [Staged Migration](docs/gradle-plugin/migration-models.md#staged-migration) |
-| GUIでスキーマ設計・比較・転送を行う | ER Schema Designer、YAMLを書かずに実行できる直接JDBC転送、CSV/TSV/JSONL・Access移行、スキーマ比較、移行計画（Java同梱ポータブル版あり） | [sqlapp Desktop](sqlapp-swing/README.md) |
+| GUIでプロジェクトのスキーマを設計・変更する | Gradleプロジェクトを開いてER図の編集、baselineとの比較、移行計画の確認を行う。YAMLを書かずに使えるJDBC、CSV/TSV/JSONL、Accessの転送にも対応（Java同梱ポータブル版あり） | [sqlapp Desktop](sqlapp-swing/README.md) |
 | Javaエンティティ生成・2-way SQL・ツリー書き込みを行う | Schema XMLからの保護領域付きJavaエンティティ生成、さらに実験的な実行可能2-way SQL、`count()`/`stream()`、ネイティブUPSERT、親子オブジェクトツリーセッション、Spring Boot starter | [Javaエンティティ](docs/gradle-plugin/java-entities.md) · [sqlapp-jdbc](docs/data/sqlapp-jdbc.md) |
 | スキーマ変更を確認し、CIでリスクを検知する | スナップショット差分SQL、Migration replay、バージョン管理移行、DDLリスク診断、実データ確認、使い捨てDBリハーサル、ドリフト検知、PR向けSARIF | [DDLリスク診断](docs/gradle-plugin/ddl-risk-diagnostics.md) |
 | 稼働中DBを診断・保守する | 読み取り専用のヘルスチェック、重複・未使用インデックスとスロークエリのレポート、計画的なパーティション・古い行の削除（row purge）・インデックス保守 | [ヘルスチェック](docs/gradle-plugin/database-health.md) · [インデックス利用状況](docs/gradle-plugin/index-usage.md) · [スロークエリ](docs/gradle-plugin/slow-query-report.md) |

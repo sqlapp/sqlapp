@@ -39,6 +39,8 @@ final class SchemaComparisonPanel extends JPanel {
 	private java.util.function.Predicate<Path> sqlEditor;
 	private Path savedSql;
 	private java.util.function.Predicate<Path> directoryReceiver;
+	/** Folder of the open project for SQL drafts; null without one. */
+	private java.util.function.Supplier<Path> draftDirectory = () -> null;
 	private boolean busy;
 	final javax.swing.JTabbedPane tabs = new javax.swing.JTabbedPane();
 	private SchemaComparisonService.Result result;
@@ -284,35 +286,15 @@ final class SchemaComparisonPanel extends JPanel {
 				sqlDraft ? "Migration SQL draft" : "Schema review", sqlDraft ? "sql" : "txt");
 		final String name = sqlDraft ? SchemaComparisonService.defaultSqlDraftName() : "schema-review.txt";
 		if (sqlDraft) {
-			final Path migrationUp = projectMigrationUpDirectory(target.getText());
-			if (migrationUp != null)
+			final Path migrationUp = draftDirectory.get();
+			if (migrationUp != null && Files.isDirectory(migrationUp))
 				return outputDialogs.forOutputDirectory(filter, name, migrationUp.toString());
 		}
 		return outputDialogs.forOutput(filter, name, target.getText());
 	}
 
-	/**
-	 * When the target Schema XML sits in a Gradle project's {@code schemas/<kind>/}
-	 * folder and {@code src/main/sql/migration/up} exists, suggest that directory
-	 * for the SQL draft so it can be handed straight to the migration plan.
-	 */
-	private static Path projectMigrationUpDirectory(final String targetPath) {
-		if (targetPath == null || targetPath.isBlank())
-			return null;
-		try {
-			final Path dir = Path.of(targetPath.trim()).toAbsolutePath().normalize().getParent();
-			if (dir == null || dir.getParent() == null || dir.getParent().getParent() == null
-					|| dir.getFileName() == null || dir.getParent().getFileName() == null
-					|| !"schemas".equals(dir.getParent().getFileName().toString()))
-				return null;
-			final String kind = dir.getFileName().toString();
-			if (!"design".equals(kind) && !"baseline".equals(kind) && !"latest".equals(kind))
-				return null;
-			final Path up = dir.getParent().getParent().resolve("src/main/sql/migration/up");
-			return Files.isDirectory(up) ? up : null;
-		} catch (final java.nio.file.InvalidPathException invalid) {
-			return null;
-		}
+	void setDraftDirectory(final java.util.function.Supplier<Path> directory) {
+		draftDirectory = java.util.Objects.requireNonNull(directory);
 	}
 
 	private void busy(final boolean busy) {

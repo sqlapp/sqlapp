@@ -6,8 +6,11 @@ import java.awt.FlowLayout;
 import java.awt.GraphicsEnvironment;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiPredicate;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -21,12 +24,15 @@ import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 
 import dev.sqlapp.swing.designer.SchemaDesigner;
+import dev.sqlapp.swing.project.ProjectSession;
+import dev.sqlapp.swing.project.ProjectStore;
+import dev.sqlapp.swing.project.SqlappProject;
 
-/** Desktop entry point for migration comparison, planning and review. */
-public final class MigrationApplication {
+/** Desktop entry point for the work on a Gradle project and for data transfer. */
+public final class DesktopApplication {
 	static final String NAME = "sqlapp Desktop";
 
-	private MigrationApplication() {
+	private DesktopApplication() {
 	}
 
 	public static void main(final String[] args) {
@@ -35,12 +41,12 @@ public final class MigrationApplication {
 		if (GraphicsEnvironment.isHeadless()) {
 			throw new IllegalStateException(NAME + " requires a graphical desktop.");
 		}
-		// A Schema XML file opens in the designer.
-		final Path schemaXml = args.length == 0 ? null : Path.of(args[0]);
-		SwingUtilities.invokeLater(() -> show(schemaXml));
+		// A folder opens as a project, a Schema XML file in the designer.
+		final Path argument = args.length == 0 ? null : Path.of(args[0]);
+		SwingUtilities.invokeLater(() -> show(argument));
 	}
 
-	private static void show(final Path schemaXml) {
+	private static void show(final Path argument) {
 		DesktopAppearance.install();
 		final var frame = new JFrame(NAME);
 		ApplicationIcon.install(frame);
@@ -71,27 +77,29 @@ public final class MigrationApplication {
 		final var fileTransfer = new FileTransferPanel();
 		final var mdbTransfer = new MdbTransferPanel();
 
-		tabs.addTab("Direct JDBC transfer", null, directTransfer,
-				"Copy directly between source and target connections, or create tables only");
-		tabs.addTab("File transfer", null, fileTransfer, "Create a job, export, review and import CSV");
-		tabs.addTab("Access file migration", null, mdbTransfer, "Move an MDB / ACCDB file into a database");
-		tabs.addTab("Migration reports", null, reports, "Open saved migration and verification reports");
-		// Tools mirror the Start screen's "More tools"; the main tasks stay on the top
-		// row.
-		final var tools = new JTabbedPane(JTabbedPane.LEFT, JTabbedPane.SCROLL_TAB_LAYOUT);
-		tools.addTab("Schema comparison", comparison);
 		final var openDesigner = new JButton("Open Schema designer");
 		final var designerTool = new JPanel(new FlowLayout(FlowLayout.LEFT, 16, 16));
 		designerTool.add(openDesigner);
 		designerTool.add(new JLabel("Shows Schema XML as an ER diagram in its own window."));
-		tools.addTab("Schema designer", designerTool);
-		tools.addTab("Schema migration plan", schemaPlan);
+		final var migrations = new JTabbedPane(JTabbedPane.LEFT, JTabbedPane.SCROLL_TAB_LAYOUT);
+		migrations.addTab("Schema designer", designerTool);
+		migrations.addTab("Schema comparison", comparison);
+		migrations.addTab("Schema migration plan", schemaPlan);
+		migrations.setSelectedComponent(comparison);
+		tabs.addTab("Migrations", null, migrations, "Design, compare, review and apply Schema changes");
+		final var transfers = new JTabbedPane(JTabbedPane.LEFT, JTabbedPane.SCROLL_TAB_LAYOUT);
+		transfers.addTab("Direct JDBC transfer", null, directTransfer,
+				"Copy directly between source and target connections, or create tables only");
+		transfers.addTab("File transfer", null, fileTransfer, "Create a job, export, review and import CSV");
+		transfers.addTab("Access file migration", null, mdbTransfer, "Move an MDB / ACCDB file into a database");
+		tabs.addTab("Transfer", null, transfers, "Move schemas and data between databases, without a project");
+		tabs.addTab("Reports", null, reports, "Open saved migration and verification reports");
+		final var tools = new JTabbedPane(JTabbedPane.LEFT, JTabbedPane.SCROLL_TAB_LAYOUT);
 		tools.addTab("SQL editor", sqlEditor);
 		tools.addTab("Job YAML editor", jobEditor);
 		tools.addTab("JDBC drivers", drivers);
 		tools.addTab("Advanced Data Job", dataPlan);
-		tabs.addTab("Tools", null, tools,
-				"Schema comparison and migration, editors, JDBC drivers and advanced data jobs");
+		tabs.addTab("Tools", null, tools, "Editors, JDBC drivers and advanced data jobs");
 
 		comparison.setDirectoryReceiver(useSchemaDirectory);
 		comparison.setSqlEditor(openSql);
@@ -132,14 +140,10 @@ public final class MigrationApplication {
 				select(tabs, directTransfer, name -> directTransfer.selectDriverClass(name, true)),
 				select(tabs, directTransfer, name -> directTransfer.selectDriverClass(name, false)));
 
-		final var start = MigrationStartPanel.install(tabs, java.util.Map.of(MigrationStartPanel.Destination.DATA, directTransfer,
-				MigrationStartPanel.Destination.LEGACY_DATA, dataPlan, MigrationStartPanel.Destination.FILE,
-				fileTransfer, MigrationStartPanel.Destination.MDB, mdbTransfer, MigrationStartPanel.Destination.COMPARE,
-				comparison, MigrationStartPanel.Destination.REPORTS, reports,
-				MigrationStartPanel.Destination.SCHEMA_PLAN, schemaPlan, MigrationStartPanel.Destination.SQL_EDITOR,
-				sqlEditor, MigrationStartPanel.Destination.JOB_EDITOR, jobEditor,
-				MigrationStartPanel.Destination.DRIVERS, drivers));
-		frame.setContentPane(tabs);
+		final var session = new ProjectSession(ProjectStore.PREFERENCES);
+		new ProjectScreens(session, ConnectionCatalog.SESSION, comparison, schemaPlan);
+		final var projectPanel = new AtomicReference<ProjectPanel>();
+		final var designerRef = new AtomicReference<SchemaDesigner>();
 		final var designer = new SchemaDesigner((before, after, renames) -> {
 			if (!comparison.selectFiles(before, after, renames))
 				return false;
@@ -147,6 +151,44 @@ public final class MigrationApplication {
 			frame.setExtendedState(frame.getExtendedState() & ~JFrame.ICONIFIED);
 			frame.toFront();
 			return true;
+		}, () -> {
+			if (projectPanel.get().choose())
+				designerRef.get().openProject(session.level());
+		});
+		designerRef.set(designer);
+		final var workspace = new ProjectWorkspace(session, activity, designer::canDiscardChanges, designer::setProject,
+				message -> JOptionPane.showMessageDialog(frame, message, "Project", JOptionPane.INFORMATION_MESSAGE));
+		final var project = new ProjectPanel(session, workspace, ConnectionCatalog.SESSION);
+		projectPanel.set(project);
+		session.addListener(change -> frame
+				.setTitle(session.project() == null ? NAME : session.project().name() + " - " + NAME));
+		project.compare.addActionListener(event -> NestedTabs.select(tabs, comparison));
+		project.migrations.addActionListener(event -> NestedTabs.select(tabs, schemaPlan));
+		project.design.addActionListener(event -> designer.openProject(session.level()));
+		final var start = ProjectStartPanel.install(tabs, project, Map.ofEntries(
+				Map.entry(ProjectStartPanel.Destination.DATA, directTransfer),
+				Map.entry(ProjectStartPanel.Destination.LEGACY_DATA, dataPlan),
+				Map.entry(ProjectStartPanel.Destination.FILE, fileTransfer),
+				Map.entry(ProjectStartPanel.Destination.MDB, mdbTransfer),
+				Map.entry(ProjectStartPanel.Destination.COMPARE, comparison),
+				Map.entry(ProjectStartPanel.Destination.REPORTS, reports),
+				Map.entry(ProjectStartPanel.Destination.SCHEMA_PLAN, schemaPlan),
+				Map.entry(ProjectStartPanel.Destination.SQL_EDITOR, sqlEditor),
+				Map.entry(ProjectStartPanel.Destination.JOB_EDITOR, jobEditor),
+				Map.entry(ProjectStartPanel.Destination.DRIVERS, drivers)));
+		frame.setContentPane(tabs);
+		// The designer and Gradle change the files while this window is in the
+		// background.
+		tabs.addChangeListener(event -> {
+			if (tabs.getSelectedComponent() == start)
+				project.refresh();
+		});
+		frame.addWindowFocusListener(new WindowAdapter() {
+			@Override
+			public void windowGainedFocus(final WindowEvent event) {
+				if (tabs.getSelectedComponent() == start)
+					project.refresh();
+			}
 		});
 		start.designer.addActionListener(event -> designer.open());
 		openDesigner.addActionListener(event -> designer.open());
@@ -171,8 +213,14 @@ public final class MigrationApplication {
 		frame.setVisible(true);
 		// Drivers downloaded earlier are loaded again; this reads only local files.
 		drivers.loadInstalled();
-		if (schemaXml != null)
-			designer.open(schemaXml);
+		if (argument != null && Files.isDirectory(argument)) {
+			workspace.open(argument);
+		} else if (argument != null) {
+			final var containing = SqlappProject.containing(argument);
+			if (containing != null)
+				workspace.open(containing.folder());
+			designer.open(argument);
+		}
 	}
 
 	/**

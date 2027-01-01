@@ -184,6 +184,8 @@ class SchemaComparisonPanelTest {
 		SwingUtilities.invokeAndWait(() -> {
 			final var panel = new SchemaComparisonPanel();
 			panel.target.setText(design.toString());
+			assertEquals(design.getParent().toFile(), panel.outputChooser(true).getCurrentDirectory());
+			panel.setDraftDirectory(() -> upDir);
 			assertEquals(upDir.toFile(), panel.outputChooser(true).getCurrentDirectory());
 			assertEquals(design.getParent().toFile(), panel.outputChooser(false).getCurrentDirectory());
 		});

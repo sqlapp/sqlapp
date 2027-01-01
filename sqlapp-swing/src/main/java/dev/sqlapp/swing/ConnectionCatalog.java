@@ -64,6 +64,8 @@ final class ConnectionCatalog {
 	private final FolderStore store;
 	private final List<java.lang.ref.WeakReference<Runnable>> listeners = new CopyOnWriteArrayList<>();
 	private Path folder;
+	/** Replaces the remembered folder while a project is open. */
+	private Path projectFolder;
 
 	ConnectionCatalog(final FolderStore store) {
 		this.store = Objects.requireNonNull(store);
@@ -78,13 +80,31 @@ final class ConnectionCatalog {
 	}
 
 	Path folder() {
-		return folder;
+		return projectFolder == null ? folder : projectFolder;
+	}
+
+	/**
+	 * Uses the connections of a project; the folder may be missing until a
+	 * connection is saved. The remembered folder is not changed.
+	 *
+	 * @param value {@code null} to return to the remembered folder
+	 */
+	void setProjectFolder(final Path value) {
+		projectFolder = value == null ? null : value.toAbsolutePath().normalize();
+		changed();
 	}
 
 	void setFolder(final Path value) {
 		if (value != null && !Files.isDirectory(value))
 			throw new IllegalArgumentException("Choose an existing connection folder: " + value);
-		folder = value == null ? null : value.toAbsolutePath().normalize();
+		final Path chosen = value == null ? null : value.toAbsolutePath().normalize();
+		if (projectFolder != null && chosen != null) {
+			// Another folder for this project only, until the next one is opened.
+			projectFolder = chosen;
+			changed();
+			return;
+		}
+		folder = chosen;
 		try {
 			store.save(folder);
 		} catch (final RuntimeException unavailable) {
@@ -96,9 +116,9 @@ final class ConnectionCatalog {
 	/** Connections in the folder, sorted by name; empty without a folder. */
 	List<Entry> entries() {
 		final var entries = new ArrayList<Entry>();
-		if (folder == null || !Files.isDirectory(folder))
+		if (folder() == null || !Files.isDirectory(folder()))
 			return entries;
-		try (Stream<Path> children = Files.list(folder)) {
+		try (Stream<Path> children = Files.list(folder())) {
 			children.filter(Files::isDirectory).sorted().forEach(child -> {
 				final Path file = settingsFile(child);
 				if (file != null)
@@ -126,13 +146,13 @@ final class ConnectionCatalog {
 	 * plain folder names.
 	 */
 	Path newConnectionFile(final String name) {
-		if (folder == null)
+		if (folder() == null)
 			throw new IllegalArgumentException("Choose a connection folder first.");
 		final String trimmed = name == null ? "" : name.trim();
 		if (!NAME.matcher(trimmed).matches())
 			throw new IllegalArgumentException(
 					"Start the connection name with a letter, then use letters, digits, '.', '_' or '-', for example local or sqlserver.");
-		return folder.resolve(trimmed).resolve(FILE_NAME + ".yaml");
+		return folder().resolve(trimmed).resolve(FILE_NAME + ".yaml");
 	}
 
 	/**
