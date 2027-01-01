@@ -101,7 +101,11 @@ final class ColumnNameRules {
 		english("product.name", "productname", "itemname");
 		english("product.category", "productcategory");
 		english("product.price", "price", "unitprice", "productprice");
-		english("product.janCode,product.upcCode", "jancode", "upc", "upccode", "barcode");
+		english("product.janCode,product.upcCode,product.eanCode", "jancode", "upc", "upccode", "ean", "eancode",
+				"barcode");
+		english("address.region", "province", "provincename");
+		english("address.regionCode", "provincecode");
+		english("address.district", "district", "districtname");
 		english("address.building", "address2", "addressline2", "building", "buildingname");
 		english("company.department", "department", "departmentname", "deptname");
 		english("company.nameKana", "companynamekana", "companykana");
@@ -177,6 +181,31 @@ final class ColumnNameRules {
 		japanese(JAPANESE_SUFFIX, "payment.cardHolder", "カード名義", "カード名義人");
 		japanese(JAPANESE_SUFFIX, "payment.cardExpiry", "カード有効期限");
 		japanese(JAPANESE_EXACT, "person.fullName", "名前");
+		// Simplified Chinese. A name without candidates blocks the shorter name in it.
+		japanese(JAPANESE_SUFFIX, "person.fullName", "姓名");
+		japanese(JAPANESE_SUFFIX, "person.birthDate", "出生日期", "生日");
+		japanese(JAPANESE_SUFFIX, "person.jobTitle", "职位", "职务");
+		japanese(JAPANESE_SUFFIX, "internet.email", "邮箱", "邮箱地址", "电子邮件");
+		japanese(JAPANESE_SUFFIX, "internet.url", "网址");
+		japanese(JAPANESE_SUFFIX, "internet.ipAddress", "IP地址");
+		japanese(JAPANESE_SUFFIX, "none", "MAC地址", "网络地址");
+		japanese(JAPANESE_SUFFIX, "phone.mobile", "手机号", "手机号码", "手机");
+		japanese(JAPANESE_SUFFIX, "phone.number,phone.digits", "电话", "电话号码", "联系电话");
+		japanese(JAPANESE_SUFFIX, "address.postalCode", "邮政编码", "邮编");
+		japanese(JAPANESE_SUFFIX, "address.region", "省份");
+		japanese(JAPANESE_SUFFIX, "address.city", "城市");
+		japanese(JAPANESE_SUFFIX, "address.district", "区县");
+		japanese(JAPANESE_SUFFIX, "address.full", "地址");
+		japanese(JAPANESE_SUFFIX, "address.latitude", "纬度");
+		japanese(JAPANESE_SUFFIX, "address.longitude", "经度");
+		japanese(JAPANESE_SUFFIX, "company.name", "公司名称", "企业名称");
+		japanese(JAPANESE_SUFFIX, "company.industry,company.industryCode", "行业");
+		japanese(JAPANESE_SUFFIX, "company.department", "部门", "部门名称");
+		japanese(JAPANESE_SUFFIX, "bank.name", "银行名称", "开户银行", "开户行");
+		japanese(JAPANESE_SUFFIX, "bank.accountNumber", "银行账号", "银行卡号");
+		japanese(JAPANESE_SUFFIX, "bank.accountHolder", "开户名", "账户名");
+		japanese(JAPANESE_SUFFIX, "product.name", "商品名称");
+		japanese(JAPANESE_SUFFIX, "product.category", "商品类别", "商品分类");
 		japanese(JAPANESE_EXACT, "person.fullNameKana", "名前カナ", "フリガナ", "カナ");
 		japanese(JAPANESE_EXACT, "person.lastName", "姓", "名字", "苗字");
 		japanese(JAPANESE_EXACT, "person.firstName", "名");

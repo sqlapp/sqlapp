@@ -3,7 +3,8 @@
 [Data processing](README.md) · [Test-data generation](test-data-generation.md) · [YAML and MVEL reference](generator-reference.md)
 
 The optional `sqlapp-testdata` JAR adds generators for names, email addresses,
-phone numbers, postal addresses, companies and payment cards. Add the JAR, choose
+phone numbers, postal addresses, companies and payment cards for Japan (`ja-JP`), the
+United States (`en-US`) and mainland China (`zh-CN`). Add the JAR, choose
 the language and region, and name a generator in a column rule. Without the JAR
 the data generator works as before.
 
@@ -122,7 +123,7 @@ still belong to the region.
 - `*` stands for any text: `横浜市*` selects all wards of Yokohama, and `10*` the postal
   codes that start with 10.
 - You can filter by `address.postalCode`, `address.regionCode`, `address.region`,
-  `address.city`, `address.town` (`ja-JP` only), `person.lastName`, `person.firstName`,
+  `address.city`, `address.town` (not `en-US`), `address.district` (`zh-CN` only), `person.lastName`, `person.firstName`,
   `person.gender`, `company.industry`, `company.industryCode`, `product.category`,
   `product.name`, `bank.name`, `payment.cardBrand` and, for `ja-JP`, `bank.code`,
   `bank.branchCode` and `bank.branchName`.
@@ -150,42 +151,44 @@ data is written. The message names similar or available values.
 
 ## Generators
 
-| Generator | `ja-JP` | `en-US` | Example |
-|---|---|---|---|
-| `person.fullName` | Yes | Yes | 佐藤 花子, Mary Smith |
-| `person.lastName`, `person.firstName` | Yes | Yes | 佐藤, Mary |
-| `person.fullNameKana`, `person.lastNameKana`, `person.firstNameKana` | Yes | No | サトウ ハナコ |
-| `person.fullNameRoman` | Yes | No | Hanako Sato |
-| `person.gender` | Yes | Yes | MALE, FEMALE |
-| `person.birthDate`, `person.age` | Yes | Yes | 1985-04-12, 41 |
-| `person.jobTitle`, `company.department` | Yes | Yes | 課長, 営業部 |
-| `internet.email` (unique) | Yes | Yes | hanako.sato.0k3f9z@example.com |
-| `internet.userName` (unique) | Yes | Yes | hanako.sato.0k3f9z |
-| `internet.url`, `internet.ipAddress` | Yes | Yes | https://www.example.com/20483751, 192.0.2.10 |
-| `phone.number`, `phone.digits` | Yes | Yes | 03-0123-4567, 212-555-0123 |
-| `phone.mobile`, `phone.mobileDigits` | Yes | No | 090-0123-4567 |
-| `address.postalCode` | Yes | Yes | 162-0062, 10001 |
-| `address.postalCodeDigits` | Yes | No | 1620062 |
-| `address.region`, `address.regionCode` | Yes | Yes | 東京都 and 13, New York and NY |
-| `address.city`, `address.street`, `address.full` | Yes | Yes | 新宿区, 120 Oak Street |
-| `address.town`, `address.houseNumber` | Yes | No | 市谷加賀町, 1-2-3 |
-| `address.regionKana`, `address.cityKana`, `address.townKana` | Yes | No | トウキョウト, シンジュクク, イチガヤカガチョウ |
-| `address.building` | Yes | Yes | 青空マンション 302号室, Apt 302 |
-| `address.latitude`, `address.longitude` | Yes | Yes | 35.7006, 139.7350 |
-| `address.countryCode` | Yes | Yes | JP, US |
-| `company.name` | Yes | Yes | 株式会社青空商事 |
-| `company.nameKana` (without the legal form) | Yes | No | アオゾラショウジ |
-| `company.industry`, `company.industryCode` | Yes | Yes | 卸売業、小売業 and I, Construction and 23 |
-| `product.name`, `product.category`, `product.price` | Yes | Yes | ステンレスボウル, キッチン用品, 1180 |
-| `product.janCode` | Yes | No | 13 digits starting with 20 |
-| `product.upcCode` | No | Yes | 12 digits starting with 4 |
-| `bank.name`, `bank.accountType`, `bank.accountNumber`, `bank.accountHolder` | Yes | Yes | みずほ銀行, 普通, 0123456, サトウ ハナコ |
-| `bank.code`, `bank.nameKana`, `bank.branchCode`, `bank.branchName`, `bank.branchNameKana` | Yes | No | 0001, ミズホ, 004, 丸の内中央支店, マルノウチチユウオウ |
-| `bank.routingNumber` | No | Yes | 9 digits starting with 99 |
-| `payment.cardNumber`, `payment.cardBrand` | Yes | Yes | 4111111111111111, VISA |
-| `payment.maskedCardNumber`, `payment.cardLast4` | Yes | Yes | ************1111, 1111 |
-| `payment.cardHolder`, `payment.cardExpiry` | Yes | Yes | HANAKO SATO, 12/29 |
-| `payment.syntheticCardNumber` (unique) | Yes | Yes | 16 digits starting with 9999 |
+| Generator | `ja-JP` | `en-US` | `zh-CN` | Example |
+|---|---|---|---|---|
+| `person.fullName` | Yes | Yes | Yes | 佐藤 花子, Mary Smith, 王志强 |
+| `person.lastName`, `person.firstName` | Yes | Yes | Yes | 佐藤, Mary |
+| `person.fullNameKana`, `person.lastNameKana`, `person.firstNameKana` | Yes | No | No | サトウ ハナコ |
+| `person.fullNameRoman` | Yes | No | Yes | Hanako Sato |
+| `person.gender` | Yes | Yes | Yes | MALE, FEMALE |
+| `person.birthDate`, `person.age` | Yes | Yes | Yes | 1985-04-12, 41 |
+| `person.jobTitle`, `company.department` | Yes | Yes | Yes | 課長, 営業部 |
+| `internet.email` (unique) | Yes | Yes | Yes | hanako.sato.0k3f9z@example.com |
+| `internet.userName` (unique) | Yes | Yes | Yes | hanako.sato.0k3f9z |
+| `internet.url`, `internet.ipAddress` | Yes | Yes | Yes | https://www.example.com/20483751, 192.0.2.10 |
+| `phone.number`, `phone.digits` | Yes | Yes | Yes | 03-0123-4567, 212-555-0123 |
+| `phone.mobile`, `phone.mobileDigits` | Yes | No | Yes | 090-0123-4567, 15401234567 |
+| `address.postalCode` | Yes | Yes | Yes | 162-0062, 10001 |
+| `address.postalCodeDigits` | Yes | No | No | 1620062 |
+| `address.region`, `address.regionCode` | Yes | Yes | Yes | 東京都 and 13, New York and NY |
+| `address.city`, `address.street`, `address.full` | Yes | Yes | Yes | 新宿区, 120 Oak Street |
+| `address.district` | No | No | Yes | 朝阳区 |
+| `address.town`, `address.houseNumber` | Yes | No | Yes | 市谷加賀町, 1-2-3 |
+| `address.regionKana`, `address.cityKana`, `address.townKana` | Yes | No | No | トウキョウト, シンジュクク, イチガヤカガチョウ |
+| `address.building` | Yes | Yes | Yes | 青空マンション 302号室, Apt 302 |
+| `address.latitude`, `address.longitude` | Yes | Yes | Yes | 35.7006, 139.7350 |
+| `address.countryCode` | Yes | Yes | Yes | JP, US, CN |
+| `company.name` | Yes | Yes | Yes | 株式会社青空商事 |
+| `company.nameKana` (without the legal form) | Yes | No | No | アオゾラショウジ |
+| `company.industry`, `company.industryCode` | Yes | Yes | Yes | 卸売業、小売業 and I, Construction and 23 |
+| `product.name`, `product.category`, `product.price` | Yes | Yes | Yes | ステンレスボウル, キッチン用品, 1180 |
+| `product.janCode` | Yes | No | No | 13 digits starting with 20 |
+| `product.upcCode` | No | Yes | No | 12 digits starting with 4 |
+| `product.eanCode` | No | No | Yes | 13 digits starting with 21 |
+| `bank.name`, `bank.accountType`, `bank.accountNumber`, `bank.accountHolder` | Yes | Yes | Yes | みずほ銀行, 普通, 0123456, サトウ ハナコ |
+| `bank.code`, `bank.nameKana`, `bank.branchCode`, `bank.branchName`, `bank.branchNameKana` | Yes | No | No | 0001, ミズホ, 004, 丸の内中央支店, マルノウチチユウオウ |
+| `bank.routingNumber` | No | Yes | No | 9 digits starting with 99 |
+| `payment.cardNumber`, `payment.cardBrand` | Yes | Yes | Yes | 4111111111111111, VISA |
+| `payment.maskedCardNumber`, `payment.cardLast4` | Yes | Yes | Yes | ************1111, 1111 |
+| `payment.cardHolder`, `payment.cardExpiry` | Yes | Yes | Yes | HANAKO SATO, 12/29 |
+| `payment.syntheticCardNumber` (unique) | Yes | Yes | Yes | 16 digits starting with 9999 |
 
 Only the generators marked unique give a different value for every row of a run.
 Use them for columns with a unique key. An unknown name fails before any data is
@@ -197,7 +200,8 @@ written and lists the available names.
   `example.org`.
 - Japanese phone numbers have a local number that starts with 0, which the
   numbering plan does not assign. United States numbers use 555-0100 to 555-0199,
-  the range for fictional use.
+  the range for fictional use. Chinese landline numbers have a local number that starts
+  with 0, and mobile numbers the prefix 154, which is not assigned to an operator.
 - `payment.cardNumber` picks one of a few numbers that payment services publish for
   tests. `payment.syntheticCardNumber` passes the check digit test but belongs to no
   card brand, so a brand check rejects it.
@@ -208,10 +212,11 @@ written and lists the available names.
 - Banks are real. For `ja-JP` the branches and codes are real too, and the kana is
   written as in bank transfer files. The account number and its holder are random, so an
   account number can exist by coincidence. **Never send generated bank data to a real
-  payment system.** The routing number for `en-US` belongs to no bank.
+  payment system.** The routing number for `en-US` and the account
+  number for `zh-CN`, which starts with 9999, belong to no bank.
 - URLs use the reserved domains, and IP addresses the networks for documentation.
 - Coordinates are the centre of the town for `ja-JP`, or of the city where the town is
-  unknown, and of the ZIP code area for `en-US`. They do not point to the house.
+  unknown, of the ZIP code area for `en-US`, and of the district for `zh-CN`. They do not point to the house.
 - A product always has the same price and code. The codes use the range for internal use
   in a company, so they belong to no product on sale.
 - Job titles suit the age: nobody is a 部長 before 42.
@@ -223,15 +228,19 @@ written and lists the available names.
   random, so an address can exist. Do not send mail to generated addresses.
 
 The industries are the divisions of the Japan Standard Industrial Classification (2023)
-for `ja-JP` and the sectors of NAICS 2022 for `en-US`, without public administration.
+for `ja-JP`, the sectors of NAICS 2022 for `en-US` and the sections of GB/T 4754-2017 for
+`zh-CN`, without public administration.
 The company name suits the industry: 株式会社青空建設 is in 建設業. Official names have up
 to 72 characters; use `company.industryCode` for a short column.
 
-Each locale has 1,000 family names and 1,000 given names (500 male, 500 female).
+Each locale has 1,000 given names (500 male, 500 female). `ja-JP` and `en-US` have 1,000
+family names. `zh-CN` has 280, and common ones such as 王 and 李 occur more often.
 `ja-JP` has about 116,000 places in all 47 prefectures, and `en-US` about 23,000 in all
 50 states and Washington, D.C. The area code of a phone number belongs to the city. For
-some smaller cities in the United States it is the one of the nearest known city. All entries
-are equally likely, so the data is not a statistical sample of a population.
+some smaller cities in the United States it is the one of the nearest known city. `zh-CN` has about 36,000 towns
+and subdistricts in all 31 provincial regions of mainland China, with the postal code of
+the district. Hong Kong, Macao and Taiwan use other postal and telephone systems and are
+not included. Most entries are equally likely, so the data is not a statistical sample of a population.
 Family names such as `O'Brien` contain an apostrophe, as real data does. The
 [module README](../../sqlapp-testdata/README.md#data-sources) lists the data sources.
 

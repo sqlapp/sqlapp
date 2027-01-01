@@ -3,7 +3,8 @@
 [データ処理](README.md) · [テストデータ生成](test-data-generation.md) · [YAML・MVEL リファレンス](generator-reference.md)
 
 任意で追加できる `sqlapp-testdata` のJARは、氏名、メールアドレス、電話番号、住所、会社名、
-支払いカードのジェネレーターを提供します。JARを追加し、言語と地域を選び、カラムのルールに
+支払いカードのジェネレーターを提供します。日本（`ja-JP`）、米国（`en-US`）、中国本土（`zh-CN`）の
+データがあります。JARを追加し、言語と地域を選び、カラムのルールに
 ジェネレーター名を書くだけで使えます。JARがない場合、データ生成の動作は従来と変わりません。
 
 ## クイックスタート {#quick-start}
@@ -120,7 +121,7 @@ columns:
 - `*` は任意の文字列を表します。`横浜市*` は横浜市のすべての区、`10*` は10で始まる郵便番号を
   選びます。
 - 絞り込みに使えるのは、`address.postalCode`、`address.regionCode`、`address.region`、
-  `address.city`、`address.town`（`ja-JP` のみ）、`person.lastName`、`person.firstName`、
+  `address.city`、`address.town`（`en-US` 以外）、`address.district`（`zh-CN` のみ）、`person.lastName`、`person.firstName`、
   `person.gender`、`company.industry`、`company.industryCode`、`product.category`、
   `product.name`、`bank.name`、`payment.cardBrand` です。`ja-JP` では、`bank.code`、
   `bank.branchCode`、`bank.branchName` も使えます。
@@ -149,42 +150,44 @@ tasks.named('generateData') {
 
 ## ジェネレーター {#generators}
 
-| ジェネレーター | `ja-JP` | `en-US` | 例 |
-|---|---|---|---|
-| `person.fullName` | あり | あり | 佐藤 花子、Mary Smith |
-| `person.lastName`, `person.firstName` | あり | あり | 佐藤、Mary |
-| `person.fullNameKana`, `person.lastNameKana`, `person.firstNameKana` | あり | なし | サトウ ハナコ |
-| `person.fullNameRoman` | あり | なし | Hanako Sato |
-| `person.gender` | あり | あり | MALE、FEMALE |
-| `person.birthDate`, `person.age` | あり | あり | 1985-04-12、41 |
-| `person.jobTitle`, `company.department` | あり | あり | 課長、営業部 |
-| `internet.email`（一意） | あり | あり | hanako.sato.0k3f9z@example.com |
-| `internet.userName`（一意） | あり | あり | hanako.sato.0k3f9z |
-| `internet.url`, `internet.ipAddress` | あり | あり | https://www.example.com/20483751、192.0.2.10 |
-| `phone.number`, `phone.digits` | あり | あり | 03-0123-4567、212-555-0123 |
-| `phone.mobile`, `phone.mobileDigits` | あり | なし | 090-0123-4567 |
-| `address.postalCode` | あり | あり | 162-0062、10001 |
-| `address.postalCodeDigits` | あり | なし | 1620062 |
-| `address.region`, `address.regionCode` | あり | あり | 東京都と13、New YorkとNY |
-| `address.city`, `address.street`, `address.full` | あり | あり | 新宿区、120 Oak Street |
-| `address.town`, `address.houseNumber` | あり | なし | 市谷加賀町、1-2-3 |
-| `address.regionKana`, `address.cityKana`, `address.townKana` | あり | なし | トウキョウト、シンジュクク、イチガヤカガチョウ |
-| `address.building` | あり | あり | 青空マンション 302号室、Apt 302 |
-| `address.latitude`, `address.longitude` | あり | あり | 35.7006、139.7350 |
-| `address.countryCode` | あり | あり | JP、US |
-| `company.name` | あり | あり | 株式会社青空商事 |
-| `company.nameKana`（法人格は含まない） | あり | なし | アオゾラショウジ |
-| `company.industry`, `company.industryCode` | あり | あり | 卸売業、小売業とI、Constructionと23 |
-| `product.name`, `product.category`, `product.price` | あり | あり | ステンレスボウル、キッチン用品、1180 |
-| `product.janCode` | あり | なし | 20で始まる13桁 |
-| `product.upcCode` | なし | あり | 4で始まる12桁 |
-| `bank.name`, `bank.accountType`, `bank.accountNumber`, `bank.accountHolder` | あり | あり | みずほ銀行、普通、0123456、サトウ ハナコ |
-| `bank.code`, `bank.nameKana`, `bank.branchCode`, `bank.branchName`, `bank.branchNameKana` | あり | なし | 0001、ミズホ、004、丸の内中央支店、マルノウチチユウオウ |
-| `bank.routingNumber` | なし | あり | 99で始まる9桁 |
-| `payment.cardNumber`, `payment.cardBrand` | あり | あり | 4111111111111111、VISA |
-| `payment.maskedCardNumber`, `payment.cardLast4` | あり | あり | ************1111、1111 |
-| `payment.cardHolder`, `payment.cardExpiry` | あり | あり | HANAKO SATO、12/29 |
-| `payment.syntheticCardNumber`（一意） | あり | あり | 9999で始まる16桁 |
+| ジェネレーター | `ja-JP` | `en-US` | `zh-CN` | 例 |
+|---|---|---|---|---|
+| `person.fullName` | あり | あり | あり | 佐藤 花子、Mary Smith、王志强 |
+| `person.lastName`, `person.firstName` | あり | あり | あり | 佐藤、Mary |
+| `person.fullNameKana`, `person.lastNameKana`, `person.firstNameKana` | あり | なし | なし | サトウ ハナコ |
+| `person.fullNameRoman` | あり | なし | あり | Hanako Sato |
+| `person.gender` | あり | あり | あり | MALE、FEMALE |
+| `person.birthDate`, `person.age` | あり | あり | あり | 1985-04-12、41 |
+| `person.jobTitle`, `company.department` | あり | あり | あり | 課長、営業部 |
+| `internet.email`（一意） | あり | あり | あり | hanako.sato.0k3f9z@example.com |
+| `internet.userName`（一意） | あり | あり | あり | hanako.sato.0k3f9z |
+| `internet.url`, `internet.ipAddress` | あり | あり | あり | https://www.example.com/20483751、192.0.2.10 |
+| `phone.number`, `phone.digits` | あり | あり | あり | 03-0123-4567、212-555-0123 |
+| `phone.mobile`, `phone.mobileDigits` | あり | なし | あり | 090-0123-4567、15401234567 |
+| `address.postalCode` | あり | あり | あり | 162-0062、10001 |
+| `address.postalCodeDigits` | あり | なし | なし | 1620062 |
+| `address.region`, `address.regionCode` | あり | あり | あり | 東京都と13、New YorkとNY |
+| `address.city`, `address.street`, `address.full` | あり | あり | あり | 新宿区、120 Oak Street |
+| `address.district` | なし | なし | あり | 朝阳区 |
+| `address.town`, `address.houseNumber` | あり | なし | あり | 市谷加賀町、1-2-3 |
+| `address.regionKana`, `address.cityKana`, `address.townKana` | あり | なし | なし | トウキョウト、シンジュクク、イチガヤカガチョウ |
+| `address.building` | あり | あり | あり | 青空マンション 302号室、Apt 302 |
+| `address.latitude`, `address.longitude` | あり | あり | あり | 35.7006、139.7350 |
+| `address.countryCode` | あり | あり | あり | JP、US、CN |
+| `company.name` | あり | あり | あり | 株式会社青空商事 |
+| `company.nameKana`（法人格は含まない） | あり | なし | なし | アオゾラショウジ |
+| `company.industry`, `company.industryCode` | あり | あり | あり | 卸売業、小売業とI、Constructionと23 |
+| `product.name`, `product.category`, `product.price` | あり | あり | あり | ステンレスボウル、キッチン用品、1180 |
+| `product.janCode` | あり | なし | なし | 20で始まる13桁 |
+| `product.upcCode` | なし | あり | なし | 4で始まる12桁 |
+| `product.eanCode` | なし | なし | あり | 21で始まる13桁 |
+| `bank.name`, `bank.accountType`, `bank.accountNumber`, `bank.accountHolder` | あり | あり | あり | みずほ銀行、普通、0123456、サトウ ハナコ |
+| `bank.code`, `bank.nameKana`, `bank.branchCode`, `bank.branchName`, `bank.branchNameKana` | あり | なし | なし | 0001、ミズホ、004、丸の内中央支店、マルノウチチユウオウ |
+| `bank.routingNumber` | なし | あり | なし | 99で始まる9桁 |
+| `payment.cardNumber`, `payment.cardBrand` | あり | あり | あり | 4111111111111111、VISA |
+| `payment.maskedCardNumber`, `payment.cardLast4` | あり | あり | あり | ************1111、1111 |
+| `payment.cardHolder`, `payment.cardExpiry` | あり | あり | あり | HANAKO SATO、12/29 |
+| `payment.syntheticCardNumber`（一意） | あり | あり | あり | 9999で始まる16桁 |
 
 1回の実行で行ごとに異なる値になるのは、「一意」と書いたジェネレーターだけです。一意キーの
 あるカラムにはこれらを使ってください。未知の名前は、データを書き込む前にエラーになり、
@@ -196,6 +199,7 @@ tasks.named('generateData') {
   使います。
 - 日本の電話番号は、市内局番以降が0で始まります。番号計画ではこの番号は割り当てられません。
   米国の番号は、架空の用途のための範囲である555-0100から555-0199を使います。
+  中国の固定電話は市内番号が0で始まり、携帯電話は事業者に割り当てられていない154で始まります。
 - `payment.cardNumber` は、決済サービスがテスト用に公開している少数の番号から選びます。
   `payment.syntheticCardNumber` はチェックディジットの検査には通りますが、どのカードブランドにも
   属さないため、ブランドの検査では拒否されます。
@@ -204,10 +208,11 @@ tasks.named('generateData') {
   （PCI DSS）が承認後の保存を禁じているため、セキュリティコードはありません。
 - 銀行は実在のものです。`ja-JP` では支店とコードも実在のもので、カナは振込データの表記です。口座番号と
   名義は無作為に作るため、口座番号が偶然実在することはあります。**生成した銀行のデータを、実際の決済
-  システムに送らないでください。** `en-US` のルーティング番号は、どの銀行のものでもありません。
+  システムに送らないでください。** `en-US` のルーティング番号と、9999で始まる
+  `zh-CN` の口座番号は、どの銀行のものでもありません。
 - URLには予約済みのドメイン、IPアドレスには文書用のネットワークを使います。
 - 緯度と経度は、`ja-JP` では町域の中心（分からない場合は市区町村の中心）、`en-US` では郵便番号の区域の
-  中心です。建物の位置ではありません。
+  中心、`zh-CN` では区・県の中心です。建物の位置ではありません。
 - 同じ商品の価格とコードは、常に同じです。コードには社内用の番号帯を使うため、市販の商品とは重なりません。
 - 役職は年齢に合います。たとえば、42歳未満の部長はいません。
 - 年齢は `baseTime` の日（指定がなければ今日）の時点のもので、生年月日と一致します。同じ日付を再現する
@@ -217,13 +222,16 @@ tasks.named('generateData') {
 - 郵便番号、都道府県・州、市区町村は実在し、互いに対応します。番地はランダムなので、住所が
   実在することがあります。生成した住所に郵便物を送らないでください。
 
-業種は、`ja-JP` が日本標準産業分類（令和5年7月告示）の大分類、`en-US` がNAICS 2022のセクターです。
-公務は含みません。会社名は業種に合います。たとえば、株式会社青空建設は建設業です。正式名称は最長で
+業種は、`ja-JP` が日本標準産業分類（令和5年7月告示）の大分類、`en-US` がNAICS 2022のセクター、
+`zh-CN` がGB/T 4754-2017の門類です。公務は含みません。会社名は業種に合います。たとえば、株式会社青空建設は建設業です。正式名称は最長で
 72文字あるため、短いカラムには `company.industryCode` を使ってください。
 
-どちらのロケールにも、1000件の姓と1000件の名（男女各500件）があります。場所は、`ja-JP` が
+どのロケールにも、1000件の名（男女各500件）があります。姓は `ja-JP` と `en-US` が1000件、`zh-CN` が
+280件で、王や李のような多い姓ほどよく出ます。場所は、`ja-JP` が
 47都道府県すべての約11万6千件、`en-US` が50州とワシントンD.C.の約2万3千件です。電話番号の市外局番は
-市区町村に対応します。米国の一部の小さな市では、番号が分かっている最も近い市のものを使います。どの項目も同じ確率で選ばれるため、人口の統計的な標本ではありません。
+市区町村に対応します。米国の一部の小さな市では、番号が分かっている最も近い市のものを使います。
+`zh-CN` は中国本土の31の省級地域すべての約3万6千の鎮や街道で、郵便番号は区・県のものです。香港、
+マカオ、台湾は郵便と電話の制度が異なるため、含みません。ほとんどの項目は同じ確率で選ばれるため、人口の統計的な標本ではありません。
 `O'Brien` のように、実際のデータと同じくアポストロフィを含む姓もあります。データの出典は
 [モジュールのREADME](../../sqlapp-testdata/README.md#data-sources)にあります。
 

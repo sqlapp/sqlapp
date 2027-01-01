@@ -1,8 +1,8 @@
 # sqlapp-testdata
 
 Optional test data for the sqlapp data generator: names, email addresses, phone
-numbers, postal addresses, companies and payment card numbers for `ja-JP` and
-`en-US`. Put the JAR on the runtime class path and use a `generator` in a column rule:
+numbers, postal addresses, companies and payment card numbers for `ja-JP`,
+`en-US` and `zh-CN`. Put the JAR on the runtime class path and use a `generator` in a column rule:
 
 ```yaml
 name: CUSTOMERS
@@ -58,4 +58,15 @@ The files are in `src/main/resources/dev/sqlapp/testdata`.
   銀行 and 支店 were added to the names.
 - `en-US/banks.tsv` holds the banks with the most offices from the
   [BankFind data](https://api.fdic.gov/banks/docs/) of the FDIC, as of 2027-01-01.
+- `zh-CN/addresses.tsv` combines the divisions of
+  [modood/Administrative-divisions-of-China](https://github.com/modood/Administrative-divisions-of-China)
+  (WTFPL), the postal codes and coordinates of the districts from
+  [Wikidata](https://www.wikidata.org/) (CC0), and the area codes of
+  [libphonenumber](https://github.com/google/libphonenumber) (Apache License 2.0),
+  completed from Wikidata, as of 2027-01-02. Districts without a postal code or
+  coordinates, and units that are no town or subdistrict, are left out.
+- The industries in `zh-CN/company-industries.tsv` are the sections of
+  [GB/T 4754-2017](https://www.stats.gov.cn/). The readings in pinyin come from the
+  [Unihan database](https://www.unicode.org/charts/unihan.html), with the usual readings
+  for family names.
 - The Japanese names and all other lists were written for this module.

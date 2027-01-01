@@ -94,6 +94,18 @@ class ColumnNameRulesTest {
 		assertEquals("bank.branchName", japanese.inferGenerator(branch).orElse("-"));
 	}
 
+	@ParameterizedTest
+	@CsvSource({ "客户,姓名,50,person.fullName", "客户,手机号,11,phone.mobile", "客户,联系电话,20,phone.number",
+			"客户,邮箱地址,100,internet.email", "客户,出生日期,10,person.birthDate", "门店,详细地址,200,address.full",
+			"门店,邮编,6,address.postalCode", "门店,区县,50,address.district", "日志,IP地址,50,internet.ipAddress",
+			"日志,MAC地址,50,-", "供应商,公司名称,50,company.name", "供应商,开户银行,50,bank.name",
+			"SHOPS,PROVINCE,20,address.region", "SHOPS,DISTRICT,20,address.district", "商品,商品名称,50,product.name" })
+	void suggestsGeneratorsForChineseNames(final String table, final String name, final long length,
+			final String expected) {
+		assertEquals(expected, new ChineseTestDataProvider().inferGenerator(column(new Table(table), name, length))
+				.orElse("-"));
+	}
+
 	@Test
 	void suggestsPricesOnlyNextToTheProduct() {
 		final Table products = new Table("PRODUCTS");

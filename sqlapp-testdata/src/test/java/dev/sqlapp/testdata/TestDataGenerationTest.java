@@ -166,6 +166,8 @@ class TestDataGenerationTest {
 	void theConfigurationLocaleWinsOverTheCommandLocale() throws Exception {
 		assertTrue(csv("a", "en-US", 1L, config("ja-JP", "ZIP_CODE=address.postalCode")).get(1)
 				.matches(".*\\d{3}-\\d{4}.*"));
+		assertTrue(csv("zh", "zh", 1L, config(null, "ZIP_CODE=address.postalCode", "PREF=address.countryCode"))
+				.get(1).contains("CN"));
 		assertTrue(csv("b", "en-US", 1L, config(null, "ZIP_CODE=address.postalCode")).get(1)
 				.matches(".*(?<![\\d-])\\d{5}(?![\\d-]).*"));
 	}
@@ -327,7 +329,7 @@ class TestDataGenerationTest {
 		assertTrue(name.contains("person.fullNameKana") && name.contains("person.fullName,"), name);
 		final String locale = assertThrows(RuntimeException.class,
 				() -> csv("a", null, null, config("en-GB", "NAME=person.fullName"))).toString();
-		assertTrue(locale.contains("en-GB") && locale.contains("en-US, ja-JP"), locale);
+		assertTrue(locale.contains("en-GB") && locale.contains("en-US, ja-JP, zh-CN"), locale);
 		assertFalse(Files.exists(directory.resolve("a/CUSTOMERS.csv")));
 	}
 }

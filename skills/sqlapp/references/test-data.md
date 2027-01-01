@@ -91,7 +91,7 @@ queries:
 
 For realistic names, addresses, email addresses or card numbers, add
 `dev.sqlapp:sqlapp-testdata` to the `runtimeClasspath` of the tasks, set
-`dataLocale = 'ja-JP'` or `'en-US'`, and use for example `generator: person.fullName`,
+`dataLocale = 'ja-JP'`, `'en-US'` or `'zh-CN'`, and use for example `generator: person.fullName`,
 `internet.email` or `address.postalCode` instead of `nextValue`. The values of one row
 belong together. To use only some regions, add for example
 `filter: { address.region: [東京都] }` to the table. See [realistic test data](https://sqlapp.dev/docs/data/realistic-test-data.html).

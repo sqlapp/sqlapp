@@ -43,7 +43,12 @@ class TestDataProviderTest {
 	private static final int ROWS = 20_000;
 
 	static List<AbstractTestDataProvider<?>> providers() {
-		return List.of(new JapaneseTestDataProvider(), new UsEnglishTestDataProvider());
+		return List.of(new JapaneseTestDataProvider(), new UsEnglishTestDataProvider(),
+				new ChineseTestDataProvider());
+	}
+
+	private static String directory(final TestDataProvider provider) {
+		return provider.getLocale().toLanguageTag() + "/";
 	}
 
 	private static TestDataRow row(final AbstractTestDataProvider<?> provider, final int index) {
@@ -91,6 +96,41 @@ class TestDataProviderTest {
 			assertEquals(phone.replace("-", ""), row.get("phone.digits"));
 			assertTrue(row.get("phone.mobile").toString().matches("0[789]0-0\\d{3}-\\d{4}"));
 		}
+	}
+
+	@Test
+	void chineseValuesAreConsistentAndUseUnassignedNumbers() {
+		final List<String[]> addresses = TsvResource.read("zh-CN/addresses.tsv");
+		assertEquals(36_123, addresses.size());
+		assertEquals(31, addresses.stream().map(a -> a[1]).distinct().count());
+		for (final String[] a : addresses) {
+			assertTrue(a.length == 9 && a[0].matches("\\d{6}") && a[6].matches("010|02\\d|0[3-9]\\d\\d"),
+					() -> String.join(" ", a));
+			final double latitude = Double.parseDouble(a[7]);
+			final double longitude = Double.parseDouble(a[8]);
+			assertTrue(latitude > 3 && latitude < 54 && longitude > 73 && longitude < 136, () -> String.join(" ", a));
+		}
+		TsvResource.read("zh-CN/last-names.tsv").forEach(n -> assertTrue(n[1].matches("[a-z]+"), n[0]));
+		TsvResource.read("zh-CN/first-names.tsv").forEach(n -> assertTrue(n[1].matches("[a-z]+"), n[0]));
+		for (int i = 0; i < 2000; i++) {
+			final TestDataRow row = row(new ChineseTestDataProvider(), i);
+			final String phone = row.get("phone.number").toString();
+			assertTrue(phone.matches("0\\d{2}-0\\d{7}|0\\d{3}-0\\d{6}"), phone);
+			assertTrue(row.get("phone.mobile").toString().matches("154\\d{8}"));
+			final String account = row.get("bank.accountNumber").toString();
+			assertTrue(account.startsWith("9999"));
+			assertEquals(account.charAt(18) - '0', AbstractRow.luhnCheckDigit(account.substring(0, 18)));
+			final String full = row.get("address.full").toString();
+			assertTrue(full.startsWith(row.get("address.region").toString())
+					&& full.contains(row.get("address.district").toString())
+					&& full.endsWith(row.get("address.street").toString()), full);
+			assertEquals(row.get("person.lastName").toString() + row.get("person.firstName"), row.get("person.fullName"));
+		}
+		final TestDataProvider chaoyang = new ChineseTestDataProvider().filter(new TestDataFilter(
+				Map.of("address.city", List.of("北京市"), "address.district", List.of("朝阳区"))));
+		assertTrue(values(chaoyang, "address.full").stream()
+				.allMatch(a -> a.toString().startsWith("北京市朝阳区")));
+		assertTrue(values(chaoyang, "phone.number").stream().allMatch(p -> p.toString().startsWith("010-0")));
 	}
 
 	@Test
@@ -195,10 +235,9 @@ class TestDataProviderTest {
 	@Test
 	void companyNamesFitTheDeclaredLengthInEveryCombination() {
 		for (final AbstractTestDataProvider<?> provider : providers()) {
-			final boolean japan = provider instanceof JapaneseTestDataProvider;
-			int length = japan ? 0 : 2; // the spaces
+			int length = provider instanceof UsEnglishTestDataProvider ? 2 : 0; // the spaces
 			for (final String part : List.of("brand", "industry", "legalForm")) {
-				final String directory = japan ? "ja-JP/" : "en-US/";
+				final String directory = directory(provider);
 				final List<String> words = part.equals("industry")
 						? TsvResource.read(directory + "company-industries.tsv").stream().map(r -> r[2]).toList()
 						: TsvResource.read(directory + "company-words.tsv", part);
@@ -303,12 +342,12 @@ class TestDataProviderTest {
 
 	@Test
 	void productsHaveOnePriceAndAValidCodeForInternalUse() {
-		for (final String locale : List.of("ja-JP", "en-US")) {
+		for (final String locale : List.of("ja-JP", "en-US", "zh-CN")) {
 			final List<String[]> products = TsvResource.read(locale + "/products.tsv");
 			assertEquals(products.size(), products.stream().map(p -> p[3]).distinct().count());
 			for (final String[] p : products) {
 				assertTrue(p[2].matches(locale.equals("ja-JP") ? "[1-9]\\d+" : "\\d+\\.\\d{2}"), p[2]);
-				assertTrue(p[3].matches(locale.equals("ja-JP") ? "2\\d{12}" : "4\\d{11}"), p[3]);
+				assertTrue(p[3].matches(!locale.equals("en-US") ? "2\\d{12}" : "4\\d{11}"), p[3]);
 				int sum = 0;
 				for (int i = 0; i < p[3].length(); i++) {
 					sum += (p[3].charAt(p[3].length() - 1 - i) - '0') * (i % 2 == 0 ? 1 : 3);
@@ -337,8 +376,8 @@ class TestDataProviderTest {
 						java.time.format.DateTimeFormatter.ofPattern("MM/yy"));
 				assertTrue(!expiry.isBefore(java.time.YearMonth.of(2027, 1))
 						&& !expiry.isAfter(java.time.YearMonth.of(2031, 12)), expiry.toString());
-				assertEquals(row.get(provider instanceof JapaneseTestDataProvider ? "person.fullNameRoman"
-						: "person.fullName").toString().toUpperCase(java.util.Locale.ROOT), row.get("payment.cardHolder"));
+				assertEquals(row.get(provider instanceof UsEnglishTestDataProvider ? "person.fullName"
+						: "person.fullNameRoman").toString().toUpperCase(java.util.Locale.ROOT), row.get("payment.cardHolder"));
 			}
 		}
 	}
@@ -348,10 +387,11 @@ class TestDataProviderTest {
 		for (final AbstractTestDataProvider<?> provider : providers()) {
 			final boolean japan = provider instanceof JapaneseTestDataProvider;
 			final List<String[]> industries = TsvResource
-					.read((japan ? "ja-JP" : "en-US") + "/company-industries.tsv");
+					.read(directory(provider) + "company-industries.tsv");
+			final int count = japan ? 17 : provider instanceof ChineseTestDataProvider ? 18 : 19;
 			assertTrue(industries.stream().allMatch(r -> r.length == (japan ? 4 : 3)));
-			assertEquals(japan ? 17 : 19, industries.stream().map(r -> r[0]).distinct().count());
-			assertEquals(japan ? 17 : 19, values(provider, "company.industry").size());
+			assertEquals(count, industries.stream().map(r -> r[0]).distinct().count());
+			assertEquals(count, values(provider, "company.industry").size());
 			for (int i = 0; i < 500; i++) {
 				final TestDataRow row = row(provider, i);
 				final String name = row.get("company.name").toString();
