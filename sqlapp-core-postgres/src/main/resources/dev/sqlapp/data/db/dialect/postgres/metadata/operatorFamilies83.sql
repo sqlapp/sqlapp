@@ -7,52 +7,25 @@ SELECT
   , am.amname
   , opn.nspname AS operator_schema
   , op.oprname AS operator_name
-  , CASE
-      WHEN lt.typelem <> 0 AND lt.typlen = -1 THEN 'ARRAY'
-      WHEN lt.typbasetype IN (1186) then /*interval*/
-        CASE ((lt.typtypmod)>>16)
-    	  WHEN 32767 then 'interval'
-    	  WHEN 4 then 'interval year'
-    	  WHEN 2 then 'interval month'
-    	  WHEN 8 then 'interval day'
-    	  WHEN 6 then 'interval year to month'
-    	  WHEN 8 then 'interval day'
-    	  WHEN 1024 then 'interval hour'
-    	  WHEN 1032 then 'interval day to hour'
-    	  WHEN 2048 then 'interval minute'
-    	  WHEN 3072 then 'interval hour to minute'
-    	  WHEN 3080 then 'interval day to minute'
-    	  WHEN 4096 then 'interval second'
-    	  WHEN 6144 then 'interval minute to second'
-    	  WHEN 7168 then 'interval hour to second'
-    	  WHEN 7176 then 'interval day to second'
-    	  ELSE 'interval'
-        END
-    ELSE lt.typname
-    END AS left_type
-  , CASE
-      WHEN rt.typelem <> 0 AND rt.typlen = -1 THEN 'ARRAY'
-      WHEN rt.typbasetype IN (1186) then /*interval*/
-        CASE ((rt.typtypmod)>>16)
-    	  WHEN 32767 then 'interval'
-    	  WHEN 4 then 'interval year'
-    	  WHEN 2 then 'interval month'
-    	  WHEN 8 then 'interval day'
-    	  WHEN 6 then 'interval year to month'
-    	  WHEN 8 then 'interval day'
-    	  WHEN 1024 then 'interval hour'
-    	  WHEN 1032 then 'interval day to hour'
-    	  WHEN 2048 then 'interval minute'
-    	  WHEN 3072 then 'interval hour to minute'
-    	  WHEN 3080 then 'interval day to minute'
-    	  WHEN 4096 then 'interval second'
-    	  WHEN 6144 then 'interval minute to second'
-    	  WHEN 7168 then 'interval hour to second'
-    	  WHEN 7176 then 'interval day to second'
-    	  ELSE 'interval'
-        END
-    ELSE rt.typname
-    END AS right_type
+  , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN COALESCE(e.typname, t.typname)
+        ELSE quote_ident(n.nspname) || '.' || quote_ident(COALESCE(e.typname, t.typname)) END
+        || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
+      FROM pg_catalog.pg_type t
+      INNER JOIN pg_catalog.pg_namespace n
+        ON (t.typnamespace=n.oid)
+      LEFT OUTER JOIN pg_catalog.pg_type e
+        ON (t.typelem=e.oid AND t.typlen=-1 AND e.typarray=t.oid)
+      WHERE t.oid=amop.amoplefttype) AS left_type
+  , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN COALESCE(e.typname, t.typname)
+        ELSE quote_ident(n.nspname) || '.' || quote_ident(COALESCE(e.typname, t.typname)) END
+        || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
+      FROM pg_catalog.pg_type t
+      INNER JOIN pg_catalog.pg_namespace n
+        ON (t.typnamespace=n.oid)
+      LEFT OUTER JOIN pg_catalog.pg_type e
+        ON (t.typelem=e.oid AND t.typlen=-1 AND e.typarray=t.oid)
+      WHERE t.oid=amop.amoprighttype) AS right_type
+  , CASE WHEN amop.amoplefttype = opc.opcintype AND amop.amoprighttype = opc.opcintype THEN 0 ELSE 1 END AS other_types
 FROM pg_catalog.pg_opclass opc
 INNER JOIN pg_catalog.pg_namespace ocn
   ON (opc.opcnamespace=ocn.oid)
@@ -66,11 +39,21 @@ INNER JOIN pg_catalog.pg_operator op
   ON (amop.amopopr = op.oid)
 INNER JOIN pg_catalog.pg_namespace opn
   ON (op.oprnamespace=opn.oid)
-INNER JOIN pg_catalog.pg_type lt
-  ON (amop.amoplefttype=lt.oid)
-INNER JOIN pg_catalog.pg_type rt
-  ON (amop.amoprighttype=rt.oid)
 WHERE 1=1
+  /* The members of this class. A server may bind a member to the family only: take
+     it when no other class can own it, or when its types are those of the class. */
+  AND (EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+      WHERE d.classid = CAST('pg_catalog.pg_amop' AS regclass)
+        AND d.objid = amop.oid
+        AND d.refclassid = CAST('pg_catalog.pg_opclass' AS regclass)
+        AND d.refobjid = opc.oid)
+    OR (NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+      WHERE d.classid = CAST('pg_catalog.pg_amop' AS regclass)
+        AND d.objid = amop.oid
+        AND d.refclassid = CAST('pg_catalog.pg_opclass' AS regclass))
+      AND ((amop.amoplefttype = opc.opcintype AND amop.amoprighttype = opc.opcintype)
+        OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_opclass other
+          WHERE other.opcfamily = opc.opcfamily AND other.oid <> opc.oid))))
   /*if isNotEmpty(schemaName) */
   AND ocn.nspname IN /*schemaName*/('%')
   /*end*/

@@ -44,6 +44,13 @@ import dev.sqlapp.jdbc.sql.node.SqlNode;
  */
 public class Postgres83OperatorClassReader extends OperatorClassReader {
 
+	/** Specifics key: the type stored in the index, when it is not the input type. */
+	public static final String STORAGE_TYPE = "STORAGE_TYPE";
+	/** Specifics key: an index method that {@code IndexType} does not have, such as spgist. */
+	public static final String INDEX_METHOD = "INDEX_METHOD";
+	/** Specifics key of a member: its two types, when they are not the input type of the class. */
+	public static final String MEMBER_TYPES = "MEMBER_TYPES";
+
 	protected Postgres83OperatorClassReader(Dialect dialect) {
 		super(dialect);
 	}
@@ -74,7 +81,14 @@ public class Postgres83OperatorClassReader extends OperatorClassReader {
 		obj.setDialect(this.getDialect());
 		obj.setIndexType(getString(rs, "index_type"));
 		obj.setDefault(rs.getBoolean("operator_default"));
+		if (obj.getIndexType() == null) {
+			obj.getSpecifics().put(INDEX_METHOD, getString(rs, "index_type"));
+		}
 		obj.setDataTypeName(getString(rs, "data_type"));
+		String storage = getString(rs, "storage_type");
+		if (storage != null) {
+			obj.getSpecifics().put(STORAGE_TYPE, storage);
+		}
 		return obj;
 	}
 

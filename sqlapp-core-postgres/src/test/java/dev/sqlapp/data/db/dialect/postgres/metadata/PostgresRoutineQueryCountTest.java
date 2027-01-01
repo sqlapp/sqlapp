@@ -45,7 +45,7 @@ class PostgresRoutineQueryCountTest {
 			Fixture families = new Fixture(count);
 			assertEquals(count, configured(new Postgres83FunctionFamilyReader(DialectHolder.postgreSQL150))
 					.doGetAll(families.connection(), new ParametersContext(), version()).size());
-			assertEquals(2, families.queries.size(), "families, rows=" + count);
+			assertEquals(1, families.queries.size(), "families, rows=" + count);
 			Fixture privileges = new Fixture(count);
 			assertEquals(count, configured(new PostgresRoutinePrivilegeReader(DialectHolder.postgreSQL150))
 					.doGetAll(privileges.connection(), new ParametersContext(), version()).size());
@@ -164,7 +164,7 @@ class PostgresRoutineQueryCountTest {
 									if (!m.getName().equals("executeQuery"))
 										return defaultValue(m.getReturnType());
 									queries.add(sql);
-									boolean types = sql.contains("FROM pg_catalog.pg_type t");
+									boolean types = sql.contains("FROM pg_catalog.pg_type t") && !sql.contains("pg_amproc");
 									if (types && denyTypes)
 										throw new SQLException("catalog permission denied");
 									return resultSet(types ? this.types

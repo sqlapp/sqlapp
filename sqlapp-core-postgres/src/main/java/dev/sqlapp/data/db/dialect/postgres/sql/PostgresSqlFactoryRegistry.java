@@ -105,6 +105,7 @@ public class PostgresSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Operator.class, SqlType.DROP, PostgresDropOperatorFactory.class);
 		// OperatorClass
 		registerSqlFactory(OperatorClass.class, SqlType.CREATE, PostgresCreateOperatorClassFactory.class);
+		registerSqlFactory(OperatorClass.class, SqlType.DROP, PostgresDropOperatorClassFactory.class);
 		//
 		registerSqlFactory(Schema.class, SqlType.SET_SEARCH_PATH_TO_SCHEMA, PostgresSetSearchPathToSchemaFactory.class);
 		//

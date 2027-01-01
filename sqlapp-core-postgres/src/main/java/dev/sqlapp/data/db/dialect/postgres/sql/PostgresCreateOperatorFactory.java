@@ -28,7 +28,7 @@ import dev.sqlapp.data.db.sql.AbstractCreateOperatorFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Operator;
-import dev.sqlapp.data.schemas.OperatorArgument;
+import dev.sqlapp.data.schemas.properties.DataTypeProperties;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -115,7 +115,7 @@ public class PostgresCreateOperatorFactory extends AbstractCreateOperatorFactory
 	}
 
 	/** A type that the dialect knows has no name of its own, only a data type. */
-	static void addType(OperatorArgument argument, PostgresSqlBuilder builder) {
+	static void addType(DataTypeProperties<?> argument, PostgresSqlBuilder builder) {
 		if (CommonUtils.isEmpty(argument.getDataTypeName())) {
 			builder.typeDefinition(argument);
 		} else {

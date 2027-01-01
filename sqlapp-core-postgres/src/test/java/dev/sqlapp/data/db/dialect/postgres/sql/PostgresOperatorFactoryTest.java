@@ -3,13 +3,21 @@ package dev.sqlapp.data.db.dialect.postgres.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.StringReader;
+
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.DbCommonObject;
+import dev.sqlapp.data.schemas.FunctionFamily;
 import dev.sqlapp.data.schemas.Operator;
+import dev.sqlapp.data.schemas.OperatorClass;
+import dev.sqlapp.data.schemas.OperatorFamily;
 import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaUtils;
 
 class PostgresOperatorFactoryTest {
 
@@ -23,7 +31,7 @@ class PostgresOperatorFactoryTest {
 		return operator;
 	}
 
-	private String sql(Operator operator, SqlType type, boolean decorate) {
+	private String sql(DbCommonObject<?> operator, SqlType type, boolean decorate) {
 		var registry = dialect.createSqlFactoryRegistry();
 		registry.getOptions().setDecorateSchemaName(decorate);
 		var operations = registry.createSql(operator, type);
@@ -57,5 +65,32 @@ class PostgresOperatorFactoryTest {
 		assertEquals("CREATEOPERATORapp.!!!(PROCEDURE=app.is_empty,RIGHTARG=int4[])",
 				sql(operator, SqlType.CREATE, true));
 		assertEquals("DROPOPERATORapp.!!!(NONE,int4[])", sql(operator, SqlType.DROP, true));
+	}
+
+	@Test
+	void operatorClassKeepsMembersTypesAndStorageThroughXml() throws Exception {
+		Catalog catalog = new Catalog("db");
+		catalog.setDialect(dialect);
+		Schema schema = new Schema("app");
+		catalog.getSchemas().add(schema);
+		OperatorClass operatorClass = new OperatorClass("ops");
+		schema.getOperatorClasses().add(operatorClass);
+		operatorClass.setDataTypeName("int4[]");
+		operatorClass.setIndexType("gin");
+		operatorClass.getSpecifics().put("STORAGE_TYPE", "int4");
+		OperatorFamily contains = new OperatorFamily().setStrategyNumber(2);
+		contains.setOperatorName("@>").setOperatorSchemaName("pg_catalog");
+		contains.getSpecifics().put("MEMBER_TYPES", "anyarray, anyarray");
+		operatorClass.getOperatorFamilies().add(contains);
+		FunctionFamily compare = new FunctionFamily().setSupportNumber(1);
+		compare.setFunctionSchemaName("Odd s").setFunctionName("Cmp(int4, int4)");
+		operatorClass.getFunctionFamilies().add(compare);
+		String expected = "CREATEOPERATORCLASSapp.opsFORTYPEint4[]USINGGINAS"
+				+ "OPERATOR2pg_catalog.@>(anyarray,anyarray),FUNCTION1\"Odds\".\"Cmp\"(int4,int4),STORAGEint4";
+		assertEquals(expected, sql(operatorClass, SqlType.CREATE, true));
+		Catalog read = SchemaUtils.readXml(new StringReader(catalog.asXml()));
+		OperatorClass restored = read.getSchemas().get("app").getOperatorClasses().get("ops");
+		assertEquals(expected, sql(restored, SqlType.CREATE, true));
+		assertEquals("DROPOPERATORCLASSapp.opsUSINGGIN", sql(restored, SqlType.DROP, true));
 	}
 }

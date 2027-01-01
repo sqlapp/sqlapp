@@ -19,6 +19,9 @@
 
 package dev.sqlapp.data.db.dialect.postgres.sql;
 
+import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.INDEX_METHOD;
+import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.MEMBER_TYPES;
+import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.STORAGE_TYPE;
 import static dev.sqlapp.util.CommonUtils.list;
 
 import java.util.List;
@@ -30,6 +33,7 @@ import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.FunctionFamily;
 import dev.sqlapp.data.schemas.OperatorClass;
 import dev.sqlapp.data.schemas.OperatorFamily;
+import dev.sqlapp.util.CommonUtils;
 
 /**
  * CREATE OPERATOR CLASS
@@ -48,24 +52,74 @@ public class PostgresCreateOperatorClassFactory extends AbstractCreateOperatorCl
 	}
 
 	protected void addCreateObject(final OperatorClass obj, PostgresSqlBuilder builder) {
-		builder.create().operator()._class();
+		builder.create()._class();
 		builder.name(obj, this.getOptions().isDecorateSchemaName());
 		if (obj.isDefault()) {
 			builder.default_();
 		}
-		builder.for_().type().space()._add(obj.getDataTypeName()).using()._add(obj.getIndexType()).as();
+		builder.for_().type().space();
+		PostgresCreateOperatorFactory.addType(obj, builder);
+		builder.using().space()._add(indexMethod(obj)).as();
 		builder.appendIndent(+1);
-		for (OperatorFamily operatorFamily : obj.getOperatorFamilies()) {
-			builder.lineBreak();
-			builder.operator().space()._add(operatorFamily.getStrategyNumber()).space()
-					._add(operatorFamily.getOperatorName());
+		boolean first = true;
+		for (OperatorFamily member : obj.getOperatorFamilies()) {
+			first = separator(first, builder);
+			builder._add("OPERATOR ")._add(member.getStrategyNumber())._add(" ");
+			addSchemaName(obj, member.getOperatorSchemaName(), builder);
+			builder._add(member.getOperator().getName());
+			addMemberTypes(member.getSpecifics().get(MEMBER_TYPES), builder);
 		}
-		for (FunctionFamily functionFamily : obj.getFunctionFamilies()) {
-			builder.lineBreak();
-			builder.operator().space()._add(functionFamily.getSupportNumber()).space()
-					._add(functionFamily.getFunctionName());
+		for (FunctionFamily member : obj.getFunctionFamilies()) {
+			first = separator(first, builder);
+			builder._add("FUNCTION ")._add(member.getSupportNumber());
+			addMemberTypes(member.getSpecifics().get(MEMBER_TYPES), builder);
+			builder._add(" ");
+			addSchemaName(obj, member.getFunctionSchemaName(), builder);
+			String name = member.getFunction().getName();
+			builder._add(getDialect().quote(name));
+			// the specific name is the name and the argument types
+			String specificName = member.getFunction().getSpecificName();
+			if (specificName != null && specificName.startsWith(name + "(")) {
+				builder._add(specificName.substring(name.length()));
+			}
+		}
+		String storage = obj.getSpecifics().get(STORAGE_TYPE);
+		if (storage != null) {
+			separator(first, builder);
+			builder._add("STORAGE ")._add(storage);
 		}
 		builder.appendIndent(-1);
+	}
+
+	static String indexMethod(OperatorClass obj) {
+		String method = obj.getSpecifics().get(INDEX_METHOD);
+		if (method == null && obj.getIndexType() == null) {
+			throw new IllegalArgumentException("Operator class " + obj.getName() + " has no index type");
+		}
+		return method == null ? obj.getIndexType().getSqlValue() : method;
+	}
+
+	private static boolean separator(boolean first, PostgresSqlBuilder builder) {
+		if (!first) {
+			builder._add(",");
+		}
+		builder.lineBreak();
+		return false;
+	}
+
+	private static void addMemberTypes(String types, PostgresSqlBuilder builder) {
+		if (types != null) {
+			builder._add(" (")._add(types)._add(")");
+		}
+	}
+
+	/** A member without a schema name is in the schema of the class. */
+	private void addSchemaName(OperatorClass obj, String schemaName, PostgresSqlBuilder builder) {
+		boolean same = CommonUtils.isEmpty(schemaName) || CommonUtils.eq(obj.getSchemaName(), schemaName);
+		String name = same ? obj.getSchemaName() : schemaName;
+		if (!CommonUtils.isEmpty(name) && (!same || getOptions().isDecorateSchemaName())) {
+			builder._add(getDialect().quote(name))._add(".");
+		}
 	}
 
 }

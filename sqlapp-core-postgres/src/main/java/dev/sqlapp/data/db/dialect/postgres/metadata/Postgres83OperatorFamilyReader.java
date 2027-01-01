@@ -75,6 +75,10 @@ public class Postgres83OperatorFamilyReader extends OperatorFamilyReader {
 		obj.getOperator().setSchemaName(getString(rs, "operator_schema"));
 		obj.getOperator().setLeftArgument(getString(rs, "left_type"));
 		obj.getOperator().setRightArgument(getString(rs, "right_type"));
+		if (rs.getInt("other_types") != 0) {
+			obj.getSpecifics().put(Postgres83OperatorClassReader.MEMBER_TYPES,
+					getString(rs, "left_type") + ", " + getString(rs, "right_type"));
+		}
 		return obj;
 	}
 

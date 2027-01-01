@@ -83,6 +83,7 @@ public interface OperatorProperty<T extends DbCommonObject<?>>
 	default T setOperatorSchemaName(String name) {
 		if (this.getOperator() == null || !CommonUtils.eq(this.getOperatorSchemaName(), name)) {
 			Operator obj = new Operator();
+			obj.setName(this.getOperatorName());
 			obj.setSchemaName(name);
 			this.setOperator(obj);
 		}

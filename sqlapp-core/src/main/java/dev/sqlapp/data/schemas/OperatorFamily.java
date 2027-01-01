@@ -88,8 +88,12 @@ public class OperatorFamily extends AbstractDbObject<OperatorFamily> implements 
 		}
 		Matcher mathcer = FUNCTION_NAME_PATTERN.matcher(value);
 		if (mathcer.matches()) {
-			this.setOperator(new Operator(mathcer.group(1)));
-			this.getOperator().setSpecificName(value);
+			Operator newOperator = new Operator(mathcer.group(1));
+			newOperator.setSpecificName(value);
+			if (this.getOperator() != null && isEmpty(this.getOperator().getName())) {
+				newOperator.setSchemaName(this.getOperator().getSchemaName());
+			}
+			this.setOperator(newOperator);
 		}
 		return this;
 	}
