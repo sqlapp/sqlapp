@@ -134,7 +134,7 @@ Windowsでは`./gradlew`の代わりに`.\gradlew.bat`を使います。依存�
 | 親子レコードの業務処理をJavaに移植したい | 子レコードのまとめ読み、書き込みのバッファリング、実行結果を備えたレコード指向ループ | [階層処理](docs/getting-started/use-cases.md#process-parent-and-child-records-together) |
 | データ投入の前にAccessの置き換えを評価したい | オフライン評価、確認可能な移行先マッピング、対応するOracle・SQL Server向けのDDL検証 | [移行アセスメント](docs/gradle-plugin/database-migration-assessment.md) |
 | レガシーデータを抽出して整形したい | 正規化計画、PL/I取り込み、抽出契約、階層ロード | [レガシーワークフロー](docs/gradle-plugin/normalization-and-legacy-migration.md) |
-| 定期的なデータベース保守を計画・実行したい | パーティション保守、古い行の削除（row purge）、インデックス保守のためのYAMLポリシー、読み取りだけの計画と実行 | [パーティション](docs/gradle-plugin/partition-maintenance.md) · [行削除](docs/gradle-plugin/row-purge.md) · [インデックス](docs/gradle-plugin/index-maintenance.md) |
+| 定期的なデータベース保守を計画・実行したい | パーティション保守、古い行の削除（row purge）、インデックス保守、統計情報の保守のためのYAMLポリシー、読み取りだけの計画と実行 | [パーティション](docs/gradle-plugin/partition-maintenance.md) · [行削除](docs/gradle-plugin/row-purge.md) · [インデックス](docs/gradle-plugin/index-maintenance.md) · [統計情報](docs/gradle-plugin/statistics-maintenance.md) |
 | SQL履歴からベースラインのSchema XMLを再構築したい | 使い捨てDB上でバージョン管理SQL移行をリプレイし、変更前状態のSchema XMLを作成 | [Migration replay](docs/gradle-plugin/migration-replay.md) |
 | データファイルをやり取りしたい | インポート・エクスポートと形式変換 | [データタスクガイド](docs/gradle-plugin/custom-tasks-and-migrations.md) |
 

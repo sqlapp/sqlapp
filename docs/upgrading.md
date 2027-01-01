@@ -1215,6 +1215,15 @@ Index maintenance joins them for SQL Server; see
 - The partition history also ignores the `indexes-*.json` files of a run
   directory.
 
+[Statistics maintenance](gradle-plugin/statistics-maintenance.md) for SQL Server
+completes the kinds:
+
+- The `statistics` section is read instead of being rejected.
+  `MaintenancePolicyFile.Policies` has the component `statistics` before
+  `housekeeping`.
+- `MaintenanceKind.isImplemented()` is removed, because every kind is
+  implemented.
+
 ## Index predicates, included columns and index matching
 
 SQL generation no longer drops an index predicate (`Index.where`) or included

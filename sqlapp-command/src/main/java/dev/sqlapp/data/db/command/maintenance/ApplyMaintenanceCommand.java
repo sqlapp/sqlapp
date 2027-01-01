@@ -32,6 +32,12 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgeApplyResult;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeApprovedPlan;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeTableResult;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsApplier;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsApplyOptions;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsApplyResult;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsApprovedPlan;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsItemResult;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsPolicy;
 import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingApplyResult;
 import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPlanResult;
 import dev.sqlapp.data.db.maintenance.housekeeping.HousekeepingPolicy;
@@ -81,7 +87,8 @@ import tools.jackson.databind.JsonNode;
  * {@code FAILED}; an offline rebuild runs only with
  * {@link MaintenanceOperation#INDEX_REBUILD_OFFLINE}. No index operation starts
  * after {@link #getMaxDuration()} from the start of the apply; resumable
- * rebuilds pause at it. With an
+ * rebuilds pause at it. Statistics fail the run on the same statuses and start
+ * no update after {@code maxDuration} either. With an
  * approved plan that has no section for a kind, that kind is not applied and is
  * reported as {@code NOT_APPROVED}; this does not fail the run.
  * </p>
@@ -122,7 +129,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 
 	/**
 	 * Longest time of the whole apply for the kinds made of long statements
-	 * (indexes): no operation starts after it, and a resumable rebuild pauses at
+	 * (indexes and statistics): no operation starts after it, and a resumable rebuild pauses at
 	 * it. {@code null} (default) for no limit.
 	 */
 	private Duration maxDuration;
@@ -137,6 +144,9 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 
 	/** Result of the indexes section, or {@code null} when it was not applied. */
 	private IndexApplyResult indexResult;
+
+	/** Result of the statistics section, or {@code null} when it was not applied. */
+	private StatisticsApplyResult statisticsResult;
 
 	/** Result of the housekeeping section, or {@code null} when it was not applied. */
 	private HousekeepingApplyResult housekeepingResult;
@@ -159,6 +169,10 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		}
 		this.runRecordDirectory = null;
 		this.runLogFile = null;
+		this.partitionResult = null;
+		this.rowPurgeResult = null;
+		this.indexResult = null;
+		this.statisticsResult = null;
 		this.housekeepingResult = null;
 		this.runLog = new StringBuilder();
 		final MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read(policyFile);
@@ -247,6 +261,11 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 				&& !skipped.contains(MaintenanceKind.INDEXES) && approved != null
 						? IndexPlanReport.readApproved(MaintenancePlanFile.section(approved, MaintenanceKind.INDEXES))
 						: null;
+		final StatisticsApprovedPlan approvedStatistics = activeKinds.contains(MaintenanceKind.STATISTICS)
+				&& !skipped.contains(MaintenanceKind.STATISTICS) && approved != null
+						? StatisticsPlanReport
+								.readApproved(MaintenancePlanFile.section(approved, MaintenanceKind.STATISTICS))
+						: null;
 		if (maxDuration != null && (maxDuration.isNegative() || maxDuration.isZero())) {
 			throw new CommandException("maxDuration must be positive: " + maxDuration);
 		}
@@ -262,6 +281,10 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 				}
 				if (activeKinds.contains(MaintenanceKind.INDEXES) && !skipped.contains(MaintenanceKind.INDEXES)) {
 					addFailure(failures, () -> applyIndexes(policies.indexes(), files, approvedIndexes, deadline));
+				}
+				if (activeKinds.contains(MaintenanceKind.STATISTICS) && !skipped.contains(MaintenanceKind.STATISTICS)) {
+					addFailure(failures,
+							() -> applyStatistics(policies.statistics(), files, approvedStatistics, deadline));
 				}
 				if (activeKinds.contains(MaintenanceKind.HOUSEKEEPING)
 						&& !skipped.contains(MaintenanceKind.HOUSEKEEPING)) {
@@ -362,7 +385,10 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		if (partitionResult != null) {
 			return partitionResult.run().runId();
 		}
-		return rowPurgeResult != null ? rowPurgeResult.run().runId() : null;
+		if (rowPurgeResult != null) {
+			return rowPurgeResult.run().runId();
+		}
+		return indexResult != null ? indexResult.run().runId() : null;
 	}
 
 	/**
@@ -402,6 +428,64 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 					+ files.getRunDirectory();
 		}
 		return null;
+	}
+
+	/**
+	 * @return why the statistics maintenance failed, or {@code null}
+	 */
+	private String applyStatistics(final List<StatisticsPolicy> policies, final MaintenanceRunFiles files,
+			final StatisticsApprovedPlan approved, final java.time.Instant deadline) {
+		final StatisticsApplyOptions options = new StatisticsApplyOptions(earlierRunId(), lockTimeout, deadline,
+				approved);
+		final DataSource dataSource = getDataSource();
+		Connection connection = null;
+		try {
+			connection = dataSource.getConnection();
+			this.statisticsResult = new StatisticsApplier(clock).apply(connection, this.getDialect(connection),
+					policies, options, new FileStatisticsRecorder(files));
+		} catch (final SQLException e) {
+			throw new CommandException("Statistics maintenance could not be applied: " + e.getMessage(), e);
+		} finally {
+			release(dataSource, connection, null);
+		}
+		final StatisticsApplyResult result = statisticsResult;
+		info("[" + MaintenanceKind.STATISTICS.sectionName() + "]" + System.lineSeparator() + summary(result));
+		if (!result.isSuccessful()) {
+			return "Statistics maintenance was not fully applied: " + result.results().stream()
+					.filter(r -> r.status().isFailure()).map(r -> r.policyId() + "=" + r.status()).toList()
+					+ (result.recordFailed() ? ", a record could not be written" : "") + "; see "
+					+ files.getRunDirectory();
+		}
+		return null;
+	}
+
+	private static String summary(final StatisticsApplyResult result) {
+		final StringBuilder builder = new StringBuilder();
+		builder.append("Statistics maintenance run ").append(result.run().runId()).append(": ")
+				.append(result.summary()).append('\n');
+		for (final StatisticsItemResult item : result.results()) {
+			if (item.status() == StatisticsItemResult.Status.NO_CHANGE
+					|| item.status() == StatisticsItemResult.Status.EXCLUDED) {
+				continue;
+			}
+			builder.append('[').append(item.status()).append("] ").append(item.policyId());
+			if (item.item() != null) {
+				builder.append(' ').append(item.item().measurement().key());
+			} else if (item.table() != null) {
+				builder.append(' ').append(item.table().schemaName()).append('.').append(item.table().tableName());
+			}
+			if (item.sqlState() != null) {
+				builder.append(" SQLSTATE ").append(item.sqlState());
+			}
+			if (item.message() != null) {
+				builder.append(": ").append(item.message());
+			}
+			builder.append('\n');
+			if (item.executedSql() != null) {
+				builder.append("  ").append(item.executedSql()).append('\n');
+			}
+		}
+		return builder.toString();
 	}
 
 	private static String summary(final IndexApplyResult result) {
@@ -602,7 +686,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 		case ROW_PURGE -> !policies.rowPurge().isEmpty();
 		case INDEXES -> !policies.indexes().isEmpty();
 		case HOUSEKEEPING -> policies.housekeeping() != null;
-		case STATISTICS -> false;
+		case STATISTICS -> !policies.statistics().isEmpty();
 		};
 	}
 
@@ -702,6 +786,17 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 				switch (item.status()) {
 				case NOT_ALLOWED, NOT_APPROVED, DEFERRED_CONCURRENT, DEFERRED_BUDGET, UNSUPPORTED ->
 					reasons.add("indexes:" + item.policyId() + "=" + item.status());
+				default -> {
+					// normal or already counted in failures
+				}
+				}
+			}
+		}
+		if (statisticsResult != null) {
+			for (final StatisticsItemResult item : statisticsResult.results()) {
+				switch (item.status()) {
+				case NOT_APPROVED, DEFERRED_CONCURRENT, DEFERRED_BUDGET, UNSUPPORTED ->
+					reasons.add("statistics:" + item.policyId() + "=" + item.status());
 				default -> {
 					// normal or already counted in failures
 				}

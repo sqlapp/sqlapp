@@ -1612,6 +1612,16 @@ public class Dialect implements Comparable<Dialect> {
 	}
 
 	/**
+	 * Creates the dialect operations of statistics maintenance.
+	 *
+	 * @return the operations, or {@code null} when statistics maintenance is not
+	 *         supported by this dialect
+	 */
+	public dev.sqlapp.data.db.maintenance.statistics.StatisticsMaintenanceSupport createStatisticsMaintenanceSupport() {
+		return null;
+	}
+
+	/**
 	 * Creates the catalog reader of the database health check.
 	 *
 	 * @return the reader, or {@code null} when the check is not supported by this

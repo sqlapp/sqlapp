@@ -471,6 +471,12 @@ small tables. Zero is accepted as explicit native syntax but produces statistics
 without data. RESAMPLE reuses each statistic's previous sample rate and can
 therefore perform a full scan. No PERSIST_SAMPLE_PERCENT setting is added.
 
+An update turns automatic updates on again for statistics that were created with
+`NORECOMPUTE`. Call `setNoRecompute(true)` to add the option and keep them off.
+
+To find and update only stale statistics on a schedule, use
+[statistics maintenance](../docs/gradle-plugin/statistics-maintenance.md).
+
 Partition options, MAXDOP, indexed views and statistics creation remain outside
 this entry point. SQL Server 2000, shared models/formats and version resolution
 are unchanged. Both default and optional paths are enabled from 2005.

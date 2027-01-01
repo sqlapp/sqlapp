@@ -120,6 +120,7 @@ function theme(lang) {
     'docs/gradle-plugin/partition-maintenance',
     'docs/gradle-plugin/row-purge',
     'docs/gradle-plugin/index-maintenance',
+    'docs/gradle-plugin/statistics-maintenance',
     'docs/gradle-plugin/custom-tasks-and-migrations',
     'docs/gradle-plugin/example-project',
     'docs/gradle-plugin/troubleshooting'

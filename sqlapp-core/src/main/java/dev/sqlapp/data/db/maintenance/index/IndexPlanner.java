@@ -1,14 +1,11 @@
 package dev.sqlapp.data.db.maintenance.index;
 
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Pattern;
 
+import dev.sqlapp.data.db.maintenance.MaintenanceTables;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.index.IndexMeasurement.IndexKind;
 import dev.sqlapp.data.db.maintenance.index.IndexPlanItem.Action;
@@ -42,88 +39,16 @@ public final class IndexPlanner {
 	 */
 	public static Map<String, List<TableIdentity>> select(List<IndexPolicy> policies, List<TableIdentity> tables,
 			Map<String, List<IndexPlanIssue>> issues) {
-		Map<String, List<TableIdentity>> result = new LinkedHashMap<>();
-		Map<Long, String> owners = new HashMap<>();
-		for (IndexPolicy policy : policies) {
-			List<IndexPlanIssue> list = issues.computeIfAbsent(policy.id(), k -> new ArrayList<>());
-			if (result.containsKey(policy.id())) {
-				list.add(IndexPlanIssue.error(IndexPlanIssue.Code.DUPLICATE_POLICY_ID,
-						"duplicate policy id " + policy.id()));
-				continue;
-			}
-			List<TableIdentity> selected = new ArrayList<>();
-			if (policy.tables().isEmpty()) {
-				selected.addAll(tables);
-			} else {
-				for (String name : policy.tables()) {
-					TableIdentity table = resolve(name, tables, list);
-					if (table != null && selected.stream().noneMatch(t -> t.id() == table.id())) {
-						selected.add(table);
+		return MaintenanceTables.select("index",
+				policies.stream().map(p -> new MaintenanceTables.Target(p.id(), p.tables(), p.excludeTables())).toList(),
+				tables, (id, problem) -> {
+					List<IndexPlanIssue> list = issues.computeIfAbsent(id, k -> new ArrayList<>());
+					if (problem != null) {
+						IndexPlanIssue.Code code = IndexPlanIssue.Code.valueOf(problem.code().name());
+						list.add(problem.code().isWarning() ? IndexPlanIssue.warning(code, problem.message())
+								: IndexPlanIssue.error(code, problem.message()));
 					}
-				}
-			}
-			for (String pattern : policy.excludeTables()) {
-				Pattern regex = glob(pattern);
-				boolean matched = false;
-				for (TableIdentity table : tables) {
-					if (regex.matcher(table.schemaName() + "." + table.tableName()).matches()
-							|| !pattern.contains(".") && regex.matcher(table.tableName()).matches()) {
-						matched = true;
-						selected.removeIf(t -> t.id() == table.id());
-					}
-				}
-				if (!matched) {
-					list.add(IndexPlanIssue.warning(IndexPlanIssue.Code.EXCLUDE_MATCHES_NOTHING,
-							"excludeTables " + pattern + " matches no table"));
-				}
-			}
-			selected.sort(Comparator.comparing(TableIdentity::schemaName).thenComparing(TableIdentity::tableName));
-			for (TableIdentity table : selected) {
-				String owner = owners.putIfAbsent(table.id(), policy.id());
-				if (owner != null) {
-					list.add(IndexPlanIssue.error(IndexPlanIssue.Code.DUPLICATE_POLICY_TABLE, table.schemaName() + "."
-							+ table.tableName() + " is covered by the index policy " + owner + " too"));
-				}
-			}
-			result.put(policy.id(), List.copyOf(selected));
-		}
-		return result;
-	}
-
-	private static TableIdentity resolve(String name, List<TableIdentity> tables, List<IndexPlanIssue> issues) {
-		int dot = name.indexOf('.');
-		String schema = dot < 0 ? null : name.substring(0, dot);
-		String table = dot < 0 ? name : name.substring(dot + 1);
-		List<TableIdentity> exact = tables.stream()
-				.filter(t -> t.tableName().equals(table) && (schema == null || t.schemaName().equals(schema))).toList();
-		List<TableIdentity> found = exact
-				.isEmpty()
-						? tables.stream()
-								.filter(t -> t.tableName().equalsIgnoreCase(table)
-										&& (schema == null || t.schemaName().equalsIgnoreCase(schema)))
-								.toList()
-						: exact;
-		if (found.isEmpty()) {
-			issues.add(IndexPlanIssue.error(IndexPlanIssue.Code.TABLE_NOT_FOUND, "table " + name + " is not found"));
-			return null;
-		}
-		if (found.size() > 1) {
-			issues.add(IndexPlanIssue.error(IndexPlanIssue.Code.AMBIGUOUS_TABLE, "table " + name + " is in the schemas "
-					+ found.stream().map(TableIdentity::schemaName).toList() + "; name the schema"));
-			return null;
-		}
-		return found.getFirst();
-	}
-
-	private static Pattern glob(String pattern) {
-		StringBuilder regex = new StringBuilder();
-		for (String part : pattern.split("\\*", -1)) {
-			if (!regex.isEmpty()) {
-				regex.append(".*");
-			}
-			regex.append(Pattern.quote(part));
-		}
-		return Pattern.compile(regex.toString(), Pattern.CASE_INSENSITIVE);
+				});
 	}
 
 	/**

@@ -10,9 +10,11 @@ partition tasks, and the first shared types. Phase 2 is implemented
 SQL, see the [index maintenance guide](../gradle-plugin/index-maintenance.md)
 and [Implementation notes](#index-implementation-notes). Phase 5 is implemented
 (2026-12-26): the `housekeeping` section with `RUN_RECORD_DELETE`, host-level
-`.maintenance.lock`, and `attentionRequired` summary output. The `statistics`
-section is still rejected as not supported yet. The rest of this document is
-not implemented.
+`.maintenance.lock`, and `attentionRequired` summary output. Phase 4 is
+implemented (2027-01-01): the `statistics` section for SQL Server, see the
+[statistics maintenance guide](../gradle-plugin/statistics-maintenance.md) and
+[Implementation notes](#statistics-implementation-notes). The rest of this
+document is not implemented.
 
 This specification combines the operational maintenance features of sqlapp into
 one workflow, `planMaintenance` / `applyMaintenance`, with one policy file. It
@@ -576,7 +578,7 @@ Phase 3 implements this section with these decisions and deviations:
   resumable rebuild gets 5 minutes more, because it pauses itself at
   `MAX_DURATION`.
 - **`maxDuration`.** The run budget starts when the apply starts and is used by
-  index maintenance only. No index operation starts after it.
+  index and statistics maintenance. No operation of these kinds starts after it.
 - **Offline rebuilds** leave `ONLINE` out, since `OFF` is the default and a
   single-partition rebuild before 2014 does not accept the option.
 - **Statuses that do not fail the run:** `NO_CHANGE`, `EXCLUDED`, `NOT_ALLOWED`,
@@ -593,7 +595,7 @@ A statistics object is updated when:
 
 - it has never been updated and its table has rows, or
 - `modification_counter >= max(minModifications, rows * modificationRatio)`, or
-- `maxAge` is set and `last_updated` is older than `maxAge`.
+- `maxAge` is set and `last_updated` is at least `maxAge` ago.
 
 There is no rule that skips the statistics of rebuilt indexes. The apply
 measures the statistics after the index step, so statistics that a rebuild
@@ -628,12 +630,12 @@ SELECT s.name AS schema_name, t.name AS table_name, st.name AS stats_name,
 FROM sys.tables t
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.stats st ON st.object_id = t.object_id
-CROSS APPLY sys.dm_db_stats_properties(st.object_id, st.stats_id) sp
+OUTER APPLY sys.dm_db_stats_properties(st.object_id, st.stats_id) sp
 WHERE t.is_ms_shipped = 0
 ```
 
 ```sql
-UPDATE STATISTICS [dbo].[orders] ([stats_name]) [WITH FULLSCAN | SAMPLE 20 PERCENT | RESAMPLE];
+UPDATE STATISTICS [dbo].[orders] [stats_name] [WITH FULLSCAN | SAMPLE 20 PERCENT | RESAMPLE [, NORECOMPUTE]];
 ```
 
 - `sys.dm_db_stats_properties` exists from SQL Server 2008 R2 SP2 and 2012 SP1.
@@ -643,6 +645,29 @@ UPDATE STATISTICS [dbo].[orders] ([stats_name]) [WITH FULLSCAN | SAMPLE 20 PERCE
   memory-optimized tables and incremental per-partition statistics are
   excluded and reported.
 - One statement runs per statistics object of a table, under the table lock.
+
+### Implementation notes {#statistics-implementation-notes}
+
+Phase 4 implements this section with these decisions and deviations:
+
+- **Unreadable is not never updated.** `sys.dm_db_stats_properties` returns no
+  row when the user lacks `SELECT`, and a row of `NULL` for statistics that were
+  never updated. `OUTER APPLY` keeps both, and the first is a `NOT_MEASURED`
+  error instead of a silent gap.
+- **`NORECOMPUTE` is kept.** `UPDATE STATISTICS` without it turns automatic
+  updates on again, so statistics with `no_recompute = 1` are updated with it.
+- **More exclusions.** Statistics of columnstore, disabled and hypothetical
+  indexes, external tables, and tables whose clustered index is disabled.
+- **Locks only where needed.** The apply measures all tables in one pass (1000
+  tables per statement) and locks and measures again only the tables with stale
+  statistics.
+- **Approval** covers the statistics to update and the `sample` setting. A
+  changed `sample` makes the policy `NOT_APPROVED`.
+- **Ages** are computed by the server, because `last_updated` has no time zone.
+- **SQL** comes from the `SqlType.ANALYZE` factory of the dialect.
+- **Statuses** are those of index maintenance without `NOT_ALLOWED`. Records are
+  `statistics-<object id>.json`, plus a `statistics` section in `run.json`.
+- **`maxDuration`** applies to statistics as well as to indexes.
 
 ## Housekeeping
 
@@ -766,7 +791,8 @@ These are incompatible changes, allowed before 1.0 and to be listed in
    handling. Implemented (2026-12-25); see
    [Implementation notes](#index-implementation-notes).
 4. **SQL Server statistics maintenance**, measured after the index step so that
-   statistics already updated by a rebuild are not updated twice.
+   statistics already updated by a rebuild are not updated twice. Implemented
+   (2027-01-01); see [Implementation notes](#statistics-implementation-notes).
 5. **Housekeeping** of run records.
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`

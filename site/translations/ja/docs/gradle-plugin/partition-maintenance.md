@@ -224,7 +224,7 @@ JSON の計画（`formatVersion: 1`）は、計画した種類ごとのセクシ
 | `statementTimeout` | パーティションの保守の 1 つの文の最長の実行時間で、ISO-8601 の期間で指定します。既定は `PT30S` です。 |
 | `allowedOperations` | タスクが実行してよい、データを消すか表を止める操作です。`PARTITION_DETACH`、保留中の切り離しを完了する `PARTITION_FINALIZE`、[切り離した表](#archiving-and-dropping-detached-partitions)の `DETACHED_TABLE_ARCHIVE` と `DETACHED_TABLE_DROP`、[ClickHouse](#clickhouse) と [Vertica](#vertica) の直接の期限切れ処理の `PARTITION_DROP` と `PARTITION_MOVE`、ポリシーが求めるときにデフォルトパーティションから行を移す `PARTITION_DEFAULT_ROW_MOVE`、[行パージ](row-purge.md)の `ROW_DELETE`、[索引メンテナンス](index-maintenance.md)の `INDEX_REBUILD_OFFLINE`、およびローカルの古い実行記録ディレクトリを整理する `housekeeping` の `RUN_RECORD_DELETE` があります。既定は何も許可しません。 |
 | `maxClockSkew` | 新しい切り離しを実行するために許す、データベースの時計とタスクの時計の差の上限で、ISO-8601 の期間で指定します。既定は `PT5M` で、無効にはできません。すでに保留中の切り離しの完了には、この時計の確認を使いません。 |
-| `maxDuration` | [索引メンテナンス](index-maintenance.md#applying)のための、適用全体の最長時間で、ISO-8601 の期間で指定します。これを過ぎた後は索引の操作を始めず、再開可能な再構築はここで一時停止します。既定はなしです。 |
+| `maxDuration` | [索引](index-maintenance.md#applying)と[統計](statistics-maintenance.md#applying)のメンテナンスのための、適用全体の最長時間で、ISO-8601 の期間で指定します。これを過ぎた後はこれらの操作を始めず、再開可能な再構築はここで一時停止します。既定はなしです。 |
 
 タイムアウトは 1 ミリ秒から 1 日までです。1 日はこの版の制限です。タイムアウトはロック 1 回、文 1 つごとに適用されるので、作成するパーティションが多い表では、全体ではもっと長くかかることがあります。ロック待ちや文の時間切れは、`LOCK_TIMEOUT` または `STATEMENT_TIMEOUT` として SQLSTATE とともに報告します。
 

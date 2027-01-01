@@ -324,7 +324,7 @@ is never run again automatically.
 | `statementTimeout` | Longest time of one statement of partition maintenance, as an ISO-8601 duration. Default `PT30S`. |
 | `allowedOperations` | Operations the task may run that remove data or block a table: `PARTITION_DETACH`, `PARTITION_FINALIZE` to finish a pending detach, `DETACHED_TABLE_ARCHIVE` and `DETACHED_TABLE_DROP` for [detached tables](#archiving-and-dropping-detached-partitions), `PARTITION_DROP` and `PARTITION_MOVE` for the direct expiry of [ClickHouse](#clickhouse) and [Vertica](#vertica), `PARTITION_DEFAULT_ROW_MOVE` to move rows out of the default partition when a policy asks for it, `ROW_DELETE` for [row purge](row-purge.md), `INDEX_REBUILD_OFFLINE` for [index maintenance](index-maintenance.md) and `RUN_RECORD_DELETE` for local `housekeeping` of old run directories. Default none. |
 | `maxClockSkew` | Largest difference between the clocks of the database and the task for new detaches to run, as an ISO-8601 duration. Default `PT5M`; it cannot be turned off. Finishing an already pending detach does not use this clock check. |
-| `maxDuration` | Longest time of the whole apply for [index maintenance](index-maintenance.md#applying), as an ISO-8601 duration: no index operation starts after it, and a resumable rebuild pauses at it. Default none. |
+| `maxDuration` | Longest time of the whole apply for [index](index-maintenance.md#applying) and [statistics](statistics-maintenance.md#applying) maintenance, as an ISO-8601 duration: no operation of these kinds starts after it, and a resumable rebuild pauses at it. Default none. |
 
 Timeouts are from 1 millisecond to one day; one day is a limit of this
 version. They apply to each lock and each statement, so a table with several

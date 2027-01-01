@@ -62,7 +62,8 @@ import tools.jackson.databind.json.JsonMapper;
  * The run directory is {@link MaintenanceRunFiles}, which an apply of several
  * kinds shares; the results of the partitions are in the {@code partitions}
  * section of {@code run.json}, and the files of other kinds, such as
- * {@code rowPurge-*.json} and {@code indexes-*.json}, are not read back. The run directory is created new;
+ * {@code rowPurge-*.json}, {@code indexes-*.json} and
+ * {@code statistics-*.json}, are not read back. The run directory is created new;
  * an existing one is never written. Each file is written to a temporary file and
  * moved over the old one in one step. The records hold no password or
  * connection URL.
@@ -75,6 +76,8 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 	private static final String ROW_PURGE_PREFIX = "rowPurge-";
 
 	private static final String INDEXES_PREFIX = "indexes-";
+
+	private static final String STATISTICS_PREFIX = "statistics-";
 
 	private final Path runsDirectory;
 
@@ -384,7 +387,8 @@ public class FileRunRecorder implements PartitionRunRecorder, PartitionDetachRec
 				files = list.filter(f -> f.getFileName().toString().endsWith(".json")
 						&& !f.getFileName().toString().equals("run.json")
 						&& !f.getFileName().toString().startsWith(ROW_PURGE_PREFIX)
-						&& !f.getFileName().toString().startsWith(INDEXES_PREFIX)).sorted().toList();
+						&& !f.getFileName().toString().startsWith(INDEXES_PREFIX)
+						&& !f.getFileName().toString().startsWith(STATISTICS_PREFIX)).sorted().toList();
 			}
 			for (Path file : files) {
 				try {

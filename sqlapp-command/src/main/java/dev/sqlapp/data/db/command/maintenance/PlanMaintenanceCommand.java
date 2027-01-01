@@ -42,6 +42,9 @@ import dev.sqlapp.data.db.maintenance.index.IndexPolicyResult;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgeMaintenance;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicy;
 import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsMaintenance;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsPolicy;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsPolicyResult;
 import dev.sqlapp.data.schemas.Catalog;
 import lombok.Getter;
 import lombok.Setter;
@@ -96,6 +99,9 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 
 	/** Result of the indexes section, or {@code null} when it was not planned. */
 	private List<IndexPolicyResult> indexResults;
+
+	/** Result of the statistics section, or {@code null} when it was not planned. */
+	private List<StatisticsPolicyResult> statisticsResults;
 
 	/** Result of the rowPurge section, or {@code null} when it was not planned. */
 	private List<RowPurgePolicyResult> rowPurgeResults;
@@ -164,6 +170,19 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 				text.append(IndexPlanReport.toText(indexResults));
 			}
 		}
+		if (kinds.contains(MaintenanceKind.STATISTICS)) {
+			final List<String> disabled = policies.disabledPolicies(MaintenanceKind.STATISTICS);
+			if (policies.statistics().isEmpty()) {
+				text.append("[").append(MaintenanceKind.STATISTICS.sectionName()).append("] DISABLED: ")
+						.append(String.join(", ", disabled)).append(System.lineSeparator());
+			} else {
+				sections.put(MaintenanceKind.STATISTICS, planStatistics(policies.statistics()));
+				text.append("[").append(MaintenanceKind.STATISTICS.sectionName()).append("]")
+						.append(System.lineSeparator());
+				appendDisabledPolicies(text, disabled);
+				text.append(StatisticsPlanReport.toText(statisticsResults));
+			}
+		}
 		if (kinds.contains(MaintenanceKind.HOUSEKEEPING)) {
 			if (policies.housekeeping() == null) {
 				text.append("[").append(MaintenanceKind.HOUSEKEEPING.sectionName()).append("] DISABLED")
@@ -207,6 +226,13 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 				problems.add("Index maintenance plan has problems: " + ids);
 			}
 		}
+		if (failOnProblems && statisticsResults != null) {
+			final List<String> ids = statisticsResults.stream().filter(r -> r.status().isProblem())
+					.map(r -> r.policy().id() + "=" + r.status()).toList();
+			if (!ids.isEmpty()) {
+				problems.add("Statistics maintenance plan has problems: " + ids);
+			}
+		}
 		if (!problems.isEmpty()) {
 			throw new CommandException(String.join("; ", problems));
 		}
@@ -221,6 +247,18 @@ public class PlanMaintenanceCommand extends AbstractDataSourceCommand {
 			final MaintenanceSessionSupport session = dialect.createMaintenanceSessionSupport();
 			final DatabaseIdentity identity = session == null ? DatabaseIdentity.UNKNOWN : session.identify(connection);
 			section.putAll(IndexPlanReport.toMap(indexResults, identity, plan.environment()));
+		});
+		return section;
+	}
+
+	private Map<String, Object> planStatistics(final List<StatisticsPolicy> policies) {
+		final Map<String, Object> section = new LinkedHashMap<>();
+		executeNoTran(getDataSource(), connection -> {
+			final Dialect dialect = this.getDialect(connection);
+			this.statisticsResults = StatisticsMaintenance.plan(connection, dialect, policies);
+			final MaintenanceSessionSupport session = dialect.createMaintenanceSessionSupport();
+			final DatabaseIdentity identity = session == null ? DatabaseIdentity.UNKNOWN : session.identify(connection);
+			section.putAll(StatisticsPlanReport.toMap(statisticsResults, identity));
 		});
 		return section;
 	}
