@@ -39,7 +39,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 41 | 3 | 1 | 5 | 0 |
+| SQL Server | 42 | 2 | 1 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -207,7 +207,7 @@ SQL Server column masks are `OK` from 2016 through `Column.maskingFunction`: bat
 | CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | OK | OK | Read | OK | OK | OK | Read | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | Read | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
@@ -256,6 +256,8 @@ MariaDB table/view and column privileges were updated to `OK` on 2026-12-30. Dir
 MariaDB Role was updated to `OK` on 2026-12-30. CREATE/DROP use hostless identifiers from 10.0.5. CREATE adds the native creator admin membership; memberships and privileges are restored separately. Reserved PUBLIC/NONE names are rejected. See the [creation, deletion and replay limits](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
 
 MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qualified identities and CREATE/DROP supports native-password provisioning with explicit runtime credentials. Roles are excluded from user metadata from 10.0.5. Authentication configuration/policy restoration remains outside the scope. See the [user scope and permissions](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
+
+SQL Server User is `OK` from 2005 for SQL database users: object-level CREATE/DROP supports existing login mapping or WITHOUT LOGIN and default schema. From 2012, one-query metadata classifies authentication and refuses to recreate invisible/orphaned INSTANCE mappings without an explicit login. Contained/Windows/external CREATE, login provisioning and ALTER remain excluded. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion).
 
 ## Data transfer and Transform
 

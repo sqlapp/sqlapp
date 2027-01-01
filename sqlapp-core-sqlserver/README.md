@@ -1,5 +1,54 @@
 # SQL Server dialect
 
+## Database user creation and deletion
+
+SQL Server 2005+ supports object-level User CREATE/DROP for SQL database users.
+A hand-authored user without a login name creates a WITHOUT LOGIN principal;
+`loginUserName` instead maps it to an existing server login by name. No password
+or server login is created. Optional `defaultSchemaName` sets DEFAULT_SCHEMA.
+Names are raw identifiers and are always quoted.
+
+```java
+var user = new User("application").setDefaultSchemaName("sales");
+var registry = dialect.createSqlFactoryRegistry();
+var withoutLogin = registry.createSqlRequired(user, SqlType.CREATE);
+user.setLoginUserName("existing_application_login");
+var mapped = registry.createSqlRequired(user, SqlType.CREATE);
+var drop = registry.createSqlRequired(user, SqlType.DROP);
+```
+
+From 2012 the one-query user reader joins server principals and records
+`specifics.authentication_type` as NONE, INSTANCE, DATABASE or WINDOWS, in addition
+to the existing principal type and default schema. A missing/invisible/orphaned
+INSTANCE login is an explicit CREATE error, never a WITHOUT LOGIN fallback.
+For older metadata without this classification, provide the visible login name,
+or explicitly confirm NONE for a user known to be WITHOUT LOGIN. Unclassified
+principal IDs are rejected. Built-in dbo/guest/sys/INFORMATION_SCHEMA users are
+protected. Other principal kinds and contained/Windows/external authentication
+remain outside CREATE support; Windows users remain readable as before.
+
+Use ALTER ANY USER (or higher applicable privileges) to create/drop these users.
+Login metadata visibility is separate: an invisible server principal must be
+resolved explicitly by an authorized caller. DROP preserves the server login;
+native ownership errors propagate without transferring or dropping owned
+securables. Grants and role memberships must be restored separately through their
+existing APIs. ALTER, SID preservation for WITHOUT LOGIN users, passwords,
+authentication policy/default language, extended comments and server-principal
+provisioning are outside this scope. Unsupported modeled CREATE options fail
+explicitly. Reader IDs/timestamps and owning-principal specifics are inventory,
+not replay identifiers. Generation does not change transaction/session state.
+SQL Server 2000, shared model/XML formats and derived products are unchanged.
+
+On 2027-01-01, `SqlServerUserDockerTest` passed on disposable SQL Server 2017
+(14.00.3580) and 2025 (17.00.5075), with Microsoft JDBC 14.1.1.0. It covers quoted
+Unicode names, XML/recreation, login SID mapping by name, default schema, one
+metadata query for many users, privileges, invisible/orphaned logins, owned-schema
+refusal and rollback. SQL Server 2005–2016, 2019, 2022 and Azure services were not
+run for this feature; unit tests cover the 2000/2005 and 2008/2012 boundaries.
+See [CREATE USER](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-user-transact-sql),
+[DROP USER](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-user-transact-sql)
+and [principal metadata](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-database-principals-transact-sql).
+
 ## Dynamic data masking
 
 SQL Server 2016+ represents dynamic data masks with `Column.maskingFunction`,

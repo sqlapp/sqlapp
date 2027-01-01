@@ -4,6 +4,22 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL ServerのDBユーザー {#sql-server-database-users}
+
+SQL Server 2005以降でSQL DBユーザーのオブジェクト単位のCREATE/DROPを追加しました。
+手書きのUserにloginUserNameがなければWITHOUT LOGINで作成し、指定されていれば既存の
+ログインに対応付けます。パスワードと未対応のCREATEオプションは明示エラーです。
+組み込みユーザーは保護し、ロール所属と権限は引き続き別に扱います。
+
+2012以降のユーザーメタデータには `specifics.authentication_type` を追加し、サーバー
+プリンシパルを一括結合してログイン名を解決します。不可視・孤立したINSTANCEのログインは
+WITHOUT LOGINと推測せず未解決として扱います。再作成には可視または明示的に指定した
+ログイン名が必要です。認証種別とログイン名のない古いメタデータでは、WITHOUT LOGINと
+分かっているユーザーに限ってNONEを明示してください。認証種別を取得するには
+スナップショットを読み直してください。追加メタデータによりXMLやフィンガープリントが
+変わる場合があります。共有形式とSQL Server 2000は変わりません。
+[対応範囲](../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion)を参照してください。
+
 ## SQL Serverの動的データマスク {#sql-server-dynamic-data-masks}
 
 SQL Server 2016以降で `Column.maskingFunction` を使ったマスクのみのALTERテーブル差分を

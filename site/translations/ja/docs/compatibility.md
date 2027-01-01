@@ -87,6 +87,15 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 イメージ（`vertica-jdbc:25.3.0-0`）。保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を含む | パーティション保守には 25.1 以降（`Vertica25_1`）が必要で、旧バージョンは `UNSUPPORTED`。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 
 
 
+SQL Server の SQL DB ユーザーの CREATE/DROP は 2005 以降で既存ログインへの対応付けまたは
+WITHOUT LOGIN と任意の既定スキーマに対応します。2027-01-01 に Microsoft JDBC 14.1.1.0 を
+使い、使い捨ての SQL Server 2017（14.00.3580）と 2025（17.00.5075）で
+`SqlServerUserDockerTest` が成功しました。単一クエリのメタデータ、認証種別、XML 再作成、
+ログイン対応付け、引用名、権限、不可視・孤立したログイン、所有物による削除拒否と
+ロールバックを検証しました。それ以前の版、2019、2022、Azure サービスはこの機能では
+未検証です。包含・Windows・外部認証の CREATE、サーバーログイン作成と ALTER は対象外です。
+[範囲と権限](../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion)を参照してください。
+
 SQL Server の動的列マスクは 2016 以降でメタデータ・XML・CREATE とマスクのみの ALTER に
 対応します。2027-01-01 に Microsoft JDBC 14.1.1.0 を使い、使い捨ての 2017（14.00.3580）と
 2025（17.00.5075）で `SqlServerColumnMaskDockerTest` が成功しました。追加・置換・解除、

@@ -38,4 +38,9 @@ public class SqlServer2012CatalogReader extends SqlServer2008CatalogReader {
 	protected SchemaReader newSchemaReader() {
 		return new SqlServer2012SchemaReader(this.getDialect());
 	}
+
+	@Override
+	protected dev.sqlapp.data.db.metadata.UserReader newUserReader() {
+		return new SqlServer2012UserReader(getDialect());
+	}
 }

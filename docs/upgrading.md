@@ -7,6 +7,22 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server database users
+
+SQL Server 2005+ adds object-level SQL database user CREATE/DROP. A hand-authored
+User without loginUserName creates WITHOUT LOGIN; with a login name it maps to
+that existing login. Passwords and unsupported CREATE options fail explicitly.
+Built-in users are protected; role memberships and grants remain separate.
+
+From 2012, user metadata adds `specifics.authentication_type` and resolves login
+names through a set-based server-principal join. Invisible/orphaned INSTANCE
+logins now remain unresolved rather than being inferred as WITHOUT LOGIN.
+Recreation requires a visible or explicitly supplied login name. Older metadata
+with no classification and no login needs explicit confirmation of NONE only
+for users known to be WITHOUT LOGIN. Reread snapshots to obtain classification;
+the extra metadata can change XML/fingerprints. Shared formats and SQL Server
+2000 are unchanged. See [user scope](../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion).
+
 ## SQL Server dynamic data masks
 
 SQL Server 2016+ now generates mask-only ALTER table differences using

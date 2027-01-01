@@ -39,7 +39,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 41 | 3 | 1 | 5 | 0 |
+| SQL Server | 42 | 2 | 1 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -207,7 +207,7 @@ SQL Server の列マスクは 2016 以降で `OK` です。`Column.maskingFuncti
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
-| SQL Server | OK | OK | Read | OK | OK | OK | Read | OK |
+| SQL Server | OK | OK | OK | OK | OK | OK | Read | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
@@ -256,6 +256,8 @@ PostgreSQL の `GRANT` / `REVOKE` と、ロール、ユーザー、表領域の 
 2026-12-30 に MariaDB のRoleを `OK` に更新しました。10.0.5以降でホストを持たない識別子によるCREATE／DROPに対応します。CREATEはDBの仕様により作成者へのadmin付き所属を追加し、所属・権限は別途復元します。予約名のPUBLIC／NONEは拒否します。[作成・削除・再生の制限](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion)を参照してください。
 
 2026-12-30 に MariaDB のUserを `OK` に更新しました。10.0以降でホストを含むユーザー識別を保持し、実行時の資格情報を明示してネイティブパスワード認証のCREATE／DROPに対応します。10.0.5以降はユーザーメタデータからロールを除外します。認証設定・ポリシーの復元は対応範囲外です。[ユーザーの対応範囲と必要権限](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion)を参照してください。
+
+SQL Server User は 2005 以降の SQL DB ユーザーで `OK` です。オブジェクト単位の CREATE/DROP で、既存ログインへの対応付けまたは WITHOUT LOGIN と既定スキーマに対応します。2012 以降は単一クエリのメタデータで認証種別を保持し、不可視・孤立した INSTANCE の対応付けはログインの明示なしに再作成しません。包含・Windows・外部認証の CREATE、ログイン作成と ALTER は対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion)を参照してください。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 

@@ -61,6 +61,17 @@ class DerivedProductHealthCheckTest {
 		}
 	}
 	@Test
+	void sqlServerUserFactoriesDoNotReachSybase() {
+		for (final var dialect : List.of(DialectResolver.getInstance().getDialect("ASE", 15, 5, 0),
+				DialectResolver.getInstance().getDialect("ASE", 15, 7, 0))) {
+			var registry = dialect.createSqlFactoryRegistry();
+			assertFalse(registry.getSqlFactory(new User("app"), SqlType.CREATE)
+					instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005CreateUserFactory);
+			assertFalse(registry.getSqlFactory(new User("app"), SqlType.DROP)
+					instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005DropUserFactory);
+		}
+	}
+	@Test
 	void sqlServerRoutinePermissionFactoriesStayInSqlServer() {
 		for(final var dialect:List.of(DialectResolver.getInstance().getDialect("MySQL",8,4,0),
 				DialectResolver.getInstance().getDialect("MariaDB",11,4,0),
