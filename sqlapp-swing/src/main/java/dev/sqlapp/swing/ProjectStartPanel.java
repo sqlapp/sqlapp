@@ -24,7 +24,7 @@ final class ProjectStartPanel extends JPanel {
 	private static final long serialVersionUID = 1L;
 
 	enum Destination {
-		DATA, FILE, MDB, COMPARE, REPORTS, SCHEMA_PLAN, SQL_EDITOR, JOB_EDITOR, DRIVERS, LEGACY_DATA
+		DATA, FILE, MDB, COMPARE, REPORTS, SCHEMA_PLAN, TEST_DATA, SQL_EDITOR, JOB_EDITOR, DRIVERS, LEGACY_DATA
 	}
 
 	final Map<Destination, JButton> buttons = new EnumMap<>(Destination.class);
@@ -60,6 +60,7 @@ final class ProjectStartPanel extends JPanel {
 		content.add(top, BorderLayout.CENTER);
 		tools.add(button(Destination.COMPARE, "Compare Schema definitions", navigate));
 		tools.add(button(Destination.SCHEMA_PLAN, "Review / apply SQL migrations", navigate));
+		tools.add(button(Destination.TEST_DATA, "Test data", navigate));
 		tools.add(button(Destination.REPORTS, "Saved reports", navigate));
 		tools.add(button(Destination.SQL_EDITOR, "SQL editor", navigate));
 		tools.add(button(Destination.JOB_EDITOR, "Job YAML editor", navigate));

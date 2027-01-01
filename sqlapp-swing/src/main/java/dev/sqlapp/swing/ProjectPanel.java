@@ -49,6 +49,7 @@ final class ProjectPanel extends JPanel {
 	final JButton design = new JButton("Open design");
 	final JButton compare = new JButton("Compare with baseline");
 	final JButton migrations = new JButton("Review migrations");
+	final JButton testData = new JButton("Test data");
 	final Map<Item, JLabel> values = new EnumMap<>(Item.class);
 	final Map<Item, JButton> create = new EnumMap<>(Item.class);
 	final JLabel connectionNote = new JLabel(" ");
@@ -130,14 +131,14 @@ final class ProjectPanel extends JPanel {
 		}
 		opened.add(table, BorderLayout.CENTER);
 		final var actions = leftRow();
-		for (final var button : List.of(design, compare, migrations, settings, refresh, change, close))
+		for (final var button : List.of(design, compare, migrations, testData, settings, refresh, change, close))
 			actions.add(button);
 		final var bottom = new JPanel(new BorderLayout(0, 4));
 		bottom.add(actions, BorderLayout.NORTH);
 		bottom.add(message, BorderLayout.SOUTH);
 		opened.add(bottom, BorderLayout.SOUTH);
 		level.setToolTipText("File name of the Schema XML used by all screens");
-		connection.setToolTipText("Filled in on the migration plan screen; choosing it does not connect");
+		connection.setToolTipText("Filled in on the migration plan and test data screens; choosing it does not connect");
 		PrimaryAction.highlight(design, design);
 	}
 

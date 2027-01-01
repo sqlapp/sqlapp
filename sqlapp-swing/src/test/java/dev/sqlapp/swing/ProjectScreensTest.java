@@ -59,7 +59,7 @@ class ProjectScreensTest {
 			});
 			comparison = new SchemaComparisonPanel();
 			plan = new SchemaMigrationPlanPanel();
-			new ProjectScreens(session, connections, comparison, plan);
+			new ProjectScreens(session, connections, comparison, plan, new TestDataPanel());
 			workspace = new ProjectWorkspace(session, () -> busy, () -> discard, designer::add, notices::add);
 			panel = new ProjectPanel(session, workspace, connections);
 			return null;

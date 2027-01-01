@@ -208,6 +208,39 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				previewRows, previewDiagnostics);
 	}
 
+	/** Progress of the load; a commit makes the rows of the current table permanent. */
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private final GeneratorLoadTracker loadTracker = new GeneratorLoadTracker();
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private boolean planning;
+
+	/**
+	 * What the last {@link #run()} wrote for each table, also when it failed. It can
+	 * be read from another thread while the command runs.
+	 */
+	public GeneratorLoadResult getLoadResult() {
+		return loadTracker.result();
+	}
+
+	/**
+	 * Checks the configurations against the database and counts the rows that
+	 * {@link #run()} would insert. Nothing is inserted and no SQL hook runs; the
+	 * connection is read-only where the database supports it. The count is unknown
+	 * ({@code null}) when startValueSql reads a table that the same load fills
+	 * before.
+	 */
+	public GeneratorLoadResult plan() {
+		planning = true;
+		try {
+			run();
+		} finally {
+			planning = false;
+		}
+		return getLoadResult();
+	}
+
 	private Long randomSeed;
 	private LocalDateTime baseTime;
 	/**
@@ -254,6 +287,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		previewRows.clear();
 		previewDiagnostics.clear();
 		previewNotes.clear();
+		loadTracker.clear();
 		validatePreviewOptions();
 		if (this.evaluator == null) {
 			this.evaluator = CachedMvelEvaluatorUtils.getCachedMvelEvaluator();
@@ -305,13 +339,23 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 					}
 					final Map<Table, List<TableGeneratorConfig>> resolved = prepareResolvedConfigs(sorted,
 							tableConfigs);
+					if (planning) {
+						planRows(connection, dialect, sorted, resolved);
+						return;
+					}
 					if (!preview) {
 						connection.setAutoCommit(false);
+						loadTracker.start(sorted, resolved, connection.getMetaData().supportsTransactions()
+								&& !connection.getAutoCommit());
 					}
 					for (final Table table : sorted) {
 						for (TableGeneratorConfig config : resolved.getOrDefault(table, Collections.emptyList())) {
 							info("");
-							applyFromFileByRow(connection, dialect, table, config);
+							if (preview) {
+								applyFromFileByRow(connection, dialect, table, config);
+							} else {
+								load(connection, dialect, table, config);
+							}
 						}
 					}
 				});
@@ -330,6 +374,54 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 					+ " schema diagnostic(s). First: table=" + first.row().schemaName() + "." + first.row().tableName()
 					+ ", column=" + first.columnName() + ", code=" + first.code() + ", message=" + first.message());
 		}
+	}
+
+	private void load(final Connection connection, final Dialect dialect, final Table table,
+			final TableGeneratorConfig config) throws SQLException {
+		insertedRowCounter = new InsertedRowCounter(true);
+		loadTracker.running(config);
+		try {
+			applyFromFileByRow(connection, dialect, table, config);
+		} catch (SQLException | RuntimeException | Error e) {
+			loadTracker.failed(config, insertedRowCounter.isKnown(), e);
+			throw e;
+		}
+		loadTracker.completed(config);
+	}
+
+	private void planRows(final Connection connection, final Dialect dialect, final List<Table> sorted,
+			final Map<Table, List<TableGeneratorConfig>> resolved) throws SQLException {
+		loadTracker.start(sorted, resolved, true);
+		final List<String> filled = CommonUtils.list();
+		for (final Table table : sorted) {
+			for (TableGeneratorConfig config : resolved.getOrDefault(table, Collections.emptyList())) {
+				if (baseTime != null) {
+					config.setBaseTime(baseTime);
+				}
+				final String sql = config.getStartValueSql();
+				if (filled.stream().noneMatch(name -> readsTable(sql, name))) {
+					loadTracker.planned(config, Math.multiplyExact(config.iterateCount(), countStartRows(connection,
+							dialect, getSqlConverter(), sql, startValueParameters(connection, dialect, sql))));
+				}
+			}
+			if (resolved.containsKey(table)) {
+				filled.add(table.getName());
+			}
+		}
+	}
+
+	private static boolean readsTable(final String sql, final String tableName) {
+		return java.util.regex.Pattern
+				.compile("(?<![\\p{L}\\p{N}_$#])" + java.util.regex.Pattern.quote(tableName) + "(?![\\p{L}\\p{N}_$#])",
+						java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE)
+				.matcher(sql).find();
+	}
+
+	/** Commits the rows of the current table and records them as permanent. */
+	private void commitRows(final Connection connection) {
+		loadTracker.committing();
+		commit(connection);
+		loadTracker.committed(insertedRowCounter.isKnown() ? insertedRowCounter.getRows() : null);
 	}
 
 	private Map<Table, List<TableGeneratorConfig>> prepareResolvedConfigs(final List<Table> sorted,
@@ -393,11 +485,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				handler.setTablesConsumer(tables -> loader.loadTables(tables, getForeignKeyDefinitionDirectory()));
 				handler.apply(obj);
 			}
-			final dev.sqlapp.data.db.metadata.ReadDbObjectPredicate filter = getMetadataReaderFilter();
-			return SchemaUtils.toTables(obj).stream()
-					.filter(t -> filter.test(t, null)
-							&& (CommonUtils.isBlank(t.getSchemaName()) || filter.test(new Schema(t.getSchemaName()), null)))
-					.collect(Collectors.toList());
+			return filterTables(SchemaUtils.toTables(obj));
 		} catch (IOException e) {
 			throw new RuntimeException(e);
 		}
@@ -545,7 +633,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 	}
 
 	private void executeGenerator(dev.sqlapp.jdbc.function.ExceptionConsumer<Connection> action) {
-		if (preview) {
+		if (preview || planning) {
 			executeNoTranAndClose(getDataSource(), connection -> {
 				Boolean previousReadOnly = null;
 				try {
@@ -732,21 +820,10 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			insertSql = tableConfig.getInsertSql().trim();
 			insertSqlNodes = createSqlNode(dialect, sqlConverter, insertSql);
 		}
-		final ParametersContext contextForStartValue = new ParametersContext();
-		final SqlNode startValueSqlNode = sqlConverter.parseSql(dialect, contextForStartValue,
-				tableConfig.getStartValueSql());
 		final Table startTable = new Table();
 		long[] startValueCounter = new long[1];
-		final SqlParameterCollection sqlParameterCollection = startValueSqlNode.eval(contextForStartValue,
-				SqlEvaluationOptions.of(dialect));
-		sqlParameterCollection.setFetchSize(fetchSize);
-		sqlParameterCollection.setResultSetType(ResultSetType.TYPE_FORWARD_ONLY);
-		sqlParameterCollection.setResultSetConcurrency(ResultSetConcurrency.CONCUR_READ_ONLY);
-		// Vertica and Spanner cannot prepare a holdable cursor. It is only needed for
-		// commits while the rows are read.
-		sqlParameterCollection.setResultSetHoldability(
-				dialect.supportsHoldCursorsOverCommit(connection) ? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT
-						: ResultSetHoldability.CLOSE_CURSORS_AT_COMMIT);
+		final SqlParameterCollection sqlParameterCollection = startValueParameters(connection, dialect,
+				tableConfig.getStartValueSql());
 		if (countRowsBeforeInsert) {
 			execute(table.getName() + " Start Value SQL", () -> {
 				info(tableConfig.getStartValueSql());
@@ -759,6 +836,9 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 		if (maxRowsPerTable != null && total > maxRowsPerTable) {
 			throw new IllegalStateException("Generator table=" + table.getSchemaName() + "." + table.getName()
 					+ ": planned row count=" + total + " exceeds maxRowsPerTable=" + maxRowsPerTable + ".");
+		}
+		if (total >= 0) {
+			loadTracker.planned(tableConfig, total);
 		}
 		if (!CommonUtils.isBlank(tableConfig.getInitializeSql())) {
 			executeSql(connection, dialect, table, "Initialize SQL", tableConfig.getInitializeSql());
@@ -803,6 +883,22 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				startLocalTime, "]. end=[", endLocalTime, "]. [", (end - start), " ms]. rowsPerSecond=[",
 				String.format(java.util.Locale.ROOT, "%.1f", processedRows[0] * 1000.0 / Math.max(1, end - start)),
 				"].", LOG_SEPARATOR_END);
+	}
+
+	private SqlParameterCollection startValueParameters(final Connection connection, final Dialect dialect,
+			final String startValueSql) throws SQLException {
+		final ParametersContext context = new ParametersContext();
+		final SqlParameterCollection parameters = getSqlConverter().parseSql(dialect, context, startValueSql)
+				.eval(context, SqlEvaluationOptions.of(dialect));
+		parameters.setFetchSize(fetchSize);
+		parameters.setResultSetType(ResultSetType.TYPE_FORWARD_ONLY);
+		parameters.setResultSetConcurrency(ResultSetConcurrency.CONCUR_READ_ONLY);
+		// Vertica and Spanner cannot prepare a holdable cursor. It is only needed for
+		// commits while the rows are read.
+		parameters.setResultSetHoldability(
+				dialect.supportsHoldCursorsOverCommit(connection) ? ResultSetHoldability.HOLD_CURSORS_OVER_COMMIT
+						: ResultSetHoldability.CLOSE_CURSORS_AT_COMMIT);
+		return parameters;
 	}
 
 	/**
@@ -896,7 +992,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			// One counter for the whole table so that batchesPerCommit counts JDBC batches
 			// across start-row chunks, as in copyInsertAll.
 			final CommitCountHolder commitCountHandler = new CommitCountHolder(this.getBatchesPerCommit(),
-					conn -> commit(conn));
+					this::commitRows);
 			try (final JdbcBatchIterateHander handler = createJdbcBatchIterateHander(connection, dialect, table,
 					insertSqlNodes, totalRows, generatedCount, updatedRowCount, 1, o -> {
 						@SuppressWarnings("unchecked")
@@ -1014,7 +1110,7 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			final long[] updatedRowCount = new long[1];
 			final List<Map<String, Object>> valueList = CommonUtils.list();
 			final long batchesPerCommit = this.getBatchesPerCommit();
-			final CommitCountHolder commitCountHandler = new CommitCountHolder(batchesPerCommit, conn -> commit(conn));
+			final CommitCountHolder commitCountHandler = new CommitCountHolder(batchesPerCommit, this::commitRows);
 			try (final ResultSet resultSet = statement.executeQuery();
 					final JdbcBatchIterateHander handler = createJdbcBatchIterateHander(connection, dialect, table,
 							insertSqlNodes, totalRows, generatedCount, updatedRowCount, Long.MAX_VALUE, o -> {
@@ -1294,6 +1390,9 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 			final BulkInsertExecutor executor) throws SQLException {
 		final long[] generatedCount = new long[1];
 		final BulkOption option = createBulkOption(dialect, executor, table);
+		if (!executor.supportsCallerTransactionAtomicity()) {
+			loadTracker.notTransactional();
+		}
 		try (final PreparedStatement statement = JdbcHandlerUtils.getStatement(connection, sqlParameterCollection)) {
 			setStartRowFetchSize(statement, dialect);
 			try (final ResultSet resultSet = statement.executeQuery()) {
@@ -1309,6 +1408,8 @@ public class GenerateDataInsertCommand extends AbstractTableCommand implements F
 				}
 				insertedRowCounter.setRows(affected);
 			}
+			// Each table is committed when it completes, as with JDBC batches.
+			commitRows(connection);
 		} catch (SQLException e) {
 			throw sqlFailure(table, generatedCount[0], e);
 		}

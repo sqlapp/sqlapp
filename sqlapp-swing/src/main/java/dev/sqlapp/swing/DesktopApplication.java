@@ -79,6 +79,8 @@ public final class DesktopApplication {
 		migrations.addTab("Schema comparison", comparison);
 		migrations.addTab("Schema migration plan", schemaPlan);
 		tabs.addTab("Migrations", null, migrations, "Design, compare, review and apply Schema changes");
+		final var testData = new TestDataPanel();
+		tabs.addTab("Test data", null, testData, "Create templates, preview rows and load them into a test database");
 		final var transfers = new JTabbedPane(JTabbedPane.LEFT, JTabbedPane.SCROLL_TAB_LAYOUT);
 		transfers.addTab("Direct JDBC transfer", null, directTransfer,
 				"Copy directly between source and target connections, or create tables only");
@@ -116,7 +118,7 @@ public final class DesktopApplication {
 
 		final BooleanSupplier activity = () -> comparison.isBusy() || schemaPlan.isBusy() || dataPlan.isBusy()
 				|| jobEditor.isBusy() || sqlEditor.isBusy() || reports.isBusy() || drivers.isBusy()
-				|| fileTransfer.isBusy() || directTransfer.isBusy() || mdbTransfer.isBusy();
+				|| testData.isBusy() || fileTransfer.isBusy() || directTransfer.isBusy() || mdbTransfer.isBusy();
 		drivers.setBlockedSupplier(activity);
 		MissingJdbcDriver.install(entry -> {
 			final int answer = JOptionPane.showOptionDialog(frame,
@@ -133,7 +135,7 @@ public final class DesktopApplication {
 				select(tabs, directTransfer, name -> directTransfer.selectDriverClass(name, false)));
 
 		final var session = new ProjectSession(ProjectStore.PREFERENCES);
-		new ProjectScreens(session, ConnectionCatalog.SESSION, comparison, schemaPlan);
+		new ProjectScreens(session, ConnectionCatalog.SESSION, comparison, schemaPlan, testData);
 		final var projectPanel = new AtomicReference<ProjectPanel>();
 		final var designerRef = new AtomicReference<SchemaDesigner>();
 		final var designer = new SchemaDesigner((before, after, renames) -> {
@@ -156,6 +158,7 @@ public final class DesktopApplication {
 				.setTitle(session.project() == null ? NAME : session.project().name() + " - " + NAME));
 		project.compare.addActionListener(event -> NestedTabs.select(tabs, comparison));
 		project.migrations.addActionListener(event -> NestedTabs.select(tabs, schemaPlan));
+		project.testData.addActionListener(event -> NestedTabs.select(tabs, testData));
 		project.design.addActionListener(event -> designer.openProject(session.level()));
 		final var start = ProjectStartPanel.install(tabs, project, Map.ofEntries(
 				Map.entry(ProjectStartPanel.Destination.DATA, directTransfer),
@@ -165,6 +168,7 @@ public final class DesktopApplication {
 				Map.entry(ProjectStartPanel.Destination.COMPARE, comparison),
 				Map.entry(ProjectStartPanel.Destination.REPORTS, reports),
 				Map.entry(ProjectStartPanel.Destination.SCHEMA_PLAN, schemaPlan),
+				Map.entry(ProjectStartPanel.Destination.TEST_DATA, testData),
 				Map.entry(ProjectStartPanel.Destination.SQL_EDITOR, sqlEditor),
 				Map.entry(ProjectStartPanel.Destination.JOB_EDITOR, jobEditor),
 				Map.entry(ProjectStartPanel.Destination.DRIVERS, drivers)));
@@ -213,6 +217,11 @@ public final class DesktopApplication {
 			}
 		});
 		session.addListener(change -> steps.refresh());
+		testData.historyTables = () -> {
+			final String name = schemaPlan.historyTable.getText().trim();
+			final String history = name.isEmpty() ? "changelog" : name.substring(name.lastIndexOf('.') + 1);
+			return java.util.Set.of(history, history + "_repeatable");
+		};
 		schemaPlan.riskText = comparison::riskForApply;
 		schemaPlan.baselineReceiver = file -> {
 			comparison.filesChanged();

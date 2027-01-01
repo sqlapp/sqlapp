@@ -1,8 +1,8 @@
 # sqlapp Desktop
 
 sqlapp Desktop (module `sqlapp-swing`) helps you design and change the database of a Gradle
-project that uses sqlapp: edit the ER diagram, compare it with the baseline, and review and
-apply the migrations. It also moves schemas and data between databases, with or without a
+project that uses sqlapp: edit the ER diagram, compare it with the baseline, review and
+apply the migrations, and fill a test database with generated rows. It also moves schemas and data between databases, with or without a
 project, without writing Gradle scripts or YAML job files first.
 
 ## What you can do
@@ -14,6 +14,8 @@ project, without writing Gradle scripts or YAML job files first.
 - **Compare schemas and review/apply migration plans**: diff Schema XML or live
   databases, preview SQL statement boundaries, and apply reviewed migration
   plans ([Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan)).
+- **Create test data**: create templates from the Schema, preview rows and load them into a
+  test database ([Test data](#test-data)).
 - **Transfer directly between databases without YAML**: choose source and target
   connections, review tables and mappings, and run dependency-ordered transfers
   with row/hash verification ([Direct JDBC transfer](#direct-jdbc-transfer-without-preparing-yaml)).
@@ -44,14 +46,15 @@ Java for computers without Java/Gradle, see
 
 ## Navigation
 
-The tabs follow the work: **Project**, **Migrations**, **Transfer**, **Reports** and
-**Tools**. The application opens on **Project**, where you open a project, a single Schema
+The tabs follow the work: **Project**, **Migrations**, **Test data**, **Transfer**,
+**Reports** and **Tools**. The application opens on **Project**, where you open a project, a single Schema
 file or one of the transfers. **More tools** lists the other screens.
 
 | Tab | Screens |
 |---|---|
 | **Project** | Open a project, see the state of its files and choose the next step |
 | **Migrations** | [Steps](#change-the-schema-step-by-step) from the design to the new baseline, [Schema designer](#schema-designer), [Schema comparison](#schema-comparison), [Schema migration plan](#build-a-schema-migration-plan) |
+| **Test data** | [Templates, preview and load](#test-data) |
 | **Transfer** | [Direct JDBC transfer](#direct-jdbc-transfer-without-preparing-yaml), [File transfer](#csv-transfer-without-preparing-yaml), [Access file migration](#access-mdb--accdb-migration) |
 | **Reports** | [Saved reports](#saved-migration-reports) |
 | **Tools** | [SQL editor](#edit-migration-sql), [Job YAML editor](#edit-data-job-yaml), [JDBC drivers](#download-jdbc-drivers-from-maven), [Advanced Data Job](#inspect-a-data-migration-plan) |
@@ -72,15 +75,15 @@ started, no file is created and no database is connected.
 | `src/main/viewpoint/viewpoint.yaml` | Schema designer |
 | `src/main/config/<name>/dataSource.*` | **Saved** connections of every screen |
 | `src/main/sql/migration/up`, `down` | Migration files and Schema migration plan |
-| `src/main/generator`, `src/main/foreignkey` | Shown on **Project** only |
+| `src/main/generator`, `src/main/foreignkey` | Test data |
 
 - **Project** shows which files exist and how many SQL statements lead from the baseline to
   the design. It does not say what is applied in a database; review the migrations for that.
 - A missing folder is not an error. **Create folder** creates it when you ask for it.
 - **Schema** selects the file name, such as `catalog` for `catalog.xml`, when the project has
   several. **Connection** selects a saved connection and fills it in on **Schema migration
-  plan**. It does not connect. A single connection is selected for you.
-- Schema comparison and Schema migration plan are filled from the project. A value that you
+  plan** and **Test data**. It does not connect. A single connection is selected for you.
+- Schema comparison, Schema migration plan and Test data are filled from the project. A value that you
   change stays until you open another project or select another Schema or connection.
   Another project always clears the connection of the one before.
 - **Project settings…** is for a project with other folders. The paths, the selected Schema
@@ -451,6 +454,53 @@ be applied in the GUI: the existing plan format fingerprints their statement
 counts, not their bodies. Importing a saved plan as executable authorization
 is also not supported; build and review a connected plan in this session.
 Custom history column layouts remain unavailable.
+
+## Test data
+
+**Test data** creates templates, shows a few generated rows and loads them into a database.
+It uses the same commands and Excel templates as the
+[test data generator](../docs/data/test-data-generation.md) in Gradle. With a project, the
+Schema XML (the design, or the baseline without one) and the template folder are filled in.
+
+1. The tables are listed from the Schema XML, without a connection. Select the tables that
+   you need and choose **Create templates**. **with rows** is the number of rows for each
+   starting row; most tables have one starting row. Existing templates are kept.
+2. **Open template** opens the workbook to change the rules. Maximum values are not
+   generated themselves; the range ends before them. **Replace templates…** starts again from
+   the Schema and keeps the previous file as `.bak`.
+3. **Preview** generates a few rows and checks them against the Schema. Nothing is
+   inserted. Without a connection, columns that take their values from other tables, such
+   as foreign keys, are left out; **Notes** names them. Choose **Database** to read tables
+   and values from the connection instead. Referenced tables must have rows then.
+4. **Load rows…** checks the templates against the database, counts the rows and asks for a
+   confirmation that names the database, the tables in load order and the rows. Referenced
+   tables come first.
+
+What to know before a load:
+
+- A load is not one transaction. Each table is committed at its end, or more often with
+  **batches per commit** in **Advanced options**. After a failure the table shows
+  **Completed**, **Failed, rows may remain** or **Not started** for each table, and the
+  number of committed rows when it is known. **Details…** shows the cause.
+- Loading the same templates again adds rows. It can fail for a primary key. For a table with
+  another unique key, rows that exist are skipped; the message then says that fewer rows
+  were loaded than generated. The
+  confirmation names tables that were already loaded since the application was started. To
+  continue after a failure, check the failed table, then use **Select: Not started**. To
+  start over, clear or recreate the test database yourself.
+- **Count rows** reads the present number of rows, also those from before the load.
+- **Save last result…** writes the result as JSON, without the options of the URL.
+- Templates can contain expressions and SQL. Preview runs the expressions, and a load also
+  runs the SQL. Use only templates that you trust. Listing runs nothing.
+- The migration history tables are not listed, unless they have a template.
+- **Gradle settings…** shows the tasks for the same work. The plugin has the task types but
+  registers no tasks; `examples/gradle` registers its own.
+- Templates with realistic names and addresses (`generator`) need the optional
+  [`sqlapp-testdata`](../sqlapp-testdata/README.md), which the application does not include. Use Gradle
+  for them, and for functions that your build adds, as `examples/gradle` does.
+
+Only loading into HSQLDB was tested with this screen. The command itself supports the
+databases of the generator guide.
 
 ## Edit migration SQL
 

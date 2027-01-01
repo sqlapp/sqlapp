@@ -105,6 +105,10 @@ are derived from the view statement and are not compared.
 Catalog or schema names that the expected Schema XML leaves unset, for example the
 catalog of a foreign key's referenced table, are not differences.
 
+A constraint that the expected Schema XML describes without `enforced` or `validated` is
+expected to be enforced and validated. A database that reports it so matches; a constraint
+that was switched off or not validated is reported as `DRIFT005`.
+
 ## Policy and suppressions
 
 The policy, suppressions and failure conditions are the same as for

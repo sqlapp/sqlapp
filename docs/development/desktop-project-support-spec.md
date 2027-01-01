@@ -2,7 +2,7 @@
 
 [Development index](README.md) · [Design principles](design-principles.md) · [Schema designer](schema-designer-spec.md) · [Desktop distribution](desktop-distribution-spec.md)
 
-Status: stages 1 and 2 are implemented; stage 3 is not. Updated: 2027-01-02.
+Status: stages 1 and 2 are implemented, and stage 3 without the rule editor. Updated: 2027-01-02.
 
 Agreed with the maintainer on 2027-01-02:
 
@@ -284,6 +284,19 @@ configured batch interval. A load is not one transaction: rows stay after a fail
 | 1. Project | Shared project, **Project** screen, new tab order, connections and folders filled in, README and site texts | Opening `examples/gradle` is enough to reach designer, comparison and plan without choosing a folder again; a transfer without a project needs no additional step |
 | 2. Migrations | Down SQL, risk, drift, baseline update, one screen for the steps | Two successive design changes reach a local HSQLDB database and the new baseline without leaving the application or reopening the designer |
 | 3. Test data | Templates, preview, load, then the rule editor | A designed table can be filled with valid rows in a local HSQLDB database without writing configuration, and a failed load shows what remains |
+
+The first part of stage 3 leaves the rule editor out; rules are edited in Excel, see
+[Open questions](#open-questions). Decided while it was built:
+
+- Listing templates runs none of their expressions. The number of rows is shown only for
+  `iterator(n)`; before a load, `GenerateDataInsertCommand.plan()` counts the rows in the
+  database. The count of a table that reads a table of the same load is not known.
+- The migration history tables are not offered, because filling them breaks the migrations.
+- Previews read the Schema XML by default. Reading a database is a choice on the screen.
+- `sqlapp-testdata` is not packaged. Its data comes from sources under the MIT License and
+  the Apache License 2.0, whose notices the distribution would have to contain. Templates
+  that use `generator` therefore fail with the message of the command.
+- Functions that a build adds to the evaluator, as `examples/gradle` does, are not available.
 
 Stage 1 mostly rearranges existing screens and is useful alone. Review the order of the
 remaining work after it has been used.

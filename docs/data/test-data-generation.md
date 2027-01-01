@@ -65,7 +65,8 @@ template and only creates missing ones, `BACKUP` copies it to
 `<name>.<timestamp>.bak` before replacing it, and `FAIL` stops with an error.
 Templates are named after the table; when several selected schemas contain a
 table with the same name, they are named `<schema>.<table>` and their SQL is
-qualified with the schema name.
+qualified with the schema name. `includeTables` and the other filters select the tables of a
+database and of a Schema XML `targetFile`.
 
 ## What the workbook can express
 
@@ -131,6 +132,13 @@ number of JDBC batch executions between commits, so each commit covers up to
 path and database transaction behavior before enabling intermediate commits.
 Previously committed work may remain after a later failure. This generator does
 not provide the bulk migration workflow's checkpoints or verification reports.
+
+`GenerateDataInsertCommand.getLoadResult()` returns what the last run did with each
+table, also after a failure: `COMPLETED`, `FAILED` or `NOT_STARTED`, and the number of
+committed rows, or null when the command does not know it. Changes that custom SQL makes
+to other tables are not included. `plan()` checks the templates against the database and
+counts the rows without inserting them. [sqlapp Desktop](../../sqlapp-swing/README.md#test-data)
+shows both.
 
 `insertMethod` selects how rows are written. `JDBC_BATCH` (default) uses JDBC
 batches with `insertSql`. `AUTO` uses the database bulk insert (PostgreSQL COPY,

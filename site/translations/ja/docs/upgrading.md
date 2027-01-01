@@ -14,6 +14,22 @@
   含まれる場合は、エクスポートし直してください。以前に書き出したファイルには、その `length` がありません。
 - Oracle の文字セットのアセスメントは、文字の長さだけをデータベースと比較します。
 
+## テストデータ生成のテーブルフィルターとコミット {#test-data-generator-table-filters-and-commits}
+
+- `GenerateDataConfigTask` と `GenerateDataConfigCommand` は、`includeSchemas`、
+  `excludeSchemas`、`includeTables`、`excludeTables` を `targetFile` の指定時にも適用するようになりました。
+  以前はフィルターが無視され、Schema XML のすべてのテーブルのテンプレートが作成されていました。適用したくない
+  フィルターは削除してください。
+- `insertMethod` が `AUTO` または `NATIVE` の場合、バルク挿入で書き込むテーブルも、JDBC バッチと同じように、
+  テーブルの完了時にコミットするようになりました。以前は後のテーブルと一緒に、または最後にコミットされたため、
+  失敗すると完了済みのテーブルの行も失われることがありました。
+
+## スキーマドリフト: 状態を書いていない制約 {#schema-drift-constraints-without-a-stated-state}
+
+期待側の Schema XML に `enforced` と `validated` がなく、データベースが両方を true と報告する場合に、
+`checkSchemaDrift` がすべての制約を `DRIFT005` と報告することはなくなりました。この finding の抑止設定は
+削除してください。無効にされた制約は引き続き報告します。
+
 ## テストデータ生成のジェネレーター列とデータのロケール {#test-data-generator-generator-column-and-data-locale}
 
 ジェネレーターの設定に、任意の項目が3つ増えました。テーブルの `locale` と `filter`、カラムの

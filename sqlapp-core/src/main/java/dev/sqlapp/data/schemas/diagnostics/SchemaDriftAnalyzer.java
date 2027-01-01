@@ -151,6 +151,10 @@ public final class SchemaDriftAnalyzer {
 			SchemaProperties.CATALOG_NAME.getLabel(), SchemaProperties.SCHEMA_NAME.getLabel(),
 			SchemaProperties.TABLE_NAME.getLabel());
 
+	/** State of a constraint; a constraint is enforced and validated unless it says otherwise. */
+	private static final Set<String> CONSTRAINT_STATE = names(SchemaProperties.ENFORCED.getLabel(),
+			SchemaProperties.VALIDATED.getLabel());
+
 	/** Product information is recorded in the database condition. */
 	private static final Set<String> PRODUCT = names(SchemaProperties.PRODUCT_NAME.getLabel(),
 			SchemaProperties.PRODUCT_MAJOR_VERSION.getLabel(), SchemaProperties.PRODUCT_MINOR_VERSION.getLabel(),
@@ -646,6 +650,10 @@ public final class SchemaDriftAnalyzer {
 		 */
 		private boolean ignored(final String property, final Difference<?> difference) {
 			if (IDENTITY.contains(property)) {
+				return true;
+			}
+			if (CONSTRAINT_STATE.contains(property) && difference.getOriginal() == null
+					&& Boolean.TRUE.equals(difference.getTarget())) {
 				return true;
 			}
 			if (unsetExpectedMatches && onlyUnsetExpected(difference)) {

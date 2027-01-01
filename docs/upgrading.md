@@ -18,6 +18,22 @@ production database and does not replace database-vendor upgrade guidance.
   Schema XML again if it contains `RAW`: a file written before has no `length` for it.
 - The Oracle character set assessment compares only the character length with the database.
 
+## Test data generator: table filters and commits
+
+- `GenerateDataConfigTask` and `GenerateDataConfigCommand` now apply `includeSchemas`,
+  `excludeSchemas`, `includeTables` and `excludeTables` also with `targetFile`. Before, the
+  filters were ignored and templates for all tables of the Schema XML were written. Remove
+  filters that you do not want to be applied.
+- With `insertMethod` `AUTO` or `NATIVE`, a table that is written by a bulk insert is now
+  committed when it completes, as JDBC batches already were. Before, its rows were
+  committed with a later table or at the end, so a failure could also remove completed tables.
+
+## Schema drift: constraints without a stated state
+
+`checkSchemaDrift` no longer reports `DRIFT005` for every constraint when the expected
+Schema XML has no `enforced` and `validated` and the database reports both as true.
+Remove suppressions for these findings. Disabled constraints are still reported.
+
 ## Test data generator: generator column and data locale
 
 Generator configurations have three new optional settings: `locale` and `filter` on the

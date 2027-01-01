@@ -57,7 +57,7 @@ class ProjectMigrationFlowTest {
 			});
 			comparison = new SchemaComparisonPanel();
 			plan = new SchemaMigrationPlanPanel();
-			new ProjectScreens(session, connections, comparison, plan);
+			new ProjectScreens(session, connections, comparison, plan, new TestDataPanel());
 			comparison.setDirectoryReceiver(plan::selectUpDirectory);
 			plan.riskText = comparison::riskForApply;
 			plan.baselineReceiver = file -> {
