@@ -28,6 +28,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
+import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Table;
@@ -49,6 +50,7 @@ final class ColumnNameRules {
 
 	private static final Set<String> NEEDS_PERSON_TABLE = Set.of("name", "namekana", "kananame", "kana", "furigana",
 			"名前", "名前カナ", "フリガナ", "カナ");
+	private static final Set<DataType> DATE_TYPES = Set.of(DataType.DATE, DataType.DATETIME, DataType.TIMESTAMP);
 	private static final Set<String> NEEDS_POSTAL_CODE = Set.of("state", "pref");
 
 	private static final Set<String> PERSON_TABLES = Set.of("customer", "customers", "user", "users", "person",
@@ -73,6 +75,13 @@ final class ColumnNameRules {
 		english("person.fullNameKana", "fullnamekana", "namekana", "kananame", "kana", "furigana");
 		english("person.lastNameKana", "lastnamekana", "familynamekana");
 		english("person.firstNameKana", "firstnamekana", "givennamekana");
+		english("person.birthDate", "birthdate", "birthday", "dateofbirth", "dob");
+		english("person.jobTitle", "jobtitle");
+		english("company.department", "department", "departmentname", "deptname");
+		english("company.nameKana", "companynamekana", "companykana");
+		english("address.regionKana", "prefecturekana", "prefkana", "prefecturenamekana");
+		english("address.cityKana", "citykana", "citynamekana");
+		english("address.townKana", "townkana", "townnamekana");
 		english("address.postalCode,address.postalCodeDigits", "zip", "zipcode", "zipcd", "postalcode", "postcode",
 				"postalcd", "postcd");
 		english("address.region,address.regionCode", "prefecture", "prefecturename", "prefname", "pref", "state",
@@ -99,6 +108,13 @@ final class ColumnNameRules {
 		japanese(JAPANESE_SUFFIX, "person.fullName", "氏名", "顧客名", "会員名", "社員名", "従業員名", "担当者名");
 		japanese(JAPANESE_SUFFIX, "person.fullNameKana", "氏名カナ", "氏名フリガナ", "氏名かな", "氏名ふりがな", "顧客名カナ", "会員名カナ",
 				"社員名カナ");
+		japanese(JAPANESE_SUFFIX, "person.birthDate", "生年月日", "誕生日");
+		japanese(JAPANESE_SUFFIX, "person.jobTitle", "役職", "役職名");
+		japanese(JAPANESE_SUFFIX, "company.department", "部署", "部署名", "部門名");
+		japanese(JAPANESE_SUFFIX, "company.nameKana", "会社名カナ", "企業名カナ", "法人名カナ", "会社名フリガナ");
+		japanese(JAPANESE_SUFFIX, "address.regionKana", "都道府県カナ", "都道府県名カナ");
+		japanese(JAPANESE_SUFFIX, "address.cityKana", "市区町村カナ", "市区町村名カナ");
+		japanese(JAPANESE_SUFFIX, "address.townKana", "町域カナ", "町域名カナ");
 		japanese(JAPANESE_SUFFIX, "address.postalCode,address.postalCodeDigits", "郵便番号");
 		japanese(JAPANESE_SUFFIX, "address.region,address.regionCode", "都道府県", "都道府県名");
 		japanese(JAPANESE_SUFFIX, "address.regionCode", "都道府県コード");
@@ -143,11 +159,12 @@ final class ColumnNameRules {
 	}
 
 	static <R> Optional<String> infer(final Column column, final Map<String, Definition<R>> definitions) {
-		if (column.getDataType() == null || !column.getDataType().isCharacter()) {
+		final DataType type = column.getDataType();
+		if (type == null || !type.isCharacter() && !DATE_TYPES.contains(type)) {
 			return Optional.empty();
 		}
 		final Match match = match(column);
-		if (match == null) {
+		if (match == null || !type.isCharacter() && !match.candidates().contains("person.birthDate")) {
 			return Optional.empty();
 		}
 		final Table table = column.getTable();
@@ -164,7 +181,7 @@ final class ColumnNameRules {
 		return candidates.stream().filter(name -> {
 			final Definition<R> definition = definitions.get(name);
 			return definition != null && (!unique || definition.unique())
-					&& (length == null || length <= 0 || definition.maxLength() <= length);
+					&& (!type.isCharacter() || length == null || length <= 0 || definition.maxLength() <= length);
 		}).findFirst();
 	}
 

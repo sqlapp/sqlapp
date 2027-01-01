@@ -28,6 +28,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import dev.sqlapp.data.db.command.generator.testdata.TestDataContext;
 import dev.sqlapp.data.db.command.generator.testdata.TestDataFilter;
@@ -55,13 +58,22 @@ abstract class AbstractTestDataProvider<R extends AbstractRow> implements TestDa
 	private final Locale locale;
 	/** Null when the data is not restricted. */
 	protected final TestDataFilter filter;
-	protected final List<AbstractRow.Card> cards;
+	protected final AbstractRow.Common common;
+	private static final String AGE = "person.age";
+	private static final Pattern AGE_RANGE = Pattern.compile("(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?");
+	private static final int MAX_AGE = 120;
+	/** Ages of adults, used without a filter. */
+	private static final List<Integer> DEFAULT_AGES = IntStream.rangeClosed(18, 79).boxed().toList();
 	private final Map<String, Definition<R>> definitions = new LinkedHashMap<>();
 
 	protected AbstractTestDataProvider(final Locale locale, final TestDataFilter filter) {
 		this.locale = locale;
 		this.filter = filter;
-		this.cards = filter == null ? AbstractRow.TEST_CARDS : filter.apply(AbstractRow.TEST_CARDS, CARD_FIELDS);
+		this.common = new AbstractRow.Common(
+				filter == null ? AbstractRow.TEST_CARDS : filter.apply(AbstractRow.TEST_CARDS, CARD_FIELDS),
+				ages(filter));
+		define(AGE, AbstractRow::age, 3);
+		define("person.birthDate", AbstractRow::birthDate, 10);
 		defineUnique("internet.email", AbstractRow::email, 42);
 		defineUnique("internet.userName", AbstractRow::userName, 30);
 		define("payment.cardBrand", AbstractRow::cardBrand, 10);
@@ -71,6 +83,25 @@ abstract class AbstractTestDataProvider<R extends AbstractRow> implements TestDa
 		define("payment.cardHolder", AbstractRow::cardHolder, 25);
 		define("payment.cardExpiry", AbstractRow::cardExpiry, 5);
 		defineUnique("payment.syntheticCardNumber", AbstractRow::syntheticCardNumber, 16);
+	}
+
+	/** Ages are numbers, so a filter names single ages or ranges such as 20-39. */
+	private static List<Integer> ages(final TestDataFilter filter) {
+		if (filter == null || !filter.getConditions().containsKey(AGE)) {
+			return DEFAULT_AGES;
+		}
+		return filter.getConditions().get(AGE).stream().flatMap(value -> {
+			final Matcher matcher = AGE_RANGE.matcher(value);
+			if (matcher.matches()) {
+				final int from = Integer.parseInt(matcher.group(1));
+				final int to = matcher.group(2) == null ? from : Integer.parseInt(matcher.group(2));
+				if (from <= to && to <= MAX_AGE) {
+					return IntStream.rangeClosed(from, to).boxed();
+				}
+			}
+			throw new IllegalArgumentException("filter " + AGE + ": invalid value " + value
+					+ ". Use an age such as 30 or a range such as 20-39, up to " + MAX_AGE + ".");
+		}).distinct().toList();
 	}
 
 	protected final void define(final String name, final Function<R, Object> value, final int maxLength) {
@@ -90,6 +121,7 @@ abstract class AbstractTestDataProvider<R extends AbstractRow> implements TestDa
 	public Set<String> getFilterNames() {
 		final Set<String> names = new TreeSet<>(getLocaleFilterNames());
 		names.addAll(CARD_FIELDS.keySet());
+		names.add(AGE);
 		return names;
 	}
 

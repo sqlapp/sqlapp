@@ -247,18 +247,74 @@ class TestDataGenerationTest {
 				new TableGeneratorConfigFactory().fromFile(file.toFile()).getFilter());
 	}
 
+	/** A birth date must fit date, timestamp and text columns, and an age a number. */
+	@Test
+	void birthDatesSuitTheTypeOfTheColumn() throws Exception {
+		try (HikariDataSource ds = dataSource("testdata_birth");
+				Connection connection = ds.getConnection();
+				Statement statement = connection.createStatement()) {
+			statement.execute("DROP TABLE PEOPLE IF EXISTS");
+			statement.execute("CREATE TABLE PEOPLE (ID INTEGER PRIMARY KEY, BIRTH_DATE DATE, BIRTHDAY TIMESTAMP,"
+					+ " DATE_OF_BIRTH VARCHAR(10), AGE INTEGER)");
+			final GenerateDataConfigCommand template = new GenerateDataConfigCommand();
+			template.setDataSource(ds);
+			template.setOutputDirectory(directory.toFile());
+			template.setFileType(ConfigFileType.YAML);
+			template.setIncludeTables("PEOPLE");
+			template.setDataLocale("ja-JP");
+			template.run();
+		}
+		final TableGeneratorConfig config = new TableGeneratorConfigFactory()
+				.fromFile(directory.toFile().listFiles()[0]);
+		for (final String name : List.of("BIRTH_DATE", "BIRTHDAY", "DATE_OF_BIRTH")) {
+			assertEquals("person.birthDate", config.getColumns().get(name).getGenerator());
+		}
+		config.getColumns().get("AGE").setGenerator("person.age");
+		config.setFilter(Map.of("person.age", List.of("30-39")));
+		config.setBaseTime(java.time.LocalDateTime.of(2027, 1, 2, 0, 0));
+		config.setDataSourceExpression("iterator(20)");
+		final HikariDataSource ds = new HikariDataSource();
+		ds.setJdbcUrl("jdbc:hsqldb:mem:testdata_birth");
+		ds.setUsername("SA");
+		ds.setPassword("");
+		final dev.sqlapp.data.db.command.generator.GenerateDataInsertCommand insert = new dev.sqlapp.data.db.command.generator.GenerateDataInsertCommand();
+		insert.setDataSource(ds);
+		insert.setTableConfigs(Map.of("PEOPLE", List.of(config)));
+		insert.run();
+		try (HikariDataSource check = new HikariDataSource()) {
+			check.setJdbcUrl("jdbc:hsqldb:mem:testdata_birth");
+			check.setUsername("SA");
+			check.setPassword("");
+			try (Connection connection = check.getConnection();
+					Statement statement = connection.createStatement();
+					ResultSet rs = statement.executeQuery("SELECT * FROM PEOPLE")) {
+				int count = 0;
+				while (rs.next()) {
+					count++;
+					final String date = rs.getDate("BIRTH_DATE").toString();
+					assertEquals(date, rs.getString("DATE_OF_BIRTH"));
+					assertEquals(date + " 00:00:00", rs.getString("BIRTHDAY").substring(0, 19));
+					assertEquals(rs.getInt("AGE"), java.time.Period
+							.between(java.time.LocalDate.parse(date), java.time.LocalDate.of(2027, 1, 2)).getYears());
+				}
+				assertEquals(20, count);
+			}
+		}
+	}
+
 	@Test
 	void treeJsonlUsesGenerators() throws Exception {
 		final GenerateDataTreeJsonlCommand command = new GenerateDataTreeJsonlCommand();
 		command.setDataSource(dataSource("testdata_tree"));
 		command.setIncludeTables("CUSTOMERS");
 		command.setOutputFile(directory.resolve("tree.jsonl").toFile());
-		command.setTableConfigs(Map.of("CUSTOMERS", List.of(config(null, "EMAIL=internet.email"))));
+		command.setTableConfigs(Map.of("CUSTOMERS", List.of(config(null, "EMAIL=internet.email", "NOTE=person.birthDate"))));
 		command.setDataLocale("en-US");
 		command.run();
 		final List<String> lines = Files.readAllLines(directory.resolve("tree.jsonl"));
 		assertEquals(5, lines.size());
 		assertTrue(lines.get(0).contains("@example."));
+		assertTrue(lines.get(0).matches(".*\"\\d{4}-\\d{2}-\\d{2}\".*"), lines.get(0));
 	}
 
 	@Test

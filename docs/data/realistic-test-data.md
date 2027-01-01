@@ -124,6 +124,8 @@ still belong to the region.
 - You can filter by `address.postalCode`, `address.regionCode`, `address.region`,
   `address.city`, `address.town` (`ja-JP` only), `person.lastName`, `person.firstName`,
   `person.gender`, `company.industry`, `company.industryCode` and `payment.cardBrand`.
+- `person.age` takes ages and ranges, such as `person.age: 20-39`. Without it, people are
+  18 to 79 years old.
 - A key such as `address.region@shipping` applies only to that group. There it replaces
   the condition of `address.region`.
 
@@ -153,6 +155,8 @@ data is written. The message names similar or available values.
 | `person.fullNameKana`, `person.lastNameKana`, `person.firstNameKana` | Yes | No | サトウ ハナコ |
 | `person.fullNameRoman` | Yes | No | Hanako Sato |
 | `person.gender` | Yes | Yes | MALE, FEMALE |
+| `person.birthDate`, `person.age` | Yes | Yes | 1985-04-12, 41 |
+| `person.jobTitle`, `company.department` | Yes | Yes | 課長, 営業部 |
 | `internet.email` (unique) | Yes | Yes | hanako.sato.0k3f9z@example.com |
 | `internet.userName` (unique) | Yes | Yes | hanako.sato.0k3f9z |
 | `phone.number`, `phone.digits` | Yes | Yes | 03-0123-4567, 212-555-0123 |
@@ -162,8 +166,10 @@ data is written. The message names similar or available values.
 | `address.region`, `address.regionCode` | Yes | Yes | 東京都 and 13, New York and NY |
 | `address.city`, `address.street`, `address.full` | Yes | Yes | 新宿区, 120 Oak Street |
 | `address.town`, `address.houseNumber` | Yes | No | 市谷加賀町, 1-2-3 |
+| `address.regionKana`, `address.cityKana`, `address.townKana` | Yes | No | トウキョウト, シンジュクク, イチガヤカガチョウ |
 | `address.countryCode` | Yes | Yes | JP, US |
 | `company.name` | Yes | Yes | 株式会社青空商事 |
+| `company.nameKana` (without the legal form) | Yes | No | アオゾラショウジ |
 | `company.industry`, `company.industryCode` | Yes | Yes | 卸売業、小売業 and I, Construction and 23 |
 | `payment.cardNumber`, `payment.cardBrand` | Yes | Yes | 4111111111111111, VISA |
 | `payment.maskedCardNumber`, `payment.cardLast4` | Yes | Yes | ************1111, 1111 |
@@ -188,6 +194,8 @@ written and lists the available names.
   expiry is one month to five years after `baseTime`, or after today without it. There is
   no security code, because the card industry rules (PCI DSS) forbid storing it after
   authorization.
+- An age is the one on the day of `baseTime`, or today without it, and the birth date
+  matches it. Set `baseTime` with `randomSeed` to repeat the same dates.
 - Names are random combinations of common names, and companies of common words.
   They can match a real person or company by coincidence.
 - Postal code, region and city are real and belong together. The house number is

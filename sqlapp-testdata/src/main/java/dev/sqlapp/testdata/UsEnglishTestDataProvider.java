@@ -45,6 +45,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		static final List<String[]> STREETS = TsvResource.read(BASE + "streets.tsv");
 		static final List<String> BRANDS = TsvResource.read(BASE + "company-words.tsv", "brand");
 		static final List<String> LEGAL_FORMS = TsvResource.read(BASE + "company-words.tsv", "legalForm");
+		static final List<String> DEPARTMENTS = TsvResource.read(BASE + "jobs.tsv", "department");
+		static final List<String> JOB_TITLES = TsvResource.read(BASE + "jobs.tsv", "jobTitle");
 	}
 
 	private record Lists(List<String[]> lastNames, List<String[]> firstNames, List<String[]> addresses,
@@ -94,6 +96,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 				r -> r.street() + ", " + r.address[3] + ", " + r.address[1] + " " + r.address[0], 60);
 		define("address.countryCode", r -> "US", 2);
 		define("company.name", Row::company, 41);
+		define("company.department", Row::department, 24);
+		define("person.jobTitle", Row::jobTitle, 23);
 		define("company.industry", r -> r.industry[1], 72);
 		define("company.industryCode", r -> r.industry[0], 5);
 	}
@@ -103,7 +107,7 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		if (lists == null) {
 			lists = Data.ALL;
 		}
-		return new Row(context, cards, lists);
+		return new Row(context, common, lists);
 	}
 
 	@Override
@@ -129,8 +133,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		/** code, industry, word in the company name */
 		private final String[] industry;
 
-		private Row(final TestDataContext context, final List<Card> cards, final Lists lists) {
-			super(context, cards);
+		private Row(final TestDataContext context, final Common common, final Lists lists) {
+			super(context, common);
 			final Random person = context.random("person");
 			this.lastName = TsvResource.pick(lists.lastNames(), person)[0];
 			this.firstName = TsvResource.pick(lists.firstNames(), person);
@@ -141,6 +145,14 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		@Override
 		protected String asciiName() {
 			return letters(firstName[0]) + "." + letters(lastName);
+		}
+
+		private String department() {
+			return TsvResource.pick(Data.DEPARTMENTS, context.random("department"));
+		}
+
+		private String jobTitle() {
+			return TsvResource.pick(Data.JOB_TITLES, context.random("jobTitle"));
 		}
 
 		@Override

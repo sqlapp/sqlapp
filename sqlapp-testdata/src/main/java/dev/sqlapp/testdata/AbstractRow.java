@@ -19,7 +19,9 @@
 
 package dev.sqlapp.testdata;
 
+import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Random;
 
@@ -47,12 +49,16 @@ abstract class AbstractRow {
 			new Card("DISCOVER", "6011000990139424"), new Card("DINERS", "30569309025904"),
 			new Card("JCB", "3530111333300000"), new Card("JCB", "3566002020360505"));
 
-	protected final TestDataContext context;
-	private final List<Card> cards;
+	/** Data that does not depend on the locale. */
+	record Common(List<Card> cards, List<Integer> ages) {
+	}
 
-	protected AbstractRow(final TestDataContext context, final List<Card> cards) {
+	protected final TestDataContext context;
+	private final Common common;
+
+	protected AbstractRow(final TestDataContext context, final Common common) {
 		this.context = context;
-		this.cards = cards;
+		this.common = common;
 	}
 
 	/** First and last name in lower-case ASCII letters, such as {@code taro.sato}. */
@@ -71,8 +77,20 @@ abstract class AbstractRow {
 		return userName() + "@" + TsvResource.pick(DOMAINS, context.random("domain"));
 	}
 
+	/** Age in full years on the base date. */
+	int age() {
+		return TsvResource.pick(common.ages(), context.random("age"));
+	}
+
+	LocalDate birthDate() {
+		// The birthdays of everyone with this age on the base date.
+		final LocalDate first = context.baseDate().minusYears(age() + 1L).plusDays(1);
+		final LocalDate last = context.baseDate().minusYears(age());
+		return first.plusDays(context.random("birthDate").nextInt((int) ChronoUnit.DAYS.between(first, last) + 1));
+	}
+
 	private Card card() {
-		return TsvResource.pick(cards, context.random("card"));
+		return TsvResource.pick(common.cards(), context.random("card"));
 	}
 
 	String cardBrand() {

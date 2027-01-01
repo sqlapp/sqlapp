@@ -122,6 +122,8 @@ columns:
 - 絞り込みに使えるのは、`address.postalCode`、`address.regionCode`、`address.region`、
   `address.city`、`address.town`（`ja-JP` のみ）、`person.lastName`、`person.firstName`、
   `person.gender`、`company.industry`、`company.industryCode`、`payment.cardBrand` です。
+- `person.age` には、`person.age: 20-39` のように年齢や範囲を書きます。指定しなければ、18歳から
+  79歳までです。
 - `address.region@shipping` のようなキーは、そのグループだけに効きます。そのグループでは、
   `address.region` の条件の代わりになります。
 
@@ -152,6 +154,8 @@ tasks.named('generateData') {
 | `person.fullNameKana`, `person.lastNameKana`, `person.firstNameKana` | あり | なし | サトウ ハナコ |
 | `person.fullNameRoman` | あり | なし | Hanako Sato |
 | `person.gender` | あり | あり | MALE、FEMALE |
+| `person.birthDate`, `person.age` | あり | あり | 1985-04-12、41 |
+| `person.jobTitle`, `company.department` | あり | あり | 課長、営業部 |
 | `internet.email`（一意） | あり | あり | hanako.sato.0k3f9z@example.com |
 | `internet.userName`（一意） | あり | あり | hanako.sato.0k3f9z |
 | `phone.number`, `phone.digits` | あり | あり | 03-0123-4567、212-555-0123 |
@@ -161,8 +165,10 @@ tasks.named('generateData') {
 | `address.region`, `address.regionCode` | あり | あり | 東京都と13、New YorkとNY |
 | `address.city`, `address.street`, `address.full` | あり | あり | 新宿区、120 Oak Street |
 | `address.town`, `address.houseNumber` | あり | なし | 市谷加賀町、1-2-3 |
+| `address.regionKana`, `address.cityKana`, `address.townKana` | あり | なし | トウキョウト、シンジュクク、イチガヤカガチョウ |
 | `address.countryCode` | あり | あり | JP、US |
 | `company.name` | あり | あり | 株式会社青空商事 |
+| `company.nameKana`（法人格は含まない） | あり | なし | アオゾラショウジ |
 | `company.industry`, `company.industryCode` | あり | あり | 卸売業、小売業とI、Constructionと23 |
 | `payment.cardNumber`, `payment.cardBrand` | あり | あり | 4111111111111111、VISA |
 | `payment.maskedCardNumber`, `payment.cardLast4` | あり | あり | ************1111、1111 |
@@ -185,6 +191,8 @@ tasks.named('generateData') {
 - `payment.maskedCardNumber` と `payment.cardLast4` は、`payment.cardNumber` に対応します。有効期限は
   `baseTime` の1か月後から5年後までです。指定がなければ、今日を基準にします。カード業界の基準
   （PCI DSS）が承認後の保存を禁じているため、セキュリティコードはありません。
+- 年齢は `baseTime` の日（指定がなければ今日）の時点のもので、生年月日と一致します。同じ日付を再現する
+  には、`baseTime` と `randomSeed` の両方を指定します。
 - 氏名は一般的な姓と名、会社名は一般的な単語のランダムな組み合わせです。実在の人物や会社と
   偶然一致することがあります。
 - 郵便番号、都道府県・州、市区町村は実在し、互いに対応します。番地はランダムなので、住所が

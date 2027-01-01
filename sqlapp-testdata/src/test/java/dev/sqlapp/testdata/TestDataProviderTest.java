@@ -56,7 +56,7 @@ class TestDataProviderTest {
 		provider.getDefinitions().forEach((name, definition) -> {
 			final Set<String> values = new HashSet<>();
 			for (int i = 0; i < ROWS; i++) {
-				final String value = (String) row(provider, i).get(name);
+				final String value = row(provider, i).get(name).toString();
 				assertTrue(!value.isBlank() && value.length() <= definition.maxLength(), () -> name + "=" + value);
 				values.add(value);
 			}
@@ -169,7 +169,11 @@ class TestDataProviderTest {
 			assertEquals(count, addresses.stream().map(a -> String.join("\t", a)).distinct().count());
 			for (final String[] a : addresses) {
 				assertTrue(a[0].matches(japan ? "\\d{3}-\\d{4}" : "\\d{5}"), a[0]);
-				assertTrue(a[a.length - 1].matches(japan ? "0[1-9]\\d{0,3}" : "[2-9]\\d{2}"), () -> String.join(" ", a));
+				if (japan) {
+					assertEquals(10, a.length);
+					assertTrue((a[7] + a[8] + a[9]).matches("[ァ-ヶー・０-９]+"), () -> String.join(" ", a));
+				}
+				assertTrue(a[japan ? 6 : 4].matches(japan ? "0[1-9]\\d{0,3}" : "[2-9]\\d{2}"), () -> String.join(" ", a));
 			}
 			for (final String file : List.of("last-names.tsv", "first-names.tsv")) {
 				final List<String[]> names = TsvResource.read(locale + file);
@@ -203,6 +207,54 @@ class TestDataProviderTest {
 	}
 
 	@Test
+	void birthDatesMatchTheAge() {
+		final java.time.LocalDate leapDay = java.time.LocalDate.of(2028, 2, 29);
+		final TestDataProvider adults = new JapaneseTestDataProvider();
+		final TestDataProvider filtered = new UsEnglishTestDataProvider()
+				.filter(new TestDataFilter(Map.of("person.age", List.of("0-2", "65"))));
+		final Set<Object> ages = new HashSet<>();
+		for (int i = 0; i < 3000; i++) {
+			for (final java.time.LocalDate base : List.of(BASE, leapDay)) {
+				final TestDataContext context = new TestDataContext(i * 7919L, i, 42L, base);
+				for (final TestDataProvider provider : List.of(adults, filtered)) {
+					final TestDataRow row = provider.createRow(context);
+					final int age = (int) row.get("person.age");
+					assertEquals(age, java.time.Period
+							.between((java.time.LocalDate) row.get("person.birthDate"), base).getYears());
+					assertTrue(provider == filtered || age >= 18 && age <= 79);
+				}
+				ages.add(filtered.createRow(context).get("person.age"));
+			}
+		}
+		assertEquals(Set.of(0, 1, 2, 65), ages);
+		for (final String value : List.of("39-20", "130", "20s")) {
+			assertTrue(filterError(Map.of("person.age", List.of(value))).contains("20-39"));
+		}
+	}
+
+	@Test
+	void kanaBelongsToTheSameCompanyAndAddress() {
+		final JapaneseTestDataProvider provider = new JapaneseTestDataProvider();
+		final List<String[]> brands = TsvResource.read("ja-JP/company-words.tsv").stream()
+				.filter(r -> r[0].equals("brand")).toList();
+		final List<String[]> industries = TsvResource.read("ja-JP/company-industries.tsv");
+		brands.forEach(r -> assertTrue(r[3].matches("[ァ-ヶー]+"), r[1]));
+		industries.forEach(r -> assertTrue(r[3].matches("[ァ-ヶー]+"), r[2]));
+		for (int i = 0; i < 300; i++) {
+			final TestDataRow row = row(provider, i);
+			final String name = row.get("company.name").toString();
+			final String kana = row.get("company.nameKana").toString();
+			assertTrue(brands.stream().anyMatch(b -> name.contains(b[1]) && industries.stream()
+					.anyMatch(w -> name.contains(b[1] + w[2]) && kana.equals(b[3] + w[3]))), name + " " + kana);
+		}
+		final TestDataProvider shinjuku = provider
+				.filter(new TestDataFilter(Map.of("address.city", List.of("新宿区"), "address.town", List.of("市谷加賀町"))));
+		assertEquals(Set.of("トウキョウト"), values(shinjuku, "address.regionKana"));
+		assertEquals(Set.of("シンジュクク"), values(shinjuku, "address.cityKana"));
+		assertEquals(Set.of("イチガヤカガチョウ"), values(shinjuku, "address.townKana"));
+	}
+
+	@Test
 	void cardValuesBelongTogether() {
 		for (final AbstractTestDataProvider<?> provider : providers()) {
 			for (int i = 0; i < 1000; i++) {
@@ -228,7 +280,7 @@ class TestDataProviderTest {
 			final boolean japan = provider instanceof JapaneseTestDataProvider;
 			final List<String[]> industries = TsvResource
 					.read((japan ? "ja-JP" : "en-US") + "/company-industries.tsv");
-			assertTrue(industries.stream().allMatch(r -> r.length == 3));
+			assertTrue(industries.stream().allMatch(r -> r.length == (japan ? 4 : 3)));
 			assertEquals(japan ? 17 : 19, industries.stream().map(r -> r[0]).distinct().count());
 			assertEquals(japan ? 17 : 19, values(provider, "company.industry").size());
 			for (int i = 0; i < 500; i++) {

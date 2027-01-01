@@ -42,8 +42,12 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 		static final Lists ALL = new Lists(TsvResource.read(BASE + "last-names.tsv"),
 				TsvResource.read(BASE + "first-names.tsv"), TsvResource.read(BASE + "addresses.tsv"),
 				TsvResource.read(BASE + "company-industries.tsv"));
-		static final List<String> BRANDS = TsvResource.read(BASE + "company-words.tsv", "brand");
+		/** part, text, weight, kana */
+		static final List<String[]> BRANDS = TsvResource.read(BASE + "company-words.tsv").stream()
+				.filter(r -> r[0].equals("brand")).toList();
 		static final List<String> LEGAL_FORMS = TsvResource.read(BASE + "company-words.tsv", "legalForm");
+		static final List<String> DEPARTMENTS = TsvResource.read(BASE + "jobs.tsv", "department");
+		static final List<String> JOB_TITLES = TsvResource.read(BASE + "jobs.tsv", "jobTitle");
 	}
 
 	private record Lists(List<String[]> lastNames, List<String[]> firstNames, List<String[]> addresses,
@@ -102,6 +106,12 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 		define("address.full", r -> r.address[2] + r.address[3] + r.address[4] + r.houseNumber(), 30);
 		define("address.countryCode", r -> "JP", 2);
 		define("company.name", Row::company, 17);
+		define("company.nameKana", r -> r.brand()[3] + r.industry[3], 17);
+		define("company.department", Row::department, 11);
+		define("person.jobTitle", Row::jobTitle, 5);
+		define("address.regionKana", r -> r.address[7], 6);
+		define("address.cityKana", r -> r.address[8], 19);
+		define("address.townKana", r -> r.address[9], 19);
 		define("company.industry", r -> r.industry[1], 17);
 		define("company.industryCode", r -> r.industry[0], 1);
 	}
@@ -111,7 +121,7 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 		if (lists == null) {
 			lists = Data.ALL;
 		}
-		return new Row(context, cards, lists);
+		return new Row(context, common, lists);
 	}
 
 	@Override
@@ -137,13 +147,13 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 		private final String[] lastName;
 		/** name, kana, roman, gender */
 		private final String[] firstName;
-		/** postalCode, regionCode, region, city, town, hasChome, areaCode */
+		/** postalCode, regionCode, region, city, town, hasChome, areaCode, regionKana, cityKana, townKana */
 		private final String[] address;
-		/** code, industry, word in the company name */
+		/** code, industry, word in the company name, kana of the word */
 		private final String[] industry;
 
-		private Row(final TestDataContext context, final List<Card> cards, final Lists lists) {
-			super(context, cards);
+		private Row(final TestDataContext context, final Common common, final Lists lists) {
+			super(context, common);
 			final Random person = context.random("person");
 			this.lastName = TsvResource.pick(lists.lastNames(), person);
 			this.firstName = TsvResource.pick(lists.firstNames(), person);
@@ -154,6 +164,14 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 		@Override
 		protected String asciiName() {
 			return firstName[2] + "." + lastName[2];
+		}
+
+		private String department() {
+			return TsvResource.pick(Data.DEPARTMENTS, context.random("department"));
+		}
+
+		private String jobTitle() {
+			return TsvResource.pick(Data.JOB_TITLES, context.random("jobTitle"));
 		}
 
 		@Override
@@ -186,9 +204,13 @@ public class JapaneseTestDataProvider extends AbstractTestDataProvider<JapaneseT
 					+ randomDigits(random, 4);
 		}
 
+		private String[] brand() {
+			return TsvResource.pick(Data.BRANDS, context.random("brand"));
+		}
+
 		private String company() {
 			final Random random = context.random("company");
-			final String name = TsvResource.pick(Data.BRANDS, random) + industry[2];
+			final String name = brand()[1] + industry[2];
 			final String legalForm = TsvResource.pick(Data.LEGAL_FORMS, random);
 			return random.nextBoolean() ? legalForm + name : name + legalForm;
 		}

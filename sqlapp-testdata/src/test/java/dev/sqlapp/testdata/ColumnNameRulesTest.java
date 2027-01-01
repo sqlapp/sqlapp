@@ -59,10 +59,23 @@ class ColumnNameRulesTest {
 			"PAYMENTS,MASKED_CARD_NUMBER,16,payment.maskedCardNumber", "PAYMENTS,CARD_LAST4,4,payment.cardLast4",
 			"PAYMENTS,CARD_HOLDER_NAME,50,payment.cardHolder", "PAYMENTS,CARD_EXPIRY,5,payment.cardExpiry",
 			"決済,カード名義,50,payment.cardHolder", "決済,カード番号下4桁,4,payment.cardLast4",
+			"取引先,会社名カナ,50,company.nameKana", "店舗,市区町村（カナ）,50,address.cityKana",
+			"EMPLOYEES,JOB_TITLE,50,person.jobTitle", "EMPLOYEES,DEPARTMENT_NAME,50,company.department",
+			"社員,役職,20,person.jobTitle", "社員,部署名,20,company.department", "顧客,生年月日,10,person.birthDate",
+			"CUSTOMERS,BIRTH_DATE,8,-",
 			"取引先,業種,50,company.industry", "取引先,業種コード,1,company.industryCode" })
 	void suggestsGeneratorsForClearNames(final String table, final String name, final long length,
 			final String expected) {
 		assertEquals(expected, infer(table, name, length));
+	}
+
+	@Test
+	void suggestsOnlyBirthDatesForDateColumns() {
+		final Table table = new Table("CUSTOMERS");
+		final Column birth = column(table, "BIRTH_DATE", 0).setDataType(DataType.DATE);
+		final Column email = column(table, "EMAIL", 0).setDataType(DataType.DATE);
+		assertEquals("person.birthDate", japanese.inferGenerator(birth).orElse("-"));
+		assertEquals("-", english.inferGenerator(email).orElse("-"));
 	}
 
 	@Test
