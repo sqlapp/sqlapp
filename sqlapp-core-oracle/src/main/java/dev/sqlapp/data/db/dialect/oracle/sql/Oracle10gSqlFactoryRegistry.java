@@ -30,6 +30,8 @@ public class Oracle10gSqlFactoryRegistry extends OracleSqlFactoryRegistry {
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.Table.class, dev.sqlapp.data.db.sql.SqlType.ANALYZE,
+				OracleAnalyzeTableFactory.class);
 		for (var type : new dev.sqlapp.data.db.sql.SqlType[] { dev.sqlapp.data.db.sql.SqlType.CREATE,
 				dev.sqlapp.data.db.sql.SqlType.ALTER, dev.sqlapp.data.db.sql.SqlType.DROP })
 			registerSqlFactory(dev.sqlapp.data.schemas.Event.class, type, OracleSchedulerJobSqlFactory.class);

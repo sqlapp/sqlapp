@@ -1,5 +1,41 @@
 # Oracle dialect
 
+## Table statistics
+
+From Oracle 10g, `SqlType.ANALYZE` on a Schema `Table` generates one executable
+PL/SQL block calling `DBMS_STATS.GATHER_TABLE_STATS`. For example:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var operations = registry.createSqlRequired(table, SqlType.ANALYZE);
+```
+
+The owner comes from the table when schema decoration is enabled; otherwise, or
+when the owner is absent, it uses the session's current schema. Names are raw
+Schema identifiers, not prequoted text; quoted identifier arguments retain case
+and escape SQL literals. No catalog queries or Schema mutations are required.
+The block is a single JDBC statement; do not add a SQL*Plus slash terminator.
+
+Optional `OracleAnalyzeTableFactory.setEstimatePercent` accepts 0.000001 through
+100 (100 requests a full scan); `setCascade` explicitly includes or excludes index
+statistics. Both default to null, which omits the argument and retains the server's
+statistics preferences. Histogram, granularity, parallelism and invalidation
+settings also retain server defaults; partition selection and forced updates of
+locked statistics are not exposed.
+
+Execute as the table owner or with the applicable `ANALYZE ANY` privilege.
+SYS objects need additional dictionary privileges. Native permission, missing
+object and locked-statistics errors propagate to the caller. Statistics gathering
+can commit work; use a dedicated maintenance connection outside application
+transactions. No Diagnostics Pack views are used. See the
+[Oracle 10g DBMS_STATS reference](https://docs.oracle.com/cd/B14117_01/appdev.101/b10802/d_stats.htm).
+
+Unit tests cover resolver versions 10, 11, 12, 18, 19, 21, 23 and 26 and preserve
+pre-10g behavior. Disposable 18c XE / 23ai Free tests are provided but have not run
+for this change because Docker access was denied. Statistics gathering is not
+verified on any server version for this change, including 10g and 26ai.
+
 ## Scheduler job inventory
 
 Oracle 10g and later expose accessible Scheduler jobs through the normal

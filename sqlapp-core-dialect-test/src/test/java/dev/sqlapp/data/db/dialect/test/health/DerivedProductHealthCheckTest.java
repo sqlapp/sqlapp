@@ -35,6 +35,15 @@ import dev.sqlapp.data.schemas.User;
 /** Products built on another one must not inherit its health check and index usage report. */
 class DerivedProductHealthCheckTest {
 	@Test
+	void oracleStatisticsAreNotEnabledByOracleCompatibilityModes() {
+		for (final Dialect dialect : List.of(new EdbOracle14(), new EdbOracle18(),
+				new dev.sqlapp.data.db.dialect.opengauss.OpenGaussA(7, 0, 0),
+				new OceanBaseMySql43())) {
+			assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(new dev.sqlapp.data.schemas.Table("t"), SqlType.ANALYZE)
+					instanceof dev.sqlapp.data.db.dialect.oracle.sql.OracleAnalyzeTableFactory);
+		}
+	}
+	@Test
 	void sqlServerStagedReplacementDoesNotLeakToAzureOrAse() {
 		var provider = new dev.sqlapp.data.db.dialect.sqlserver.bulk.SqlServerAtomicTableReplacementProvider();
 		assertFalse(provider.supports(new dev.sqlapp.data.db.dialect.sqlserver.AzureSqlDatabase()));
