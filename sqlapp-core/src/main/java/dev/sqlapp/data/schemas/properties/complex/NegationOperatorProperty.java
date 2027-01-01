@@ -39,7 +39,7 @@ public interface NegationOperatorProperty<T extends DbCommonObject<?>>
 
 	default Operator getNegationOperator() {
 		Operator obj = SimpleBeanUtils.getField(this,
-				SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""));
+				SchemaProperties.NEGATION_OPERATOR_NAME.getLabel().replaceAll("Name", ""));
 		if (obj != null && obj.getParent() == null) {
 			setNegationOperator(obj);
 		}
@@ -51,7 +51,7 @@ public interface NegationOperatorProperty<T extends DbCommonObject<?>>
 		if (this instanceof DbCommonObject) {
 			value = SchemaUtils.getOperatorFromParent(value, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.COMMUTATIVE_OPERATOR_NAME.getLabel().replaceAll("Name", ""),
+		SimpleBeanUtils.setField(this, SchemaProperties.NEGATION_OPERATOR_NAME.getLabel().replaceAll("Name", ""),
 				value);
 		return (T) this;
 	}
@@ -74,6 +74,9 @@ public interface NegationOperatorProperty<T extends DbCommonObject<?>>
 		} else {
 			if (this.getNegationOperator() == null || !CommonUtils.eq(this.getNegationOperatorName(), name)) {
 				Operator obj = new Operator(name);
+				if (this.getNegationOperator() != null && CommonUtils.isEmpty(this.getNegationOperatorName())) {
+					obj.setSchemaName(this.getNegationOperatorSchemaName());
+				}
 				this.setNegationOperator(obj);
 			}
 		}
@@ -85,6 +88,7 @@ public interface NegationOperatorProperty<T extends DbCommonObject<?>>
 	default T setNegationOperatorSchemaName(String name) {
 		if (this.getNegationOperator() == null || !CommonUtils.eq(this.getNegationOperatorSchemaName(), name)) {
 			Operator obj = new Operator();
+			obj.setName(this.getNegationOperatorName());
 			obj.setSchemaName(name);
 			this.setNegationOperator(obj);
 		}

@@ -52,7 +52,12 @@ public class PostgresCreateOperatorFactory extends AbstractCreateOperatorFactory
 		builder.appendIndent(1);
 		if (obj.getFunctionName() != null) {
 			builder.lineBreak();
-			builder.procedure().eq()._add(obj.getFunctionName());
+			builder.procedure().eq();
+			if (!CommonUtils.eq(obj.getSchemaName(), obj.getFunctionSchemaName())
+					&& !CommonUtils.isEmpty(obj.getFunctionSchemaName())) {
+				builder._add(obj.getFunctionSchemaName() + ".");
+			}
+			builder._add(obj.getFunctionName());
 		}
 		if (obj.getLeftArgument() != null) {
 			builder.lineBreak();

@@ -75,6 +75,9 @@ public interface FunctionProperty<T extends DbCommonObject<?>>
 		} else {
 			if (this.getFunction() == null || !CommonUtils.eq(this.getFunctionName(), name)) {
 				Function table = new Function(name);
+				if (this.getFunction() != null && CommonUtils.isEmpty(this.getFunctionName())) {
+					table.setSchemaName(this.getFunctionSchemaName());
+				}
 				this.setFunction(table);
 			}
 		}
@@ -86,6 +89,7 @@ public interface FunctionProperty<T extends DbCommonObject<?>>
 	default T setFunctionSchemaName(String name) {
 		if (this.getFunction() == null || !CommonUtils.eq(this.getFunctionSchemaName(), name)) {
 			Function obj = new Function();
+			obj.setName(this.getFunctionName());
 			obj.setSchemaName(name);
 			this.setFunction(obj);
 		}

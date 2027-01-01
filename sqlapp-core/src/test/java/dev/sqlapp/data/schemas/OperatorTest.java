@@ -21,6 +21,8 @@ package dev.sqlapp.data.schemas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.StringReader;
+
 import javax.xml.stream.XMLStreamException;
 
 import org.junit.jupiter.api.Test;
@@ -84,5 +86,41 @@ public class OperatorTest extends AbstractDbObjectTest<Operator> {
 		Operator operator = new Operator("contains");
 		operator.setDialect(dialect);
 		assertEquals("contains", operator.getSpecificName());
+	}
+
+	@Test
+	public void referencesInOtherSchemasSurviveXml() throws Exception {
+		Catalog catalog = new Catalog("db");
+		Schema schema = new Schema("app");
+		catalog.getSchemas().add(schema);
+		Operator operator = new Operator("===");
+		schema.getOperators().add(operator);
+		operator.setFunctionName("func").setFunctionSchemaName("s1");
+		operator.setCommutativeOperatorName("=~").setCommutativeOperatorSchemaName("s2");
+		operator.setNegationOperatorName("!~").setNegationOperatorSchemaName("s3");
+		operator.setRestrictFunctionName("eqsel").setRestrictFunctionSchemaName("s4");
+		operator.setJoinFunctionName("eqjoinsel").setJoinFunctionSchemaName("s5");
+		assertReferences(operator);
+		Catalog read = SchemaUtils.readXml(new StringReader(catalog.asXml()));
+		assertReferences(read.getSchemas().get("app").getOperators().get(0));
+	}
+
+	@Test
+	public void schemaNamesMayBeSetBeforeTheNames() {
+		Operator operator = new Operator("===");
+		operator.setFunctionSchemaName("s1").setFunctionName("func");
+		operator.setCommutativeOperatorSchemaName("s2").setCommutativeOperatorName("=~");
+		operator.setNegationOperatorSchemaName("s3").setNegationOperatorName("!~");
+		operator.setRestrictFunctionSchemaName("s4").setRestrictFunctionName("eqsel");
+		operator.setJoinFunctionSchemaName("s5").setJoinFunctionName("eqjoinsel");
+		assertReferences(operator);
+	}
+
+	private static void assertReferences(Operator operator) {
+		assertEquals("s1.func", operator.getFunctionSchemaName() + "." + operator.getFunctionName());
+		assertEquals("s2.=~", operator.getCommutativeOperatorSchemaName() + "." + operator.getCommutativeOperatorName());
+		assertEquals("s3.!~", operator.getNegationOperatorSchemaName() + "." + operator.getNegationOperatorName());
+		assertEquals("s4.eqsel", operator.getRestrictFunctionSchemaName() + "." + operator.getRestrictFunctionName());
+		assertEquals("s5.eqjoinsel", operator.getJoinFunctionSchemaName() + "." + operator.getJoinFunctionName());
 	}
 }

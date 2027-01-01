@@ -78,6 +78,9 @@ public interface RestrictFunctionProperty<T extends DbCommonObject<?>>
 			if (this.getRestrictFunction() == null || !CommonUtils.eq(this.getRestrictFunctionName(), name)) {
 				String[] args = name.split("\\.");
 				Function obj = new Function(CommonUtils.last(args));
+				if (this.getRestrictFunction() != null && CommonUtils.isEmpty(this.getRestrictFunctionName())) {
+					obj.setSchemaName(this.getRestrictFunctionSchemaName());
+				}
 				if (args.length > 1) {
 					obj.setSchemaName(args[args.length - 2]);
 				}
@@ -92,6 +95,7 @@ public interface RestrictFunctionProperty<T extends DbCommonObject<?>>
 	default T setRestrictFunctionSchemaName(String schemaName) {
 		if (this.getRestrictFunction() == null || !CommonUtils.eq(this.getRestrictFunctionSchemaName(), schemaName)) {
 			Function obj = new Function();
+			obj.setName(this.getRestrictFunctionName());
 			obj.setSchemaName(schemaName);
 			this.setRestrictFunction(obj);
 		}

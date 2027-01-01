@@ -74,6 +74,9 @@ public interface CommutativeOperatorProperty<T extends DbCommonObject<?>>
 		} else {
 			if (this.getCommutativeOperator() == null || !CommonUtils.eq(this.getCommutativeOperatorName(), name)) {
 				Operator obj = new Operator(name);
+				if (this.getCommutativeOperator() != null && CommonUtils.isEmpty(this.getCommutativeOperatorName())) {
+					obj.setSchemaName(this.getCommutativeOperatorSchemaName());
+				}
 				this.setCommutativeOperator(obj);
 			}
 		}
@@ -85,6 +88,7 @@ public interface CommutativeOperatorProperty<T extends DbCommonObject<?>>
 	default T setCommutativeOperatorSchemaName(String name) {
 		if (this.getCommutativeOperator() == null || !CommonUtils.eq(this.getCommutativeOperatorSchemaName(), name)) {
 			Operator obj = new Operator();
+			obj.setName(this.getCommutativeOperatorName());
 			obj.setSchemaName(name);
 			this.setCommutativeOperator(obj);
 		}
