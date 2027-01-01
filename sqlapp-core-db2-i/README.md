@@ -322,6 +322,11 @@ Catalog values that cannot be represented fail instead of being dropped.
 | Generated columns | ROW BEGIN/END, TRANSACTION START ID, ROW CHANGE TIMESTAMP, IMPLICITLY HIDDEN | Same |
 | Access control | Column masks, explicit row permissions, ACTIVATE ROW/COLUMN ACCESS CONTROL | Same |
 
+Index recreation appends COMMENT ON INDEX when remarks are present, including
+when the index is created as part of a table. The index owner schema, embedded
+quotes and trailing comment spaces are preserved. This corrects comment loss
+on IBM i 7.4–7.6 and Db2 for z/OS 12/13.
+
 DDL notes:
 
 - Table CREATE emits `PERIOD` clauses before the keys, and separate
@@ -487,6 +492,20 @@ Each reader fetches its selected types, aliases or variables in one query.
 Alias-to-alias creation was rejected by IBM i with SQL0513; local aliases in
 this suite refer directly to the base table. Other type families, remote/member
 aliases and global-variable security contexts remain unverified on a server.
+
+Two further cases on PUB400 IBM i 7.5 with jt400 21.0.7 on 2027-01-01 verify
+mixed-case quoted table/column/index names, descending expression keys,
+nonalphabetical composite key order, sparse predicates, UNIQUE WHERE NOT NULL,
+and index comments with quotes and trailing spaces. Metadata, Schema XML,
+generated table/index DDL and a second catalog read retain the attributes;
+INSERT verifies multiple NULL keys and rejection of duplicate non-NULL keys.
+Hidden row-change timestamp columns retain ALWAYS/BY DEFAULT generation through
+XML/DDL recreation, remain absent from SELECT *, and generate newer timestamps
+on UPDATE. BY DEFAULT also accepts an explicitly supplied timestamp.
+Full metadata uses six queries for the selected table set, including two tables
+in the generated-column case. Partitioned indexes and other generated-column
+kinds are still unverified on a server.
+
 Unit tests also cover
 mocked catalog conversion, query counts and generated SQL; those checks alone
 are not real-engine evidence.

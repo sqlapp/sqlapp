@@ -41,6 +41,7 @@ tasks.register('db2IExternalTest', Test) {
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IBulkExternalTest'
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IRowPurgeExternalTest'
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITypeAliasVariableExternalTest'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IIndexGenerationExternalTest'
 }
 tasks.register('db2ITriggerExternalTest', Test) {
  configure externalSuite

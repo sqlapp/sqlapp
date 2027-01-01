@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 
+import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.db2.Db2RowPermissions;
 import dev.sqlapp.data.db.dialect.db2.common.Db2HostIndexes;
@@ -21,6 +22,22 @@ import dev.sqlapp.data.schemas.*;
 
 /** Indexes, physical/temporal attributes, access control and versions. */
 class Db2Zos13HostEnhancementTest {
+	@Test
+	void tableRecreationIncludesIndexCommentsOnBothSupportedVersions() throws Exception {
+		for (var dialect : List.of(new Db2Zos12(), new Db2Zos13())) {
+			var table = new Table("T").setSchemaName("APP");
+			table.getColumns().add(new Column("C").setDataType(DataType.INT));
+			var index = new Index("IX");
+			index.getColumns().add(new Column("C"));
+			index.getSpecifics().put("INDEX_SCHEMA", "OWNER");
+			index.setRemarks("Owner's index  ");
+			table.getIndexes().add(index);
+			Table copy = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
+			String comment = "COMMENT ON INDEX \"OWNER\".\"IX\" IS 'Owner''s index  '";
+			assertTrue(dialect.createSqlFactoryRegistry().createSql(copy, SqlType.CREATE).stream()
+					.anyMatch(op -> comment.equals(op.getSqlText())));
+		}
+	}
 
 	@Test
 	void resolvesDb2TwelveAndThirteenOnly() {

@@ -4,7 +4,10 @@ package dev.sqlapp.data.db.dialect.db2.common;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.db2.common.AbstractDb2HostDialect.Platform;
+import dev.sqlapp.data.db.dialect.db2.util.Db2CreationContext;
 import dev.sqlapp.data.db.sql.CreateIndexFactory;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Order;
 import dev.sqlapp.data.schemas.ReferenceColumn;
@@ -18,6 +21,18 @@ import dev.sqlapp.util.AbstractSqlBuilder;
  * that the target product cannot express fail instead of being dropped.
  */
 public class Db2HostCreateIndexFactory extends CreateIndexFactory {
+	@Override
+	public List<SqlOperation> createSql(Index index) {
+		var result = super.createSql(index);
+		if (!result.isEmpty() && index.getRemarks() != null) {
+			String schema = index.getSpecifics().getOrDefault("INDEX_SCHEMA", index.getSchemaName());
+			String target = schema == null ? Db2CreationContext.identifier(index.getName())
+					: Db2CreationContext.qualified(schema, index.getName());
+			addSql(result, createSqlBuilder()._add("COMMENT ON INDEX " + target + " IS '"
+					+ index.getRemarks().replace("'", "''") + "'"), SqlType.SET_COMMENT, index);
+		}
+		return result;
+	}
 
 	@Override
 	public boolean handlesWhere(final Index index) {

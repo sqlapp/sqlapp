@@ -24,6 +24,30 @@ import dev.sqlapp.data.schemas.*;
  * versions.
  */
 class Db2I75HostEnhancementTest {
+	@Test
+	void recreatesIndexCommentsWithOwnerQuotingAndExactWhitespace() throws Exception {
+		for (var dialect : List.of(new Db2I74(), new Db2I75(), new Db2I76())) {
+			var table = new Table("T").setSchemaName("APP");
+			table.getColumns().add(new Column("C").setDataType(DataType.INT));
+			var index = new Index("Owner\"s index");
+			index.getColumns().add(new Column("C"));
+			index.getSpecifics().put("INDEX_SCHEMA", "Other\"schema");
+			index.setRemarks("Owner's index  ");
+			table.getIndexes().add(index);
+			Table copy = SchemaUtils.readXml(new java.io.StringReader(table.asXml()));
+			var registry = dialect.createSqlFactoryRegistry();
+			var operations = registry.createSql(copy.getIndexes().get(0), SqlType.CREATE);
+			assertEquals(2, operations.size());
+			assertEquals(SqlType.SET_COMMENT, operations.get(1).getSqlType());
+			String comment = "COMMENT ON INDEX \"Other\"\"schema\".\"Owner\"\"s index\" IS 'Owner''s index  '";
+			assertEquals(comment, operations.get(1).getSqlText());
+			assertTrue(registry.createSql(copy, SqlType.CREATE).stream().anyMatch(op -> comment.equals(op.getSqlText())));
+			copy.getIndexes().get(0).setRemarks(null);
+			assertEquals(1, registry.createSql(copy.getIndexes().get(0), SqlType.CREATE).size());
+			copy.getIndexes().get(0).setRemarks("");
+			assertEquals(1, registry.createSql(copy.getIndexes().get(0), SqlType.CREATE).size());
+		}
+	}
 
 	@Test
 	void resolvesSupportedReleasesAndBooleanAvailability() {
