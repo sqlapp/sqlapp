@@ -163,7 +163,7 @@ SQL Server User-defined type は 2008 以降で `Partial` です。テーブル�
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | openGauss | OK | OK | N/A | Note 1 | ? | N/A |
 | Oracle | OK | OK | OK | Read | TODO | N/A |
-| SQL Server | N/A | OK | N/A | Read | OK | N/A |
+| SQL Server | N/A | OK | N/A | Partial | OK | N/A |
 | Db2 LUW | OK | OK | N/A | Note 2 | OK | N/A |
 | Db2 for z/OS | N/A | OK | N/A | N/A | OK | N/A |
 | Db2 for i | N/A | OK | N/A | N/A | OK | N/A |
@@ -196,6 +196,8 @@ openGauss のパッケージは Oracle 互換（`A`）データベースで対�
 2026-12-30 に MariaDB のPackageを `OK` に更新しました。10.3.5以降で、仕様と本体の完全な実行可能定義、SQLモード、照合順序を保持します。ネイティブの置換では添付された対象本体を再作成し、権限を保持します。11.4より前はOracleモードが必須で、11.4以降はSQL/PSMにも対応します。リーダーは一括取得で、パッケージごとのSHOWは実行しません。この表は集計対象外です。[利用方法、必要権限、制限](../../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
 
 SQL Server の列マスクは 2016 以降で `OK` です。`Column.maskingFunction` を使い、列メタデータの一括取得、XML、CREATE、マスクのみの ALTER による追加・置換・解除に対応します。独立した Mask オブジェクトではなく列属性です。関数はサーバーで検証し、同じ列の構造変更と temporal テーブルのマスク差分は別途扱う必要があります。[範囲と検証状況](../../sqlapp-core-sqlserver/README.md#dynamic-data-masking)を参照してください。
+
+SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリンクサーバーで `Partial` です。サーバーごとに1行のメタデータと検査付きDROPに対応し、ログイン対応の削除には明示指定が必要です。CREATE/ALTERと認証の再現は対象外です。ローカルサーバーを保護し、プロバイダー文字列は取得せず、複数のログイン対応をuserIdにまとめません。Azure SQL DatabaseではこのDROPを無効にします。[範囲と権限](../../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal)を参照してください。
 
 ## 権限・表領域・設定 {#security-tablespaces-and-settings}
 

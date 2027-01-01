@@ -1,5 +1,59 @@
 # SQL Server dialect
 
+## Linked server metadata and removal
+
+SQL Server 2005+ linked servers are represented by PublicDbLink in a Catalog.
+They are instance-wide objects: catalogName is inventory context, not a database
+boundary for DROP. The reader now returns one row per linked server in one query,
+excluding the local server and legacy remote-server registrations. It retains
+server ID, data source, remote catalog, product/provider and stable server options.
+It no longer joins login mappings into server rows, so multiple mappings do not
+duplicate a server or select an arbitrary remote user. Login mappings/passwords
+are not represented; null userId means not read, not evidence of no mapping.
+Provider strings are omitted because they can contain credentials. Visibility
+depends on native server permissions; hidden entries remain unknown.
+
+DROP uses the existing SQL factory registry. Its safe default preserves login
+mappings: the server rejects removal when associated mappings remain.
+
+```java
+var link = new PublicDbLink("warehouse");
+var registry = dialect.createSqlFactoryRegistry();
+var drop = registry.createSqlRequired(link, SqlType.DROP);
+
+var factory = (SqlServer2005DropPublicDbLinkFactory) registry.getSqlFactory(link, SqlType.DROP);
+factory.setDropLogins(true); // Explicitly remove associated login mappings too
+var dropWithMappings = factory.createSql(link);
+```
+
+Generated SQL checks that the selected name still identifies a nonlocal linked
+server before calling sp_dropserver. Names use escaped Unicode string parameters;
+server-local IDs are not replay identifiers. Missing/invisible entries, native
+permission/replication/transaction errors and nonzero procedure return status are
+failures, not successful skips. No remote connection/query is performed by metadata
+reading or SQL generation. Execute outside user transactions; generation never
+commits caller work or changes session settings.
+
+ALTER ANY LINKED SERVER is required for DROP. Full catalog visibility can require
+additional server permissions, including VIEW SERVER SECURITY STATE on 2022+.
+CREATE, ALTER, login provisioning and credential replay remain outside support,
+so the feature matrix marks this Partial. Azure SQL Database explicitly disables
+this DROP; unlike service-managed filegroups, linked servers are not silently
+skipped. Managed Instance retains the native path, without live-service testing.
+SQL Server 2000 and SAP ASE are unchanged. See
+[Microsoft sp_dropserver](https://learn.microsoft.com/en-us/sql/relational-databases/system-stored-procedures/sp-dropserver-transact-sql)
+and [sys.servers visibility](https://learn.microsoft.com/en-us/sql/relational-databases/system-catalog-views/sys-servers-transact-sql).
+
+On 2027-01-01, `SqlServerLinkedServerDockerTest` passed on disposable SQL Server
+2017 (14.00.3580) and 2025 (17.00.5075), using Microsoft JDBC 14.1.1.0. It covers
+nine local catalog registrations in one query, multiple login mappings without
+duplicate links, quoted Unicode/apostrophe names, XML, server options, default/
+explicit mapping removal, permission and transaction errors, missing/local server
+protection and concatenated DROP batches. It registers and removes entries only;
+no remote connectivity is tested. SQL Server 2005–2016, 2019, 2022 and Managed
+Instance were not run for this feature. Azure SQL Database exclusion and the
+2000/2005 boundary have unit coverage.
+
 ## Table types
 
 From SQL Server 2008, Type CREATE/DROP supports basic disk-based table types

@@ -7,6 +7,22 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server linked servers
+
+From 2005, PublicDbLink metadata now excludes local/legacy remote server entries
+and returns one row per linked server, independent of login mapping count. It
+retains catalog context, server ID, product/provider and server options. userId
+is no longer chosen from an arbitrary login mapping, and provider_string is no
+longer exported because it can contain credentials. Mapping/credential restoration
+is outside this representation. Reread snapshots: collection membership, XML and
+fingerprints change. Schema XML format itself is unchanged.
+
+New DROP generation checks native linked-server identity, preserves login mappings
+by default, and requires explicit dropLogins to remove them. This is instance-wide
+work, requires server ALTER ANY LINKED SERVER and must run outside user transactions.
+CREATE/ALTER remain unsupported. Azure SQL Database disables DROP; SQL Server
+2000 is unchanged. See [scope](../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal).
+
 ## SQL Server table types
 
 SQL Server 2008+ adds basic table-type Type CREATE/DROP. Indexed/keyed, checked,

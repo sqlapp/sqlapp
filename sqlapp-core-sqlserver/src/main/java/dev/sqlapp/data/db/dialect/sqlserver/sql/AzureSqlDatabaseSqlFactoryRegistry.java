@@ -12,6 +12,7 @@ public class AzureSqlDatabaseSqlFactoryRegistry extends SqlServer2022SqlFactoryR
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.PublicDbLink.class, SqlType.DROP, AzureSqlDatabaseUnsupportedLinkedServerFactory.class);
 		registerSqlFactory(TableSpace.class, SqlType.CREATE, AzureSqlDatabaseTableSpaceFactory.class);
 		registerSqlFactory(TableSpace.class, SqlType.DROP, AzureSqlDatabaseTableSpaceFactory.class);
 	}

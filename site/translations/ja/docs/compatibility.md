@@ -87,6 +87,16 @@ baseline のカタログ名が異なる場合は警告し、再生先のカタ�
  | Vertica | `sqlapp-core-vertica` | 7.2, 8.0, 9.0, 11.1.1, 12.0.4, 25.1 | Vertica CE 25.1.0-0 イメージ（`vertica-jdbc:25.3.0-0`）。保持期間に基づくパーティション保守（`DROP_PARTITION` および `MOVE`）を含む | パーティション保守には 25.1 以降（`Vertica25_1`）が必要で、旧バージョンは `UNSUPPORTED`。プロジェクション、セグメンテーション、KSAFE、フレックステーブル、および外部テーブルの作業は延期されたままです。 | 
 
 
+SQL Serverのリンクサーバーのメタデータと検査付きDROPは2005以降で部分対応です。
+2027-01-01にMicrosoft JDBC 14.1.1.0を使い、使い捨ての2017（14.00.3580）と
+2025（17.00.5075）で `SqlServerLinkedServerDockerTest` が成功しました。9件の登録を
+1クエリで取得すること、複数のログイン対応、XML、引用名、権限、トランザクション拒否、
+ローカル・未存在サーバーの保護、明示したログイン対応の削除、バッチ連結を検証しました。
+ローカルインスタンスのカタログだけを操作し、外部DBには接続していません。
+CREATE/ALTERと資格情報の復元は未対応です。旧SQL Server、2019、2022、Managed Instanceは
+この機能では未検証です。Azure SQL DatabaseではDROPを明示的に無効にします。
+[範囲と権限](../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal)を参照してください。
+
 SQL Serverのテーブル型CREATE/DROPは2008以降で部分対応です。2027-01-01にMicrosoft JDBC
 14.1.1.0を使い、使い捨ての2017（14.00.3580）と2025（17.00.5075）で
 `SqlServerTableTypeDockerTest` が成功しました。15型の詳細メタデータを2クエリで取得すること、

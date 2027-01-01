@@ -21,7 +21,7 @@ LEFT OUTER JOIN sys.assembly_types at
   ON (t.user_type_id = at.user_type_id
   AND t.is_assembly_type = 1)
 LEFT OUTER JOIN sys.assemblies af
-  ON (at.assembly_id = af.assembly_id) 
+  ON (at.assembly_id = af.assembly_id)
 WHERE 1=1
 --  AND t.is_user_defined=1
   AND t.is_table_type=1

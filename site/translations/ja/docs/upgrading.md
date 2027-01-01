@@ -4,6 +4,21 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## SQL Serverのリンクサーバー {#sql-server-linked-servers}
+
+2005以降のPublicDbLinkメタデータはローカル・旧式のリモートサーバーを除外し、ログイン対応の
+数にかかわらずリンクサーバーごとに1行を返します。カタログの文脈、サーバーID、製品・
+プロバイダーとサーバーオプションを保持します。userIdに任意のログイン対応を選ばなくなり、
+資格情報を含み得るprovider_stringも出力しません。ログイン対応と資格情報の復元はこの表現の
+対象外です。コレクションの内容、XML、フィンガープリントが変わるため、スナップショットを
+読み直してください。Schema XML形式自体は変わりません。
+
+新しいDROP生成はネイティブのリンクサーバー識別を確認し、既定ではログイン対応を維持します。
+同時に削除するにはdropLoginsを明示してください。操作はインスタンス全体に作用し、サーバーの
+ALTER ANY LINKED SERVER権限と、ユーザートランザクション外での実行が必要です。
+CREATE/ALTERは未対応のままです。Azure SQL DatabaseではDROPを無効にし、SQL Server 2000は
+変更しません。[範囲](../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal)を参照してください。
+
 ## SQL Serverのテーブル型 {#sql-server-table-types}
 
 SQL Server 2008以降で基本的なテーブル型のType CREATE/DROPを追加しました。

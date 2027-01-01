@@ -19,9 +19,13 @@
 
 package dev.sqlapp.data.db.dialect.sqlserver.metadata;
 
+import java.sql.SQLException;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.data.schemas.PublicDbLink;
+import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.DateUtils;
 
 /**
  * SQLServer2005のDBリンク作成クラス
@@ -37,5 +41,22 @@ public class SqlServer2005PublicDbLinkReader extends SqlServer2000PublicDbLinkRe
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {
 		return getSqlNodeCache().getString("publicDbLinks2005.sql");
+	}
+
+	@Override
+	protected PublicDbLink createDbLink(ExResultSet rs) throws SQLException {
+		var link = new PublicDbLink(getString(rs, "name"));
+		link.setCatalogName(getString(rs, CATALOG_NAME));
+		link.setId(getString(rs, "server_id"));
+		link.setDataSource(getString(rs, "data_source"));
+		link.setConnectionCatalog(getString(rs, "catalog"));
+		link.setLastAlteredAt(DateUtils.toLocalDateTime(rs.getTimestamp("modify_date")));
+		for (String key : new String[] {"product", "provider", "is_linked", "is_data_access_enabled",
+				"is_rpc_out_enabled", "is_collation_compatible", "uses_remote_collation", "collation_name",
+				"connect_timeout", "query_timeout", "lazy_schema_validation"})
+			setSpecifics(rs, key, link);
+		// Login mappings are many-to-one and cannot be represented by userId.
+		// Provider strings may embed secrets; they are not schema metadata here.
+		return link;
 	}
 }

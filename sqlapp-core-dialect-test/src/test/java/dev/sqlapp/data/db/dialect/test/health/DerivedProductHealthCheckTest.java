@@ -90,6 +90,15 @@ class DerivedProductHealthCheckTest {
 				instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2008DropTypeFactory);
 	}
 	@Test
+	void sqlServerLinkedServerDropDoesNotReachSybaseOrAzureDatabase() {
+		var link = new dev.sqlapp.data.schemas.PublicDbLink("warehouse");
+		var ase = DialectResolver.getInstance().getDialect("ASE", 15, 7, 0).createSqlFactoryRegistry();
+		assertFalse(ase.getSqlFactory(link, SqlType.DROP)
+				instanceof dev.sqlapp.data.db.dialect.sqlserver.sql.SqlServer2005DropPublicDbLinkFactory);
+		var azure = DialectResolver.getInstance().getDialect("Azure SQL Database", 12, 0, 0).createSqlFactoryRegistry();
+		assertThrows(UnsupportedOperationException.class, () -> azure.createSqlRequired(link, SqlType.DROP));
+	}
+	@Test
 	void sqlServerRoutinePermissionFactoriesStayInSqlServer() {
 		for(final var dialect:List.of(DialectResolver.getInstance().getDialect("MySQL",8,4,0),
 				DialectResolver.getInstance().getDialect("MariaDB",11,4,0),
