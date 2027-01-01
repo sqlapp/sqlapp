@@ -99,7 +99,7 @@
   "docs/data/sqlapp-jdbc-vs-mybatis.md": "1e089b8787c6cf452209d4d4217ba7f3f510d4789ee4b5fc0516449e868eac6f",
   "docs/data/merge-sql.md": "a76b7ea4c2b4ce53a93c28e68599d41dbee185292bd1936a07e83204cce8d964",
   "docs/gradle-plugin/row-purge.md": "26c61cadd7f64ab6a3b980866335024d1b7dc34c2b4a096e9ae3e396508d0cb6",
-  "docs/gradle-plugin/index-maintenance.md": "631e0db9f1f96e78de8bdfabff38b2d0e14925c4fb00cb5192b2e194a05de693",
+  "docs/gradle-plugin/index-maintenance.md": "87cc122ec2a7cdf6c91bc90e8dbee88e0c5fa165ec1052fbe0109ed6844f951a",
   "sqlapp-core-tidb/README.md": "555ab06011547885232045c6c41e784ec97cc36df2e78afc1f59618e2bec1da2",
   "sqlapp-core-opengauss/README.md": "474daeb79a94bb8058d26119931b3c9c153bc112a46da69f874990655bcd7e00",
   "docs/gradle-plugin/slow-query-report.md": "3a3f5c326585ef75461ea6fdb32a5e246ef95c3376f011af92699e5bede89436",

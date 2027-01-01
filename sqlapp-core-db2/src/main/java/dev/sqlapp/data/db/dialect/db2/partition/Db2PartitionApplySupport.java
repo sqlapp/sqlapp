@@ -77,6 +77,8 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 
 	private static final String LOCK_PREFIX = "sqlapp:pm:";
 
+	private static final String LOCK_TIMEOUT_SETTING = "CURRENT LOCK TIMEOUT";
+
 	private static final Set<String> DETACHING_STATUSES = Set.of("L", "D", "I");
 
 	private static final ConcurrentHashMap<String, Connection> LOCAL_LOCKS = new ConcurrentHashMap<>();
@@ -223,19 +225,56 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 	public void setTimeouts(Connection connection, Duration lockTimeout, Duration statementTimeout)
 			throws SQLException {
 		if (!savedLockTimeouts.containsKey(connection)) {
-			try (Statement st = connection.createStatement();
-					ResultSet rs = st.executeQuery("SELECT CURRENT LOCK TIMEOUT FROM SYSIBM.SYSDUMMY1")) {
-				if (rs.next()) {
-					int val = rs.getInt(1);
-					savedLockTimeouts.put(connection, rs.wasNull() ? null : val);
-				}
-			}
+			savedLockTimeouts.put(connection, lockTimeout(connection));
 		}
 		if (lockTimeout != null) {
 			long secs = Math.min(32767L, seconds(lockTimeout));
 			try (Statement st = connection.createStatement()) {
 				st.execute("SET CURRENT LOCK TIMEOUT " + secs);
 			}
+		}
+	}
+
+	/**
+	 * Sets the lock timeout; the statement timeout is the query timeout of each
+	 * statement.
+	 */
+	@Override
+	public Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
+			Duration statementTimeout) throws SQLException {
+		Integer before = lockTimeout(connection);
+		if (lockTimeout != null) {
+			setLockTimeout(connection, (int) Math.min(32767L, seconds(lockTimeout)));
+		}
+		return Map.of(LOCK_TIMEOUT_SETTING, before == null ? "NULL" : before.toString());
+	}
+
+	@Override
+	public boolean restoreSessionSettings(Connection connection, Map<String, String> settings) throws SQLException {
+		String saved = settings.get(LOCK_TIMEOUT_SETTING);
+		if (saved == null) {
+			return true;
+		}
+		Integer before = "NULL".equals(saved) ? null : Integer.valueOf(saved);
+		setLockTimeout(connection, before);
+		return java.util.Objects.equals(before, lockTimeout(connection));
+	}
+
+	/** @return the lock timeout in seconds, -1 to wait, or {@code null} for the one of the database */
+	private static Integer lockTimeout(Connection connection) throws SQLException {
+		try (Statement st = connection.createStatement();
+				ResultSet rs = st.executeQuery("SELECT CURRENT LOCK TIMEOUT FROM SYSIBM.SYSDUMMY1")) {
+			rs.next();
+			int value = rs.getInt(1);
+			return rs.wasNull() ? null : value;
+		}
+	}
+
+	private static void setLockTimeout(Connection connection, Integer seconds) throws SQLException {
+		String value = seconds == null ? "NULL"
+				: seconds == -1 ? "WAIT" : seconds == 0 ? "NOT WAIT" : seconds.toString();
+		try (Statement st = connection.createStatement()) {
+			st.execute("SET CURRENT LOCK TIMEOUT " + value);
 		}
 	}
 
@@ -266,18 +305,7 @@ public class Db2PartitionApplySupport implements PartitionApplySupport {
 		} finally {
 			dbmsLockAvailable.remove(connection);
 			if (savedLockTimeouts.containsKey(connection)) {
-				Integer saved = savedLockTimeouts.remove(connection);
-				try (Statement st = connection.createStatement()) {
-					if (saved == null) {
-						st.execute("SET CURRENT LOCK TIMEOUT NULL");
-					} else if (saved == -1) {
-						st.execute("SET CURRENT LOCK TIMEOUT WAIT");
-					} else if (saved == 0) {
-						st.execute("SET CURRENT LOCK TIMEOUT NOT WAIT");
-					} else {
-						st.execute("SET CURRENT LOCK TIMEOUT " + saved);
-					}
-				}
+				setLockTimeout(connection, savedLockTimeouts.remove(connection));
 			}
 		}
 	}

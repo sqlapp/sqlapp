@@ -59,7 +59,7 @@ Agreed on 2026-12-26:
 |---|---|---|---|
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
-| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
+| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, Db2 LUW 11.5+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
 | Statistics | `statistics` | `UPDATE STATISTICS` or `ANALYZE` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+ |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
@@ -379,6 +379,18 @@ claiming atomic DDL. Newer session behavior is unchanged. Temporary-shadow check
 use SHOW CREATE TABLE with the caller's SQL mode unchanged. Compressed case-mapped
 filename encodings are rejected explicitly. Other MySQL-derived products are
 not enabled. See [scope and permissions](../gradle-plugin/index-maintenance.md#mysql).
+
+### Db2
+
+Db2 LUW 11.5+ measures with `SYSPROC.REORGCHK_IX_STATS`, one call for each plan, instead of
+repeating its formulas. `F7` and `F8` become 0 with a cleanup, and a marked `F5` passes with a
+rebuild, so the largest of them always converges. `F5` counts only when it is marked: a healthy
+index that grows by page splits uses about 70% of its pages. Two additions to the shared
+applier serve Db2 and are available to every dialect: a statement that several indexes share
+runs once, and `IndexMaintenanceSupport.afterOperations` returns one closing statement for a
+table. Db2 needs the second because `REORG` does not update the statistics it is measured from,
+and `RUNSTATS` cannot be limited to one data partition. See the
+[public guide](../gradle-plugin/index-maintenance.md#db2).
 
 ### Index decision
 
@@ -818,7 +830,7 @@ These are incompatible changes, allowed before 1.0 and to be listed in
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
    extension; implemented 2026-12-26 for indexes and 2027-01-01 for statistics), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
-   `RUNSTATS`), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`).
+   `RUNSTATS`; indexes implemented 2027-01-01), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`).
 
 Phases 2 and 3 do not depend on each other after phase 1.
 

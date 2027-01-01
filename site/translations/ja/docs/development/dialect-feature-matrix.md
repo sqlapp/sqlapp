@@ -40,7 +40,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | openGauss | 38 | 3 | 8 | 0 | 1 |
 | Oracle | 34 | 7 | 3 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
-| Db2 LUW | 36 | 1 | 5 | 8 | 0 |
+| Db2 LUW | 37 | 1 | 4 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
 | Db2 for i | 21 | 0 | 18 | 11 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
@@ -336,7 +336,7 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
-| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | OK |
+| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
@@ -401,6 +401,8 @@ EPAS 18 では、索引メンテナンスとスロークエリレポートを有
 
 スロークエリレポートは、Db2 11.5.8、12.1.5 と HANA express 2.00.088 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)と
 SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にしていません。openGauss も、5.0.0、6.0.0、7.0.0-RC3 で実行したうえで、同じ日に更新しました。
+
+索引の保守は、Db2 11.5.8 と 12.1.5 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)を `OK` へ更新しました。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

@@ -14,7 +14,7 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
 
@@ -233,6 +233,47 @@ ScaNN 索引は、B-tree 以外のほかの索引と同じく `EXCLUDED` と報�
 EDB Postgres Advanced Server の動作は [PostgreSQL](#postgresql) と同じで、対応するすべてのバージョンで
 オンラインで再構築します。スキーマ `sys` の表は製品のものなので、対象に選びません。Oracle 互換モードの
 14.18、15.13、16.9、17.5 で試験済みです。バージョン 18 は試験していないため、`UNSUPPORTED` と報告します。
+
+## Db2 for Linux, UNIX and Windows {#db2}
+
+Db2 11.5 以降でも、ポリシー、計画、適用は同じです。数値は `REORGCHK` のもので、Db2 がカタログの
+統計から計算します。そのため、**索引の統計が最新であることが必要です**。Db2 の既定である自動の
+`RUNSTATS` で足ります。統計がない索引は、`not measured` として `EXCLUDED` になります。
+
+- 断片化は、`F7`(削除済みの印が付いた行識別子)、`F8`(空のリーフページ)、および `REORGCHK` が
+  `F5` に印を付けたときだけ加えるリーフページの未使用部分(100 - `F5`)のうち、最も大きい値です。
+  ページ密度は `F5`、ページ数はリーフページの数です。`scanMode` を変えても結果は同じです。
+- `REORGANIZE` は `REORG INDEX ... CLEANUP ALL` です。削除済みの項目を取り除き、空のページを
+  解放します。
+- **再構築は表のすべての索引が対象です**。Db2 には索引を1つだけ再構築する方法がないためです。
+  `REORG INDEXES ALL` を使い、データパーティションでは `ON DATA PARTITION` を付けて、その
+  パーティションの分割された索引をすべて再構築します。実行は1回で、ほかの索引の結果には
+  `covered by the statement of ...` と表示します。何も必要としない索引も一緒に再構築されます。
+  単独で再構築できるのは、パーティション表の分割されていない索引だけです。
+- オンラインの再構築は `ALLOW WRITE ACCESS`、`online: OFF` では `ALLOW NO ACCESS` を使います。
+  再開可能な再構築はありません。`maxDop`、`sortInTempdb`、`waitAtLowPriority` を設定した
+  ポリシーはエラーです。
+- 表の操作が終わると、`RUNSTATS ... FOR SAMPLED DETAILED INDEXES` を1回実行して、変更した索引の
+  統計を更新します。更新しないと、次の計画が古い数値を見て、もう一度再構築してしまいます。
+  `maxDuration` を使い切っていても実行します。表と列の分布の統計は残ります。失敗すると、索引の
+  保守は済んでいても実行は `FAILED` になります。次の適用の前に `RUNSTATS` を実行してください。
+- 計画と記録のパーティション番号は、`DATAPARTITIONID` + 1 です。
+- 多次元クラスタリング(MDC)表、挿入時刻クラスタリング(ITC)表、列編成表の索引と、XML 索引、
+  拡張索引は `EXCLUDED` と報告します。ただし、表を再構築すると、その表の XML 索引と拡張索引も
+  再構築されます。
+
+ユーザーには、表の `CONTROL`、または権限 `SQLADM`、`DBADM`、`SYSMAINT`、`SYSCTRL`、`SYSADM` の
+いずれかが必要です。確認するのはサーバーで、足りないと各操作が `SQL2214N` で `FAILED` になります。
+`DBADM` のないユーザーで使うときは、管理者がデータベースごとに一度だけ次を実行しておく必要が
+あります。Db2 が初回の利用時に表スペースを作るためです。
+
+```sql
+CALL SYSPROC.REORGCHK_IX_STATS('T', 'USER');
+-- Db2 12.1 and later, for the run lock:
+BEGIN DECLARE H VARCHAR(128); CALL DBMS_LOCK.ALLOCATE_UNIQUE('sqlapp', H); END
+```
+
+Db2 Community 11.5.8 と 12.1.5 で確認しました。Db2 for z/OS と Db2 for i には対応していません。
 
 ## 計画 {#planning}
 

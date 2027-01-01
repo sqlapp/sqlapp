@@ -15,7 +15,7 @@ contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [MySQL 5.7+](#mysql), and [MariaDB 10.5+](#mariadb). Every other
+Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [MySQL 5.7+](#mysql), and [MariaDB 10.5+](#mariadb). Every other
 database, including SQL Server 2000 and the other products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
@@ -253,6 +253,50 @@ EDB Postgres Advanced Server works like [PostgreSQL](#postgresql), with online r
 every supported version. The tables in the schema `sys`, which belong to the product, are
 never selected. Tested on 14.18, 15.13, 16.9 and 17.5 in Oracle compatibility mode; version
 18 is not tested and reported as `UNSUPPORTED`.
+
+## Db2 for Linux, UNIX and Windows {#db2}
+
+Db2 11.5 and later uses the same policy, plan and apply. The numbers are those of
+`REORGCHK`, which Db2 computes from the catalog statistics, so **index statistics must be
+current**. Automatic `RUNSTATS`, the default of Db2, is enough. An index without
+statistics is `EXCLUDED` as `not measured`.
+
+- Fragmentation is the largest of `F7` (row identifiers marked deleted), `F8` (empty leaf
+  pages) and, only where `REORGCHK` marks `F5`, the unused part of the leaf pages
+  (100 - `F5`). Page density is `F5`, and the page count is the number of leaf pages.
+  `scanMode` changes nothing.
+- `REORGANIZE` is `REORG INDEX ... CLEANUP ALL`, which removes deleted entries and frees
+  empty pages.
+- **A rebuild covers all indexes of the table**, because Db2 has no rebuild of one index:
+  `REORG INDEXES ALL`, or all partitioned indexes of one data partition with
+  `ON DATA PARTITION`. It runs once, and the results of the other indexes say
+  `covered by the statement of ...`. Indexes that need nothing are rebuilt with them. Only a
+  nonpartitioned index of a partitioned table is rebuilt alone.
+- Online rebuilds use `ALLOW WRITE ACCESS`, and `online: OFF` uses `ALLOW NO ACCESS`. There is
+  no resumable rebuild. A policy that sets `maxDop`, `sortInTempdb` or `waitAtLowPriority` is an
+  error.
+- After the operations of a table, one `RUNSTATS ... FOR SAMPLED DETAILED INDEXES` updates the
+  statistics of the changed indexes. Without it, the next plan would see the old numbers and
+  rebuild again. It runs even when `maxDuration` is used up. Table and column distribution
+  statistics are kept. When it fails, the run is `FAILED`, although the indexes were maintained:
+  run `RUNSTATS` yourself before the next apply.
+- A partition number in plans and records is `DATAPARTITIONID` + 1.
+- Indexes of multidimensional clustering (MDC), insert time clustering (ITC) and
+  column-organized tables, XML indexes and extended indexes are reported as `EXCLUDED`. A rebuild
+  of a table still rebuilds its XML and extended indexes.
+
+The user needs `CONTROL` on the tables, or one of the authorities `SQLADM`, `DBADM`, `SYSMAINT`,
+`SYSCTRL` and `SYSADM`. The server checks this: without it each operation is `FAILED` with
+`SQL2214N`. A user without `DBADM` also needs an administrator to do the following once in each
+database, because Db2 creates a table space on the first use:
+
+```sql
+CALL SYSPROC.REORGCHK_IX_STATS('T', 'USER');
+-- Db2 12.1 and later, for the run lock:
+BEGIN DECLARE H VARCHAR(128); CALL DBMS_LOCK.ALLOCATE_UNIQUE('sqlapp', H); END
+```
+
+Tested on Db2 Community 11.5.8 and 12.1.5. Db2 for z/OS and Db2 for i are not supported.
 
 ## Planning
 

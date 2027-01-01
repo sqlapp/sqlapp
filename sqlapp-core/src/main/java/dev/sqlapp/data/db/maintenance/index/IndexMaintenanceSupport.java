@@ -65,9 +65,23 @@ public interface IndexMaintenanceSupport {
 	 * @param item               a {@code REBUILD} item
 	 * @param settings           the rebuild settings of the policy
 	 * @param maxDurationMinutes {@code MAX_DURATION} of a resumable rebuild, from 1
-	 * @return {@code ALTER INDEX ... REBUILD} of the index partition
+	 * @return {@code ALTER INDEX ... REBUILD} of the index partition. A database
+	 *         that rebuilds several indexes together returns the same statement for
+	 *         each of them, and it runs once
 	 */
 	String rebuild(IndexPlanItem item, IndexPolicy.Rebuild settings, long maxDurationMinutes);
+
+	/**
+	 * The statement to run once for a table after its operations, for a database
+	 * whose measurements would otherwise still show the state before them.
+	 *
+	 * @param table   the table
+	 * @param applied the items that were applied, at least one
+	 * @return the statement, or {@code null} when nothing is needed
+	 */
+	default String afterOperations(TableIdentity table, List<IndexPlanItem> applied) {
+		return null;
+	}
 
 	/** @return the statement that resumes the paused rebuild of the index */
 	String resume(IndexMeasurement measurement, long maxDurationMinutes);

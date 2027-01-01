@@ -195,8 +195,13 @@ public class IndexApplier {
 			}
 			List<IndexItemResult> tableResults = new ArrayList<>();
 			java.util.Set<Integer> pausedHandled = new java.util.HashSet<>();
+			Map<String, IndexItemResult> ran = new java.util.HashMap<>();
 			for (IndexPlanItem item : items) {
-				tableResults.add(applyItem(context, policy, table, item, pausedHandled));
+				tableResults.add(applyItem(context, policy, table, item, pausedHandled, ran));
+			}
+			IndexItemResult after = afterOperations(context, policy, table, tableResults);
+			if (after != null) {
+				tableResults.add(after);
 			}
 			context.results.addAll(tableResults);
 			try {
@@ -215,8 +220,37 @@ public class IndexApplier {
 		}
 	}
 
+	/**
+	 * Runs the closing statement of the table even when the run budget is used up:
+	 * the operations it belongs to are done.
+	 */
+	private IndexItemResult afterOperations(Context context, IndexPolicy policy, TableIdentity table,
+			List<IndexItemResult> results) {
+		List<IndexPlanItem> applied = results.stream().filter(r -> r.status() == Status.APPLIED && r.item() != null)
+				.map(IndexItemResult::item).toList();
+		String sql = applied.isEmpty() ? null : context.support.afterOperations(table, applied);
+		if (sql == null) {
+			return null;
+		}
+		long started = System.nanoTime();
+		SQLException failure = null;
+		try (Statement statement = context.connection.createStatement()) {
+			statement.setQueryTimeout(context.session.queryTimeoutSeconds(policy.statementTimeout()));
+			statement.execute(sql);
+		} catch (SQLException e) {
+			failure = e;
+		}
+		long elapsed = (System.nanoTime() - started) / 1_000_000;
+		return failure == null
+				? new IndexItemResult(policy.id(), table, null, Status.APPLIED, sql, elapsed, null,
+						"after the operations of the table")
+				: new IndexItemResult(policy.id(), table, null, Status.FAILED, sql, elapsed, failure.getSQLState(),
+						"The indexes were maintained, but the statement after the operations failed: "
+								+ failure.getMessage());
+	}
+
 	private IndexItemResult applyItem(Context context, IndexPolicy policy, TableIdentity table, IndexPlanItem item,
-			java.util.Set<Integer> pausedHandled) {
+			java.util.Set<Integer> pausedHandled, Map<String, IndexItemResult> ran) {
 		IndexMeasurement m = item.measurement();
 		if (m.paused() != null) {
 			String key = IndexApplyOptions.pausedKey(m.tableId(), m.indexId(), m.paused().startTime());
@@ -268,12 +302,18 @@ public class IndexApplier {
 				return result(policy, table, item, Status.NOT_APPROVED, null, drift);
 			}
 		}
+		String sql = effective.action() == Action.REORGANIZE ? context.support.reorganize(m)
+				: context.support.rebuild(effective, policy.rebuild(), maxDurationMinutes(context, policy));
+		IndexItemResult same = ran.get(sql);
+		if (same != null) {
+			return new IndexItemResult(policy.id(), table, effective, same.status(), null, 0, same.sqlState(),
+					"covered by the statement of " + same.item().measurement().key());
+		}
 		if (budgetUsedUp(context)) {
 			return result(policy, table, item, Status.DEFERRED_BUDGET, null, "the run budget is used up");
 		}
-		String sql = effective.action() == Action.REORGANIZE ? context.support.reorganize(m)
-				: context.support.rebuild(effective, policy.rebuild(), maxDurationMinutes(context, policy));
 		IndexItemResult result = run(context, policy, table, effective, sql, effective.resumable());
+		ran.put(sql, result);
 		if (note != null && result.status() == Status.APPLIED) {
 			return new IndexItemResult(result.policyId(), table, effective, result.status(), sql,
 					result.elapsedMillis(), null, note);
