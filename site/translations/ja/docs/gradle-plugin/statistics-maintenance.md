@@ -9,7 +9,7 @@
 
 対応するデータベースは、SQL Server 2008 R2 SP2、2012 SP1 以降、Azure SQL Database、
 Azure SQL Managed Instance、[PostgreSQL 10 以降](#postgresql)、AlloyDB 15 から 17、EDB Postgres
-Advanced Server 14 から 17、[Oracle 18c 以降](#oracle)です。PostgreSQL をもとにしたほかの製品を含め、それ以外のデータベースは `UNSUPPORTED` と報告します。設計は
+Advanced Server 14 から 17、[Oracle 18c 以降](#oracle)、[Db2 LUW 11.5 以降](#db2)です。PostgreSQL をもとにしたほかの製品を含め、それ以外のデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#statistics-maintenance)にあります。
 
 ## 最小の例 {#minimal-example}
@@ -38,7 +38,7 @@ tasks.named('applyMaintenance') {
 
 - 一度も更新されておらず、テーブルに行があるか、行があるかどうかをデータベースが把握していない
 - 前回の更新から `minModifications` 行以上が変更され、それが前回の更新時の行数の
-  `modificationRatio` 以上である
+  `modificationRatio` 以上である。または、行が置き換えられたことだけが分かり、行数は分からない
 - `maxAge` が設定されていて、前回の更新からその期間以上たっている
 
 ## ポリシーの設定 {#policy-settings}
@@ -57,7 +57,7 @@ tasks.named('applyMaintenance') {
 
 どのエラーも `statistics[0].maxAge` のようにその場所を示し、ファイル全体を拒否します。
 
-以下の除外、権限、実行する文は SQL Server のものです。ほかは [PostgreSQL](#postgresql) と [Oracle](#oracle) を参照してください。
+以下の除外、権限、実行する文は SQL Server のものです。ほかは [PostgreSQL](#postgresql)、[Oracle](#oracle)、[Db2](#db2) を参照してください。
 
 自動更新を止めてある統計は、止めたままにします。`NORECOMPUTE` の統計は `NORECOMPUTE` を付けて
 更新します。付けないと、SQL Server は自動更新を再び有効にします。
@@ -187,7 +187,37 @@ AlloyDB と EDB Postgres Advanced Server でも動作は同じです。製品自
   与えたものでもかまいません。
 - パーティションの削除や交換は、テーブルの変更として数えられません。これらには `maxAge` を設定してください。
 
+## Db2 {#db2}
+
+`RUNSTATS` はテーブル、そのすべてのデータパーティション、索引の統計をまとめて収集するので、計画の項目は
+`APP.ORDERS` のようなテーブルです。変更数は、前回の `RUNSTATS` から Db2 自身が数えたものです
+(`MON_GET_TABLE` の `STATS_ROWS_MODIFIED`)。自動の `RUNSTATS` も同じ数を使います。このセクションは、
+それを止めているデータベースや、大量のロードの直後のように自動では遅い場合のためのものです。
+
+- **テーブルの読み取り。** データベースを活動化した後、Db2 がテーブルの変更数を示すのは、そのテーブルが
+  読まれたか変更されたときだけです。そのため sqlapp は、ほかのテーブルを最小のサンプルへの問い合わせで
+  開きます。読むのはデータパーティションごとに数ページです。このようなテーブルごとに短い文を 1 つ実行するので、
+  活動化の後の最初の計画は時間がかかります。最後の接続と一緒にデータベースが止まらないように、
+  `ACTIVATE DATABASE` で活動化しておいてください。
+- **非活動化の後の変更数は概数です。** Db2 は値を保存しますが、5000 が 4748 になるなど、少し小さくなります。
+- **置き換えられた行。** `TRUNCATE` や `LOAD ... REPLACE` の後、Db2 に分かるのは行が置き換えられたことだけです。
+  このとき、しきい値に関係なく統計を更新します。計画の `modifications` は `null` です。
+- **`sample`**: `DEFAULT` は、テーブルに統計プロファイルがあればそれを使い(`USE PROFILE`)、なければ
+  `WITH DISTRIBUTION AND SAMPLED DETAILED INDEXES ALL` を使います。Db2 はプロファイルとほかのオプションを
+  一緒に受け付けないので、`FULLSCAN` とパーセント(`TABLESAMPLE BERNOULLI`)では常に後者を使います。
+  `RESAMPLE` は `VALIDATION_FAILED` になります。
+- **対象外**: 外部テーブル。マテリアライズ照会テーブル、統計ビュー、一時テーブルはメンテナンスしません。
+- **計画の権限。** 関数 `SYSPROC.MON_GET_TABLE` に対する `EXECUTE` と、開く必要があるテーブルに対する
+  `SELECT` が必要です。権限がなければテーブルを `NOT_MEASURED` とし、計画は `VALIDATION_FAILED` になります。
+- **適用の権限。** テーブルに対する `CONTROL` か、`SQLADM` などの権限が必要です。Db2 自身が検査するので、
+  権限がなければ `FAILED` になります。
+
 ## 検証 {#verification}
+
+Db2 は、2027-01-02 にコンテナの Db2 LUW 11.5.8 と 12.1.5 でテストしました。対象は、古い統計、古くない統計、
+空のテーブル、データパーティション、多次元クラスタリングのテーブル、列編成テーブル、外部テーブル、
+インスタンスの再起動、`TRUNCATE`、統計プロファイル、パーセントの指定、承認済みの計画、権限の不足です。
+パーティション化されたデータベース環境、pureScale、HADR ではテストしていません。
 
 Oracle は、2027-01-02 にコンテナの 18c XE と 26ai Free（23.26.4）でテストしました。対象は、古い統計、古くない統計、削除された
 統計、ロックされた統計、空のテーブル、オーバーフローのある索引構成表、パーティション、サブパーティション、

@@ -486,4 +486,4 @@ Db2 for i 7.4–7.6 の表ロックは SqlType.LOCK で実装しています（�
 
 ## PostgreSQL 自体の未開発機能 {#gaps-on-postgresql-itself}
 
-比較対象の機能はすべて実装済みです。統計は `SqlType.ANALYZE` で更新できます。`planMaintenance` と `applyMaintenance` で実行する `maintenance.yaml` の `statistics` セクションは SQL Server、PostgreSQL、AlloyDB、EDB EPAS、Oracle だけが実装済みです。[統計メンテナンス](../gradle-plugin/statistics-maintenance.md)を参照してください。
+比較対象の機能はすべて実装済みです。統計は `SqlType.ANALYZE` で更新できます。`planMaintenance` と `applyMaintenance` で実行する `maintenance.yaml` の `statistics` セクションは SQL Server、PostgreSQL、AlloyDB、EDB EPAS、Oracle、Db2 LUW だけが実装済みです。[統計メンテナンス](../gradle-plugin/statistics-maintenance.md)を参照してください。

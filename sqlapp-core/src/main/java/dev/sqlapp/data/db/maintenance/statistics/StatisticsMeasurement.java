@@ -16,8 +16,9 @@ import java.util.Objects;
  * @param tableRows          rows of the table now, or -1 when unknown
  * @param rows               rows of the table at the last update, or
  *                           {@code null} when never updated
- * @param modifications      rows modified since the last update, or
- *                           {@code null} when never updated
+ * @param modifications      rows modified since the last update, {@code null} when
+ *                           never updated, or -1 when the database knows only that
+ *                           all rows may have been replaced
  * @param lastUpdated        last update in the time of the server, or
  *                           {@code null} when never updated
  * @param age                time since the last update by the clock of the

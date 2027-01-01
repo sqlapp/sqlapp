@@ -971,6 +971,10 @@ session's `CURRENT SCHEMA` qualifies the table. The user needs the privileges of
 `RUNSTATS`, for example `CONTROL` on the table or `SQLADM`. The command commits;
 use a maintenance connection outside application transactions.
 
+To collect only the statistics that are out of date, from 11.5, use the `statistics`
+section of `maintenance.yaml`: see
+[statistics maintenance](../../docs/gradle-plugin/statistics-maintenance.md#db2).
+
 The factory is registered for all Db2 LUW dialects (9.1 and later); Db2 for z/OS
 and Db2 for i have their own registries and do not get it. On 2027-01-01
 `Db2AnalyzeTableDockerTest` passed on 11.5.8.0 and 12.1.5.0: quoted names,

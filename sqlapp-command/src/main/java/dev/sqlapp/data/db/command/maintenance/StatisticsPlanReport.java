@@ -77,7 +77,7 @@ public final class StatisticsPlanReport {
 		map.put("rule", item.rule());
 		map.put("tableRows", m.tableRows() < 0 ? null : m.tableRows());
 		map.put("rows", m.rows());
-		map.put("modifications", m.modifications());
+		map.put("modifications", m.modifications() != null && m.modifications() < 0 ? null : m.modifications());
 		map.put("lastUpdated", m.lastUpdated() == null ? null : m.lastUpdated().toString());
 		map.put("autoUpdateDisabled", m.autoUpdateDisabled());
 		return map;

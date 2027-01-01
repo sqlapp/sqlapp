@@ -12,7 +12,8 @@ updated are not updated twice.
 Supported databases: SQL Server 2008 R2 SP2, 2012 SP1 and later, Azure SQL
 Database, Azure SQL Managed Instance, and
 [PostgreSQL 10 and later](#postgresql), AlloyDB 15 to 17, EDB Postgres
-Advanced Server 14 to 17 and [Oracle 18c and later](#oracle). Every other database, including other products built
+Advanced Server 14 to 17, [Oracle 18c and later](#oracle) and
+[Db2 LUW 11.5 and later](#db2). Every other database, including other products built
 on PostgreSQL, is reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#statistics-maintenance).
 
@@ -43,7 +44,8 @@ Statistics are updated when one of these is true:
 - they were never updated and the table has rows, or the database does not know
   whether it has rows;
 - at least `minModifications` rows were modified since the last update, and at
-  least `modificationRatio` of the rows the table had then;
+  least `modificationRatio` of the rows the table had then, or the database knows
+  only that the rows were replaced, not how many;
 - `maxAge` is set and the last update is at least that long ago.
 
 ## Policy settings
@@ -64,7 +66,7 @@ Every error names its place, such as `statistics[0].maxAge`, and the file is
 refused as a whole.
 
 The exclusions, permissions and statements below are those of SQL Server; see
-[PostgreSQL](#postgresql) and [Oracle](#oracle) for their own.
+[PostgreSQL](#postgresql), [Oracle](#oracle) and [Db2](#db2) for their own.
 
 Automatic updates that were switched off stay off: statistics with
 `NORECOMPUTE` are updated with `NORECOMPUTE`. Without it, SQL Server would turn
@@ -213,7 +215,45 @@ or too late, for example right after a large load.
 - A partition that was dropped or exchanged does not count as a modification of the
   table. Set `maxAge` to cover this.
 
+## Db2 {#db2}
+
+`RUNSTATS` collects the statistics of a table, all its data partitions and its
+indexes together, so each plan item is a table, such as `APP.ORDERS`. The
+modifications are those that Db2 itself counts since the last `RUNSTATS`
+(`STATS_ROWS_MODIFIED` of `MON_GET_TABLE`). Automatic `RUNSTATS` uses the same
+count; this section is for a database where it is off or too late, for example
+right after a large load.
+
+- **Reading the tables.** After the database is activated, Db2 shows the count of a
+  table only when the table has been read or changed. sqlapp therefore opens the other
+  tables with a query on a minimal sample, a few pages for each data partition. This
+  is one short statement for each such table, so the first plan after an activation
+  takes longer. Activate the database with `ACTIVATE DATABASE`, so that it does not
+  stop with the last connection.
+- **The count is approximate after a deactivation**: Db2 keeps it, but a little lower,
+  such as 4748 for 5000.
+- **Replaced rows.** After `TRUNCATE` or `LOAD ... REPLACE` Db2 knows only that the
+  rows were replaced. The statistics are then updated whatever the thresholds are, and
+  `modifications` is `null` in the plan.
+- **`sample`**: `DEFAULT` uses the statistics profile of the table when it has one
+  (`USE PROFILE`), otherwise `WITH DISTRIBUTION AND SAMPLED DETAILED INDEXES ALL`.
+  `FULLSCAN` and a percentage (`TABLESAMPLE BERNOULLI`) always use the latter, because
+  Db2 accepts no option together with a profile. `RESAMPLE` is `VALIDATION_FAILED`.
+- **Excluded**: external tables. Materialized query tables, statistical views and
+  temporary tables are not maintained.
+- **Permissions to plan.** The user needs `EXECUTE` on the function
+  `SYSPROC.MON_GET_TABLE`, and `SELECT` on the tables that must be opened. Without
+  them the tables are `NOT_MEASURED` and the plan is `VALIDATION_FAILED`.
+- **Permissions to apply.** `CONTROL` on the table, or an authority such as `SQLADM`.
+  Db2 itself checks this, so a missing permission is `FAILED`.
+
 ## Verification
+
+Db2 was tested on 2027-01-02 with Db2 LUW 11.5.8 and 12.1.5 in containers: stale and
+up-to-date statistics, an empty table, data partitions, multidimensional clustering and
+column-organized tables, an external table, a restart of the instance, `TRUNCATE`, a
+statistics profile, a percentage, the approved plan and missing permissions.
+Partitioned database environments, pureScale and HADR were not tested.
 
 Oracle was tested on 2027-01-02 with 18c XE and 26ai Free (23.26.4) in
 containers: stale, up-to-date,

@@ -16,7 +16,7 @@ import dev.sqlapp.data.db.maintenance.statistics.StatisticsPlanItem.Action;
  * <ul>
  * <li>they were never updated and the table has rows or may have rows,</li>
  * <li>{@code modifications >= max(minModifications, rows * modificationRatio)},
- * or</li>
+ * or the number of modifications is not known, or</li>
  * <li>{@code maxAge} is set and the last update is at least that long ago.</li>
  * </ul>
  */
@@ -90,6 +90,10 @@ public final class StatisticsPlanner {
 		}
 		long rows = m.rows() == null ? 0 : m.rows();
 		long modifications = m.modifications() == null ? 0 : m.modifications();
+		if (modifications < 0) {
+			return new StatisticsPlanItem(m, Action.UPDATE,
+					"the number of modifications is not known, as after the rows of the table were replaced");
+		}
 		double threshold = Math.max(policy.minModifications(), rows * policy.modificationRatio());
 		String limit = String.format(Locale.ROOT, "%.0f", Math.ceil(threshold)) + " (minModifications "
 				+ policy.minModifications() + ", modificationRatio " + policy.modificationRatio() + " of " + rows

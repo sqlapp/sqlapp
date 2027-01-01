@@ -53,7 +53,7 @@ sqlapp 自身の実行記録の後片付けを追加します。新しい種類�
 | パーティション | `partitions` | パーティションの DDL: 作成、切り離し、退避、削除、デフォルトパーティションからの行の移動 | 既存: PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、SAP HANA、Db2、Informix、ClickHouse、Vertica |
 | 行パージ | `rowPurge` | 期限切れの行を分割して `DELETE` | [行パージのメンテナンス](row-purge-maintenance.md)の仕様のとおり |
 | 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、Db2 LUW 11.5以降、Oracle 18c以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築） |
-| 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS`、`ANALYZE`、または `DBMS_STATS` | SQL Server 2008 R2 SP2、2012 SP1 以降、PostgreSQL 10 以降、AlloyDB 15〜17、EDB EPAS 14〜17、Oracle 18c 以降 |
+| 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS`、`ANALYZE`、`DBMS_STATS`、または `RUNSTATS` | SQL Server 2008 R2 SP2、2012 SP1 以降、PostgreSQL 10 以降、AlloyDB 15〜17、EDB EPAS 14〜17、Oracle 18c 以降、Db2 LUW 11.5 以降 |
 | 後片付け | `housekeeping` | ローカルの実行記録ディレクトリから古い sqlapp の実行記録を削除 | すべてのデータベース(ローカルファイルのみ) |
 
 1 回の apply の中では、種類は常に次の順に実行します。
@@ -672,6 +672,27 @@ Oracle 18c 以降は、次の決定に基づいて実装済みです(2027-01-02)
 
 [公開ガイド](../gradle-plugin/statistics-maintenance.md#oracle)を参照してください。
 
+### Db2 の統計 {#statistics-on-db2}
+
+Db2 LUW 11.5 以降は、次の決定に基づいて実装済みです(2027-01-02)。
+
+- **項目はテーブルごとに 1 つ。** `RUNSTATS` をデータパーティションに限定できないためです。
+  データパーティションの変更数は合計します。
+- **変更数は `MON_GET_TABLE` の `STATS_ROWS_MODIFIED` から読む。** 値は丸められますが、非活動化の後も残ります。
+  ただし、活動化の後にアクセスされていないデータパーティションの行は返しません。行がないことを変更なしと
+  読んではいけません。夜間のジョブが使われていないデータベースに接続したときは、すべてのテーブルがそうなります。
+- **行のないテーブルは `TABLESAMPLE SYSTEM(0.0001)` で開く。** すべてのデータパーティションを数ページずつ読みます。
+  `ADMIN_GET_TAB_INFO`、`REORGCHK_TB_STATS`、`ADMIN_GET_TAB_DICTIONARY_INFO` はテーブルを開きません。そのため、
+  このようなテーブルごとに 1 つの文を実行します。集合単位で読む原則の例外です。それでもそろわないテーブルは
+  `NOT_MEASURED` です。
+- **`TRUNCATE` と `LOAD REPLACE` の後の変更数は -1。** 以前の行数から新しい行数は分からないので、
+  `modifications` が -1(計画では `null`)なら、常に古い統計とします。
+- **変更の後の現在の行数は分からない。** Db2 は挿入と削除を一緒に数えるためです。
+- **適用の権限はサーバーが検査する。** 権限は、SQL からは見えないオペレーティングシステムのグループから
+  得られることがあるためです。
+
+[公開ガイド](../gradle-plugin/statistics-maintenance.md#db2)を参照してください。
+
 ## 後片付け {#housekeeping}
 
 ```yaml
@@ -788,7 +809,7 @@ housekeeping:
 5. 実行記録の**後片付け**。
 6. 索引と統計の**対象データベースの追加**: PostgreSQL(`ANALYZE`、12 以降の
    `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化。索引は 2026-12-26、統計は 2027-01-01 に実装済み)、Db2
-   (`REORG INDEXES ... CLEANUP` または完全な `REORG INDEXES`、`RUNSTATS`。索引は 2027-01-01 に実装済み)、Oracle
+   (`REORG INDEXES ... CLEANUP` または完全な `REORG INDEXES`、`RUNSTATS`。索引は 2027-01-01、統計は 2027-01-02 に実装済み)、Oracle
    (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`。2027-01-02 に実装済み)。
 
 フェーズ 1 の後、フェーズ 2 と 3 は互いに依存しません。

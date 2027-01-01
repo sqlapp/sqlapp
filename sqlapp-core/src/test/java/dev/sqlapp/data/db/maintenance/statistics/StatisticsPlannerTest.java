@@ -31,6 +31,15 @@ class StatisticsPlannerTest {
 		assertEquals("never updated, and the number of rows is not known", item.rule());
 	}
 
+	/** Db2 counts -1 after the rows were replaced: the table can be much larger than before. */
+	@Test
+	void anUnknownNumberOfModificationsIsUpdated() {
+		StatisticsMeasurement replaced = new StatisticsMeasurement("dbo", "orders", 100, null, 0, -1, 10L, -1L,
+				java.time.LocalDateTime.of(2027, 1, 2, 3, 0), Duration.ofHours(1), false, null, null);
+		assertEquals(StatisticsPlanItem.Action.UPDATE,
+				StatisticsPlanner.decide(new StatisticsPolicy("p"), replaced).action());
+	}
+
 	static StatisticsMeasurement neverUpdated(long tableRows) {
 		return new StatisticsMeasurement("dbo", "orders", 100, "ix", 2, tableRows, null, null, null, null, false, null,
 				null);

@@ -60,7 +60,7 @@ Agreed on 2026-12-26:
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
 | Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, Db2 LUW 11.5+, Oracle 18c+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
-| Statistics | `statistics` | `UPDATE STATISTICS`, `ANALYZE` or `DBMS_STATS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+, AlloyDB 15 to 17, EDB EPAS 14 to 17, Oracle 18c+ |
+| Statistics | `statistics` | `UPDATE STATISTICS`, `ANALYZE`, `DBMS_STATS` or `RUNSTATS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+, AlloyDB 15 to 17, EDB EPAS 14 to 17, Oracle 18c+, Db2 LUW 11.5+ |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
 The kinds always run in this order in one apply:
@@ -738,6 +738,30 @@ Oracle 18c+ is implemented (2027-01-02) with these decisions:
 
 See the [public guide](../gradle-plugin/statistics-maintenance.md#oracle).
 
+### Statistics on Db2
+
+Db2 LUW 11.5+ is implemented (2027-01-02) with these decisions:
+
+- **One item per table**, because `RUNSTATS` cannot be limited to a data partition.
+  The counts of the data partitions are added.
+- **Modifications come from `STATS_ROWS_MODIFIED` of `MON_GET_TABLE`.** It survives a
+  deactivation, rounded, but the function returns no row for a data partition that was
+  not accessed since the activation. A missing row must not be read as no modifications:
+  after a night job connects to an idle database, that would be every table.
+- **Tables without a row are opened** with `TABLESAMPLE SYSTEM(0.0001)`, which reads
+  a few pages of every data partition. `ADMIN_GET_TAB_INFO`, `REORGCHK_TB_STATS` and
+  `ADMIN_GET_TAB_DICTIONARY_INFO` open no table, so this is one statement for each such
+  table, an exception to set-based reading. A table that stays incomplete is
+  `NOT_MEASURED`.
+- **A count of -1** follows `TRUNCATE` and `LOAD REPLACE`. The old number of rows says
+  nothing about the new one, so `modifications` -1 (`null` in the plan) is always stale.
+- **The number of rows now is not known** after changes, because Db2 counts inserts and
+  deletes together.
+- **The server checks the permission to apply**, which can come from an operating system
+  group that SQL cannot see.
+
+See the [public guide](../gradle-plugin/statistics-maintenance.md#db2).
+
 ## Housekeeping
 
 ```yaml
@@ -866,7 +890,7 @@ These are incompatible changes, allowed before 1.0 and to be listed in
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
    extension; implemented 2026-12-26 for indexes and 2027-01-01 for statistics), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
-   `RUNSTATS`; indexes implemented 2027-01-01), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`; implemented 2027-01-02).
+   `RUNSTATS`; implemented 2027-01-01 for indexes and 2027-01-02 for statistics), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`; implemented 2027-01-02).
 
 Phases 2 and 3 do not depend on each other after phase 1.
 
