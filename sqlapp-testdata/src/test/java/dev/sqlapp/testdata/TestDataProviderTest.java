@@ -164,7 +164,7 @@ class TestDataProviderTest {
 		for (final String locale : List.of("ja-JP/", "en-US/")) {
 			final boolean japan = locale.startsWith("ja");
 			final List<String[]> addresses = TsvResource.read(locale + "addresses.tsv");
-			final int count = japan ? 110_537 : 23_188;
+			final int count = japan ? 116_040 : 23_188;
 			assertEquals(count, addresses.size());
 			assertEquals(count, addresses.stream().map(a -> String.join("\t", a)).distinct().count());
 			for (final String[] a : addresses) {
@@ -252,10 +252,10 @@ class TestDataProviderTest {
 					.anyMatch(w -> name.contains(b[1] + w[2]) && kana.equals(b[3] + w[3]))), name + " " + kana);
 		}
 		final TestDataProvider shinjuku = provider
-				.filter(new TestDataFilter(Map.of("address.city", List.of("新宿区"), "address.town", List.of("市谷加賀町"))));
+				.filter(new TestDataFilter(Map.of("address.city", List.of("新宿区"), "address.town", List.of("西新宿"))));
 		assertEquals(Set.of("トウキョウト"), values(shinjuku, "address.regionKana"));
 		assertEquals(Set.of("シンジュクク"), values(shinjuku, "address.cityKana"));
-		assertEquals(Set.of("イチガヤカガチョウ"), values(shinjuku, "address.townKana"));
+		assertEquals(Set.of("ニシシンジュク"), values(shinjuku, "address.townKana"));
 	}
 
 	@Test
@@ -288,6 +288,39 @@ class TestDataProviderTest {
 			assertTrue(values(provider, "internet.url").stream()
 					.allMatch(u -> u.toString().matches("https://www\\.example\\.(com|net|org)/\\d{8}")));
 		}
+	}
+
+	@Test
+	void jobTitlesSuitTheAge() {
+		final TestDataProvider young = new JapaneseTestDataProvider()
+				.filter(new TestDataFilter(Map.of("person.age", List.of("18-25"))));
+		assertEquals(Set.of("一般社員"), values(young, "person.jobTitle"));
+		final TestDataProvider children = new UsEnglishTestDataProvider()
+				.filter(new TestDataFilter(Map.of("person.age", List.of("0"))));
+		assertEquals(Set.of("Associate", "Assistant"), values(children, "person.jobTitle"));
+		assertEquals(10, values(new JapaneseTestDataProvider(), "person.jobTitle").size());
+	}
+
+	@Test
+	void productsHaveOnePriceAndAValidCodeForInternalUse() {
+		for (final String locale : List.of("ja-JP", "en-US")) {
+			final List<String[]> products = TsvResource.read(locale + "/products.tsv");
+			assertEquals(products.size(), products.stream().map(p -> p[3]).distinct().count());
+			for (final String[] p : products) {
+				assertTrue(p[2].matches(locale.equals("ja-JP") ? "[1-9]\\d+" : "\\d+\\.\\d{2}"), p[2]);
+				assertTrue(p[3].matches(locale.equals("ja-JP") ? "2\\d{12}" : "4\\d{11}"), p[3]);
+				int sum = 0;
+				for (int i = 0; i < p[3].length(); i++) {
+					sum += (p[3].charAt(p[3].length() - 1 - i) - '0') * (i % 2 == 0 ? 1 : 3);
+				}
+				assertEquals(0, sum % 10, p[3]);
+			}
+		}
+		final TestDataRow row = row(new JapaneseTestDataProvider(), 1);
+		assertTrue(TsvResource.read("ja-JP/products.tsv").stream()
+				.anyMatch(p -> p[1].equals(row.get("product.name")) && p[3].equals(row.get("product.janCode"))
+						&& p[2].equals(row.get("product.price").toString())));
+		assertTrue(row.get("address.building").toString().matches(".+ \\d+(階|号室)"));
 	}
 
 	@Test

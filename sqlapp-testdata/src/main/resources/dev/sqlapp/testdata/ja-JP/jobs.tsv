@@ -1,6 +1,6 @@
 # The departments of company.department and the titles of person.jobTitle.
 # The weight says how often a title is chosen; departments are equally likely.
-# part	text	weight
+# part	text	minAge	weight
 department	営業部
 department	総務部
 department	人事部
@@ -28,13 +28,13 @@ department	設計部
 department	監査室
 department	秘書室
 department	社長室
-jobTitle	一般社員	45
-jobTitle	主任	18
-jobTitle	係長	12
-jobTitle	課長	10
-jobTitle	課長代理	4
-jobTitle	次長	3
-jobTitle	部長	5
-jobTitle	本部長	1
-jobTitle	取締役	1
-jobTitle	代表取締役	1
+jobTitle	一般社員	0	45
+jobTitle	主任	26	18
+jobTitle	係長	30	12
+jobTitle	課長	35	10
+jobTitle	課長代理	32	4
+jobTitle	次長	40	3
+jobTitle	部長	42	5
+jobTitle	本部長	45	1
+jobTitle	取締役	45	1
+jobTitle	代表取締役	40	1

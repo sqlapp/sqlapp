@@ -48,7 +48,9 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		static final List<String> BRANDS = TsvResource.read(BASE + "company-words.tsv", "brand");
 		static final List<String> LEGAL_FORMS = TsvResource.read(BASE + "company-words.tsv", "legalForm");
 		static final List<String> DEPARTMENTS = TsvResource.read(BASE + "jobs.tsv", "department");
-		static final List<String> JOB_TITLES = TsvResource.read(BASE + "jobs.tsv", "jobTitle");
+		/** part, text, minimum age, weight */
+		static final List<String[]> JOB_TITLES = TsvResource.weighted(TsvResource.read(BASE + "jobs.tsv").stream()
+				.filter(r -> r[0].equals("jobTitle")).toList());
 	}
 
 	private record Lists(List<String[]> lastNames, List<String[]> firstNames, List<String[]> addresses,
@@ -104,7 +106,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		define("address.countryCode", r -> "US", 2);
 		define("company.name", Row::company, 41);
 		define("company.department", Row::department, 24);
-		define("person.jobTitle", Row::jobTitle, 23);
+		define("person.jobTitle", r -> r.jobTitle(Data.JOB_TITLES), 23);
+		define("address.building", Row::building, 9);
 		define("address.latitude", r -> new BigDecimal(r.address[5]), 8);
 		define("address.longitude", r -> new BigDecimal(r.address[6]), 9);
 		define("bank.name", r -> r.bank[0], 65);
@@ -114,6 +117,8 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		define("bank.accountHolder", r -> r.firstName[0] + " " + r.lastName, 24);
 		define("product.category", r -> r.product[0], 17);
 		define("product.name", r -> r.product[1], 33);
+		define("product.price", r -> new BigDecimal(r.product[2]), 6);
+		define("product.upcCode", r -> r.product[3], 12);
 		define("company.industry", r -> r.industry[1], 72);
 		define("company.industryCode", r -> r.industry[0], 5);
 	}
@@ -153,7 +158,7 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 		private final String[] industry;
 		/** name, weight */
 		private final String[] bank;
-		/** category, name */
+		/** category, name, price, code */
 		private final String[] product;
 
 		private Row(final TestDataContext context, final Common common, final Lists lists) {
@@ -193,8 +198,10 @@ public class UsEnglishTestDataProvider extends AbstractTestDataProvider<UsEnglis
 			return TsvResource.pick(Data.DEPARTMENTS, context.random("department"));
 		}
 
-		private String jobTitle() {
-			return TsvResource.pick(Data.JOB_TITLES, context.random("jobTitle"));
+		private String building() {
+			final Random random = context.random("building");
+			return TsvResource.pick(List.of("Apt", "Apt", "Unit", "Suite"), random) + " " + (random.nextInt(9) + 1) + "0"
+					+ (random.nextInt(9) + 1);
 		}
 
 		@Override

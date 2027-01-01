@@ -155,6 +155,6 @@ abstract class AbstractTestDataProvider<R extends AbstractRow> implements TestDa
 
 	@Override
 	public Optional<String> inferGenerator(final Column column) {
-		return ColumnNameRules.infer(column, definitions);
+		return ColumnNameRules.infer(column, definitions, locale);
 	}
 }

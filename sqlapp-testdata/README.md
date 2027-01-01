@@ -24,8 +24,9 @@ The files are in `src/main/resources/dev/sqlapp/testdata`.
 
 - Postal codes, prefectures, cities and towns in `ja-JP/addresses.tsv` come from the [postal code data of Japan Post](https://www.post.japanpost.jp/zipcode/dl/utf-readme.html),
   downloaded on 2027-01-02. Japan Post claims no copyright on this data and allows
-  free distribution. Entries that are not a single plain town name, such as those with
-  house number ranges, are left out.
+  free distribution. Remarks in parentheses were removed, and a town that occurs only with
+  remarks is listed once. Floors of buildings, entries that are not a single town and
+  names longer than 8 characters are left out.
 - The Japanese area codes come from the
   [list of area codes](https://www.soumu.go.jp/main_sosiki/joho_tsusin/top/tel_number/shigai_list.html)
   of the Ministry of Internal Affairs and Communications, as of 2026-03-01 (edited:

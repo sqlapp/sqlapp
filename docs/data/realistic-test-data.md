@@ -170,12 +170,15 @@ data is written. The message names similar or available values.
 | `address.city`, `address.street`, `address.full` | Yes | Yes | 新宿区, 120 Oak Street |
 | `address.town`, `address.houseNumber` | Yes | No | 市谷加賀町, 1-2-3 |
 | `address.regionKana`, `address.cityKana`, `address.townKana` | Yes | No | トウキョウト, シンジュクク, イチガヤカガチョウ |
+| `address.building` | Yes | Yes | 青空マンション 302号室, Apt 302 |
 | `address.latitude`, `address.longitude` | Yes | Yes | 35.7006, 139.7350 |
 | `address.countryCode` | Yes | Yes | JP, US |
 | `company.name` | Yes | Yes | 株式会社青空商事 |
 | `company.nameKana` (without the legal form) | Yes | No | アオゾラショウジ |
 | `company.industry`, `company.industryCode` | Yes | Yes | 卸売業、小売業 and I, Construction and 23 |
-| `product.name`, `product.category` | Yes | Yes | ステンレスボウル, キッチン用品 |
+| `product.name`, `product.category`, `product.price` | Yes | Yes | ステンレスボウル, キッチン用品, 1180 |
+| `product.janCode` | Yes | No | 13 digits starting with 20 |
+| `product.upcCode` | No | Yes | 12 digits starting with 4 |
 | `bank.name`, `bank.accountType`, `bank.accountNumber`, `bank.accountHolder` | Yes | Yes | みずほ銀行, 普通, 0123456, サトウ ハナコ |
 | `bank.code`, `bank.nameKana`, `bank.branchCode`, `bank.branchName`, `bank.branchNameKana` | Yes | No | 0001, ミズホ, 004, 丸の内中央支店, マルノウチチユウオウ |
 | `bank.routingNumber` | No | Yes | 9 digits starting with 99 |
@@ -209,6 +212,9 @@ written and lists the available names.
 - URLs use the reserved domains, and IP addresses the networks for documentation.
 - Coordinates are the centre of the town for `ja-JP`, or of the city where the town is
   unknown, and of the ZIP code area for `en-US`. They do not point to the house.
+- A product always has the same price and code. The codes use the range for internal use
+  in a company, so they belong to no product on sale.
+- Job titles suit the age: nobody is a 部長 before 42.
 - An age is the one on the day of `baseTime`, or today without it, and the birth date
   matches it. Set `baseTime` with `randomSeed` to repeat the same dates.
 - Names are random combinations of common names, and companies of common words.
@@ -222,7 +228,7 @@ The company name suits the industry: 株式会社青空建設 is in 建設業. O
 to 72 characters; use `company.industryCode` for a short column.
 
 Each locale has 1,000 family names and 1,000 given names (500 male, 500 female).
-`ja-JP` has about 110,000 places in all 47 prefectures, and `en-US` about 23,000 in all
+`ja-JP` has about 116,000 places in all 47 prefectures, and `en-US` about 23,000 in all
 50 states and Washington, D.C. The area code of a phone number belongs to the city. For
 some smaller cities in the United States it is the one of the nearest known city. All entries
 are equally likely, so the data is not a statistical sample of a population.

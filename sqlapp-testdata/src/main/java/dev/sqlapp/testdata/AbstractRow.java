@@ -83,6 +83,13 @@ abstract class AbstractRow {
 		return TsvResource.pick(common.ages(), context.random("age"));
 	}
 
+	/** @param titles part, text, minimum age, weight; repeated by weight */
+	String jobTitle(final List<String[]> titles) {
+		final int age = age();
+		return TsvResource.pick(titles.stream().filter(title -> Integer.parseInt(title[2]) <= age).toList(),
+				context.random("jobTitle"))[1];
+	}
+
 	LocalDate birthDate() {
 		// The birthdays of everyone with this age on the base date.
 		final LocalDate first = context.baseDate().minusYears(age() + 1L).plusDays(1);

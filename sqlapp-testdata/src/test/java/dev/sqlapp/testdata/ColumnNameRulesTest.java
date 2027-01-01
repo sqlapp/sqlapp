@@ -50,7 +50,8 @@ class ColumnNameRulesTest {
 			"CUSTOMERS,NAME_KANA,50,person.fullNameKana", "PRODUCTS,NAME_KANA,50,-",
 			"SHOPS,ZIP_CODE,8,address.postalCode", "SHOPS,ZIP_CODE,7,address.postalCodeDigits",
 			"SHOPS,PREFECTURE,10,address.region", "SHOPS,PREF_CODE,2,address.regionCode", "ORDERS,STATE,10,-",
-			"SHOPS,ADDRESS,200,address.full", "LOGS,IP_ADDRESS,200,internet.ipAddress", "LOGS,MAC_ADDRESS,200,-", "SHOPS,TEL,11,phone.digits",
+			"SHOPS,ADDRESS,200,address.full", "LOGS,IP_ADDRESS,200,internet.ipAddress", "LOGS,MAC_ADDRESS,200,-", "SHOPS,ADDRESS2,50,address.building",
+			"店舗,建物名,50,address.building", "商品,JANコード,13,product.janCode", "SHOPS,TEL,11,phone.digits",
 			"SHOPS,TEL,20,phone.number", "USERS,MOBILE_PHONE,20,phone.mobile",
 			"PAYMENTS,CARD_NO,16,payment.cardNumber", "顧客,氏名,50,person.fullName", "顧客,氏名（カナ）,50,person.fullNameKana",
 			"商品,名前,50,-", "顧客マスタ,名前,50,person.fullName", "店舗,配送先郵便番号,8,address.postalCode",
@@ -91,6 +92,21 @@ class ColumnNameRulesTest {
 		assertEquals("address.longitude", english.inferGenerator(longitude).orElse("-"));
 		assertEquals("-", english.inferGenerator(whole).orElse("-"));
 		assertEquals("bank.branchName", japanese.inferGenerator(branch).orElse("-"));
+	}
+
+	@Test
+	void suggestsPricesOnlyNextToTheProduct() {
+		final Table products = new Table("PRODUCTS");
+		final Column whole = column(products, "PRICE", 0).setDataType(DataType.INT);
+		final Column exact = column(products, "UNIT_PRICE", 10).setDataType(DataType.DECIMAL).setScale(2);
+		final Column small = column(products, "PRODUCT_PRICE", 4).setDataType(DataType.DECIMAL).setScale(0);
+		column(products, "PRODUCT_NAME", 50);
+		final Column orderPrice = column(new Table("ORDER_LINES"), "PRICE", 0).setDataType(DataType.INT);
+		assertEquals("product.price", japanese.inferGenerator(whole).orElse("-"));
+		assertEquals("-", english.inferGenerator(whole).orElse("-"));
+		assertEquals("product.price", english.inferGenerator(exact).orElse("-"));
+		assertEquals("-", japanese.inferGenerator(small).orElse("-"));
+		assertEquals("-", japanese.inferGenerator(orderPrice).orElse("-"));
 	}
 
 	@Test

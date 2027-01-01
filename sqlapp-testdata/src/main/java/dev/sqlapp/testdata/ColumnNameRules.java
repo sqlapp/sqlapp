@@ -20,6 +20,7 @@
 package dev.sqlapp.testdata;
 
 import java.util.ArrayList;
+import java.util.Currency;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -53,6 +54,9 @@ final class ColumnNameRules {
 	/** Companies have branches and accounts too, so these need a bank in the table. */
 	private static final Set<String> NEEDS_BANK = Set.of("branchname", "branchcode", "accountnumber", "accountno",
 			"支店名", "支店名カナ", "支店コード");
+	/** An order line has a price too, but it must be the one of its product. */
+	private static final Set<String> NEEDS_PRODUCT = Set.of("price", "unitprice", "単価", "価格");
+	private static final int PRICE_DIGITS = 5;
 	private static final Set<String> COORDINATES = Set.of("address.latitude", "address.longitude");
 	private static final Set<DataType> FRACTIONS = Set.of(DataType.DECIMAL, DataType.NUMERIC, DataType.DOUBLE,
 			DataType.FLOAT, DataType.REAL);
@@ -96,6 +100,9 @@ final class ColumnNameRules {
 		english("bank.accountHolder", "accountholder", "accountholdername");
 		english("product.name", "productname", "itemname");
 		english("product.category", "productcategory");
+		english("product.price", "price", "unitprice", "productprice");
+		english("product.janCode,product.upcCode", "jancode", "upc", "upccode", "barcode");
+		english("address.building", "address2", "addressline2", "building", "buildingname");
 		english("company.department", "department", "departmentname", "deptname");
 		english("company.nameKana", "companynamekana", "companykana");
 		english("address.regionKana", "prefecturekana", "prefkana", "prefecturenamekana");
@@ -141,6 +148,9 @@ final class ColumnNameRules {
 		japanese(JAPANESE_SUFFIX, "bank.accountNumber", "口座番号");
 		japanese(JAPANESE_SUFFIX, "bank.accountHolder", "口座名義", "口座名義人", "口座名義カナ");
 		japanese(JAPANESE_SUFFIX, "product.name", "商品名", "品名");
+		japanese(JAPANESE_SUFFIX, "product.price", "単価", "価格", "商品価格");
+		japanese(JAPANESE_SUFFIX, "product.janCode", "JANコード", "バーコード");
+		japanese(JAPANESE_SUFFIX, "address.building", "建物名", "住所2");
 		japanese(JAPANESE_SUFFIX, "product.category", "商品カテゴリ", "商品分類");
 		japanese(JAPANESE_SUFFIX, "person.jobTitle", "役職", "役職名");
 		japanese(JAPANESE_SUFFIX, "company.department", "部署", "部署名", "部門名");
@@ -191,13 +201,14 @@ final class ColumnNameRules {
 		}
 	}
 
-	static <R> Optional<String> infer(final Column column, final Map<String, Definition<R>> definitions) {
+	static <R> Optional<String> infer(final Column column, final Map<String, Definition<R>> definitions,
+			final Locale locale) {
 		final DataType type = column.getDataType();
 		if (type == null) {
 			return Optional.empty();
 		}
 		final Match match = match(column);
-		if (match == null || !type.isCharacter() && !suits(column, match.candidates().get(0))) {
+		if (match == null || !type.isCharacter() && !suits(column, match.candidates().get(0), locale)) {
 			return Optional.empty();
 		}
 		final Table table = column.getTable();
@@ -209,6 +220,9 @@ final class ColumnNameRules {
 		}
 		if (NEEDS_BANK.contains(match.key()) && !hasColumn(table, "bank.name") && !hasColumn(table, "bank.code")
 				&& !hasColumn(table, "bank.routingNumber")) {
+			return Optional.empty();
+		}
+		if (NEEDS_PRODUCT.contains(match.key()) && !hasColumn(table, "product.name")) {
 			return Optional.empty();
 		}
 		final List<String> candidates = "address.full".equals(match.candidates().get(0))
@@ -223,11 +237,19 @@ final class ColumnNameRules {
 	}
 
 	/** Whether a column that holds no text can hold the value. */
-	private static boolean suits(final Column column, final String generator) {
+	private static boolean suits(final Column column, final String generator, final Locale locale) {
 		final DataType type = column.getDataType();
+		final boolean exact = type == DataType.DECIMAL || type == DataType.NUMERIC;
+		final int scale = column.getScale() == null ? 0 : column.getScale();
+		final boolean fraction = FRACTIONS.contains(type) && (!exact || scale > 0);
 		if (COORDINATES.contains(generator)) {
-			final boolean exact = type == DataType.DECIMAL || type == DataType.NUMERIC;
-			return FRACTIONS.contains(type) && (!exact || column.getScale() != null && column.getScale() > 0);
+			return fraction;
+		}
+		if ("product.price".equals(generator)) {
+			// Yen have no fraction, so a column for whole numbers is enough.
+			final boolean whole = Currency.getInstance(locale).getDefaultFractionDigits() == 0;
+			return (whole ? type.isNumeric() : fraction)
+					&& (!exact || column.getLength() == null || column.getLength() - scale >= PRICE_DIGITS);
 		}
 		return "person.birthDate".equals(generator) && DATE_TYPES.contains(type);
 	}

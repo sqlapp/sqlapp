@@ -169,12 +169,15 @@ tasks.named('generateData') {
 | `address.city`, `address.street`, `address.full` | あり | あり | 新宿区、120 Oak Street |
 | `address.town`, `address.houseNumber` | あり | なし | 市谷加賀町、1-2-3 |
 | `address.regionKana`, `address.cityKana`, `address.townKana` | あり | なし | トウキョウト、シンジュクク、イチガヤカガチョウ |
+| `address.building` | あり | あり | 青空マンション 302号室、Apt 302 |
 | `address.latitude`, `address.longitude` | あり | あり | 35.7006、139.7350 |
 | `address.countryCode` | あり | あり | JP、US |
 | `company.name` | あり | あり | 株式会社青空商事 |
 | `company.nameKana`（法人格は含まない） | あり | なし | アオゾラショウジ |
 | `company.industry`, `company.industryCode` | あり | あり | 卸売業、小売業とI、Constructionと23 |
-| `product.name`, `product.category` | あり | あり | ステンレスボウル、キッチン用品 |
+| `product.name`, `product.category`, `product.price` | あり | あり | ステンレスボウル、キッチン用品、1180 |
+| `product.janCode` | あり | なし | 20で始まる13桁 |
+| `product.upcCode` | なし | あり | 4で始まる12桁 |
 | `bank.name`, `bank.accountType`, `bank.accountNumber`, `bank.accountHolder` | あり | あり | みずほ銀行、普通、0123456、サトウ ハナコ |
 | `bank.code`, `bank.nameKana`, `bank.branchCode`, `bank.branchName`, `bank.branchNameKana` | あり | なし | 0001、ミズホ、004、丸の内中央支店、マルノウチチユウオウ |
 | `bank.routingNumber` | なし | あり | 99で始まる9桁 |
@@ -205,6 +208,8 @@ tasks.named('generateData') {
 - URLには予約済みのドメイン、IPアドレスには文書用のネットワークを使います。
 - 緯度と経度は、`ja-JP` では町域の中心（分からない場合は市区町村の中心）、`en-US` では郵便番号の区域の
   中心です。建物の位置ではありません。
+- 同じ商品の価格とコードは、常に同じです。コードには社内用の番号帯を使うため、市販の商品とは重なりません。
+- 役職は年齢に合います。たとえば、42歳未満の部長はいません。
 - 年齢は `baseTime` の日（指定がなければ今日）の時点のもので、生年月日と一致します。同じ日付を再現する
   には、`baseTime` と `randomSeed` の両方を指定します。
 - 氏名は一般的な姓と名、会社名は一般的な単語のランダムな組み合わせです。実在の人物や会社と
@@ -217,7 +222,7 @@ tasks.named('generateData') {
 72文字あるため、短いカラムには `company.industryCode` を使ってください。
 
 どちらのロケールにも、1000件の姓と1000件の名（男女各500件）があります。場所は、`ja-JP` が
-47都道府県すべての約11万件、`en-US` が50州とワシントンD.C.の約2万3千件です。電話番号の市外局番は
+47都道府県すべての約11万6千件、`en-US` が50州とワシントンD.C.の約2万3千件です。電話番号の市外局番は
 市区町村に対応します。米国の一部の小さな市では、番号が分かっている最も近い市のものを使います。どの項目も同じ確率で選ばれるため、人口の統計的な標本ではありません。
 `O'Brien` のように、実際のデータと同じくアポストロフィを含む姓もあります。データの出典は
 [モジュールのREADME](../../sqlapp-testdata/README.md#data-sources)にあります。
