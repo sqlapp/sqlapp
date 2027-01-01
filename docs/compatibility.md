@@ -29,6 +29,12 @@ tests passed on 18c XE (18.4) and Oracle Free 23.26.4; other versions were not
 run. See the
 [routine privilege scope](../sqlapp-core-oracle/README.md#routine-privileges).
 
+Table-statistics generation (`SqlType.ANALYZE`) is available on Db2 LUW and
+Informix as of 2027-01-01. Disposable-container tests passed on Db2 11.5.8.0 and
+12.1.5.0 and on Informix 12.10, 14.10 and 15.0; other versions were not run. See
+the scope for [Db2 LUW](../sqlapp-core-db2/docs/dialect-parity.md#table-statistics)
+and [Informix](../sqlapp-core-informix/README.md#table-statistics).
+
 ## Migration replay verification
 
 On 2026-12-28, disposable-container replay tests passed on PostgreSQL 18.4,

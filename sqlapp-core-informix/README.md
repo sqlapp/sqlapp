@@ -746,6 +746,30 @@ gaps; the shared JDBC primary key reader now orders the columns by it without
 gaps, so a key of two or more columns is read. `InformixRowPurgeTest` passed on
 14.10.FC9W1DE (19 tests). See the [row purge guide](../docs/gradle-plugin/row-purge.md).
 
+## Table statistics
+
+`SqlType.ANALYZE` on a Schema `Table` generates one `UPDATE STATISTICS FOR TABLE`
+statement:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var operations = registry.createSqlRequired(table, SqlType.ANALYZE);
+```
+
+The default keeps the server default, `LOW`: row counts and index statistics, with
+existing data distributions retained. `InformixAnalyzeTableFactory.setMode` selects
+`LOW`, `MEDIUM` or `HIGH`; the last two also build data distributions, and `HIGH`
+reads the whole table. From 11.70 the server may skip statistics that it regards
+as current (`AUTO_STAT_MODE`); `setForce(true)` adds `FORCE` and needs 11.70 or
+later. Selected columns, resolution and confidence are not exposed.
+
+Quoted names need `DELIMIDENT=Y` in the JDBC URL. The user needs to own the table
+or have the `DBA` privilege. Use a maintenance connection outside application
+transactions. On 2027-01-01 `InformixAnalyzeTableDockerTest` passed on
+12.10.FC12W1DE, 14.10.FC9W1DE and 15.0.1.0.3: a quoted name, every mode, `FORCE`
+and a missing table. Older versions and missing privileges were not run.
+
 ## Tests
 
 Use Java 25 and the repository Gradle Wrapper:

@@ -40,7 +40,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 34 | 7 | 3 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
-| Db2 LUW | 34 | 1 | 7 | 8 | 0 |
+| Db2 LUW | 35 | 1 | 6 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
@@ -49,7 +49,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 31 | 0 | 7 | 12 | 0 |
-| Informix | 34 | 1 | 6 | 8 | 1 |
+| Informix | 35 | 1 | 5 | 8 | 1 |
 | SAP ASE | 20 | 5 | 18 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
 | HiRDB | 17 | 2 | 16 | 12 | 3 |
@@ -399,7 +399,7 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 | openGauss | OK | OK | OK | OK | OK | OK |
 | Oracle | N/A | OK | OK | TODO | OK | N/A |
 | SQL Server | OK | OK | OK | OK | OK | N/A |
-| Db2 LUW | OK | OK | TODO | TODO | TODO | N/A |
+| Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
 | Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
 | Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
@@ -408,7 +408,7 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 | TiDB | N/A | OK | OK | OK | N/A | N/A |
 | OceanBase (MySQL) | N/A | OK | OK | OK | N/A | N/A |
 | SAP HANA | N/A | OK | TODO | TODO | N/A | N/A |
-| Informix | OK | TODO | TODO | TODO | ? | N/A |
+| Informix | OK | TODO | OK | TODO | ? | N/A |
 | SAP ASE | OK | OK | TODO | TODO | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
 | HiRDB | N/A | OK | TODO | ? | N/A | N/A |
@@ -434,6 +434,8 @@ Oracle の統計更新は10g以降で `OK` です。`SqlType.ANALYZE` から
 `DBMS_STATS.GATHER_TABLE_STATS` を生成し、サーバーの既定設定に従います。
 サンプリング率とインデックス統計の収集は任意で指定できます。18c XE と Oracle Free 23.26.4 で検証しました。
 [対応範囲、権限、トランザクションの制限](../../sqlapp-core-oracle/README.md#table-statistics)を参照してください。
+
+Db2 LUW と Informix の統計更新は `SqlType.ANALYZE` で `OK` です。Db2 は `RUNSTATS` を呼び出し、既定で分布統計とインデックス統計も収集します。11.5.8 と 12.1.5 で検証しました。Informix は `UPDATE STATISTICS` をサーバー既定のモードで生成します。12.10、14.10、15.0 で検証しました。対応範囲は [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) と [Informix](../../sqlapp-core-informix/README.md#table-statistics) を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

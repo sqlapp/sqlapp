@@ -117,6 +117,7 @@ public class Db2SqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Table.class, SqlType.TRUNCATE, Db2TruncateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.TRUNCATE_TEMPORARY, DB2TruncateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.LOCK, Db2LockTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.ANALYZE, Db2AnalyzeTableFactory.class);
 		// Sequence
 		registerSqlFactory(Sequence.class, SqlType.CREATE, Db2CreateSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.SEQUENCE_NEXT_VALUES, Db2SequenceNextValuesFactory.class);

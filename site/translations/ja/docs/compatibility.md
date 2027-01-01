@@ -21,6 +21,12 @@
 18c XE（18.4）と Oracle Free 23.26.4 で成功しました。その他のバージョンでは実行していません。
 [ルーチン権限の対応範囲](../sqlapp-core-oracle/README.md#routine-privileges)を参照してください。
 
+2027-01-01 時点で、Db2 LUW と Informix の表統計更新SQLの生成（`SqlType.ANALYZE`）に対応しました。
+使い捨てコンテナテストは Db2 11.5.8.0 と 12.1.5.0、Informix 12.10、14.10、15.0 で成功しました。
+その他のバージョンでは実行していません。対応範囲は
+[Db2 LUW](../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) と
+[Informix](../sqlapp-core-informix/README.md#table-statistics) を参照してください。
+
 ## マイグレーション再生の検証 {#migration-replay-verification}
 
 2026-12-28 に、使い捨てコンテナで PostgreSQL 18.4、MySQL 8.4.13
