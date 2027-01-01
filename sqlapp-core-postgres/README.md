@@ -109,7 +109,8 @@ registry.createSql(role.diff(changedRole));           // also users and tablespa
 `PostgresRuleAndSecurityRoundTripTest` recreates and alters all of these on PostgreSQL 10.23
 and 18.4. YugabyteDB 2026.1 passes the same test without tablespaces, which it defines
 differently, and without disabled rules, which it does not support. On openGauss 7.0.0-RC3 rules, a user with a password, and object and column
-privileges are verified; openGauss requires a password for every user and role. The other
+privileges are verified; openGauss requires a password for every user and role. AlloyDB Omni 15, 16
+and 17 and EDB Postgres Advanced Server 14 to 17 pass the same test in full. The other
 derived products inherit the factories, which are not verified there.
 
 ## Index maintenance

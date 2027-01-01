@@ -33,8 +33,8 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 |---|--:|--:|--:|--:|--:|
 | **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
-| AlloyDB | 42 | 7 | 0 | 1 | 0 |
-| EDB EPAS | 40 | 7 | 2 | 1 | 0 |
+| AlloyDB | 49 | 0 | 0 | 1 | 0 |
+| EDB EPAS | 49 | 0 | 0 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
 | openGauss | 38 | 3 | 8 | 0 | 1 |
@@ -111,8 +111,8 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -143,7 +143,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
+PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on AlloyDB Omni, EDB EPAS, YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
 
 SQL Server Domain is `OK` for ordinary scalar alias types from 2005: a one-query reader and `CREATE TYPE` / `DROP TYPE` preserve the base type, size and nullability. Collation mismatch and automatic recreation of legacy DEFAULT/RULE bindings are rejected; CLR/table types are excluded. See [scope and usage](../../sqlapp-core-sqlserver/README.md#alias-data-types).
 
@@ -205,8 +205,8 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
-| AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
-| EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
@@ -328,7 +328,7 @@ SQL Server atomic table replacement is `OK` from 2005 for transactional row repl
 | **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | AlloyDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
-| EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| EDB EPAS | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
@@ -389,8 +389,16 @@ transaction-state access, direct metadata grants and external writer/DDL
 coordination. See [scope and recovery limits](../../sqlapp-core-mysql/README.md#verified-table-replacement).
 
 AlloyDB index maintenance and the slow query report were updated to `OK` on 2027-01-01 after
-they ran on AlloyDB Omni 15, 16 and 17. EDB EPAS stays `TODO`: its images need an EDB
-subscription, so the inherited code was not run on it and is not enabled.
+they ran on AlloyDB Omni 15, 16 and 17.
+
+AlloyDB rules, roles, role memberships, users, object and column privileges and tablespaces were
+updated to `OK` on 2027-01-01 after they were read, created again and altered on AlloyDB Omni
+15, 16 and 17.
+
+The same cells of EDB EPAS, index maintenance and the slow query report included, were updated to
+`OK` on 2027-01-01 after they ran on EPAS 14.18, 15.13, 16.9 and 17.5 in Oracle compatibility mode.
+On EPAS 18, for which no public image was found, index maintenance and the slow query report are not
+enabled. The public images on quay.io are deprecated and under the EnterpriseDB Limited Use License.
 
 The slow query report was updated to `OK` for Db2 LUW (11.5+) and SAP HANA 2.0 on 2027-01-01
 after it ran on Db2 11.5.8 and 12.1.5 and on HANA express 2.00.088. HANA Cloud is not enabled.

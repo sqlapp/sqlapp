@@ -35,6 +35,15 @@ Both are verified on the official AlloyDB Omni 15, 16 and 17 containers
 (`AlloyDBIndexMaintenanceDockerTest`, `AlloyDBSlowQueryDockerTest`); managed
 Google Cloud AlloyDB remains **real-service unverified**.
 
+### Rules, roles, privileges and tablespaces
+
+AlloyDB / AlloyDB Omni 15–17 reads, recreates and alters rules, roles, users, role
+memberships, object and column privileges and tablespaces with the
+[inherited PostgreSQL factories](../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces).
+Verified on the official AlloyDB Omni 15, 16 and 17 containers
+(`AlloyDBRuleAndSecurityDockerTest`) as the superuser of the container; managed
+Google Cloud AlloyDB, which grants no superuser, remains **real-service unverified**.
+
 ### Transform models
 
 AlloyDB/Omni 15–17 has a dedicated VIEW, TABLE and INCREMENTAL provider. Use

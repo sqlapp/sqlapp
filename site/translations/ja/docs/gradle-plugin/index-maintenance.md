@@ -14,7 +14,7 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
 
@@ -227,6 +227,12 @@ AlloyDB の動作は [PostgreSQL](#postgresql) と同じで、対応するすべ
 します。スキーマ `google_ml` の表は、AlloyDB の拡張のものなので、対象に選びません。
 ScaNN 索引は、B-tree 以外のほかの索引と同じく `EXCLUDED` と報告します。AlloyDB Omni 15.17.0、
 16.8.0、17.9.0 で試験済みです。マネージドの Google Cloud AlloyDB では試験していません。
+
+## EDB Postgres Advanced Server {#edb-postgres-advanced-server}
+
+EDB Postgres Advanced Server の動作は [PostgreSQL](#postgresql) と同じで、対応するすべてのバージョンで
+オンラインで再構築します。スキーマ `sys` の表は製品のものなので、対象に選びません。Oracle 互換モードの
+14.18、15.13、16.9、17.5 で試験済みです。バージョン 18 は試験していないため、`UNSUPPORTED` と報告します。
 
 ## 計画 {#planning}
 

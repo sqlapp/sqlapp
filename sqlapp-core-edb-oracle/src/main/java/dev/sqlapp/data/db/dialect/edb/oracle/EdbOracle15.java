@@ -72,4 +72,21 @@ public class EdbOracle15 extends Postgres150 implements EdbOracle {
 		return true;
 	}
 
+	/**
+	 * Index maintenance with {@code pgstattuple}. Verified on EPAS 15.13.0.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.edb.oracle.maintenance.EdbOracleIndexMaintenanceSupport(getProductName());
+	}
+
+	/**
+	 * Slow query reporting with {@code pg_stat_statements}. Verified on EPAS
+	 * 15.13.0.
+	 */
+	@Override
+	protected boolean supportsSlowQueryReport() {
+		return true;
+	}
+
 }

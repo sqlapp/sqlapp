@@ -22,6 +22,9 @@ import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres14;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres17;
 import dev.sqlapp.data.db.dialect.cockroach.CockroachDB;
 import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle14;
+import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle15;
+import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle16;
+import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle17;
 import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle18;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.OceanBaseMySql43;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
@@ -228,13 +231,14 @@ class DerivedProductHealthCheckTest {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
-		// Index maintenance and the slow query report are enabled on AlloyDB only, where they ran on a real engine.
-		for (final Dialect dialect : List.of(new AlloyDB15(), new AlloyDB17())) {
+		// Index maintenance and the slow query report are enabled on AlloyDB and EDB 14 to 17, where they ran on a real engine.
+		for (final Dialect dialect : List.of(new AlloyDB15(), new AlloyDB17(), new EdbOracle14(), new EdbOracle15(),
+				new EdbOracle16(), new EdbOracle17())) {
 			assertNotNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
 			assertNotNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
 		}
-		for (final Dialect dialect : List.of(new AuroraPostgres14(), new AuroraPostgres17(), new EdbOracle14(),
-				new EdbOracle18(), new Yugabyte11(), new Yugabyte15())) {
+		for (final Dialect dialect : List.of(new AuroraPostgres14(), new AuroraPostgres17(), new EdbOracle18(),
+				new Yugabyte11(), new Yugabyte15())) {
 			assertNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
 			assertNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
 		}

@@ -33,8 +33,8 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 |---|--:|--:|--:|--:|--:|
 | **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
-| AlloyDB | 42 | 7 | 0 | 1 | 0 |
-| EDB EPAS | 40 | 7 | 2 | 1 | 0 |
+| AlloyDB | 49 | 0 | 0 | 1 | 0 |
+| EDB EPAS | 49 | 0 | 0 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 38 | 3 | 8 | 0 | 1 |
@@ -111,8 +111,8 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -143,7 +143,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。YugabyteDB と openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
+PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。AlloyDB Omni、EDB EPAS、YugabyteDB、openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
 
 SQL ServerのDomainは、2005以降の通常のスカラー別名型の範囲で `OK` です。1クエリの読取と、基底型・サイズ・NULL可否を保持する `CREATE TYPE` / `DROP TYPE` に対応します。照合順序の不一致と古いDEFAULT/RULEバインドの自動再作成は拒否し、CLR型・テーブル型は対象外です。[対応範囲と使用方法](../../sqlapp-core-sqlserver/README.md#alias-data-types)を参照してください。
 
@@ -207,8 +207,8 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
-| AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
-| EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
@@ -330,7 +330,7 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 | **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | AlloyDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
-| EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| EDB EPAS | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
 | openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
@@ -389,8 +389,15 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 [対応範囲と復旧の制限](../../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
 
 AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyDB Omni 15、16、17 で実行したうえで、
-2027-01-01 に `OK` へ更新しました。EDB EPAS は `TODO` のままです。イメージの取得に EDB の
-サブスクリプションが必要で、継承したコードを実行できていないため、有効にしていません。
+2027-01-01 に `OK` へ更新しました。
+
+AlloyDB のルール、ロール、ロールメンバーシップ、ユーザー、オブジェクト権限、列権限、テーブルスペースは、
+AlloyDB Omni 15、16、17 で読み取り・再作成・変更を確認したうえで、2027-01-01 に `OK` へ更新しました。
+
+EDB EPAS の同じ項目（索引メンテナンスとスロークエリレポートを含む）も、Oracle 互換モードの EPAS
+14.18、15.13、16.9、17.5 で実行したうえで、2027-01-01 に `OK` へ更新しました。公開イメージが見つからない
+EPAS 18 では、索引メンテナンスとスロークエリレポートを有効にしていません。quay.io の公開イメージは
+廃止予定で、EnterpriseDB Limited Use License の対象です。
 
 スロークエリレポートは、Db2 11.5.8、12.1.5 と HANA express 2.00.088 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)と
 SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にしていません。openGauss も、5.0.0、6.0.0、7.0.0-RC3 で実行したうえで、同じ日に更新しました。

@@ -72,4 +72,21 @@ public class EdbOracle17 extends Postgres170 implements EdbOracle {
 		return true;
 	}
 
+	/**
+	 * Index maintenance with {@code pgstattuple}. Verified on EPAS 17.5.0.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.edb.oracle.maintenance.EdbOracleIndexMaintenanceSupport(getProductName());
+	}
+
+	/**
+	 * Slow query reporting with {@code pg_stat_statements}. Verified on EPAS
+	 * 17.5.0.
+	 */
+	@Override
+	protected boolean supportsSlowQueryReport() {
+		return true;
+	}
+
 }

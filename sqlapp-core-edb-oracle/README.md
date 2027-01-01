@@ -45,6 +45,13 @@ that a database was initialized in Oracle compatibility mode.
   declarative partitioning (creation, default-partition row move, `DETACH` /
   `DETACH CONCURRENTLY` / `FINALIZE`, `ARCHIVE` and `DROP`). Real EPAS
   execution and EDB-specific partition extensions remain unverified.
+- Index maintenance ([guide](../docs/gradle-plugin/index-maintenance.md#edb-postgres-advanced-server))
+  and `reportSlowQueries` ([requirements](../docs/gradle-plugin/slow-query-report.md#edb-requirements))
+  on EPAS 14–17. Not enabled on EPAS 18, which was not available for a test.
+- Rules, roles, users, role memberships, object and column privileges and tablespaces are read,
+  created again and altered with the
+  [inherited PostgreSQL factories](../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces).
+  EPAS-only role attributes, such as the profile and the database link privileges, are not read.
 - Matching PostgreSQL 14–18 metadata and SQL factories, with PostgreSQL 14 upsert
   fallback and PostgreSQL 15+ MERGE. Existing public APIs and Schema XML stay compatible.
 - Dedicated ServiceLoader providers for COPY, bulk upsert and set-based migration
@@ -126,15 +133,20 @@ PostgreSQL does not emulate Oracle SPL, packages, synonyms or database links.
 Module tests cover EDB resolution, types, SPL definitions, package DDL/XML,
 synonym DDL and explicit database-link validation/escaping.
 
-The module remains experimental until these paths run on an authorized EPAS
-Oracle-mode server. Real EPAS catalog namespaces, PUBLIC ownership markers,
+`EdbOracleIndexMaintenanceDockerTest`, `EdbOracleSlowQueryDockerTest` and
+`EdbOracleRuleAndSecurityDockerTest` run on disposable EPAS 14.18, 15.13, 16.9 and 17.5
+containers in Oracle compatibility mode (2027-01-01). They read the whole catalog, including
+`sys`, and restore it from Schema XML. The images on quay.io are deprecated and under the
+EnterpriseDB Limited Use License; check its terms before you run the tests.
+
+The module remains experimental until the following paths run on an EPAS Oracle-mode server. Real EPAS catalog namespaces, PUBLIC ownership markers,
 package/SPL source formats and privileges, packaged-member exclusion, native
 Oracle types/empty-string semantics, EDB-driver COPY and generated Oracle DDL are
 not qualified. Wrapped source and comments preceding package headers are not
 guessed. Redwood configuration, EDB partition extensions and remaining
 Oracle-only types/catalogs are separate work.
 
-No EPAS image was present locally on 2026-10-13. No EDB registry credentials,
+Until 2026-10-13 no EPAS image was used. No EDB registry credentials,
 licenses, external/production databases or remote database-link targets were accessed.
 
 ## References
@@ -155,4 +167,4 @@ licenses, external/production databases or remote database-link targets were acc
 Latest verification on 2026-10-13: **309 tests passed** (EDB 19, PostgreSQL
 265, Docker controls 25), zero failures/errors/skips. Module assembly succeeded.
 Initial Docker-unavailable runs have now been superseded by this successful
-upstream matrix; real EPAS qualification remains outstanding.
+upstream matrix; EPAS itself was not run then.
