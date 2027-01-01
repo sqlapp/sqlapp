@@ -179,6 +179,12 @@ public class OpenGauss extends Postgres92 {
 		return new dev.sqlapp.data.db.dialect.opengauss.purge.OpenGaussRowPurgeSupport(this);
 	}
 
+	/** Slow query report from {@code dbe_perf.statement}, in every compatibility mode. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.opengauss.slowquery.OpenGaussSlowQueryReader();
+	}
+
 	@Override
 	public boolean equals(final Object obj) {
 		if (!super.equals(obj)) {

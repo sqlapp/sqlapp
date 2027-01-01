@@ -306,6 +306,7 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 			case V_SQL -> SqlLiteralMasker.Options.ORACLE;
 			case DB2_PACKAGE_CACHE -> SqlLiteralMasker.Options.DB2;
 			case M_SQL_PLAN_CACHE -> SqlLiteralMasker.Options.SAP_HANA;
+			case OPENGAUSS_UNIQUE_SQL -> SqlLiteralMasker.Options.OPENGAUSS;
 			default -> SqlLiteralMasker.Options.MYSQL_DIGEST;
 			});
 			if (sql.isBlank() || !masked.maskable()) {

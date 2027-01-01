@@ -145,6 +145,18 @@ final class OpenGaussTestDatabase {
 		return result.getExitCode() == 0 ? result.getStdout() : "";
 	}
 
+	/** Changes a setting of the running server. */
+	void setting(final String name, final String value) throws Exception {
+		asOsUser("gs_guc reload -D /var/lib/opengauss/data -c \"" + name + "=" + value + "\"");
+		for (int i = 0; i < 20; i++) {
+			if (asOsUser("gsql -d postgres -A -t -c 'SHOW " + name + "'").strip().equals(value)) {
+				return;
+			}
+			Thread.sleep(500);
+		}
+		throw new IllegalStateException(name + " did not become " + value);
+	}
+
 	void gsql(final String database, final String sql) throws Exception {
 		var result = container.execInContainer("su", "-", osUser, "-c",
 				gsqlEnvironment + "gsql -d " + database + " -v ON_ERROR_STOP=1 -c \"" + sql + "\"");

@@ -37,7 +37,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | EDB EPAS | 40 | 7 | 2 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
-| openGauss | 37 | 3 | 9 | 0 | 1 |
+| openGauss | 38 | 3 | 8 | 0 | 1 |
 | Oracle | 34 | 7 | 3 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 36 | 1 | 5 | 8 | 0 |
@@ -333,7 +333,7 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 | EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
-| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
+| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
 | Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | OK |
@@ -393,7 +393,7 @@ AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyD
 サブスクリプションが必要で、継承したコードを実行できていないため、有効にしていません。
 
 スロークエリレポートは、Db2 11.5.8、12.1.5 と HANA express 2.00.088 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)と
-SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にしていません。
+SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にしていません。openGauss も、5.0.0、6.0.0、7.0.0-RC3 で実行したうえで、同じ日に更新しました。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

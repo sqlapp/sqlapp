@@ -1,6 +1,7 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.test.health;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -233,10 +234,14 @@ class DerivedProductHealthCheckTest {
 			assertNotNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
 		}
 		for (final Dialect dialect : List.of(new AuroraPostgres14(), new AuroraPostgres17(), new EdbOracle14(),
-				new EdbOracle18(), new Yugabyte11(), new Yugabyte15(), new OpenGauss(7, 0, 0))) {
+				new EdbOracle18(), new Yugabyte11(), new Yugabyte15())) {
 			assertNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
 			assertNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
 		}
+		// openGauss has a slow query reader of its own
+		final Dialect openGauss = new OpenGauss(7, 0, 0);
+		assertNull(openGauss.createIndexMaintenanceSupport());
+		assertEquals("OpenGaussSlowQueryReader", openGauss.createSlowQueryReader().getClass().getSimpleName());
 		// CockroachDB has its own health check, index usage, and slow query readers instead of inheriting PostgreSQL's.
 		final Dialect cockroach = new CockroachDB();
 		assertNotEquals("PostgresHealthCatalogReader", cockroach.createHealthCatalogReader().getClass().getSimpleName());

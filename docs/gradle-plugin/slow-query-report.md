@@ -12,7 +12,7 @@ configuration, resets statistics, enables extensions or runs `EXPLAIN`.
 Supported databases:
 
 - **PostgreSQL 10 and later** (`pg_stat_statements`). Derived dialects such as
-  Aurora PostgreSQL, EDB Postgres Advanced Server, OpenGauss and YugabyteDB are not
+  Aurora PostgreSQL, EDB Postgres Advanced Server and YugabyteDB are not
   enabled automatically.
 - **AlloyDB 15 to 17** (the same source, tested on AlloyDB Omni 15.17.0, 16.8.0 and
   17.9.0; not tested on managed Google Cloud AlloyDB). See
@@ -32,6 +32,8 @@ Supported databases:
   not supported. See [Db2 requirements](#db2-requirements).
 - **SAP HANA 2.0** (`M_SQL_PLAN_CACHE`, tested on SAP HANA express 2.00.088). HANA Cloud is not
   enabled, because it has not been tested. See [SAP HANA requirements](#sap-hana-requirements).
+- **openGauss 5.0 and later** (`dbe_perf.statement`, tested on 5.0.0, 6.0.0 and 7.0.0-RC3 in
+  databases of every compatibility mode; `B` from 6.0.0). See [openGauss requirements](#opengauss-requirements).
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
@@ -64,7 +66,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB and CockroachDB). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2 and SAP HANA) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB and CockroachDB). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA and openGauss) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -133,10 +135,11 @@ tasks.named('reportSlowQueries') {
   for infrequent batch queries.
 - When `failOnRegression` is `true`, the JSON and HTML reports are written
   before the task fails so the evidence is preserved.
-- On cumulative sources (PostgreSQL, MySQL, MariaDB, Oracle, Db2 and SAP HANA), differences are computed
+- On cumulative sources (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA and openGauss), differences are computed
   from the baseline unless a reset (`stats_reset` or per-entry `stats_since` on
   PostgreSQL, `FIRST_SEEN` on MySQL and MariaDB, `LAST_LOAD_TIME` on Oracle,
-  `INSERT_TIMESTAMP` on Db2, `LAST_PREPARATION_TIMESTAMP` on SAP HANA) occurred,
+  `INSERT_TIMESTAMP` on Db2, `LAST_PREPARATION_TIMESTAMP` on SAP HANA,
+  the start of the server on openGauss) occurred,
   in which case current values are used as-is and `resetOccurred` is recorded.
 - On interval sources (SQL Server Query Store) for the same database, the
   current run automatically starts at the first interval at or after the
@@ -165,6 +168,7 @@ the database:
 | Oracle | `FORCE_MATCHING_SIGNATURE`, or `SQL_ID` when the signature is zero |
 | Db2 | `STMTID`, or `EXECUTABLE_ID` in hexadecimal when it is zero |
 | SAP HANA | `STATEMENT_HASH` |
+| openGauss | `unique_sql_id` |
 
 On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown, and
 `schema`, the schema that parsed the statement. On SAP HANA `schema` is the current schema
@@ -321,6 +325,30 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
 - Failed executions are not counted, and logical reads are not available. CPU time is shown
   when the server records it.
 
+## openGauss requirements
+
+- The user needs `MONADMIN` (`ALTER USER report_user MONADMIN`), also when it has `SYSADMIN`.
+  Otherwise the task fails and says so.
+- **Raise `instr_unique_sql_count`.** openGauss keeps only 100 statements by default and leaves
+  out every new one when that number is reached. The report is then marked incomplete.
+  Set it on the server, for example with
+  `gs_guc reload -D /var/lib/opengauss/data -c "instr_unique_sql_count=1000"`. Changing it can
+  empty the statistics.
+- `enable_resource_track` must be `on`, the default. When it is off, or when
+  `instr_unique_sql_count` is `0`, the task fails and prints the command that enables the
+  statistics, without running it.
+- The report covers **all databases of the connected server**, because openGauss does not record
+  the database of a statement. The same query on tables of two databases is two statements.
+- Statements that differ only in literals or comments are one entry, added up for all users.
+- The counters start again when the server restarts, which a comparison recognizes. After
+  `reset_unique_sql` it cannot, so differences are marked as estimates.
+- SQL in functions is part of the statement that called them, unless
+  `instr_unique_sql_track_type` is `all`. No share of the total is shown with `all`.
+- Failed executions are included and cannot be told apart.
+- openGauss cuts long texts at `track_activity_query_size`, 1024 bytes by default.
+- When the server has a MySQL-compatible database (`B`), text in double quotes is masked as well,
+  and a text with a backslash or `#` is withheld, because their meaning is not certain.
+
 ## SQL Server requirements
 
 - Query Store must be enabled (`READ_WRITE` or `READ_ONLY`). When it is `OFF`,
@@ -375,7 +403,7 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
 The task **fails** without writing an empty report when the dialect/version is
 unsupported, `pg_stat_statements` is missing or not preloaded, MySQL or MariaDB does not
 collect statement digests or no database is selected there, Db2 measures no statement, SAP HANA does not
-collect plan cache statistics, Query Store is
+collect plan cache statistics, openGauss does not collect statement statistics, Query Store is
 `OFF`/`ERROR`, required privileges are missing, or `window` is passed for a
 cumulative source.
 
@@ -387,5 +415,6 @@ server-side prepared statements ran there,
 Query Store is `READ_ONLY` or the
 requested window starts before the oldest interval, modules cannot be resolved
 (dropped or missing `VIEW DEFINITION`), the Oracle database is a cluster,
-Db2 ran statements without metrics, the SAP HANA user lacks `CATALOG READ`, or any statement text is withheld
+Db2 ran statements without metrics, the SAP HANA user lacks `CATALOG READ`,
+the statement statistics of openGauss are full, or any statement text is withheld
 (`DISCARDED`, `ENCRYPTED`, `RESTRICTED`, `NOT_MASKABLE`).

@@ -84,6 +84,12 @@ public final class SqlLiteralMasker {
 
 		/** SAP HANA, where block comments do not nest and {@code #} is part of identifiers. */
 		public static final Options SAP_HANA = new Options(false, false, false, false, true, false, true);
+
+		/** openGauss: PostgreSQL, and the backticks of MySQL-compatible databases. */
+		public static final Options OPENGAUSS = new Options(true, true, false, true, true, true, false);
+
+		/** openGauss with a MySQL-compatible database, where double quotes can enclose a string. */
+		public static final Options OPENGAUSS_B = new Options(true, true, false, true, false, true, false);
 	}
 
 	/**

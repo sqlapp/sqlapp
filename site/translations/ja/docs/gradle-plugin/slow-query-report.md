@@ -10,7 +10,7 @@
 対応するデータベース:
 
 - **PostgreSQL 10 以降**(`pg_stat_statements`)。Aurora PostgreSQL、EDB Postgres Advanced Server、
-  OpenGauss、YugabyteDB などの派生 Dialect では、自動的には有効になりません。
+  YugabyteDB などの派生 Dialect では、自動的には有効になりません。
 - **AlloyDB 15〜17**(取得元は同じです。AlloyDB Omni 15.17.0、16.8.0、17.9.0 で試験済みで、
   マネージドの Google Cloud AlloyDB では試験していません)。[AlloyDB の要件](#alloydb-requirements)を
   参照してください。
@@ -27,6 +27,8 @@
   参照してください。
 - **SAP HANA 2.0**(`M_SQL_PLAN_CACHE`。SAP HANA express 2.00.088 で試験済み)。HANA Cloud は試験していないため、
   有効にしていません。[SAP HANA の要件](#sap-hana-requirements)を参照してください。
+- **openGauss 5.0 以降**(`dbe_perf.statement`。5.0.0、6.0.0、7.0.0-RC3 の、すべての互換モードのデータベースで
+  試験済み。`B` は 6.0.0 以降)。[openGauss の要件](#opengauss-requirements)を参照してください。
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
 
@@ -57,7 +59,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -119,9 +121,9 @@ tasks.named('reportSlowQueries') {
   ください。
 - `failOnRegression` が `true` のときは、証拠が残るように、JSON と HTML のレポートを出力してからタスクを
   失敗させます。
-- 累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
+- 累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
   `stats_reset` またはエントリごとの `stats_since`、MySQL と MariaDB では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`、
-  Db2 では `INSERT_TIMESTAMP`、SAP HANA では `LAST_PREPARATION_TIMESTAMP`)が
+  Db2 では `INSERT_TIMESTAMP`、SAP HANA では `LAST_PREPARATION_TIMESTAMP`、openGauss ではサーバーの起動)が
   あった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
 - 区間を持つ統計(SQL Server のクエリストア)で同じデータベースを比較するときは、実行を二重に数えないように、
   ベースラインの終了時刻以降に始まる最初の区間から自動的に読み取ります。区間が残っていなければ失敗します。
@@ -145,6 +147,7 @@ JSON と HTML のレポートには、データベースで文を調べるため
 | Oracle | `FORCE_MATCHING_SIGNATURE`。シグネチャがゼロのときは `SQL_ID` |
 | Db2 | `STMTID`。ゼロのときは 16 進数の `EXECUTABLE_ID` |
 | SAP HANA | `STATEMENT_HASH` |
+| openGauss | `unique_sql_id` |
 
 Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を解析したスキーマを `schema` として示します。SAP HANA の
 `schema` は文のカレントスキーマで、すべてのユーザーで同じだった場合に示します。JSON レポートには `textFingerprint` も
@@ -272,6 +275,28 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
   表示しません。
 - 失敗した実行は数えられず、論理読み取りは取得できません。CPU 時間は、サーバーが記録しているときに表示します。
 
+## openGauss の要件 {#opengauss-requirements}
+
+- ユーザーには `MONADMIN` が必要です(`ALTER USER report_user MONADMIN`)。`SYSADMIN` があっても必要です。
+  ないときは、タスクが失敗してその旨を示します。
+- **`instr_unique_sql_count` を大きくしてください。** openGauss が保持する文は既定で 100 件だけで、その数に達すると
+  新しい文はすべて記録されません。そのときレポートは不完全になります。サーバーで、たとえば
+  `gs_guc reload -D /var/lib/opengauss/data -c "instr_unique_sql_count=1000"` を実行して設定します。変更すると、
+  統計が空になることがあります。
+- `enable_resource_track` が `on`(既定)である必要があります。無効のとき、または `instr_unique_sql_count` が `0` の
+  ときはタスクが失敗し、統計を有効にするコマンドを表示しますが、実行はしません。
+- openGauss は文のデータベースを記録しないため、**接続したサーバーのすべてのデータベース**を報告します。2 つの
+  データベースのテーブルに対する同じクエリは、2 つの文になります。
+- リテラルかコメントだけが異なる文は、1 つのエントリになり、全ユーザーの値を合算します。
+- サーバーを再起動すると数え直しになり、比較ではこれを検出します。`reset_unique_sql` の実行は検出できないため、
+  差分は推定と記録します。
+- 関数の中の SQL は、呼び出した文に含まれます。`instr_unique_sql_track_type` が `all` のときは単独でも記録されます。
+  `all` のとき、合計に対する割合は表示しません。
+- 失敗した実行も含まれ、区別できません。
+- openGauss は、長いテキストを `track_activity_query_size`(既定は 1024 バイト)で切り詰めます。
+- サーバーに MySQL 互換(`B`)のデータベースがあるときは、二重引用符で囲まれたテキストもマスクし、バックスラッシュか
+  `#` を含むテキストは出力しません。その意味を確定できないためです。
+
 ## SQL Server の要件 {#sql-server-requirements}
 
 - クエリストアが有効(`READ_WRITE` または `READ_ONLY`)である必要があります。`OFF` のときはタスクが失敗し、
@@ -318,12 +343,12 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 
 次の場合、タスクは空のレポートを出力せずに**失敗**します。Dialect またはバージョンが未対応、
 `pg_stat_statements` がないか事前に読み込まれていない、MySQL か MariaDB が文ダイジェストを集めていないか、そこでデータベースが
-選択されていない、Db2 がどの文も計測していない、SAP HANA がプランキャッシュの統計を集めていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
+選択されていない、Db2 がどの文も計測していない、SAP HANA がプランキャッシュの統計を集めていない、openGauss が文の統計を集めていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
 累積の統計に `window` を指定した。
 
 次の場合、タスクは `complete: false` で**成功**し、HTML とコンソールに警告を表示します。`pg_read_all_stats` が
 なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
 読めなかった。MySQL か MariaDB のダイジェストのテーブルがいっぱいである。そこでサーバー側のプリペアド文を実行した。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
 解決できない(削除済み、または `VIEW DEFINITION` がない)。Oracle のデータベースがクラスターである。
-Db2 でメトリックのない実行があった。SAP HANA のユーザーに `CATALOG READ` がない。文のテキストを出力できない(`DISCARDED`、
+Db2 でメトリックのない実行があった。SAP HANA のユーザーに `CATALOG READ` がない。openGauss の文の統計がいっぱいである。文のテキストを出力できない(`DISCARDED`、
 `ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。

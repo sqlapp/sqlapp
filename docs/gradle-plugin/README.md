@@ -69,7 +69,7 @@ use a plugin release that contains the tasks you need.
 | [Index and statistics maintenance](index-maintenance.md) | Planned index rebuild/reorganize and table statistics updates under the shared maintenance workflow; explicit MySQL 5.7+ and MariaDB 10.5+ InnoDB table rebuilds |
 | [Database health check](database-health.md) | Read-only check of a live PostgreSQL, SQL Server, MySQL, MariaDB or Oracle database for sequences running out, unusable indexes, unvalidated constraints and transaction ID wraparound |
 | [Index usage report](index-usage.md) | Read-only report of duplicate, redundant and unused indexes of a live PostgreSQL, SQL Server, MySQL, MariaDB or Oracle database |
-| [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements`, MySQL and MariaDB statement digests, the Oracle shared pool, the Db2 package cache, the SAP HANA plan cache and SQL Server Query Store |
+| [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements`, MySQL and MariaDB statement digests, the Oracle shared pool, the Db2 package cache, the SAP HANA plan cache, openGauss unique SQL and SQL Server Query Store |
 
 ## Applying the plugin
 
