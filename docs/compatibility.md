@@ -197,6 +197,40 @@ crash, replication and failover were not tested. Existing MySQL 5.7/8.4 context
 recreation regression tests also passed. See the
 [package entry point and replay limits](../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
 
+### SQL Server alias type verification
+
+SQL Server 2005+ reads ordinary scalar aliases as Domain and generates native
+CREATE TYPE FROM and DROP TYPE from the shared model. Numeric precision/scale,
+Unicode lengths, MAX, nullability and 2008+ fractional precision survive XML.
+Native base names preserve legacy LOB identity. The joined reader uses 2005
+catalog columns, excludes system/CLR/table types and does not query per alias.
+Legacy DEFAULT/RULE presence remains visible and prevents automatic recreation.
+Character collation is checked against the connected database in the generated
+CREATE operation. Consumers can explicitly bind columns with Column.setDomain;
+existing column metadata readers do not gain automatic alias binding here.
+
+Create requires CREATE TYPE in the database and ALTER on the schema. Drop needs
+CONTROL on the type or ALTER on the schema, and dependent columns prevent native
+deletion. REFERENCES grants and explicit owner overrides require separate DDL.
+Generation does not execute SQL or change the caller's database, autocommit or
+transaction. ALTER/replacement, CLR/table type lifecycle and automatic dependency
+removal are excluded. SQL Server 2000, dependencies and shared formats are
+unchanged. Reread corrected metadata/fingerprints; see [upgrade notes](upgrading.md#sql-server-alias-types)
+and [scope and usage](../sqlapp-core-sqlserver/README.md#alias-data-types).
+
+On 2027-01-01, SqlServerAliasTypesDockerTest passed three cases on owned
+SQL Server 2017 (JDBC-reported 14.00.3580), 2025 (17.00.5075) and a case-sensitive
+2025 database, with JDBC 14.1.1.0. Each case read and XML-recreated 32 native alias
+definitions, comparing base type, byte length, precision, scale, nullability and
+collation. Coverage includes numeric, Unicode, MAX, binary, legacy LOB and temporal
+bases (including zero fractional precision), quoted names and literal dots,
+one-query reading and bound schema/name filters, DEFAULT/RULE rejection,
+shared-model column use with an insert, native dependency refusal, collation
+mismatch without creation, minimal/missing permissions and caller rollback.
+Only disposable Linux containers bound to loopback were used, without reuse or
+external/production DB access. SQL Server 2005–2016, 2019, 2022, native Windows,
+CLR and Azure were not run for this feature; version boundaries are unit-tested.
+
 ### SQL Server statistics verification
 
 SQL Server 2005+ implements table-level `SqlType.ANALYZE` as a quoted

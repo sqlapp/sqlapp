@@ -7,6 +7,27 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## SQL Server alias types
+
+SQL Server 2005+ adds Domain CREATE/DROP for ordinary scalar aliases. Domain
+references now have TYPE_NAME semantics by default on that dialect, and explicit
+Column.setDomain references generate the alias name. Readers correct numeric
+precision, Unicode character lengths, fractional precision (including zero),
+and native type-ID joins. Domain metadata now excludes system
+sysname and CLR/table types and retains native base names, byte lengths and
+legacy bound DEFAULT/RULE markers. These changes affect metadata XML values and
+fingerprints: reread the source rather than reusing earlier snapshots.
+SqlServer2005DomainReader.setObjectName now takes a literal alias name, preserving
+dots; pass schema and catalog with their separate setters instead of a combined
+name. This changes the earlier inherited dot-splitting behavior.
+
+A modeled character collation must match the current database at CREATE time;
+otherwise generated SQL raises an error without creating the type. Bound defaults
+and rules require separate recreation; ordinary CREATE rejects them. Type grants,
+explicit ownership overrides and alias replacement are outside this scope.
+Shared XML/YAML formats, dependencies, SQL Server 2000 and version resolution
+are unchanged. See [scope and migration limits](../sqlapp-core-sqlserver/README.md#alias-data-types).
+
 ## SQL Server routine permissions
 
 From SQL Server 2005, permissions on T-SQL procedures and scalar/inline/multistatement

@@ -20,7 +20,6 @@
 package dev.sqlapp.data.db.dialect.sqlserver.metadata;
 
 import static dev.sqlapp.util.CommonUtils.list;
-import static dev.sqlapp.util.CommonUtils.notZero;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -42,6 +41,14 @@ import dev.sqlapp.jdbc.sql.node.SqlNode;
  * 
  */
 public class SqlServer2005DomainReader extends DomainReader {
+	private String aliasName;
+
+	/** A literal alias name; schema and catalog are configured separately. */
+	@Override
+	public void setObjectName(String name) { aliasName = name; }
+
+	@Override
+	public String getObjectName() { return aliasName; }
 
 	protected SqlServer2005DomainReader(Dialect dialect) {
 		super(dialect);
@@ -74,16 +81,26 @@ public class SqlServer2005DomainReader extends DomainReader {
 		Long max_length = SqlServerUtils.getMaxLength(productDataType, byteLength);
 		Long prec = this.getLong(rs, "precision");
 		Integer scale = getInteger(rs, "scale");
+		if ("decimal".equalsIgnoreCase(productDataType) || "numeric".equalsIgnoreCase(productDataType)
+				|| "float".equalsIgnoreCase(productDataType))
+			max_length = prec;
+		if ("time".equalsIgnoreCase(productDataType) || "datetime2".equalsIgnoreCase(productDataType)
+				|| "datetimeoffset".equalsIgnoreCase(productDataType)) {
+			max_length = scale == null ? null : scale.longValue();
+			prec = null;
+			scale = null;
+		}
 		obj.setNullable(rs.getBoolean("is_nullable"));
-		getDialect().setDbType(productDataType, notZero(max_length, prec), scale, obj);
+		getDialect().setDbType(productDataType, max_length != null ? max_length : prec, scale, obj);
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setCollation(getString(rs, COLLATION_NAME));
+		obj.setOctetLength(byteLength);
+		obj.getSpecifics().put("base_type_name", productDataType);
 		setSpecifics(rs, "rule_name", obj);
-		setSpecifics(rs, "assembly_name", obj);
-		setSpecifics(rs, "assembly_class", obj);
-		// TODO バイナリをどうするか?
-		// setDbSpecificInfo(rs, "content", obj);
+		setSpecifics(rs, "default_name", obj);
+		setSpecifics(rs, "has_bound_default", obj);
+		setSpecifics(rs, "has_bound_rule", obj);
 		return obj;
 	}
 

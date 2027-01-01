@@ -55,6 +55,8 @@ public class SqlServer2005SqlFactoryRegistry extends SqlServerSqlFactoryRegistry
 	@Override
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
+		registerSqlFactory(dev.sqlapp.data.schemas.Domain.class, SqlType.CREATE, SqlServer2005CreateDomainFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Domain.class, SqlType.DROP, SqlServer2005DropDomainFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.RoutinePrivilege.class, SqlType.GRANT, SqlServer2005GrantRoutinePrivilegeFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.RoutinePrivilege.class, SqlType.REVOKE, SqlServer2005RevokeRoutinePrivilegeFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.GRANT, SqlServer2005GrantObjectPrivilegeFactory.class);

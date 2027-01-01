@@ -7,33 +7,18 @@ SELECT
 , t.scale
 , t.collation_name
 , t.is_nullable
-, t.is_assembly_type
---, t.default_object_id /*sp_bindefaultで作成するデフォルト(非推奨機能)*/
---, t.rule_object_id /*sp_bindruleで作成するルール(非推奨機能)*/
-, t.is_table_type
-, bt.name as base_type_name
-, at.assembly_class
-, asm.name AS assembly_name
---, af.content
---  , sm.definition
---  , sm.is_schema_bound
-  , OBJECT_NAME(t.rule_object_id) AS rule_name
+, bt.name AS base_type_name
+, OBJECT_NAME(t.rule_object_id) AS rule_name
+, OBJECT_NAME(t.default_object_id) AS default_name
+, CASE WHEN t.default_object_id = 0 THEN 0 ELSE 1 END AS has_bound_default
+, CASE WHEN t.rule_object_id = 0 THEN 0 ELSE 1 END AS has_bound_rule
 FROM sys.types t
 INNER JOIN sys.types bt
-  ON (t.system_type_id=bt.user_type_id
-  AND t.name<>bt.name)
-LEFT OUTER JOIN sys.sql_modules sm
-  ON (t.rule_object_id=sm.object_id)
-LEFT OUTER JOIN sys.assembly_types at
-  ON (t.user_type_id = at.user_type_id
-  AND t.is_assembly_type = 1)
-LEFT OUTER JOIN sys.assemblies asm
-  ON (at.assembly_id = asm.assembly_id) 
---LEFT OUTER JOIN sys.assembly_files af
---  ON (asm.assembly_id = af.assembly_id)
-WHERE 1=1
---  AND t.is_user_defined=1
-  AND t.is_table_type=0
+  ON t.system_type_id = bt.user_type_id
+  AND bt.is_user_defined = 0
+  AND bt.is_assembly_type = 0
+WHERE t.is_user_defined = 1
+  AND t.is_assembly_type = 0
   /*if isNotEmpty(schemaName) */
   AND SCHEMA_NAME(t.schema_id) IN /*schemaName;type=NVARCHAR*/('%')
   /*end*/

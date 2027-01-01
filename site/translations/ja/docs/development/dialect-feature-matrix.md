@@ -39,7 +39,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 37 | 3 | 9 | 0 | 1 |
 | Oracle | 32 | 7 | 5 | 6 | 0 |
-| SQL Server | 38 | 5 | 2 | 5 | 0 |
+| SQL Server | 39 | 4 | 2 | 5 | 0 |
 | Db2 LUW | 34 | 1 | 7 | 8 | 0 |
 | Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
 | Db2 for i | 21 | 0 | 19 | 10 | 0 |
@@ -117,7 +117,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK | N/A | Read |
-| SQL Server | OK | N/A | OK | OK | OK | OK | Read | Read | Read | N/A |
+| SQL Server | OK | N/A | OK | OK | OK | OK | OK | Read | Read | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
 | Db2 for i | OK | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
@@ -144,6 +144,8 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。YugabyteDB と openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
+
+SQL ServerのDomainは、2005以降の通常のスカラー別名型の範囲で `OK` です。1クエリの読取と、基底型・サイズ・NULL可否を保持する `CREATE TYPE` / `DROP TYPE` に対応します。照合順序の不一致と古いDEFAULT/RULEバインドの自動再作成は拒否し、CLR型・テーブル型は対象外です。[対応範囲と使用方法](../../sqlapp-core-sqlserver/README.md#alias-data-types)を参照してください。
 
 ## PostgreSQL にないオブジェクト {#objects-postgresql-does-not-have}
 

@@ -432,6 +432,22 @@ public class SqlServerSqlBuilder extends AbstractSqlBuilder<SqlServerSqlBuilder>
 
 	@Override
 	protected SqlServerSqlBuilder typeDefinition(final Column column) {
+		if (column.getDomainName() != null || column.getDomainSchemaName() != null) {
+			if (!(getDialect() instanceof dev.sqlapp.data.db.dialect.sqlserver.SqlServer2005)
+					|| column.getDomainName() == null || column.getDomainName().isBlank()
+					|| column.getArrayDimension() != 0 || column.getTypeStructure() != null
+					|| column.getDomainColumnName() != null || !column.getDomain().getColumns().isEmpty())
+				throw new IllegalArgumentException("SQL Server columns require a scalar alias-type reference from 2005.");
+			final var resolution = column.inspectNamedTypeReference();
+			if (resolution.effectiveSemantics() == dev.sqlapp.data.schemas.DomainReferenceSemantics.ASSOCIATION)
+				throw new IllegalArgumentException("SQL Server alias-type DDL requires TYPE_NAME domain-reference semantics.");
+			if (resolution.hasErrors())
+				throw new IllegalArgumentException("Invalid SQL Server alias-type reference: " + resolution.diagnostics());
+			String schema = resolution.identity() == null ? column.getDomainSchemaName() : resolution.identity().effectiveSchemaName();
+			if (schema == null) schema = column.getDomainSchemaName();
+			if (schema != null) name(schema)._add(".");
+			return name(column.getDomainName());
+		}
 		if (column.getDataType() != DataType.VECTOR)
 			return super.typeDefinition(column);
 		if (getDialect().compareTo(dev.sqlapp.data.db.dialect.sqlserver.DialectHolder.defaultDialect2025) < 0)

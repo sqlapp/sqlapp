@@ -1,5 +1,70 @@
 # SQL Server dialect
 
+## Alias data types
+
+From SQL Server 2005, ordinary scalar alias types are read as Domain and support
+object-level CREATE and DROP through the existing registry:
+
+```java
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Domain;
+
+var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var alias = new Domain("amount").setSchemaName("dbo")
+    .setDataType(DataType.DECIMAL).setLength(21).setScale(4).setNotNull(true);
+var create = registry.createSqlRequired(alias, SqlType.CREATE);
+var drop = registry.createSqlRequired(alias, SqlType.DROP);
+```
+
+Execute the returned SqlOperation objects on the selected database, as in the
+statistics example below. Generation does not execute SQL or manage a transaction.
+The basic statement is CREATE TYPE dbo.amount FROM DECIMAL(21,4) NOT NULL;
+DROP uses DROP TYPE, with no implicit cascade, dependency removal or replacement.
+Create needs CREATE TYPE in the database and ALTER on the schema. Drop needs
+CONTROL on the type or ALTER on the schema, and the server refuses a type that
+is still used by columns or other dependent objects. REFERENCES permissions for
+type consumers must be restored separately; no implicit public grant is added.
+Per-type ownership overrides and permissions are not read or replayed here.
+
+The model keeps the base type, character length, numeric precision/scale and
+nullability. Native byte length is supplemental octetLength. MAX types are read
+with the shared native size representation. TIME/DATETIME2/DATETIMEOFFSET use
+length for fractional precision (including zero), and require 2008+. The reader
+fetches all requested aliases in one joined query; schema/name filters are bound
+parameters. setObjectName now accepts a literal alias name, including dots;
+setSchemaName and setCatalogName are separate filters. Joins use native type IDs rather than name comparisons; system
+sysname, CLR and table types are excluded. The query no longer references the
+2008-only is_table_type column from its 2005 path. Native metadata visibility
+still applies. The original base_type_name is retained in specifics so legacy
+TEXT/NTEXT/IMAGE bases can be distinguished from MAX types after Schema XML.
+
+For character aliases with a modeled collation, CREATE includes a database-
+collation check in the same operation. SQL Server CREATE TYPE FROM has no COLLATE
+clause; a different current database collation raises an error and does not
+create the alias. Recreate in a database with the matching collation. No database
+setting is changed. Without modeled collation, the native database default applies.
+
+Legacy bound DEFAULT/RULE names and presence flags survive XML even when their
+names are hidden. Such aliases remain readable, but automatic CREATE rejects
+them rather than discarding bindings. Definition overrides, domain checks,
+column lists, arrays, identity, formulas, defaults and other unsupported settings
+require separate vendor DDL. CLR types, table types, their lifecycle and alias
+ALTER/replacement are outside this entry point. Resolve dependencies explicitly.
+
+Columns with an explicit Column.setDomain reference emit the schema-qualified
+alias identity, using shared named-reference validation. SQL Server 2005+ now
+reports TYPE_NAME as the default domain-reference semantics. Explicit logical
+ASSOCIATION references are rejected by this native-type generation path. This does not add
+automatic alias binding to existing table-column metadata readers. SQL Server
+2000 and shared Schema XML/YAML formats are unchanged. Reader improvements change
+some earlier Domain values; see [upgrade notes](../docs/upgrading.md#sql-server-alias-types).
+See Microsoft's [CREATE TYPE](https://learn.microsoft.com/en-us/sql/t-sql/statements/create-type-transact-sql)
+and [DROP TYPE](https://learn.microsoft.com/en-us/sql/t-sql/statements/drop-type-transact-sql),
+and [recorded verification](../docs/compatibility.md#sql-server-alias-type-verification).
+
 ## Table statistics
 
 SQL Server 2005+ supports table-level statistics updates through the existing

@@ -175,6 +175,36 @@ DDLは非トランザクショナルで、クラッシュ、レプリケーシ�
 既存のMySQL 5.7／8.4のコンテキスト付き再作成テストも成功しました。
 [利用方法と再適用の制限](../sqlapp-core-mariadb/README.md#packages-and-package-bodies)を参照してください。
 
+### SQL Serverの別名型の検証 {#sql-server-alias-type-verification}
+
+SQL Server 2005以降で通常のスカラー別名型をDomainとして読み、共有モデルから
+ネイティブのCREATE TYPE FROMとDROP TYPEを生成します。数値精度/スケール、Unicodeの
+文字長、MAX、NULL可否、2008以降の小数秒精度をXMLで保持します。ネイティブ基底型名で
+古いLOB型を区別します。結合した読取は2005のカタログ列を使い、システム型/CLR型/テーブル型を
+除外し、別名型ごとのクエリは発行しません。古いDEFAULT/RULEの存在を保持し、自動再作成を
+拒否します。生成するCREATE操作内で文字型の照合順序と接続先DBの一致を確認します。
+Column.setDomainで列の参照を明示できますが、既存の列メタデータリーダーには
+別名型の自動バインドを追加していません。
+
+作成にはDBのCREATE TYPE権限とスキーマのALTER権限、削除には型のCONTROLまたは
+スキーマのALTER権限が必要で、依存する列があればネイティブの削除は拒否されます。
+REFERENCES権限と明示的な所有者の上書きは別途DDLで設定してください。生成はSQLを実行せず、
+呼び出し側のDB、autocommit、トランザクションを変更しません。ALTER/置換、CLR型/テーブル型の
+ライフサイクル、依存の自動削除は対象外です。SQL Server 2000、依存関係、共有形式は
+変わりません。修正後のメタデータ/フィンガープリントを再取得してください。
+[アップグレード時の注意](upgrading.md#sql-server-alias-types)と[対応範囲と使用方法](../sqlapp-core-sqlserver/README.md#alias-data-types)を参照してください。
+
+2027-01-01に、所有するSQL Server 2017（JDBC報告値14.00.3580）、2025（17.00.5075）、
+大小文字を区別する2025のDBで、JDBC 14.1.1.0を使ったSqlServerAliasTypesDockerTestの
+3ケースが成功しました。各ケースで32種類のネイティブ別名型定義を読み、XMLから再作成して、
+基底型、バイト長、精度、スケール、NULL可否、照合順序を比較しました。数値、Unicode、MAX、
+バイナリ、古いLOB、ゼロの小数秒精度を含む日時型、引用が必要な名前とドットのある生の名前、
+1クエリの読取、バインドするスキーマ/名前フィルター、DEFAULT/RULEの拒否、共有モデルの
+列での利用とINSERT、依存中のネイティブ削除拒否、型を作らない照合順序不一致、最小/不足権限、
+呼び出し側ロールバックを検証しました。使い捨てLinuxコンテナをループバックに公開し、
+再利用せず、外部・本番DBには接続していません。この機能についてSQL Server 2005～2016、
+2019、2022、ネイティブWindows、CLR、Azureは実行していません。版境界は単体テストで確認しています。
+
 ### SQL Serverの統計更新の検証 {#sql-server-statistics-verification}
 
 SQL Server 2005以降で、テーブル単位の `SqlType.ANALYZE` から引用済みの
