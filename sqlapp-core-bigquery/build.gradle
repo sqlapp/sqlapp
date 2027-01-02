@@ -1,0 +1,57 @@
+plugins {
+	id 'dev.sqlapp.maven-deploy'
+}
+
+dependencies {
+	implementation project(':sqlapp-core')
+	testImplementation project(':sqlapp-core-test')
+}
+
+javadoc {
+	include '**/bigquery/**'
+}
+
+// Live tests are opt-in, isolated, and never dependencies of test/check.
+sourceSets {
+	integrationTest {
+		compileClasspath += sourceSets.main.output
+		runtimeClasspath += sourceSets.main.output
+	}
+}
+
+configurations {
+	integrationTestImplementation.extendsFrom testImplementation
+	integrationTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+dependencies {
+	// Consumers continue to supply their own JDBC driver; this is only for authorized live tests.
+	integrationTestRuntimeOnly 'com.google.cloud:google-cloud-bigquery-jdbc:1.13.1'
+}
+
+tasks.register('integrationTest', Test) {
+	group = 'verification'
+	description = 'Validates BigQuery against an authorized project/dataset (explicit DDL opt-in required).'
+	testClassesDirs = sourceSets.integrationTest.output.classesDirs
+	classpath = sourceSets.integrationTest.runtimeClasspath
+	useJUnitPlatform()
+	outputs.upToDateWhen { false }
+	doFirst {
+		if (providers.gradleProperty('bigqueryAllowDdl').orNull != 'true') {
+			throw new GradleException('Explicit authorization required: -PbigqueryAllowDdl=true')
+		}
+		for (String key : ['PROJECT', 'DATASET']) {
+			String value = providers.environmentVariable('SQLAPP_BIGQUERY_' + key).orNull
+			if (!value) {
+				throw new GradleException('Set SQLAPP_BIGQUERY_' + key)
+			}
+			environment 'SQLAPP_BIGQUERY_' + key, value
+		}
+		for (String opt : ['ACCESS_TOKEN', 'LOCATION', 'OAUTH_TYPE', 'CREDENTIALS']) {
+			String value = providers.environmentVariable('SQLAPP_BIGQUERY_' + opt).orNull
+			if (value) {
+				environment 'SQLAPP_BIGQUERY_' + opt, value
+			}
+		}
+	}
+}

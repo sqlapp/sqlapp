@@ -1,0 +1,191 @@
+/*
+ * Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-bigquery.
+ */
+package dev.sqlapp.data.db.dialect.bigquery;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.Statement;
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.dialect.bigquery.metadata.BigQueryColumnReader;
+import dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory;
+import dev.sqlapp.data.db.metadata.CatalogReader;
+import dev.sqlapp.data.db.sql.SqlFactory;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Catalog;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.View;
+
+/**
+ * Authorized live integration test against a BigQuery project/dataset.
+ * Compatible with BigQuery Sandbox (uses DDL, SELECT, and INFORMATION_SCHEMA
+ * only; no DML).
+ */
+class BigQueryIntegrationTest {
+
+	private Connection openConnection() throws Exception {
+		final String project = System.getenv("SQLAPP_BIGQUERY_PROJECT");
+		final String dataset = System.getenv("SQLAPP_BIGQUERY_DATASET");
+		final String accessToken = System.getenv("SQLAPP_BIGQUERY_ACCESS_TOKEN");
+		final String credentials = System.getenv("SQLAPP_BIGQUERY_CREDENTIALS");
+		final String oauthType = System.getenv("SQLAPP_BIGQUERY_OAUTH_TYPE");
+		final String location = System.getenv("SQLAPP_BIGQUERY_LOCATION");
+
+		final StringBuilder url = new StringBuilder(
+				"jdbc:bigquery://https://www.googleapis.com/bigquery/v2:443;ProjectId=").append(project)
+				.append(";DefaultDataset=").append(dataset).append(';');
+		if (location != null && !location.isBlank()) {
+			url.append("Location=").append(location).append(';');
+		}
+		if (accessToken != null && !accessToken.isBlank()) {
+			url.append("OAuthType=2;OAuthAccessToken=").append(accessToken).append(';');
+		} else if (credentials != null && !credentials.isBlank()) {
+			url.append("OAuthType=0;OAuthPvtKeyPath=").append(credentials).append(';');
+		} else {
+			url.append("OAuthType=").append((oauthType != null && !oauthType.isBlank()) ? oauthType : "3").append(';');
+		}
+		return DriverManager.getConnection(url.toString());
+	}
+
+	@Test
+	void resolvesDialectAndRoundTripsMetadataAndDdl() throws Exception {
+		final String dataset = System.getenv("SQLAPP_BIGQUERY_DATASET");
+		final long suffix = System.currentTimeMillis();
+		final String parentName = "sqlapp_it_parent_" + suffix;
+		final String childName = "sqlapp_it_child_" + suffix;
+		final String viewName = "sqlapp_it_view_" + suffix;
+
+		try (Connection conn = openConnection()) {
+			final Dialect resolved = DialectResolver.getInstance().getDialect(conn);
+			assertInstanceOf(BigQuery.class, resolved);
+
+			final Table parent = new Table(parentName);
+			parent.setSchemaName(dataset);
+			parent.setRemarks("Parent test table");
+			final Column parentId = new Column("id").setDataType(DataType.BIGINT).setNotNull(true)
+					.setRemarks("Parent PK");
+			final Column parentLabel = new Column("label").setDataType(DataType.VARCHAR);
+			parent.getColumns().add(parentId);
+			parent.getColumns().add(parentLabel);
+			final UniqueConstraint parentPk = new UniqueConstraint("pk_" + parentName, true);
+			parentPk.getColumns().add(parentId);
+			parent.getConstraints().add(parentPk);
+
+			final Table child = new Table(childName);
+			child.setSchemaName(dataset);
+			child.setRemarks("Child test table");
+			final Column childId = new Column("id").setDataType(DataType.BIGINT).setNotNull(true);
+			final Column refId = new Column("parent_id").setDataType(DataType.BIGINT).setNotNull(true);
+			final Column eventDate = new Column("event_date").setDataType(DataType.DATE).setNotNull(true);
+			eventDate.getSpecifics().put(BigQueryColumnReader.IS_PARTITIONING_COLUMN, "YES");
+			final Column tags = new Column("tags").setDataType(DataType.VARCHAR).setArrayDimension(1);
+			final Column payload = new Column("payload").setDataType(DataType.JSON);
+			refId.getSpecifics().put(BigQueryColumnReader.CLUSTERING_ORDINAL_POSITION, "1");
+			child.getColumns().add(childId);
+			child.getColumns().add(refId);
+			child.getColumns().add(eventDate);
+			child.getColumns().add(tags);
+			child.getColumns().add(payload);
+			final UniqueConstraint childPk = new UniqueConstraint("pk_" + childName, true);
+			childPk.getColumns().add(childId);
+			child.getConstraints().add(childPk);
+			child.getConstraints().add(new ForeignKeyConstraint("fk_" + childName, refId, parentId));
+			child.getSpecifics().put(BigQueryCreateTableFactory.PARTITION_BY, "event_date");
+
+			final View view = new View(viewName);
+			view.setSchemaName(dataset);
+			view.setRemarks("Child summary view");
+			view.setStatement("SELECT id, parent_id, event_date FROM `" + dataset + "`.`" + childName + "`");
+
+			try {
+				executeDdl(conn, resolved, parent);
+				executeDdl(conn, resolved, child);
+				executeDdl(conn, resolved, view);
+
+				final CatalogReader catalogReader = resolved.getCatalogReader();
+				final var schemaReader = catalogReader.getSchemaReader();
+				schemaReader.setSchemaName(dataset);
+				final List<Schema> schemas = schemaReader.getAllFull(conn);
+				assertEquals(1, schemas.size(), "Expected single dataset " + dataset);
+				final Schema readSchema = schemas.get(0);
+				assertNotNull(readSchema, "Expected dataset " + dataset + " in catalog");
+
+				final Table readParent = readSchema.getTables().get(parentName);
+				assertNotNull(readParent, "Expected parent table " + parentName);
+				assertEquals("Parent test table", readParent.getRemarks());
+				assertEquals(DataType.BIGINT, readParent.getColumns().get("id").getDataType());
+				assertTrue(readParent.getColumns().get("id").isNotNull());
+				assertEquals("Parent PK", readParent.getColumns().get("id").getRemarks());
+				assertNotNull(readParent.getConstraints().getPrimaryKeyConstraint());
+				assertEquals(Boolean.FALSE, readParent.getConstraints().getPrimaryKeyConstraint().getEnforced());
+
+				final Table readChild = readSchema.getTables().get(childName);
+				assertNotNull(readChild, "Expected child table " + childName);
+				assertEquals("Child test table", readChild.getRemarks());
+				assertEquals(DataType.VARCHAR, readChild.getColumns().get("tags").getDataType());
+				assertEquals(1, readChild.getColumns().get("tags").getArrayDimension());
+				assertEquals(DataType.JSON, readChild.getColumns().get("payload").getDataType());
+				assertEquals("YES",
+						readChild.getColumns().get("event_date").getSpecifics().get(BigQueryColumnReader.IS_PARTITIONING_COLUMN));
+				assertEquals("1",
+						readChild.getColumns().get("parent_id").getSpecifics().get(BigQueryColumnReader.CLUSTERING_ORDINAL_POSITION));
+				assertFalse(readChild.getConstraints().getForeignKeyConstraints().isEmpty());
+				assertEquals(Boolean.FALSE,
+						readChild.getConstraints().getForeignKeyConstraints().get(0).getEnforced());
+
+				final View readView = readSchema.getViews().get(viewName);
+				assertNotNull(readView, "Expected view " + viewName);
+				assertEquals("Child summary view", readView.getRemarks());
+				assertNotNull(readView.getStatement());
+				assertTrue(String.join("\n", readView.getStatement()).contains(childName));
+			} finally {
+				try (Statement st = conn.createStatement()) {
+					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + viewName + "`");
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + childName + "`");
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + parentName + "`");
+				}
+			}
+		}
+	}
+
+	private void executeDdl(final Connection conn, final Dialect dialect, final Table table) throws Exception {
+		final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry().getSqlFactory(table, SqlType.CREATE);
+		factory.getOptions().setDecorateSchemaName(true);
+		final List<SqlOperation> ops = factory.createSql(table);
+		try (Statement st = conn.createStatement()) {
+			for (SqlOperation op : ops) {
+				st.execute(op.getSqlText());
+			}
+		}
+	}
+
+	private void executeDdl(final Connection conn, final Dialect dialect, final View view) throws Exception {
+		final SqlFactory<View> factory = dialect.createSqlFactoryRegistry().getSqlFactory(view, SqlType.CREATE);
+		factory.getOptions().setDecorateSchemaName(true);
+		final List<SqlOperation> ops = factory.createSql(view);
+		try (Statement st = conn.createStatement()) {
+			for (SqlOperation op : ops) {
+				st.execute(op.getSqlText());
+			}
+		}
+	}
+}

@@ -1,0 +1,36 @@
+# sqlapp-core-bigquery
+
+Google Cloud BigQuery (GoogleSQL) dialect for sqlapp.
+
+## Usage
+
+Add `dev.sqlapp:sqlapp-core-bigquery` together with the Google BigQuery JDBC driver (`com.google.cloud:google-cloud-bigquery-jdbc`).
+
+```groovy
+implementation 'dev.sqlapp:sqlapp-core-bigquery'
+runtimeOnly 'com.google.cloud:google-cloud-bigquery-jdbc:1.13.1'
+```
+
+## Supported metadata and DDL
+
+- Datasets (`Schema`), tables (`BASE TABLE`, `CLONE`, `SNAPSHOT`, `EXTERNAL`), columns, views, materialized views, functions and procedures via dataset-scoped `INFORMATION_SCHEMA` queries (set-based per dataset, avoiding per-table N+1 queries).
+- BigQuery GoogleSQL types: `INT64`, `FLOAT64`, `NUMERIC`, `BIGNUMERIC`, `BOOL`, `STRING`, `BYTES`, `DATE`, `TIME`, `DATETIME`, `TIMESTAMP`, `INTERVAL`, `JSON`, `GEOGRAPHY`, `ARRAY<...>`, `STRUCT<...>`.
+- `PRIMARY KEY (...) NOT ENFORCED` and `FOREIGN KEY (...) REFERENCES ... NOT ENFORCED` constraints.
+- Partitioning (`PARTITION BY`), clustering (`CLUSTER BY`), and table/column/view `OPTIONS(description=...)`.
+- `CREATE`/`DROP` schema, `CREATE`/`ALTER`/`DROP` table, `CREATE`/`DROP` view, `CREATE`/`DROP` materialized view, and `CREATE` routine from `definition`.
+
+## Running tests
+
+Offline unit tests:
+
+```powershell
+.\gradlew.bat :sqlapp-core-bigquery:test
+```
+
+Authorized live integration tests (creates and drops temporary tables and a view in the target dataset; compatible with BigQuery Sandbox):
+
+```powershell
+$env:SQLAPP_BIGQUERY_PROJECT = 'your-project-id'
+$env:SQLAPP_BIGQUERY_DATASET = 'your_dataset'
+.\gradlew.bat :sqlapp-core-bigquery:integrationTest -PbigqueryAllowDdl=true
+```

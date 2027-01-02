@@ -58,6 +58,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
+| BigQuery | 9 | 0 | 11 | 30 | 0 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
@@ -96,6 +97,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Databricks | OK | OK | N/A | OK | OK | OK | N/A | OK | ? |
 | Dr.Sum | OK | TODO | OK | OK | N/A | N/A | N/A | ? | ? |
 | Cloud Spanner | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| BigQuery | OK | OK | N/A | OK | OK | N/A | N/A | OK | TODO |
 | Phoenix | OK | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
 | H2 | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
@@ -138,6 +140,7 @@ Db2 for i 7.4–7.6 temporary tables are implemented through SqlType.CREATE_TEMP
 | Databricks | OK | OK | OK | TODO | N/A | N/A | N/A | N/A | N/A | N/A |
 | Dr.Sum | OK | N/A | ? | ? | N/A | N/A | N/A | N/A | N/A | N/A |
 | Cloud Spanner | OK | N/A | ? | N/A | N/A | OK | N/A | N/A | N/A | N/A |
+| BigQuery | OK | OK | OK | OK | N/A | N/A | N/A | N/A | N/A | N/A |
 | Phoenix | OK | N/A | Read | N/A | N/A | OK | N/A | N/A | N/A | N/A |
 | H2 | OK | N/A | OK | N/A | OK | OK | OK | N/A | N/A | N/A |
 | HSQLDB | OK | N/A | OK | OK | OK | OK | OK | OK | N/A | N/A |
@@ -184,6 +187,7 @@ SQL Server User-defined type is `Partial` from 2008: two-query table-type metada
 | Databricks | N/A | N/A | N/A | N/A | TODO | N/A |
 | Dr.Sum | N/A | N/A | N/A | N/A | N/A | N/A |
 | Cloud Spanner | N/A | OK | N/A | N/A | N/A | N/A |
+| BigQuery | N/A | N/A | N/A | N/A | TODO | N/A |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A |
 | H2 | N/A | OK | N/A | OK | N/A | N/A |
 | HSQLDB | N/A | OK | N/A | N/A | N/A | N/A |
@@ -232,6 +236,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
+| BigQuery | N/A | N/A | N/A | TODO | N/A | TODO | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
 | H2 | OK | OK | OK | OK | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -312,6 +317,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
+| BigQuery | TODO | TODO | TODO | N/A | N/A | TODO | TODO | TODO |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
 | H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -374,6 +380,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| BigQuery | N/A | N/A | N/A | N/A | N/A | TODO | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
@@ -487,6 +494,7 @@ Rights on a whole schema and `ALTER ANY SCHEMA` are not read.
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
 | Cloud Spanner | N/A | N/A | OK | N/A | N/A | N/A |
+| BigQuery | N/A | N/A | N/A | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | N/A | OK | N/A | N/A |

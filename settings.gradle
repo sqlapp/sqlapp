@@ -53,6 +53,7 @@ include(
 , 'sqlapp-core-cockroach'
 , 'sqlapp-core-saphana'
 , 'sqlapp-core-spanner'
+, 'sqlapp-core-bigquery'
 , 'sqlapp-core-sqlite'
 , 'sqlapp-core-duckdb'
 , 'sqlapp-core-clickhouse'
