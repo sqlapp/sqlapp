@@ -25,6 +25,7 @@ var sql = dialect.createSqlFactoryRegistry().createSql(table, SqlType.MERGE);
 | SAP ASE | `MERGE` | ASE 16 |
 | SAP HANA | `MERGE` | SAP HANA express |
 | Vertica | `MERGE` | Vertica 25.1 |
+| openGauss | `MERGE` | openGauss 5.0.0, 6.0.0 and 7.0.0-RC3, in databases of each compatibility |
 | Spanner | `INSERT OR UPDATE` | Spanner emulator |
 | H2 2.x, HSQLDB 2.x, DuckDB 1.4+ | `MERGE` | The versions of this repository |
 | SQLite | `INSERT ... ON CONFLICT` | The version of this repository |
@@ -39,7 +40,7 @@ null values included, on a real server in the opt-in Docker tests
 
 - The table aliases are `target_` and `source_`. A custom `TableOptions`
   expression for a merge condition or value must use these names.
-- PostgreSQL 15+, Db2, Firebird, Informix, SAP ASE and Vertica need a type for
+- PostgreSQL 15+, openGauss, Db2, Firebird, Informix, SAP ASE and Vertica need a type for
   a bound value, so the statement casts it to the column type.
 - A value longer than its column is rejected, not cut, except on Informix
   databases that are not ANSI compliant and on SAP ASE without

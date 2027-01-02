@@ -196,6 +196,17 @@ As with procedures, create packages through the PostgreSQL driver with
   snapshot. Transfer verification and staged replacement therefore read at
   `REPEATABLE READ`.
 
+## Single-row MERGE
+
+`SqlType.MERGE` creates the same `MERGE` for one row of bind values. The source
+row is a SELECT, because openGauss takes no VALUES list there. Each value is cast
+to the column type: character types without their length, so a value that is too
+long fails instead of being cut, and decimals and times with their precision,
+because a `B` database drops the fraction otherwise.
+
+`OpenGaussMergeTest` runs it on 5.0.0, 6.0.0 and 7.0.0-RC3 in `PG`, `A`, `B` and `C`
+databases (`B` needs dolphin, which the 5.0.0 image does not have).
+
 ## Generated keys and history snapshots
 
 - After a data load, `serial` columns and schema sequences, including

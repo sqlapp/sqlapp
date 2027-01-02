@@ -37,7 +37,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | EDB EPAS | 49 | 0 | 0 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
-| openGauss | 38 | 3 | 8 | 0 | 1 |
+| openGauss | 39 | 3 | 7 | 0 | 1 |
 | Oracle | 37 | 7 | 0 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 40 | 1 | 1 | 8 | 0 |
@@ -289,7 +289,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
-| openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
+| openGauss | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -317,7 +317,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | Access (MDB) | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A |
 
-`Note 3`: ClickHouse は `TablePublicationProvider` で 1 表ずつ置換します。ネイティブ bulk insert プロバイダーがない Dialect でも JDBC バッチは使えます。openGauss の bulk upsert は `MERGE` を使いますが、単一文の `SqlType.MERGE` ファクトリは有効になっていません。SQLite の upsert には 3.24 以降が必要です。HiRDB の Transform は `VIEW`・`TABLE`・`INCREMENTAL` に対応し、ビューの置換には制限があります。Transform の詳細は [Transform 機能の Dialect 対応状況](transform-dialect-status.md)を参照してください。
+`Note 3`: ClickHouse は `TablePublicationProvider` で 1 表ずつ置換します。ネイティブ bulk insert プロバイダーがない Dialect でも JDBC バッチは使えます。openGauss の bulk upsert と単一文の `SqlType.MERGE` は、どちらも `MERGE` を使います。SQLite の upsert には 3.24 以降が必要です。HiRDB の Transform は `VIEW`・`TABLE`・`INCREMENTAL` に対応し、ビューの置換には制限があります。Transform の詳細は [Transform 機能の Dialect 対応状況](transform-dialect-status.md)を参照してください。
 
 TiDB は実行時パスワードを明示するネイティブパスワードユーザーの作成・削除、ロールの作成・削除と所属の付与に対応します。ロールの検出は所属または既定のロールに使われたものに限ります。テーブル／ビュー権限と一部のグローバル権限に対応します。列権限の生成・読取りには 8.5.6 以降が必要で、オフライン解決でもパッチ番号を渡します。古い版では生成を拒否します。[TiDB の権限対応範囲](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security)を参照してください。
 

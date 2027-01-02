@@ -37,7 +37,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | EDB EPAS | 49 | 0 | 0 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
-| openGauss | 38 | 3 | 8 | 0 | 1 |
+| openGauss | 39 | 3 | 7 | 0 | 1 |
 | Oracle | 37 | 7 | 0 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 40 | 1 | 1 | 8 | 0 |
@@ -289,7 +289,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | CockroachDB | OK | OK | OK | OK | OK | OK | OK | OK |
-| openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
+| openGauss | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -317,7 +317,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | Access (MDB) | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A |
 
-`Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
+`Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert and the single-statement `SqlType.MERGE` both use `MERGE`. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
 
 TiDB native-password user creation/deletion (with explicit runtime passwords), role creation/deletion and membership grants are implemented; role discovery only finds assigned/default roles. Table/view and selected global grants are supported. Column grants and metadata require 8.5.6 or later, including the patch version for offline resolution; older versions reject generation. See the [TiDB security scope](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security).
 
