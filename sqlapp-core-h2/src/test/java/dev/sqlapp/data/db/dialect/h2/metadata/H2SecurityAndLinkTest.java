@@ -101,6 +101,38 @@ class H2SecurityAndLinkTest {
 		}
 	}
 
+	/** Names are in the order in which H2 reports them: every user comes first. */
+	@Test
+	void createsObjectsThatUseALaterSchemaOrAView() throws Exception {
+		Catalog catalog;
+		try (var connection = DriverManager.getConnection("jdbc:h2:mem:", "SA", "");
+				var statement = connection.createStatement()) {
+			for (String sql : List.of("CREATE SCHEMA Z", "CREATE SEQUENCE Z.S", "CREATE DOMAIN Z.D AS INT CHECK (VALUE > 0)",
+					"CREATE TABLE Z.T (ID INT PRIMARY KEY)", "CREATE VIEW Z.V2 AS SELECT ID FROM Z.T",
+					"CREATE VIEW A1 AS SELECT ID FROM Z.V2", "CREATE VIEW A0 AS SELECT ID FROM A1",
+					"CREATE TABLE A (ID Z.D DEFAULT NEXT VALUE FOR Z.S, T_ID INT)")) {
+				statement.execute(sql);
+			}
+			catalog = read(connection);
+			catalog.getSchemas().get("PUBLIC").getTables().get("A").getConstraints().addForeignKeyConstraint("FK_A",
+					catalog.getSchemas().get("PUBLIC").getTables().get("A").getColumns().get("T_ID"),
+					catalog.getSchemas().get("Z").getTables().get("T").getColumns().get("ID"));
+		}
+		try (var connection = DriverManager.getConnection("jdbc:h2:mem:", "SA", "");
+				var statement = connection.createStatement()) {
+			var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
+			for (var operation : registry.createSql(catalog, SqlType.CREATE)) {
+				statement.execute(operation.getSqlText());
+			}
+			statement.execute("INSERT INTO Z.T VALUES (1)");
+			statement.execute("INSERT INTO A (T_ID) VALUES (1)");
+			assertThrows(java.sql.SQLException.class, () -> statement.execute("INSERT INTO A (T_ID) VALUES (2)"));
+			try (var rows = statement.executeQuery("SELECT ID FROM A0")) {
+				assertTrue(rows.next());
+			}
+		}
+	}
+
 	private static Catalog read(Connection connection) {
 		return DialectResolver.getInstance().getDialect(connection).getCatalogReader().getAllFull(connection)
 				.getFirst();

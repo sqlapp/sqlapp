@@ -28,6 +28,12 @@ public class H2CreateCatalogFactory extends CreateCatalogFactory {
 	@Override
 	protected void addCreateDbObjectCollection(String propertyName, AbstractDbObjectCollection<?> sc,
 			List<SqlOperation> sqlList) {
+		if ("schemas".equals(propertyName) && !sc.isEmpty() && getSqlFactoryRegistry().getSqlFactory(
+				(Schema) sc.iterator().next(), SqlType.CREATE) instanceof H2CreateSchemaFactory factory) {
+			sqlList.addAll(factory.createSchemas(
+					sc.stream().map(Schema.class::cast).filter(schema -> !isSystemObject(schema)).toList()));
+			return;
+		}
 		if (!"users".equals(propertyName)) {
 			super.addCreateDbObjectCollection(propertyName, sc, sqlList);
 			return;

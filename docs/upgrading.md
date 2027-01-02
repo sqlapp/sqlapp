@@ -20,6 +20,7 @@ reported as a difference.
 - CREATE of an H2 or HSQLDB Catalog no longer generates `INFORMATION_SCHEMA`, `SYSTEM_LOBS` and the privileges on their
   objects. They are still read. For HSQLDB it also leaves out the rights that an owner has without a GRANT.
 - CREATE of the schema `PUBLIC` is `CREATE SCHEMA IF NOT EXISTS` for H2 and is left out for HSQLDB.
+- CREATE of an H2 Catalog generates all schemas first and then the objects of all schemas by kind.
 - An HSQLDB schema whose owner is not an administrator now has the owner in the specific `SCHEMA_OWNER`, and its CREATE
   ends with `AUTHORIZATION`. The owner must exist in the target.
 
