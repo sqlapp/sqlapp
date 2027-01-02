@@ -22,6 +22,7 @@ package dev.sqlapp.data.db.dialect.postgres;
 import static dev.sqlapp.util.CommonUtils.LEN_1GB;
 import static dev.sqlapp.util.CommonUtils.isEmpty;
 
+import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -35,6 +36,7 @@ import dev.sqlapp.data.db.datatype.util.ColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.LengthColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.PrecisionColumnTypeMatcher;
 import dev.sqlapp.data.db.datatype.util.RegexColumnTypeMatcher;
+import dev.sqlapp.data.db.datatype.util.TypeInformation;
 import dev.sqlapp.data.db.dialect.DefaultCase;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.ColumnMigration;
@@ -249,6 +251,15 @@ public class Postgres extends Dialect {
 		return matched;
 	}
 
+	/** The catalog names CHAR(n) bpchar too and states the length apart from the name. */
+	@Override
+	public Optional<TypeInformation> matchDbType(final DataType dataType, final String productDataType,
+			final Long lengthOrPrecision, final Integer scale) {
+		final boolean limited = lengthOrPrecision != null && lengthOrPrecision <= MAX_CHARACTER_LENGTH
+				&& "bpchar".equalsIgnoreCase(productDataType);
+		return super.matchDbType(dataType, limited ? "CHAR" : productDataType, lengthOrPrecision, scale);
+	}
+
 	/**
 	 * データ型の登録
 	 */
@@ -263,7 +274,12 @@ public class Postgres extends Dialect {
 		});
 		// CHAR
 		getDbDataTypes().addChar(MAX_CHARACTER_LENGTH, type -> {
-			type.setColumnTypeMatcher(new LengthColumnTypeMatcher("(CHAR(ACTER)?|BPCHAR)", ""));
+			type.setColumnTypeMatcher(new LengthColumnTypeMatcher("(CHAR(ACTER)?|BPCHAR(?=\\s*\\())", ""));
+			enableArray(type);
+		});
+		// BPCHAR without a length is not CHAR(1): it holds blank-padded text of any length.
+		getDbDataTypes().addChar("BPCHAR", LEN_1GB, type -> {
+			type.setCreateFormat("BPCHAR").setFixedLength(true).setDefaultLength(LEN_1GB);
 			enableArray(type);
 		});
 		// VARCHAR

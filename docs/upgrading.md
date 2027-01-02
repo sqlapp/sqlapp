@@ -662,6 +662,13 @@ are two routines and DDL recreates the declared type. Export schemas that use it
 again: an old XML file states `CHAR`. Conversion to another database does not replace
 the type; change such a column to `CHAR(1)` first.
 
+PostgreSQL `bpchar` without a length is no longer read as `CHAR(1)`. It is now `CHAR`
+with the type name `BPCHAR` and the length 1073741824, as `TEXT` is for `VARCHAR`, and
+DDL writes `BPCHAR`. This applies to columns, domains, attributes and arrays, and to a
+type name `bpchar` written by hand; `bpchar(n)` stays `CHAR(n)`. Export such schemas
+again: an old XML file states the length 1, and a table made from it refuses longer
+values.
+
 ## Named-type references and SQL comment execution
 
 - **`SqlType.COMMENT` operations are no longer executed against JDBC.**

@@ -32,6 +32,41 @@ class Postgres160Test {
 
 	Dialect dialect = DialectResolver.getInstance().getDialect("Postgres", 16, 0, 0);
 
+	/** character is character(1), but bpchar without a length has no limit. */
+	@Test
+	void testBpcharWithoutLengthIsUnlimited() {
+		Column column = createColumn("colName");
+		column.setDataTypeName("bpchar");
+		assertEquals(DataType.CHAR, column.getDataType());
+		assertEquals("BPCHAR", column.getDataTypeName());
+		assertEquals(1073741824L, column.getLength().longValue());
+		assertEquals("BPCHAR", definition(column));
+		column = createColumn("colName");
+		column.setDataTypeName("bpchar[]");
+		assertEquals(1, column.getArrayDimension());
+		assertEquals("BPCHAR[]", definition(column));
+		for (String type : new String[] { "bpchar(5)", "BPCHAR (5)", "character(5)" }) {
+			column = createColumn("colName");
+			column.setDataTypeName(type);
+			assertEquals("CHAR(5)", definition(column), type);
+		}
+		column = createColumn("colName");
+		dialect.setDbType("bpchar", 5L, null, column);
+		assertEquals("CHAR(5)", definition(column));
+		assertEquals(null, column.getDataTypeName());
+		column = createColumn("colName");
+		column.setDataTypeName("character");
+		assertEquals("CHAR(1)", definition(column));
+		column = createColumn("colName");
+		column.setDataType(DataType.CHAR);
+		assertEquals("CHAR(1)", definition(column));
+	}
+
+	private String definition(Column column) {
+		return new dev.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder(dialect).columnType(column).toString()
+				.trim();
+	}
+
 	/** Only the quotes tell the one-byte type "char" from character. */
 	@Test
 	void testQuotedCharIsATypeOfItsOwn() {

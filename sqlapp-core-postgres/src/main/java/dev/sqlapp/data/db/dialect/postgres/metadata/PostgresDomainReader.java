@@ -92,6 +92,10 @@ public class PostgresDomainReader extends DomainReader {
 		String intervalTypeName = getString(rs, "interval_type_name");
 		productDataType = notEmpty(intervalTypeName, productDataType);
 		Long maxLength = getLong(rs, "max_length");
+		if (maxLength == null && "character".equals(productDataType)) {
+			// format_type without a modifier names bpchar character, which is character(1).
+			productDataType = "bpchar";
+		}
 		Long numericPrecision = getLong(rs, "numeric_precision");
 		Integer numericScale = getInteger(rs, "numeric_scale");
 		Integer datetimeScale = getInteger(rs, "datetime_scale");
