@@ -19,6 +19,80 @@ import dev.sqlapp.data.db.slowquery.StatementTextStatus;
 
 class ClickHouseAccessExtensionDockerTest extends ClickHouseDockerTestSupport {
 	@Test
+	void recreatesNamedAccessObjectGrantsOnBothVersions() throws Exception {
+		for (String url : new String[] { sourceUrl(), peerUrl() }) {
+			try (var connection = DriverManager.getConnection(url, "default", ""); var statement = connection.createStatement()) {
+				var dialect = DialectResolver.getInstance().getDialect(connection);
+				var registry = dialect.createSqlFactoryRegistry();
+				String source = "sqlapp_test_parameter_grant", copy = "sqlapp_test_parameter_copy", restricted = "sqlapp_test_parameter_user";
+				try {
+					statement.execute("CREATE ROLE " + source + ", " + copy);
+					for (String scope : List.of("TABLE ENGINE ON TinyLog", "TABLE ENGINE ON Memory",
+							"NAMED COLLECTION ON `quoted collection`", "NAMED COLLECTION ON `literal*name`",
+							"NAMED COLLECTION ON `quote``name`", "CREATE NAMED COLLECTION ON *",
+							"ALTER NAMED COLLECTION ON `alter collection`", "DROP NAMED COLLECTION ON `drop collection`",
+							"SHOW NAMED COLLECTIONS ON `show collection`"))
+						statement.execute("GRANT " + scope + " TO " + source + " WITH GRANT OPTION");
+					// Default fixture administrators intentionally lack secret visibility.
+					for (String type : List.of("SHOW NAMED COLLECTIONS SECRETS", "NAMED COLLECTION ADMIN")) {
+						var secretGrant = new dev.sqlapp.data.schemas.ObjectPrivilege().setHierarchy(false)
+								.setPrivilege(type).setObjectName("secret collection").setGranteeName(copy);
+						var denied = assertThrows(SQLException.class, () -> statement.execute(registry.createSql(secretGrant, SqlType.CREATE).getFirst().getSqlText()));
+						assertTrue(denied.getMessage().contains("Not enough privileges"));
+					}
+					var reader = dialect.getCatalogReader().getObjectPrivilegeReader();
+					var exported = reader.getAllFull(connection).stream().filter(g -> source.equals(g.getGranteeName())).toList();
+					assertEquals(9, exported.size());
+					assertEquals(2, exported.stream().filter(g -> "TABLE ENGINE".equals(g.getPrivilege())).count());
+					for (var grant : exported) {
+						dev.sqlapp.data.schemas.ObjectPrivilege restored = dev.sqlapp.data.schemas.SchemaUtils.readXml(new java.io.StringReader(grant.asXml()));
+						assertEquals(grant, restored);
+						restored.setGranteeName(copy);
+						statement.execute(registry.createSql(restored, SqlType.CREATE).getFirst().getSqlText());
+					}
+					assertEquals(grantDefinitions(statement, source, copy), grantDefinitions(statement, copy, copy));
+					statement.execute("REVOKE GRANT OPTION FOR NAMED COLLECTION ON `literal*name` FROM " + source);
+					var optionRevoke = exported.stream().filter(g -> "literal*name".equals(g.getObjectName())).findFirst().orElseThrow().clone();
+					optionRevoke.setGranteeName(copy).setState(dev.sqlapp.data.schemas.PrivilegeState.Revoke).setGrantable(true);
+					statement.execute(registry.createSql(optionRevoke, SqlType.CREATE).getFirst().getSqlText());
+					assertEquals(grantDefinitions(statement, source, copy), grantDefinitions(statement, copy, copy));
+					reader.setObjectName("literal*name");
+					var filtered = reader.getAllFull(connection).stream().filter(g -> source.equals(g.getGranteeName())).toList();
+					assertEquals(1, filtered.size());
+					assertEquals("literal*name", filtered.getFirst().getObjectName());
+					reader.setObjectName(null);
+					statement.execute("GRANT TABLE ENGINE ON * TO " + source);
+					statement.execute("REVOKE TABLE ENGINE ON Memory FROM " + source);
+					statement.execute("DROP ROLE " + copy);
+					statement.execute("CREATE ROLE " + copy);
+					var revoked = reader.getAllFull(connection).stream().filter(g -> source.equals(g.getGranteeName())).toList();
+					assertTrue(revoked.stream().anyMatch(g -> g.getState() == dev.sqlapp.data.schemas.PrivilegeState.Revoke));
+					for (var grant : revoked) {
+						grant.setGranteeName(copy);
+						statement.execute(registry.createSql(grant, SqlType.CREATE).getFirst().getSqlText());
+					}
+					assertEquals(grantDefinitions(statement, source, copy), grantDefinitions(statement, copy, copy));
+					statement.execute(registry.createSql(new User(restricted).setPassword("fixture-password"), SqlType.CREATE).getFirst().getSqlText());
+					try (var limited = DriverManager.getConnection(url, restricted, "fixture-password"); var request = limited.createStatement()) {
+						assertThrows(SQLException.class, () -> request.execute("GRANT TABLE ENGINE ON Memory TO " + copy));
+					}
+				} finally {
+					statement.execute("DROP USER IF EXISTS " + restricted);
+					statement.execute("DROP ROLE IF EXISTS " + source + ", " + copy);
+				}
+			}
+		}
+	}
+
+	private static java.util.Set<String> grantDefinitions(java.sql.Statement statement, String role, String recipient) throws SQLException {
+		var result = new java.util.HashSet<String>();
+		try (var rows = statement.executeQuery("SHOW GRANTS FOR " + role)) {
+			while (rows.next()) result.add(rows.getString(1).replace(" TO " + role, " TO " + recipient).replace(" FROM " + role, " FROM " + recipient));
+		}
+		return result;
+	}
+
+	@Test
 	void restoresHostPoliciesAndDefaultDatabaseOnBothVersions() throws Exception {
 		for (String url : new String[] { sourceUrl(), peerUrl() }) {
 			try (var connection = DriverManager.getConnection(url, "default", ""); var statement = connection.createStatement()) {

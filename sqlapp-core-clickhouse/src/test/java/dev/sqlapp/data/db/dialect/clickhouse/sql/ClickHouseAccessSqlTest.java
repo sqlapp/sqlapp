@@ -13,6 +13,27 @@ import dev.sqlapp.data.schemas.PrivilegeState;
 
 class ClickHouseAccessSqlTest {
 	@Test
+	void rendersSingleAccessObjectsWithoutInventingDatabaseScopes() {
+		var registry = DialectHolder.clickhouse248.createSqlFactoryRegistry();
+		for (String action : java.util.List.of("TABLE ENGINE", "NAMED COLLECTION", "CREATE NAMED COLLECTION", "ALTER NAMED COLLECTION",
+				"DROP NAMED COLLECTION", "SHOW NAMED COLLECTIONS", "SHOW NAMED COLLECTIONS SECRETS", "NAMED COLLECTION ADMIN")) {
+			var privilege = new ObjectPrivilege().setPrivilege(action).setGranteeName("reader").setHierarchy(false).setObjectName("quoted* name");
+			assertTrue(registry.createSql(privilege, SqlType.CREATE).getFirst().getSqlText().contains(" ON `quoted* name` TO "));
+			privilege.getSpecifics().put("clickhouse.access_object", "conflicting");
+			assertThrows(IllegalArgumentException.class, () -> registry.createSql(privilege, SqlType.CREATE));
+			privilege.getSpecifics().clear();
+			privilege.setObjectName(null);
+			assertThrows(IllegalArgumentException.class, () -> registry.createSql(privilege, SqlType.CREATE));
+			privilege.getSpecifics().put("clickhouse.table_wildcard", "1");
+			assertTrue(registry.createSql(privilege, SqlType.CREATE).getFirst().getSqlText().contains(" ON * TO "));
+			privilege.setState(PrivilegeState.Revoke).setGrantable(true);
+			assertTrue(registry.createSql(privilege, SqlType.CREATE).getFirst().getSqlText().startsWith("REVOKE GRANT OPTION FOR "));
+			privilege.setSchemaName("wrong_database");
+			assertThrows(IllegalArgumentException.class, () -> registry.createSql(privilege, SqlType.CREATE));
+		}
+	}
+
+	@Test
 	void prefixGrantsRequire2410AndKeepThePrefixAxis() {
 		var privilege = new ObjectPrivilege().setPrivilege("SELECT").setGranteeName("reader")
 				.setSchemaName("db").setObjectName("prefix quoted").setHierarchy(false);

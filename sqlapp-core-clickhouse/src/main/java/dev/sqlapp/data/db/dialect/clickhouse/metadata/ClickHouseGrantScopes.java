@@ -7,20 +7,29 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
+import dev.sqlapp.data.schemas.PrivilegeState;
+import dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseAccessObjects;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseSqlBuilder;
 
-/** Older system.grants omits the prefix flag; bulk SHOW GRANTS disambiguates it. */
+/** Bulk SHOW GRANTS recovers prefix flags and access-object names missing from older catalogs. */
 final class ClickHouseGrantScopes {
 	record Scope(String grantee, String database, String table) { }
+	record Details(Set<Scope> prefixes, List<ObjectPrivilege> accessObjects) { }
 	private record Token(String text, boolean quoted) { }
 	private ClickHouseGrantScopes() { }
 
 	static Set<Scope> prefixes(Connection connection, Dialect dialect, List<String> grantees) {
+		return read(connection, dialect, grantees).prefixes();
+	}
+
+	static Details read(Connection connection, Dialect dialect, List<String> grantees) {
 		var names = grantees.stream().distinct().sorted().toList();
 		Set<Scope> result = new HashSet<>();
+		List<ObjectPrivilege> accessObjects = new ArrayList<>();
 		if (names.isEmpty())
-			return result;
+			return new Details(result, accessObjects);
 		try (var statement = connection.createStatement()) {
 			for (int start = 0; start < names.size(); start += 256) {
 				var sql = new ClickHouseSqlBuilder(dialect)._add("SHOW GRANTS FOR ").setAppendAutoSpace(false);
@@ -31,7 +40,9 @@ final class ClickHouseGrantScopes {
 				}
 				try (var rows = statement.executeQuery(sql.toString())) {
 					while (rows.next()) {
-						Scope scope = prefix(rows.getString(1));
+						String definition = rows.getString(1);
+						accessObjects.addAll(accessObjects(definition));
+						Scope scope = prefix(definition);
 						if (scope != null)
 							result.add(scope);
 					}
@@ -39,6 +50,42 @@ final class ClickHouseGrantScopes {
 			}
 		} catch (SQLException e) {
 			throw new IllegalStateException("Cannot disambiguate ClickHouse grant scopes; SHOW GRANTS access is required", e);
+		}
+		return new Details(result, accessObjects);
+	}
+
+	static List<ObjectPrivilege> accessObjects(String definition) {
+		var tokens = tokens(definition);
+		int on = -1, recipient = -1;
+		for (int i = 0; i < tokens.size(); i++) {
+			if (!tokens.get(i).quoted() && tokens.get(i).text().equals("ON")) on = i;
+			if (!tokens.get(i).quoted() && (tokens.get(i).text().equals("TO") || tokens.get(i).text().equals("FROM"))) recipient = i;
+		}
+		if (on < 0 || recipient < on || recipient + 1 >= tokens.size()) return List.of();
+		boolean revoke = tokens.getFirst().text().equals("REVOKE");
+		boolean grantOption = definition.startsWith("REVOKE GRANT OPTION FOR ") || definition.endsWith(" WITH GRANT OPTION");
+		int start = revoke && grantOption ? 4 : 1;
+		var actions = new ArrayList<String>();
+		var words = new ArrayList<String>();
+		for (int i = start; i <= on; i++) {
+			if (i == on || !tokens.get(i).quoted() && tokens.get(i).text().equals(",")) {
+				actions.add(String.join(" ", words)); words.clear();
+			} else words.add(tokens.get(i).text());
+		}
+		if (actions.stream().noneMatch(ClickHouseAccessObjects::supports)) return List.of();
+		if (actions.stream().anyMatch(action -> !ClickHouseAccessObjects.supports(action)) || recipient != on + 2)
+			throw new IllegalArgumentException("Unrecognized ClickHouse access-object grant scope");
+		Token target = tokens.get(on + 1);
+		if (target.text().isEmpty())
+			throw new IllegalArgumentException("Empty ClickHouse access-object identifier");
+		var result = new ArrayList<ObjectPrivilege>();
+		for (String action : actions) {
+			var privilege = new ObjectPrivilege().setHierarchy(false).setPrivilege(action)
+					.setGranteeName(ClickHouseAccessDefinitions.principalName(tokens.get(recipient + 1).text()))
+					.setState(revoke ? PrivilegeState.Revoke : PrivilegeState.Grant).setGrantable(grantOption);
+			ClickHouseAccessObjects.setTarget(privilege, component(target));
+			privilege.getSpecifics().put("clickhouse.is_wildcard", "0");
+			result.add(privilege);
 		}
 		return result;
 	}
@@ -86,8 +133,16 @@ final class ClickHouseGrantScopes {
 				boolean closed = false;
 				for (i++; i < sql.length(); i++) {
 					c = sql.charAt(i);
-					if (c == '\\' && i + 1 < sql.length())
-						value.append(sql.charAt(++i));
+					if (c == '\\' && i + 1 < sql.length()) {
+						char escaped = sql.charAt(++i);
+						value.append(switch (escaped) {
+							case 'n' -> '\n'; case 'r' -> '\r'; case 't' -> '\t';
+							case 'b' -> '\b'; case 'f' -> '\f'; case '0' -> '\0';
+							case 'a' -> '\u0007'; case 'v' -> '\u000b';
+							case '\\', '`', '"', '\'' -> escaped;
+							default -> throw new IllegalArgumentException("Unrecognized ClickHouse SHOW GRANTS escape");
+						});
+					}
 					else if (c == quote) {
 						if (i + 1 < sql.length() && sql.charAt(i + 1) == quote) { value.append(quote); i++; }
 						else { closed = true; i++; break; }

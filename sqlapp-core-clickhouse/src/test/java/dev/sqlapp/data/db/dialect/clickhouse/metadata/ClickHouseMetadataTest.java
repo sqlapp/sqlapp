@@ -24,6 +24,50 @@ import dev.sqlapp.jdbc.sql.node.SqlNode;
 /** Catalog fixtures; no external database is used. */
 class ClickHouseMetadataTest {
 	@Test
+	void mapsModernAccessObjectTargetsAndNullWildcardsWithOneCatalogQuery() throws Exception {
+		Fixture fixture = new Fixture();
+		for (String target : new String[] { "quoted* name", "", null }) {
+			var row = new HashMap<String, Object>();
+			row.put("grantee", "reader"); row.put("database", null); row.put("table", null);
+			row.put("access_type", "NAMED COLLECTION"); row.put("access_object", target);
+			row.put("grant_option", "1"); row.put("is_partial_revoke", "0"); row.put("is_wildcard", "0");
+			fixture.rows.add(row);
+		}
+		var reader = new ClickHouseObjectPrivilegeReader(DialectHolder.defaultDialect) {
+			@Override protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var privileges = reader.doGetAll(null, new ParametersContext(), null);
+		assertEquals(1, fixture.queries.size());
+		assertEquals("quoted* name", privileges.getFirst().getObjectName());
+		assertNull(privileges.getLast().getObjectName());
+		for (var privilege : privileges) {
+			ObjectPrivilege restored = SchemaUtils.readXml(new StringReader(privilege.asXml()));
+			assertEquals(privilege, restored);
+			assertTrue(DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(restored, SqlType.CREATE).getFirst().getSqlText().contains(" ON "));
+		}
+	}
+
+	@Test
+	void parsesAccessObjectGrantsWithoutLosingTargetsOrRevocations() throws Exception {
+		var grants = ClickHouseGrantScopes.accessObjects("GRANT CREATE NAMED COLLECTION, DROP NAMED COLLECTION ON `quoted* name` TO `quoted reader` WITH GRANT OPTION");
+		assertEquals(2, grants.size());
+		assertEquals("quoted* name", grants.getFirst().getObjectName());
+		assertTrue(grants.getFirst().isGrantable());
+		assertEquals("quoted reader", grants.getFirst().getGranteeName());
+		ObjectPrivilege restored = SchemaUtils.readXml(new StringReader(grants.getFirst().asXml()));
+		assertEquals(grants.getFirst(), restored);
+		var revoke = ClickHouseGrantScopes.accessObjects("REVOKE GRANT OPTION FOR TABLE ENGINE ON * FROM reader").getFirst();
+		assertEquals(PrivilegeState.Revoke, revoke.getState());
+		assertTrue(revoke.isGrantable());
+		assertNull(revoke.getObjectName());
+		assertEquals("1", revoke.getSpecifics().get("clickhouse.table_wildcard"));
+		assertTrue(ClickHouseGrantScopes.accessObjects("GRANT SELECT ON db.table TO reader").isEmpty());
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseGrantScopes.accessObjects("GRANT TABLE ENGINE ON db.table TO reader"));
+	}
+
+	@Test
 	void readsSkippingIndexesAndUnpopulatedProjectionsInBatches() {
 		Fixture fixture = new Fixture();
 		fixture.rows.add(Map.of("index_name", "ix", "table_schema", "db", "table_name", "t", "type_full",
@@ -265,6 +309,7 @@ class ClickHouseMetadataTest {
 		row.put("database", "db");
 		row.put("table", null);
 		row.put("access_type", "SELECT");
+		row.put("access_object", "");
 		row.put("grant_option", "1");
 		row.put("is_partial_revoke", "0");
 		row.put("is_wildcard", "1");

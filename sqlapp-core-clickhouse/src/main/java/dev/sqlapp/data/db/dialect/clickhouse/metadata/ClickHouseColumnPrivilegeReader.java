@@ -39,8 +39,10 @@ public class ClickHouseColumnPrivilegeReader extends ColumnPrivilegeReader {
 				privilege.setGranteeName(ClickHouseAccessDefinitions.principalName(rs.getString("grantee")));
 				privilege.setPrivilege(getString(rs, "access_type"));
 				for (String optional : List.of("is_wildcard", "access_object", "is_obsolete"))
-					if (rs.contains(optional))
-						privilege.getSpecifics().put("clickhouse." + optional, getString(rs, optional));
+					if (rs.contains(optional)) {
+						String value = getString(rs, optional);
+						if (value != null && !value.isEmpty()) privilege.getSpecifics().put("clickhouse." + optional, value);
+					}
 				privilege.setGrantable("1".equals(getString(rs, "grant_option")));
 				privilege.setState("1".equals(getString(rs, "is_partial_revoke")) ? PrivilegeState.Revoke : PrivilegeState.Grant);
 				privilege.getSpecifics().put("clickhouse.database_wildcard", privilege.getSchemaName() == null ? "1" : "0");
