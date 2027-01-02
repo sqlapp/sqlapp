@@ -48,7 +48,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 33 | 0 | 5 | 12 | 0 |
+| SAP HANA | 35 | 0 | 3 | 12 | 0 |
 | Informix | 38 | 1 | 2 | 8 | 1 |
 | SAP ASE | 23 | 5 | 15 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
@@ -302,7 +302,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
-| SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
+| SAP HANA | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | OK | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
@@ -328,6 +328,8 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 2026-12-30 に MariaDB の原子的テーブル置換を `OK` に更新しました。10.6.1以降で、外部キー・トリガーのない同一スキーマ内の永続・非パーティションInnoDB表を、既存の検証付きJDBC_DIRECT経路で複製・交換します。公開は表単位で、ID・DDLの楽観的検査を使うため、書き込みとDDLの外部調整が必要です。[必要権限、ジャーナル、制限](../../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
 
 Firebird のシーケンスのまとめ取りは 2.0 以降で `OK` です。1 回の `EXECUTE BLOCK` で値を取得します。キーカウンターの再設定は 3.0 以降で `OK` で、Identity 列とシーケンスが対象です。どちらも 3.0、4.0、5.0 で検証し、まとめ取りは 2.5 でも実行しました。[Firebird の対応範囲](../../sqlapp-core-firebird/README.md#sequence-blocks-and-key-counters)を参照してください。
+
+SAP HANA のキーカウンターの再設定は `OK` です。identity 列は挿入したキーに自動で追従し、シーケンスは再開始します。HANA express 2.00.088 で検証しました。[キーカウンター](../../sqlapp-core-saphana/docs/dialect.md#delta-merges-and-key-counters)を参照してください。
 
 SAP ASE のキーカウンターは `OK` です。identity 列は挿入したキーに自動で追従します。ASE 16.0 で検証しました。[identity カウンター](../../sqlapp-core-sybase/README.md#table-reorganization-and-identity-counters)を参照してください。
 
@@ -468,7 +470,7 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
 | TiDB | N/A | OK | OK | OK | N/A | N/A |
 | OceanBase (MySQL) | N/A | OK | OK | OK | N/A | N/A |
-| SAP HANA | N/A | OK | OK | TODO | N/A | N/A |
+| SAP HANA | N/A | OK | OK | OK | N/A | N/A |
 | Informix | OK | OK | OK | OK | ? | N/A |
 | SAP ASE | OK | OK | OK | OK | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
@@ -490,6 +492,8 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 SQL Serverの統計更新は2005以降のテーブル単位で `OK` です。既存の `SqlType.ANALYZE` から、既定では全既存統計の `UPDATE STATISTICS` を生成します。SQL Server用ファクトリでは個別統計/インデックス名と `FULLSCAN`・`SAMPLE`・`RESAMPLE` を任意に指定でき、指定名ごとにSQLを返します。パーティション設定やインデックス付きビューは対象外です。[対応範囲と実行方法](../../sqlapp-core-sqlserver/README.md#table-statistics)を参照してください。
 
 SQL Server の optimize は、2005 以降の行ストアインデックス再編成で `OK` です。入口は `SqlType.OPTIMIZE` で、既定では全インデックスを再編成し、任意で対象名と LOB 圧縮を指定できます。ヒープのデータページ回収、統計更新、再構築は対象外で、ネイティブの制限は実行エラーとして伝わります。[範囲とトランザクションの制限](../../sqlapp-core-sqlserver/README.md#index-reorganization)を参照してください。
+
+SAP HANA の optimize は `SqlType.OPTIMIZE` で `OK` です。カラムテーブルに `MERGE DELTA` を実行します。HANA express 2.00.088 で検証しました。[対応範囲と制限](../../sqlapp-core-saphana/docs/dialect.md#delta-merges-and-key-counters)を参照してください。
 
 SAP ASE の optimize は `SqlType.OPTIMIZE` で `OK` です。`REORG REBUILD` を実行し、`REORG COMPACT` も選べます。ASE 16.0 で検証しました。[対応範囲と制限](../../sqlapp-core-sybase/README.md#table-reorganization-and-identity-counters)を参照してください。
 
