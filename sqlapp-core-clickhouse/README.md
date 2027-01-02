@@ -8,6 +8,18 @@ application include this dialect, without bundling that driver.
 
 ## Read and recreate a database
 
+### Server settings
+
+`dialect.getCatalogReader().getSettingReader().getAllFull(connection)` reads
+node-local server configuration from `system.server_settings` in one query.
+Use `setObjectName` to select a setting. Values, descriptions and types are
+retained; `clickhouse.changed` means explicitly configured, not unequal to a
+default. Defaults are unknown on the 24.8 baseline and remain unset. This does
+not export session settings, every XML configuration section or secrets, and
+does not modify server configuration. SELECT access to the system table is
+required. Verified on Docker 24.8.14.39 and 25.8.33.6 on 2027-01-02.
+See the [server-settings reference](https://clickhouse.com/docs/reference/system-tables/server_settings).
+
 ```java
 ClickHouse dialect = (ClickHouse) DialectResolver.getInstance().getDialect(connection);
 Schema schema = dialect.readSchema(connection, "analytics");

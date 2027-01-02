@@ -131,6 +131,6 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected SettingReader newSettingReader() {
-		return null;
+		return new ClickHouseSettingReader(getDialect());
 	}
 }

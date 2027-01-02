@@ -165,6 +165,32 @@ class ClickHouseMetadataTest {
 		assertNull(schema.getTableReader().getForeignKeyConstraintReader());
 	}
 
+	@Test
+	void readsServerSettingsInOneQueryWithoutInventingDefaults() throws Exception {
+		Fixture fixture = new Fixture();
+		fixture.rows.add(Map.of("name", "max_connections", "value", "4096", "description", "connections",
+				"type", "UInt64", "changed", "1"));
+		var reader = new ClickHouseSettingReader(DialectHolder.defaultDialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		ParametersContext context = new ParametersContext();
+		context.put("settingName", List.of("max_connections"));
+		var settings = reader.doGetAll(null, context, null);
+		assertEquals(1, fixture.queries.size());
+		assertTrue(fixture.queries.getFirst().contains("system.server_settings"));
+		assertTrue(fixture.queries.getFirst().contains("name IN"));
+		Setting setting = settings.getFirst();
+		assertEquals("4096", setting.getValue());
+		assertNull(setting.getDefaultValue());
+		assertEquals("1", setting.getSpecifics().get("clickhouse.changed"));
+		Setting restored = SchemaUtils.readXml(new StringReader(setting.asXml()));
+		assertEquals(setting, restored);
+		assertInstanceOf(ClickHouseSettingReader.class, DialectHolder.defaultDialect.getCatalogReader().getSettingReader());
+	}
+
 	private static Map<String, Object> tableRow(String name) {
 		return new HashMap<>(Map.of("table_name", name, "table_schema", "db", "remarks", "table comment",
 				"create_table_query", "CREATE TABLE db." + name + " (id UInt64) ENGINE = MergeTree ORDER BY id;",
