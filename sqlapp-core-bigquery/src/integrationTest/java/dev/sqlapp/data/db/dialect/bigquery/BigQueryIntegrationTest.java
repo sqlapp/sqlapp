@@ -347,6 +347,7 @@ class BigQueryIntegrationTest {
 							+ ", c_bignum_ps BIGNUMERIC(48, 10)"
 							+ ", c_bool BOOL DEFAULT TRUE"
 							+ ", c_str STRING DEFAULT 'init'"
+							+ ", c_str_ci STRING COLLATE 'und:ci' DEFAULT 'ci'"
 							+ ", c_str_len STRING(64) NOT NULL"
 							+ ", c_bytes BYTES"
 							+ ", c_bytes_len BYTES(32)"
@@ -363,6 +364,7 @@ class BigQueryIntegrationTest {
 							+ ", c_arr_str ARRAY<STRING(32)>"
 							+ ", c_arr_num ARRAY<NUMERIC(10, 2)>"
 							+ ", c_struct STRUCT<k STRING, v INT64>"
+							+ ", c_arr_struct ARRAY<STRUCT<id INT64, name STRING>>"
 							+ ", PRIMARY KEY (c_int) NOT ENFORCED"
 							+ ") OPTIONS(description='All types source')");
 				}
@@ -372,7 +374,7 @@ class BigQueryIntegrationTest {
 				schemaReader.setSchemaName(dataset);
 				final Table readSrc = schemaReader.getAllFull(conn).get(0).getTables().get(srcName);
 				assertNotNull(readSrc, "Expected source table " + srcName);
-				assertEquals(25, readSrc.getColumns().size());
+				assertEquals(27, readSrc.getColumns().size());
 
 				// 2. Clone read metadata -> recreate as dstName using BigQueryCreateTableFactory
 				final Table clonedForDst = readSrc.clone();
@@ -398,11 +400,23 @@ class BigQueryIntegrationTest {
 					assertEquals(srcCol.isNotNull(), dstCol.isNotNull(), "NotNull mismatch: " + srcCol.getName());
 					assertEquals(srcCol.getDefaultValue(), dstCol.getDefaultValue(),
 							"Default mismatch: " + srcCol.getName());
+					assertEquals(srcCol.getCollation(), dstCol.getCollation(),
+							"Collation mismatch: " + srcCol.getName());
 					assertEquals(srcCol.getRemarks(), dstCol.getRemarks(), "Remarks mismatch: " + srcCol.getName());
 					assertEquals(resolved.createSqlBuilder().typeDefinition(srcCol).toString(),
 							resolved.createSqlBuilder().typeDefinition(dstCol).toString(),
 							"Type SQL mismatch: " + srcCol.getName());
 				}
+				assertEquals("und:ci", readDst.getColumns().get("c_str_ci").getCollation());
+
+				// Verify no-op diff between src and recreated dst produces 0 ALTER statements
+				final Table noOpTarget = readDst.clone();
+				noOpTarget.setName(srcName);
+				final var noOpDiff = readSrc.diff(noOpTarget);
+				final var noOpFactory = resolved.createSqlFactoryRegistry().getSqlFactory(noOpDiff);
+				noOpFactory.getOptions().setDecorateSchemaName(true);
+				assertTrue(noOpFactory.createDiffSql(noOpDiff).isEmpty(),
+						() -> "Expected no-op diff, got: " + noOpFactory.createDiffSql(noOpDiff));
 
 				// 4. Alter recreated table via schema diff (type widening, DROP NOT NULL, DEFAULT, remarks, ADD/DROP col)
 				final Table target = readDst.clone();
@@ -446,6 +460,130 @@ class BigQueryIntegrationTest {
 				try (Statement st = conn.createStatement()) {
 					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + dstName + "`");
 					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + srcName + "`");
+				}
+			}
+		}
+	}
+
+	@Test
+	void roundTripsPartitionedClusteredViewsAndRoutinesFromMetadata() throws Exception {
+		final String dataset = System.getenv("SQLAPP_BIGQUERY_DATASET");
+		final long suffix = System.currentTimeMillis();
+		final String partSrc = "sqlapp_it_part_src_" + suffix;
+		final String partDst = "sqlapp_it_part_dst_" + suffix;
+		final String viewSrc = "sqlapp_it_vw_src_" + suffix;
+		final String viewDst = "sqlapp_it_vw_dst_" + suffix;
+		final String mvName = "sqlapp_it_mv_rt_" + suffix;
+		final String fnName = "sqlapp_it_fn_rt_" + suffix;
+		final String spName = "sqlapp_it_sp_rt_" + suffix;
+
+		try (Connection conn = openConnection()) {
+			final Dialect resolved = DialectResolver.getInstance().getDialect(conn);
+			try {
+				try (Statement st = conn.createStatement()) {
+					st.execute("CREATE TABLE `" + dataset + "`.`" + partSrc + "` ("
+							+ "  id INT64 NOT NULL"
+							+ ", z_region STRING NOT NULL"
+							+ ", a_tenant STRING NOT NULL"
+							+ ", created_at TIMESTAMP NOT NULL"
+							+ ") PARTITION BY DATE(created_at)"
+							+ " CLUSTER BY z_region, a_tenant"
+							+ " OPTIONS(description='Partitioned clustered source')");
+					st.execute("CREATE VIEW `" + dataset + "`.`" + viewSrc
+							+ "` OPTIONS(description='Source view') AS SELECT id, z_region FROM `" + dataset + "`.`"
+							+ partSrc + "`");
+					st.execute("CREATE MATERIALIZED VIEW `" + dataset + "`.`" + mvName
+							+ "` OPTIONS(description='RT MV') AS SELECT z_region, COUNT(*) AS cnt FROM `" + dataset
+							+ "`.`" + partSrc + "` GROUP BY z_region");
+					st.execute("CREATE FUNCTION `" + dataset + "`.`" + fnName
+							+ "`(x INT64) RETURNS STRING AS (CAST(x AS STRING))");
+					st.execute("CREATE PROCEDURE `" + dataset + "`.`" + spName
+							+ "`(IN x INT64, OUT y STRING) BEGIN SET y = CAST(x AS STRING); END");
+				}
+
+				final var schemaReader = resolved.getCatalogReader().getSchemaReader();
+				schemaReader.setSchemaName(dataset);
+				final Schema readSchema = schemaReader.getAllFull(conn).get(0);
+
+				// 1. Partitioned + multi-column clustered table metadata -> recreate
+				final Table readPart = readSchema.getTables().get(partSrc);
+				assertNotNull(readPart);
+				assertEquals("DATE(created_at)", readPart.getSpecifics().get(BigQueryCreateTableFactory.PARTITION_BY));
+				final var inspector = new dev.sqlapp.data.db.dialect.bigquery.partition.BigQueryPartitionInspector();
+				assertTrue(inspector.validateTable(readPart, List.of()).isEmpty());
+				assertEquals("DATE(created_at)", inspector.partitionExpression(readPart));
+
+				final Table clonePart = readPart.clone();
+				clonePart.setName(partDst);
+				clonePart.setDefinition((String) null);
+				executeDdl(conn, resolved, clonePart);
+
+				// 2. View metadata -> recreate as new name
+				final View readView = readSchema.getViews().get(viewSrc);
+				assertNotNull(readView);
+				final View cloneView = (View) readView.clone();
+				cloneView.setName(viewDst);
+				cloneView.setDefinition((String) null);
+				executeDdl(conn, resolved, cloneView);
+
+				// 3. MaterializedView / Function / Procedure metadata -> DROP & recreate from definition
+				final var readMv = readSchema.getMaterializedViews().get(mvName);
+				assertNotNull(readMv);
+				final var readFn = readSchema.getFunctions().get(fnName);
+				assertNotNull(readFn);
+				assertEquals(DataType.VARCHAR, readFn.getReturning().getDataType());
+				final var readSp = readSchema.getProcedures().get(spName);
+				assertNotNull(readSp);
+
+				try (Statement st = conn.createStatement()) {
+					st.execute("DROP MATERIALIZED VIEW `" + dataset + "`.`" + mvName + "`");
+					for (SqlOperation op : resolved.createSqlFactoryRegistry().createSql(readMv, SqlType.CREATE)) {
+						st.execute(op.getSqlText());
+					}
+					st.execute("DROP FUNCTION `" + dataset + "`.`" + fnName + "`");
+					for (SqlOperation op : resolved.createSqlFactoryRegistry().createSql(readFn, SqlType.CREATE)) {
+						st.execute(op.getSqlText());
+					}
+					st.execute("DROP PROCEDURE `" + dataset + "`.`" + spName + "`");
+					for (SqlOperation op : resolved.createSqlFactoryRegistry().createSql(readSp, SqlType.CREATE)) {
+						st.execute(op.getSqlText());
+					}
+				}
+
+				// 4. Re-read and verify all recreated objects
+				final var verifyReader = resolved.getCatalogReader().getSchemaReader();
+				verifyReader.setSchemaName(dataset);
+				final Schema verified = verifyReader.getAllFull(conn).get(0);
+				final Table verifiedPart = verified.getTables().get(partDst);
+				assertNotNull(verifiedPart);
+				assertEquals("DATE(created_at)",
+						verifiedPart.getSpecifics().get(BigQueryCreateTableFactory.PARTITION_BY));
+				assertEquals("1", verifiedPart.getColumns().get("z_region").getSpecifics()
+						.get(BigQueryColumnReader.CLUSTERING_ORDINAL_POSITION));
+				assertEquals("2", verifiedPart.getColumns().get("a_tenant").getSpecifics()
+						.get(BigQueryColumnReader.CLUSTERING_ORDINAL_POSITION));
+				assertEquals("Partitioned clustered source", verifiedPart.getRemarks());
+
+				final View verifiedView = verified.getViews().get(viewDst);
+				assertNotNull(verifiedView);
+				assertEquals("Source view", verifiedView.getRemarks());
+				assertTrue(String.join("\n", verifiedView.getStatement()).contains(partSrc));
+
+				assertNotNull(verified.getMaterializedViews().get(mvName));
+				assertEquals("RT MV", verified.getMaterializedViews().get(mvName).getRemarks());
+				assertNotNull(verified.getFunctions().get(fnName));
+				assertEquals(DataType.VARCHAR, verified.getFunctions().get(fnName).getReturning().getDataType());
+				assertNotNull(verified.getProcedures().get(spName));
+				assertEquals(2, verified.getProcedures().get(spName).getArguments().size());
+			} finally {
+				try (Statement st = conn.createStatement()) {
+					st.execute("DROP PROCEDURE IF EXISTS `" + dataset + "`.`" + spName + "`");
+					st.execute("DROP FUNCTION IF EXISTS `" + dataset + "`.`" + fnName + "`");
+					st.execute("DROP MATERIALIZED VIEW IF EXISTS `" + dataset + "`.`" + mvName + "`");
+					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + viewDst + "`");
+					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + viewSrc + "`");
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + partDst + "`");
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + partSrc + "`");
 				}
 			}
 		}

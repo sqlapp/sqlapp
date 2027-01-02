@@ -42,6 +42,9 @@ public class BigQueryAlterTableFactory extends AbstractAlterTableFactory<BigQuer
 			final Constraint originalConstraint, final Constraint constraint, final DbObjectDifference diff,
 			final List<SqlOperation> result) {
 		if (constraint instanceof UniqueConstraint uc && uc.isPrimaryKey() && !uc.getColumns().isEmpty()) {
+			if (hasSamePrimaryKeyColumns(originalTable, table)) {
+				return;
+			}
 			final BigQuerySqlBuilder builder = createSqlBuilder();
 			builder.alter().table().name(table, getOptions().isDecorateSchemaName())
 					.space().add().space()._add("PRIMARY KEY (");
@@ -96,6 +99,9 @@ public class BigQueryAlterTableFactory extends AbstractAlterTableFactory<BigQuer
 			final Constraint originalConstraint, final Constraint constraint, final DbObjectDifference diff,
 			final List<SqlOperation> result) {
 		if (originalConstraint instanceof UniqueConstraint uc && uc.isPrimaryKey()) {
+			if (hasSamePrimaryKeyColumns(originalTable, table)) {
+				return;
+			}
 			final BigQuerySqlBuilder builder = createSqlBuilder();
 			builder.alter().table().name(table, getOptions().isDecorateSchemaName())
 					.space().drop().space()._add("PRIMARY KEY").ifExists(getOptions().isDropIfExists());
@@ -107,6 +113,23 @@ public class BigQueryAlterTableFactory extends AbstractAlterTableFactory<BigQuer
 					.space()._add(getDialect().quote(fk.getName()));
 			add(result, createOperation(builder.toString(), SqlType.ALTER, fk));
 		}
+	}
+
+	private static boolean hasSamePrimaryKeyColumns(final Table originalTable, final Table table) {
+		if (originalTable == null || table == null) {
+			return false;
+		}
+		final UniqueConstraint origPk = originalTable.getConstraints().getPrimaryKeyConstraint();
+		final UniqueConstraint targetPk = table.getConstraints().getPrimaryKeyConstraint();
+		if (origPk == null || targetPk == null || origPk.getColumns().size() != targetPk.getColumns().size()) {
+			return false;
+		}
+		for (int i = 0; i < origPk.getColumns().size(); i++) {
+			if (!Objects.equals(origPk.getColumns().get(i).getName(), targetPk.getColumns().get(i).getName())) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	@Override

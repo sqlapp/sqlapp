@@ -115,6 +115,9 @@ public class BigQuerySqlBuilder extends AbstractSqlBuilder<BigQuerySqlBuilder> {
 	@Override
 	public BigQuerySqlBuilder definition(final Column column, final boolean withRemarks) {
 		typeDefinition(column);
+		if (!CommonUtils.isEmpty(column.getCollation())) {
+			space()._add("COLLATE ").sqlChar(column.getCollation());
+		}
 		if (!CommonUtils.isEmpty(column.getDefaultValue())) {
 			space().default_().space()._add(column.getDefaultValue());
 		}

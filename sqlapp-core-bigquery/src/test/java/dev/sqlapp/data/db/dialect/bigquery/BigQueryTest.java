@@ -95,6 +95,11 @@ class BigQueryTest {
 		final Table arrAfter = arrBefore.clone();
 		arrAfter.getColumns().get("tags").setNotNull(false);
 		assertEquals(0, dialect.createSqlFactoryRegistry().createSql(arrBefore.diff(arrAfter)).size());
+
+		final Column ciCol = new Column("name").setDataType(DataType.VARCHAR).setCollation("und:ci")
+				.setDefaultValue("'a'").setNotNull(true);
+		assertEquals("STRING COLLATE 'und:ci' DEFAULT 'a' NOT NULL",
+				dialect.createSqlBuilder().definition(ciCol, true).toString());
 	}
 
 	private void assertType(final String dbType, final DataType expectedType, final int expectedDim,
@@ -279,6 +284,14 @@ class BigQueryTest {
 		final List<SqlOperation> addPkOps = dialect.createSqlFactoryRegistry().createSql(dropPk.diff(before));
 		final String addPkSql = String.join("\n", addPkOps.stream().map(SqlOperation::getSqlText).toList());
 		assertTrue(addPkSql.contains("ADD PRIMARY KEY (`id`) NOT ENFORCED"), addPkSql);
+
+		// BigQuery synthesizes '<table_name>.pk$'; PK name-only diff on identical columns must be a no-op
+		final Table samePkDifferentName = before.clone();
+		samePkDifferentName.getConstraints().clear();
+		final UniqueConstraint renamedPk = new UniqueConstraint("old_items.pk$", true);
+		renamedPk.getColumns().add(samePkDifferentName.getColumns().get("id"));
+		samePkDifferentName.getConstraints().add(renamedPk);
+		assertEquals(0, dialect.createSqlFactoryRegistry().createSql(before.diff(samePkDifferentName)).size());
 	}
 
 	@Test

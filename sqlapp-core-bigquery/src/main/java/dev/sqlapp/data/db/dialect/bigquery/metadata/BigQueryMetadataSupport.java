@@ -273,23 +273,36 @@ final class BigQueryMetadataSupport {
 						arg.setDirection(ParameterDirection.Input);
 					}
 					final String dataType = rs.getString("data_type");
-					if (!CommonUtils.isEmpty(dataType)) {
-						final String trimmed = dataType.trim();
-						final String upper = trimmed.toUpperCase(Locale.ROOT);
-						if (upper.startsWith("STRUCT<")) {
-							arg.setDataType(DataType.STRUCT);
-							arg.setDataTypeName(trimmed);
-						} else if (upper.startsWith("ARRAY<STRUCT<")) {
-							arg.setDataType(DataType.STRUCT);
-							arg.setArrayDimension(1);
-							arg.setDataTypeName(trimmed);
-						} else {
-							dialect.setDbType(trimmed, null, null, arg);
-						}
-					}
+					applyRoutineDataType(dialect, arg, dataType);
 					routine.getArguments().add(arg);
 				}
 			}
+		}
+	}
+
+	static void applyRoutineDataType(final Dialect dialect,
+			final dev.sqlapp.data.schemas.properties.DataTypeSetProperties<?> target, final String productDataType) {
+		if (CommonUtils.isEmpty(productDataType)) {
+			return;
+		}
+		final String trimmed = productDataType.trim();
+		final String upper = trimmed.toUpperCase(Locale.ROOT);
+		if (upper.startsWith("STRUCT<")) {
+			target.setDataType(DataType.STRUCT);
+			target.setDataTypeName(trimmed);
+		} else if (upper.startsWith("ARRAY<STRUCT<")) {
+			target.setDataType(DataType.STRUCT);
+			target.setArrayDimension(1);
+			target.setDataTypeName(trimmed);
+		} else if (upper.startsWith("RANGE<")) {
+			target.setDataType(DataType.OTHER);
+			target.setDataTypeName(trimmed);
+		} else if (upper.startsWith("ARRAY<RANGE<")) {
+			target.setDataType(DataType.OTHER);
+			target.setArrayDimension(1);
+			target.setDataTypeName(trimmed);
+		} else {
+			dialect.setDbType(trimmed, null, null, target);
 		}
 	}
 }

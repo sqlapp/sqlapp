@@ -24,10 +24,13 @@ DDL. A generated-SQL test does not establish that a real DB accepts the SQL.
   and composite/nested types (`ARRAY<...>`, `STRUCT<...>`, `RANGE<...>`, etc.).
   Ensure `DbDataType` default precision/scale are not silently emitted for
   unbounded types, that `Column.setDataTypeName` normalization does not strip
-  required whitespace/syntax from composite types, and that catalog-vs-DDL
-  nullability or modifier asymmetries (such as catalog-reported `NOT NULL` on
-  `ARRAY` columns where DDL rejects `NOT NULL` or `ALTER COLUMN DROP/SET NOT NULL`)
-  do not break `CREATE`, `ALTER`, or no-op `diff()`.
+  required whitespace/syntax from composite types, that column modifiers read by
+  the reader (such as `collation`, defaults, and remarks) are actually emitted
+  by the DDL builder, and that catalog-vs-DDL nullability or modifier
+  asymmetries (such as catalog-reported `NOT NULL` on `ARRAY` columns where DDL
+  rejects `NOT NULL` or `ALTER COLUMN DROP/SET NOT NULL`) and engine-synthesized
+  constraint names (such as unnamed `PRIMARY KEY`) do not break `CREATE`,
+  `ALTER`, or no-op `diff()`.
 
 ## Routine identity and argument order
 

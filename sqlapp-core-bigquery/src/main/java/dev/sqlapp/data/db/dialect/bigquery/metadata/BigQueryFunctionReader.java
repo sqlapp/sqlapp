@@ -75,6 +75,10 @@ public class BigQueryFunctionReader extends FunctionReader {
 					fn.setCatalogName(rs.getString("routine_catalog"));
 					fn.setSchemaName(rs.getString("routine_schema"));
 					fn.setSpecificName(rs.getString("specific_name"));
+					final String returnType = rs.getString("data_type");
+					if (!CommonUtils.isEmpty(returnType)) {
+						BigQueryMetadataSupport.applyRoutineDataType(getDialect(), fn.getReturning(), returnType);
+					}
 					final String body = rs.getString("routine_definition");
 					if (!CommonUtils.isEmpty(body)) {
 						fn.setStatement(body);
