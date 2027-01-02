@@ -2,13 +2,16 @@
 package dev.sqlapp.data.db.dialect.postgres.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.StringReader;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.DbCommonObject;
@@ -112,5 +115,41 @@ class PostgresOperatorFactoryTest {
 		operatorClass.getOperatorFamilies().add(distance);
 		assertEquals("CREATEOPERATORCLASSopsFORTYPEINTUSINGGISTFAMILYother.\"Myfamily\"AS"
 				+ "OPERATOR15pg_catalog.<->FORORDERBYpg_catalog.float_ops", sql(operatorClass, SqlType.CREATE, false));
+	}
+
+	@Test
+	void changedOperatorClassKeepsTheClassWhenMembersAreOnlyAdded() {
+		Schema original = new Schema("app");
+		original.setDialect(dialect);
+		OperatorClass operatorClass = new OperatorClass("ops");
+		original.getOperatorClasses().add(operatorClass);
+		operatorClass.setDataTypeName("int4");
+		operatorClass.setIndexType("btree");
+		operatorClass.getOperatorFamilies().add(member(1, "<"));
+		Schema more = original.clone();
+		more.setDialect(dialect);
+		more.getOperatorClasses().get("ops").getOperatorFamilies().add(member(3, "="));
+		assertEquals(List.of("ALTER OPERATOR FAMILY app.ops USING BTREE ADD OPERATOR 3 pg_catalog.= (INT, INT)"),
+				alter(original, more));
+		assertEquals(List.of(), alter(original, original.clone()));
+
+		List<String> replaced = alter(more, original);
+		assertEquals(3, replaced.size(), replaced.toString());
+		assertTrue(replaced.get(0).startsWith("DROP OPERATOR CLASS"), replaced.get(0));
+		assertTrue(replaced.get(1).startsWith("DO '"), replaced.get(1));
+		assertTrue(replaced.get(2).startsWith("CREATE OPERATOR CLASS"), replaced.get(2));
+	}
+
+	private static OperatorFamily member(int strategy, String operator) {
+		OperatorFamily member = new OperatorFamily().setStrategyNumber(strategy);
+		member.setOperatorName(operator).setOperatorSchemaName("pg_catalog");
+		return member;
+	}
+
+	private List<String> alter(Schema original, Schema target) {
+		var registry = dialect.createSqlFactoryRegistry();
+		registry.getOptions().setDecorateSchemaName(true);
+		SqlFactory<Schema> factory = registry.getSqlFactory(original, SqlType.ALTER);
+		return factory.createDiffSql(original.diff(target)).stream().map(o -> o.getSqlText().strip()).toList();
 	}
 }

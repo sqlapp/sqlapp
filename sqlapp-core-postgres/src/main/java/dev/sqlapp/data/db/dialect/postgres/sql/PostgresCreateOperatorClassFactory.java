@@ -55,47 +55,13 @@ public class PostgresCreateOperatorClassFactory extends AbstractCreateOperatorCl
 	}
 
 	protected void addCreateObject(final OperatorClass obj, PostgresSqlBuilder builder) {
-		builder.create()._class();
-		builder.name(obj, this.getOptions().isDecorateSchemaName());
-		if (obj.isDefault()) {
-			builder.default_();
-		}
-		builder.for_().type().space();
-		PostgresCreateOperatorFactory.addType(obj, builder);
-		builder.using().space()._add(indexMethod(obj));
-		String family = obj.getSpecifics().get(OPERATOR_FAMILY);
-		if (family != null) {
-			builder._add(" FAMILY ");
-			addSchemaName(obj, obj.getSpecifics().get(OPERATOR_FAMILY_SCHEMA), builder);
-			builder._add(getDialect().quote(family));
-		}
+		addHeader(obj, builder);
 		builder.as();
 		builder.appendIndent(+1);
 		boolean first = true;
-		for (OperatorFamily member : obj.getOperatorFamilies()) {
+		for (String member : members(obj)) {
 			first = separator(first, builder);
-			builder._add("OPERATOR ")._add(member.getStrategyNumber())._add(" ");
-			addSchemaName(obj, member.getOperatorSchemaName(), builder);
-			builder._add(member.getOperator().getName());
-			String sortFamily = member.getSpecifics().get(SORT_FAMILY);
-			addMemberTypes(member.getSpecifics().get(MEMBER_TYPES), builder);
-			if (sortFamily != null) {
-				builder._add(" FOR ORDER BY ")._add(sortFamily);
-			}
-		}
-		for (FunctionFamily member : obj.getFunctionFamilies()) {
-			first = separator(first, builder);
-			builder._add("FUNCTION ")._add(member.getSupportNumber());
-			addMemberTypes(member.getSpecifics().get(MEMBER_TYPES), builder);
-			builder._add(" ");
-			addSchemaName(obj, member.getFunctionSchemaName(), builder);
-			String name = member.getFunction().getName();
-			builder._add(getDialect().quote(name));
-			// the specific name is the name and the argument types
-			String specificName = member.getFunction().getSpecificName();
-			if (specificName != null && specificName.startsWith(name + "(")) {
-				builder._add(specificName.substring(name.length()));
-			}
+			builder._add(member);
 		}
 		String storage = obj.getSpecifics().get(STORAGE_TYPE);
 		if (storage != null) {
@@ -108,6 +74,69 @@ public class PostgresCreateOperatorClassFactory extends AbstractCreateOperatorCl
 			PostgresCreateOperatorFactory.addType(obj, builder);
 		}
 		builder.appendIndent(-1);
+	}
+
+	/** Everything before AS. */
+	void addHeader(final OperatorClass obj, PostgresSqlBuilder builder) {
+		builder.create()._class();
+		builder.name(obj, this.getOptions().isDecorateSchemaName());
+		if (obj.isDefault()) {
+			builder.default_();
+		}
+		builder.for_().type().space();
+		PostgresCreateOperatorFactory.addType(obj, builder);
+		builder.using().space()._add(indexMethod(obj));
+		if (obj.getSpecifics().get(OPERATOR_FAMILY) != null) {
+			builder._add(" FAMILY ");
+			addFamilyName(obj, builder);
+		}
+	}
+
+	/** The family of the class; the server gives it the name of the class by default. */
+	void addFamilyName(final OperatorClass obj, PostgresSqlBuilder builder) {
+		String family = obj.getSpecifics().get(OPERATOR_FAMILY);
+		addSchemaName(obj, obj.getSpecifics().get(OPERATOR_FAMILY_SCHEMA), builder);
+		builder._add(getDialect().quote(family == null ? obj.getName() : family));
+	}
+
+	List<String> members(final OperatorClass obj) {
+		List<String> result = list();
+		for (OperatorFamily member : obj.getOperatorFamilies()) {
+			result.add(operator(obj, member, member.getSpecifics().get(MEMBER_TYPES)));
+		}
+		for (FunctionFamily member : obj.getFunctionFamilies()) {
+			result.add(function(obj, member, member.getSpecifics().get(MEMBER_TYPES)));
+		}
+		return result;
+	}
+
+	String operator(OperatorClass obj, OperatorFamily member, String types) {
+		PostgresSqlBuilder builder = createSqlBuilder();
+		builder._add("OPERATOR ")._add(member.getStrategyNumber())._add(" ");
+		addSchemaName(obj, member.getOperatorSchemaName(), builder);
+		builder._add(member.getOperator().getName());
+		addMemberTypes(types, builder);
+		String sortFamily = member.getSpecifics().get(SORT_FAMILY);
+		if (sortFamily != null) {
+			builder._add(" FOR ORDER BY ")._add(sortFamily);
+		}
+		return builder.toString();
+	}
+
+	String function(OperatorClass obj, FunctionFamily member, String types) {
+		PostgresSqlBuilder builder = createSqlBuilder();
+		builder._add("FUNCTION ")._add(member.getSupportNumber());
+		addMemberTypes(types, builder);
+		builder._add(" ");
+		addSchemaName(obj, member.getFunctionSchemaName(), builder);
+		String name = member.getFunction().getName();
+		builder._add(getDialect().quote(name));
+		// the specific name is the name and the argument types
+		String specificName = member.getFunction().getSpecificName();
+		if (specificName != null && specificName.startsWith(name + "(")) {
+			builder._add(specificName.substring(name.length()));
+		}
+		return builder.toString();
 	}
 
 	static String indexMethod(OperatorClass obj) {

@@ -131,7 +131,7 @@ public final class PostgresFamilyOperatorAssertions {
 			List<String> families = rows(statement, FAMILIES);
 			assertEquals(8, classes.size(), classes.toString());
 			assertEquals(7, families.size(), families.toString());
-			Catalog full = SchemaUtils.readXml(new StringReader(read(connection).asXml()));
+			Catalog full = SchemaUtils.readXml(new StringReader(read(connection, CLASS_SCHEMAS).asXml()));
 			for (String name : List.of("i4", "i8")) {
 				var operatorClass = full.getSchemas().get("shared").getOperatorClasses().get(name);
 				assertEquals(5, operatorClass.getOperatorFamilies().size(), name);
@@ -157,7 +157,7 @@ public final class PostgresFamilyOperatorAssertions {
 			execute(statement, alter.createDiffSql(empty.diff(full)));
 			assertEquals(classes, rows(statement, CLASSES));
 			assertEquals(families, rows(statement, FAMILIES));
-			Catalog reread = read(connection);
+			Catalog reread = read(connection, CLASS_SCHEMAS);
 			for (String name : CLASS_SCHEMAS) {
 				Schema schema = reread.getSchemas().get(name);
 				assertEquals(PostgresSchemaObjects.get(full.getSchemas().get(name)), PostgresSchemaObjects.get(schema));
@@ -166,6 +166,8 @@ public final class PostgresFamilyOperatorAssertions {
 							schema.getOperatorClasses().get(operatorClass.getName()).getSpecifics());
 				}
 			}
+
+			verifyAlter(connection, statement, alter, reread, classes, families);
 
 			// the schema CREATE
 			for (String name : CLASS_SCHEMAS.reversed()) {
@@ -178,6 +180,48 @@ public final class PostgresFamilyOperatorAssertions {
 			}
 			assertEquals(classes, rows(statement, CLASSES));
 			assertEquals(families, rows(statement, FAMILIES));
+		}
+	}
+
+	/** Changes classes on the server and lets the differences undo and repeat the changes. */
+	private static void verifyAlter(Connection connection, Statement statement, SqlFactory<Catalog> alter,
+			Catalog original, List<String> classes, List<String> families) throws SQLException {
+		Catalog fewer = original.clone();
+		Schema app = fewer.getSchemas().get("app");
+		// one operator less; GiST keeps most members in the family on PostgreSQL 14 and later
+		for (String name : List.of("int_ops", "point_ops", "array_ops")) {
+			app.getOperatorClasses().get(name).getOperatorFamilies().remove(0);
+		}
+		fewer.getSchemas().get("Odd s").getOperatorClasses().get("Mood ops").setDefault(false);
+		List<SqlOperation> operations = alter.createDiffSql(original.diff(fewer));
+		assertEquals(4, operations.stream().filter(o -> o.getSqlText().startsWith("DO ")).count());
+		execute(statement, operations);
+		assertEquals(classes.stream().map(row -> row.contains("Mood ops") ? row.replace("|t|", "|f|") : row).toList(),
+				rows(statement, CLASSES));
+		Catalog actual = read(connection, CLASS_SCHEMAS);
+		assertClasses(fewer, actual);
+
+		// int_ops and point_ops only get a member with the input type, so the class stays
+		operations = alter.createDiffSql(actual.diff(original));
+		assertEquals(2, operations.stream().filter(o -> o.getSqlText().startsWith("ALTER OPERATOR FAMILY")).count(),
+				operations.stream().map(SqlOperation::getSqlText).toList().toString());
+		// YugabyteDB has btree indexes only on temporary tables
+		statement.execute("CREATE TEMPORARY TABLE indexed (id int)");
+		statement.execute("CREATE INDEX indexed_id ON indexed USING btree (id app.int_ops)");
+		execute(statement, operations);
+		statement.execute("DROP TABLE indexed");
+		assertEquals(classes, rows(statement, CLASSES));
+		assertEquals(families, rows(statement, FAMILIES));
+		assertClasses(original, read(connection, CLASS_SCHEMAS));
+	}
+
+	private static void assertClasses(Catalog expected, Catalog actual) {
+		for (String name : CLASS_SCHEMAS) {
+			for (var operatorClass : expected.getSchemas().get(name).getOperatorClasses()) {
+				var other = actual.getSchemas().get(name).getOperatorClasses().get(operatorClass.getName());
+				assertEquals(operatorClass.getOperatorFamilies(), other.getOperatorFamilies(), operatorClass.getName());
+				assertEquals(operatorClass.getFunctionFamilies(), other.getFunctionFamilies(), operatorClass.getName());
+			}
 		}
 	}
 
@@ -195,7 +239,7 @@ public final class PostgresFamilyOperatorAssertions {
 	private static void recreate(Connection connection, Statement statement, int count) throws Exception {
 		List<String> before = rows(statement, OPERATORS);
 		assertEquals(count, before.size(), before.toString());
-		Catalog catalog = SchemaUtils.readXml(new StringReader(read(connection).asXml()));
+		Catalog catalog = SchemaUtils.readXml(new StringReader(read(connection, List.of("app", "Odd s")).asXml()));
 		SqlFactoryRegistry registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
 		registry.getOptions().setDecorateSchemaName(true);
 		for (SqlType type : List.of(SqlType.DROP, SqlType.CREATE)) {
@@ -208,11 +252,21 @@ public final class PostgresFamilyOperatorAssertions {
 		}
 	}
 
-	private static Catalog read(Connection connection) throws SQLException {
-		var reader = DialectResolver.getInstance().getDialect(connection).getCatalogReader();
-		String name = connection.getCatalog();
-		reader.setCatalogName(name);
-		return reader.getAllFull(connection).stream().filter(c -> name.equals(c.getName())).findFirst().orElseThrow();
+	/**
+	 * Only these schemas: the system schemas are large, and their overloaded functions
+	 * can share a specific name.
+	 */
+	private static Catalog read(Connection connection, List<String> schemas) throws SQLException {
+		var dialect = DialectResolver.getInstance().getDialect(connection);
+		Catalog result = new Catalog(connection.getCatalog());
+		result.setDialect(dialect);
+		for (String schema : schemas) {
+			var reader = dialect.getCatalogReader().getSchemaReader();
+			reader.setSchemaName(schema);
+			result.getSchemas().addAll(reader.getAllFull(connection));
+		}
+		assertEquals(schemas.size(), result.getSchemas().size());
+		return result;
 	}
 
 	private static List<String> rows(Statement statement, String query) throws SQLException {

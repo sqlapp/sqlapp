@@ -231,8 +231,15 @@ Schema CREATE and ALTER put functions before operators, then families, then clas
 DROP goes the other way. `DROP OPERATOR CLASS` alone leaves the family, and dropping a
 family also drops all its classes, also those in other schemas.
 
-Limits: ALTER makes no SQL for a class that exists on both sides and differs; drop and
-create it. Members that somebody added to a family of `pg_catalog` or of an extension
+PostgreSQL has no statement that changes the members of a class. When members with the
+input type are only added, ALTER adds them to the family with `ALTER OPERATOR FAMILY ...
+ADD`, and the indexes stay. Every other change drops the class and creates it again. In
+between, a `DO` block drops the members of the old class that the server left in the
+family.
+
+Limits: the server refuses to drop a class that an index uses, so a change that replaces
+the class fails then; drop that index first and create it again. ALTER makes no SQL for
+an operator that exists on both sides and differs. Members that somebody added to a family of `pg_catalog` or of an extension
 are not read. A class in a family of another schema needs that schema to be created
 first when the schemas are created one by one.
 
