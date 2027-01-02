@@ -80,9 +80,9 @@ public abstract class AbstractCreateForeignKeyConstraintFactory<S extends Abstra
 		builder.references();
 		if (obj.getTable().getSchemaName() != null && obj.getRelatedTable().getSchemaName() != null
 				&& !CommonUtils.eq(obj.getTable().getSchemaName(), obj.getRelatedTable().getSchemaName())) {
-			builder.name(obj.getRelatedTable(), true);
+			addRelatedTableName(obj, builder, true);
 		} else {
-			builder.name(obj.getRelatedTable(), this.getOptions().isDecorateSchemaName());
+			addRelatedTableName(obj, builder, this.getOptions().isDecorateSchemaName());
 		}
 		builder.space()._add('(');
 		builder.names(obj.getRelatedColumns());
@@ -91,6 +91,11 @@ public abstract class AbstractCreateForeignKeyConstraintFactory<S extends Abstra
 		addCascadeRule(obj, builder);
 		addDeferrability(obj, builder);
 		addAfter(obj, builder);
+	}
+
+	/** The referenced table, with its schema when {@code qualified}. */
+	protected void addRelatedTableName(ForeignKeyConstraint obj, S builder, boolean qualified) {
+		builder.name(obj.getRelatedTable(), qualified);
 	}
 
 	protected void addMatchOption(ForeignKeyConstraint obj, S builder) {

@@ -84,8 +84,17 @@ public class DuckDbIntervalJdbcTypeHandler implements IntervalTypeHandler {
 			return;
 		}
 		prepareInterval(value, column);
-		var text = IntervalArrays.map(value, column.getArrayDimension(), DuckDbIntervalCodec::encode);
-		statement.setString(index, new dev.sqlapp.util.JsonConverter().toJsonString(text));
+		statement.setString(index, listText(IntervalArrays.map(value, column.getArrayDimension(), DuckDbIntervalCodec::encode)));
+	}
+
+	/** The text of a list. Before 1.4 quotes around an element are not removed. */
+	private static String listText(Object value) {
+		if (value == null || !value.getClass().isArray())
+			return value == null ? "NULL" : value.toString();
+		var text = new java.util.StringJoiner(", ", "[", "]");
+		for (int i = 0; i < java.lang.reflect.Array.getLength(value); i++)
+			text.add(listText(java.lang.reflect.Array.get(value, i)));
+		return text.toString();
 	}
 
 	public String literal(Object value, Column column) {
