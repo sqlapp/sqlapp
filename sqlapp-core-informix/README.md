@@ -770,6 +770,39 @@ transactions. On 2027-01-01 `InformixAnalyzeTableDockerTest` passed on
 12.10.FC12W1DE, 14.10.FC9W1DE and 15.0.1.0.3: a quoted name, every mode, `FORCE`
 and a missing table. Older versions and missing privileges were not run.
 
+## Table locks and rebuilds
+
+`SqlType.LOCK` generates `LOCK TABLE ... IN EXCLUSIVE MODE`, or `SHARE` through the
+lock mode of the table options. Informix accepts it only inside a transaction, and the
+lock ends with the transaction.
+
+`SqlType.OPTIMIZE` rebuilds a table and its indexes and returns the free pages:
+
+```sql
+ALTER FRAGMENT ON TABLE "informix"."orders" INIT IN "rootdbs"
+```
+
+Set the dbspace of the table as `tableSpaceName`; another dbspace moves the table. The table
+reader does not return the dbspace of an ordinary table. Look it up with
+`SELECT DBINFO('dbspace', partnum) FROM systables WHERE tabname = 'orders'`. The primary key and the foreign keys stay. The
+table is locked until the statement ends. A fragmented table is refused, because the statement
+would remove its fragments. The sysadmin function `table repack shrink` works online,
+but it returns a failure as text and not as an error, so sqlapp does not use it.
+
+## Key counters
+
+`SERIAL`, `SERIAL8` and `BIGSERIAL` columns go on after the largest inserted key by
+themselves, so nothing is restarted after a transfer. The next value of the source is not
+applied when it is higher: the only statement for it, `ALTER TABLE ... MODIFY`, drops the
+primary key and the foreign keys that refer to it.
+
+Sequences that column defaults use are raised with `ALTER SEQUENCE ... RESTART WITH`. The
+check takes one value of the sequence, because the catalog does not show its position
+exactly.
+
+On 2027-01-02 `InformixTableMaintenanceDockerTest` passed on 12.10.FC12W1DE,
+14.10.FC9W1DE and 15.0.1.0.3 for locks, rebuilds and key counters.
+
 ## Tests
 
 Use Java 25 and the repository Gradle Wrapper:

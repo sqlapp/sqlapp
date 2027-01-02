@@ -40,7 +40,7 @@ class Db2IBulkExternalTest {
 			var table = fixture.readTable(name);
 			var options = BulkOption.builder().batchSize(2).bulkCopyTimeout(30).build();
 			assertInstanceOf(JdbcBatchBulkInsertExecutor.class, BulkInsertResolver.resolve(fixture.connection, options));
-			assertTrue(BulkUpsertResolver.find(fixture.dialect).isEmpty(), "Staging bulk upsert has no IBM i provider");
+			assertTrue(BulkUpsertResolver.find(fixture.dialect).isPresent(), "IBM i has its own staging provider");
 			var date = LocalDate.of(2027, 1, 1);
 			var time = LocalTime.of(12, 34, 56);
 			var timestamp = LocalDateTime.of(date, time).withNano(123456000);

@@ -318,7 +318,7 @@ Function paths are emitted before expression-index creation. As with other
 native expression bodies, callers must provide the intended schema context for
 unqualified references not resolved by the captured function path.
 
-PCTFREE/MINPCTUSED, reverse scans, compression, excluded null keys and index
+PCTFREE (from `fillFactor`), MINPCTUSED, reverse scans, compression, excluded null keys and index
 comments now participate in CREATE. Invalid numeric ranges and catalog flags
 fail explicitly. Prior readers retain their original query without TEXT/VIRTUAL.
 Statistical-view keys and specialized XML/text/other native index types require
@@ -980,6 +980,57 @@ and Db2 for i have their own registries and do not get it. On 2027-01-01
 `Db2AnalyzeTableDockerTest` passed on 11.5.8.0 and 12.1.5.0: quoted names,
 `CURRENT SCHEMA`, each option, a table without indexes and a missing table.
 Older versions and missing privileges were not run.
+
+## Table reorganization
+
+`SqlType.OPTIMIZE` on a Schema `Table` generates one `REORG TABLE` call through
+`SYSPROC.ADMIN_CMD`. `Db2OptimizeTableFactory.setMode` selects how:
+
+| Mode | Command | Effect |
+|---|---|---|
+| `CLASSIC` (default) | `REORG TABLE` | Rebuilds the table and its indexes and releases the space before the call returns. Others can read the table until the last phase, but not write. |
+| `INPLACE` | `REORG TABLE ... INPLACE ALLOW WRITE ACCESS START` | Others can read and write. The call returns at once; follow the work with `SYSIBMADM.SNAPTAB_REORG`. Db2 refuses it for some tables, such as partitioned tables with nonpartitioned indexes. |
+| `RECLAIM_EXTENTS` | `REORG TABLE ... RECLAIM EXTENTS ALLOW WRITE ACCESS` | From 10.1. Returns only the empty extents of multidimensional clustering, insert time clustering and column-organized tables. |
+
+Names follow the same rules as for [table statistics](#table-statistics). A
+reorganization does not update the statistics; run `SqlType.ANALYZE` afterwards. The user
+needs the privileges of `REORG`, for example `CONTROL` on the table or `SQLADM`. The
+command commits.
+
+On 2027-01-02 `Db2OptimizeTableDockerTest` passed on 11.5.8.0 and 12.1.5.0: each mode
+with a quoted name or a multidimensional clustering table. Other versions have unit
+tests only, and column-organized and partitioned tables were not run.
+
+## Constraint validation
+
+`SqlType.VALIDATE_CONSTRAINT` on a check or foreign key constraint generates
+`SET INTEGRITY FOR ... IMMEDIATE CHECKED` for its table. Db2 has unchecked rows only while
+the table is in the set integrity pending state, for example after `LOAD` or
+`ATTACH PARTITION`, and always checks all constraints of the table together. A table in
+the normal state returns SQL3600N, and a row that violates a constraint SQL3603N; the
+table then stays pending. A constraint that is `NOT ENFORCED` is rejected: enforce it
+first, which also checks the rows. Primary and unique keys are not registered, because
+Db2 never leaves them unchecked.
+
+On 2027-01-02 a check and a foreign key constraint, added after `SET INTEGRITY ... OFF`,
+were validated on 11.5.8.0 and 12.1.5.0, including both errors. The states after `LOAD`
+and `ATTACH PARTITION` were not run.
+
+## Server settings
+
+`CatalogReader.getSettingReader()` and the reading of a whole catalog return the
+configuration from `SYSIBMADM.DBCFG` and `SYSIBMADM.DBMCFG`, from Db2 9.1. The names start
+with `db.` for the database and `dbm.` for the instance, because Db2 uses a few names in
+both, for example `db.indexrec` and `dbm.indexrec`. On a database with several members the
+values are those of the connected member.
+
+`VALUE_FLAGS` in the specifics tells that Db2 sets a value itself (`AUTOMATIC` or
+`COMPUTED`), and `DEFERRED_VALUE` gives the value after the next activation when it is
+another one. A user without `SELECT` on the two views gets no settings and a warning in
+the log. Registry variables are not read, and no `UPDATE DB CFG` is generated.
+
+On 2027-01-02 `Db2SettingDockerTest` passed on 11.5.8.0 and 12.1.5.0. Other versions have
+unit tests only.
 
 ## Remaining parity gaps
 

@@ -191,7 +191,7 @@ SQL Serverの `NEXT VALUE FOR dbo.order_seq`、PostgreSQLの `nextval('order_seq
 - 選択したテーブルのDEFAULTが参照する、転送対象の移行元スキーマ内のシーケンスだけを、移行元Schema（`source-schema.xml`）とともに読み取ります。別スキーマのシーケンスや読み取れないシーケンスへの参照は、DEFAULTを未解決にします（`DEFAULT_SEQUENCE_UNAVAILABLE`）。
 - DEFAULTは移行先スキーマのシーケンスを参照します。移行先に存在しない場合はテーブルより前に `CREATE SEQUENCE` で作成し、移行元の次の値から開始し、増分、上限・下限、キャッシュも引き継ぎます。同名のシーケンスが移行先にあればそのまま使用し、`[SCHEMA_SEQUENCE_EXISTING]` と報告します。警告では移行元と比較し、増分やCYCLEの違い、進行方向に狭い上限・下限（または既に移行元の次の値に届かない制限）を列挙します。切り替え後のキー生成が移行元の系列を継続できなくなるためです。制限はBIGINTの範囲内で比較するため、製品の既定の制限（Oracleの28桁のMAXVALUE、SQL ServerのBIGINT MINVALUE）は差分としません。シーケンス自体は変更しないため、切り替え前に変更または削除してください。
 - 検証済みコピー（直接転送、ファイルインポート、ステージング後の置換）の後、各シーケンスを、それを使用する列のコピー済みキーの最大値と移行元の次の値を超えるまで進めます。後退させることはありません。`generatedKeyCounters` に従い、`WARN` では変更しません。結果は転送結果にIdentityカウンターとともに表示します。
-- 移行先はPostgreSQL、SQL Server 2012以降、Oracle 12c以降（値を進めるには18c以降）、MariaDB 10.3以降です。MySQLとSQLiteにはシーケンスがないため、このDEFAULTは未解決のままです（`DEFAULT_SEQUENCE_UNSUPPORTED`）。Identity列または列ごとの判断を使用してください。
+- 移行先はPostgreSQL、SQL Server 2012以降、Oracle 12c以降（値を進めるには18c以降）、MariaDB 10.3以降、DuckDBです。MySQLとSQLiteにはシーケンスがないため、このDEFAULTは未解決のままです（`DEFAULT_SEQUENCE_UNSUPPORTED`）。Identity列または列ごとの判断を使用してください。
 - 取得した次の値は、レビューした移行元Schemaの一部です。レビューから実行までの間に移行元シーケンスが進んだ場合は、Identity列と同様に再レビューを要求します。
 
 `Plan.sequences()` は、各シーケンスのアクション（CREATEまたはUSE_EXISTING）、増分、取得した次の値、使用する列、既存シーケンスであれば移行元との `differences()` を列挙します。GUIの **Sequences** タブに同じ一覧を表示し、実行後には各シーケンスの同期方法も表示します。[GUIガイド](../../sqlapp-swing/README.md#review-converted-column-defaults)を参照してください。
@@ -443,7 +443,7 @@ createForeignKeys: false   # optional; default true
 generatedKeyCounters: WARN   # optional; default SYNCHRONIZE
 ```
 
-PostgreSQL 10以降、H2 2.x、Oracle 12c以降では再開始し、SQL Server 2005以降では `DBCC CHECKIDENT` で再シードします（テーブルのALTER権限が必要）。MySQL、MariaDB、HSQLDB、SQLiteは挿入したキーを超えるまでカウンターを自動的に進めます。Db2 for LUWでは、ジョブで `generatedKeyCounters: SYNCHRONIZE` を明示しない限り再開始しません。カタログが再開始を報告するのは次の値を生成した後であるため、小さい移行元の値で再実行すると未使用の再開始位置が後退する場合がありますが、インポート済みキーより下にはなりません。ほかのデータベースや `WARN` では、各列についてカウンターの整合を確認・変更していないことを `[GENERATED_KEY_COUNTER]` 警告でレビューと結果に示します。`WARN` は転送を許可し、`ERROR` はコピー前に拒否します。`TransferGeneratedKeyChecks.messages` がこの警告カテゴリを公開し、GUIも必要な後続作業を示します。検出には正規のIdentity／自動増分メタデータと列のDEFAULTが使うシーケンス（「列のデフォルトが使用するシーケンス」を参照）を使用します。それ以外の独立したシーケンスや、その形で表現されないベンダーのデフォルト式は同期しません。既存の一般的なDDL／デフォルト／Identityの互換性警告も残ります。
+PostgreSQL 10以降、H2 2.x、Oracle 12c以降、Firebird 3.0以降、Verticaでは再開始し、SQL Server 2005以降では `DBCC CHECKIDENT` で再シードします（テーブルのALTER権限が必要）。MySQL、MariaDB、HSQLDB、Access、Informix、SAP ASE、SAP HANA、SQLiteは挿入したキーを超えるまでカウンターを自動的に進めます。DuckDBにはIdentity列がないため、`DEFAULT nextval(...)` のシーケンスを `setval` で進めます。DuckDB 2.0より前では、間の値を取得して進めます（最大1,000,000,000個）。Db2 for LUWでは、ジョブで `generatedKeyCounters: SYNCHRONIZE` を明示しない限り再開始しません。カタログが再開始を報告するのは次の値を生成した後であるため、小さい移行元の値で再実行すると未使用の再開始位置が後退する場合がありますが、インポート済みキーより下にはなりません。ほかのデータベースや `WARN` では、各列についてカウンターの整合を確認・変更していないことを `[GENERATED_KEY_COUNTER]` 警告でレビューと結果に示します。`WARN` は転送を許可し、`ERROR` はコピー前に拒否します。`TransferGeneratedKeyChecks.messages` がこの警告カテゴリを公開し、GUIも必要な後続作業を示します。検出には正規のIdentity／自動増分メタデータと列のDEFAULTが使うシーケンス（「列のデフォルトが使用するシーケンス」を参照）を使用します。それ以外の独立したシーケンスや、その形で表現されないベンダーのデフォルト式は同期しません。既存の一般的なDDL／デフォルト／Identityの互換性警告も残ります。
 
 バルク ジョブ ターゲットは、コマンドの非トランザクション接続ラッパーを使用します。チャンク エグゼキューターのみがデータとチェックポイント トランザクションをコミット/ロールバックします。 autoCommit が復元された後は、追加のターゲットのコミット/ロールバックはありません。接続の解放と所有されている DataSource のクリーンアップは、借用が失敗した場合も含めて引き続き実行されます。ターゲットの名前空間が見つからない場合、準備では、選択されたカタログ内の JDBC メタデータから、要求された名前と最大 10 個の既存のスキーマが報告されます。 `targetSchema` で正確な名前/大文字と小文字を使用するか、再度確認する前に、意図した所有者と権限で名前空間を作成してください。提案は診断のみを目的としています。別のスキーマを選択したり、名前空間の作成を許可したりすることはありません。準備が失敗すると、`phase` を含む `TransferJobPreparationService.PreparationException` (`IllegalArgumentException`)、例外タイプ、使用可能な SQLState とベンダー コード、および選択されたライブラリ検証テキストが公開されます。ソース/ターゲット接続の開始は個別に識別されます。未処理のドライバー メッセージ、原因、および抑制されたクリーンアップ例外は省略されています。既存のメソッド署名と構成形式は変更されません。これにより、Java 呼び出し元に対する構造化された読み取り専用診断が追加されます。
 
@@ -530,9 +530,11 @@ TiDB も、ターゲット接続に `tidb.assumeWritesStopped=true` を明示し
 ターゲットの行変更はトランザクションにまとめますが、外部の停止の強制や表構造の原子的な置換は行いません。
 レビュー SQL は前提を何もしないコメントとして記録します。[TiDB の条件](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
-対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、SQLite、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
 
 DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
+
+SQLiteでは、`PRAGMA journal_mode = WAL` のデータベースファイルと、トリガーのない通常のテーブルが必要です。置換をコミットしながらステージングテーブルを読み取るためです。置換中はデータベースファイル全体の書き込みロックを保持します。SQLiteはテキストや整数で保存した日付を保存形式のまま返すため、`INCREMENTAL` のカーソルは数値でなければなりません。
 
 `STAGED_REPLACE` は、検証済みの JDBC および [ファイル転送](file-transfer.md#replace-existing-rows-after-staging) に適用されます。このモードはトランザクション DELETE および INSERT を使用します。既存の転送 YAML とコンストラクターは引き続き有効です。 `TransferJobConfiguration`、`Review`、および `Outcome` の Java レコード パターンは、追加されたコンポーネントを考慮する必要があります。
 

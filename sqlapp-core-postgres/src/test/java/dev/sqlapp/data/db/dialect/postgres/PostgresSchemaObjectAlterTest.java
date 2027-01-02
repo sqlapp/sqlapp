@@ -14,7 +14,7 @@ import dev.sqlapp.data.schemas.Schema;
 class PostgresSchemaObjectAlterTest {
 	private PostgresSchemaObject object(Kind kind, String definition) {
 		String schema = switch (kind) {
-		case COLLATION, FOREIGN_TABLE, POLICY, ROW_SECURITY, STATISTICS -> "s";
+		case COLLATION, FOREIGN_TABLE, POLICY, ROW_SECURITY, STATISTICS, OPERATOR_FAMILY -> "s";
 		default -> null;
 		};
 		return new PostgresSchemaObject(kind, schema, "obj",
@@ -204,5 +204,33 @@ class PostgresSchemaObjectAlterTest {
 		var factory = DialectHolder.postgreSQL170.createSqlFactoryRegistry().getSqlFactory(original, SqlType.ALTER);
 		assertTrue(assertThrows(IllegalArgumentException.class, () -> factory.createDiffSql(original.diff(target)))
 				.getMessage().contains("18"));
+	}
+
+	@Test
+	void operatorFamilyMembersAreAddedAndDroppedOneByOne() {
+		String add = "ALTER OPERATOR FAMILY \"s\".\"add\" USING \"btree\" ADD ";
+		var a = family("CREATE OPERATOR FAMILY s.add USING btree", add + "OPERATOR 1 pg_catalog.< (int4, int8)",
+				add + "OPERATOR 3 pg_catalog.= (int4, int8)",
+				add + "FUNCTION 1 (int4, int8) pg_catalog.btint48cmp(int4, int8)");
+		var b = family("CREATE OPERATOR FAMILY s.add USING btree", add + "OPERATOR 1 \"Odd (\".< (int4, int8)",
+				add + "OPERATOR 3 pg_catalog.= (int4, int8)");
+		assertEquals(List.of("ALTER OPERATOR FAMILY \"s\".\"add\" USING \"btree\" DROP OPERATOR 1 (int4, int8)",
+				"ALTER OPERATOR FAMILY \"s\".\"add\" USING \"btree\" DROP FUNCTION 1 (int4, int8)",
+				add + "OPERATOR 1 \"Odd (\".< (int4, int8)"), alter(a, b));
+		assertEquals(List.of(), alter(a, a));
+	}
+
+	@Test
+	void schemaCreateAddsOperatorFamilyWithoutAnyOperatorClass() {
+		var schema = new Schema("s");
+		PostgresSchemaObjects.set(schema, List.of(family("CREATE OPERATOR FAMILY s.add USING btree")));
+		var sql = DialectHolder.postgreSQL180.createSqlFactoryRegistry().createSql(schema, SqlType.CREATE).stream()
+				.map(o -> o.getSqlText()).toList();
+		assertTrue(sql.contains("CREATE OPERATOR FAMILY s.add USING btree"), sql.toString());
+	}
+
+	private static PostgresSchemaObject family(String... definition) {
+		return new PostgresSchemaObject(Kind.OPERATOR_FAMILY, "s", "add", "btree", List.of(definition),
+				"DROP OPERATOR FAMILY s.add USING btree", Map.of());
 	}
 }

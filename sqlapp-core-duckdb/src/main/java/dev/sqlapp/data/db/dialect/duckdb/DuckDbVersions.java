@@ -81,7 +81,7 @@ public final class DuckDbVersions {
 		}
 	}
 
-	/** DuckDB 2.0: ALTER TABLE ... ADD UNIQUE. */
+	/** DuckDB 2.0: ALTER TABLE ... ADD UNIQUE and setval. */
 	public static class DuckDb20 extends DuckDb14 {
 		private static final long serialVersionUID = 1L;
 
@@ -91,6 +91,11 @@ public final class DuckDbVersions {
 
 		@Override
 		public boolean supportsAlterTableAddUnique() {
+			return true;
+		}
+
+		@Override
+		public boolean supportsSetval() {
 			return true;
 		}
 	}

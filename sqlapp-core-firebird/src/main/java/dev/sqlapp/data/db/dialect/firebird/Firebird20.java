@@ -71,6 +71,16 @@ public class Firebird20 extends Firebird {
 		return new Firebird20SqlFactoryRegistry(this);
 	}
 
+	@Override
+	public boolean supportsSequence() {
+		return true;
+	}
+
+	@Override
+	public boolean supportsSequencePreallocation() {
+		return true;
+	}
+
 	/**
 	 * NEXT VALUE FOR honors the sequence increment (3.0+); GEN_ID(g, 1) always adds
 	 * 1. The name is used as given, like the other dialects.

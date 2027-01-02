@@ -28,6 +28,9 @@ public class ClickHouseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 
 	@Override
 	protected void initializeAllSqls() {
+		registerSqlFactory(User.class, SqlType.CREATE, ClickHouseCreateUserFactory.class);
+		registerSqlFactory(User.class, SqlType.ALTER, ClickHouseAlterUserFactory.class);
+		registerSqlFactory(User.class, SqlType.DROP, ClickHouseDropUserFactory.class);
 		registerSqlFactory(ObjectPrivilege.class, SqlType.CREATE, ClickHouseCreateObjectPrivilegeFactory.class);
 		registerSqlFactory(ObjectPrivilege.class, SqlType.GRANT, ClickHouseGrantObjectPrivilegeFactory.class);
 		registerSqlFactory(ObjectPrivilege.class, SqlType.REVOKE, ClickHouseRevokeObjectPrivilegeFactory.class);
@@ -64,7 +67,7 @@ public class ClickHouseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Projection.class, SqlType.DROP, ClickHouseDropProjectionFactory.class);
 		registerSqlFactory(Schema.class, SqlType.CREATE, ClickHouseCreateDatabaseFactory.class);
 		registerSqlFactory(Schema.class, SqlType.ALTER, ClickHouseAlterSchemaFactory.class);
-		registerSqlFactory(Catalog.class, SqlType.CREATE, CreateCatalogFactory.class);
+		registerSqlFactory(Catalog.class, SqlType.CREATE, ClickHouseCreateCatalogFactory.class);
 		registerSqlFactory(Schema.class, SqlType.DROP, ClickHouseDropDatabaseFactory.class);
 		registerSqlFactory(View.class, SqlType.CREATE, CreateViewFactory.class);
 		registerSqlFactory(View.class, SqlType.ALTER, ClickHouseAlterViewFactory.class);

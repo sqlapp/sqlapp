@@ -92,6 +92,7 @@ public class SqlServer2000UniqueConstraintReader extends UniqueConstraintReader 
 		obj.setEnforced(rs.getInt("is_disabled") != 1);
 		obj.setValidated(Boolean.TRUE.equals(obj.getEnforced()) ? Boolean.TRUE : null);
 		SqlServerIndexOptions.setAllUniqueConstraint(rs, obj);
+		dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "data_length", obj);
 		setSpecifics(rs, FILE_GROUP_NAME, obj);
 		return obj;
 	}

@@ -19,8 +19,12 @@
 
 package dev.sqlapp.data.db.dialect.h2.metadata;
 
+import java.sql.SQLException;
+
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.information_schema.metadata.ISObjectPrivilegeReader;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
+import dev.sqlapp.jdbc.ExResultSet;
 
 /**
  * INFORMATION_SCHEMAの権限読み込みクラス
@@ -32,5 +36,14 @@ public class H2ObjectPrivilegeReader extends ISObjectPrivilegeReader {
 
 	protected H2ObjectPrivilegeReader(Dialect dialect) {
 		super(dialect);
+	}
+
+	/**
+	 * H2 reports IS_GRANTABLE for every right of an administrator. It has no GRANT
+	 * OPTION, so this is not a property of the grant.
+	 */
+	@Override
+	protected ObjectPrivilege createPrivilege(ExResultSet rs) throws SQLException {
+		return super.createPrivilege(rs).setGrantable(false);
 	}
 }

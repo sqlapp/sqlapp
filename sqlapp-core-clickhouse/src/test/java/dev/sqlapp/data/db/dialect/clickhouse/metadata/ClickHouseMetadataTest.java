@@ -27,7 +27,8 @@ class ClickHouseMetadataTest {
 	void readsSkippingIndexesAndUnpopulatedProjectionsInBatches() {
 		Fixture fixture = new Fixture();
 		fixture.rows.add(Map.of("index_name", "ix", "table_schema", "db", "table_name", "t", "type_full",
-				"bloom_filter(0.01)", "expr", "payload", "granularity", "3"));
+				"bloom_filter(0.01)", "expr", "payload", "granularity", "3",
+				"data_length", 4096L));
 		var indexReader = new ClickHouseIndexReader(DialectHolder.defaultDialect) {
 			@Override
 			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
@@ -37,6 +38,11 @@ class ClickHouseMetadataTest {
 		var indexes = indexReader.doGetAll(null, new ParametersContext(), null);
 		assertEquals(1, fixture.queries.size());
 		assertFalse(indexes.getFirst().isUnique());
+		assertEquals(4096L, indexes.getFirst().getStatistics().getDataBytes());
+		assertFalse(ClickHouseIndexReader.hasSize(null));
+		assertFalse(ClickHouseIndexReader.hasSize(new ProductVersionInfo().setMajorVersion(21).setMinorVersion(8)));
+		assertTrue(ClickHouseIndexReader.hasSize(new ProductVersionInfo().setMajorVersion(21).setMinorVersion(11)));
+		assertTrue(ClickHouseIndexReader.hasSize(new ProductVersionInfo().setMajorVersion(24).setMinorVersion(3)));
 		assertEquals("bloom_filter(0.01)", indexes.getFirst().getSpecifics().get("clickhouse.type"));
 		fixture.rows.clear();
 		fixture.queries.clear();
@@ -194,7 +200,8 @@ class ClickHouseMetadataTest {
 	@Test
 	void readsUsersAndMembershipWithoutAuthenticationSecrets() throws Exception {
 		Fixture fixture = new Fixture();
-		fixture.rows.add(Map.of("name", "reader", "id", "uuid", "storage", "local_directory"));
+		fixture.rows.add(Map.of("name", "reader", "id", "uuid", "storage", "local_directory",
+				"default_database", "quoted database"));
 		var users = new ClickHouseUserReader(DialectHolder.defaultDialect) {
 			@Override
 			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
@@ -204,6 +211,8 @@ class ClickHouseMetadataTest {
 		var user = users.doGetAll(null, new ParametersContext(), null).getFirst();
 		assertEquals("reader", user.getName());
 		assertEquals("uuid", user.getId());
+		assertEquals("quoted database", user.getDefaultSchemaName());
+		assertEquals(1, fixture.queries.size());
 		assertFalse(fixture.queries.getFirst().contains("auth"));
 		fixture.rows.set(0, Map.of("name", "reader ", "id", "uuid", "storage", "local_directory"));
 		assertThrows(IllegalArgumentException.class, () -> users.doGetAll(null, new ParametersContext(), null));
@@ -302,6 +311,10 @@ class ClickHouseMetadataTest {
 							new Class<?>[] { ResultSet.class }, (p, m, a) -> {
 								if (m.getName().equals("getString") || m.getName().equals("getObject"))
 									return row.get(a[0]);
+								if (m.getName().equals("getLong"))
+									return row.get(a[0]);
+								if (m.getName().equals("wasNull"))
+									return false;
 								throw new AssertionError(m.getName());
 							});
 					ExResultSet rs = new ExResultSet(nativeResult) {

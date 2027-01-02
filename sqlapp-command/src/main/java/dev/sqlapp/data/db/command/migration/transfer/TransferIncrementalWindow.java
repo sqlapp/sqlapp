@@ -84,7 +84,7 @@ final class TransferIncrementalWindow {
 	 */
 	private static String[] find(final Connection target, final String schema, final String table, final String cursor)
 			throws SQLException {
-		final var metadata = target.getMetaData();
+		final var metadata = dev.sqlapp.jdbc.JdbcUtils.metaData(target);
 		for (final String candidate : List.of(table, table.toUpperCase(Locale.ROOT), table.toLowerCase(Locale.ROOT)))
 			for (final String schemaName : schema == null ? java.util.Collections.<String>singletonList(null)
 					: List.of(schema, schema.toUpperCase(Locale.ROOT), schema.toLowerCase(Locale.ROOT)))

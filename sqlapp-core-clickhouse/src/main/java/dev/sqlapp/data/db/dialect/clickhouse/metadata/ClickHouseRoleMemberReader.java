@@ -28,8 +28,9 @@ public class ClickHouseRoleMemberReader extends RoleMemberReader {
 				member.setGranteeName(ClickHouseAccessDefinitions.principalName(rs.getString("grantee")));
 				member.setMemberRoleName(ClickHouseAccessDefinitions.principalName(rs.getString("granted_role_name")));
 				member.setAdmin("1".equals(getString(rs, "with_admin_option")));
-				member.setDefault("1".equals(getString(rs, "granted_role_is_default")));
-				member.getSpecifics().put("clickhouse.grantee_type", getString(rs, "grantee_type"));
+				String granteeType = getString(rs, "grantee_type");
+				member.setDefault("USER".equals(granteeType) && "1".equals(getString(rs, "granted_role_is_default")));
+				member.getSpecifics().put("clickhouse.grantee_type", granteeType);
 				result.add(member);
 			}
 		});

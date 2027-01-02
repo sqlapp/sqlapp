@@ -10,6 +10,7 @@ public final class DialectHolder {
 	private DialectHolder() {
 	}
 
-	public static final Dialect clickhouse248 = new ClickHouse(() -> null);
+	public static final Dialect clickhouse2410 = new ClickHouse2410(() -> null);
+	public static final Dialect clickhouse248 = new ClickHouse(() -> clickhouse2410);
 	public static final Dialect defaultDialect = clickhouse248;
 }

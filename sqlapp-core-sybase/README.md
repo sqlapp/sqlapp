@@ -102,6 +102,21 @@ On 2027-01-01 `SybaseAnalyzeTableDockerTest` passed on a server that jTDS report
 16.3: every scope, sampling, a name with a space and a missing table. Older versions
 and missing privileges were not run.
 
+## Table reorganization and identity counters
+
+`SqlType.OPTIMIZE` generates `REORG REBUILD`, which rebuilds the table and its indexes under
+an exclusive lock. The database needs the option `select into/bulkcopy/pllsort`; afterwards
+dump the database, because the transaction log alone can no longer restore it.
+`SybaseOptimizeTableFactory.setMode(Mode.COMPACT)` generates `REORG COMPACT` instead, which
+works in short transactions and needs no option, but refuses a table with allpages locking.
+ASE refuses `REORG` inside a transaction, so keep auto-commit on.
+
+An identity column goes on after the largest key inserted with `identity_insert`, so nothing
+is restarted after a transfer. A higher next value of the source is not applied.
+
+On 2027-01-02 `SybaseTableMaintenanceDockerTest` passed on 16.0 SP03 PL02 with both lock
+schemes, both modes, a missing option and a missing table. Older versions were not run.
+
 ## Validation and remaining limits
 
 Tests cover owner identity, chunk boundaries, hidden/missing source, triggers,

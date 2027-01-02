@@ -61,6 +61,8 @@ public class Db2I75 extends AbstractDb2HostDialect {
 				dev.sqlapp.data.db.dialect.db2.i.sql.Db2ICreateTemporaryTableFactory.class);
 		registry.registerSqlFactory(dev.sqlapp.data.schemas.Table.class, dev.sqlapp.data.db.sql.SqlType.TRUNCATE_TEMPORARY,
 				dev.sqlapp.data.db.dialect.db2.i.sql.Db2ITruncateTemporaryTableFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Table.class, dev.sqlapp.data.db.sql.SqlType.OPTIMIZE,
+				dev.sqlapp.data.db.dialect.db2.i.sql.Db2IOptimizeTableFactory.class);
 		return registry;
 	}
 

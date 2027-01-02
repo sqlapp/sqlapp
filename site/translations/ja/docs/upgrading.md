@@ -4,6 +4,51 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## ClickHouse のカタログとアクセス情報 {#clickhouse-catalog-and-access-metadata}
+
+24.8 以降では、明示的な User CREATE/ALTER に ClickHouseUserHosts（IP、NAME、REGEXP）を指定できます。
+リストがすべて空なら HOST NONE です。clickhouse.host と併用しないでください。
+User ALTER は User.defaultSchemaName にも対応し、リーダーは空でない default_database をこの値に設定します。
+比較前に Schema XML を再エクスポートしてください。返された SQL 操作はすべて実行してください。
+アカウント設定とデフォルトロールが別操作になる場合があり、全体は原子的ではありません。
+HOST の自動取得は引き続き対象外です。24.8.14.39 では system.users.host_names_like に設定済みの LIKE が現れません。
+認証情報は取得しません。既存の共通 API は変更していません。
+
+ClickHouse のカタログはロール、ユーザー識別情報、デフォルトロール方針、所属、明示的な権限とサーバー設定を取得します。
+認証・接続元・アカウント設定の完全な再作成情報は取得しないため、識別情報だけのユーザーを Catalog CREATE で再作成することは拒否します。
+ターゲットの User を明示的に作り、User.setPassword で別途パスワードを指定してください。新規ユーザーのデフォルトロールは NONE です。
+ClickHouseDefaultRoles は NONE、固定リスト、ALL、ALL EXCEPT を表し、既存ユーザーには明示的な User ALTER で適用します。
+完全な Catalog CREATE では全所属の付与後にユーザーごとの選択を一度だけ適用します。単独の default=true の所属からは一覧を推測しません。
+24.10 以降は ClickHouse2410 に解決され、接頭辞権限を生成します。24.8–24.9、曖昧な対象、引数付き・廃止済み権限は引き続き拒否します。
+MASKED のレポートには安全にマスクした SELECT/WITH 本文が現れるようになります。INSERT 本体や不確かな構文は非表示です。
+既存の共通 API と Schema XML 構造は変更していません。デフォルトロール方針は Dialect 固有の specifics に保持します。
+[対応範囲と制限](../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps)を参照してください。
+
+## Oracle 26ai のメタデータから漏れていたドメイン {#oracle-26ai-domains-missing-from-metadata}
+
+23.26.4 のように、通常のドメインの種類を `REGULAR` と報告する Oracle 26ai のリリースでも、通常のドメインを
+読み取るようになりました。以前は、NULL を許可する文字型以外の単一列ドメインがエラーなしで漏れ、複数列の
+ドメインには列がありませんでした。比較する前に Oracle の Schema XML をエクスポートし直してください。
+古いファイルにないドメインは、差分として報告されます。
+
+## H2 と HSQLDB のシステムスキーマ {#system-schemas-of-h2-and-hsqldb}
+
+- H2 と HSQLDB の Catalog の CREATE は、`INFORMATION_SCHEMA`、`SYSTEM_LOBS` と、そのオブジェクトの権限を生成しなくなりました。
+  読み取りは従来どおりです。HSQLDB では、所有者が GRANT なしで持つ権限も生成しません。
+- スキーマ `PUBLIC` の CREATE は、H2 では `CREATE SCHEMA IF NOT EXISTS` になり、HSQLDB では生成しません。
+- HSQLDB の Catalog の CREATE は、ほかの権限がすべてそろった `TRIGGER` 権限を `GRANT ALL` として生成します。
+- H2 の Catalog の CREATE は、先にすべてのスキーマを、次に全スキーマのオブジェクトを種類ごとに生成します。
+- 所有者が管理者でない HSQLDB のスキーマは、所有者を specific の `SCHEMA_OWNER` に持ち、CREATE の末尾に `AUTHORIZATION` が
+  付くようになりました。所有者は移行先に存在している必要があります。
+
+## H2 のロール、ユーザー、権限、リンク表 {#h2-roles-users-privileges-and-linked-tables}
+
+- H2 の Catalog の CREATE は、ロールと表権限、およびモデルにパスワードがあるユーザーも生成するようになりました。
+  メタデータから読み取ったユーザーにはパスワードがないため省きます。そのユーザーは事前に必要です。
+- H2 の Schema の CREATE は、リンク表も生成するようになりました。ユーザーを持つリンクには `TableLink.setPassword` が必要で
+  (なしの場合は空文字)、ないと生成に失敗します。以前はエラーなしで省いていました。以前と同じ結果にするには、リンクを Schema から
+  削除してください。
+
 ## Schemaモデルからのバイト長の削除 {#byte-length-removed-from-the-schema-model}
 
 - `octetLength` を、カラム、引数、関数の戻り値の型、ドメイン、パーティション関数から削除しました。
@@ -68,6 +113,20 @@
 - 設定値を統計からspecificsへ移しました。SAP HANAのパーティションの `DYNAMIC_RANGE_THRESHOLD` と、
   SQL Serverのファイルの `type` です。しきい値の変更は差分として報告されます。MySQLは
   `ROW_FORMAT` を統計に重ねて入れなくなりました。
+
+## インデックスの充填率 {#index-fill-factor}
+
+インデックスと一意制約の充填率は、プロパティ `fillFactor` になりました。インデックスやキーに
+次のspecificsを含むSchema XMLは、書き出し直してください。これらは使われなくなりました。
+
+- PostgreSQLの `fillfactor`。specificsの `OPTIONS` にも含まれていました
+- SQL Serverの `FILLFACTOR` と `fill_factor`、SAP ASEの `fill_factor`
+- Oracleの `PCT_FREE`、Db2 LUWの `PCTFREE`、HiRDBの `hirdb.FREE_AREA`。これらは空き領域の割合なので、
+  `PCTFREE` 20は `fillFactor="80"` になります
+- SAP HANAの `BTREE_FILL_FACTOR`
+
+テーブルの値は変わりません。Oracle、SAP ASE、SAP HANAのCREATE文に充填率が含まれるようになり、
+Oracleでは充填率が異なるインデックスを再構築します。
 
 ## SQL Serverのリンクサーバー {#sql-server-linked-servers}
 

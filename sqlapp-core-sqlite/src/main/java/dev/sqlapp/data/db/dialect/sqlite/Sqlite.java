@@ -557,4 +557,15 @@ public class Sqlite extends Dialect {
 	public boolean supportsTableRename() {
 		return true;
 	}
+
+	/** The JDBC driver rejects {@code setReadOnly} on an open connection. */
+	@Override
+	public boolean supportsJdbcReadOnlyHint() {
+		return false;
+	}
+
+	@Override
+	public java.sql.DatabaseMetaData getJdbcMetaData(java.sql.Connection connection) throws java.sql.SQLException {
+		return dev.sqlapp.data.db.dialect.sqlite.metadata.SqliteJdbcMetaData.wrap(connection.getMetaData());
+	}
 }

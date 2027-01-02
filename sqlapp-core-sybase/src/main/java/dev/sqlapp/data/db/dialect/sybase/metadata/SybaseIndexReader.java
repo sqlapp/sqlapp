@@ -54,7 +54,11 @@ public class SybaseIndexReader extends IndexReader {
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		final QuadKeyMap<String, String, String, String, Index> map = quadKeyMap();
-		execute(connection, node, context, new ResultSetNextHandler() {
+		final ParametersContext query = context.clone();
+		// The function exists from ASE 15.0.
+		query.put("usedPages", productVersionInfo != null && productVersionInfo.getMajorVersion() != null
+				&& productVersionInfo.getMajorVersion() >= 15 ? "true" : null);
+		execute(connection, node, query, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String catalog_name = getString(rs, CATALOG_NAME);
@@ -104,7 +108,8 @@ public class SybaseIndexReader extends IndexReader {
 		index.setIndexType(SybaseUtils.getIndexType(rs.getInt("type")));
 		boolean uniqueness = rs.getInt("is_unique") == 1;
 		index.setUnique(uniqueness);
-		setSpecifics(rs, FILL_FACTOR, index);
+		index.setFillFactor(dev.sqlapp.data.schemas.properties.FillFactorProperty.ofCatalog(getInteger(rs, FILL_FACTOR)));
+		dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "data_length", index);
 		setSpecifics(rs, PAD_INDEX, index);
 		setSpecifics(rs, ALLOW_ROW_LOCKS, index);
 		setSpecifics(rs, ALLOW_PAGE_LOCKS, index);

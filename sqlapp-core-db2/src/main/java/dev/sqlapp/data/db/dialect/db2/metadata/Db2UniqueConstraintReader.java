@@ -83,6 +83,7 @@ public class Db2UniqueConstraintReader extends UniqueConstraintReader {
 					index.setCreatedAt(DateUtils.toLocalDateTime(rs.getTimestamp("CREATE_TIME")));
 					index.setRemarks(getString(rs, REMARKS));
 					index.setCompression("Y".equalsIgnoreCase(getString(rs, "COMPRESSION")));
+					dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "DATA_LENGTH", c);
 					setSpecifics(rs, "MINPCTUSED", index);
 					setSpecifics(rs, "REVERSE_SCANS", index);
 					map.put(List.of(schemaName, tableName, constraintName), c);

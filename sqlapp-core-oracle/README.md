@@ -41,6 +41,36 @@ To gather only the statistics that are out of date, from 18c, use the `statistic
 section of `maintenance.yaml`: see
 [statistics maintenance](../docs/gradle-plugin/statistics-maintenance.md#oracle).
 
+## Table reorganization
+
+`SqlType.OPTIMIZE` on a Schema `Table` generates `ALTER TABLE ... SHRINK SPACE CASCADE`
+from Oracle 10g. Oracle compacts the rows of the table and its indexes while others
+read and write, then lowers the high water mark and releases the space, which takes a
+short exclusive lock. The indexes stay usable. A partitioned table is shrunk as a whole.
+
+```java
+var factory = (OracleOptimizeTableFactory) dialect.createSqlFactoryRegistry()
+        .getSqlFactory(table, SqlType.OPTIMIZE);
+factory.setTemporaryRowMovement(true);
+var operations = factory.createSql(table);
+```
+
+Oracle shrinks only tables with row movement enabled; otherwise it returns ORA-10636.
+Row movement is disabled unless the table sets it. `setTemporaryRowMovement(true)` adds
+`ENABLE ROW MOVEMENT` before and `DISABLE ROW MOVEMENT` after the shrink. Do not use it
+for a table that has row movement enabled, which would lose it, and run the last
+statement yourself when the shrink fails. `setCascade(false)` leaves out the indexes.
+`setCompactOnly(true)` compacts without the lock and keeps the space until a later shrink.
+
+The table must be in a tablespace with automatic segment space management. Oracle
+refuses other tables, such as those with function-based indexes, and the error reaches
+the caller. Row identifiers change, so do not run this while an application keeps ROWIDs.
+The statements are DDL and commit. `ALTER TABLE ... MOVE` is not generated.
+
+On 2027-01-02 `OracleOptimizeTableDockerTest` passed on 18c XE and Oracle Free 23.26.4:
+released space, usable indexes, disabled row movement, a partitioned table and
+compaction alone. Other versions have unit tests only.
+
 ## Routine privileges
 
 From Oracle 10g, `EXECUTE` and `DEBUG` grants on standalone functions, standalone

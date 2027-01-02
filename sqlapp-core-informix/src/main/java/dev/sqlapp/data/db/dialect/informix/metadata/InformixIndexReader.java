@@ -81,6 +81,7 @@ public class InformixIndexReader extends JdbcIndexReader {
 							index.getSpecifics().put(dev.sqlapp.data.db.dialect.informix.Informix.OBJECT_OWNER, owner);
 						index.setIndexType("C".equalsIgnoreCase(getString(rs, "is_clustered")) ? IndexType.Clustered
 								: IndexType.BTree);
+						dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "data_length", index);
 						index.setUnique("U".equalsIgnoreCase(getString(rs, "index_kind")));
 						dev.sqlapp.data.db.dialect.informix.util.InformixIndexModes.apply(index,
 								getString(rs, "index_state"));

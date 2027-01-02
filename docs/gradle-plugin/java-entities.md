@@ -7,6 +7,9 @@ reviewed Schema XML. It reads files only: it neither connects to a database nor
 generates or executes ALTER SQL. Related objects, child collections, inheritance,
 records, JPA, Lombok and custom templates are outside its scope.
 
+Maven projects use the goal of the same name; see
+[the Maven guide](../getting-started/maven.md#generate-sqlapp-jdbc-entities-with-the-maven-plugin).
+
 ## Choose the source of truth
 
 Choose one direction for each table:

@@ -7,6 +7,9 @@
 生成・実行もしません。関連オブジェクト、子コレクション、継承、record、JPA、Lombok、
 独自テンプレートは対象外です。
 
+Mavenプロジェクトでは同じ名前のゴールを使います。
+[Mavenのガイド](../getting-started/maven.md#generate-sqlapp-jdbc-entities-with-the-maven-plugin)を参照してください。
+
 ## 正とする側を選ぶ {#choose-the-source-of-truth}
 
 表ごとに、次のいずれかの方向を選びます。

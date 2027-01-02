@@ -32,6 +32,7 @@ import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Deferrability;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.data.schemas.Statistics;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
@@ -70,6 +71,8 @@ public class PostgresUniqueConstraintReader extends UniqueConstraintReader {
 					c.setTableName(table_name);
 					c.setRemarks(getString(rs, "remarks"));
 					c.setIndexName(getString(rs, "index_name"));
+					c.setFillFactor(fillFactor(getString(rs, "index_options")));
+					Statistics.DATA_LENGTH.setValue(rs, "data_length", c);
 					if (rs.getBoolean("nulls_not_distinct")) {
 						c.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct);
 					}
@@ -89,6 +92,15 @@ public class PostgresUniqueConstraintReader extends UniqueConstraintReader {
 			}
 		});
 		return result;
+	}
+
+	private static final java.util.regex.Pattern FILL_FACTOR_OPTION = java.util.regex.Pattern
+			.compile("(?:^|,)fillfactor=(\\d+)");
+
+	/** The fill factor among the storage parameters of the backing index. */
+	static Integer fillFactor(final String options) {
+		final var matcher = FILL_FACTOR_OPTION.matcher(options == null ? "" : options);
+		return matcher.find() ? Integer.valueOf(matcher.group(1)) : null;
 	}
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {

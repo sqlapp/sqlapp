@@ -26,6 +26,7 @@ import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.properties.FillFactorProperty;
 import dev.sqlapp.data.schemas.properties.SpecificsProperty;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.util.CommonUtils;
@@ -45,28 +46,9 @@ public enum SapHanaIndexOptions {
 	},
 	FILLFACTOR() {
 		@Override
-		public void setIndex(Index obj, Object value) {
-			setSpecificsProperty(obj, value);
-		}
-
-		@Override
-		public void setUniqueConstraint(UniqueConstraint obj, Object value) {
-			setSpecificsProperty(obj, value);
-		}
-
-		@Override
 		protected void setSpecificsProperty(SpecificsProperty<?> obj, final Object value) {
-			Integer val = Converters.standard().convertObject(value, Integer.class);
-			if (val == null) {
-				obj.getSpecifics().remove(getColumnKey());
-				obj.getSpecifics().remove(toString());
-			} else if (val.intValue() >= 0 && val.intValue() <= 100) {
-				obj.getSpecifics().remove(getColumnKey());
-				obj.getSpecifics().remove(toString());
-				if (val.intValue() != 0) {
-					obj.getSpecifics().put(this.toString(), val);
-				}
-			}
+			((FillFactorProperty<?>) obj).setFillFactor(
+					FillFactorProperty.ofCatalog(Converters.standard().convertObject(value, Integer.class)));
 		}
 
 		@Override

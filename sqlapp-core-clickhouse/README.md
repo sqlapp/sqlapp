@@ -1,7 +1,8 @@
 # ClickHouse dialect
 
 `sqlapp-core-clickhouse` targets ClickHouse **24.8 LTS and later**, Java 25.
-Older servers fail explicitly. Later versions resolve to the 24.8 implementation.
+24.8–24.9 use the baseline; 24.10 and later resolve to ClickHouse2410 for prefix
+grant support. Older servers fail explicitly.
 The runtime dependency is `sqlapp-core` only; applications supply the ClickHouse
 JDBC driver (`com.clickhouse.jdbc.ClickHouseDriver`). The Gradle plugin and Swing
 application include this dialect, without bundling that driver.
@@ -127,26 +128,78 @@ read the schema again after applying projection changes before recreating tables
 
 ## Access entities
 
-The catalog reader exports roles, user names/IDs/storage and explicit role
-memberships in node-local batches. Role definitions use `SHOW CREATE ROLE` in
-batches of 256 names, retaining settings and profile references without one
-query per role. Role CREATE/DROP and membership GRANT/REVOKE support quoted names
-and ADMIN OPTION. SHOW ROLES / SHOW USERS and access to the corresponding system
-tables are required. Referenced settings profiles must already exist; sqlapp
-does not export their definitions. User authentication, hosts and user settings
-are not exported, and automatic user CREATE remains unsupported.
+The catalog reader exports roles, user names/IDs/storage, complete default-role
+selection and explicit memberships in node-local batches. Role definitions use
+SHOW CREATE ROLE in batches of 256 names, retaining settings/profile references.
+SHOW ROLES / SHOW USERS and access to the corresponding system tables are
+required. Referenced settings profiles must already exist.
 
-Membership metadata preserves default-role selection. GRANT/REVOKE alone does
-not restore that user-level selection: generate ordinary grants with
-`default=false`, then apply a complete explicit DEFAULT ROLE list. Generating a
-grant with `default=true` fails instead of overwriting unrelated defaults.
-Principal names with leading/trailing whitespace are rejected because the shared
-Schema model trims them; they are never silently retargeted.
-Access entities stored in XML remain read-only on the server; DDL does not edit
-configuration files. The operations are not transactional. Verified on Docker
-24.8.14.39 and 25.8.33.6 on 2027-01-02, including role settings recreation.
-See the [SHOW reference](https://clickhouse.com/docs/reference/statements/show)
-and [membership reference](https://clickhouse.com/docs/reference/system-tables/role_grants).
+Modeled user CREATE/DROP is available from 24.8. Create an explicit User and
+supply its password in memory; no missing or empty password becomes NO_PASSWORD.
+The server hashes it with sha256_password. HOST defaults to ANY, with no granted
+roles and DEFAULT ROLE NONE; optional clickhouse.host accepts LOCAL or NONE.
+User.defaultSchemaName supplies DEFAULT DATABASE. Administrative, lock/expiry,
+login-alias and other unmodeled policies fail generation. Generated CREATE SQL
+contains the supplied credential: protect it as a credential-bearing artifact.
+The reader never fetches authentication material, and default Schema XML and
+User.toString omit User.password.
+
+```java
+User user = new User("report_reader").setPassword(passwordFromYourSecretStore);
+List<SqlOperation> ddl = dialect.createSqlFactoryRegistry().createSql(user, SqlType.CREATE);
+```
+
+ClickHouseUserHosts supplies a complete HOST selection with ip (IPv4/IPv6 or
+CIDR), names and regexps lists. Attach it with setOn(user); empty lists
+mean HOST NONE. Do not combine it with clickhouse.host. Values are quoted as
+SQL literals. The server validates addresses and patterns. This selection survives
+Schema XML through clickhouse.user_hosts. HOST LIKE requires explicit native SQL. Explicit User ALTER can replace HOST,
+DEFAULT DATABASE and/or default-role selection; absent properties are unchanged.
+When combined, account options precede SET DEFAULT ROLE in separate operations,
+so the operation list is not atomic. Execute every returned operation.
+
+The reader maps default_database to User.defaultSchemaName (empty means absent).
+It does not export HOST: on 24.8.14.39, system.users.host_names_like omits some
+HOST LIKE entries in a mixed HOST selection (SHOW CREATE USER also omits them).
+Reading that catalog as a complete policy could discard restrictions. Authentication material is not
+fetched to work around this. Explicit HOST CREATE/ALTER, IPv4/IPv6, NAME, REGEXP,
+NONE and default-database round trips were verified on disposable
+24.8.14.39 and 25.8.33.6 servers.
+
+A read User does not describe its authentication, hosts or account settings.
+It cannot be automatically recreated as an equivalent account, even by adding
+a password: construct an explicit target User after reviewing those policies.
+XML-backed source accounts remain read-only on their source server; DDL does not
+edit configuration files.
+
+### Default roles
+
+ClickHouseDefaultRoles.only, none, all and allExcept express the complete
+user-level selection. The reader retains it in the clickhouse.default_roles
+specific as typed JSON; clone/XML preserve ALL/ALL EXCEPT semantics for future
+grants. It does not infer the policy from the current effective membership flags.
+Apply an explicit User ALTER after the selected roles have already been granted:
+
+```java
+User selection = ClickHouseDefaultRoles.only("reporting", "readers").setOn(new User("report_reader"));
+List<SqlOperation> ddl = dialect.createSqlFactoryRegistry().createSql(selection, SqlType.ALTER);
+```
+
+For a complete authored Catalog, CREATE composes ordinary user/role creation
+and membership grants, then sets defaults once per user after every grant.
+An explicit ClickHouseDefaultRoles selection wins; otherwise the complete
+Catalog's User memberships with default=true form the fixed list (empty means
+NONE). Include every affected User in the Catalog. A single membership GRANT
+with default=true still fails: it cannot safely replace a user-level list.
+ADMIN OPTION belongs to memberships, not to role creation. User ALTER changes
+only default-role selection, without inferring account renames or changing
+credentials. CREATE and ALTER operations are not transactional.
+Principal names with leading/trailing whitespace are rejected because Schema
+trims them; they are never silently retargeted. User creation, restricted-user
+failure, all default-role modes and future grants were verified on Docker
+24.8.14.39 and 25.8.33.6 on 2027-01-02.
+See [CREATE USER](https://clickhouse.com/docs/reference/statements/create/user)
+and [SET DEFAULT ROLE](https://clickhouse.com/docs/reference/statements/set-role).
 
 ### Object and column privileges
 
@@ -159,11 +212,14 @@ conflicting states. For authored ObjectPrivilege set hierarchy=false, because
 ClickHouse has no WITH HIERARCHY OPTION. Roles/users must already exist.
 
 Older system.grants versions omit the prefix-wildcard flag even though the
-syntax exists. A batched SHOW GRANTS (up to 256 principals per request) detects
-these scopes without N+1 queries. Prefix, parameterized and obsolete grants are
-retained in specifics but rejected by SQL generation; use explicit native SQL
-for them. Ordinary grants and partial column revokes were recreated on Docker
-24.8.14.39 and 25.8.33.6; a 25.8 prefix grant was detected and refused safely.
+syntax exists. Batched SHOW GRANTS (up to 256 principals per request) detects it
+without N+1 queries. From target 24.10, generation preserves database-prefix
+(db*.*) and table-prefix (db.table*) scopes; 24.8–24.9 reject these scopes before
+execution. Column-scoped prefix grants are invalid in ClickHouse and rejected.
+Parameterized and obsolete grants still require explicit native SQL. Ordinary
+and partial column grants were recreated on Docker 24.8.14.39/25.8.33.6; both
+prefix axes were recreated on 25.8. The exact 24.10 server was not run (version
+boundary unit tests and the official version specification only).
 SELECT on system.grants and SHOW GRANTS access are required. This is explicit
 metadata, not an expansion of inherited/effective privileges; it supplies no
 inferred grantor. Replay broad grants before their partial revocations.
@@ -181,13 +237,20 @@ UUID and server UUID identify the source; a zero database UUID stays unknown.
 Baseline lower bounds apply only to a proven matching database.
 
 Reports always explain that logging filters, sampling, retention and asynchronous
-flush delay can omit executions. An empty interval fails with an actionable
-message instead of claiming zero activity. SQL text is never fetched: MASKED
-requests report NOT_MASKABLE until ClickHouse-specific literal and INSERT payload
-masking exists; NONE reports identifiers and metrics only. No log flush or server
-setting changes occur. SELECT on system.query_log and system.databases is
-required. Verified on Docker 24.8.14.39 and 25.8.33.6, including restricted users
-and empty logs. See the [query-log reference](https://clickhouse.com/docs/reference/system-tables/query_log).
+flush delay can omit executions. An empty interval fails instead of claiming
+zero activity. MASKED fetches the latest representative text per query hash
+and masks SELECT/WITH literals, all native comment styles and SETTINGS values,
+including bare string values. Single-quoted backslash escapes and heredocs are
+handled before shared numeric masking/fingerprinting. Quoted identifiers remain
+visible. INSERT/FORMAT payloads, other statement kinds, multiple statements,
+unclosed quotes/comments and backslash-escaped identifiers are withheld with
+NOT_MASKABLE. Raw text never appears in the report or its diagnostics.
+NONE does not request the query column and reports identifiers/metrics only.
+No log flush or server setting changes occur. SELECT on system.query_log and
+system.databases is required. Verified on Docker 24.8.14.39/25.8.33.6 with real
+native strings, heredocs, bare SETTINGS values, inserts, restricted users and
+empty logs. See the [query-log reference](https://clickhouse.com/docs/reference/system-tables/query_log)
+and [native syntax](https://clickhouse.com/docs/reference/syntax).
 
 ## Remaining matrix gaps
 
@@ -205,11 +268,12 @@ and empty logs. See the [query-log reference](https://clickhouse.com/docs/refere
   No synchronous, rollbackable bounded-delete guarantee is advertised. The matrix
   keeps TODO because the product has native DELETE/mutations; use TTL or existing
   partition retention for this version of sqlapp.
-- User recreation, complete DEFAULT ROLE lists and the advanced grant cases above
-  remain partial/read-only. Full Catalog CREATE now encounters exported users
-  and fails explicitly; read/recreate a Schema for database objects, and review
-  access entities separately. Existing common APIs and Schema XML formats are unchanged; the shared
-  report-source enum adds CLICKHOUSE_QUERY_LOG.
+- Complete account-policy recreation and parameterized/obsolete grants remain
+  partial. Full Catalog CREATE still refuses identity-only exported users;
+  read/recreate a Schema for database objects, or author complete access intent
+  with credentials supplied separately. Existing common APIs and Schema XML
+  formats are unchanged; ClickHouseDefaultRoles is a dialect-owned optional
+  specific. INSERT bodies and uncertain SQL remain hidden in slow-query reports.
 
 ## SQL operations and value transfer
 

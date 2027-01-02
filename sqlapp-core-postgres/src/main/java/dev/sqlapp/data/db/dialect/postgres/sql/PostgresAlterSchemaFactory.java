@@ -71,14 +71,26 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		move(remaining, result,
 				operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.DROP && isView(operation));
 		var prerequisites = new java.util.ArrayList<SqlOperation>();
+		var families = new java.util.ArrayList<SqlOperation>();
 		for (var operation : plan.drops) {
 			String sql = operation.getSqlText();
-			if (sql.startsWith("DROP COLLATION") || sql.startsWith("DROP EXTENSION") || sql.startsWith("DROP SERVER")
+			if (sql.startsWith("DROP OPERATOR FAMILY"))
+				families.add(operation);
+			else if (sql.startsWith("DROP COLLATION") || sql.startsWith("DROP EXTENSION") || sql.startsWith("DROP SERVER")
 					|| sql.startsWith("DROP USER MAPPING") || sql.startsWith("DROP FOREIGN DATA WRAPPER"))
 				prerequisites.add(operation);
 			else
 				result.add(operation);
 		}
+		// An index needs its operator class, a class its operators, and an operator its function.
+		// Dropping a family also drops its classes, so they go first.
+		if (remaining.stream().anyMatch(operation -> isDropOf(operation, dev.sqlapp.data.schemas.OperatorClass.class))) {
+			move(remaining, result, operation -> isDropOf(operation, dev.sqlapp.data.schemas.Table.class)
+					|| isDropOf(operation, dev.sqlapp.data.schemas.Index.class));
+			move(remaining, result, operation -> isDropOf(operation, dev.sqlapp.data.schemas.OperatorClass.class));
+		}
+		result.addAll(families);
+		move(remaining, result, operation -> isDropOf(operation, dev.sqlapp.data.schemas.Operator.class));
 		move(remaining, result, operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.DROP
 				&& !operation.getSqlText().stripLeading().startsWith("DROP SCHEMA "));
 		result.addAll(prerequisites);
@@ -101,6 +113,21 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 					|| object instanceof dev.sqlapp.data.schemas.Procedure;
 		});
 		result.addAll(before);
+		// ALTER OPERATOR can name a commutator or negator that is created in the same change.
+		var alteredOperators = new java.util.ArrayList<SqlOperation>();
+		move(remaining, alteredOperators,
+				operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.ALTER
+						&& operation.getTarget() instanceof dev.sqlapp.data.schemas.Operator
+						|| operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.ALTER
+								&& operation.getOriginal() instanceof dev.sqlapp.data.schemas.Operator);
+		int afterCreates = 0;
+		for (int i = 0; i < remaining.size(); i++) {
+			if (remaining.get(i).getSqlType() == dev.sqlapp.data.db.sql.SqlType.CREATE
+					&& (remaining.get(i).getOriginal() instanceof dev.sqlapp.data.schemas.Operator
+							|| remaining.get(i).getTarget() instanceof dev.sqlapp.data.schemas.Operator))
+				afterCreates = i + 1;
+		}
+		remaining.addAll(afterCreates, alteredOperators);
 		var views = new java.util.ArrayList<SqlOperation>();
 		for (var operation : remaining) {
 			if (isView(operation))
@@ -113,6 +140,11 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 		result.addAll(rulesAndTriggers);
 		result.addAll(plan.after);
 		return result;
+	}
+
+	private static boolean isDropOf(SqlOperation operation, Class<?> type) {
+		return operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.DROP
+				&& (type.isInstance(operation.getOriginal()) || type.isInstance(operation.getTarget()));
 	}
 
 	private static boolean isRuleOrTrigger(SqlOperation operation) {

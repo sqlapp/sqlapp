@@ -814,7 +814,8 @@ public final class TransferStagedReplacement {
 			match.append(match.isEmpty() ? "" : " AND ").append("s.").append(keyName).append(" = t.").append(keyName);
 		}
 		return List.of("DELETE FROM " + qualified + " WHERE " + dialect.quote(column.getName()) + " >= ?",
-				"DELETE FROM " + qualified + " t WHERE EXISTS (SELECT 1 FROM "
+				"DELETE FROM " + qualified + " " + AtomicTableReplacementProvider.resolve(dialect).deleteAlias("t")
+						+ " WHERE EXISTS (SELECT 1 FROM "
 						+ dialect.createSqlBuilder().name(stage, true) + " s WHERE " + match + ")");
 	}
 

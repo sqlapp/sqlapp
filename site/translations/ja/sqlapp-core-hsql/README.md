@@ -8,6 +8,25 @@ factoryはSQLの生成だけを行います。実行、権限、接続、トラ�
 
 HSQLDBのCHECKPOINTは、実行セッションの現在のトランザクションをコミットします。ロールバック可能な状態を保つ必要のある処理内では実行しないでください。他のセッションのコミットやロールバックを待つ場合があります。破棄可能なファイルDBを使ったテストで、HSQLDB 2.7.4のコミット動作を検証しています。
 
+### 断片化の解消 {#defragmentation}
+
+`createSqlRequired(SqlType.DEFRAG)` は `CHECKPOINT DEFRAG` を生成します。CACHED 表の `.data` ファイルを、未使用領域なしで書き直します。
+この文も現在のトランザクションをコミットし、終わるまでほかのセッションは待ちます。MEMORY 表には不要です。
+
+## Catalog の CREATE {#catalog-create}
+
+`INFORMATION_SCHEMA`、`SYSTEM_LOBS` と、そのオブジェクトの権限は、読み取りますが作成しません。`PUBLIC` はどのデータベースにも
+あるため、その中のオブジェクトだけを作成します。所有者が管理者でないスキーマは、所有者を specific の `SCHEMA_OWNER` に持ち、
+`AUTHORIZATION` 付きで作成します。HSQLDB が `TRIGGER` を報告するのは `GRANT ALL` の後だけです。
+このため、モデルにその表のほかの権限がすべてあれば `GRANT ALL` として作成します。そろっていなければ、`TRIGGER` は単独で
+付与できないので、CREATE は失敗します。
+
+## ユーザー {#users}
+
+`User` の `SqlType.CREATE` は、`CREATE USER ... PASSWORD ... [ADMIN]` と初期スキーマの設定を生成します。メタデータにパスワードは
+ないため、`User.setPassword` で指定してください。生成した SQL には平文で含まれます。Catalog の CREATE は、パスワードのない
+ユーザーを省きます。そのユーザーは事前に必要です。
+
 ## 行パージ {#row-purge}
 
 HSQLDB 2.4 以降は、`HsqlRowPurgeSupport` と `HsqlMaintenanceSessionSupport` によって行パージ

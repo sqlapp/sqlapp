@@ -236,7 +236,7 @@ class SqlServerReviewRegressionTest {
 		Table table = table();
 		var index = table.getIndexes().add("idx_audit", table.getColumns().get(0));
 		index.getSpecifics().put("PAD_INDEX", "ON");
-		index.getSpecifics().put("FILLFACTOR", "80");
+		index.setFillFactor(80);
 		var legacy = dialect(8).createSqlFactoryRegistry();
 		String sql = legacy.createSql(index, SqlType.CREATE).getFirst().getSqlText();
 		assertTrue(sql.contains("WITH PAD_INDEX, FILLFACTOR = 80"), sql);

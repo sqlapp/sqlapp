@@ -65,7 +65,7 @@ public class OracleAlterIndexFactory extends SimpleSqlFactory<Index, OracleSqlBu
 		var changes = difference.toDifference().getChangedProperties(getDialect());
 		for (String property : changes.keySet()) {
 			if (!Set.of(SchemaProperties.SPECIFICS.getLabel(), SchemaObjectProperties.PARTITIONING.getLabel(),
-					SchemaProperties.VISIBLE.getLabel(), STATUS, SchemaProperties.NAME.getLabel(), SchemaProperties.TABLE_SPACE_NAME.getLabel(),
+					SchemaProperties.VISIBLE.getLabel(), SchemaProperties.FILL_FACTOR.getLabel(), STATUS, SchemaProperties.NAME.getLabel(), SchemaProperties.TABLE_SPACE_NAME.getLabel(),
 					SchemaProperties.COMPRESSION.getLabel(), SchemaProperties.COMPRESSION_TYPE.getLabel(),
 					"oracle.index.prefixLength").contains(property))
 				throw new IllegalArgumentException(
@@ -94,7 +94,10 @@ public class OracleAlterIndexFactory extends SimpleSqlFactory<Index, OracleSqlBu
 				OracleSqlBuilder builder = createSqlBuilder();
 				builder.alter().index().space().name(before, getOptions().isDecorateSchemaName()).space()
 						._add("MODIFY DEFAULT ATTRIBUTES");
-				OracleIndexRebuildOptions.tablespace(after.getTableSpaceName(), builder);
+				if (!Objects.equals(before.getTableSpaceName(), after.getTableSpaceName()))
+					OracleIndexRebuildOptions.tablespace(after.getTableSpaceName(), builder);
+				if (OracleIndexRebuildOptions.fillFactorChange(before, after))
+					OracleIndexRebuildOptions.percentFree(after.getFillFactor(), builder);
 				result.add(createOperation(builder.toString(), SqlType.ALTER, before, after));
 			} else {
 				OracleRebuildIndexFactory.validateRebuild(before);
@@ -220,6 +223,8 @@ public class OracleAlterIndexFactory extends SimpleSqlFactory<Index, OracleSqlBu
 		builder.alter().index().space().name(before, getOptions().isDecorateSchemaName()).space()._add("REBUILD");
 		if (!Objects.equals(before.getTableSpaceName(), after.getTableSpaceName()))
 			OracleIndexRebuildOptions.tablespace(after.getTableSpaceName(), builder);
+		if (OracleIndexRebuildOptions.fillFactorChange(before, after))
+			OracleIndexRebuildOptions.percentFree(after.getFillFactor(), builder);
 		if (OracleIndexRebuildOptions.compressionChange(before, after))
 			OracleIndexRebuildOptions.compression(after, getDialect(), builder);
 		OracleIndexRebuildOptions.online(before, getDialect(),

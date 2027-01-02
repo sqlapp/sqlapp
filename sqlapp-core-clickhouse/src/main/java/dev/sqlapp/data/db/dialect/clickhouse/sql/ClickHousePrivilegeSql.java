@@ -2,6 +2,7 @@
 package dev.sqlapp.data.db.dialect.clickhouse.sql;
 
 import dev.sqlapp.data.db.dialect.clickhouse.util.ClickHouseSqlBuilder;
+import dev.sqlapp.data.db.dialect.clickhouse.ClickHouse2410;
 import java.util.Map;
 import dev.sqlapp.data.schemas.PrivilegeState;
 
@@ -16,10 +17,16 @@ final class ClickHousePrivilegeSql {
 
 	static void build(ClickHouseSqlBuilder sql, String action, String database, String table, String column,
 			String grantee, boolean grantable, Map<String, String> specifics, boolean grant) {
-		if ("1".equals(specifics.get("clickhouse.is_wildcard"))
-				|| "1".equals(specifics.get("clickhouse.is_obsolete"))
+		boolean prefix = flag(specifics, "clickhouse.is_wildcard");
+		if (prefix && !(sql.getDialect() instanceof ClickHouse2410))
+			throw new UnsupportedOperationException("ClickHouse prefix grants require a 24.10 or later target dialect");
+		if (flag(specifics, "clickhouse.is_obsolete")
 				|| specifics.get("clickhouse.access_object") != null && !specifics.get("clickhouse.access_object").isBlank())
-			throw new UnsupportedOperationException("ClickHouse prefix, obsolete or parameterized grants require explicit native SQL");
+			throw new UnsupportedOperationException("ClickHouse obsolete or parameterized grants require explicit native SQL");
+		if (prefix && (column != null || database == null && table == null))
+			throw new IllegalArgumentException("ClickHouse prefix grants require a database/table prefix and cannot name columns");
+		if (flag(specifics, "clickhouse.database_wildcard") && table != null)
+			throw new IllegalArgumentException("ClickHouse cannot grant a named table across every database");
 		if (action == null || !action.matches("[A-Za-z][A-Za-z0-9_]*( [A-Za-z][A-Za-z0-9_]*)*"))
 			throw new IllegalArgumentException("Invalid ClickHouse access type: " + action);
 		if (grantee == null || grantee.isBlank())
@@ -28,16 +35,27 @@ final class ClickHousePrivilegeSql {
 		if (column != null)
 			sql._add("(").name(column)._add(")");
 		sql._add(" ON ");
-		component(sql, database, specifics.get("clickhouse.database_wildcard"));
+		component(sql, database, flag(specifics, "clickhouse.database_wildcard"));
+		if (prefix && table == null)
+			sql._add("*");
 		sql._add(".");
-		component(sql, table, specifics.get("clickhouse.table_wildcard"));
+		component(sql, table, flag(specifics, "clickhouse.table_wildcard"));
+		if (prefix && table != null)
+			sql._add("*");
 		sql._add(grant ? " TO " : " FROM ").name(grantee);
 		if (grant && grantable)
 			sql._add(" WITH GRANT OPTION");
 	}
 
-	private static void component(ClickHouseSqlBuilder sql, String name, String wildcard) {
-		if ("1".equals(wildcard)) {
+	private static boolean flag(Map<String, String> specifics, String key) {
+		String value = specifics.get(key);
+		if (value != null && !value.equals("0") && !value.equals("1"))
+			throw new IllegalArgumentException(key + " must be 0 or 1");
+		return "1".equals(value);
+	}
+
+	private static void component(ClickHouseSqlBuilder sql, String name, boolean wildcard) {
+		if (wildcard) {
 			if (name != null)
 				throw new IllegalArgumentException("ClickHouse wildcard conflicts with an explicit object name");
 			sql._add("*");

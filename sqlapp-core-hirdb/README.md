@@ -592,7 +592,7 @@ The ordinary CREATE factories now retain these optional native settings:
 | `table.specifics["hirdb.FREE_AREA"]`, `hirdb.FREE_PAGE` | PCTFREE=(page percentage 0..99, segment percentage 0..50); specify both |
 | `table.specifics["hirdb.ENQ_RESOURCE_SIZE"]` | P: LOCK PAGE; R: LOCK ROW; rejected on temporary tables, where native SQL ignores it |
 | `table.compression=true`, `compressionType="SUPPRESS DECIMAL"` | SUPPRESS DECIMAL on a non-FIX table |
-| Index or primary-key `hirdb.FREE_AREA` | PCTFREE=0..99 |
+| Index or primary-key `fillFactor` (1..100) | PCTFREE=100-fillFactor |
 | Index or primary-key `hirdb.SPLIT_OPT=U` | UNBALANCED SPLIT |
 
 FIX columns must explicitly be NOT NULL in the input Schema: the generator does

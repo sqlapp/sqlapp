@@ -70,7 +70,7 @@ For publication changes, generate POMs locally and check their Central metadata
 and plugin marker dependency without uploading or requiring signing credentials:
 
 ```shell
-./gradlew :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication :sqlapp-bom:generatePomFileForMavenBomPublication :sqlapp-bom:generateMetadataFileForMavenBomPublication
+./gradlew :sqlapp-maven-plugin:generatePomFileForMavenJavaPublication :sqlapp-gradle-plugin:generatePomFileForPluginMavenPublication :sqlapp-gradle-plugin:generatePomFileForSqlappPluginPluginMarkerMavenPublication :sqlapp-core:generatePomFileForMavenJavaPublication :sqlapp-core-databricks:generatePomFileForMavenJavaPublication :sqlapp-bom:generatePomFileForMavenBomPublication :sqlapp-bom:generateMetadataFileForMavenBomPublication
 python -m unittest discover -s scripts -p test_publication_poms.py
 ./gradlew :sqlapp-gradle-plugin:publishAllPublicationsToNmcpRepository :sqlapp-bom:publishAllPublicationsToNmcpRepository --dry-run
 ```

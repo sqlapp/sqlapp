@@ -72,3 +72,15 @@ tasks.register('db2ISettingsExternalTest', Test) {
  description = 'Reads IBM i system values without changing database objects or server settings.'
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ISettingsExternalTest'
 }
+
+tasks.register('db2IOptimizeExternalTest', Test) {
+ configure externalSuite
+ description = 'Tests IBM i RGZPFM on owned journaled SQL tables and checks data/index preservation.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IOptimizeExternalTest'
+}
+
+tasks.register('db2IBulkUpsertExternalTest', Test) {
+ configure externalSuite
+ description = 'Tests IBM i SESSION staging/MERGE, transaction ownership, failure rollback and cleanup.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2IBulkUpsertExternalTest'
+}

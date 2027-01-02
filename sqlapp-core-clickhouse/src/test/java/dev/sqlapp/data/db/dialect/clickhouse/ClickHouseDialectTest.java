@@ -24,8 +24,10 @@ class ClickHouseDialectTest {
 				.anyMatch(p -> p.type() == ClickHouseDialectResolver.class));
 		var resolver = DialectResolver.getInstance();
 		assertSame(dialect, resolver.getDialect("ClickHouse", 24, 8, 1));
-		assertSame(dialect, resolver.getDialect("clickhouse", 25, 3, 1));
-		assertSame(dialect, resolver.getDialect("ClickHouse", 26, 1, 1));
+		assertSame(dialect, resolver.getDialect("clickhouse", 24, 9, 1));
+		assertSame(DialectHolder.clickhouse2410, resolver.getDialect("clickhouse", 24, 10, 1));
+		assertSame(DialectHolder.clickhouse2410, resolver.getDialect("clickhouse", 25, 3, 1));
+		assertSame(DialectHolder.clickhouse2410, resolver.getDialect("ClickHouse", 26, 1, 1));
 		assertThrows(UnsupportedOperationException.class, () -> resolver.getDialect("ClickHouse", 24, 7, 1));
 		assertThrows(UnsupportedOperationException.class, () -> resolver.getDialect("ClickHouse", 23, 8, 1));
 	}
@@ -34,7 +36,7 @@ class ClickHouseDialectTest {
 	void metadataUsesServerVersionAndPropagatesErrors() {
 		var resolver = new ClickHouseDialectResolver();
 		assertSame(dialect, resolver.resolveDatabaseMetaData(metadata("ClickHouse", "24.8.14.39")));
-		assertSame(dialect, resolver.resolveDatabaseMetaData(metadata("ClickHouse", "v25.3.1.2703-lts")));
+		assertSame(DialectHolder.clickhouse2410, resolver.resolveDatabaseMetaData(metadata("ClickHouse", "v25.3.1.2703-lts")));
 		assertNull(resolver.resolveDatabaseMetaData(metadata("Other", "1.0")));
 		assertThrows(IllegalArgumentException.class,
 				() -> resolver.resolveDatabaseMetaData(metadata("ClickHouse", "unknown")));

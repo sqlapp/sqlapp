@@ -9,6 +9,7 @@
 
 対応するデータベース:
 
+- **ClickHouse 24.8 LTS 以降**。接続ノードのクエリログを区間集計します。[ClickHouse の要件](#clickhouse-requirements)を参照してください。
 - **PostgreSQL 10 以降**(`pg_stat_statements`)。Aurora PostgreSQL、YugabyteDB などの
   派生 Dialect では、自動的には有効になりません。
 - **AlloyDB 15〜17**(取得元は同じです。AlloyDB Omni 15.17.0、16.8.0、17.9.0 で試験済みで、
@@ -39,6 +40,29 @@
 - **TiDB 7.5 LTS 以降の 7.x/8.x**（選択中のデータベースの、クラスター全体の文サマリー履歴の完了区間）。[TiDB の要件](#tidb-requirements)を参照してください。
 
 設計仕様は[遅いクエリのレポート](../development/slow-query-report.md)にあります。
+
+## ClickHouse の要件 {#clickhouse-requirements}
+
+ClickHouse 24.8 LTS 以降では、接続ノードの system.query_log から現在のデータベースの初期クエリ完了イベントを取得します。
+2027-01-02 に Docker の 24.8.14.39・25.8.33.6 と JDBC 0.9.8 で検証しました。
+system.query_log と system.databases の SELECT 権限が必要です。クエリログは事前に有効にしてください。
+タスクはログの有効化も強制書き出しも行いません。区間が空の場合は失敗し、ログ設定、フィルター、サンプリング、保存期間、
+書き出し遅延を確認するよう案内します。
+
+時間窓は開始を含み終了を含まない区間で、クエリ開始時刻ではなく完了時刻を使います。境界をまたぐクエリは完了した区間に入ります。
+処理時間はミリ秒で、処理中に失敗したイベントも数えます。CPU 時間と論理ページ読み取りは不明です。
+二重計上を避けるため子クエリは除外します。保存期間、サンプリング、非同期の書き出しで実行が欠け得るため、
+レポートは常に不完全と表示します。接続ノードのみの値で、クラスター全体の合計ではありません。
+
+MASKED は、クエリハッシュごとの最新の代表文を取得して SELECT/WITH の文字列・数値と SETTINGS の値をマスクします。
+バックスラッシュを使う単一引用符文字列、heredoc、ネイティブのコメント形式に対応し、引用された識別子は保持します。
+引用符のない SETTINGS の文字列値も設定値全体として隠します。INSERT のデータ本体、その他の文種別、複数文、
+閉じていない引用・コメント、バックスラッシュを含む識別子など不確かな文は NOT_MASKABLE として非表示にします。
+未加工の本文はレポートや診断に出力しません。NONE では query 列を取得せず、識別子と数値のみを保持します。
+識別子は符号なしの正規化クエリハッシュです。比較にはサーバーとデータベースの UUID を使い、UUID のないデータベースの同一性は証明しません。
+ベースラインによる下限は、同一性を確認できる場合のみ適用します。
+[モジュールの対応範囲](../../sqlapp-core-clickhouse/README.md#slow-query-reporting)と
+[ClickHouse のクエリログ](https://clickhouse.com/docs/reference/system-tables/query_log)を参照してください。
 
 ## 最小の例 {#minimal-example}
 

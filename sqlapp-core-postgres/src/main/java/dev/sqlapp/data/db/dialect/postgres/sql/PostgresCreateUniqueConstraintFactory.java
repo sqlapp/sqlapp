@@ -36,6 +36,11 @@ import dev.sqlapp.data.db.sql.AbstractCreateUniqueConstraintFactory;
 public class PostgresCreateUniqueConstraintFactory extends AbstractCreateUniqueConstraintFactory<PostgresSqlBuilder> {
 
 	@Override
+	protected void addDeferrability(UniqueConstraint constraint, PostgresSqlBuilder builder) {
+		PostgresConstraintOptions.appendFillFactor(constraint, builder);
+	}
+
+	@Override
 	public List<SqlOperation> createSql(UniqueConstraint constraint) {
 		List<SqlOperation> result = super.createSql(constraint);
 		if (!result.isEmpty() && constraint.getRemarks() != null) {

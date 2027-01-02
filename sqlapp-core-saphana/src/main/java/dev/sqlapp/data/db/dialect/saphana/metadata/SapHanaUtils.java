@@ -49,7 +49,10 @@ public class SapHanaUtils {
 		index.setId("" + rs.getLong("INDEX_OID"));
 		String type = getString(rs, INDEX_TYPE);
 		setIndexType(type, index);
-		setSpecifics(dialect, rs, "BTREE_FILL_FACTOR", index);
+		// 90 is the value of an index created without the clause.
+		final int fillFactor = rs.getInt("BTREE_FILL_FACTOR");
+		index.setFillFactor(rs.wasNull() || fillFactor == 90 ? null
+				: dev.sqlapp.data.schemas.properties.FillFactorProperty.ofCatalog(fillFactor));
 		setSpecifics(dialect, rs, "BTREE_SPLIT_TYPE", index);
 		setSpecifics(dialect, rs, "BTREE_SPLIT_POSITION", index);
 		return index;

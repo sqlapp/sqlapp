@@ -133,6 +133,23 @@ statistics objects refreshed at once, quoted names, a table without statistics, 
 missing table, and the creation of every statistics type with both refresh types. HANA Cloud inherits the factory and is unverified, as are older
 Platform versions and missing privileges.
 
+## Delta merges and key counters
+
+`SqlType.OPTIMIZE` generates `MERGE DELTA OF` the table, which moves the delta storage of a
+column table into its main storage. HANA does nothing when the delta is empty, so deleted
+rows stay in the main storage then. `SapHanaOptimizeTableFactory.setForced(true)` adds
+`FORCED_MERGE`, which removes them too, but not rows deleted so recently that HANA still
+keeps them for older snapshots; repeat it later then. HANA refuses a row table.
+
+Identity columns go on after the largest inserted key by themselves, so nothing is
+restarted after a transfer. HANA has no statement that raises them further, so a higher
+next value of the source is not applied. Sequences that column defaults use are raised
+with `ALTER SEQUENCE ... RESTART WITH`. The check takes one value of the sequence, because
+`M_SEQUENCES` does not show a restart that is not used yet.
+
+On 2027-01-02 `SapHanaTableMaintenanceDockerTest` passed on HANA express 2.00.088. HANA
+Cloud inherits both and is unverified.
+
 ## Compatibility and limits
 
 Public method signatures and Schema XML/YAML formats are unchanged. Native

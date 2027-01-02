@@ -340,6 +340,16 @@ public class DuckDb extends Dialect {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.dialect.defaultvalue.DefaultExpressionSupport getDefaultExpressionSupport() {
+		return new DuckDbDefaultExpressionSupport(this);
+	}
+
+	/** DuckDB 2.0+ has {@code setval}. */
+	public boolean supportsSetval() {
+		return false;
+	}
+
+	@Override
 	public boolean supportsSequence() {
 		return true;
 	}

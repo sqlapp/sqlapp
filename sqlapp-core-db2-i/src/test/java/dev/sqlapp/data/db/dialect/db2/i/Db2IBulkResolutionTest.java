@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import dev.sqlapp.data.db.dialect.db2.i.bulk.Db2IBulkUpsertExecutor;
 import dev.sqlapp.jdbc.bulk.BulkInsertMethod;
 import dev.sqlapp.jdbc.bulk.BulkInsertResolver;
 import dev.sqlapp.jdbc.bulk.BulkUpsertResolver;
@@ -21,8 +22,7 @@ class Db2IBulkResolutionTest {
 					BulkInsertResolver.resolve(dialect, BulkInsertMethod.JDBC_BATCH));
 			assertThrows(IllegalArgumentException.class,
 					() -> BulkInsertResolver.resolve(dialect, BulkInsertMethod.NATIVE));
-			assertTrue(BulkUpsertResolver.find(dialect).isEmpty());
-			assertThrows(IllegalArgumentException.class, () -> BulkUpsertResolver.resolve(dialect));
+			assertInstanceOf(Db2IBulkUpsertExecutor.class, BulkUpsertResolver.resolve(dialect));
 		}
 	}
 }

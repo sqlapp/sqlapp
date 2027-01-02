@@ -489,6 +489,11 @@ public final class TransferSchemaPreparation {
 			ordinary(source, policy, warnings);
 			final var target = remapped.get(source.getName());
 			target.getSpecifics().remove(TransferIntervalProjection.SNAPSHOT);
+			if (!Objects.equals(sourceSchema.getProductName(), dialect.getProductName())) {
+				// A fill factor tunes the page layout of one product and its defaults differ.
+				target.getIndexes().forEach(index -> index.setFillFactor(null));
+				target.getConstraints().getUniqueConstraints().forEach(key -> key.setFillFactor(null));
+			}
 			if (mode == TransferJobConfiguration.SchemaMode.CREATE_MISSING_WITH_IDENTITY
 					&& (target.getPrimaryKeyConstraint() == null
 							|| target.getPrimaryKeyConstraint().getColumns().isEmpty())) {

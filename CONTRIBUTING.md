@@ -14,6 +14,8 @@ Main modules:
   schema synchronization, and test-data generation.
 - sqlapp-gradle-plugin:
   Gradle tasks wrapping sqlapp-command.
+- sqlapp-maven-plugin:
+  A few Maven goals wrapping sqlapp-command.
 - sqlapp-core-{db}:
   Database-specific dialect implementations.
 - sqlapp-elk-svg:

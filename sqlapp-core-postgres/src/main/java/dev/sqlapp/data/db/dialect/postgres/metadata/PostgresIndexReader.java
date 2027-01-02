@@ -147,11 +147,17 @@ public class PostgresIndexReader extends IndexReader {
 								int equal = text.indexOf('=');
 								if (equal < 1)
 									throw new SQLException("Malformed PostgreSQL index option: " + text);
+								if ("fillfactor".equals(text.substring(0, equal))) {
+									index.setFillFactor(Integer.valueOf(text.substring(equal + 1)));
+									continue;
+								}
 								index.getSpecifics().put(text.substring(0, equal), text.substring(equal + 1));
 								optionSql.add(getDialect().quote(text.substring(0, equal)) + "='"
 										+ text.substring(equal + 1).replace("'", "''") + "'");
 							}
-							index.getSpecifics().put(PostgresCreateIndexFactory.OPTIONS, String.join(", ", optionSql));
+							if (!optionSql.isEmpty())
+								index.getSpecifics().put(PostgresCreateIndexFactory.OPTIONS,
+										String.join(", ", optionSql));
 						} finally {
 							options.free();
 						}

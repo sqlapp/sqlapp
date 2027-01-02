@@ -22,6 +22,8 @@ SELECT DISTINCT
   , c.key_position > backing.indnkeyatts AS is_included
   , false AS nulls_not_distinct
   , backing_name.relname AS index_name
+  , array_to_string(backing_name.reloptions, ',') AS index_options
+  , NULLIF(backing_name.relpages, 0)::bigint * 8 * 1024 AS data_length
   , c.key_position
 FROM (
   SELECT source.*, source.oid AS constraint_oid, generate_subscripts(source.conkey, 1) AS key_position

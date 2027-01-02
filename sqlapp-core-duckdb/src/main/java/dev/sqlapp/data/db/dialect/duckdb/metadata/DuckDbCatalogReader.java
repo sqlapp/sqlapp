@@ -148,6 +148,6 @@ public class DuckDbCatalogReader extends CatalogReader {
 
 	@Override
 	protected SettingReader newSettingReader() {
-		return null;
+		return new DuckDbSettingReader(getDialect());
 	}
 }

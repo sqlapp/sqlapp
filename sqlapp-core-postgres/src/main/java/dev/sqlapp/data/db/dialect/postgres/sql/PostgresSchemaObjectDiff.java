@@ -51,7 +51,9 @@ final class PostgresSchemaObjectDiff {
 			case FOREIGN_TABLE -> foreignTables;
 			default -> after;
 			};
-			if (old == null) {
+			if (next.kind() == PostgresSchemaObject.Kind.OPERATOR_FAMILY) {
+				operatorFamily(old, next);
+			} else if (old == null) {
 				for (String sql : PostgresSchemaObjects.createSql(next, externalValues))
 					add(destination, sql, SqlType.CREATE);
 			} else if (!old.equals(next) || externalValues.containsKey(next.id())
@@ -60,6 +62,28 @@ final class PostgresSchemaObjectDiff {
 					add(destination, sql, SqlType.ALTER);
 			}
 		}
+	}
+
+	/**
+	 * The family goes before the operator classes; its own members go after the
+	 * operators. A removed member goes first, while its operator still exists.
+	 */
+	private void operatorFamily(PostgresSchemaObject old, PostgresSchemaObject next) {
+		var added = old == null ? next.definition() : alter(old, next);
+		for (String sql : added)
+			add(isFamilyMember(sql) ? after : before, sql, old == null ? SqlType.CREATE : SqlType.ALTER);
+		if (old == null)
+			return;
+		for (String sql : old.definition())
+			if (isFamilyMember(sql) && !next.definition().contains(sql)) {
+				var member = new PostgresObjectSql(new PostgresObjectSql(sql).after("ADD"));
+				add(drops, "ALTER " + target(next) + " DROP " + member.first() + " "
+						+ new PostgresObjectSql(member.rest()).first() + " (" + member.group() + ")", SqlType.ALTER);
+			}
+	}
+
+	private static boolean isFamilyMember(String sql) {
+		return !new PostgresObjectSql(sql).after("ADD").isEmpty();
 	}
 
 	private static String key(PostgresSchemaObject object) {
@@ -532,6 +556,7 @@ final class PostgresSchemaObjectDiff {
 			"POLICY " + quote(object.name()) + " ON " + quote(object.schemaName()) + "." + quote(object.parentName());
 		case USER_MAPPING -> "USER MAPPING FOR " + (object.name().equals("PUBLIC") ? "PUBLIC" : quote(object.name()))
 				+ " SERVER " + quote(object.parentName());
+		case OPERATOR_FAMILY -> "OPERATOR FAMILY " + qualified + " USING " + quote(object.parentName());
 		case ROW_SECURITY -> "TABLE " + qualified;
 		case EXTENSION -> "EXTENSION " + quote(object.name());
 		default -> object.kind().name() + " " + qualified;

@@ -175,7 +175,7 @@ public class HiRDBCreateTableFactory extends AbstractCreateTableFactory<Abstract
 			}
 			builder._add(")");
 			HiRDBIndexPlacementSupport.append(index, builder);
-			HiRDBPhysicalSupport.addIndexOptions(index.getSpecifics(), builder);
+			HiRDBPhysicalSupport.addIndexOptions(index.getFillFactor(), index.getSpecifics(), builder);
 		}
 	}
 

@@ -24,8 +24,6 @@ import static dev.sqlapp.util.CommonUtils.list;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.TableLinkReader;
@@ -35,7 +33,6 @@ import dev.sqlapp.data.schemas.TableLink;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
-import dev.sqlapp.util.StringUtils;
 
 /**
  * H2のテーブルリンク読み込みクラス
@@ -48,10 +45,6 @@ public class H2TableLinkReader extends TableLinkReader {
 	protected H2TableLinkReader(Dialect dialect) {
 		super(dialect);
 	}
-
-	private static final Pattern tableLinkPattern = Pattern.compile(
-			"CREATE\\s+(FORCE\\s+){0,1}LINKED\\s+TABLE\\s+[^(]+\\s*\\('(.*)'\\s*,\\s*'(.*)'\\s*,\\s*'(.*)'\\s*,\\s*'(.*)'\\s*,\\s*'(.*)'\\)",
-			Pattern.CASE_INSENSITIVE + Pattern.MULTILINE + Pattern.DOTALL);
 
 	@Override
 	protected List<TableLink> doGetAll(Connection connection, ParametersContext context,
@@ -71,24 +64,13 @@ public class H2TableLinkReader extends TableLinkReader {
 				tableLink.setCatalogName(table_Catalog);
 				tableLink.setSchemaName(table_Schema);
 				// tableLink.setCreated(toTimestamp(lastMod));
-				Matcher matcher = definition == null ? null : tableLinkPattern.matcher(definition);
-				if (matcher != null && matcher.matches()) {
-					int i = 2;
-					String driverClassName = StringUtils.getGroupString(matcher, i++);
-					String host = StringUtils.getGroupString(matcher, i++);
-					String userId = StringUtils.getGroupString(matcher, i++);
-					// The definition holds the plain-text password; it is skipped and the
-					// definition itself is not kept.
-					i++;
-					String tableName = StringUtils.getGroupString(matcher, i++);
-					tableLink.setDriverClassName(driverClassName);
-					tableLink.setDataSource(host);
-					tableLink.setUserId(userId);
-					tableLink.setTableName(tableName);
-				}
+				H2TableLinkDefinitions.apply(tableLink, definition);
 				result.add(tableLink);
 			}
 		});
+		if (!result.isEmpty() && H2Versions.isModern(productVersionInfo)) {
+			H2TableLinkDefinitions.readFromScript(connection, result);
+		}
 		return result;
 	}
 

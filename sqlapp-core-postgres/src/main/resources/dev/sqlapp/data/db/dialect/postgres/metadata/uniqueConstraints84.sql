@@ -22,6 +22,8 @@ SELECT DISTINCT
   , false AS is_included
   , false AS nulls_not_distinct
   , c.conname AS index_name
+  , array_to_string(backing.reloptions, ',') AS index_options
+  , NULLIF(backing.relpages, 0)::bigint * 8 * 1024 AS data_length
   , c.key_position
 FROM (
   SELECT source.*, source.oid AS constraint_oid, generate_subscripts(source.conkey, 1) AS key_position
@@ -29,6 +31,8 @@ FROM (
 ) c
 INNER JOIN pg_catalog.pg_class r
   ON (c.conrelid = r.oid)
+LEFT JOIN pg_catalog.pg_class backing
+  ON (backing.relname = c.conname AND backing.relnamespace = r.relnamespace AND backing.relkind = 'i')
 INNER JOIN pg_catalog.pg_attribute a
   ON (r.oid = a.attrelid AND a.attnum = c.conkey[c.key_position])
 INNER JOIN pg_catalog.pg_namespace nc

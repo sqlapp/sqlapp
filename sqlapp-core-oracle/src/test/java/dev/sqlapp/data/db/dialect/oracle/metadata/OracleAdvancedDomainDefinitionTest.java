@@ -115,9 +115,12 @@ class OracleAdvancedDomainDefinitionTest {
 			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
 				try {
 					int call = calls.incrementAndGet();
-					if (call == 1)
+					if (call == 1) {
+						// 23.26.4 reports REGULAR for an ordinary domain.
+						assertTrue(n.toString().contains("(D.TYPE IS NULL OR D.TYPE='REGULAR')"));
 						h.handleResultSetNext(row(
 								Map.of("OWNER", "APP", "DOMAIN_NAME", "D", "DATA_TYPE", "VARCHAR2", "NULLABLE", "Y")));
+					}
 					if (call == 3) {
 						assertTrue(n.toString().contains("C.DATA_TYPE IN ('CHAR','VARCHAR2','NCHAR','NVARCHAR2')"));
 						h.handleResultSetNext(

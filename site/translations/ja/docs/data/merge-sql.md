@@ -24,6 +24,7 @@ var sql = dialect.createSqlFactoryRegistry().createSql(table, SqlType.MERGE);
 | SAP ASE | `MERGE` | ASE 16 |
 | SAP HANA | `MERGE` | SAP HANA express |
 | Vertica | `MERGE` | Vertica 25.1 |
+| openGauss | `MERGE` | openGauss 5.0.0、6.0.0、7.0.0-RC3。各互換モードのデータベース |
 | Spanner | `INSERT OR UPDATE` | Spannerエミュレーター |
 | H2 2.x、HSQLDB 2.x、DuckDB 1.4以降 | `MERGE` | このリポジトリのバージョン |
 | SQLite | `INSERT ... ON CONFLICT` | このリポジトリのバージョン |
@@ -37,7 +38,7 @@ var sql = dialect.createSqlFactoryRegistry().createSql(table, SqlType.MERGE);
 
 - テーブルの別名は `target_` と `source_` です。マージの条件や値に独自の `TableOptions` の式を使う場合は、
   この名前を使う必要があります。
-- PostgreSQL 15以降、Db2、Firebird、Informix、SAP ASE、Verticaではバインド値に型が必要なため、列の型にキャストします。
+- PostgreSQL 15以降、openGauss、Db2、Firebird、Informix、SAP ASE、Verticaではバインド値に型が必要なため、列の型にキャストします。
 - 列より長い値は、切り詰めずに拒否します。ただし、ANSI準拠でないInformixデータベースと、
   `string_rtruncation` を有効にしていないSAP ASEは例外です。この場合は `INSERT` と同じくサーバーが切り詰めます。
 - Spannerは主キーだけで照合し、挿入時と更新時に同じ値を書き込みます。そのため、別のマージキー、

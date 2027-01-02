@@ -4,6 +4,7 @@ package dev.sqlapp.data.db.dialect.hsql.sql;
 import java.util.List;
 import dev.sqlapp.data.db.dialect.hsql.HsqlDdlDependencies;
 import dev.sqlapp.data.db.sql.CreateSchemaFactory;
+import dev.sqlapp.util.AbstractSqlBuilder;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.schemas.Schema;
 import java.util.ArrayList;
@@ -22,6 +23,25 @@ public class HsqlCreateSchemaFactory extends CreateSchemaFactory {
 
 	public List<SqlOperation> createSql(Schema schema, Map<String, Source> bindings) {
 		return HsqlDdlDependencies.order(collectSql(schema, bindings), List.of(schema), getSqlFactoryRegistry());
+	}
+
+	/** PUBLIC exists in every database. */
+	@Override
+	protected void addCreateSchema(final Schema schema, final List<SqlOperation> sqlList) {
+		if (!"PUBLIC".equals(schema.getName())) {
+			super.addCreateSchema(schema, sqlList);
+		}
+	}
+
+	/** A schema without a recorded owner belongs to the user who runs the DDL. */
+	@Override
+	protected void addCreateObject(final Schema schema, final AbstractSqlBuilder<?> builder) {
+		super.addCreateObject(schema, builder);
+		final String owner = schema.getSpecifics().get("SCHEMA_OWNER");
+		if (owner != null) {
+			builder._add(" AUTHORIZATION ");
+			builder._add(HsqlCreateRoleFactory.identifier(owner));
+		}
 	}
 
 	List<SqlOperation> collectSql(Schema schema, Map<String, Source> bindings) {

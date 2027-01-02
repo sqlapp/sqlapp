@@ -25,7 +25,9 @@ public class ClickHouseIndexReader extends IndexReader {
 	@Override
 	protected List<Index> doGetAll(Connection connection, ParametersContext context, ProductVersionInfo version) {
 		List<Index> indexes = new ArrayList<>();
-		execute(connection, getSqlNodeCache().getString("indexes.sql"), context, new ResultSetNextHandler() {
+		ParametersContext query = context.clone();
+		query.put("indexSize", hasSize(version) ? "true" : null);
+		execute(connection, getSqlNodeCache().getString("indexes.sql"), query, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				Index index = new Index(getString(rs, "index_name"));
@@ -35,9 +37,18 @@ public class ClickHouseIndexReader extends IndexReader {
 				index.setStatement(getString(rs, "expr"));
 				index.getSpecifics().put("clickhouse.type", getString(rs, "type_full"));
 				index.getSpecifics().put("clickhouse.granularity", getString(rs, "granularity"));
+				dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "data_length", index);
 				indexes.add(index);
 			}
 		});
 		return indexes;
+	}
+
+	/** The size columns exist from 21.11. */
+	static boolean hasSize(ProductVersionInfo version) {
+		if (version == null || version.getMajorVersion() == null)
+			return false;
+		int minor = version.getMinorVersion() == null ? 0 : version.getMinorVersion();
+		return version.getMajorVersion() > 21 || version.getMajorVersion() == 21 && minor >= 11;
 	}
 }

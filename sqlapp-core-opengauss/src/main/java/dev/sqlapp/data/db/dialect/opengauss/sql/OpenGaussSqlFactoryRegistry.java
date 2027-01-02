@@ -30,6 +30,7 @@ public class OpenGaussSqlFactoryRegistry extends Postgres92SqlFactoryRegistry {
 		super.initializeAllSqls();
 		registerSqlFactory(Table.class, SqlType.CREATE, OpenGaussCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, OpenGaussAlterTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.MERGE, OpenGaussMergeFactory.class);
 		registerSqlFactory(MaterializedView.class, SqlType.CREATE, OpenGaussCreateMaterializedViewFactory.class);
 		registerSqlFactory(MaterializedView.class, SqlType.ALTER, Postgres93AlterMaterializedViewFactory.class);
 		registerSqlFactory(MaterializedView.class, SqlType.DROP, Postgres93DropMaterializedViewFactory.class);

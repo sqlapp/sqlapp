@@ -92,6 +92,7 @@ public class SqlServer2000IndexReader extends IndexReader {
 		boolean uniqueness = rs.getInt("is_unique") == 1;
 		index.setUnique(uniqueness);
 		SqlServerIndexOptions.setAllIndex(rs, index);
+		dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "data_length", index);
 		setSpecifics(rs, FILE_GROUP_NAME, index);
 		return index;
 	}

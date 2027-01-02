@@ -2,9 +2,173 @@
 
 [ドキュメント一覧](../README.md) · [セクション一覧](README.md)
 
-Maven アプリケーションは、sqlapp を Java ライブラリとして使用します。 `dev.sqlapp.db` プラグインは Gradle プラグインであり、Maven 目標を登録しません。 Maven ビルドでは、アプリケーション コードまたはプロジェクト固有の Java エントリ ポイントから、Schema、SQL、またはコマンド API を呼び出します。
+Maven ビルドでは、sqlapp を2つの方法で使えます。
+
+- `sqlapp-maven-plugin` で Schema XML を書き出し、HTML ドキュメントと sqlapp-jdbc のエンティティを生成する。
+- Java ライブラリとして、アプリケーションのコードから Schema、SQL、コマンドの API を呼び出す。
+
+そのほかのタスクは、Gradle プラグイン `dev.sqlapp.db` だけにあります。
 
 sqlapp には Java 25 が必要です。例ではバージョンに`YOUR_SQLAPP_VERSION`プレースホルダーを使っています。成果物リポジトリで利用できるバージョンに置き換え、すべての sqlapp モジュールを同じバージョンに揃えてください。
+
+## Maven プラグインでデータベースドキュメントを生成する {#generate-database-documentation-with-the-maven-plugin}
+
+`sqlapp-maven-plugin` には3つのゴールがあります。`0.96.0` より後のバージョンで公開されます。
+
+| ゴール | 用途 |
+|---|---|
+| `exportSchemaXml` | データベースの構造を読み取り、Schema XML を書き出す |
+| `generateHtmlDocs` | データベースに接続せずに、Schema XML から HTML ドキュメントと ER 図を生成する |
+| `generateJavaEntities` | データベースに接続せずに、Schema XML から [sqlapp-jdbc のエンティティ](#generate-sqlapp-jdbc-entities-with-the-maven-plugin)を生成する |
+
+Dialect と JDBC ドライバーは、プラグインの依存関係として宣言します。Maven が普段のリポジトリ、ミラー、認証情報を使って解決し、アプリケーションの依存関係には加わりません。
+
+```xml
+<build>
+  <plugins>
+    <plugin>
+      <groupId>dev.sqlapp</groupId>
+      <artifactId>sqlapp-maven-plugin</artifactId>
+      <version>YOUR_SQLAPP_VERSION</version>
+      <configuration>
+        <jdbcUrl>jdbc:postgresql://localhost:5432/app</jdbcUrl>
+        <username>app</username>
+        <passwordEnv>APP_DB_PASSWORD</passwordEnv>
+        <includeSchemas>
+          <includeSchema>public</includeSchema>
+        </includeSchemas>
+      </configuration>
+      <dependencies>
+        <dependency>
+          <groupId>dev.sqlapp</groupId>
+          <artifactId>sqlapp-core-postgres</artifactId>
+          <version>YOUR_SQLAPP_VERSION</version>
+        </dependency>
+        <dependency>
+          <groupId>org.postgresql</groupId>
+          <artifactId>postgresql</artifactId>
+          <version>YOUR_JDBC_DRIVER_VERSION</version>
+        </dependency>
+      </dependencies>
+    </plugin>
+  </plugins>
+</build>
+```
+
+```shell
+mvn sqlapp:exportSchemaXml sqlapp:generateHtmlDocs
+```
+
+ドキュメントの入口は `target/sqlapp/html/index.html` です。この2つのゴールはライフサイクルのフェーズに結び付けていないので、通常のビルドでデータベースに接続することはありません。
+
+### `exportSchemaXml` のパラメーター {#parameters-of-exportschemaxml}
+
+| パラメーター | プロパティ | 既定値 | 意味 |
+|---|---|---|---|
+| `jdbcUrl`, `username`, `driverClassName` | `sqlapp.jdbcUrl`, `sqlapp.username`, `sqlapp.driverClassName` | なし | 接続先。ドライバークラスは通常 URL から決まる |
+| `passwordEnv` | `sqlapp.passwordEnv` | なし | パスワードを持つ環境変数の名前 |
+| `password` | `sqlapp.password` | なし | パスワード。Maven がデバッグ出力(`-X`)に書き出すので、`passwordEnv` を推奨 |
+| `dataSourceFiles` | `sqlapp.dataSourceFiles` | なし | HikariCP の名前と Dialect オプションを書いた[設定ファイル](../gradle-plugin/getting-started.md)。Gradle プラグインと同じ形式。ほかのパラメーターが優先される |
+| `target` | `sqlapp.target` | `catalog` | 読み取るオブジェクトの種類 |
+| `outputDirectory` | `sqlapp.schemaDirectory` | `target/sqlapp` | XML ファイルの出力先 |
+| `outputFileName` | `sqlapp.outputFileName` | `catalog` なら `Catalog.xml` | ファイル名 |
+| `includeSchemas`, `excludeSchemas`, `includeTables`, `excludeTables` | `sqlapp.` に同じ名前を続ける | すべて | 読み取るオブジェクト |
+| `onlyCurrentSchema` | `sqlapp.onlyCurrentSchema` | `false` | 接続の現在のスキーマだけを読み取る |
+| `dumpRows` | `sqlapp.dumpRows` | `false` | テーブルの行も書き出す。Gradle タスクの既定値は `true` |
+| `includeRowDumpTables`, `excludeRowDumpTables` | `sqlapp.` に同じ名前を続ける | すべて | 行を書き出すテーブル |
+| `skip` | `sqlapp.skip` | `false` | ゴールを実行しない |
+
+### `generateHtmlDocs` のパラメーター {#parameters-of-generatehtmldocs}
+
+| パラメーター | プロパティ | 既定値 | 意味 |
+|---|---|---|---|
+| `targetFile` | `sqlapp.targetFile` | `target/sqlapp/Catalog.xml` | Schema XML ファイル |
+| `outputDirectory` | `sqlapp.htmlDirectory` | `target/sqlapp/html` | HTML ファイルの出力先 |
+| `locale` | `sqlapp.locale` | JVM のロケール | 見出しとラベルの言語タグ |
+| `viewpointsFile`, `viewpointId` | `sqlapp.` に同じ名前を続ける | なし | [Schema ビューポイント](../schema/viewpoints.md) |
+| `dictionaryFileDirectory`, `foreignKeyDefinitionDirectory` | `sqlapp.` に同じ名前を続ける | なし | 辞書ファイルと仮想外部キー |
+
+マルチモジュールのビルドでは `--non-recursive` を付けて実行します。付けないと、モジュールごとに同じ処理を繰り返します。
+
+### Java 17 や 21 でビルドするプロジェクト {#projects-that-are-built-with-java-17-or-21}
+
+プラグインには Maven 3.9 以降が必要で、Maven 自体を Java 25 で動かす必要があります。ドキュメント用のゴールだけなら、アプリケーションを Java 25 にする必要はありません。通常のビルドは今の JDK のままにし、ドキュメントは別の CI ジョブで生成します。GitHub Actions の例です。
+
+```yaml
+- uses: actions/setup-java@v5
+  with:
+    distribution: temurin
+    java-version: '25'
+- run: mvn --batch-mode --non-recursive sqlapp:exportSchemaXml sqlapp:generateHtmlDocs
+  env:
+    APP_DB_PASSWORD: ${{ secrets.APP_DB_PASSWORD }}
+```
+
+## Maven プラグインで sqlapp-jdbc のエンティティを生成する {#generate-sqlapp-jdbc-entities-with-the-maven-plugin}
+
+`generateJavaEntities` は、Schema XML ファイルから [sqlapp-jdbc](../data/sqlapp-jdbc.md) のエンティティクラスを生成します。`generate-sources` フェーズで動き、出力をプロジェクトのソースに加えるので、`mvn compile` だけで生成とコンパイルが済みます。
+
+```xml
+<dependencies>
+  <dependency>
+    <groupId>dev.sqlapp</groupId>
+    <artifactId>sqlapp-jdbc</artifactId>
+    <version>YOUR_SQLAPP_VERSION</version>
+  </dependency>
+</dependencies>
+
+<build>
+  <plugins>
+    <plugin>
+      <groupId>dev.sqlapp</groupId>
+      <artifactId>sqlapp-maven-plugin</artifactId>
+      <version>YOUR_SQLAPP_VERSION</version>
+      <executions>
+        <execution>
+          <goals>
+            <goal>generateJavaEntities</goal>
+          </goals>
+          <configuration>
+            <schemaFile>src/main/db/Catalog.xml</schemaFile>
+            <packageName>com.example.entities</packageName>
+            <tables>
+              <table>CUSTOMER</table>
+              <table>
+                <schema>PUBLIC</schema>
+                <name>ORDERS</name>
+              </table>
+            </tables>
+          </configuration>
+        </execution>
+      </executions>
+    </plugin>
+  </plugins>
+</build>
+```
+
+Schema XML ファイルはコミットしてください。そうすれば、ビルドにデータベース接続も Dialect も JDBC ドライバーも要りません。データベースが変わったら、前のセクションのとおりに接続を設定してファイルを書き出し直し、差分を確認します。
+
+```shell
+mvn sqlapp:exportSchemaXml -Dsqlapp.schemaDirectory=src/main/db
+mvn compile
+```
+
+| パラメーター | プロパティ | 既定値 | 意味 |
+|---|---|---|---|
+| `schemaFile` | `sqlapp.schemaFile` | 必須 | Schema XML ファイル |
+| `packageName` | `sqlapp.packageName` | 必須 | 生成するクラスのパッケージ |
+| `outputDirectory` | `sqlapp.entityDirectory` | `target/generated-sources/sqlapp` | ソースの出力先。このゴール専用にする |
+| `tables` | `sqlapp.tables` | 通常のテーブルすべて | テーブル。名前だけ、または `catalog`、`schema`、`name` で指定 |
+| `viewpointsFile`, `viewpointId` | `sqlapp.` に同じ名前を続ける | なし | `tables` の代わりに[ビューポイント](../schema/viewpoints.md)でテーブルを選ぶ |
+| `configFile` | `sqlapp.entityConfigFile` | なし | 名前と型を上書きする YAML ファイル |
+| `validationClasspath` | `sqlapp.validationClasspath` | なし | 独自の Java 型の検査に使う、コンパイル済みの型 |
+| `dryRun` | `sqlapp.dryRun` | `false` | ファイルを書かずに検査と報告だけを行う |
+| `addCompileSourceRoot` | `sqlapp.addCompileSourceRoot` | `true` | ソースをプロジェクトと一緒にコンパイルする |
+| `skip` | `sqlapp.skip` | `false` | ゴールを実行しない |
+
+生成されるコード、上書きファイル、診断は Gradle タスクと同じです。[Java エンティティの生成](../gradle-plugin/java-entities.md)を参照してください。
+
+`sqlapp-jdbc` 自体に Java 25 が必要なので、これらのクラスを使うプロジェクトは、いずれにしても Java 25 でビルドして実行することになります。
 
 ## Schema モデルと PostgreSQL ランタイム {#schema-model-and-postgresql-runtime}
 
@@ -87,7 +251,7 @@ Maven Central は、Maven の既定のリポジトリ設定によって検索さ
 
 選択したDialectが現在推移的にドライバーをもたらす場合でも、JDBC ドライバーを明示的に宣言します。明示的なバージョンでは、ドライバーのアップグレード、セキュリティのメンテナンス、互換性の決定が使用側プロジェクトに表示されます。
 
-sqlapp は現在、BOM または Maven 依存関係管理成果物を公開していません。 `${sqlapp.version}` プロパティを 1 つ定義し、それをすべての sqlapp 依存関係に使用することで、バージョンが誤って変動することがなくなります。
+バージョンが意図せずずれないように、`${sqlapp.version}` プロパティを1つ定義してすべての sqlapp 依存関係に使うか、[BOM でバージョンを揃える](../artifacts.md#align-versions-with-the-bom)の方法で BOM をインポートします。BOM では、プラグインとその依存関係のバージョンは決まりません。
 
 ## Java API を使用してください {#use-the-java-api}
 

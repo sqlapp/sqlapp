@@ -11,8 +11,10 @@ flowchart TD
     APP[Java application] --> CORE[sqlapp-core]
     APP --> COMMAND[sqlapp-command]
     BUILD[Gradle build] --> PLUGIN[sqlapp-gradle-plugin]
+    MAVEN[Maven build] --> MAVEN_PLUGIN[sqlapp-maven-plugin]
 
     PLUGIN --> COMMAND
+    MAVEN_PLUGIN --> COMMAND
     COMMAND --> CORE
     COMMAND --> ELK[sqlapp-elk-svg]
     ELK --> CORE
@@ -85,6 +87,10 @@ Dialect モジュールは、Java `ServiceLoader` リソースを通じて実装
 
 一部のコマンドには、`DbPlugin` によって登録された固定タスク名があります。他のパブリック タスク タイプは、使用するビルドによってプロジェクト固有の名前で登録されます。タスク名とプロパティは、ユーザー向けの互換性サーフェイスを形成します。 [Gradle プラグイン タスク ガイド](../gradle-plugin/README.md)を参照してください。
 
+## `sqlapp-maven-plugin` {#sqlapp-maven-plugin}
+
+Maven プラグインは、少数のコマンドをゴールとして公開します。現在は `exportSchemaXml`、`generateHtmlDocs`、`generateJavaEntities` です。ゴールはパラメーターをコマンドオブジェクトへ渡すだけです。Dialect と JDBC ドライバーは、プラグインの依存関係から Maven が用意します。記述子 `META-INF/maven/plugin.xml` は手作業で保守し、ゴールのクラスと一致することをテストで確認します。ゴールは Maven ビルドの中で役立つ場合にだけ追加します。全機能を持つのは引き続き Gradle プラグインです。
+
 ## ダイアグラムのレンダリング {#diagram-rendering}
 
 `sqlapp-elk-svg` は、コマンドおよびドキュメントのワークフローで使用される現在の SVG ER ダイアグラム実装です。レイアウトと SVG レンダリングはこのモジュールに属しますが、レンダリングされるテーブルとリレーションシップは Schema モデル オブジェクトのままです。
@@ -156,6 +162,7 @@ flowchart LR
  | ベンダーメタデータとSQL | 一致する`sqlapp-core-{db}` | 
  | YAML/JSON/fileコマンド構成 | `sqlapp-command` | 
  | Gradle のプロパティとタスクの登録 | `sqlapp-gradle-plugin` | 
+ | Maven のゴールとその記述子 | `sqlapp-maven-plugin` | 
  | ELK レイアウトと SVG 出力 | `sqlapp-elk-svg` | 
  | 氏名・住所などの生成用データ | `sqlapp-testdata` |
  | 再利用可能なテストユーティリティ | `sqlapp-core-test` | 

@@ -167,17 +167,14 @@ public class Db2CreateIndexFactory extends CreateIndexFactory {
 		if (index.getIndexType() == IndexType.Clustered) {
 			builder.space()._add("CLUSTER");
 		}
-		for (String option : new String[] { "PCTFREE", "MINPCTUSED" }) {
-			String value = index.getSpecifics().get(option);
-			if (value != null) {
-				int number = Integer.parseInt(value);
-				// The catalog uses -1 when PCTFREE was not explicitly declared.
-				if ("PCTFREE".equals(option) && number == -1)
-					continue;
-				if (number < 0 || number > 99)
-					throw new IllegalArgumentException("Db2 " + option + " must be between 0 and 99");
-				builder.space()._add(option).space()._add(number);
-			}
+		if (index.getFillFactor() != null)
+			builder.space()._add("PCTFREE").space()._add(100 - index.getFillFactor());
+		String minimumUsed = index.getSpecifics().get("MINPCTUSED");
+		if (minimumUsed != null) {
+			int number = Integer.parseInt(minimumUsed);
+			if (number < 0 || number > 99)
+				throw new IllegalArgumentException("Db2 MINPCTUSED must be between 0 and 99");
+			builder.space()._add("MINPCTUSED").space()._add(number);
 		}
 		String reverse = index.getSpecifics().get("REVERSE_SCANS");
 		if (reverse != null) {

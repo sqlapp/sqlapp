@@ -184,7 +184,7 @@ class SybaseJdbcTreeDataSessionTest {
 			var codeIndex = table.getIndexes().get("idx_metadata_table_code");
 			assertNotNull(codeIndex);
 			assertEquals("code", codeIndex.getColumns().get(0).getName());
-			assertEquals("70", codeIndex.getSpecifics().get("fill_factor").toString());
+			assertEquals(70, codeIndex.getFillFactor());
 			var descendingIndex = table.getIndexes().get("idx_metadata_table_code_desc");
 			assertEquals("code", descendingIndex.getColumns().get(0).getName());
 			assertEquals(Order.Desc, descendingIndex.getColumns().get(0).getOrder());

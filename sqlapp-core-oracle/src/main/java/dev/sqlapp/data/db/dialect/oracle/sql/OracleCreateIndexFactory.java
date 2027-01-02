@@ -115,6 +115,8 @@ public class OracleCreateIndexFactory extends AbstractCreateIndexFactory<OracleS
 		if (index.getTableSpaceName() != null)
 			builder.space()._add("TABLESPACE").space().name(index.getTableSpaceName());
 		OracleIndexCompression.add(index, getDialect(), builder);
+		if (index.getFillFactor() != null)
+			OracleIndexRebuildOptions.percentFree(index.getFillFactor(), builder);
 		String reverse = index.getSpecifics().get("oracle.index.reverse");
 		if (reverse != null) {
 			if (!"true".equals(reverse) && !"false".equals(reverse))

@@ -17,14 +17,19 @@ class ObjectStatisticsTest {
 		Index index = new Index("I", table.getColumns().get("A"));
 		table.getIndexes().add(index);
 		LocalDateTime time = LocalDateTime.of(2027, 1, 2, 3, 4, 5);
-		table.getStatistics().setRowCount(5_000_000_000L).setIndexBytes(7L).setCollectedAt(time).put("custom", "x");
-		index.getStatistics().setDataBytes(8192L);
+		table.getStatistics().setRowCount(5_000_000_000L).setIndexBytes(7L).setLobBytes(11L).setAllocatedBytes(1024L)
+				.setFragmentationPercent(24.5).setCollectedAt(time).put("custom", "x");
+		index.getStatistics().setDataBytes(8192L).setFragmentationPercent(42.25);
 		for (Table copy : new Table[] { SchemaUtils.readXml(new StringReader(table.asXml())), table.clone() }) {
 			assertEquals(5_000_000_000L, copy.getStatistics().getRowCount());
 			assertEquals(7L, copy.getStatistics().getIndexBytes());
+			assertEquals(11L, copy.getStatistics().getLobBytes());
+			assertEquals(1024L, copy.getStatistics().getAllocatedBytes());
+			assertEquals(24.5, copy.getStatistics().getFragmentationPercent());
 			assertEquals(time, copy.getStatistics().getCollectedAt());
 			assertEquals("x", copy.getStatistics().get("custom"));
 			assertEquals(8192L, copy.getIndexes().get("I").getStatistics().getDataBytes());
+			assertEquals(42.25, copy.getIndexes().get("I").getStatistics().getFragmentationPercent());
 			assertNull(copy.getIndexes().get("I").getStatistics().getRowCount());
 		}
 		Table clone = table.clone();

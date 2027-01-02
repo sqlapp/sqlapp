@@ -28,6 +28,7 @@ representation for tables, routines, domains, types and other modeled objects.
 | RLS policy | Schema | Table-qualified identity, command, roles, permissive/restrictive mode, USING/WITH CHECK expressions and comment |
 | Row-security state | Schema | Table ENABLE/DISABLE and FORCE/NO FORCE state |
 | Extended statistics | Schema | Server-deparsed statistics definition, target, owner and comment |
+| Operator family | Schema | Index method, owner, comment and the members that no operator class has |
 | Publication | Catalog | ALL TABLES, explicit tables, column lists/row filters, schema membership and publication options |
 | Subscription | Catalog | Publications, slot, supported version-specific options, owner/comment and original enabled state; connection supplied externally |
 
@@ -36,7 +37,8 @@ objects, 9.5 for policies, and 10 for logical replication and extended
 statistics. Grants use `aclexplode` from 9.6; grant recreation before 9.6 is
 outside this new extension. Older supported dialect paths retain their prior
 behavior. Automatic extra catalog reads run for PostgreSQL itself; derived
-products keep their existing metadata behavior.
+products keep their existing metadata behavior, except that every product that
+reads operator classes also reads operator families.
 
 Catalog queries isolate the 10/12/15/16/17/18 collation differences, 15+
 publication column filters/schema membership, 18 generated-column publication,
@@ -204,30 +206,52 @@ and MERGES flags. The CREATE factory emits `CREATE OPERATOR` without `OR REPLACE
 which PostgreSQL does not have, so creating an operator that exists fails. The
 DROP factory names both argument types and uses `NONE` for a missing one.
 
+ALTER changes an operator with `ALTER OPERATOR ... SET` where the server can: the
+RESTRICT and JOIN estimators on PostgreSQL 9.5 and later, and on PostgreSQL 17 and later
+also a commutator, a negator, HASHES or MERGES that the operator does not have yet.
+Every other change drops the operator and creates it again.
+
 Operator classes use the shared `OperatorClass` model. Its data type is the input
-type of the class. Three values without a model property are in `specifics`:
+type of the class. The values without a model property are in `specifics`:
 
 | Key | Owner | Value |
 | --- | --- | --- |
 | `STORAGE_TYPE` | Class | Type stored in the index, when it is not the input type |
 | `INDEX_METHOD` | Class | Index method that `IndexType` does not have, such as `spgist` |
+| `OPERATOR_FAMILY` | Class | Family of the class, when its name or schema is not that of the class |
+| `OPERATOR_FAMILY_SCHEMA` | Class | Schema of the family, when it is not that of the class |
 | `MEMBER_TYPES` | Operator or function member | The two types of the member, when they are not the input type |
+| `SORT_FAMILY` | Operator member | Sort family of a `FOR ORDER BY` operator, PostgreSQL 9.1 and later |
+
+Operator families are `PostgresSchemaObject` records of the kind `OPERATOR_FAMILY`.
+The server makes a family for each class that names none, and that family is also a
+record. The first definition creates the family, and each member that no class has
+follows as its own `ALTER OPERATOR FAMILY ... ADD`.
 
 PostgreSQL 14 and later bind some members to the operator family and not to the
-class. The reader takes such a member when the family has no other class, or when
-both types of the member are the input type.
+class. Such a member belongs to a class when the family has no other class, or when
+both types of the member are the input type. All other ones belong to the family.
 
-Limits: operator families are not modeled. A class is created without `FAMILY`,
-so it gets a family with its own name; members that belong only to a family shared
-by several classes are not read. `FOR ORDER BY` operators are read without their
-sort family, and the server rejects the generated `CREATE OPERATOR CLASS`.
-`DROP OPERATOR CLASS` leaves the family. Before the class is created again under
-the same name, drop that family with `DROP OPERATOR FAMILY` if it still has
-members.
+Schema CREATE and ALTER put functions before operators, then families, then classes.
+DROP goes the other way. `DROP OPERATOR CLASS` alone leaves the family, and dropping a
+family also drops all its classes, also those in other schemas.
+
+PostgreSQL has no statement that changes the members of a class. When members with the
+input type are only added, ALTER adds them to the family with `ALTER OPERATOR FAMILY ...
+ADD`, and the indexes stay. Every other change drops the class and creates it again. In
+between, a `DO` block drops the members of the old class that the server left in the
+family.
+
+Limits: the server refuses to drop a class that an index uses, so a change that replaces
+the class fails then; drop that index first and create it again. In the same way it
+refuses to drop an operator that an operator class or a view uses. The owner and the
+comment of an operator or class are not read, so one that is created again loses them.
+Members that somebody added to a family of `pg_catalog` or of an extension are not read. A class in a family of another schema needs that schema to be created
+first when the schemas are created one by one.
 
 `PostgresOperatorRoundTripDockerTest` reads operators and operator classes (btree,
-hash, GIN, GiST and SP-GiST), restores them from XML, drops and creates them, and
-compares the server catalogs on PostgreSQL 10.23 and 18.4.
+hash, GIN, GiST and SP-GiST) and families, restores them from XML, drops and creates
+them, and compares the server catalogs on PostgreSQL 10.23 and 18.4.
 `YugabyteOperatorTest` runs the same checks on YugabyteDB 2026.1.2.0.
 
 ## Native partitions

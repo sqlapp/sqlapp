@@ -157,6 +157,17 @@ See the [H2 checkpoint documentation](https://h2database.github.io/html/commands
 A disposable file-database test with H2 2.3.232 verifies that caller changes
 can still be rolled back after CHECKPOINT.
 
+## Roles, users, privileges and linked tables
+
+CREATE is generated for roles, users, rights on tables and views (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) and linked
+tables. H2 never shows passwords: set `User.setPassword` and `TableLink.setPassword` before you generate. The SQL
+contains them in plain text. Catalog CREATE leaves out users without a password, and `INFORMATION_SCHEMA`. It creates all schemas first and then the objects of all schemas by kind;
+views follow the views that they use.
+
+On H2 2.x only `SCRIPT` shows the definition of a linked table, and only to administrators; it runs once when a
+schema has links. Other users read the names of the links only. Options such as `READONLY` are kept in
+`h2.linkOptions`. H2 does not show the remote schema; set `h2.linkSchema` if the link needs it. Rights on a whole schema and `ALTER ANY SCHEMA` are not read.
+
 ## Role memberships
 
 Catalog metadata has the roles granted to users, to roles and to `PUBLIC`, and GRANT and REVOKE are generated

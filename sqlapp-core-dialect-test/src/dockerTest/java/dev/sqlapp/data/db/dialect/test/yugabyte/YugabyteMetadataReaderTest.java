@@ -1962,10 +1962,10 @@ class YugabyteMetadataReaderTest {
 				assertEquals(2, type.getColumns().get("tags").getArrayDimension());
 				assertEquals(1, type.getColumns().get("states").getArrayDimension());
 				assertEquals("属性 'comment'", type.getColumns().get("Item name").getRemarks());
-				String definition = String.join("\n", type.getDefinition());
-				assertTrue(definition.contains("CREATE TYPE"), definition);
-				assertTrue(definition.contains("COLLATE"), definition);
-				assertTrue(definition.contains(schemaName + ".status"), definition);
+				// the attributes recreate the type, so the reader keeps no definition
+				assertTrue(type.getDefinition().isEmpty(), type.getDefinition().toString());
+				assertTrue(type.getColumns().get("Item name").getCollation().endsWith("C"),
+						type.getColumns().get("Item name").getCollation());
 				statement.execute("DROP TYPE " + schemaName + ".\"Order item\"");
 				var registry = dialect.createSqlFactoryRegistry();
 				registry.getOptions().setDecorateSchemaName(true);
@@ -1979,7 +1979,9 @@ class YugabyteMetadataReaderTest {
 						recreated.getColumns().get("tags").getArrayDimension());
 				assertEquals(type.getColumns().get("states").getArrayDimension(),
 						recreated.getColumns().get("states").getArrayDimension());
-				assertEquals(definition, String.join("\n", recreated.getDefinition()));
+				assertTrue(recreated.getDefinition().isEmpty(), recreated.getDefinition().toString());
+				assertEquals(type.getColumns().get("Item name").getCollation(),
+						recreated.getColumns().get("Item name").getCollation());
 				assertEquals(type.getColumns().get("Item name").getRemarks(),
 						recreated.getColumns().get("Item name").getRemarks());
 				String value = "ROW('日本語',12.34,ARRAY[['tag',NULL]]::text[],'new'::" + schemaName
@@ -3815,7 +3817,8 @@ class YugabyteMetadataReaderTest {
 					var counted = dev.sqlapp.data.db.dialect.test.CountingJdbc.wrap(c, text -> {
 						if (text.contains("yb_table_properties"))
 							placement.incrementAndGet();
-						if (text.contains("pg_catalog.pg_sequence"))
+						// not the functions on a sequence that the column queries call
+						if (text.contains("FROM pg_catalog.pg_sequences "))
 							sequences.incrementAndGet();
 						return false;
 					}, new java.util.concurrent.atomic.AtomicInteger());

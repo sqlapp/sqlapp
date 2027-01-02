@@ -1,0 +1,219 @@
+/*
+ * Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-bigquery.
+ */
+package dev.sqlapp.data.db.dialect.bigquery.metadata;
+
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.util.CommonUtils;
+
+/**
+ * Shared helpers for querying dataset-scoped BigQuery {@code INFORMATION_SCHEMA}
+ * views without per-object N+1 queries.
+ */
+final class BigQueryMetadataSupport {
+
+	private BigQueryMetadataSupport() {
+	}
+
+	/**
+	 * Resolves the list of target dataset names (schemas) from the context or JDBC
+	 * metadata.
+	 */
+	static List<String> resolveSchemas(final Connection connection, final ParametersContext context)
+			throws SQLException {
+		final Set<String> schemas = new LinkedHashSet<>();
+		if (context != null) {
+			collectStrings(context.get("schemaName"), schemas);
+		}
+		if (!schemas.isEmpty()) {
+			return new ArrayList<>(schemas);
+		}
+		final String catalogName = firstString(context == null ? null : context.get("catalogName"));
+		final DatabaseMetaData meta = connection.getMetaData();
+		try (ResultSet rs = meta.getSchemas(catalogName, null)) {
+			while (rs.next()) {
+				final String schema = rs.getString("TABLE_SCHEM");
+				if (!CommonUtils.isEmpty(schema)) {
+					schemas.add(schema);
+				}
+			}
+		}
+		return new ArrayList<>(schemas);
+	}
+
+	static String resolveCatalog(final Connection connection, final ParametersContext context) throws SQLException {
+		final String catalogName = firstString(context == null ? null : context.get("catalogName"));
+		if (!CommonUtils.isEmpty(catalogName)) {
+			return catalogName;
+		}
+		try {
+			final String current = connection.getCatalog();
+			if (!CommonUtils.isEmpty(current)) {
+				return current;
+			}
+		} catch (SQLException e) {
+			// Some driver versions return null or throw when no default catalog is set.
+		}
+		return null;
+	}
+
+	/**
+	 * Builds a safely backtick-quoted {@code INFORMATION_SCHEMA} view reference for
+	 * a dataset.
+	 */
+	static String informationSchemaView(final String catalogName, final String schemaName, final String viewName) {
+		if (CommonUtils.isEmpty(schemaName)) {
+			throw new IllegalArgumentException("BigQuery INFORMATION_SCHEMA queries require a dataset (schema) name");
+		}
+		final StringBuilder sb = new StringBuilder();
+		if (!CommonUtils.isEmpty(catalogName)) {
+			sb.append(quoteIdentifier(catalogName)).append('.');
+		}
+		sb.append(quoteIdentifier(schemaName)).append(".INFORMATION_SCHEMA.").append(viewName);
+		return sb.toString();
+	}
+
+	static String quoteIdentifier(final String identifier) {
+		return "`" + identifier.replace("\\", "\\\\").replace("`", "\\`") + "`";
+	}
+
+	static List<String> extractStrings(final ParametersContext context, final String key) {
+		final Set<String> values = new LinkedHashSet<>();
+		if (context != null) {
+			collectStrings(context.get(key), values);
+		}
+		return new ArrayList<>(values);
+	}
+
+	static String firstString(final Object value) {
+		if (value == null) {
+			return null;
+		}
+		if (value instanceof String s) {
+			return CommonUtils.isEmpty(s) ? null : s;
+		}
+		if (value instanceof Collection<?> c) {
+			for (Object item : c) {
+				final String s = firstString(item);
+				if (s != null) {
+					return s;
+				}
+			}
+		}
+		if (value instanceof String[] arr) {
+			for (String item : arr) {
+				if (!CommonUtils.isEmpty(item)) {
+					return item;
+				}
+			}
+		}
+		return null;
+	}
+
+	private static void collectStrings(final Object value, final Set<String> out) {
+		if (value == null) {
+			return;
+		}
+		if (value instanceof String s) {
+			if (!CommonUtils.isEmpty(s)) {
+				out.add(s);
+			}
+		} else if (value instanceof Collection<?> c) {
+			for (Object item : c) {
+				collectStrings(item, out);
+			}
+		} else if (value instanceof String[] arr) {
+			for (String item : arr) {
+				if (!CommonUtils.isEmpty(item)) {
+					out.add(item);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Unquotes a GoogleSQL string literal returned by {@code TABLE_OPTIONS} (e.g.
+	 * {@code "Order table"} or {@code """line1\nline2"""}).
+	 */
+	static String unquoteOptionString(final String raw) {
+		if (raw == null) {
+			return null;
+		}
+		final String trimmed = raw.trim();
+		String body;
+		if ((trimmed.startsWith("\"\"\"") && trimmed.endsWith("\"\"\"") && trimmed.length() >= 6)
+				|| (trimmed.startsWith("'''") && trimmed.endsWith("'''") && trimmed.length() >= 6)) {
+			body = trimmed.substring(3, trimmed.length() - 3);
+		} else if ((trimmed.startsWith("\"") && trimmed.endsWith("\"") && trimmed.length() >= 2)
+				|| (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length() >= 2)) {
+			body = trimmed.substring(1, trimmed.length() - 1);
+		} else {
+			return trimmed;
+		}
+		final StringBuilder out = new StringBuilder(body.length());
+		for (int i = 0; i < body.length(); i++) {
+			final char c = body.charAt(i);
+			if (c == '\\' && i + 1 < body.length()) {
+				final char next = body.charAt(++i);
+				switch (next) {
+				case 'n':
+					out.append('\n');
+					break;
+				case 'r':
+					out.append('\r');
+					break;
+				case 't':
+					out.append('\t');
+					break;
+				case '\\':
+					out.append('\\');
+					break;
+				case '"':
+					out.append('"');
+					break;
+				case '\'':
+					out.append('\'');
+					break;
+				default:
+					out.append(next);
+					break;
+				}
+			} else {
+				out.append(c);
+			}
+		}
+		return out.toString();
+	}
+
+	/**
+	 * Appends an {@code AND col IN (?, ?)} clause and collects bind parameters when
+	 * filter values are present.
+	 */
+	static void appendInFilter(final StringBuilder sql, final String columnExpr, final List<String> values,
+			final List<Object> params) {
+		if (values == null || values.isEmpty()) {
+			return;
+		}
+		sql.append(" AND ").append(columnExpr).append(" IN (");
+		for (int i = 0; i < values.size(); i++) {
+			if (i > 0) {
+				sql.append(", ");
+			}
+			sql.append('?');
+			params.add(values.get(i));
+		}
+		sql.append(')');
+	}
+}

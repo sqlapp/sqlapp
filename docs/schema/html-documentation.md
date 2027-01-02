@@ -78,6 +78,27 @@ Every displayed SVG has a corresponding UTF-8 Mermaid source file in the
 intended for exchange, editing and rendering by other tools; the embedded SVG
 provides navigation inside the generated HTML site.
 
+## Storage TreeMap
+
+When at least one table or index has size statistics (`DATA_LENGTH`,
+`INDEX_LENGTH`, `LOB_LENGTH` or `ALLOCATED_LENGTH`), the site includes a
+**Storage** tab (`storage.html`) with an interactive squarified TreeMap of
+table and index sizes.
+
+- Switch **Names** between **Physical** and **Logical** (falling back to
+  physical names when display names are absent), filter by **All**, **Tables**
+  or **Indexes**, group by **None (Flat)**, **Table** or **Schema**, and search
+  by physical or logical name.
+- Tile color reflects the fragmentation rate: green below 10%, amber/orange
+  from 10% up to 30%, red at 30% or higher, and neutral blue-gray when
+  fragmentation is unknown. Explicit `FRAGMENTATION` (or
+  `avg_fragmentation_in_percent`) takes precedence; otherwise the rate is
+  derived when available from `DATA_FREE`, `n_dead_tup`, or `ALLOCATED_LENGTH`
+  versus `DATA_LENGTH`.
+- Click any table or index tile to open the owning table's detail page under
+  `tables/*.html`. Selected TreeMap controls are preserved in browser history
+  when returning to `storage.html`.
+
 ## Viewpoints and dictionaries
 
 A viewpoint is a named selection of Schema tables. Supply `viewpointsFile` to
@@ -137,6 +158,7 @@ The output directory is a self-contained static site. Its main artifacts are:
 |---|---|
 | `index.html` | Catalog overview and site entry point |
 | `relationships.html` | Catalog and viewpoint ER diagrams |
+| `storage.html` | Table and index size TreeMap with fragmentation coloring (when size statistics exist) |
 | `tables.html`, `columns.html`, `indexes.html` | Cross-schema object lists |
 | `tables/*.html` | Table detail and DDL pages |
 | `schemas/*.html` | Schema details and schema ER diagrams |

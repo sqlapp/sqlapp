@@ -52,7 +52,7 @@ runtime. IDEs normally download them on demand. The ordinary JAR retains
 `META-INF/services` resources used for dialect and provider discovery.
 
 The repository's Central Portal aggregation includes `sqlapp-bom`, core, command,
-`sqlapp-jdbc` and its Spring modules, test support, database dialects, renderers, and `sqlapp-gradle-plugin`. The internal
+`sqlapp-jdbc` and its Spring modules, test support, database dialects, renderers, `sqlapp-gradle-plugin`, and `sqlapp-maven-plugin`. The internal
 `sqlapp-core-dialect-test` integration project is deliberately excluded.
 
 ### Align versions with the BOM
@@ -221,6 +221,7 @@ application runtime classpath.
 | `sqlapp-jdbc-spring` | Spring transactions and exception translation for `sqlapp-jdbc` | `sqlapp-jdbc` |
 | `sqlapp-jdbc-spring-boot-starter` | Spring Boot auto-configuration of the client | `sqlapp-jdbc-spring` |
 | `sqlapp-gradle-plugin` | Plugin implementation for ID `dev.sqlapp.db` | `sqlapp-command`; also includes MDB, SQLite, DuckDB and ClickHouse dialects |
+| `sqlapp-maven-plugin` | [Maven goals](getting-started/maven.md) that export Schema XML and generate HTML documentation and sqlapp-jdbc entities | `sqlapp-command`; dialects are added as plugin dependencies |
 | `sqlapp-elk-svg` | Current ELK-based SVG ER renderer | `sqlapp-core` |
 | `sqlapp-testdata` | Optional names, addresses and similar data for the data generator | `sqlapp-command` |
 | `sqlapp-core-test` | Shared test fixtures and utilities | `sqlapp-core` |

@@ -51,7 +51,7 @@ public interface NegationOperatorProperty<T extends DbCommonObject<?>>
 		if (this instanceof DbCommonObject) {
 			value = SchemaUtils.getOperatorFromParent(value, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.NEGATION_OPERATOR_NAME.getLabel().replaceAll("Name", ""),
+		SimpleBeanUtils.setNullableField(this, SchemaProperties.NEGATION_OPERATOR_NAME.getLabel().replaceAll("Name", ""),
 				value);
 		return (T) this;
 	}

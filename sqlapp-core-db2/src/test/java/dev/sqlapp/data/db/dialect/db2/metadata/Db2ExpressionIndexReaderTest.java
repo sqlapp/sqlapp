@@ -29,6 +29,7 @@ class Db2ExpressionIndexReaderTest {
 								"table_name", "T" + i, "index_name", "IX" + i, "UNIQUERULE", "D", "INDEXTYPE", "REG",
 								"column_name", order.equals("D") ? "SYS_EXPR" : "ID", "COLORDER", order));
 						row.putAll(Map.of("COMPRESSION", "Y", "REVERSE_SCANS", "N", "PCTFREE", "10", "MINPCTUSED", "20",
+								"DATA_LENGTH", "8192",
 								"NULLKEYS", "N", "FUNC_PATH", "\"SYSIBM\",\"APP\""));
 						if (order.equals("D")) {
 							row.put("key_expression", " UPPER(\"NAME\") ");
@@ -48,6 +49,9 @@ class Db2ExpressionIndexReaderTest {
 		assertEquals(20, indexes.size());
 		assertEquals(" UPPER(\"NAME\") ", indexes.getFirst().getColumns().getFirst().getStatement().getFirst());
 		assertEquals("R", indexes.getFirst().getColumns().get(1).getSpecifics().get("DB2_COLORDER"));
+		assertEquals(90, indexes.getFirst().getFillFactor());
+		assertNull(indexes.getFirst().getSpecifics().get("PCTFREE"));
+		assertEquals(8192L, indexes.getFirst().getStatistics().getDataBytes());
 		assertEquals("N", indexes.getFirst().getSpecifics().get("NULLKEYS"));
 		assertFalse(new Db2IndexReader(DialectHolder.Db2_1050Dialect).getSqlNode(new ProductVersionInfo()).toString()
 				.contains("key_expression"));

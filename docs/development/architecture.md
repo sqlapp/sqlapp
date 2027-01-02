@@ -14,8 +14,10 @@ flowchart TD
     APP[Java application] --> CORE[sqlapp-core]
     APP --> COMMAND[sqlapp-command]
     BUILD[Gradle build] --> PLUGIN[sqlapp-gradle-plugin]
+    MAVEN[Maven build] --> MAVEN_PLUGIN[sqlapp-maven-plugin]
 
     PLUGIN --> COMMAND
+    MAVEN_PLUGIN --> COMMAND
     COMMAND --> CORE
     COMMAND --> ELK[sqlapp-elk-svg]
     ELK --> CORE
@@ -108,6 +110,15 @@ task types are registered by the consuming build under project-specific names.
 Task names and properties form a user-facing compatibility surface. See the
 [Gradle plugin task guide](../gradle-plugin/README.md).
 
+## `sqlapp-maven-plugin`
+
+The Maven plugin exposes a small set of commands as goals: `exportSchemaXml`,
+`generateHtmlDocs` and `generateJavaEntities`. Goals only map parameters to command objects. Maven supplies the
+dialect and the JDBC driver from the dependencies of the plugin. The descriptor
+`META-INF/maven/plugin.xml` is maintained by hand, and a test compares it with the goal
+classes. Add a goal only when it is useful inside a Maven build; the Gradle plugin remains
+the complete front end.
+
 ## Diagram rendering
 
 `sqlapp-elk-svg` is the current SVG ER-diagram implementation used by command
@@ -190,6 +201,7 @@ column identity.
 | Vendor metadata and SQL | Matching `sqlapp-core-{db}` |
 | YAML/JSON/file command configuration | `sqlapp-command` |
 | Gradle properties and task registration | `sqlapp-gradle-plugin` |
+| Maven goals and their descriptor | `sqlapp-maven-plugin` |
 | ELK layout and SVG output | `sqlapp-elk-svg` |
 | Names, addresses and similar generator data | `sqlapp-testdata` |
 | Reusable test utilities | `sqlapp-core-test` |

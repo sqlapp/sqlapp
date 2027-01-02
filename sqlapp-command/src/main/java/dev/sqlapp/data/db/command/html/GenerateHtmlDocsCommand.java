@@ -221,6 +221,9 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 			case Relationships:
 				createRelationshipHtml(catalog, context.clone(), rootMenu.clone(), futures);
 				break;
+			case Storage:
+				createStorageHtml(catalog, context.clone(), rootMenu.clone(), futures);
+				break;
 			case Schemas:
 				writeSchemas(catalog, context.clone(), rootMenu.clone(), futures);
 				break;
@@ -322,6 +325,18 @@ public class GenerateHtmlDocsCommand extends AbstractSchemaFileCommand
 			createImages(catalog, context, rootMenu, internalFutures);
 			this.await(internalFutures);
 			outputMenu(catalog, context, rootMenu, MenuDefinition.Relationships, Collections.emptyList());
+		}, futures);
+	}
+
+	private void createStorageHtml(Catalog catalog, ParametersContext context, Menu rootMenu,
+			List<Future<?>> futures) {
+		if (!MenuDefinition.Storage.hasData(catalog)) {
+			return;
+		}
+		execute(() -> {
+			context.put("storageTreeMapJson", StorageTreeMapBuilder.toSafeJson(catalog));
+			context.put("storageTreeMapI18nJson", StorageTreeMapBuilder.toSafeI18nJson());
+			outputMenu(catalog, context, rootMenu, MenuDefinition.Storage, Collections.emptyList());
 		}, futures);
 	}
 

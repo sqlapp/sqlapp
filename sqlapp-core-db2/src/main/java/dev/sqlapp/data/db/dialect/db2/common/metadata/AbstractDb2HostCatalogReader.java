@@ -437,6 +437,8 @@ public abstract class AbstractDb2HostCatalogReader extends JdbcCatalogReader {
 								constraint = new UniqueConstraint(name, "P".equals(rs.getString("KEY_TYPE")));
 								constraint.setSchemaName(schema);
 								constraint.setTableName(table);
+								if (Db2HostSupplementalReaders.has(rs, "DATA_LENGTH"))
+									dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "DATA_LENGTH", constraint);
 								result.put(key, constraint);
 							}
 							String period = Db2HostSupplementalReaders.optional(rs, "KEY_PERIOD");

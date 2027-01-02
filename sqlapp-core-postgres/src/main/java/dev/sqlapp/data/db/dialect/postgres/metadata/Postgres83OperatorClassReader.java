@@ -35,6 +35,7 @@ import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
+import dev.sqlapp.util.CommonUtils;
 
 /**
  * PostgresのOperatorClass読み込みクラス
@@ -50,6 +51,12 @@ public class Postgres83OperatorClassReader extends OperatorClassReader {
 	public static final String INDEX_METHOD = "INDEX_METHOD";
 	/** Specifics key of a member: its two types, when they are not the input type of the class. */
 	public static final String MEMBER_TYPES = "MEMBER_TYPES";
+	/** Specifics key: the operator family, when its name or schema is not that of the class. */
+	public static final String OPERATOR_FAMILY = "OPERATOR_FAMILY";
+	/** Specifics key: the schema of the operator family, when it is not that of the class. */
+	public static final String OPERATOR_FAMILY_SCHEMA = "OPERATOR_FAMILY_SCHEMA";
+	/** Specifics key of an operator member: the family of a FOR ORDER BY operator. */
+	public static final String SORT_FAMILY = "SORT_FAMILY";
 
 	protected Postgres83OperatorClassReader(Dialect dialect) {
 		super(dialect);
@@ -88,6 +95,15 @@ public class Postgres83OperatorClassReader extends OperatorClassReader {
 		String storage = getString(rs, "storage_type");
 		if (storage != null) {
 			obj.getSpecifics().put(STORAGE_TYPE, storage);
+		}
+		String family = getString(rs, "operator_family_name");
+		String familySchema = getString(rs, "operator_family_schema");
+		boolean sameSchema = CommonUtils.eq(familySchema, obj.getSchemaName());
+		if (!sameSchema || !CommonUtils.eq(family, obj.getName())) {
+			obj.getSpecifics().put(OPERATOR_FAMILY, family);
+		}
+		if (!sameSchema) {
+			obj.getSpecifics().put(OPERATOR_FAMILY_SCHEMA, familySchema);
 		}
 		return obj;
 	}

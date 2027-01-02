@@ -77,9 +77,7 @@ public class HiRDBPrimaryKeyReader extends UniqueConstraintReader {
 				String area = getString(rs, "RDAREA_NAME");
 				if (area == null && getString(rs, "DCOLUMN_NAME") != null)
 					divided.add(key);
-				Object free = rs.getObject("FREE_AREA");
-				if (free != null)
-					key.getSpecifics().put("hirdb.FREE_AREA", free.toString());
+				key.setFillFactor(HiRDBIndexColumnSupport.fillFactor(rs));
 				String split = getString(rs, "SPLIT_OPT");
 				if (split != null)
 					key.getSpecifics().put("hirdb.SPLIT_OPT", split);

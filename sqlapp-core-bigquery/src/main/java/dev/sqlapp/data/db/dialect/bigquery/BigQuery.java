@@ -1,0 +1,263 @@
+/*
+ * Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-bigquery.
+ */
+package dev.sqlapp.data.db.dialect.bigquery;
+
+import java.time.ZoneId;
+import java.util.function.Function;
+import java.util.function.Supplier;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.datatype.util.ColumnTypeMatcher;
+import dev.sqlapp.data.db.dialect.CharacterLengthSupport;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.IdentifierSyntax;
+import dev.sqlapp.data.db.dialect.LiteralSyntax;
+import dev.sqlapp.data.db.dialect.bigquery.db.datatype.util.BigQueryArrayColumnTypeMatcher;
+import dev.sqlapp.data.db.dialect.bigquery.metadata.BigQueryCatalogReader;
+import dev.sqlapp.data.db.dialect.bigquery.sql.BigQuerySqlFactoryRegistry;
+import dev.sqlapp.data.db.dialect.bigquery.util.BigQuerySqlBuilder;
+import dev.sqlapp.data.db.metadata.CatalogReader;
+import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
+import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
+import dev.sqlapp.data.schemas.Constraint;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.jdbc.sql.SqlLexicalSettings;
+import dev.sqlapp.jdbc.sql.count.CountSqlSyntax;
+
+/**
+ * Google Cloud BigQuery (GoogleSQL) Dialect.
+ */
+public class BigQuery extends Dialect {
+
+	private static final long serialVersionUID = 1L;
+
+	protected static Function<ColumnTypeMatcher, ColumnTypeMatcher> columnTypeMatcherConverter = matcher -> new BigQueryArrayColumnTypeMatcher(
+			matcher);
+
+	protected BigQuery(final Supplier<Dialect> nextVersionDialectSupplier) {
+		super(nextVersionDialectSupplier);
+	}
+
+	@Override
+	protected void registerDataType() {
+		// STRING (unbounded by default; STRING(L) also supported)
+		getDbDataTypes().addVarchar("STRING", Long.MAX_VALUE, type -> {
+			type.setCreateFormat("STRING");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// BYTES (unbounded by default; BYTES(L) also supported)
+		getDbDataTypes().addVarBinary("BYTES", Long.MAX_VALUE, type -> {
+			type.setCreateFormat("BYTES");
+			type.setLiteral("b'", "'").setDefaultValueLiteral("b''");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// BOOL
+		getDbDataTypes().addBoolean("BOOL", type -> {
+			type.addColumnTypeMatcher("BOOLEAN");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// INT64
+		getDbDataTypes().addBigInt("INT64", type -> {
+			type.addColumnTypeMatcher("INT");
+			type.addColumnTypeMatcher("INTEGER");
+			type.addColumnTypeMatcher("BIGINT");
+			type.addColumnTypeMatcher("SMALLINT");
+			type.addColumnTypeMatcher("TINYINT");
+			type.addColumnTypeMatcher("BYTEINT");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// FLOAT64
+		getDbDataTypes().addDouble("FLOAT64", type -> {
+			type.addColumnTypeMatcher("DOUBLE");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// NUMERIC
+		getDbDataTypes().addNumeric("NUMERIC", type -> {
+			type.addColumnTypeMatcher("DECIMAL");
+			type.setDefaultPrecision(38).setDefaultScale(9).setMaxPrecision(38).setMaxScale(9);
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// BIGNUMERIC
+		getDbDataTypes().addDecimal("BIGNUMERIC", type -> {
+			type.addColumnTypeMatcher("BIGDECIMAL");
+			type.setDefaultPrecision(76).setDefaultScale(38).setMaxPrecision(76).setMaxScale(38);
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// DATE
+		getDbDataTypes().addDate(type -> {
+			type.setLiteral("DATE '", "'").setDefaultValueLiteral(getCurrentDateFunction());
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// TIME
+		getDbDataTypes().addTime(type -> {
+			type.setLiteral("TIME '", "'").setDefaultValueLiteral(getCurrentTimeFunction());
+			type.setCreateFormat("TIME");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// DATETIME (civil date-time without timezone)
+		getDbDataTypes().addDateTime("DATETIME", type -> {
+			type.setLiteral("DATETIME '", "'").setDefaultValueLiteral(getCurrentDateTimeFunction());
+			type.setCreateFormat("DATETIME");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// TIMESTAMP (instant in UTC)
+		getDbDataTypes().addTimestamp("TIMESTAMP", type -> {
+			type.setFormatter((java.time.LocalDateTime value) -> value.atZone(ZoneId.systemDefault())
+					.toInstant().toString());
+			type.setLiteral("TIMESTAMP '", "'").setDefaultValueLiteral(getCurrentTimestampFunction());
+			type.setCreateFormat("TIMESTAMP");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// INTERVAL
+		getDbDataTypes().addInterval(type -> {
+			type.setCreateFormat("INTERVAL");
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// JSON
+		getDbDataTypes().addJsonType(type -> {
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+		// GEOGRAPHY
+		getDbDataTypes().addGeography(type -> {
+			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
+		});
+	}
+
+	@Override
+	public String getProductName() {
+		return "BigQuery";
+	}
+
+	@Override
+	public String getSimpleName() {
+		return "bigquery";
+	}
+
+	@Override
+	public String getCurrentDateFunction() {
+		return "CURRENT_DATE()";
+	}
+
+	@Override
+	public String getCurrentTimeFunction() {
+		return "CURRENT_TIME()";
+	}
+
+	@Override
+	public String getCurrentDateTimeFunction() {
+		return "CURRENT_DATETIME()";
+	}
+
+	@Override
+	public String getCurrentTimestampFunction() {
+		return "CURRENT_TIMESTAMP()";
+	}
+
+	@Override
+	public CatalogReader getCatalogReader() {
+		return new BigQueryCatalogReader(this);
+	}
+
+	@Override
+	public SqlFactoryRegistry createSqlFactoryRegistry() {
+		return new BigQuerySqlFactoryRegistry(this);
+	}
+
+	@Override
+	public BigQuerySqlBuilder createSqlBuilder() {
+		return new BigQuerySqlBuilder(this);
+	}
+
+	@Override
+	protected IdentifierSyntax createIdentifierSyntax() {
+		return new IdentifierSyntax('`', '`');
+	}
+
+	@Override
+	public NativeUpsertStrategy getNativeUpsertStrategy() {
+		return NativeUpsertStrategy.MERGE_STATEMENT;
+	}
+
+	@Override
+	public SqlLexicalSettings getSqlLexicalSettings() {
+		return SqlLexicalSettings.builder()
+				.backslashEscapes(true)
+				.backtickQuotedIdentifiers(true)
+				.hashLineComments(true)
+				.build();
+	}
+
+	@Override
+	public CountSqlSyntax getCountSqlSyntax() {
+		return CountSqlSyntax.builder().lexicalSettings(getSqlLexicalSettings()).build();
+	}
+
+	@Override
+	public CharacterLengthSupport getCharacterLengthSupport(final DataType dataType) {
+		return CharacterLengthSupport.CHARACTERS;
+	}
+
+	@Override
+	public boolean supportsNonEnforcedConstraint(final Constraint constraint) {
+		return constraint instanceof UniqueConstraint || constraint instanceof ForeignKeyConstraint;
+	}
+
+	/**
+	 * GoogleSQL string literals with backslash escapes; control characters are
+	 * written as {@code \\uXXXX}.
+	 */
+	@Override
+	protected LiteralSyntax createLiteralSyntax() {
+		return new LiteralSyntax(this) {
+			@Override
+			public String toStringLiteral(final String value) {
+				if (value == null) {
+					return null;
+				}
+				checkStringLiteral(value);
+				final StringBuilder builder = new StringBuilder(value.length() + 2).append('\'');
+				for (int i = 0; i < value.length(); i++) {
+					final char c = value.charAt(i);
+					switch (c) {
+					case '\\':
+						builder.append("\\\\");
+						break;
+					case '\'':
+						builder.append("\\'");
+						break;
+					case '\n':
+						builder.append("\\n");
+						break;
+					case '\r':
+						builder.append("\\r");
+						break;
+					case '\t':
+						builder.append("\\t");
+						break;
+					default:
+						if (c < 0x20 || c == 0x7f) {
+							builder.append(String.format("\\u%04x", (int) c));
+						} else {
+							builder.append(c);
+						}
+					}
+				}
+				return builder.append('\'').toString();
+			}
+		};
+	}
+
+	@Override
+	public int hashCode() {
+		return this.getProductName().hashCode();
+	}
+
+	@Override
+	public boolean equals(final Object obj) {
+		return super.equals(obj);
+	}
+}

@@ -66,14 +66,27 @@ public class H2SqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Domain.class, SqlType.CREATE, H2CreateDomainFactory.class);
 		registerSqlFactory(Domain.class, SqlType.DROP, H2DropDomainFactory.class);
 		registerSqlFactory(Table.class, SqlType.LOCK, H2LockTableFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Catalog.class, SqlType.CREATE, H2CreateCatalogFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Role.class, SqlType.CREATE, H2CreateRoleFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.CREATE, H2CreateUserFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.TableLink.class, SqlType.CREATE, H2CreateTableLinkFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.TableLink.class, SqlType.DROP, H2DropTableLinkFactory.class);
+		for (SqlType type : java.util.List.of(SqlType.CREATE, SqlType.GRANT))
+			registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, type,
+					H2GrantObjectPrivilegeFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.REVOKE,
+				H2RevokeObjectPrivilegeFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.CREATE, H2GrantRoleMemberFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.GRANT, H2GrantRoleMemberFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.REVOKE, H2RevokeRoleMemberFactory.class);
 		registerSqlFactory(Table.class, SqlType.ANALYZE, H2AnalyzeTableFactory.class);
 		for (Class<?> type : java.util.List.<Class<?>>of(Table.class, View.class, dev.sqlapp.data.schemas.Column.class,
 				dev.sqlapp.data.schemas.Index.class, Domain.class, Sequence.class, Function.class, Trigger.class,
-				dev.sqlapp.data.schemas.Constant.class, dev.sqlapp.data.schemas.Schema.class))
+				dev.sqlapp.data.schemas.Constant.class, dev.sqlapp.data.schemas.Schema.class,
+				dev.sqlapp.data.schemas.Role.class, dev.sqlapp.data.schemas.User.class,
+				dev.sqlapp.data.schemas.TableLink.class))
 			registerSqlFactory(type, SqlType.SET_COMMENT, H2SetCommentFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Schema.class, SqlType.CREATE, H2CreateSchemaFactory.class);
 		registerSqlFactory(Table.class, SqlType.INSERT, H2InsertFactory.class);
 		registerSqlFactory(Table.class, SqlType.INSERT_ROWS, H2InsertFactory.Rows.class);
 		if (getDialect() instanceof dev.sqlapp.data.db.dialect.h2.H2_200) {

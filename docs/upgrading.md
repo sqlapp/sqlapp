@@ -7,6 +7,58 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## ClickHouse catalog and access metadata
+
+From 24.8, explicit User CREATE/ALTER accepts ClickHouseUserHosts (IP, NAME and REGEXP);
+empty lists mean HOST NONE. Do not combine it with
+clickhouse.host. User ALTER also accepts User.defaultSchemaName, which the reader
+now populates from a nonempty default_database. Re-export Schema XML before
+comparison. Execute the full returned SQL operation list: account options and
+default roles may be separate non-atomic operations. HOST is still not exported:
+24.8.14.39 omits configured LIKE values from system.users.host_names_like.
+No authentication material is fetched. Existing shared APIs are unchanged.
+
+ClickHouse catalogs now read roles, user identity/default-role policy, memberships,
+explicit privileges and server settings. Authentication, host and full account
+policies are not exported, so Catalog CREATE still refuses identity-only users.
+Author a target User and supply its password separately with User.setPassword;
+new users start with DEFAULT ROLE NONE. ClickHouseDefaultRoles represents NONE,
+a fixed list, ALL or ALL EXCEPT and applies through explicit User ALTER.
+Complete Catalog CREATE applies selections once per user after all grants;
+a single default=true membership does not infer the list. Versions 24.10+ now
+resolve to ClickHouse2410 for prefix generation. 24.8–24.9, ambiguous scopes and
+parameterized/obsolete grants still fail. MASKED reports now show safely masked
+SELECT/WITH text; INSERT payloads and uncertain syntax stay hidden. Existing
+common APIs and Schema XML structure are unchanged; default-role policy uses
+dialect-owned specifics.
+See the [scope and limits](../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps).
+
+## Oracle 26ai domains missing from metadata
+
+Ordinary domains are now read on Oracle 26ai releases that report their type as `REGULAR`,
+such as 23.26.4. Before, nullable single-column domains of types other than character types
+were left out without an error, and multi-column domains had no columns. Export Oracle
+Schema XML again before you compare it: a domain that is missing in an old file is
+reported as a difference.
+
+## System schemas of H2 and HSQLDB
+
+- CREATE of an H2 or HSQLDB Catalog no longer generates `INFORMATION_SCHEMA`, `SYSTEM_LOBS` and the privileges on their
+  objects. They are still read. For HSQLDB it also leaves out the rights that an owner has without a GRANT.
+- CREATE of the schema `PUBLIC` is `CREATE SCHEMA IF NOT EXISTS` for H2 and is left out for HSQLDB.
+- CREATE of an HSQLDB Catalog generates `GRANT ALL` for a `TRIGGER` privilege that comes with all other privileges.
+- CREATE of an H2 Catalog generates all schemas first and then the objects of all schemas by kind.
+- An HSQLDB schema whose owner is not an administrator now has the owner in the specific `SCHEMA_OWNER`, and its CREATE
+  ends with `AUTHORIZATION`. The owner must exist in the target.
+
+## H2 roles, users, privileges and linked tables
+
+- CREATE of an H2 Catalog now generates its roles and table privileges, and the users that have a password in the
+  model. Users without a password, as metadata gives them, are left out and must already exist.
+- CREATE of an H2 Schema now generates its linked tables. A link with a user needs `TableLink.setPassword` (empty for
+  none), or generation fails; before, the link was left out without an error. Remove the link from the Schema to keep
+  the former result.
+
 ## Byte length removed from the Schema model
 
 - `octetLength` is removed from columns, arguments, function return types, domains and
@@ -73,6 +125,20 @@ Export Schema XML again if it contains one of these values; the old forms are no
 - Settings moved from statistics to specifics: `DYNAMIC_RANGE_THRESHOLD` of SAP HANA partitions
   and `type` of SQL Server files. A changed threshold is now reported as a difference. MySQL
   no longer repeats `ROW_FORMAT` in the statistics.
+
+## Index fill factor
+
+The fill factor of an index or unique constraint is the property `fillFactor`. Export Schema XML
+again if it contains one of these specifics of an index or key; they are no longer used:
+
+- `fillfactor` of PostgreSQL, which was also part of the specific `OPTIONS`
+- `FILLFACTOR` and `fill_factor` of SQL Server, `fill_factor` of SAP ASE
+- `PCT_FREE` of Oracle, `PCTFREE` of Db2 LUW and `hirdb.FREE_AREA` of HiRDB. These are free
+  space: `PCTFREE` 20 is now `fillFactor="80"`.
+- `BTREE_FILL_FACTOR` of SAP HANA
+
+The values of tables do not change. CREATE statements of Oracle, SAP ASE and SAP HANA now contain
+the fill factor, and Oracle rebuilds an index whose fill factor differs.
 
 ## SQL Server linked servers
 

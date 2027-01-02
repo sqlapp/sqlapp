@@ -169,6 +169,8 @@ final class Db2HostSupplementalReaders {
 	}
 
 	static class Indexes extends IndexReader {
+		/** PCTFREE of a z/OS index created without the clause. */
+		private static final int ZOS_DEFAULT_PCTFREE = 10;
 		private final Class<?> resources;
 
 		Indexes(Dialect dialect, Class<?> resources) {
@@ -225,6 +227,11 @@ final class Db2HostSupplementalReaders {
 									index.getSpecifics().put(Db2HostIndexes.PARTITIONED, partitioned);
 								}
 								index.setRemarks(rs.getString("REMARKS"));
+								if (has(rs, "INDEX_PCTFREE"))
+									index.setFillFactor(dev.sqlapp.data.schemas.properties.FillFactorProperty
+											.ofPercentFree(rs.getInteger("INDEX_PCTFREE"), ZOS_DEFAULT_PCTFREE));
+								if (has(rs, "DATA_LENGTH"))
+									dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "DATA_LENGTH", index);
 								result.put(key, index);
 								keyCounts.put(key, keyCount);
 								periodKeys.put(key, 0);

@@ -54,6 +54,12 @@ public class Firebird30 extends Firebird25 {
 		getDbDataTypes().addBoolean();
 	}
 
+	/** Identity columns exist from Firebird 3.0. */
+	@Override
+	public boolean supportsIdentity() {
+		return true;
+	}
+
 	/**
 	 * 同値判定
 	 */

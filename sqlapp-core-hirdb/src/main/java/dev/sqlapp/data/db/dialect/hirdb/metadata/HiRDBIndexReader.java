@@ -110,9 +110,7 @@ public class HiRDBIndexReader extends IndexReader {
 				}
 				String order = getString(rs, "ASC_DESC");
 				if (pluginType == null) {
-					Object free = rs.getObject("FREE_AREA");
-					if (free != null)
-						index.getSpecifics().put("hirdb.FREE_AREA", free.toString());
+					index.setFillFactor(HiRDBIndexColumnSupport.fillFactor(rs));
 					String split = getString(rs, "SPLIT_OPT");
 					if (split != null)
 						index.getSpecifics().put("hirdb.SPLIT_OPT", split);

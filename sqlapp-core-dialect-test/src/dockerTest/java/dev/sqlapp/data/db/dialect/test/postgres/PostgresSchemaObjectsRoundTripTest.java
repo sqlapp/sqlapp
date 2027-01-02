@@ -85,6 +85,10 @@ class PostgresSchemaObjectsRoundTripTest {
 			statement.execute("COMMENT ON SUBSCRIPTION \"Offline Sub\" IS 'shared catalog comment'");
 			statement.execute("COMMENT ON POLICY \"Allow Items\" ON \"Object Data\".items IS 'policy comment'");
 			statement.execute("COMMENT ON SERVER \"Remote Server\" IS 'server comment'");
+			statement.execute("CREATE OPERATOR FAMILY \"Object Data\".\"Mixed Ints\" USING btree");
+			statement.execute(
+					"ALTER OPERATOR FAMILY \"Object Data\".\"Mixed Ints\" USING btree ADD OPERATOR 1 < (int4,int8), FUNCTION 1 (int4,int8) btint48cmp(int4,int8)");
+			statement.execute("COMMENT ON OPERATOR FAMILY \"Object Data\".\"Mixed Ints\" USING btree IS 'family comment'");
 			var dialect = DialectResolver.getInstance().getDialect(connection);
 			var reader = new PostgresSchemaObjectReader(dialect);
 			var queryCount = new java.util.concurrent.atomic.AtomicInteger();
@@ -100,7 +104,7 @@ class PostgresSchemaObjectsRoundTripTest {
 					});
 			var schema = new Schema("Object Data");
 			PostgresSchemaObjects.set(schema, reader.readSchema(counted, schema.getName()));
-			assertEquals(7, queryCount.get(), "Schema query count must be independent of object and column count");
+			assertEquals(9, queryCount.get(), "Schema query count must be independent of object and column count");
 			queryCount.set(0);
 			var catalog = new Catalog(connection.getCatalog());
 			PostgresSchemaObjects.set(catalog, reader.readCatalog(counted));
@@ -124,7 +128,7 @@ class PostgresSchemaObjectsRoundTripTest {
 					overrides.put(object.id() + ":password", "test-only-secret");
 			}
 			statement.execute("DROP VIEW \"Object Data\".\"Remote View\"");
-			var order = List.of(Kind.SUBSCRIPTION, Kind.PUBLICATION, Kind.POLICY, Kind.ROW_SECURITY, Kind.STATISTICS,
+			var order = List.of(Kind.OPERATOR_FAMILY, Kind.SUBSCRIPTION, Kind.PUBLICATION, Kind.POLICY, Kind.ROW_SECURITY, Kind.STATISTICS,
 					Kind.FOREIGN_TABLE, Kind.USER_MAPPING, Kind.SERVER, Kind.FOREIGN_DATA_WRAPPER, Kind.COLLATION,
 					Kind.EXTENSION);
 			for (Kind kind : order)
@@ -209,6 +213,9 @@ class PostgresSchemaObjectsRoundTripTest {
 					"ALTER TABLE \"Object Data\".items NO FORCE ROW LEVEL SECURITY",
 					"ALTER TABLE \"Object Data\".items DISABLE ROW LEVEL SECURITY",
 					"ALTER STATISTICS \"Object Data\".\"Item Stats\" SET STATISTICS 321",
+					"ALTER OPERATOR FAMILY \"Object Data\".\"Mixed Ints\" USING btree DROP OPERATOR 1 (int4,int8)",
+					"ALTER OPERATOR FAMILY \"Object Data\".\"Mixed Ints\" USING btree ADD OPERATOR 3 = (int4,int8)",
+					"COMMENT ON OPERATOR FAMILY \"Object Data\".\"Mixed Ints\" USING btree IS NULL",
 					"ALTER PUBLICATION \"Item Publication\" SET (publish='insert')",
 					"CREATE PUBLICATION \"Extra Publication\" WITH (publish='insert')",
 					"ALTER SUBSCRIPTION \"Offline Sub\" SET PUBLICATION \"Extra Publication\" WITH (refresh=false)",

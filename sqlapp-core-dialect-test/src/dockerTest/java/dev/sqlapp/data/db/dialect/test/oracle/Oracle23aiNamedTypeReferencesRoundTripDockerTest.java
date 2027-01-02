@@ -94,6 +94,10 @@ class Oracle23aiNamedTypeReferencesRoundTripDockerTest {
 				emailDom.setName("EMAIL_DOM_V2");
 				final Domain addrDom = xmlSchema.getDomains().get("ADDR_DOM");
 				addrDom.getColumns().get("ZIP").setName("POSTAL_CODE");
+				// The 26ai reader also keeps the complete DDL, which has the old names and
+				// takes precedence over the model.
+				emailDom.setDefinition((String) null);
+				addrDom.setDefinition((String) null);
 
 				assertEquals("EMAIL_DOM_V2", xmlEmail.getDomainName());
 				assertEquals("POSTAL_CODE",

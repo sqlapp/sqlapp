@@ -52,6 +52,23 @@ class IndexVisibilityAndNullsTest {
 	}
 
 	@Test
+	void fillFactorSurvivesXmlAndCloneAndIsCompared() throws Exception {
+		Table table = table();
+		assertFalse(table.asXml().contains("fillFactor="), table.asXml());
+		Index index = table.getIndexes().get("I").setFillFactor(70);
+		UniqueConstraint unique = ((UniqueConstraint) table.getConstraints().get("U")).setFillFactor(80);
+		for (Table copy : new Table[] { SchemaUtils.readXml(new StringReader(table.asXml())), table.clone() }) {
+			assertEquals(70, copy.getIndexes().get("I").getFillFactor());
+			assertEquals(80, ((UniqueConstraint) copy.getConstraints().get("U")).getFillFactor());
+			assertEquals(table, copy);
+		}
+		assertNotEquals(index, index.clone().setFillFactor(null));
+		assertNotEquals(unique, ((UniqueConstraint) unique.clone()).setFillFactor(null));
+		assertThrows(IllegalArgumentException.class, () -> index.setFillFactor(0));
+		assertThrows(IllegalArgumentException.class, () -> index.setFillFactor(101));
+	}
+
+	@Test
 	void parsesNamesAndClausesAndRejectsOthers() {
 		assertEquals(NullsDistinct.NotDistinct, NullsDistinct.parse("nulls not distinct"));
 		assertEquals(NullsDistinct.AllDistinct, NullsDistinct.parse("ALL_DISTINCT"));

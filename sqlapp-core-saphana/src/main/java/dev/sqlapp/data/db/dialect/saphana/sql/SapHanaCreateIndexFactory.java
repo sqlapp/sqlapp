@@ -81,6 +81,9 @@ public class SapHanaCreateIndexFactory extends AbstractCreateIndexFactory<SapHan
 			addColumn(column, builder);
 		}
 		builder._add(")");
+		// Only row store trees have a fill factor.
+		if (index.getFillFactor() != null && (type == null || type == IndexType.BTree || type == IndexType.CPBTree))
+			builder.space()._add("FILLFACTOR ")._add(index.getFillFactor());
 	}
 
 	private void addFullTextIndex(final Index index, final Table table, final SapHanaSqlBuilder builder) {

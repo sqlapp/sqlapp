@@ -4,6 +4,8 @@ SELECT
   , ocn.nspname AS schema_name
   , oc.opcname AS operator_class_name
   , oc.opcdefault AS operator_default
+  , opfn.nspname AS operator_family_schema
+  , opf.opfname AS operator_family_name
   , am.amname as index_type
   , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN COALESCE(e.typname, t.typname)
         ELSE quote_ident(n.nspname) || '.' || quote_ident(COALESCE(e.typname, t.typname)) END
@@ -30,6 +32,10 @@ INNER JOIN pg_catalog.pg_namespace ocn
   ON (oc.opcnamespace=ocn.oid)
 INNER JOIN pg_catalog.pg_am am
   ON (oc.opcmethod=am.oid)
+INNER JOIN pg_catalog.pg_opfamily opf
+  ON (oc.opcfamily=opf.oid)
+INNER JOIN pg_catalog.pg_namespace opfn
+  ON (opf.opfnamespace=opfn.oid)
 WHERE 1=1
   /*if isNotEmpty(schemaName) */
   AND ocn.nspname IN /*schemaName*/('%')

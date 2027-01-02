@@ -362,6 +362,11 @@ public class Hsql extends Dialect {
 	}
 
 	@Override
+	public String[] getSystemSchema() {
+		return new String[] { "INFORMATION_SCHEMA", "SYSTEM_LOBS" };
+	}
+
+	@Override
 	public boolean supportsTableRename() {
 		return true;
 	}

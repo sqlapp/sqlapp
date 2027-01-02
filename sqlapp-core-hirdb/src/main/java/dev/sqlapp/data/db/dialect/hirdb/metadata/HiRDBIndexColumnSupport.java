@@ -29,6 +29,12 @@ final class HiRDBIndexColumnSupport {
 	private HiRDBIndexColumnSupport() {
 	}
 
+	/** FREE_AREA is the PCTFREE of the index; the dictionary always records it. */
+	static Integer fillFactor(ExResultSet rs) throws SQLException {
+		int free = rs.getInt("FREE_AREA");
+		return rs.wasNull() ? null : dev.sqlapp.data.schemas.properties.FillFactorProperty.ofPercentFree(free, -1);
+	}
+
 	static int validate(ExResultSet rs, ReferenceColumnCollection columns) throws SQLException {
 		int count = rs.getInt("COLUMN_COUNT");
 		if (rs.wasNull() || count < 1)

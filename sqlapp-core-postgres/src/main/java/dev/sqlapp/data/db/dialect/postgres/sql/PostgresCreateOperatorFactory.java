@@ -129,7 +129,7 @@ public class PostgresCreateOperatorFactory extends AbstractCreateOperatorFactory
 		builder._add(name);
 	}
 
-	private void addOperatorReference(Operator obj, String schemaName, String name, PostgresSqlBuilder builder) {
+	void addOperatorReference(Operator obj, String schemaName, String name, PostgresSqlBuilder builder) {
 		if (isQualified(obj, schemaName)) {
 			builder._add("OPERATOR(");
 			addQualifiedName(obj, schemaName, name, builder);
@@ -139,12 +139,12 @@ public class PostgresCreateOperatorFactory extends AbstractCreateOperatorFactory
 		}
 	}
 
-	private void addQualifiedFunctionName(Operator obj, String schemaName, String name, PostgresSqlBuilder builder) {
+	void addQualifiedFunctionName(Operator obj, String schemaName, String name, PostgresSqlBuilder builder) {
 		addSchemaName(obj, schemaName, builder);
 		builder._add(getDialect().quote(name));
 	}
 
-	private void addEstimator(String schemaName, String name, PostgresSqlBuilder builder) {
+	void addEstimator(String schemaName, String name, PostgresSqlBuilder builder) {
 		if (!CommonUtils.isEmpty(schemaName)) {
 			builder._add(getDialect().quote(schemaName))._add(".");
 		}

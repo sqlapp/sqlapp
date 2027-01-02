@@ -59,7 +59,11 @@ public class SybaseUniqueConstraintReader extends UniqueConstraintReader {
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		final QuadKeyMap<String, String, String, String, UniqueConstraint> map = quadKeyMap();
-		execute(connection, node, context, new ResultSetNextHandler() {
+		final ParametersContext query = context.clone();
+		// The function exists from ASE 15.0.
+		query.put("usedPages", productVersionInfo != null && productVersionInfo.getMajorVersion() != null
+				&& productVersionInfo.getMajorVersion() >= 15 ? "true" : null);
+		execute(connection, node, query, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
 				String catalog_name = getString(rs, CATALOG_NAME);
@@ -95,7 +99,8 @@ public class SybaseUniqueConstraintReader extends UniqueConstraintReader {
 		obj.setIndexType(SybaseUtils.getIndexType(rs.getInt("type")));
 		obj.setEnforced(rs.getInt("is_disabled") != 1);
 		obj.setValidated(Boolean.TRUE.equals(obj.getEnforced()) ? Boolean.TRUE : null);
-		setSpecifics(rs, FILL_FACTOR, obj);
+		obj.setFillFactor(dev.sqlapp.data.schemas.properties.FillFactorProperty.ofCatalog(getInteger(rs, FILL_FACTOR)));
+		dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "data_length", obj);
 		setSpecifics(rs, PAD_INDEX, obj);
 		setSpecifics(rs, ALLOW_ROW_LOCKS, obj);
 		setSpecifics(rs, ALLOW_PAGE_LOCKS, obj);

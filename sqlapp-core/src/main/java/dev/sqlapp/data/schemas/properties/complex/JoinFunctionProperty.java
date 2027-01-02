@@ -54,7 +54,7 @@ public interface JoinFunctionProperty<T extends DbCommonObject<?>>
 			OperatorArgument rightArgument = SimpleBeanUtils.getField(this, "rightArgument");
 			value = SchemaUtils.getFunctionFromParent(value, leftArgument, rightArgument, (DbCommonObject<?>) this);
 		}
-		SimpleBeanUtils.setField(this, SchemaProperties.JOIN_FUNCTION_NAME.getLabel().replaceAll("Name", ""),
+		SimpleBeanUtils.setNullableField(this, SchemaProperties.JOIN_FUNCTION_NAME.getLabel().replaceAll("Name", ""),
 				value);
 		return (T) this;
 	}

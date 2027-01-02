@@ -166,6 +166,12 @@ public enum MenuDefinition {
 			return true;
 		}
 	},
+	Storage() {
+		@Override
+		public boolean hasData(Catalog catalog) {
+			return StorageTreeMapBuilder.hasSizeData(catalog);
+		}
+	},
 	Functions() {
 		@Override
 		public boolean hasData(Catalog catalog) {

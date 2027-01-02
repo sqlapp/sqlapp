@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.dialect.opengauss.metadata;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.ArrayList;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.postgres.PostgresSchemaObjects;
@@ -88,7 +89,9 @@ public class OpenGaussSchemaReader extends Postgres92SchemaReader {
 			}
 		});
 		if (!policies.isEmpty()) {
-			PostgresSchemaObjects.set(schema, policies);
+			final var objects = new ArrayList<>(PostgresSchemaObjects.get(schema));
+			objects.addAll(policies);
+			PostgresSchemaObjects.set(schema, objects);
 		}
 	}
 }

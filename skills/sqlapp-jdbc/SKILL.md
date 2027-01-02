@@ -130,6 +130,7 @@ works on the user's database.
 ## Generated entities
 
 For Schema-first bindings, use [Java entity generation](https://sqlapp.dev/docs/gradle-plugin/java-entities.html).
+In a Maven build, use the goal `generateJavaEntities` of `sqlapp-maven-plugin`.
 Per-column `javaType` plus `json: true` emits typed Map/List/Bean fields with
 `@DbJson`; `ignoreUnknownProperties` controls unknown Bean members. Supply Bean
 classes yourself. Defaults remain raw Strings, and no programmatic JSON override

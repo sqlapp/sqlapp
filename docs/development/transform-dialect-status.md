@@ -120,7 +120,7 @@ Shared building blocks in `sqlapp-core` (`dev.sqlapp.jdbc.transform`):
 | **Db2 for i** | `sqlapp-core-db2-i` | Consider after `sqlapp-core-db2`; no local container image. |
 | **Apache Phoenix** | `sqlapp-core-phoenix` | HBase-backed SQL (`UPSERT SELECT`); significant transaction and temp-table constraints. |
 | **Dr.Sum** | `sqlapp-core-drsum` | Commercial analytical DB; no local test target. |
-| **MS Access (MDB)** | `sqlapp-core-mdb` | Limited SQL/DDL capabilities; low priority for Transform execution. |
+| **MS Access (MDB)** | `sqlapp-core-mdb` | Not possible: UCanAccess has no `CREATE VIEW`, and its commit is not atomic in the file. |
 
 ## Capability gaps across existing 28 dialects {#capability-gaps}
 

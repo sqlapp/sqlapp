@@ -38,6 +38,7 @@ import dev.sqlapp.data.db.sql.TableLockMode;
 import dev.sqlapp.data.schemas.AbstractColumn;
 import dev.sqlapp.data.schemas.AbstractNamedObject;
 import dev.sqlapp.data.schemas.AbstractSchemaObject;
+import dev.sqlapp.data.schemas.CascadeRule;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ColumnCollection;
 import dev.sqlapp.data.schemas.DimensionLevel;
@@ -3941,15 +3942,15 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	}
 
 	/**
-	 * 外部キー制約のカスケードルールを追加します。
+	 * 外部キー制約のカスケードルールを追加します。NO ACTIONは省略時の動作のため出力しません。
 	 * 
 	 * @param constraint
 	 */
 	public T cascadeRule(final ForeignKeyConstraint constraint) {
-		if (constraint.getDeleteRule() != null) {
+		if (constraint.getDeleteRule() != null && constraint.getDeleteRule() != CascadeRule.None) {
 			space().on().space().delete().space()._add(constraint.getDeleteRule());
 		}
-		if (constraint.getUpdateRule() != null) {
+		if (constraint.getUpdateRule() != null && constraint.getUpdateRule() != CascadeRule.None) {
 			space().on().space().update().space()._add(constraint.getUpdateRule());
 		}
 		return instance();

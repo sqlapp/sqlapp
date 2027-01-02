@@ -1,0 +1,190 @@
+/*
+ * Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-bigquery.
+ */
+package dev.sqlapp.data.db.dialect.bigquery;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+
+import org.junit.jupiter.api.Test;
+
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.DialectResolver;
+import dev.sqlapp.data.db.dialect.bigquery.metadata.BigQueryColumnReader;
+import dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory;
+import dev.sqlapp.data.db.sql.SqlFactory;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Column;
+import dev.sqlapp.data.schemas.DbObjectDifference;
+import dev.sqlapp.data.schemas.ForeignKeyConstraint;
+import dev.sqlapp.data.schemas.Function;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.View;
+
+class BigQueryTest {
+
+	private final Dialect dialect = DialectHolder.defaultDialect;
+
+	@Test
+	void resolvesBigQueryByProductName() {
+		assertInstanceOf(BigQuery.class, DialectResolver.getInstance().getDialect("BigQuery", 1, 0));
+		assertInstanceOf(BigQuery.class, DialectResolver.getInstance().getDialect("Google BigQuery", 2, 0));
+		assertEquals("BigQuery", dialect.getProductName());
+		assertEquals("bigquery", dialect.getSimpleName());
+	}
+
+	@Test
+	void quotesIdentifiersAndStringLiterals() {
+		assertEquals("`orders`", dialect.quote("orders"));
+		assertEquals("'O\\'Brien\\\\line\\n2'", dialect.toStringLiteral("O'Brien\\line\n2"));
+	}
+
+	@Test
+	void mapsScalarArrayAndStructDataTypes() {
+		assertType("INT64", DataType.BIGINT, 0, "INT64");
+		assertType("FLOAT64", DataType.DOUBLE, 0, "FLOAT64");
+		assertType("NUMERIC", DataType.NUMERIC, 0, "NUMERIC(38,9)");
+		assertType("BIGNUMERIC", DataType.DECIMAL, 0, "BIGNUMERIC(76,38)");
+		assertType("BOOL", DataType.BOOLEAN, 0, "BOOL");
+		assertType("STRING", DataType.VARCHAR, 0, "STRING");
+		assertType("BYTES", DataType.VARBINARY, 0, "BYTES");
+		assertType("DATE", DataType.DATE, 0, "DATE");
+		assertType("TIME", DataType.TIME, 0, "TIME");
+		assertType("DATETIME", DataType.DATETIME, 0, "DATETIME");
+		assertType("TIMESTAMP", DataType.TIMESTAMP, 0, "TIMESTAMP");
+		assertType("JSON", DataType.JSON, 0, "JSON");
+		assertType("GEOGRAPHY", DataType.GEOGRAPHY, 0, "GEOGRAPHY");
+		assertType("ARRAY<STRING>", DataType.VARCHAR, 1, "ARRAY<STRING>");
+		assertType("ARRAY<INT64>", DataType.BIGINT, 1, "ARRAY<INT64>");
+
+		final Column structCol = new Column("payload");
+		structCol.setDataType(DataType.STRUCT);
+		structCol.setDataTypeName("STRUCT<id INT64, label STRING>");
+		assertEquals("STRUCT<ID INT64,LABEL STRING>", dialect.createSqlBuilder().typeDefinition(structCol).toString());
+	}
+
+	private void assertType(final String dbType, final DataType expectedType, final int expectedDim,
+			final String expectedSql) {
+		final Column col = new Column("c");
+		dialect.setDbType(dbType, null, null, col);
+		assertEquals(expectedType, col.getDataType(), () -> "DataType mismatch for " + dbType);
+		assertEquals(expectedDim, col.getArrayDimension(), () -> "Array dimension mismatch for " + dbType);
+		final String sql = dialect.createSqlBuilder().typeDefinition(col).toString();
+		assertEquals(expectedSql, sql, () -> "DDL mismatch for " + dbType);
+	}
+
+	@Test
+	void generatesCreateTableWithConstraintsPartitionClusterAndOptions() {
+		final Table parent = new Table("customers");
+		parent.setSchemaName("test_ds");
+		final Column parentId = new Column("id").setDataType(DataType.BIGINT).setNotNull(true);
+		parent.getColumns().add(parentId);
+
+		final Table table = new Table("orders");
+		table.setSchemaName("test_ds");
+		table.setRemarks("Order records");
+
+		final Column id = new Column("id").setDataType(DataType.BIGINT).setNotNull(true).setRemarks("Order ID");
+		final Column customerId = new Column("customer_id").setDataType(DataType.BIGINT).setNotNull(true);
+		final Column orderDate = new Column("order_date").setDataType(DataType.DATE).setNotNull(true);
+		orderDate.getSpecifics().put(BigQueryColumnReader.IS_PARTITIONING_COLUMN, "YES");
+		final Column tags = new Column("tags").setDataType(DataType.VARCHAR).setArrayDimension(1);
+		final Column status = new Column("status").setDataType(DataType.VARCHAR).setDefaultValue("'NEW'");
+		status.getSpecifics().put(BigQueryColumnReader.CLUSTERING_ORDINAL_POSITION, "1");
+		customerId.getSpecifics().put(BigQueryColumnReader.CLUSTERING_ORDINAL_POSITION, "2");
+
+		table.getColumns().add(id);
+		table.getColumns().add(customerId);
+		table.getColumns().add(orderDate);
+		table.getColumns().add(tags);
+		table.getColumns().add(status);
+
+		final UniqueConstraint pk = new UniqueConstraint("pk_orders", true);
+		pk.getColumns().add(id);
+		table.getConstraints().add(pk);
+
+		final ForeignKeyConstraint fk = new ForeignKeyConstraint("fk_orders_customer", customerId, parentId);
+		table.getConstraints().add(fk);
+
+		table.getSpecifics().put(BigQueryCreateTableFactory.PARTITION_BY, "order_date");
+
+		final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry().getSqlFactory(table, SqlType.CREATE);
+		final List<SqlOperation> ops = factory.createSql(table);
+		assertEquals(1, ops.size());
+		final String sql = ops.get(0).getSqlText();
+		assertTrue(sql.contains("CREATE TABLE"), sql);
+		assertTrue(sql.contains("`orders`"), sql);
+		assertTrue(sql.contains("`id` INT64 NOT NULL OPTIONS(description='Order ID')"), sql);
+		assertTrue(sql.contains("`tags` ARRAY<STRING>"), sql);
+		assertTrue(sql.contains("`status` STRING DEFAULT 'NEW'"), sql);
+		assertTrue(sql.contains("PRIMARY KEY (`id`) NOT ENFORCED"), sql);
+		assertTrue(sql.contains("FOREIGN KEY (`customer_id`) REFERENCES"), sql);
+		assertTrue(sql.contains("NOT ENFORCED"), sql);
+		assertTrue(sql.contains("PARTITION BY order_date"), sql);
+		assertTrue(sql.contains("CLUSTER BY `status`, `customer_id`"), sql);
+		assertTrue(sql.contains("OPTIONS(description='Order records')"), sql);
+	}
+
+	@Test
+	void generatesAlterTableStatements() {
+		final Table before = new Table("events");
+		before.setSchemaName("test_ds");
+		before.setRemarks("Old");
+		before.getColumns().add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true));
+		before.getColumns().add(new Column("note").setDataType(DataType.VARCHAR).setNotNull(true));
+		before.getColumns().add(new Column("legacy").setDataType(DataType.VARCHAR));
+
+		final Table after = before.clone();
+		after.setRemarks("Updated");
+		after.getColumns().get("note").setNotNull(false).setDefaultValue("'n/a'").setRemarks("Event note");
+		after.getColumns().remove("legacy");
+		after.getColumns().add(new Column("payload").setDataType(DataType.JSON));
+
+		final DbObjectDifference diff = before.diff(after);
+		final List<SqlOperation> ops = dialect.createSqlFactoryRegistry().createSql(diff);
+		final String allSql = String.join("\n", ops.stream().map(SqlOperation::getSqlText).toList());
+		assertTrue(allSql.contains("ADD COLUMN `payload` JSON"), allSql);
+		assertTrue(allSql.contains("DROP COLUMN"), allSql);
+		assertTrue(allSql.contains("`legacy`"), allSql);
+		assertTrue(allSql.contains("ALTER COLUMN `note` DROP NOT NULL"), allSql);
+		assertTrue(allSql.contains("ALTER COLUMN `note` SET DEFAULT 'n/a'"), allSql);
+		assertTrue(allSql.contains("ALTER COLUMN `note` SET OPTIONS(description='Event note')"), allSql);
+		assertTrue(allSql.contains("SET OPTIONS(description='Updated')"), allSql);
+	}
+
+	@Test
+	void generatesSchemaViewAndFunctionDdl() {
+		final Schema schema = new Schema("analytics");
+		schema.setRemarks("Analytics dataset");
+		final List<SqlOperation> schemaOps = dialect.createSqlFactoryRegistry().createSql(schema, SqlType.CREATE);
+		assertEquals(1, schemaOps.size());
+		final String schemaSql = schemaOps.get(0).getSqlText();
+		assertTrue(schemaSql.contains("CREATE SCHEMA") && schemaSql.contains("`analytics`")
+				&& schemaSql.contains("OPTIONS(description='Analytics dataset')"), schemaSql);
+
+		final View view = new View("v_orders");
+		view.setSchemaName("analytics");
+		view.setStatement("SELECT 1 AS id");
+		view.setRemarks("Sample view");
+		final List<SqlOperation> viewOps = dialect.createSqlFactoryRegistry().createSql(view, SqlType.CREATE);
+		assertEquals(1, viewOps.size());
+		assertTrue(viewOps.get(0).getSqlText().contains("CREATE VIEW"));
+		assertTrue(viewOps.get(0).getSqlText().contains("OPTIONS(description='Sample view')"));
+		assertTrue(viewOps.get(0).getSqlText().contains("SELECT 1 AS id"));
+
+		final Function fn = new Function("add_one");
+		fn.setDefinition("CREATE FUNCTION `analytics`.`add_one`(x INT64) RETURNS INT64 AS (x + 1)");
+		final List<SqlOperation> fnOps = dialect.createSqlFactoryRegistry().createSql(fn, SqlType.CREATE);
+		assertEquals(1, fnOps.size());
+		assertEquals(String.join("\n", fn.getDefinition()), fnOps.get(0).getSqlText());
+	}
+}

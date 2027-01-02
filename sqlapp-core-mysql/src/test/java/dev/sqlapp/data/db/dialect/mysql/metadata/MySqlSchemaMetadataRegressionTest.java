@@ -236,13 +236,19 @@ class MySqlSchemaMetadataRegressionTest {
 			protected JdbcQueryHandler execute(Connection connection, SqlNode sql, ParametersContext context,
 					ResultSetNextHandler handler) {
 				queries[0]++;
+				if (sql.toString().contains("innodb_index_stats")) {
+					feed(handler, List.of(values("database_name", "app", "table_name", "orders#P#p0", "index_name",
+							"uq_code", "data_length", 16384L)));
+					return null;
+				}
 				assertTrue(sql.toString().contains("expression_part.COLUMN_NAME IS NULL"));
 				feed(handler, List.of(first, second));
 				return null;
 			}
 		};
 		var constraints = reader.doGetAll(null, new ParametersContext(), version(8, 4, 0));
-		assertEquals(1, queries[0]);
+		assertEquals(2, queries[0]);
+		assertEquals(16384L, constraints.get(0).getStatistics().getDataBytes());
 		assertEquals(1, constraints.size());
 		var unique = constraints.get(0);
 		assertEquals(2, unique.getColumns().size());

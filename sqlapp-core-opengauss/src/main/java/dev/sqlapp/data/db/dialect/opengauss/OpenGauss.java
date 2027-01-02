@@ -70,6 +70,12 @@ public class OpenGauss extends Postgres92 {
 		}
 	}
 
+	/** A SELECT needs no FROM, and openGauss refuses {@code FROM (VALUES(0))} without an alias. */
+	@Override
+	public String getSelectDummyTableName() {
+		return null;
+	}
+
 	/**
 	 * openGauss runs a SERIALIZABLE transaction as REPEATABLE READ and reports
 	 * REPEATABLE READ back to JDBC.

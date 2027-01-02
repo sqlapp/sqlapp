@@ -69,6 +69,16 @@ class HiRDBExtendedSqlTest {
 	}
 
 	@Test
+	void yearToDayColumnsConvertCanonicalText() {
+		var column = new Column("C").setDataType(DataType.INTERVAL_YEAR_TO_DAY);
+		var type = DialectHolder.defaultDialect.getDbDataType(column);
+		var value = dev.sqlapp.data.interval.IntervalValue.parse("P1Y2M3D");
+		assertEquals(value, type.getConverter().convertObject("P1Y2M3D"));
+		assertEquals(value, type.getConverter().convertObject(value));
+		assertEquals("00010203.", new HiRDBIntervalJdbcTypeHandler(DataType.INTERVAL_YEAR_TO_DAY).literal(value));
+	}
+
+	@Test
 	void alterAddsColumnWithNativeSyntaxAndRejectsNarrowing() {
 		var original = new Table("T");
 		original.getColumns().add(new Column("C").setDataType(DataType.VARCHAR).setLength(20));

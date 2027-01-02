@@ -223,6 +223,25 @@ Dialectが関連するDDLで実装する場合もありますが、意図した�
 SQL Serverの一意キーはNULLを1つだけ許し、他の多くのデータベースは複数許します。H2と
 PostgreSQL 15以降では読み取りと生成に対応し、他のDialectは句を生成しません。
 
+インデックスと一意制約の `fillFactor` は、作成時にページをどこまで埋めるかを表す割合で、1から100
+までの値です。値がなければデータベースの既定に従います。
+
+```java
+orders.getIndexes().get("idx_orders_customer").setFillFactor(80);
+```
+
+空き領域を指定するデータベースには、残りの割合を出力します。`80` は `PCTFREE 20` になります。
+
+| データベース | インデックス | 一意制約 |
+| --- | --- | --- |
+| PostgreSQLとその派生製品、SQL Server、Oracle、SAP ASE | 読み取りと生成 | 読み取りと生成 |
+| HiRDB | 読み取りと生成 | 主キーのみ |
+| Db2 LUW、Db2 for z/OS、SAP HANA | 読み取りと生成 | 未対応 |
+| Informix | 生成のみ | 未対応 |
+
+他のDialectは値を無視します。Informixはカタログに値を記録しないため、データベースとの比較では
+常に差分になります。異なるデータベース製品への移行では、値を引き継ぎません。
+
 ## 統計 {#statistics}
 
 `getStatistics()` は、行数やサイズなど、データベースが観測した値を持ちます。定義の一部では
@@ -236,9 +255,28 @@ Long allRows = ObjectStatistics.totalRowCount(orders);
 ```
 
 サイズの単位はバイトで、データベースが報告しない値はnullです。行数はカタログの値で、多くの
-データベースでは推定値です。`totalRowCount` は、行数がパーティションにだけ記録される場合に
-パーティションを合計します。インデックスのサイズはPostgreSQLで読み取ります。データベース固有の
-値は、`getStatistics().get("seq_scan")` のようにキーで取得できます。
+データベースでは推定値です。`totalRowCount`、`totalDataBytes`、`totalIndexBytes`、
+`totalAllocatedBytes`、`totalLobBytes` は、値がパーティションにだけ記録される場合に
+パーティションを合計します。`getFragmentationPercent()` は、取得できる場合に論理断片化率
+（0〜100）を返します。データベース固有の値は、`getStatistics().get("seq_scan")` のようにキーで
+取得できます。
+
+インデックスのサイズ(インデックスの `getDataBytes()`)の取得元は次のとおりです。
+
+| データベース | 取得元 | 条件 |
+| --- | --- | --- |
+| PostgreSQL、openGauss | `pg_class.relpages` | `VACUUM` または `ANALYZE` の実行後 |
+| SQL Server | `sys.allocation_units`。2000では `sysindexes` | |
+| Oracle | `LEAF_BLOCKS` | 統計の収集後。表領域が `USER_TABLESPACES` にあること |
+| Db2 LUW、Db2 for z/OS | `NLEAF` | `RUNSTATS` の実行後 |
+| Db2 for i | `QSYS2.SYSINDEXSTAT` | |
+| MySQL、MariaDB | `mysql.innodb_index_stats` | InnoDBの永続統計と、この表への `SELECT` 権限 |
+| Informix | `sysindices.leaves` | `UPDATE STATISTICS` の実行後 |
+| SAP ASE | `used_pages` | 15.0以降 |
+| ClickHouse | スキップインデックスの `data_compressed_bytes` | 21.11以降 |
+
+Oracle、Db2、Informixの値はリーフページだけの合計です。SQL Serverのクラスター化インデックスと
+InnoDBの主キーはテーブルそのものなので、インデックスのサイズはnullです。
 
 ## 異なるルートからテーブルを検索する {#find-tables-from-different-roots}
 

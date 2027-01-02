@@ -60,6 +60,22 @@ public class CreateForeignKeyConstraintFactoryTest extends AbstractStandardFacto
 		assertEquals(expected, commandText.getSqlText());
 	}
 
+	@Test
+	void omitsNoAction() {
+		Table parent = createTable();
+		Table child = createTable1();
+		ForeignKeyConstraint fk = child.getConstraints()
+				.addForeignKeyConstraint("FK1", child.getColumns().get("colA"), parent.getColumns().get("colA"))
+				.setUpdateRule(CascadeRule.None).setDeleteRule(CascadeRule.None);
+		String sql = operationfactory.createSql(fk).get(0).getSqlText();
+		assertFalse(sql.contains("ON DELETE"), sql);
+		assertFalse(sql.contains("ON UPDATE"), sql);
+		fk.setDeleteRule(CascadeRule.SetNull);
+		sql = operationfactory.createSql(fk).get(0).getSqlText();
+		assertTrue(sql.contains("ON DELETE SET NULL"), sql);
+		assertFalse(sql.contains("ON UPDATE"), sql);
+	}
+
 	protected Table createTable() {
 		Table table = new Table("tableB");
 		table.getColumns().add(new Column("colA").setDataType(DataType.INT).setNotNull(true));

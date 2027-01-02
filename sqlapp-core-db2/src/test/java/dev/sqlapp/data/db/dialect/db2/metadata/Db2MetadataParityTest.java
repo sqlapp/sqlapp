@@ -36,19 +36,29 @@ class Db2MetadataParityTest {
 				return null;
 			}
 
+			private boolean missing;
+
+			@Override
+			public Long getLongValue(String name) {
+				String value = values.get(name);
+				return value == null ? null : Long.valueOf(value);
+			}
+
 			@Override
 			public int getInt(String name) {
-				return Integer.parseInt(values.getOrDefault(name, "0"));
+				missing = values.get(name) == null;
+				return missing ? 0 : Integer.parseInt(values.get(name));
 			}
 
 			@Override
 			public long getLong(String name) {
-				return Long.parseLong(values.getOrDefault(name, "0"));
+				missing = values.get(name) == null;
+				return missing ? 0 : Long.parseLong(values.get(name));
 			}
 
 			@Override
 			public boolean wasNull() {
-				return false;
+				return missing;
 			}
 		};
 	}

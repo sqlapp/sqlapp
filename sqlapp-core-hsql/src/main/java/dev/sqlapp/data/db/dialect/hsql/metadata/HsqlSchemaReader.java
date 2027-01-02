@@ -49,6 +49,8 @@ import dev.sqlapp.data.db.metadata.TypeReader;
 import dev.sqlapp.data.db.metadata.ViewReader;
 import dev.sqlapp.data.db.metadata.XmlSchemaReader;
 import dev.sqlapp.data.schemas.CharacterSemantics;
+import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.jdbc.sql.node.SqlNode;
 import dev.sqlapp.data.schemas.Schema;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -69,6 +71,27 @@ public class HsqlSchemaReader extends AbstractISSchemaReader {
 
 	protected HsqlSchemaReader(Dialect dialect) {
 		super(dialect);
+	}
+
+	@Override
+	public boolean isSystemSchema(final String name) {
+		return java.util.Arrays.asList(getDialect().getSystemSchema()).contains(name);
+	}
+
+	@Override
+	protected SqlNode getSqlNode(final ProductVersionInfo productVersionInfo) {
+		return productVersionInfo.getMajorVersion() >= 2 ? getSqlNodeCache().getString("schemas2.sql")
+				: super.getSqlNode(productVersionInfo);
+	}
+
+	/** An owner is recorded only when it is not an administrator. */
+	@Override
+	protected Schema createSchema(final ExResultSet rs) throws SQLException {
+		final Schema schema = super.createSchema(rs);
+		if (rs.contains("NON_ADMIN_OWNER") && rs.getString("NON_ADMIN_OWNER") != null) {
+			schema.getSpecifics().put("SCHEMA_OWNER", rs.getString("NON_ADMIN_OWNER"));
+		}
+		return schema;
 	}
 
 	@Override

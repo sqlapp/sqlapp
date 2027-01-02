@@ -37,33 +37,34 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | EDB EPAS | 49 | 0 | 0 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
-| openGauss | 38 | 3 | 8 | 0 | 1 |
-| Oracle | 36 | 7 | 1 | 6 | 0 |
+| openGauss | 39 | 3 | 7 | 0 | 1 |
+| Oracle | 37 | 7 | 0 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
-| Db2 LUW | 38 | 1 | 3 | 8 | 0 |
+| Db2 LUW | 41 | 1 | 0 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 24 | 0 | 16 | 10 | 0 |
+| Db2 for i | 26 | 0 | 14 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 33 | 0 | 5 | 12 | 0 |
-| Informix | 35 | 1 | 5 | 8 | 1 |
-| SAP ASE | 21 | 5 | 17 | 7 | 0 |
-| Firebird | 27 | 1 | 7 | 15 | 0 |
+| SAP HANA | 35 | 0 | 3 | 12 | 0 |
+| Informix | 38 | 1 | 2 | 8 | 1 |
+| SAP ASE | 23 | 5 | 15 | 7 | 0 |
+| Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
-| Vertica | 21 | 5 | 8 | 16 | 0 |
-| ClickHouse | 13 | 1 | 12 | 24 | 0 |
+| Vertica | 24 | 5 | 5 | 16 | 0 |
+| ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
+| BigQuery | 9 | 0 | 11 | 30 | 0 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
-| H2 | 26 | 3 | 0 | 21 | 0 |
-| HSQLDB | 30 | 1 | 2 | 16 | 1 |
-| SQLite | 20 | 1 | 1 | 28 | 0 |
-| DuckDB | 21 | 0 | 5 | 24 | 0 |
-| Access (MDB) | 6 | 1 | 6 | 36 | 1 |
+| H2 | 29 | 0 | 0 | 21 | 0 |
+| HSQLDB | 32 | 0 | 0 | 18 | 0 |
+| SQLite | 21 | 1 | 0 | 28 | 0 |
+| DuckDB | 25 | 0 | 0 | 25 | 0 |
+| Access (MDB) | 8 | 2 | 0 | 40 | 0 |
 
 ## Tables and constraints
 
@@ -96,12 +97,13 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Databricks | OK | OK | N/A | OK | OK | OK | N/A | OK | ? |
 | Dr.Sum | OK | TODO | OK | OK | N/A | N/A | N/A | ? | ? |
 | Cloud Spanner | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
+| BigQuery | OK | OK | N/A | OK | OK | N/A | N/A | OK | TODO |
 | Phoenix | OK | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
 | H2 | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | SQLite | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | DuckDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
-| Access (MDB) | OK | OK | OK | OK | OK | ? | N/A | N/A | N/A |
+| Access (MDB) | OK | OK | OK | OK | OK | Partial | N/A | N/A | N/A |
 
 HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table constraint; the dialect supports primary keys, unique indexes and cluster keys. Dr.Sum translates keys to `NOT NULL UNIQUE` or `COMPOUND KEY`. ClickHouse has no enforced primary key; its sorting key is modeled separately. HiRDB CHECK and foreign keys, and SQLite foreign keys, are generated only inside `CREATE TABLE`. YugabyteDB inherits the PostgreSQL `EXCLUDE` code, but the product rejects the constraint.
 
@@ -138,11 +140,12 @@ Db2 for i 7.4–7.6 temporary tables are implemented through SqlType.CREATE_TEMP
 | Databricks | OK | OK | OK | TODO | N/A | N/A | N/A | N/A | N/A | N/A |
 | Dr.Sum | OK | N/A | ? | ? | N/A | N/A | N/A | N/A | N/A | N/A |
 | Cloud Spanner | OK | N/A | ? | N/A | N/A | OK | N/A | N/A | N/A | N/A |
+| BigQuery | OK | OK | OK | OK | N/A | N/A | N/A | N/A | N/A | N/A |
 | Phoenix | OK | N/A | Read | N/A | N/A | OK | N/A | N/A | N/A | N/A |
 | H2 | OK | N/A | OK | N/A | OK | OK | OK | N/A | N/A | N/A |
 | HSQLDB | OK | N/A | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | SQLite | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A | N/A |
-| DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
+| DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | OK | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on AlloyDB Omni, EDB EPAS, YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
@@ -184,8 +187,9 @@ SQL Server User-defined type is `Partial` from 2008: two-query table-type metada
 | Databricks | N/A | N/A | N/A | N/A | TODO | N/A |
 | Dr.Sum | N/A | N/A | N/A | N/A | N/A | N/A |
 | Cloud Spanner | N/A | OK | N/A | N/A | N/A | N/A |
+| BigQuery | N/A | N/A | N/A | N/A | TODO | N/A |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A |
-| H2 | N/A | OK | N/A | Read | N/A | N/A |
+| H2 | N/A | OK | N/A | OK | N/A | N/A |
 | HSQLDB | N/A | OK | N/A | N/A | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A |
 | DuckDB | N/A | N/A | N/A | ? | N/A | N/A |
@@ -214,7 +218,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
 | Oracle | Read | Read | Read | Read | Read | OK | Read | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
-| Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
+| Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | OK |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
 | Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -225,18 +229,19 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
 | SAP ASE | Read | Read | Read | TODO | TODO | TODO | Read | OK |
-| Firebird | OK | OK | TODO | OK | OK | OK | Read | OK |
+| Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
 | Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
-| ClickHouse | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
+| ClickHouse | OK | OK | Partial | Partial | Partial | N/A | N/A | OK |
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
+| BigQuery | N/A | N/A | N/A | TODO | N/A | TODO | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
-| H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
-| HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
+| H2 | OK | OK | OK | OK | N/A | N/A | N/A | OK |
+| HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
-| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Server routine privileges are `OK` for T-SQL P/FN/IF/TF objects from 2005: a single joined reader returns RoutinePrivilege, separate from ObjectPrivilege, and the shared permission generator preserves states, grantors and grant options. CLR/extended routine kinds remain on the earlier read-only path. See [supported kinds, permissions and replay](../../sqlapp-core-sqlserver/README.md#routine-permissions).
@@ -263,6 +268,8 @@ MariaDB Role was updated to `OK` on 2026-12-30. CREATE/DROP use hostless identif
 
 MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qualified identities and CREATE/DROP supports native-password provisioning with explicit runtime credentials. Roles are excluded from user metadata from 10.0.5. Authentication configuration/policy restoration remains outside the scope. See the [user scope and permissions](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
 
+Firebird User is `OK` from 3.0: users are read from `SEC$USERS` without passwords, and CREATE/DROP needs a password given at run time. Verified on 3.0, 4.0 and 5.0. See [scope](../../sqlapp-core-firebird/README.md#users).
+
 SQL Server User is `OK` from 2005 for SQL database users: object-level CREATE/DROP supports existing login mapping or WITHOUT LOGIN and default schema. From 2012, one-query metadata classifies authentication and refuses to recreate invisible/orphaned INSTANCE mappings without an explicit login. Contained/Windows/external CREATE, login provisioning and ALTER remain excluded. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion).
 
 SQL Server Tablespace is `Partial` from 2005: empty ordinary filegroup CREATE/DROP requires an explicit catalog and never manages data files. Metadata preserves default/read-only flags and file presence; full reads batch file retrieval. File attachment, physical settings, state changes and special filegroup kinds remain outside generation. See [scope and transaction restrictions](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
@@ -274,6 +281,8 @@ enable this behavior. Managed Instance retains
 SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
 
 Oracle routine privileges are `OK` from 10g: `EXECUTE` and `DEBUG` grants on standalone routines and packages are read in one query and generated as `GRANT` / `REVOKE`. A complete inventory needs access to `DBA_TAB_PRIVS`. See [scope, permissions and replay](../../sqlapp-core-oracle/README.md#routine-privileges).
+
+Db2 LUW server settings are `OK` from 9.1: the database configuration (`db.`) and the instance configuration (`dbm.`) are read in one query. Verified on 11.5.8 and 12.1.5. See [scope and privileges](../../sqlapp-core-db2/docs/dialect-parity.md#server-settings).
 
 Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingReader() from QSYS2.SYSTEM_VALUE_INFO in one query. Character padding and exact numeric values are retained; protected unavailable values have a null value, the original display marker and an explanatory remark. On 2027-01-02, a read-only test on PUB400 IBM i 7.5 with jt400 21.0.7 verified 158 settings, name filtering and Catalog XML. No system values were changed; 7.4/7.6 have unit tests only. See [scope and privileges](../../sqlapp-core-db2-i/README.md#server-system-values).
 
@@ -287,41 +296,54 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | CockroachDB | OK | OK | OK | OK | OK | OK | OK | OK |
-| openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
+| openGauss | OK | OK | OK | OK | OK | OK | OK | OK |
 | Oracle | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
-| Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
+| Db2 for i | TODO | OK | OK | OK | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
-| SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
-| Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
-| SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
-| Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
+| SAP HANA | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Informix | OK | OK | OK | OK | OK | OK | OK | OK |
+| SAP ASE | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
-| Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
+| Vertica | OK | OK | OK | OK | OK | TODO | OK | OK |
 | ClickHouse | OK | N/A | N/A | N/A | N/A | Partial | TODO | OK |
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
+| BigQuery | TODO | TODO | TODO | N/A | N/A | TODO | TODO | TODO |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
 | H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
-| SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
-| DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
-| Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
+| SQLite | OK | OK | OK | N/A | OK | OK | OK | OK |
+| DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| Access (MDB) | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A |
 
-`Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
+Db2 for i 7.4–7.6 staging bulk upsert uses an IBM i-only provider, SESSION staging and the shared MERGE/transaction lifecycle. Journaled targets and transactional isolation are required; NC is rejected before execution. On 2027-01-02, two external tests on PUB400 IBM i 7.5 with jt400 21.0.7 verified typed insert/update, caller rollback, duplicate/CHECK failures, cleanup and explicit BY DEFAULT identity keys. 7.4/7.6 have unit tests only; native bulk insert and automatic key-counter synchronization remain unimplemented. See [scope and usage](../../sqlapp-core-db2-i/README.md#staging-bulk-upsert).
+
+`Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert and the single-statement `SqlType.MERGE` both use `MERGE`. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
 
 TiDB native-password user creation/deletion (with explicit runtime passwords), role creation/deletion and membership grants are implemented; role discovery only finds assigned/default roles. Table/view and selected global grants are supported. Column grants and metadata require 8.5.6 or later, including the patch version for offline resolution; older versions reject generation. See the [TiDB security scope](../../sqlapp-core-tidb/README.md#sequence-allocation-and-security).
 
 MariaDB sequence block fetch was updated to `OK` on 2026-12-30 for the 10.3+ sequence branch. The existing generator fetches actual values in batches of at most 1,000, without recursive CTEs or arithmetic extrapolation. Counts, ordering and native CYCLE/exhaustion semantics are preserved; contiguous or gap-free reservation is not guaranteed. See the [entry point, permissions and limits](../../sqlapp-core-mariadb/README.md#sequence-batch-fetch).
 
 MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. The existing verified JDBC_DIRECT path clones and exchanges same-schema permanent, unpartitioned InnoDB tables without foreign keys or triggers. Publication is per table; optimistic ID/DDL guards require externally coordinated writes and DDL. See the [permissions, journal and limits](../../sqlapp-core-mariadb/README.md#verified-table-replacement).
+
+Firebird sequence block fetch is `OK` from 2.0 through one `EXECUTE BLOCK`, and key counter restart from 3.0 for identity columns and sequences, both verified on 3.0, 4.0 and 5.0; block fetch also ran on 2.5. See the [Firebird scope](../../sqlapp-core-firebird/README.md#sequence-blocks-and-key-counters).
+
+SAP HANA key counter restart is `OK`: identity columns follow inserted keys by themselves, and sequences are restarted. Verified on HANA express 2.00.088. See [key counters](../../sqlapp-core-saphana/docs/dialect.md#delta-merges-and-key-counters).
+
+SAP ASE key counters are `OK`, because identity columns follow inserted keys by themselves. Verified on ASE 16.0. See [identity counters](../../sqlapp-core-sybase/README.md#table-reorganization-and-identity-counters).
+
+Vertica key counter restart is `OK` for `IDENTITY` columns and sequences. Verified on 25.1. See [key counters](../../sqlapp-core-vertica/README.md#key-counters).
+
+Informix key counter restart is `OK`: serial columns follow inserted keys by themselves, and sequences are restarted. Verified on 12.10, 14.10 and 15.0. See [key counters](../../sqlapp-core-informix/README.md#key-counters).
 
 SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database and ASE are excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
 
@@ -354,16 +376,17 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
-| ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | TODO |
+| ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | OK |
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| BigQuery | N/A | N/A | N/A | N/A | N/A | TODO | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
-| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
-| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
-| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 
 `—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates. Databricks and Dr.Sum row purge is `N/A`: these analytical engines have no index for an expiry range, and a Delta `DELETE` on Databricks has no row limit and commits on its own; delete expired rows with one statement, or drop partitions. Basic row-purge Java plan/apply on Db2 for i 7.5 was verified on PUB400 with journaled READ_COMMITTED tables on 2027-01-01; advanced scenarios and 7.4/7.6 remain untested. Row purge on Db2 for z/OS and Phoenix is implemented from the vendor documentation and has not run on a server. HiRDB row purge stays `TODO`.
 
@@ -418,10 +441,27 @@ H2 was updated on 2027-01-02. Role membership, bulk insert (JDBC batches), bulk 
 the slow query report are `OK` for H2 2.x, after they ran in-process on 2.0.206, 2.2.224 and 2.5.252; the replacement
 ran on 2.3.232 instead of 2.5.252. Index maintenance is `N/A`: H2 has no statement that rebuilds an index.
 
+HSQLDB was updated on 2027-01-02, after it ran in-process on 2.7.4. Users and `CHECKPOINT DEFRAG` are `OK`. Index
+maintenance and statistics are `N/A`: HSQLDB has neither a statement that rebuilds an index nor one that collects statistics.
+
+DuckDB was updated on 2027-01-02. User-defined types, server settings and key counter restart are `OK` after they ran
+in-process on 1.0.0, 1.1.3, 1.2.2, 1.4.4, 1.5.6 and 2.0; see the [module guide](../../sqlapp-core-duckdb/README.md).
+`CHECKPOINT` was already generated through `SqlType.DEFRAG`. Index maintenance is `N/A`: DuckDB has no `REINDEX`.
+
+Access was updated on 2027-01-02 with UCanAccess 5.4.0. Native bulk insert and key counter restart are `OK`. CHECK is
+`Partial`: validation rules are read, and written by the direct Jackcess writer, but a CHECK in JDBC `CREATE TABLE` is gone
+after the file is reopened. Atomic table replacement, the set-based SCD2 snapshot and Transform are `N/A`, because a commit
+is not atomic in the file: a process that stopped during the commit of 100,000 rows left 26,322 of them. Index maintenance
+is `N/A`, because UCanAccess has no statement for it.
+
 SQLite was updated on 2027-01-02. Index maintenance is `OK` for 3.37+, after it ran on 3.55.0; see the
 [scope](../gradle-plugin/index-maintenance.md#sqlite). `VACUUM` was already generated through `SqlType.DEFRAG`. Server
 settings are `Partial`: `getSettingReader()` reads the pragmas, but a catalog export does not contain them, because
-the JDBC driver reports no catalog.
+the JDBC driver reports no catalog. Atomic table replacement is `OK` for database files with `journal_mode = WAL`, after
+a transfer and its rollback ran on 3.55.0.
+
+Roles, users, table privileges and linked tables (DB link) of H2 followed on the same day, after they ran on 2.5.252.
+Rights on a whole schema and `ALTER ANY SCHEMA` are not read.
 
 ## SQL operations and transactions
 
@@ -434,31 +474,32 @@ the JDBC driver reports no catalog.
 | YugabyteDB | OK | OK | OK | ? | OK | OK |
 | CockroachDB | OK | OK | OK | N/A | OK | OK |
 | openGauss | OK | OK | OK | OK | OK | OK |
-| Oracle | N/A | OK | OK | TODO | OK | N/A |
+| Oracle | N/A | OK | OK | OK | OK | N/A |
 | SQL Server | OK | OK | OK | OK | OK | N/A |
-| Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
+| Db2 LUW | OK | OK | OK | OK | OK | N/A |
 | Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
-| Db2 for i | OK | OK | TODO | TODO | N/A | N/A |
+| Db2 for i | OK | OK | TODO | OK | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
 | TiDB | N/A | OK | OK | OK | N/A | N/A |
 | OceanBase (MySQL) | N/A | OK | OK | OK | N/A | N/A |
-| SAP HANA | N/A | OK | OK | TODO | N/A | N/A |
-| Informix | OK | TODO | OK | TODO | ? | N/A |
-| SAP ASE | OK | OK | OK | TODO | N/A | N/A |
+| SAP HANA | N/A | OK | OK | OK | N/A | N/A |
+| Informix | OK | OK | OK | OK | ? | N/A |
+| SAP ASE | OK | OK | OK | OK | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
 | HiRDB | N/A | OK | N/A | ? | N/A | N/A |
-| Vertica | N/A | TODO | OK | TODO | N/A | N/A |
+| Vertica | N/A | OK | OK | OK | N/A | N/A |
 | ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
 | Cloud Spanner | N/A | N/A | OK | N/A | N/A | N/A |
+| BigQuery | N/A | N/A | N/A | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
-| HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
+| HSQLDB | N/A | OK | N/A | OK | N/A | N/A |
 | SQLite | OK | N/A | OK | OK | N/A | N/A |
-| DuckDB | OK | N/A | OK | TODO | N/A | N/A |
+| DuckDB | OK | N/A | OK | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Server statistics updates are `OK` for table-level maintenance from 2005. The existing `SqlType.ANALYZE` generates `UPDATE STATISTICS` for all existing table statistics by default. The SQL Server factory optionally selects statistics/index names and `FULLSCAN`, `SAMPLE` or `RESAMPLE`, returning one operation per selected name. Partition options and indexed views are excluded. See [scope and execution](../../sqlapp-core-sqlserver/README.md#table-statistics).
@@ -466,6 +507,16 @@ SQL Server statistics updates are `OK` for table-level maintenance from 2005. Th
 “Transactional DDL” is `isDdlRollbackable()`; here `N/A` means that the dialect treats DDL as not rollbackable. PostgreSQL `ANALYZE` and `VACUUM` options are generated by `PostgresMaintenanceBuilder`. For CockroachDB and YugabyteDB, `?` marks PostgreSQL SQL that is inherited but not confirmed on the product.
 
 SQL Server optimize is `OK` for rowstore index reorganization from 2005 through `SqlType.OPTIMIZE`. The default reorganizes ALL indexes, with optional selected names and LOB compaction. Heap data-page reclamation, statistics updates and rebuilds are excluded; native restrictions propagate as execution errors. See [scope and transaction limits](../../sqlapp-core-sqlserver/README.md#index-reorganization).
+
+SAP HANA optimize is `OK` through `SqlType.OPTIMIZE`, which runs `MERGE DELTA` for a column table. Verified on HANA express 2.00.088. See [scope and limits](../../sqlapp-core-saphana/docs/dialect.md#delta-merges-and-key-counters).
+
+SAP ASE optimize is `OK` through `SqlType.OPTIMIZE`, which runs `REORG REBUILD` or optionally `REORG COMPACT`. Verified on ASE 16.0. See [scope and limits](../../sqlapp-core-sybase/README.md#table-reorganization-and-identity-counters).
+
+Vertica `LOCK TABLE` and optimize are `OK` through `SqlType.LOCK` and `SqlType.OPTIMIZE`. Optimize runs the Tuple Mover mergeout for the table, or optionally `PURGE_TABLE`. Verified on 25.1. See [scope and limits](../../sqlapp-core-vertica/README.md#table-locks-and-storage-merges).
+
+Informix `LOCK TABLE` and optimize are `OK` through `SqlType.LOCK` and `SqlType.OPTIMIZE`. Optimize rebuilds a table that is not fragmented in its dbspace with `ALTER FRAGMENT ... INIT`. Verified on 12.10, 14.10 and 15.0. See [scope and limits](../../sqlapp-core-informix/README.md#table-locks-and-rebuilds).
+
+Oracle and Db2 LUW optimize is `OK` through `SqlType.OPTIMIZE`. Oracle (10g+) shrinks the table and its indexes online with `SHRINK SPACE CASCADE`, which needs row movement. Db2 calls `REORG TABLE`, by default the classic reorganization that blocks writers; an in-place reorganization and `RECLAIM EXTENTS` are options. Db2 constraint validation is `OK` through `SqlType.VALIDATE_CONSTRAINT`, which checks all constraints of a table in the set integrity pending state. Verified on Oracle 18c XE and Oracle Free 23.26.4, and on Db2 11.5.8 and 12.1.5. See the scope for [Oracle](../../sqlapp-core-oracle/README.md#table-reorganization) and [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-reorganization).
 
 Oracle statistics updates are `OK` from 10g through `SqlType.ANALYZE`, using
 `DBMS_STATS.GATHER_TABLE_STATS` with server defaults and optional sampling/index
@@ -485,6 +536,40 @@ Db2 for z/OS statistics updates are `OK` through `SqlType.ANALYZE`, which calls 
 Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. The matrix marks this as TODO because equivalent manual collection exists in the product. No statistics update was run on an IBM i server. See the [scope and IBM references](../../sqlapp-core-db2-i/README.md#table-statistics).
 
 Db2 for i 7.4–7.6 table locking is implemented through SqlType.LOCK (EXCLUSIVE by default, or SHARE through the shared table options). Two external tests passed on PUB400 IBM i 7.5 with jt400 21.0.7 on 2027-01-02: SHARE compatibility, EXCLUSIVE waiting and acquisition after commit/rollback with CLOSE_CURSORS_AT_COMMIT. Toolbox's default HOLD behavior retains explicit locks; 7.4/7.6 have unit tests only. See [scope and usage](../../sqlapp-core-db2-i/README.md#table-locking).
+
+## ClickHouse implementation scope
+
+Updated on 2027-01-02. Roles and node-local server settings remain implemented.
+Membership is now OK through complete Catalog CREATE or explicit user-level
+default-role selection: NONE, a fixed list, ALL and ALL EXCEPT retain their
+future-grant meaning. User is Partial: explicit password-backed CREATE/DROP is
+implemented, but authentication, host and account policies are not exported for
+automatic recreation. Default-role policy is read without authentication secrets.
+Explicit user HOST CREATE/ALTER now accepts IP, NAME and REGEXP via
+ClickHouseUserHosts; User ALTER also supports DEFAULT DATABASE. The reader
+retains a nonempty default database, but still omits HOST because 24.8.14.39
+fails to expose existing LIKE entries in system.users.host_names_like.
+Host/default-database recreation was tested on 24.8.14.39 and 25.8.33.6.
+
+Object/column privileges remain Partial for parameterized/obsolete grants.
+Prefix grant scopes are generated from 24.10; 24.8–24.9 reject them. Batched
+SHOW CREATE ROLE / SHOW GRANTS avoid per-object queries, including when the
+catalog lacks a prefix flag. MASKED slow-query reports show masked SELECT/WITH
+representatives, including native string/heredoc/comment and SETTINGS syntax.
+INSERT payloads, unsupported statements and uncertain quoting stay hidden; NONE
+does not read query text. Logging/retention/flush incompleteness is still reported.
+User/default-role behavior and masking were verified on disposable 24.8.14.39 and
+25.8.33.6 servers with JDBC 0.9.8. Prefix replay was verified on 25.8; the exact
+24.10 server was not run (unit version boundaries and official syntax only).
+
+Remaining TODOs are unchanged: SCD2 requires transactional or fenced publication;
+DETACH/archive/drop-detached require physical part identity and recovery rather
+than detached SQL-table assumptions. Chunked row purge is outside the approved
+analytical-engine v1 scope. Atomic replacement remains per table. Column mask
+remains a question for the self-managed baseline; Cloud masking is not claimed.
+See the [implemented scope and limits](../../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps).
+
+Db2 for i 7.4–7.6 Optimize is implemented through SqlType.OPTIMIZE and cancellable RGZPFM. It resolves SQL names to system identifiers at execution and requires one permanent, unpartitioned SQL table member. Exclusive locking is the default; allowRead selects the native exclusive-allow-read lock. On 2027-01-02, a PUB400 IBM i 7.5 test with jt400 21.0.7 verified deleted-record reclamation, row/index preservation and rejection of views/missing targets in both lock modes. Journaling is required; reorganization is not rolled back with the caller transaction. 7.4/7.6 have unit tests only. See [scope and privileges](../../sqlapp-core-db2-i/README.md#table-reorganization).
 
 ## PostgreSQL-only features
 

@@ -93,6 +93,8 @@ when the environment variable is absent the extension test is skipped.
 | View | Complete `CREATE VIEW` statement in `definition` |
 | Scalar / table macro (`CREATE MACRO`) | Function (`FunctionType.Scalar` / `Table`). Parameterless macros have a complete `definition`. Parameterized macros retain available arguments/body and are marked `duckdb.macro.incompleteSignature`; recreating them requires the original complete `definition`. |
 | `CREATE TYPE ... AS ENUM` | Domain with `DataType.ENUM` and the labels as values |
+| Other `CREATE TYPE`, such as STRUCT, UNION, LIST or an alias | Type with the text after `AS` in `statement`. DuckDB expands nested named types. |
+| `duckdb_settings()` | Settings of the catalog, as they are for the connection. Settings with credentials (names with `password`, `token`, `access_key`, `connection_string` or `client_secret`) are left out. |
 
 Generated columns, collations and index keys are taken from the DDL that DuckDB
 stores in `duckdb_tables().sql` / `duckdb_indexes().sql`, because the catalog
@@ -108,6 +110,7 @@ provides:
 |---|---|
 | Function `CREATE` / `DROP` | `CREATE MACRO` (stored definition, or built from arguments and statement) / `DROP MACRO [TABLE]` |
 | Domain (ENUM) `CREATE` / `DROP` | `CREATE TYPE ... AS ENUM (...)` / `DROP TYPE` |
+| Type `CREATE` / `DROP` | `CREATE TYPE ... AS ...` / `DROP TYPE` |
 | Table `CREATE_TEMPORARY` / `TRUNCATE_TEMPORARY` | `CREATE TEMPORARY TABLE` / `TRUNCATE TABLE` with the configured prefix/suffix and never schema qualified |
 | Table `ANALYZE` | `ANALYZE schema.table` |
 | Table `SELECT_FOR_APP` | Native `LIMIT` / `OFFSET` paging, without scrollable JDBC result sets |
@@ -189,10 +192,14 @@ These follow from DuckDB itself; unsupported requests fail with
   second `ALTER COLUMN ... SET NOT NULL` statement.
 - Index sort order is not kept by DuckDB (ART indexes); partial indexes are not
   supported.
+- `GeneratedKeyCounters` raises the sequence of a `DEFAULT nextval('...')` past
+  imported keys. Before DuckDB 2.0 there is no `setval`, so the values in between
+  are taken with `nextval`: at most 1,000,000,000, and where the increment does
+  not fit, the next value is above the requested one.
 - Sequences have no data type, cache or ordering option; those properties are
   not emitted.
-- A column whose type is a named `CREATE TYPE ... AS ENUM` is reported by DuckDB
-  as an inline ENUM; the type name is not kept. Temporary objects are not read.
+- A column whose type is a named `CREATE TYPE` is reported by DuckDB with the
+  full type, such as an inline ENUM or STRUCT; the type name is not kept. Temporary objects are not read.
 - `duckdb_functions()` exposes neither macro parameter defaults (`b := 5`) nor
   which parameters have defaults. All parameterized macros read from metadata
   are therefore marked incomplete. CREATE fails with an actionable error until

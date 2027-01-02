@@ -16,6 +16,9 @@ class IndexVisibilityHtmlDocsTest {
 	private static final String VISIBLE = java.util.ResourceBundle
 			.getBundle("dev.sqlapp.data.db.command.html.resources.messages").getString("Visible") + "</th>";
 
+	private static final String FILL_FACTOR = java.util.ResourceBundle
+			.getBundle("dev.sqlapp.data.db.command.html.resources.messages").getString("FillFactor") + "</th>";
+
 	@TempDir
 	File directory;
 
@@ -26,7 +29,8 @@ class IndexVisibilityHtmlDocsTest {
 		catalog.getSchemas().add(schema);
 		Table plain = table("plain");
 		Table special = table("special");
-		special.getIndexes().get("i").setUnique(true).setVisible(false).setNullsDistinct(NullsDistinct.NotDistinct);
+		special.getIndexes().get("i").setUnique(true).setVisible(false).setNullsDistinct(NullsDistinct.NotDistinct)
+				.setFillFactor(73);
 		schema.getTables().add(plain);
 		schema.getTables().add(special);
 		var command = new GenerateHtmlDocsCommand();
@@ -37,8 +41,11 @@ class IndexVisibilityHtmlDocsTest {
 		String html = detail(special);
 		assertTrue(html.contains("NULLS NOT DISTINCT"), html);
 		assertTrue(html.contains(VISIBLE), html);
+		assertTrue(html.contains(FILL_FACTOR), html);
+		assertTrue(html.contains(">73</td>"), html);
 		String other = detail(plain);
 		assertFalse(other.contains(VISIBLE), other);
+		assertFalse(other.contains(FILL_FACTOR), other);
 		assertFalse(other.contains("NULLS "), other);
 	}
 

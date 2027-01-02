@@ -262,6 +262,25 @@ optimizer but still maintained (`INVISIBLE` on Oracle and MySQL, `IGNORED` on Ma
 differ: a unique key of SQL Server allows one null, most other databases allow many. H2
 and PostgreSQL 15 or later read and generate it; other dialects do not generate a clause.
 
+`fillFactor` of an index or unique constraint is the percentage of a page that is filled when
+the index is built, from 1 to 100. Without a value the default of the database applies.
+
+```java
+orders.getIndexes().get("idx_orders_customer").setFillFactor(80);
+```
+
+Databases that configure free space get the remainder, so `80` becomes `PCTFREE 20`.
+
+| Database | Index | Unique constraint |
+| --- | --- | --- |
+| PostgreSQL and its derived databases, SQL Server, Oracle, SAP ASE | Read and generated | Read and generated |
+| HiRDB | Read and generated | Primary key only |
+| Db2 LUW, Db2 for z/OS, SAP HANA | Read and generated | Not supported |
+| Informix | Generated only | Not supported |
+
+Other dialects ignore the value. Informix does not record it in the catalog, so a comparison
+with the database always reports it. A transfer to another database product drops it.
+
 ## Statistics
 
 `getStatistics()` has the values that the database observed, such as row counts and sizes.
@@ -275,9 +294,28 @@ Long allRows = ObjectStatistics.totalRowCount(orders);
 ```
 
 Sizes are bytes, and a value that the database does not report is null. Row counts come
-from the catalog and are estimates on most databases. `totalRowCount` adds the partitions
-when the database records rows only for them. Index sizes are read on PostgreSQL. Other
-values of a database stay available by key, such as `getStatistics().get("seq_scan")`.
+from the catalog and are estimates on most databases. `totalRowCount`, `totalDataBytes`,
+`totalIndexBytes`, `totalAllocatedBytes` and `totalLobBytes` add the partitions when the
+database records values only for them. `getFragmentationPercent()` exposes logical
+fragmentation (0 to 100) when available. Other values of a database stay available by key,
+such as `getStatistics().get("seq_scan")`.
+
+Index sizes (`getDataBytes()` of an index) come from these sources:
+
+| Database | Source | Condition |
+| --- | --- | --- |
+| PostgreSQL, openGauss | `pg_class.relpages` | After `VACUUM` or `ANALYZE` |
+| SQL Server | `sys.allocation_units`; `sysindexes` in 2000 | |
+| Oracle | `LEAF_BLOCKS` | After statistics are gathered; the tablespace is in `USER_TABLESPACES` |
+| Db2 LUW, Db2 for z/OS | `NLEAF` | After `RUNSTATS` |
+| Db2 for i | `QSYS2.SYSINDEXSTAT` | |
+| MySQL, MariaDB | `mysql.innodb_index_stats` | InnoDB with persistent statistics and `SELECT` on the table |
+| Informix | `sysindices.leaves` | After `UPDATE STATISTICS` |
+| SAP ASE | `used_pages` | 15.0 or later |
+| ClickHouse | `data_compressed_bytes` of a skipping index | 21.11 or later |
+
+Oracle, Db2 and Informix count leaf pages only. The clustered index of SQL Server and the
+primary key of InnoDB are the table itself, so their index size is null.
 
 ## Find tables from different roots
 

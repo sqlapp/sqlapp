@@ -58,6 +58,13 @@ public final class PostgresConstraintOptions {
 		}
 	}
 
+	/** The storage parameters stand after INCLUDE and before DEFERRABLE. */
+	static void appendFillFactor(dev.sqlapp.data.schemas.UniqueConstraint constraint, AbstractSqlBuilder<?> builder) {
+		if (constraint.getFillFactor() != null) {
+			builder.space()._add("WITH (fillfactor = ")._add(constraint.getFillFactor())._add(")");
+		}
+	}
+
 	static void appendNullsNotDistinct(dev.sqlapp.data.schemas.UniqueConstraint constraint,
 			AbstractSqlBuilder<?> builder) {
 		NullsDistinct value = constraint.getNullsDistinct();

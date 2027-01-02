@@ -21,11 +21,12 @@ import dev.sqlapp.data.schemas.FunctionType;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.Type;
 import dev.sqlapp.data.schemas.View;
 
 /**
  * {@code COMMENT ON} for DuckDB tables, views, columns, indexes, sequences,
- * macros and ENUM types. A null remark removes the comment. DuckDB cannot
+ * macros and types. A null remark removes the comment. DuckDB cannot
  * comment on schemas.
  */
 public class DuckDbSetCommentFactory extends AbstractSqlFactory<AbstractNamedObject<?>, DuckDbSqlBuilder> {
@@ -46,6 +47,8 @@ public class DuckDbSetCommentFactory extends AbstractSqlFactory<AbstractNamedObj
 		} else if (object instanceof Function function) {
 			kind = function.getFunctionType() == FunctionType.Table ? "MACRO TABLE" : "MACRO";
 		} else if (object instanceof Domain domain && domain.getDataType() == DataType.ENUM) {
+			kind = "TYPE";
+		} else if (object instanceof Type) {
 			kind = "TYPE";
 		} else {
 			throw new IllegalArgumentException(

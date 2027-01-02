@@ -209,7 +209,8 @@ public class HiRDB extends Dialect {
 			t.setCreateFormat("INTERVAL YEAR TO DAY");
 			t.setJdbcTypeHandler(
 					new HiRDBIntervalJdbcTypeHandler(dev.sqlapp.data.db.datatype.DataType.INTERVAL_YEAR_TO_DAY));
-			var converter = new dev.sqlapp.data.converter.StandardIntervalConverter(t.getDataType());
+			// YEAR TO DAY is not a standard qualifier, so it has no standard text.
+			var converter = new dev.sqlapp.data.converter.IntervalColumnConverter(t.getDataType());
 			t.setConverter(converter).setFormatter(converter);
 		});
 		getDbDataTypes().addIntervalHourToSecond(t -> {

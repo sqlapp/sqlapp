@@ -51,7 +51,9 @@ WHERE 1=1
       WHERE d.classid = CAST('pg_catalog.pg_amop' AS regclass)
         AND d.objid = amop.oid
         AND d.refclassid = CAST('pg_catalog.pg_opclass' AS regclass))
-      AND ((amop.amoplefttype = opc.opcintype AND amop.amoprighttype = opc.opcintype)
+      AND ((amop.amoplefttype = opc.opcintype AND amop.amoprighttype = opc.opcintype
+          AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_opclass same
+            WHERE same.opcfamily = opc.opcfamily AND same.opcintype = opc.opcintype AND same.oid < opc.oid))
         OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_opclass other
           WHERE other.opcfamily = opc.opcfamily AND other.oid <> opc.oid))))
   /*if isNotEmpty(schemaName) */
