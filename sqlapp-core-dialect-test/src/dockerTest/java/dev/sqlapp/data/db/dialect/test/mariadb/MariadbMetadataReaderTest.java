@@ -91,7 +91,7 @@ class MariadbMetadataReaderTest {
 			assertNotNull(nameIndex);
 			assertEquals("name", nameIndex.getColumns().get(0).getName());
 			assertTrue(parent.getColumns().get("secret_value").isHidden());
-			assertTrue(!parent.getIndexes().get("idx_metadata_parent_ignored").isEnabled());
+			assertTrue(!parent.getIndexes().get("idx_metadata_parent_ignored").isVisible());
 
 			var child = schema.getTables().get("metadata_child");
 			assertNotNull(child);

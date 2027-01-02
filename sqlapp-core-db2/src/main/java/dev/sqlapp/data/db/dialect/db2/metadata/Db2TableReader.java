@@ -131,8 +131,9 @@ public class Db2TableReader extends TableReader {
 		Statistics.ROWS.setValue(rs, "CARD", table);
 		Statistics.AVG_ROW_LENGTH.setValue(rs, "AVGROWSIZE", table);
 		Statistics.AVG_COMPRESSED_ROW_LENGTH.setValue(rs, "AVGCOMPRESSEDROWSIZE", table);
-		Statistics.AVG_ROW_COMPRESSION_RAITO.setValue(rs, "AVGROWCOMPRESSIONRATIO", table);
-		Statistics.ROW_COMPRESSED.setValue(rs, "PCTROWSCOMPRESSED", table);
+		Statistics.AVG_ROW_COMPRESSION_RATIO.setValue(rs, "AVGROWCOMPRESSIONRATIO", table);
+		Statistics.PCT_ROWS_COMPRESSED.setValue(rs, "PCTROWSCOMPRESSED", table);
+		Statistics.COLLECTED_AT.setValue(rs, "STATS_TIME", table);
 		return table;
 	}
 

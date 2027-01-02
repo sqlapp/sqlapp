@@ -5,6 +5,7 @@ import dev.sqlapp.data.db.dialect.h2.util.H2SqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractCreateIndexFactory;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.IndexType;
+import dev.sqlapp.data.schemas.NullsDistinct;
 import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
 
@@ -16,10 +17,10 @@ import dev.sqlapp.data.schemas.Table;
 public class H2CreateIndexFactory extends AbstractCreateIndexFactory<H2SqlBuilder> {
 	@Override
 	protected void addUnique(Index index, Table table, H2SqlBuilder builder) {
-		String policy = index.getSpecifics().get(H2NullsDistinct.KEY);
+		NullsDistinct policy = index.getNullsDistinct();
 		if (policy != null && !index.isUnique()) {
 			throw new IllegalArgumentException(
-					H2NullsDistinct.KEY + " applies only to UNIQUE indexes: " + index.getName());
+					"nullsDistinct applies only to UNIQUE indexes: " + index.getName());
 		}
 		IndexType type = index.getIndexType();
 		if (index.isUnique()) {

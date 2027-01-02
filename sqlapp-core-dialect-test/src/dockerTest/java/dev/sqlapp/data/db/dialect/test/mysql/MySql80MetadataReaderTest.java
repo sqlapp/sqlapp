@@ -79,7 +79,7 @@ class MySql80MetadataReaderTest {
 			var invisibleIndex = table.getIndexes().get("idx_metadata80_code");
 			assertNotNull(invisibleIndex);
 			assertEquals("code", invisibleIndex.getColumns().get(0).getName());
-			assertFalse(invisibleIndex.isEnabled());
+			assertFalse(invisibleIndex.isVisible());
 
 			var view = schema.getViews().get("metadata80_view");
 			assertNotNull(view);

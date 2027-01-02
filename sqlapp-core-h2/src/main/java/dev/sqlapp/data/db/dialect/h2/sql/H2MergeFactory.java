@@ -9,6 +9,7 @@ import dev.sqlapp.data.db.sql.SqlSignature;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.IdentityGenerationType;
+import dev.sqlapp.data.schemas.NullsDistinct;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -124,8 +125,8 @@ public class H2MergeFactory extends AbstractMergeTableFactory<H2SqlBuilder> {
 		var policies = table.getConstraints().getUniqueConstraints().stream()
 				.filter(constraint -> constraint.getColumns().size() == keys.size()
 						&& constraint.getColumns().stream().allMatch(column -> names.contains(column.getName())))
-				.map(constraint -> constraint.getSpecifics().get("h2.nullsDistinct")).toList();
-		boolean nullSafe = policies.contains("NO") || policies.contains("ALL");
+				.map(constraint -> constraint.getNullsDistinct()).toList();
+		boolean nullSafe = policies.contains(NullsDistinct.NotDistinct) || policies.contains(NullsDistinct.AllDistinct);
 		builder.on().space()._add("(");
 		int position = 0;
 		for (var key : keys) {
@@ -146,7 +147,7 @@ public class H2MergeFactory extends AbstractMergeTableFactory<H2SqlBuilder> {
 				builder._add("))");
 			}
 		}
-		if (nullSafe && !policies.contains("NO")) {
+		if (nullSafe && !policies.contains(NullsDistinct.NotDistinct)) {
 			builder._add(" AND (");
 			int index = 0;
 			for (var key : keys) {

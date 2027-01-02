@@ -28,7 +28,9 @@ import java.util.function.Supplier;
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.IndexTypeProperty;
+import dev.sqlapp.data.schemas.properties.NullsDistinctProperty;
 import dev.sqlapp.data.schemas.properties.PrimaryKeyProperty;
+import dev.sqlapp.data.schemas.properties.VisibleProperty;
 import dev.sqlapp.data.schemas.properties.complex.IndexProperty;
 import dev.sqlapp.data.schemas.properties.object.ReferenceColumnsProperty;
 import dev.sqlapp.util.CommonUtils;
@@ -45,12 +47,17 @@ import dev.sqlapp.util.ToStringBuilder;
 public final class UniqueConstraint extends Constraint
 		implements PrimaryKeyProperty<UniqueConstraint>, IndexProperty<UniqueConstraint>,
 		ReferenceColumnsProperty<UniqueConstraint>, IndexTypeProperty<UniqueConstraint>,
-		dev.sqlapp.data.schemas.properties.IncludedColumnsProperty<UniqueConstraint> {
+		dev.sqlapp.data.schemas.properties.IncludedColumnsProperty<UniqueConstraint>,
+		VisibleProperty<UniqueConstraint>, NullsDistinctProperty<UniqueConstraint> {
 
 	@SuppressWarnings("unused")
 	private final Index index = new Index();
 	/** プライマリキー */
 	private boolean primaryKey = (Boolean) SchemaProperties.PRIMARY_KEY.getDefaultValue();
+	/** False when the optimizer ignores the backing index although it is maintained */
+	private boolean visible = (Boolean) SchemaProperties.VISIBLE.getDefaultValue();
+	/** Null treatment of a unique key; null means the database default */
+	private NullsDistinct nullsDistinct = null;
 	/** プライマリキー制約名 */
 	protected static final String PRIMARY_KEY_CONSTRAINT = SchemaProperties.PRIMARY_KEY.getLabel() + "Constraint";
 
@@ -151,6 +158,28 @@ public final class UniqueConstraint extends Constraint
 	}
 
 	@Override
+	public boolean isVisible() {
+		return visible;
+	}
+
+	@Override
+	public UniqueConstraint setVisible(final boolean visible) {
+		this.visible = visible;
+		return this;
+	}
+
+	@Override
+	public NullsDistinct getNullsDistinct() {
+		return nullsDistinct;
+	}
+
+	@Override
+	public UniqueConstraint setNullsDistinct(final NullsDistinct nullsDistinct) {
+		this.nullsDistinct = nullsDistinct;
+		return this;
+	}
+
+	@Override
 	public boolean isPrimaryKey() {
 		return primaryKey;
 	}
@@ -194,6 +223,8 @@ public final class UniqueConstraint extends Constraint
 		}
 		builder.add(SchemaProperties.PRIMARY_KEY, this.isPrimaryKey());
 		builder.add(SchemaProperties.INDEX_TYPE, this.getIndexType());
+		builder.add(SchemaProperties.VISIBLE, this.isVisible());
+		builder.add(SchemaProperties.NULLS_DISTINCT, this.getNullsDistinct());
 		super.toStringDetail(builder);
 	}
 
@@ -234,6 +265,10 @@ public final class UniqueConstraint extends Constraint
 			stax.writeAttribute(SchemaProperties.INDEX_NAME.getLabel(), this.getIndexName());
 		}
 		stax.writeAttribute(SchemaProperties.INDEX_TYPE.getLabel(), this.getIndexType());
+		if (!this.isVisible()) {
+			stax.writeAttribute(SchemaProperties.VISIBLE.getLabel(), this.isVisible());
+		}
+		stax.writeAttribute(SchemaProperties.NULLS_DISTINCT.getLabel(), this.getNullsDistinct());
 	}
 
 	@Override
@@ -298,6 +333,12 @@ public final class UniqueConstraint extends Constraint
 			return false;
 		}
 		if (!equals(SchemaProperties.INDEX_TYPE, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.VISIBLE, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.NULLS_DISTINCT, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaObjectProperties.INCLUDED_COLUMNS, val, equalsHandler)) {

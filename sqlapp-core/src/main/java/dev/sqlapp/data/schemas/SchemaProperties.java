@@ -5821,6 +5821,72 @@ public enum SchemaProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
+	VISIBLE() {
+		@Override
+		public final Class<?> getPropertyClass() {
+			return VisibleProperty.class;
+		}
+
+		@Override
+		public Class<?> getValueClass() {
+			return boolean.class;
+		}
+
+		@Override
+		public Boolean getDefaultValue() {
+			return Boolean.TRUE;
+		}
+
+		@Override
+		public boolean isInstanceof(final Object obj) {
+			return obj instanceof VisibleProperty;
+		}
+
+		@Override
+		protected final boolean setValueInternal(final Object obj, final Object value) {
+			((VisibleProperty<?>) obj).setVisible(toBoolean(value));
+			return true;
+		}
+
+		@Override
+		public Boolean getValue(final Object obj) {
+			if (isGetterInstanceof(obj)) {
+				return ((VisibleProperty<?>) obj).isVisible();
+			}
+			return null;
+		}
+	},
+	NULLS_DISTINCT() {
+		@Override
+		public final Class<?> getPropertyClass() {
+			return NullsDistinctProperty.class;
+		}
+
+		@Override
+		public Class<?> getValueClass() {
+			return NullsDistinct.class;
+		}
+
+		@Override
+		public boolean isInstanceof(final Object obj) {
+			return obj instanceof NullsDistinctProperty;
+		}
+
+		@Override
+		protected final boolean setValueInternal(final Object obj, final Object value) {
+			((NullsDistinctProperty<?>) obj).setNullsDistinct(value instanceof NullsDistinct ? (NullsDistinct) value
+					: NullsDistinct.parse(value == null ? null : value.toString()));
+			return true;
+		}
+
+		@Override
+		public NullsDistinct getValue(final Object obj) {
+			if (isGetterInstanceof(obj)) {
+				return ((NullsDistinctProperty<?>) obj).getNullsDistinct();
+			}
+			return null;
+		}
+	},
 	DEFAULT() {
 		@Override
 		public final Class<?> getPropertyClass() {
@@ -7475,7 +7541,7 @@ public enum SchemaProperties implements SchemaModelProperty {
 
 		@Override
 		public DbInfo getDefaultValue() {
-			return new DbInfo();
+			return new ObjectStatistics();
 		}
 
 		@Override

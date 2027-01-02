@@ -65,7 +65,7 @@ class SapHanaPartitionRoutingTest {
 		var part = new dev.sqlapp.data.schemas.Partition("OTHER");
 		SapHanaTableReader.inferLegacyDynamic(part);
 		assertNull(part.getSpecifics().get("IS_DYNAMIC"));
-		part.getStatistics().put("DYNAMIC_RANGE_THRESHOLD", 5000000000L);
+		part.getSpecifics().put("DYNAMIC_RANGE_THRESHOLD", 5000000000L);
 		SapHanaTableReader.inferLegacyDynamic(part);
 		assertEquals("TRUE", part.getSpecifics().get("IS_DYNAMIC"));
 		part.getSpecifics().put("IS_DYNAMIC", "FALSE");
@@ -186,7 +186,7 @@ class SapHanaPartitionRoutingTest {
 		assertEquals("100",
 				restored.getPartitioning().getPartitions().getFirst().getSubPartitions().getFirst().getHighValue());
 		var leaf = restored.getPartitioning().getPartitions().getFirst().getSubPartitions().getFirst();
-		assertEquals("5000000000", leaf.getStatistics().get("DYNAMIC_RANGE_THRESHOLD"));
+		assertEquals("5000000000", leaf.getSpecifics().get("DYNAMIC_RANGE_THRESHOLD"));
 		assertEquals("FALSE", leaf.getSpecifics().get("IS_DYNAMIC"));
 		assertEquals("true", leaf.getSpecifics().get("INSERT"));
 		assertEquals("SUB", leaf.getSpecifics().get("SUB_TYPE"));

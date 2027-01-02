@@ -17,6 +17,7 @@ class PostgresIndexQueryVersionTest {
 			assertEquals(major >= 11, sql.contains("AS is_desc"));
 			assertEquals(major >= 11, sql.contains("AS nulls_first"));
 			assertEquals(major >= 15, sql.contains("i.indnullsnotdistinct,"));
+			assertTrue(sql.contains("AS data_length"), sql);
 		}
 	}
 

@@ -79,18 +79,16 @@ class OracleIndexStateTest {
 				return getString(key);
 			}
 		}, index);
-		assertFalse(index.getSpecifics().containsKey("oracle.index.visibility"));
+		assertTrue(index.isVisible());
 		assertFalse(create(index).contains("UNUSABLE"));
 	}
 
 	@Test
-	void visibilityRejectsOldDialectAndInvalidValues() {
+	void visibilityRejectsOldDialect() {
 		Index index = index();
-		index.getSpecifics().put("oracle.index.visibility", "INVISIBLE");
+		index.setVisible(false);
 		assertThrows(IllegalArgumentException.class,
 				() -> DialectHolder.oracle10gDialect.createSqlFactoryRegistry().createSql(index, SqlType.CREATE));
-		index.getSpecifics().put("oracle.index.visibility", "TYPO");
-		assertThrows(IllegalArgumentException.class, () -> create(index));
 	}
 
 	@Test

@@ -47,7 +47,7 @@ public class SqlServer2005TableSpaceFileReader extends SqlServer2000TableSpaceFi
 	@Override
 	protected TableSpaceFile createStorageFile(ExResultSet rs) throws SQLException {
 		TableSpaceFile obj = super.createStorageFile(rs);
-		setStatistics(rs, "type_desc", "type", obj);
+		setSpecifics(rs, "type_desc", "type", obj);
 		setStatistics(rs, "state_desc", "state", obj);
 		return obj;
 	}

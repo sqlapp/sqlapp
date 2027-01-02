@@ -253,6 +253,32 @@ constraint for a relational uniqueness rule and an index for an access path or
 database-specific index behavior. A dialect may implement them with related
 DDL, but keeping the intended object type improves metadata comparison.
 
+`visible` and `enabled` are different. An index with `visible="false"` is ignored by the
+optimizer but still maintained (`INVISIBLE` on Oracle and MySQL, `IGNORED` on MariaDB);
+`enabled="false"` means that the database does not maintain it.
+
+`nullsDistinct` of a unique index or constraint is `Distinct`, `NotDistinct` or
+`AllDistinct`. Without a value the default of the database applies, and the defaults
+differ: a unique key of SQL Server allows one null, most other databases allow many. H2
+and PostgreSQL 15 or later read and generate it; other dialects do not generate a clause.
+
+## Statistics
+
+`getStatistics()` has the values that the database observed, such as row counts and sizes.
+They are not part of the definition: the default comparison ignores them, and no DDL uses
+them. Settings belong in a property or in `specifics`.
+
+```java
+Long rows = orders.getStatistics().getRowCount();
+Long bytes = orders.getIndexes().get("idx_orders_customer").getStatistics().getDataBytes();
+Long allRows = ObjectStatistics.totalRowCount(orders);
+```
+
+Sizes are bytes, and a value that the database does not report is null. Row counts come
+from the catalog and are estimates on most databases. `totalRowCount` adds the partitions
+when the database records rows only for them. Index sizes are read on PostgreSQL. Other
+values of a database stay available by key, such as `getStatistics().get("seq_scan")`.
+
 ## Find tables from different roots
 
 Use the direct owning collection when the root type is known:

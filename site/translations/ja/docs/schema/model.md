@@ -214,6 +214,32 @@ orders.getIndexes().add(new Index(
 リレーショナルな一意性のルールには一意制約を、アクセス経路やDB固有のインデックス動作にはインデックスを使用します。
 Dialectが関連するDDLで実装する場合もありますが、意図したオブジェクト型を保つことでメタデータ比較を改善できます。
 
+`visible` と `enabled` は別の意味です。`visible="false"` のインデックスは、オプティマイザーには
+無視されますが、更新は続きます(OracleとMySQLの `INVISIBLE`、MariaDBの `IGNORED`)。
+`enabled="false"` は、データベースがインデックスを更新しないことを表します。
+
+一意インデックスと一意制約の `nullsDistinct` は、`Distinct`、`NotDistinct`、`AllDistinct` の
+いずれかです。値がなければデータベースの既定に従いますが、既定はデータベースによって異なります。
+SQL Serverの一意キーはNULLを1つだけ許し、他の多くのデータベースは複数許します。H2と
+PostgreSQL 15以降では読み取りと生成に対応し、他のDialectは句を生成しません。
+
+## 統計 {#statistics}
+
+`getStatistics()` は、行数やサイズなど、データベースが観測した値を持ちます。定義の一部では
+ないため、既定の比較では無視され、DDLにも使われません。設定値はプロパティか `specifics` に
+入れます。
+
+```java
+Long rows = orders.getStatistics().getRowCount();
+Long bytes = orders.getIndexes().get("idx_orders_customer").getStatistics().getDataBytes();
+Long allRows = ObjectStatistics.totalRowCount(orders);
+```
+
+サイズの単位はバイトで、データベースが報告しない値はnullです。行数はカタログの値で、多くの
+データベースでは推定値です。`totalRowCount` は、行数がパーティションにだけ記録される場合に
+パーティションを合計します。インデックスのサイズはPostgreSQLで読み取ります。データベース固有の
+値は、`getStatistics().get("seq_scan")` のようにキーで取得できます。
+
 ## 異なるルートからテーブルを検索する {#find-tables-from-different-roots}
 
 ルートの型が分かっている場合は、直接所有するコレクションを使用します。

@@ -21,6 +21,7 @@ import dev.sqlapp.data.db.metadata.TableReader;
 import dev.sqlapp.data.db.metadata.UniqueConstraintReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.data.schemas.Statistics;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
@@ -47,7 +48,7 @@ public class DuckDbTableReader extends TableReader {
 				table.setCatalogName(getString(rs, TABLE_CATALOG));
 				table.setSchemaName(getString(rs, TABLE_SCHEMA));
 				table.setRemarks(getString(rs, REMARKS));
-				setStatistics(rs, "estimated_size", table);
+				Statistics.ROWS.setValue(rs, "estimated_size", table);
 				result.add(table);
 			}
 		});

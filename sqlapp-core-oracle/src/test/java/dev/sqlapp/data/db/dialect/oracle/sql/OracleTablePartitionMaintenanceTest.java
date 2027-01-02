@@ -336,7 +336,7 @@ class OracleTablePartitionMaintenanceTest {
 		assertThrows(IllegalArgumentException.class, () -> sql(before, after, DialectHolder.oracle12cDialect));
 		Table indexChange = before.clone();
 		indexChange.getPartitioning().getPartitions().get(0).setTableSpaceName("NEW");
-		indexChange.getIndexes().get(0).getSpecifics().put("oracle.index.visibility", "INVISIBLE");
+		indexChange.getIndexes().get(0).setVisible(false);
 		assertThrows(IllegalArgumentException.class, () -> sql(before, indexChange, DialectHolder.oracle12cDialect));
 	}
 

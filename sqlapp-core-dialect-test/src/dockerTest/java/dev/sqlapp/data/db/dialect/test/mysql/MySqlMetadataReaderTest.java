@@ -91,7 +91,7 @@ class MySqlMetadataReaderTest {
 			var nameIndex = parent.getIndexes().get("idx_metadata_parent_name");
 			assertNotNull(nameIndex);
 			assertEquals("name", nameIndex.getColumns().get(0).getName());
-			assertTrue(!parent.getIndexes().get("idx_metadata_parent_invisible").isEnabled());
+			assertTrue(!parent.getIndexes().get("idx_metadata_parent_invisible").isVisible());
 			var functionalIndex = parent.getIndexes().get("idx_metadata_parent_lower_name");
 			assertNotNull(functionalIndex);
 			assertTrue(functionalIndex.getColumns().get(0).getName().toLowerCase().contains("lower"));

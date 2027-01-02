@@ -657,11 +657,11 @@ class SapHanaMetadataReaderTest {
 				var schema = reader.getAllFull(connection).getFirst();
 				var other = schema.getTables().get("T").getPartitioning().getPartitions().getLast();
 				assertEquals("TRUE", other.getSpecifics().get("IS_DYNAMIC").toUpperCase(java.util.Locale.ROOT));
-				assertEquals("1000000", other.getStatistics().get("DYNAMIC_RANGE_THRESHOLD"));
+				assertEquals("1000000", other.getSpecifics().get("DYNAMIC_RANGE_THRESHOLD"));
 				var hashParents = schema.getTables().get("H").getPartitioning().getPartitions();
-				assertEquals("1000000", hashParents.getFirst().getSubPartitions().getLast().getStatistics()
+				assertEquals("1000000", hashParents.getFirst().getSubPartitions().getLast().getSpecifics()
 						.get("DYNAMIC_RANGE_THRESHOLD"));
-				assertEquals("1000001", hashParents.getLast().getSubPartitions().getLast().getStatistics()
+				assertEquals("1000001", hashParents.getLast().getSubPartitions().getLast().getSpecifics()
 						.get("DYNAMIC_RANGE_THRESHOLD"));
 				assertEquals("2 YEAR", schema.getTables().get("Y").getPartitioning().getPartitions().getLast()
 						.getSpecifics().get("DYNAMIC_RANGE_INTERVAL"));

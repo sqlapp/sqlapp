@@ -39,9 +39,11 @@ import dev.sqlapp.data.db.metadata.IndexReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.IndexType;
+import dev.sqlapp.data.schemas.NullsDistinct;
 import dev.sqlapp.data.schemas.Order;
 import dev.sqlapp.data.schemas.NullsOrder;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.data.schemas.Statistics;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
@@ -130,9 +132,10 @@ public class PostgresIndexReader extends IndexReader {
 					}
 					index.setUnique(isUnique);
 					if (rs.getBoolean("indnullsnotdistinct")) {
-						index.getSpecifics().put(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT, "true");
+						index.setNullsDistinct(NullsDistinct.NotDistinct);
 					}
 					index.setRemarks(remarks);
+					Statistics.DATA_LENGTH.setValue(rs, "data_length", index);
 					index.setTableSpaceName(getString(rs, "index_tablespace"));
 					index.getSpecifics().put(PostgresCreateIndexFactory.METHOD, type);
 					java.sql.Array options = rs.getArray("index_options");

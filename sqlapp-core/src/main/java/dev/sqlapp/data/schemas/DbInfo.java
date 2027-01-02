@@ -35,7 +35,7 @@ import dev.sqlapp.util.HashCodeBuilder;
  * @author satoh
  * 
  */
-public final class DbInfo implements Map<String, String>, Cloneable {
+public sealed class DbInfo implements Map<String, String>, Cloneable permits ObjectStatistics {
 
 	private Map<String, String> innerMap = CommonUtils.caseInsensitiveTreeMap();
 

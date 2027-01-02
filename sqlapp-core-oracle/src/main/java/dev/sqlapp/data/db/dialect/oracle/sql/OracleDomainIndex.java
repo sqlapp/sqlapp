@@ -55,8 +55,7 @@ final class OracleDomainIndex {
 		String status = index.getSpecifics().get("oracle.index.status");
 		if (status != null && !Set.of("VALID", "N/A").contains(status))
 			throw new IllegalArgumentException("Unsupported domain index status: " + status);
-		String visibility = index.getSpecifics().get("oracle.index.visibility");
-		if (visibility != null && !"VISIBLE".equals(visibility))
+		if (!index.isVisible())
 			throw new IllegalArgumentException("Domain index visibility changes require dedicated support");
 	}
 

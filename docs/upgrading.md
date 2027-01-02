@@ -54,6 +54,26 @@ table and `generator` on a column. Existing YAML, JSON, TOML and Excel files nee
 
 See [realistic test data](data/realistic-test-data.md).
 
+## Index visibility, null treatment and statistics keys
+
+Export Schema XML again if it contains one of these values; the old forms are not converted.
+
+- An invisible or ignored index has `visible="false"`. Before, MySQL, MariaDB and TiDB used
+  `enabled="false"`, and Oracle used the specific `oracle.index.visibility`. Use
+  `setVisible(false)` instead of `setEnabled(false)` for these databases. A changed visibility
+  of a UNIQUE constraint is now reported and applied too.
+- The null treatment of unique keys is the property `nullsDistinct`. It replaces the specifics
+  `h2.nullsDistinct` (`YES`, `NO`, `ALL`) and `nullsNotDistinct` of PostgreSQL. PostgreSQL 15 or
+  later rejects `AllDistinct`, which it cannot represent.
+- `getStatistics()` returns `ObjectStatistics`, a `DbInfo` with typed values. The row count has
+  the key `ROWS` also for Db2 partitions, H2 and DuckDB. Partitions of SQL Server have
+  `DATA_LENGTH` and `ALLOCATED_LENGTH` instead of `used_space` and `total_space`. In
+  `Statistics`, `AVG_ROW_COMPRESSION_RAITO` is now `AVG_ROW_COMPRESSION_RATIO`, and
+  `ROW_COMPRESSED` is now `PCT_ROWS_COMPRESSED`.
+- Settings moved from statistics to specifics: `DYNAMIC_RANGE_THRESHOLD` of SAP HANA partitions
+  and `type` of SQL Server files. A changed threshold is now reported as a difference. MySQL
+  no longer repeats `ROW_FORMAT` in the statistics.
+
 ## SQL Server linked servers
 
 From 2005, PublicDbLink metadata now excludes local/legacy remote server entries

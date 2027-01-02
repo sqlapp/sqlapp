@@ -51,7 +51,6 @@ public class PostgresCreateIndexFactory extends AbstractCreateIndexFactory<Postg
 	public static final String METHOD = "postgres.index.method";
 	public static final String OPTIONS = "postgres.index.options";
 	public static final String KEYS = "postgres.index.keys";
-	public static final String NULLS_NOT_DISTINCT = "nullsNotDistinct";
 
 	@Override
 	protected void addUnique(final Index obj, final Table table, final PostgresSqlBuilder builder) {

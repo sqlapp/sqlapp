@@ -41,6 +41,11 @@ class OracleIotIndexRecreationTest {
 			}
 
 			@Override
+			public java.sql.Timestamp getTimestamp(String key) {
+				return null;
+			}
+
+			@Override
 			public Long getLongValue(String key) {
 				return null;
 			}

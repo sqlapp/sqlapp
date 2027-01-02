@@ -49,6 +49,26 @@
 
 [現実的なテストデータ](data/realistic-test-data.md)を参照してください。
 
+## インデックスの可視性、NULLの扱い、統計のキー {#index-visibility-null-treatment-and-statistics-keys}
+
+次の値を含むSchema XMLは、書き出し直してください。以前の形式は変換されません。
+
+- 不可視または無視されるインデックスは `visible="false"` になります。以前は、MySQL、MariaDB、
+  TiDBでは `enabled="false"`、Oracleではspecificsの `oracle.index.visibility` でした。これらの
+  データベースでは、`setEnabled(false)` の代わりに `setVisible(false)` を使ってください。UNIQUE制約の
+  可視性の変更も、報告して適用するようになりました。
+- 一意キーのNULLの扱いは、プロパティ `nullsDistinct` になりました。specificsの
+  `h2.nullsDistinct`(`YES`、`NO`、`ALL`)と、PostgreSQLの `nullsNotDistinct` を置き換えます。
+  PostgreSQL 15以降は、表現できない `AllDistinct` を拒否します。
+- `getStatistics()` は、型付きの値を持つ `DbInfo` である `ObjectStatistics` を返します。行数のキーは、
+  Db2のパーティション、H2、DuckDBでも `ROWS` です。SQL Serverのパーティションは、`used_space` と
+  `total_space` の代わりに `DATA_LENGTH` と `ALLOCATED_LENGTH` を持ちます。`Statistics` では、
+  `AVG_ROW_COMPRESSION_RAITO` が `AVG_ROW_COMPRESSION_RATIO` に、`ROW_COMPRESSED` が
+  `PCT_ROWS_COMPRESSED` になりました。
+- 設定値を統計からspecificsへ移しました。SAP HANAのパーティションの `DYNAMIC_RANGE_THRESHOLD` と、
+  SQL Serverのファイルの `type` です。しきい値の変更は差分として報告されます。MySQLは
+  `ROW_FORMAT` を統計に重ねて入れなくなりました。
+
 ## SQL Serverのリンクサーバー {#sql-server-linked-servers}
 
 2005以降のPublicDbLinkメタデータはローカル・旧式のリモートサーバーを除外し、ログイン対応の

@@ -125,7 +125,7 @@ class PostgresSchemaRecreationTest extends AbstractPostgresSqlFactoryTest {
 		index.getColumns().add("code");
 		index.getIncludedColumns().add("label");
 		index.setWhere("length(label) > 0");
-		index.getSpecifics().put(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT, "true");
+		index.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct);
 		for (int major : new int[] { 11, 14, 15, 18 }) {
 			var registry = dev.sqlapp.data.db.dialect.DialectResolver.getInstance()
 					.getDialect("postgres", major, 0, null).createSqlFactoryRegistry();
@@ -140,12 +140,13 @@ class PostgresSchemaRecreationTest extends AbstractPostgresSqlFactoryTest {
 			}
 		}
 		var modern = dev.sqlapp.data.db.dialect.postgres.DialectHolder.postgreSQL150.createSqlFactoryRegistry();
-		index.getSpecifics().put(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT, "invalid");
-		assertFalse(modern.createSql(index, SqlType.CREATE).get(0).getSqlText().contains("NULLS NOT DISTINCT"));
-		index.getSpecifics().put(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT, "true");
+		index.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.AllDistinct);
+		org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+				() -> modern.createSql(index, SqlType.CREATE));
+		index.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct);
 		index.setUnique(false);
 		assertFalse(modern.createSql(index, SqlType.CREATE).get(0).getSqlText().contains("NULLS NOT DISTINCT"));
-		index.getSpecifics().put(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT, "false");
+		index.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.Distinct);
 		assertFalse(modern.createSql(index, SqlType.CREATE).get(0).getSqlText().contains("NULLS NOT DISTINCT"));
 	}
 

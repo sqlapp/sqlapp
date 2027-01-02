@@ -81,7 +81,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	/** DB固有の情報を格納する領域 */
 	private DbInfo specifics = new DbInfo();
 	/** 統計情報を格納する領域 */
-	private DbInfo statistics = new DbInfo();
+	private ObjectStatistics statistics = new ObjectStatistics();
 	/**
 	 * 位置情報
 	 */
@@ -188,7 +188,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	 * @return the statistics
 	 */
 	@Override
-	public DbInfo getStatistics() {
+	public ObjectStatistics getStatistics() {
 		return statistics;
 	}
 
@@ -197,7 +197,7 @@ abstract class AbstractBaseDbObject<T extends AbstractBaseDbObject<T>>
 	 */
 	@Override
 	public T setStatistics(final DbInfo statistics) {
-		this.statistics = statistics;
+		this.statistics = ObjectStatistics.of(statistics);
 		return instance();
 	}
 

@@ -52,7 +52,7 @@ class H2DialectDefaultsTest {
 		var table = new Table("T");
 		table.getColumns().add(new Column("A").setDataType(DataType.INT));
 		var unique = new UniqueConstraint("U", false, table.getColumns().get("A"));
-		unique.getSpecifics().put("h2.nullsDistinct", "YES");
+		unique.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.Distinct);
 		table.getConstraints().add(unique);
 		String sql = H2_21.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).get(0).getSqlText();
 		assertFalse(sql.contains("NULLS"), sql);

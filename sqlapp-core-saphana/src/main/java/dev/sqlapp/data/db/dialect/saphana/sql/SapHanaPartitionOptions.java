@@ -90,8 +90,8 @@ final class SapHanaPartitionOptions {
 				.allMatch(k -> java.util.Objects.equals(left.getSpecifics().get(k), right.getSpecifics().get(k)))
 				&& java.util.Objects.equals(flag(left, "INSERT"), flag(right, "INSERT"))
 				&& java.util.Objects.equals(flag(left, "IS_DYNAMIC"), flag(right, "IS_DYNAMIC"))
-				&& java.util.Objects.equals(left.getStatistics().get("DYNAMIC_RANGE_THRESHOLD"),
-						right.getStatistics().get("DYNAMIC_RANGE_THRESHOLD"))
+				&& java.util.Objects.equals(left.getSpecifics().get("DYNAMIC_RANGE_THRESHOLD"),
+						right.getSpecifics().get("DYNAMIC_RANGE_THRESHOLD"))
 				&& java.util.Objects.equals(left.getSpecifics().get("DYNAMIC_RANGE_INTERVAL"),
 						right.getSpecifics().get("DYNAMIC_RANGE_INTERVAL"));
 	}
@@ -132,7 +132,7 @@ final class SapHanaPartitionOptions {
 						"SAP HANA DYNAMIC requires a NOT NULL column; THRESHOLD requires a plain column: "
 								+ key.column().getName());
 			builder._add(" DYNAMIC");
-			Object threshold = partition.getStatistics().get("DYNAMIC_RANGE_THRESHOLD");
+			Object threshold = partition.getSpecifics().get("DYNAMIC_RANGE_THRESHOLD");
 			if (interval != null) {
 				if (threshold != null)
 					throw new IllegalArgumentException("SAP HANA DYNAMIC INTERVAL and THRESHOLD cannot be combined");

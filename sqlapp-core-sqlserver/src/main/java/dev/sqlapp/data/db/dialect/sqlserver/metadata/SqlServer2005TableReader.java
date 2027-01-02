@@ -161,8 +161,8 @@ public class SqlServer2005TableReader extends SqlServer2000TableReader {
 					return;
 				Partition partition = new Partition(Integer.toString(rs.getInt("partition_number")));
 				Statistics.ROWS.setValue(rs, "rows", partition);
-				setStatistics(rs, "total_space", partition);
-				setStatistics(rs, "used_space", partition);
+				Statistics.ALLOCATED_LENGTH.setValue(rs, "total_space", partition);
+				Statistics.DATA_LENGTH.setValue(rs, "used_space", partition);
 				table.getPartitioning().getPartitions().add(partition);
 			}
 		});

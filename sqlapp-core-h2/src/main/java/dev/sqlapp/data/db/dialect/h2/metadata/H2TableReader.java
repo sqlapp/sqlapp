@@ -35,6 +35,7 @@ import dev.sqlapp.data.db.metadata.TableReader;
 import dev.sqlapp.data.db.metadata.UniqueConstraintReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.data.schemas.Statistics;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
@@ -72,7 +73,7 @@ public class H2TableReader extends TableReader {
 			obj.setTableType(Table.TableType.Temporary);
 			obj.getSpecifics().put("h2.tableKind", kind);
 		}
-		this.setStatistics(rs, "ROW_COUNT_ESTIMATE", obj);
+		Statistics.ROWS.setValue(rs, "ROW_COUNT_ESTIMATE", obj);
 		return obj;
 	}
 

@@ -2,6 +2,7 @@
 package dev.sqlapp.data.db.dialect.postgres.sql;
 
 import dev.sqlapp.data.schemas.Constraint;
+import dev.sqlapp.data.schemas.NullsDistinct;
 import dev.sqlapp.util.AbstractSqlBuilder;
 
 /**
@@ -59,11 +60,19 @@ public final class PostgresConstraintOptions {
 
 	static void appendNullsNotDistinct(dev.sqlapp.data.schemas.UniqueConstraint constraint,
 			AbstractSqlBuilder<?> builder) {
-		String value = constraint.getSpecifics().get(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT);
+		NullsDistinct value = constraint.getNullsDistinct();
 		if (value == null)
-			value = constraint.getIndex().getSpecifics().get(PostgresCreateIndexFactory.NULLS_NOT_DISTINCT);
-		if (!constraint.isPrimaryKey() && Boolean.parseBoolean(value))
-			builder.space()._add("NULLS NOT DISTINCT");
+			value = constraint.getIndex().getNullsDistinct();
+		if (!constraint.isPrimaryKey())
+			appendNullsNotDistinct(constraint.getName(), value, builder);
+	}
+
+	/** NULLS DISTINCT is the default and needs no clause. */
+	static void appendNullsNotDistinct(String name, NullsDistinct value, AbstractSqlBuilder<?> builder) {
+		if (value == NullsDistinct.AllDistinct)
+			throw new IllegalArgumentException("PostgreSQL does not support NULLS ALL DISTINCT: " + name);
+		if (value == NullsDistinct.NotDistinct)
+			builder.space()._add(value.getSqlValue());
 	}
 
 	static void appendDeferrability(Constraint constraint, AbstractSqlBuilder<?> builder) {

@@ -2,6 +2,7 @@
 package dev.sqlapp.data.db.dialect.mysql.sql;
 
 import static org.junit.jupiter.api.Assertions.*;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import dev.sqlapp.data.db.datatype.DataType;
@@ -117,13 +118,28 @@ class MySqlPhysicalOptionsTest {
 		index.getColumns().add(original.getColumns().get("code"));
 		original.getIndexes().add(index);
 		Table target = original.clone();
-		target.getIndexes().get("ix_code").setEnabled(false);
+		target.getIndexes().get("ix_code").setVisible(false);
 		assertEquals("ALTER TABLE t ALTER INDEX ix_code INVISIBLE", alter(dialect, original, target));
 		assertEquals("ALTER TABLE t ALTER INDEX ix_code VISIBLE", alter(dialect, target, original));
 		target.getIndexes().get("ix_code").setRemarks("changed");
 		String sql = alter(dialect, original, target);
 		assertTrue(sql.contains("DROP INDEX ix_code, ADD INDEX ix_code"), sql);
 		assertTrue(sql.endsWith("COMMENT 'changed' INVISIBLE"), sql);
+	}
+
+	@Test
+	void visibilityOfAUniqueConstraintIsChangedOnce() {
+		Dialect dialect = dialect(8, 4);
+		Table original = table();
+		original.getConstraints().add(new dev.sqlapp.data.schemas.UniqueConstraint("uq_code", false,
+				original.getColumns().get("code")));
+		// The metadata reader lists the index of the constraint as well.
+		original.getIndexes().add(new Index("uq_code", original.getColumns().get("code")).setUnique(true));
+		Table target = original.clone();
+		((dev.sqlapp.data.schemas.UniqueConstraint) target.getConstraints().get("uq_code")).setVisible(false);
+		target.getIndexes().get("uq_code").setVisible(false);
+		assertEquals("ALTER TABLE t ALTER INDEX uq_code INVISIBLE", alter(dialect, original, target));
+		assertEquals("ALTER TABLE t ALTER INDEX uq_code VISIBLE", alter(dialect, target, original));
 	}
 
 	private String create(Dialect dialect, Table table) {

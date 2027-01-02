@@ -31,7 +31,7 @@ class SapHanaPartitionOptionsTest {
 		var other = table.getPartitioning().getPartitions().getLast();
 		other.getSpecifics().put("IS_DYNAMIC", "TRUE");
 		other.getSpecifics().put("INSERT", "TRUE");
-		other.getStatistics().put("DYNAMIC_RANGE_THRESHOLD", 5000000000L);
+		other.getSpecifics().put("DYNAMIC_RANGE_THRESHOLD", 5000000000L);
 		String ddl = sql(table);
 		assertTrue(ddl.contains("10 INSERT OFF"), ddl);
 		assertTrue(ddl.contains("OTHERS DYNAMIC THRESHOLD 5000000000 INSERT ON"), ddl);
@@ -46,9 +46,9 @@ class SapHanaPartitionOptionsTest {
 		var table = table();
 		var other = table.getPartitioning().getPartitions().getLast();
 		other.getSpecifics().put("IS_DYNAMIC", "TRUE");
-		other.getStatistics().put("DYNAMIC_RANGE_THRESHOLD", 0);
+		other.getSpecifics().put("DYNAMIC_RANGE_THRESHOLD", 0);
 		assertThrows(IllegalArgumentException.class, () -> sql(table));
-		other.getStatistics().put("DYNAMIC_RANGE_THRESHOLD", 10);
+		other.getSpecifics().put("DYNAMIC_RANGE_THRESHOLD", 10);
 		table.getColumns().getFirst().setNullable(true);
 		assertThrows(IllegalArgumentException.class, () -> sql(table));
 		table.getColumns().getFirst().setNullable(false);
@@ -132,7 +132,7 @@ class SapHanaPartitionOptionsTest {
 		var table = table();
 		var other = table.getPartitioning().getPartitions().getLast();
 		other.getSpecifics().put("IS_DYNAMIC", "TRUE");
-		other.getStatistics().put("DYNAMIC_RANGE_THRESHOLD", 1000000);
+		other.getSpecifics().put("DYNAMIC_RANGE_THRESHOLD", 1000000);
 		other.getSpecifics().put("DYNAMIC_DISTANCE_INTERVAL", "20");
 		assertTrue(sql(table).contains("DYNAMIC THRESHOLD 1000000 DISTANCE 20 PAGE LOADABLE"));
 		assertEquals(sql(table), sql((Table) SchemaUtils.readXml(new java.io.StringReader(table.asXml()))));
@@ -142,7 +142,7 @@ class SapHanaPartitionOptionsTest {
 		table.getColumns().getFirst().setDataType(DataType.TIMESTAMP);
 		table.getPartitioning().getPartitioningColumns().clear();
 		table.getPartitioning().getPartitioningColumns().add("YEAR(A)");
-		other.getStatistics().clear();
+		other.getSpecifics().remove("DYNAMIC_RANGE_THRESHOLD");
 		other.getSpecifics().put("DYNAMIC_RANGE_INTERVAL", "2 YEAR");
 		other.getSpecifics().put("DYNAMIC_DISTANCE_INTERVAL", "3 YEAR");
 		assertTrue(sql(table).contains("DYNAMIC INTERVAL 2 YEAR DISTANCE 3 YEAR PAGE LOADABLE"));
@@ -212,5 +212,16 @@ class SapHanaPartitionOptionsTest {
 		assertEquals(2, registry.createSql(table, SqlType.CREATE).size());
 		table.getPartitioning().getPartitions().getFirst().setLowValue("0");
 		assertThrows(IllegalArgumentException.class, () -> registry.createSql(table, SqlType.CREATE));
+	}
+
+	@Test
+	void dynamicThresholdTakesPartInTheDefaultComparison() {
+		var before = new dev.sqlapp.data.schemas.Partition("P");
+		before.getSpecifics().put("DYNAMIC_RANGE_THRESHOLD", 10);
+		var after = before.clone();
+		var handler = new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler();
+		assertTrue(before.equals(after, handler));
+		after.getSpecifics().put("DYNAMIC_RANGE_THRESHOLD", 20);
+		assertFalse(before.equals(after, handler));
 	}
 }

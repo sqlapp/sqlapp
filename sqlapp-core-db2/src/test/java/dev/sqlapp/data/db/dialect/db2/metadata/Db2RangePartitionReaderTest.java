@@ -28,6 +28,11 @@ class Db2RangePartitionReaderTest {
 				"HIGHINCLUSIVE", "Y", "TABLE_SPACE", "DATA", "INDEX_TABLE_SPACE", "IDX", "LOB_TABLE_SPACE", "LOB");
 		ExResultSet rs = new ExResultSet(null) {
 			@Override
+			public boolean contains(String key) {
+				return values.containsKey(key);
+			}
+
+			@Override
 			public String getString(String key) throws SQLException {
 				if ("PARTITION_EXPRESSION".equals(key))
 					throw new SQLException("Column is absent in DATAPARTITIONS");

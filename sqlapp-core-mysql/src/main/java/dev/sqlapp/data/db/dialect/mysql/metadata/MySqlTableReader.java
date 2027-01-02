@@ -91,13 +91,11 @@ public class MySqlTableReader extends TableReader {
 		Statistics.MAX_DATA_LENGTH.setValue(rs, "MAX_DATA_LENGTH", table);
 		Statistics.INDEX_LENGTH.setValue(rs, "INDEX_LENGTH", table);
 		this.setStatistics(rs, "DATA_FREE", table);
-		this.setStatistics(rs, "ROW_FORMAT", table);
 		final String format = getString(rs, "ROW_FORMAT");
 		this.setSpecifics(rs, "ROW_FORMAT", table);
 		if ("COMPRESSED".equalsIgnoreCase(format)) {
 			table.setCompression(true);
 		}
-		this.setStatistics("ROW_FORMAT", format, table);
 		final String createOption = getString(rs, "CREATE_OPTIONS");
 		if (createOption != null && createOption.toLowerCase(java.util.Locale.ROOT).contains("partitioned")) {
 			table.toPartitioning();
