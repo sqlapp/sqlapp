@@ -58,7 +58,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
-| BigQuery | 13 | 0 | 7 | 30 | 0 |
+| BigQuery | 15 | 1 | 3 | 31 | 0 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
@@ -236,7 +236,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
-| BigQuery | N/A | N/A | N/A | TODO | N/A | TODO | N/A | N/A |
+| BigQuery | N/A | N/A | N/A | Gen | N/A | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
 | H2 | OK | OK | OK | OK | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -319,7 +319,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
-| BigQuery | TODO | TODO | OK | N/A | N/A | TODO | TODO | OK |
+| BigQuery | OK | TODO | OK | N/A | N/A | OK | TODO | OK |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
 | H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |

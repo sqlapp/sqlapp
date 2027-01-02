@@ -78,6 +78,7 @@ class BigQueryIntegrationTest {
 		final String modelTableName = "sqlapp_it_m_tbl_" + suffix;
 		final String modelViewName = "sqlapp_it_m_vw_" + suffix;
 		final String mvName = "sqlapp_it_mv_" + suffix;
+		final String stageName = "sqlapp_it_stage_" + suffix;
 
 		try (Connection conn = openConnection()) {
 			final Dialect resolved = DialectResolver.getInstance().getDialect(conn);
@@ -236,8 +237,22 @@ class BigQueryIntegrationTest {
 					assertEquals(1L, rs.getLong(1));
 					assertEquals("alpha", rs.getString(2));
 				}
+
+				// Verify atomic table publication (CREATE TABLE ... LIKE + CREATE OR REPLACE TABLE ... CLONE)
+				final var pubProvider = new dev.sqlapp.data.db.dialect.bigquery.bulk.BigQueryTablePublicationProvider();
+				final Table targetTbl = new Table(modelTableName).setSchemaName(dataset);
+				final Table stageTbl = new Table(stageName).setSchemaName(dataset);
+				pubProvider.createStage(conn, targetTbl, stageTbl);
+				final var snaps = pubProvider.inspect(conn, List.of(targetTbl, stageTbl));
+				final var expectedTarget = snaps.get(dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.identity(targetTbl));
+				final var expectedStage = snaps.get(dev.sqlapp.jdbc.bulk.migration.TablePublicationProvider.identity(stageTbl));
+				assertNotNull(expectedTarget);
+				assertNotNull(expectedStage);
+				pubProvider.publish(conn, targetTbl, stageTbl, expectedTarget, expectedStage);
+				pubProvider.dropStage(conn, stageTbl, expectedStage.objectId());
 			} finally {
 				try (Statement st = conn.createStatement()) {
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + stageName + "`");
 					st.execute("DROP MATERIALIZED VIEW IF EXISTS `" + dataset + "`.`" + mvName + "`");
 					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + modelViewName + "`");
 					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + modelTableName + "`");

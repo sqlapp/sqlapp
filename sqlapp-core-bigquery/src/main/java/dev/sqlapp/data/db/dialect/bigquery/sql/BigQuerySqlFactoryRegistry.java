@@ -10,8 +10,11 @@ import dev.sqlapp.data.db.sql.SimpleSqlFactoryRegistry;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.MaterializedView;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
 import dev.sqlapp.data.schemas.Procedure;
 import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.SchemaPrivilege;
+import dev.sqlapp.data.schemas.State;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.View;
 
@@ -39,5 +42,13 @@ public class BigQuerySqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(MaterializedView.class, SqlType.CREATE, BigQueryCreateMaterializedViewFactory.class);
 		registerSqlFactory(Function.class, SqlType.CREATE, BigQueryCreateFunctionFactory.class);
 		registerSqlFactory(Procedure.class, SqlType.CREATE, BigQueryCreateProcedureFactory.class);
+		registerSqlFactory(ObjectPrivilege.class, SqlType.GRANT, BigQueryGrantObjectPrivilegeFactory.class);
+		registerSqlFactory(ObjectPrivilege.class, SqlType.REVOKE, BigQueryRevokeObjectPrivilegeFactory.class);
+		registerSqlFactory(ObjectPrivilege.class, State.Added, SqlType.GRANT);
+		registerSqlFactory(ObjectPrivilege.class, State.Deleted, SqlType.REVOKE);
+		registerSqlFactory(SchemaPrivilege.class, SqlType.GRANT, BigQueryGrantSchemaPrivilegeFactory.class);
+		registerSqlFactory(SchemaPrivilege.class, SqlType.REVOKE, BigQueryRevokeSchemaPrivilegeFactory.class);
+		registerSqlFactory(SchemaPrivilege.class, State.Added, SqlType.GRANT);
+		registerSqlFactory(SchemaPrivilege.class, State.Deleted, SqlType.REVOKE);
 	}
 }

@@ -17,8 +17,9 @@ runtimeOnly 'com.google.cloud:google-cloud-bigquery-jdbc:1.13.1'
 - BigQuery GoogleSQL types: `INT64`, `FLOAT64`, `NUMERIC`, `BIGNUMERIC`, `BOOL`, `STRING`, `BYTES`, `DATE`, `TIME`, `DATETIME`, `TIMESTAMP`, `INTERVAL`, `JSON`, `GEOGRAPHY`, `ARRAY<...>`, `STRUCT<...>`.
 - `PRIMARY KEY (...) NOT ENFORCED` and `FOREIGN KEY (...) REFERENCES ... NOT ENFORCED` constraints.
 - Partitioning (`PARTITION BY`, including expression extraction from `INFORMATION_SCHEMA.TABLES.ddl`), clustering (`CLUSTER BY`), and table/column/view `OPTIONS(description=...)`.
-- `CREATE`/`ALTER`/`DROP` schema, `CREATE`/`CREATE TEMP`/`ALTER`/`DROP` table (including `RENAME TO` and PK/FK add/drop), `MERGE`, `CREATE`/`ALTER`/`DROP` view, `CREATE`/`DROP` materialized view, and `CREATE` routine from `definition`.
+- `CREATE`/`ALTER`/`DROP` schema, `CREATE`/`CREATE TEMP`/`ALTER`/`DROP` table (including `RENAME TO` and PK/FK add/drop), `MERGE`, `CREATE`/`ALTER`/`DROP` view, `CREATE`/`DROP` materialized view, `CREATE` routine from `definition`, and GoogleSQL `GRANT`/`REVOKE` DCL on tables/views/external tables/schemas.
 - GoogleSQL script splitting via `BigQuerySqlSplitter` (handles `#` / `--` / `/* */` comments, triple-quoted strings, and `BEGIN ... END` compound blocks).
+- Bulk insert (`BigQueryBulkInsertProvider`, bounded multi-row `INSERT`) and atomic per-table replacement (`BigQueryTablePublicationProvider` using `CREATE TABLE ... LIKE` and `CREATE OR REPLACE TABLE ... CLONE`).
 - sqlapp Transform via `BigQueryMigrationModelExecutor` (`CREATE OR REPLACE VIEW`, `CREATE OR REPLACE TABLE ... AS`, and incremental `MERGE` with lineage tracking).
 - Slow query reporting via `BigQuerySlowQueryReader` (`region-<location>.INFORMATION_SCHEMA.JOBS_BY_PROJECT`, requires `roles/bigquery.resourceViewer` or `bigquery.jobs.listAll`, fail-closed GoogleSQL literal masking, connected-region completed jobs only).
 
