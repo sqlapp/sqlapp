@@ -13,6 +13,13 @@ HSQLDBのCHECKPOINTは、実行セッションの現在のトランザクショ�
 `createSqlRequired(SqlType.DEFRAG)` は `CHECKPOINT DEFRAG` を生成します。CACHED 表の `.data` ファイルを、未使用領域なしで書き直します。
 この文も現在のトランザクションをコミットし、終わるまでほかのセッションは待ちます。MEMORY 表には不要です。
 
+## Catalog の CREATE {#catalog-create}
+
+`INFORMATION_SCHEMA`、`SYSTEM_LOBS` と、そのオブジェクトの権限は、読み取りますが作成しません。`PUBLIC` はどのデータベースにも
+あるため、その中のオブジェクトだけを作成します。所有者が管理者でないスキーマは、所有者を specific の `SCHEMA_OWNER` に持ち、
+`AUTHORIZATION` 付きで作成します。HSQLDB は `GRANT ALL` の後に `TRIGGER` を報告しますが、単独で付与すると保持しません。
+このため、その権限があると CREATE は失敗します。モデルから除き、自分で付与してください。
+
 ## ユーザー {#users}
 
 `User` の `SqlType.CREATE` は、`CREATE USER ... PASSWORD ... [ADMIN]` と初期スキーマの設定を生成します。メタデータにパスワードは
