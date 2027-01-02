@@ -981,6 +981,41 @@ and Db2 for i have their own registries and do not get it. On 2027-01-01
 `CURRENT SCHEMA`, each option, a table without indexes and a missing table.
 Older versions and missing privileges were not run.
 
+## Table reorganization
+
+`SqlType.OPTIMIZE` on a Schema `Table` generates one `REORG TABLE` call through
+`SYSPROC.ADMIN_CMD`. `Db2OptimizeTableFactory.setMode` selects how:
+
+| Mode | Command | Effect |
+|---|---|---|
+| `CLASSIC` (default) | `REORG TABLE` | Rebuilds the table and its indexes and releases the space before the call returns. Others can read the table until the last phase, but not write. |
+| `INPLACE` | `REORG TABLE ... INPLACE ALLOW WRITE ACCESS START` | Others can read and write. The call returns at once; follow the work with `SYSIBMADM.SNAPTAB_REORG`. Db2 refuses it for some tables, such as partitioned tables with nonpartitioned indexes. |
+| `RECLAIM_EXTENTS` | `REORG TABLE ... RECLAIM EXTENTS ALLOW WRITE ACCESS` | From 10.1. Returns only the empty extents of multidimensional clustering, insert time clustering and column-organized tables. |
+
+Names follow the same rules as for [table statistics](#table-statistics). A
+reorganization does not update the statistics; run `SqlType.ANALYZE` afterwards. The user
+needs the privileges of `REORG`, for example `CONTROL` on the table or `SQLADM`. The
+command commits.
+
+On 2027-01-02 `Db2OptimizeTableDockerTest` passed on 11.5.8.0 and 12.1.5.0: each mode
+with a quoted name or a multidimensional clustering table. Other versions have unit
+tests only, and column-organized and partitioned tables were not run.
+
+## Constraint validation
+
+`SqlType.VALIDATE_CONSTRAINT` on a check or foreign key constraint generates
+`SET INTEGRITY FOR ... IMMEDIATE CHECKED` for its table. Db2 has unchecked rows only while
+the table is in the set integrity pending state, for example after `LOAD` or
+`ATTACH PARTITION`, and always checks all constraints of the table together. A table in
+the normal state returns SQL3600N, and a row that violates a constraint SQL3603N; the
+table then stays pending. A constraint that is `NOT ENFORCED` is rejected: enforce it
+first, which also checks the rows. Primary and unique keys are not registered, because
+Db2 never leaves them unchecked.
+
+On 2027-01-02 a check and a foreign key constraint, added after `SET INTEGRITY ... OFF`,
+were validated on 11.5.8.0 and 12.1.5.0, including both errors. The states after `LOAD`
+and `ATTACH PARTITION` were not run.
+
 ## Remaining parity gaps
 
 PostgreSQL's general vendor-object coverage is still broader. Federation

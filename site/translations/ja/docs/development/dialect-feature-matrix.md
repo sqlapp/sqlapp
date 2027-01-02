@@ -38,9 +38,9 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
 | openGauss | 38 | 3 | 8 | 0 | 1 |
-| Oracle | 36 | 7 | 1 | 6 | 0 |
+| Oracle | 37 | 7 | 0 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
-| Db2 LUW | 38 | 1 | 3 | 8 | 0 |
+| Db2 LUW | 40 | 1 | 1 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
 | Db2 for i | 24 | 0 | 16 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
@@ -446,9 +446,9 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 | YugabyteDB | OK | OK | OK | ? | OK | OK |
 | CockroachDB | OK | ? | ? | ? | OK | OK |
 | openGauss | OK | OK | OK | OK | OK | OK |
-| Oracle | N/A | OK | OK | TODO | OK | N/A |
+| Oracle | N/A | OK | OK | OK | OK | N/A |
 | SQL Server | OK | OK | OK | OK | OK | N/A |
-| Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
+| Db2 LUW | OK | OK | OK | OK | OK | N/A |
 | Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
 | Db2 for i | OK | OK | TODO | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
@@ -478,6 +478,8 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 SQL Serverの統計更新は2005以降のテーブル単位で `OK` です。既存の `SqlType.ANALYZE` から、既定では全既存統計の `UPDATE STATISTICS` を生成します。SQL Server用ファクトリでは個別統計/インデックス名と `FULLSCAN`・`SAMPLE`・`RESAMPLE` を任意に指定でき、指定名ごとにSQLを返します。パーティション設定やインデックス付きビューは対象外です。[対応範囲と実行方法](../../sqlapp-core-sqlserver/README.md#table-statistics)を参照してください。
 
 SQL Server の optimize は、2005 以降の行ストアインデックス再編成で `OK` です。入口は `SqlType.OPTIMIZE` で、既定では全インデックスを再編成し、任意で対象名と LOB 圧縮を指定できます。ヒープのデータページ回収、統計更新、再構築は対象外で、ネイティブの制限は実行エラーとして伝わります。[範囲とトランザクションの制限](../../sqlapp-core-sqlserver/README.md#index-reorganization)を参照してください。
+
+Oracle と Db2 LUW の optimize は `SqlType.OPTIMIZE` で `OK` です。Oracle(10g 以降)は `SHRINK SPACE CASCADE` で、表とその索引をオンラインで縮小します。行移動の有効化が必要です。Db2 は `REORG TABLE` を呼び出します。既定は書き込みを止める従来の再編成で、インプレースの再編成と `RECLAIM EXTENTS` も選べます。Db2 の制約の検証は `SqlType.VALIDATE_CONSTRAINT` で `OK` です。SET INTEGRITY ペンディング状態の表について、すべての制約を検査します。Oracle は 18c XE と Oracle Free 23.26.4、Db2 は 11.5.8 と 12.1.5 で検証しました。対応範囲は [Oracle](../../sqlapp-core-oracle/README.md#table-reorganization) と [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-reorganization) を参照してください。
 
 Oracle の統計更新は10g以降で `OK` です。`SqlType.ANALYZE` から
 `DBMS_STATS.GATHER_TABLE_STATS` を生成し、サーバーの既定設定に従います。

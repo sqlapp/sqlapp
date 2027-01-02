@@ -104,7 +104,7 @@
   "sqlapp-core-opengauss/README.md": "474daeb79a94bb8058d26119931b3c9c153bc112a46da69f874990655bcd7e00",
   "docs/gradle-plugin/slow-query-report.md": "86bf96b4b7d70329e749bc82be181c3d79810179d1d502b244d22ce5fcdd14da",
   "docs/data/generator-reference.md": "783c60dba2576fa85b348467b3150778a3bbae94ef545b61ffdf11423b90e07d",
-  "docs/development/dialect-feature-matrix.md": "ba0a4f2a0c9152939529d79f3808f2adcef72aaa451a5df67ddac31eb51eb2fc",
+  "docs/development/dialect-feature-matrix.md": "80909f65b2a9592e68e5f377c2c6e25468a9755060ee177f25e38b601f0bde35",
   "docs/gradle-plugin/migration-replay.md": "735597f2327fc9e55381222d3039a963c660c0afb4341f6c29b0235dd74c3889",
   "docs/gradle-plugin/java-entities.md": "114934ab4d7c97596aa1ff0d1baefa3dce85c053929a6f38ceef22564e6f9c6a",
   "docs/development/slow-query-report.md": "45a8081c10ebf8e3d88f5961c9c9212f46df88c07bd55027c35f879dd818ccb8",

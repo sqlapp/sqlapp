@@ -47,20 +47,7 @@ public class Db2AnalyzeTableFactory extends AbstractAnalyzeTableFactory<Db2SqlBu
 
 	@Override
 	protected void addAnalyzeTable(Table table, Db2SqlBuilder builder) {
-		if (table == null || table.getName() == null || table.getName().isBlank()) {
-			throw new IllegalArgumentException("RUNSTATS requires a table name.");
-		}
-		builder._add("CALL SYSPROC.ADMIN_CMD('RUNSTATS ON TABLE ");
-		if (getOptions().isDecorateSchemaName() && table.getSchemaName() != null) {
-			if (table.getSchemaName().isBlank()) {
-				throw new IllegalArgumentException("RUNSTATS schema must not be blank.");
-			}
-			builder._add(identifier(table.getSchemaName()));
-		} else {
-			// RUNSTATS needs a qualified name, and the command text knows no special registers.
-			builder._add("\"' || REPLACE(CURRENT SCHEMA, '\"', '\"\"') || '\"");
-		}
-		builder._add(".")._add(identifier(table.getName()));
+		addCommand("RUNSTATS ON", table, getOptions().isDecorateSchemaName(), builder);
 		if (distribution) {
 			builder._add(" WITH DISTRIBUTION");
 		}
@@ -72,6 +59,24 @@ public class Db2AnalyzeTableFactory extends AbstractAnalyzeTableFactory<Db2SqlBu
 					._add(java.math.BigDecimal.valueOf(samplePercent).toPlainString())._add(")");
 		}
 		builder._add("')");
+	}
+
+	/** Adds the call of a command for a table, without its options and the end of the call. */
+	static void addCommand(String command, Table table, boolean decorateSchemaName, Db2SqlBuilder builder) {
+		if (table == null || table.getName() == null || table.getName().isBlank()) {
+			throw new IllegalArgumentException(command + " TABLE requires a table name.");
+		}
+		builder._add("CALL SYSPROC.ADMIN_CMD('")._add(command)._add(" TABLE ");
+		if (decorateSchemaName && table.getSchemaName() != null) {
+			if (table.getSchemaName().isBlank()) {
+				throw new IllegalArgumentException(command + " TABLE: the schema must not be blank.");
+			}
+			builder._add(identifier(table.getSchemaName()));
+		} else {
+			// The command needs a qualified name, and its text knows no special registers.
+			builder._add("\"' || REPLACE(CURRENT SCHEMA, '\"', '\"\"') || '\"");
+		}
+		builder._add(".")._add(identifier(table.getName()));
 	}
 
 	/** A delimited identifier inside the string literal of the command. */
