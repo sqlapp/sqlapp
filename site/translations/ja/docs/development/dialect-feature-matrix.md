@@ -50,7 +50,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
 | Informix | 38 | 1 | 2 | 8 | 1 |
-| SAP ASE | 23 | 5 | 15 | 7 | 0 |
+| SAP ASE | 26 | 5 | 12 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 24 | 5 | 5 | 16 | 0 |
@@ -224,7 +224,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
-| SAP ASE | Read | Read | Read | TODO | TODO | TODO | Read | OK |
+| SAP ASE | Read | Read | Read | OK | OK | OK | Read | OK |
 | Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
 | Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
@@ -240,6 +240,8 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Serverのルーチン権限は、2005以降のT-SQLのP/FN/IF/TFを対象に`OK`です。結合した1クエリでObjectPrivilegeとは分けてRoutinePrivilegeへ読み取り、共通の権限生成で状態・付与者・付与オプションを保持します。CLR/拡張ルーチンの種別は、従来の読取のみの経路を維持します。[対応種別・権限・再適用](../../sqlapp-core-sqlserver/README.md#routine-permissions)を参照してください。
+
+SAP ASE のオブジェクト・列・ルーチン権限は `OK` です。付与と、`public` への付与に対する例外を `sysprotects` から再現できる順に読み、同じ内容を生成します。述語付き権限は生成しません。16.0 SP03 で検証しました。[対応範囲と再現](../../sqlapp-core-sybase/README.md#table-column-and-routine-permissions)を参照してください。
 
 SQL Serverのオブジェクト/列権限は、2005以降の資料に明示したテーブル/ビュー権限を対象に`OK`です。リーダーごとに1クエリでオブジェクト/列の行を分離し、状態・付与者・付与オプションをXML経由で保持します。GRANT・DENY・列のREVOKE例外をネイティブの範囲で再適用し、CASCADEは明示指定時のみ使います。ほかの保護対象の種別や新しい権限名は生成対象外です。[対応する権限名・必要権限・再適用順序](../../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions)を参照してください。
 

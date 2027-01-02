@@ -43,6 +43,18 @@ public class SybaseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(dev.sqlapp.data.schemas.Index.class, SqlType.CREATE, SybaseCreateIndexFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.UniqueConstraint.class, SqlType.CREATE,
 				SybaseCreateUniqueConstraintFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.GRANT,
+				SybasePrivilegeFactories.GrantObject.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.REVOKE,
+				SybasePrivilegeFactories.RevokeObject.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ColumnPrivilege.class, SqlType.GRANT,
+				SybasePrivilegeFactories.GrantColumn.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ColumnPrivilege.class, SqlType.REVOKE,
+				SybasePrivilegeFactories.RevokeColumn.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoutinePrivilege.class, SqlType.GRANT,
+				SybasePrivilegeFactories.GrantRoutine.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoutinePrivilege.class, SqlType.REVOKE,
+				SybasePrivilegeFactories.RevokeRoutine.class);
 		// Table
 		registerSqlFactory(Table.class, SqlType.CREATE, SybaseCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, SybaseAlterTableFactory.class);

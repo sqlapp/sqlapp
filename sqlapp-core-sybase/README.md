@@ -117,6 +117,33 @@ is restarted after a transfer. A higher next value of the source is not applied.
 On 2027-01-02 `SybaseTableMaintenanceDockerTest` passed on 16.0 SP03 PL02 with both lock
 schemes, both modes, a missing option and a missing table. Older versions were not run.
 
+## Table, column and routine permissions
+
+The object, column and routine privilege readers return the rows of `sysprotects` for tables
+and views, their columns, and procedures and functions. `SqlType.GRANT` generates the
+statement that restores a privilege and `SqlType.REVOKE` the one that takes it away:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+for (var privilege : dialect.getCatalogReader().getObjectPrivilegeReader().getAll(connection)) {
+    var operations = registry.createSqlRequired(privilege, SqlType.GRANT);
+}
+```
+
+A privilege in the state `Revoke` is an exception to a grant to `public` or to a group, and
+`SqlType.GRANT` generates a `REVOKE` for it. ASE drops the rows of single users when `public`
+receives the same privilege, and it stores nothing for a user when `public` already has it.
+Keep the order that the readers return and apply object privileges before column privileges.
+
+`GRANTED BY` is added only when the grantor is not the owner of the object. ASE has no `DENY`.
+System privileges such as `CREATE TABLE` and grants on system tables are not read. The
+condition of a predicated privilege is not read either: from ASE 16 such a privilege has the
+specific `PREDICATE` and its generation fails, but on 15.7 it looks like an ordinary grant.
+
+On 2027-01-02 `SybasePrivilegeDockerTest` passed on 16.0 SP03 PL02: every row of
+`sysprotects` for the test objects was the same after the objects were created again and the
+privileges replayed. `DECRYPT`, predicated privileges and older versions were not run.
+
 ## Validation and remaining limits
 
 Tests cover owner identity, chunk boundaries, hidden/missing source, triggers,

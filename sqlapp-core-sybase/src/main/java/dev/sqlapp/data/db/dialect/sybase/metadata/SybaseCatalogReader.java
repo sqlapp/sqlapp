@@ -130,12 +130,12 @@ public class SybaseCatalogReader extends CatalogReader {
 
 	@Override
 	protected ObjectPrivilegeReader newObjectPrivilegeReader() {
-		return null;
+		return new SybaseObjectPrivilegeReader(this.getDialect());
 	}
 
 	@Override
 	protected ColumnPrivilegeReader newColumnPrivilegeReader() {
-		return null;
+		return new SybaseColumnPrivilegeReader(this.getDialect());
 	}
 
 	@Override
@@ -150,7 +150,7 @@ public class SybaseCatalogReader extends CatalogReader {
 
 	@Override
 	protected RoutinePrivilegeReader newRoutinePrivilegeReader() {
-		return null;
+		return new SybaseRoutinePrivilegeReader(this.getDialect());
 	}
 
 	@Override
