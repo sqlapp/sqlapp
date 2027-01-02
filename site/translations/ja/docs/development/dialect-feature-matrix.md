@@ -42,7 +42,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 38 | 1 | 3 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 23 | 0 | 17 | 10 | 0 |
+| Db2 for i | 24 | 0 | 16 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -216,7 +216,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
-| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
+| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -274,6 +274,8 @@ Azure SQL DatabaseのファイルグループCREATE/DROPは意図的にスキッ
 ファイルグループ動作を維持します。[プラットフォーム別の範囲](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
 
 Oracle のルーチン権限は10g以降で `OK` です。単独のルーチンとパッケージに対する `EXECUTE` と `DEBUG` の付与を1クエリで読み取り、`GRANT` / `REVOKE` を生成します。すべての付与を取得するには `DBA_TAB_PRIVS` を参照できる必要があります。[対応範囲、権限、再適用](../../sqlapp-core-oracle/README.md#routine-privileges)を参照してください。
+
+Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() により QSYS2.SYSTEM_VALUE_INFO から1クエリで読み取ります。文字列の空白と数値の精度を保持し、権限不足などで取得できない値は null とし、元の表示マーカーと説明を残します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 の読み取り専用テストで158件の設定、名前フィルター、Catalog XML を確認しました。システム値は変更していません。7.4/7.6 は単体テストだけです。[対応範囲と権限](../../sqlapp-core-db2-i/README.md#server-system-values)を参照してください。
 
 ## データ転送と Transform {#data-transfer-and-transform}
 

@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 38 | 1 | 3 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 23 | 0 | 17 | 10 | 0 |
+| Db2 for i | 24 | 0 | 16 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -216,7 +216,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
-| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
+| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -274,6 +274,8 @@ enable this behavior. Managed Instance retains
 SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
 
 Oracle routine privileges are `OK` from 10g: `EXECUTE` and `DEBUG` grants on standalone routines and packages are read in one query and generated as `GRANT` / `REVOKE`. A complete inventory needs access to `DBA_TAB_PRIVS`. See [scope, permissions and replay](../../sqlapp-core-oracle/README.md#routine-privileges).
+
+Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingReader() from QSYS2.SYSTEM_VALUE_INFO in one query. Character padding and exact numeric values are retained; protected unavailable values have a null value, the original display marker and an explanatory remark. On 2027-01-02, a read-only test on PUB400 IBM i 7.5 with jt400 21.0.7 verified 158 settings, name filtering and Catalog XML. No system values were changed; 7.4/7.6 have unit tests only. See [scope and privileges](../../sqlapp-core-db2-i/README.md#server-system-values).
 
 ## Data transfer and Transform
 
