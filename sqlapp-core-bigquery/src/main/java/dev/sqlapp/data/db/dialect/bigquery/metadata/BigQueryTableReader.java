@@ -88,6 +88,7 @@ public class BigQueryTableReader extends TableReader {
 					final String ddl = rs.getString("ddl");
 					if (!CommonUtils.isEmpty(ddl)) {
 						table.setDefinition(ddl);
+						dev.sqlapp.data.db.dialect.bigquery.util.BigQueryDdlParser.enrich(table, ddl);
 					}
 					final String desc = BigQueryMetadataSupport.unquoteOptionString(rs.getString("description"));
 					if (!CommonUtils.isEmpty(desc)) {

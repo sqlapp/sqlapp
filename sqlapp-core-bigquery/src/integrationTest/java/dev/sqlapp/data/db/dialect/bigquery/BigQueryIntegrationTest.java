@@ -75,6 +75,8 @@ class BigQueryIntegrationTest {
 		final String viewName = "sqlapp_it_view_" + suffix;
 		final String funcName = "sqlapp_it_fn_" + suffix;
 		final String procName = "sqlapp_it_sp_" + suffix;
+		final String modelTableName = "sqlapp_it_m_tbl_" + suffix;
+		final String modelViewName = "sqlapp_it_m_vw_" + suffix;
 
 		try (Connection conn = openConnection()) {
 			final Dialect resolved = DialectResolver.getInstance().getDialect(conn);
@@ -193,8 +195,30 @@ class BigQueryIntegrationTest {
 				assertEquals("p_id", readProc.getArguments().get(0).getName());
 				assertEquals("p_msg", readProc.getArguments().get(1).getName());
 				assertEquals(dev.sqlapp.jdbc.sql.ParameterDirection.Output, readProc.getArguments().get(1).getDirection());
+
+				// Verify PARTITION BY expression extraction from INFORMATION_SCHEMA.TABLES.ddl
+				assertNotNull(readChild.getSpecifics().get(BigQueryCreateTableFactory.PARTITION_BY));
+
+				// Verify BigQuery Transform executor (TABLE and VIEW materialization)
+				final var executor = new dev.sqlapp.data.db.dialect.bigquery.model.BigQueryMigrationModelExecutor(resolved);
+				final var tblModel = new dev.sqlapp.data.schemas.migration.MigrationModel(
+						modelTableName, dataset, "SELECT 1 AS id, 'alpha' AS label",
+						dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.TABLE, java.util.Map.of());
+				executor.materialize(conn, tblModel, tblModel.sql());
+				final var vwModel = new dev.sqlapp.data.schemas.migration.MigrationModel(
+						modelViewName, dataset, "SELECT id, label FROM `" + dataset + "`.`" + modelTableName + "`",
+						dev.sqlapp.data.schemas.migration.MigrationModel.Materialization.VIEW, java.util.Map.of());
+				executor.materialize(conn, vwModel, vwModel.sql());
+				try (Statement st = conn.createStatement();
+						var rs = st.executeQuery("SELECT id, label FROM `" + dataset + "`.`" + modelViewName + "`")) {
+					assertTrue(rs.next());
+					assertEquals(1L, rs.getLong(1));
+					assertEquals("alpha", rs.getString(2));
+				}
 			} finally {
 				try (Statement st = conn.createStatement()) {
+					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + modelViewName + "`");
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + modelTableName + "`");
 					st.execute("DROP PROCEDURE IF EXISTS `" + dataset + "`.`" + procName + "`");
 					st.execute("DROP FUNCTION IF EXISTS `" + dataset + "`.`" + funcName + "`");
 					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + viewName + "`");

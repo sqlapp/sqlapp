@@ -255,4 +255,47 @@ class BigQueryTest {
 		final String addPkSql = String.join("\n", addPkOps.stream().map(SqlOperation::getSqlText).toList());
 		assertTrue(addPkSql.contains("ADD PRIMARY KEY (`id`) NOT ENFORCED"), addPkSql);
 	}
+
+	@Test
+	void extractsPartitionByExpressionsFromDdl() {
+		assertEquals("DATE(created_at)", dev.sqlapp.data.db.dialect.bigquery.util.BigQueryDdlParser.extractPartitionBy(
+				"CREATE TABLE `p`.`ds`.`t` (id INT64, created_at TIMESTAMP) PARTITION BY DATE(created_at) CLUSTER BY id OPTIONS(description='PARTITION BY ignored')"));
+		assertEquals("RANGE_BUCKET(customer_id, GENERATE_ARRAY(0, 100, 10))",
+				dev.sqlapp.data.db.dialect.bigquery.util.BigQueryDdlParser.extractPartitionBy(
+						"CREATE TABLE `p`.`ds`.`t` (customer_id INT64) PARTITION BY RANGE_BUCKET(customer_id, GENERATE_ARRAY(0, 100, 10));"));
+		assertEquals("event_date", dev.sqlapp.data.db.dialect.bigquery.util.BigQueryDdlParser.extractPartitionBy(
+				"CREATE TABLE `p`.`ds`.`t` (event_date DATE) PARTITION BY event_date OPTIONS(description='test')"));
+	}
+
+	@Test
+	void roundTripsTableThroughSchemaXml() throws Exception {
+		final Table table = new Table("xml_orders");
+		table.setSchemaName("test_ds");
+		table.setRemarks("XML round-trip table");
+		final Column id = new Column("id").setDataType(DataType.BIGINT).setNotNull(true).setRemarks("PK");
+		final Column createdAt = new Column("created_at").setDataType(DataType.TIMESTAMP).setNotNull(true);
+		final Column tags = new Column("tags").setDataType(DataType.VARCHAR).setArrayDimension(1);
+		tags.getSpecifics().put(BigQueryColumnReader.CLUSTERING_ORDINAL_POSITION, "1");
+		table.getColumns().add(id);
+		table.getColumns().add(createdAt);
+		table.getColumns().add(tags);
+		final UniqueConstraint pk = new UniqueConstraint("pk_xml_orders", true);
+		pk.setEnforced(false);
+		pk.getColumns().add(id);
+		table.getConstraints().add(pk);
+		table.getSpecifics().put(BigQueryCreateTableFactory.PARTITION_BY, "DATE(created_at)");
+
+		final java.io.StringWriter writer = new java.io.StringWriter();
+		table.writeXml(writer);
+		final Table loaded = new Table();
+		loaded.loadXml(new java.io.StringReader(writer.toString()));
+
+		assertEquals(table.getName(), loaded.getName());
+		assertEquals(table.getRemarks(), loaded.getRemarks());
+		assertEquals(1, loaded.getColumns().get("tags").getArrayDimension());
+		assertEquals("DATE(created_at)", loaded.getSpecifics().get(BigQueryCreateTableFactory.PARTITION_BY));
+		final String origDdl = dialect.createSqlFactoryRegistry().createSql(table, SqlType.CREATE).get(0).getSqlText();
+		final String loadedDdl = dialect.createSqlFactoryRegistry().createSql(loaded, SqlType.CREATE).get(0).getSqlText();
+		assertEquals(origDdl, loadedDdl);
+	}
 }
