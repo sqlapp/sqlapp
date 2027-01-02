@@ -71,6 +71,7 @@ public class BigQueryBulkUpsertExecutor implements BulkUpsertExecutor {
 					.add(column.clone().setIdentity(false).setFormula(null).setDefaultValue(null).setNotNull(false));
 		}
 		final var registry = dialect.createSqlFactoryRegistry();
+		registry.getOptions().setCreateIfNotExists(false);
 		final var create = registry.createSql(ddl, SqlType.CREATE);
 		boolean created = false;
 		Throwable failure = null;

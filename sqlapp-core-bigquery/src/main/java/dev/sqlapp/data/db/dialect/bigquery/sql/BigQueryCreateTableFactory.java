@@ -39,7 +39,11 @@ public class BigQueryCreateTableFactory extends AbstractCreateTableFactory<BigQu
 	@Override
 	protected void addUniqueConstraintDefinitions(final Table table, final BigQuerySqlBuilder builder) {
 		for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
-			if (!constraint.isPrimaryKey() || constraint.getColumns().isEmpty()) {
+			if (!constraint.isPrimaryKey()) {
+				throw new UnsupportedOperationException(
+						"BigQuery does not support non-primary-key UNIQUE constraints: " + constraint.getName());
+			}
+			if (constraint.getColumns().isEmpty()) {
 				continue;
 			}
 			builder.lineBreak().comma()._add("PRIMARY KEY (");
@@ -52,6 +56,14 @@ public class BigQueryCreateTableFactory extends AbstractCreateTableFactory<BigQu
 				i++;
 			}
 			builder._add(") NOT ENFORCED");
+		}
+	}
+
+	@Override
+	protected void addCheckConstraintDefinitions(final Table table, final BigQuerySqlBuilder builder) {
+		if (!table.getConstraints().getCheckConstraints().isEmpty()) {
+			throw new UnsupportedOperationException(
+					"BigQuery does not support CHECK constraints on table " + table.getName());
 		}
 	}
 

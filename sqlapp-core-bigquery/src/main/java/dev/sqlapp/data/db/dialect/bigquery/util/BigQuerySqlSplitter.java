@@ -7,6 +7,7 @@ package dev.sqlapp.data.db.dialect.bigquery.util;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.util.SqlSplitter;
@@ -15,12 +16,18 @@ import dev.sqlapp.util.CommonUtils;
 /**
  * GoogleSQL script splitter for BigQuery.
  * <p>
- * Preserves semicolons inside single/double/triple-quoted string literals,
- * backtick identifiers, {@code --} / {@code #} / {@code /* ... *&#47;} comments,
- * and {@code BEGIN ... END} compound blocks (such as stored procedures).
+ * Preserves semicolons inside single/double/triple-quoted string literals
+ * (including raw {@code r'...'} / {@code R"..."} strings), backtick
+ * identifiers, {@code --} / {@code #} / {@code /* ... *&#47;} comments, and
+ * {@code BEGIN ... END} compound blocks (including nested
+ * {@code IF ... END IF}, {@code LOOP ... END LOOP}, {@code WHILE ... END WHILE},
+ * {@code REPEAT ... END REPEAT}, {@code FOR ... END FOR}, and
+ * {@code CASE ... END} constructs).
  * </p>
  */
 public class BigQuerySqlSplitter extends SqlSplitter {
+
+	private static final Set<String> END_QUALIFIERS = Set.of("IF", "LOOP", "WHILE", "REPEAT", "FOR");
 
 	public BigQuerySqlSplitter(final Dialect dialect) {
 		super(dialect);
@@ -64,44 +71,26 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 				continue;
 			}
 
-			// Triple-quoted strings: """...""" or '''...'''
-			if ((c == '"' || c == '\'') && i + 2 < len && input.charAt(i + 1) == c && input.charAt(i + 2) == c) {
+			// Raw / byte string prefixes: r'...', R"...", rb'...', br'...', b'...', B"..."
+			final int prefixLen = stringPrefixLength(input, i);
+			if (prefixLen > 0) {
+				final String prefix = input.substring(i, i + prefixLen).toLowerCase(Locale.ROOT);
+				final boolean isRaw = prefix.indexOf('r') >= 0;
+				final int quotePos = i + prefixLen;
+				final char q = input.charAt(quotePos);
 				hasCode = true;
-				final int start = i;
-				i += 3;
-				while (i < len) {
-					final char ch = input.charAt(i);
-					if (ch == '\\' && i + 1 < len) {
-						i += 2;
-						continue;
-					}
-					if (ch == c && i + 2 < len && input.charAt(i + 1) == c && input.charAt(i + 2) == c) {
-						i += 3;
-						break;
-					}
-					i++;
-				}
-				current.append(input, start, i);
+				final int endPos = consumeQuoted(input, quotePos, q, !isRaw);
+				current.append(input, i, endPos);
+				i = endPos;
 				continue;
 			}
 
-			// Single/double quoted strings or backtick identifiers
+			// Triple-quoted strings, single/double quoted strings, or backtick identifiers
 			if (c == '\'' || c == '"' || c == '`') {
 				hasCode = true;
-				final int start = i;
-				i++;
-				while (i < len) {
-					final char ch = input.charAt(i);
-					if (ch == '\\' && i + 1 < len) {
-						i += 2;
-						continue;
-					}
-					i++;
-					if (ch == c) {
-						break;
-					}
-				}
-				current.append(input, start, i);
+				final int endPos = consumeQuoted(input, i, c, true);
+				current.append(input, i, endPos);
+				i = endPos;
 				continue;
 			}
 
@@ -122,7 +111,7 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 				continue;
 			}
 
-			// Track BEGIN / CASE ... END depth outside parens
+			// Track BEGIN / CASE ... END depth outside parens, ignoring END IF / END LOOP / etc.
 			if (Character.isLetter(c) || c == '_') {
 				hasCode = true;
 				final int start = i;
@@ -135,7 +124,10 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 					if ("BEGIN".equals(upper) || "CASE".equals(upper)) {
 						blockDepth++;
 					} else if ("END".equals(upper) && blockDepth > 0) {
-						blockDepth--;
+						final String nextWord = peekNextWord(input, i);
+						if (nextWord == null || !END_QUALIFIERS.contains(nextWord)) {
+							blockDepth--;
+						}
 					}
 				}
 				current.append(word);
@@ -166,5 +158,71 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 			results.add(new SplitResult(TextType.SQL, tail));
 		}
 		return results;
+	}
+
+	private static int stringPrefixLength(final String input, final int pos) {
+		if (pos > 0 && (Character.isLetterOrDigit(input.charAt(pos - 1)) || input.charAt(pos - 1) == '_')) {
+			return 0;
+		}
+		final int len = input.length();
+		if (pos + 2 < len) {
+			final char c0 = Character.toLowerCase(input.charAt(pos));
+			final char c1 = Character.toLowerCase(input.charAt(pos + 1));
+			final char q = input.charAt(pos + 2);
+			if (((c0 == 'r' && c1 == 'b') || (c0 == 'b' && c1 == 'r')) && (q == '\'' || q == '"')) {
+				return 2;
+			}
+		}
+		if (pos + 1 < len) {
+			final char c0 = Character.toLowerCase(input.charAt(pos));
+			final char q = input.charAt(pos + 1);
+			if ((c0 == 'r' || c0 == 'b') && (q == '\'' || q == '"')) {
+				return 1;
+			}
+		}
+		return 0;
+	}
+
+	private static int consumeQuoted(final String input, final int quotePos, final char quote,
+			final boolean allowBackslashEscape) {
+		final int len = input.length();
+		final boolean triple = quote != '`' && quotePos + 2 < len && input.charAt(quotePos + 1) == quote
+				&& input.charAt(quotePos + 2) == quote;
+		int i = quotePos + (triple ? 3 : 1);
+		while (i < len) {
+			final char ch = input.charAt(i);
+			if (allowBackslashEscape && ch == '\\' && i + 1 < len) {
+				i += 2;
+				continue;
+			}
+			if (triple) {
+				if (ch == quote && i + 2 < len && input.charAt(i + 1) == quote && input.charAt(i + 2) == quote) {
+					return i + 3;
+				}
+				i++;
+			} else {
+				i++;
+				if (ch == quote) {
+					return i;
+				}
+			}
+		}
+		return len;
+	}
+
+	private static String peekNextWord(final String input, final int from) {
+		final int len = input.length();
+		int i = from;
+		while (i < len && Character.isWhitespace(input.charAt(i))) {
+			i++;
+		}
+		if (i >= len || !(Character.isLetter(input.charAt(i)) || input.charAt(i) == '_')) {
+			return null;
+		}
+		final int start = i;
+		while (i < len && (Character.isLetterOrDigit(input.charAt(i)) || input.charAt(i) == '_')) {
+			i++;
+		}
+		return input.substring(start, i).toUpperCase(Locale.ROOT);
 	}
 }

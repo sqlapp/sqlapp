@@ -46,9 +46,21 @@ public class BigQuerySqlBuilder extends AbstractSqlBuilder<BigQuerySqlBuilder> {
 			final Column element = column.clone();
 			element.setArrayDimension(0);
 			_add("ARRAY<");
-			super.typeDefinition(element);
+			typeDefinition(element);
 			_add(">");
 			return instance();
+		}
+		if (column.getDataType() != null && column.getLength() != null && column.getLength() > 0
+				&& column.getLength() < Long.MAX_VALUE) {
+			if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.VARCHAR
+					|| column.getDataType() == dev.sqlapp.data.db.datatype.DataType.NVARCHAR) {
+				_add("STRING(")._add(column.getLength())._add(")");
+				return instance();
+			}
+			if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.VARBINARY) {
+				_add("BYTES(")._add(column.getLength())._add(")");
+				return instance();
+			}
 		}
 		return super.typeDefinition(column);
 	}

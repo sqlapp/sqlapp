@@ -102,8 +102,10 @@ class BigQueryBulkAndDclTest {
 				.filter(p -> p.supports(dialect))
 				.findFirst()
 				.orElseThrow();
+		final var snapshotExec = snapshot.create(dialect);
 		assertInstanceOf(dev.sqlapp.data.db.dialect.bigquery.bulk.BigQuerySetBasedMigrationSnapshotExecutor.class,
-				snapshot.create(dialect));
+				snapshotExec);
+		assertFalse(snapshotExec.supportsCallerTransactionAtomicity());
 	}
 
 	@Test
@@ -133,5 +135,19 @@ class BigQueryBulkAndDclTest {
 		assertEquals(
 				"DELETE FROM `analytics`.`events` WHERE event_date >= DATE '2026-12-01' AND event_date < DATE '2026-12-02'",
 				ops.get(0).getSqlText());
+
+		final var tsTable = new dev.sqlapp.data.schemas.Table("ts_events").setSchemaName("analytics");
+		tsTable.getSpecifics().put(dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory.PARTITION_BY,
+				"TIMESTAMP_TRUNC(created_at, DAY)");
+		final var tsOps = ddlFactory.dropPartition(tsTable, new dev.sqlapp.data.schemas.Table("20261201"));
+		assertEquals(
+				"DELETE FROM `analytics`.`ts_events` WHERE TIMESTAMP_TRUNC(created_at, DAY) >= TIMESTAMP '2026-12-01 00:00:00+00' AND TIMESTAMP_TRUNC(created_at, DAY) < TIMESTAMP '2026-12-02 00:00:00+00'",
+				tsOps.get(0).getSqlText());
+
+		final var bucketTable = new dev.sqlapp.data.schemas.Table("bucket_events").setSchemaName("analytics");
+		bucketTable.getSpecifics().put(dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory.PARTITION_BY,
+				"RANGE_BUCKET(customer_id, GENERATE_ARRAY(0, 100, 10))");
+		assertThrows(IllegalArgumentException.class,
+				() -> ddlFactory.dropPartition(bucketTable, new dev.sqlapp.data.schemas.Table("0")));
 	}
 }

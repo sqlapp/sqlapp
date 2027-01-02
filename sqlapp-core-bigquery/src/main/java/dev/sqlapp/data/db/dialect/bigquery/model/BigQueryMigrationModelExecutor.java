@@ -111,7 +111,7 @@ public class BigQueryMigrationModelExecutor extends AbstractMigrationModelExecut
 					return new IncrementalState(false, null);
 				}
 				final String tableType = rs.getString(1);
-				if (!"BASE TABLE".equalsIgnoreCase(tableType)) {
+				if (!"BASE TABLE".equalsIgnoreCase(tableType) && !"CLONE".equalsIgnoreCase(tableType)) {
 					return new IncrementalState(true, null);
 				}
 				final String fp = extractFingerprint(rs.getString(2));

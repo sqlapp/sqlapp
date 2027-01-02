@@ -12,11 +12,22 @@ import dev.sqlapp.jdbc.snapshot.AbstractStagingMigrationSnapshotExecutor;
 
 /**
  * BigQuery {@code TEMP TABLE} staging for set-based SCD2 snapshots.
+ * <p>
+ * Requires a BigQuery session-enabled connection ({@code CreateSession=1}) so
+ * the temporary staging table persists across statements. Because staging DDL
+ * and DML cannot preserve a caller-owned transaction,
+ * {@link #supportsCallerTransactionAtomicity()} returns {@code false}.
+ * </p>
  */
 public final class BigQuerySetBasedMigrationSnapshotExecutor extends AbstractStagingMigrationSnapshotExecutor {
 
 	public BigQuerySetBasedMigrationSnapshotExecutor(final Dialect dialect) {
 		super(dialect);
+	}
+
+	@Override
+	public boolean supportsCallerTransactionAtomicity() {
+		return false;
 	}
 
 	@Override

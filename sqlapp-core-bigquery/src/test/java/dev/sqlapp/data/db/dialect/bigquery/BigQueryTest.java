@@ -349,4 +349,57 @@ class BigQueryTest {
 		assertTrue(schemaOps.get(0).getSqlText().contains("ALTER SCHEMA `analytics` SET OPTIONS(description='Updated dataset')"),
 				schemaOps.get(0).getSqlText());
 	}
+
+	@Test
+	void preservesParameterizedStringAndBytesLengthAndRejectsUnsupportedConstraints() {
+		final Column s100 = new Column("code");
+		dialect.setDbType("STRING(100)", null, null, s100);
+		assertEquals("STRING(100)", dialect.createSqlBuilder().typeDefinition(s100).toString());
+
+		final Column b32 = new Column("digest");
+		dialect.setDbType("BYTES(32)", null, null, b32);
+		assertEquals("BYTES(32)", dialect.createSqlBuilder().typeDefinition(b32).toString());
+
+		final Table withCheck = new Table("t_check").setSchemaName("test_ds");
+		withCheck.getColumns().add(new Column("id").setDataType(DataType.BIGINT));
+		withCheck.getConstraints().addCheckConstraint("ck_pos", "id > 0");
+		org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class,
+				() -> dialect.createSqlFactoryRegistry().createSql(withCheck, SqlType.CREATE));
+
+		final Table withUnique = new Table("t_uniq").setSchemaName("test_ds");
+		final Column email = new Column("email").setDataType(DataType.VARCHAR);
+		withUnique.getColumns().add(email);
+		final UniqueConstraint uq = new UniqueConstraint("uq_email", false);
+		uq.getColumns().add(email);
+		withUnique.getConstraints().add(uq);
+		org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class,
+				() -> dialect.createSqlFactoryRegistry().createSql(withUnique, SqlType.CREATE));
+
+		final Table nullableBefore = new Table("t_null").setSchemaName("test_ds");
+		nullableBefore.getColumns().add(new Column("name").setDataType(DataType.VARCHAR).setNotNull(false));
+		final Table notNullAfter = nullableBefore.clone();
+		notNullAfter.getColumns().get("name").setNotNull(true);
+		org.junit.jupiter.api.Assertions.assertThrows(UnsupportedOperationException.class,
+				() -> dialect.createSqlFactoryRegistry().createSql(nullableBefore.diff(notNullAfter)));
+	}
+
+	@Test
+	void splitsProcedureWithEndIfLoopAndRawString() {
+		final String script = """
+				CREATE PROCEDURE `ds`.`p_complex`(IN x INT64)
+				BEGIN
+				  IF x > 0 THEN
+				    SELECT r'trailing\\';
+				  END IF;
+				  LOOP
+				    LEAVE;
+				  END LOOP;
+				END;
+				SELECT 2 AS done;
+				""";
+		final var parts = dialect.createSqlSplitter().parse(script);
+		assertEquals(2, parts.size(), () -> "Unexpected split: " + parts);
+		assertTrue(parts.get(0).getText().contains("END LOOP;"), parts.get(0).getText());
+		assertEquals("SELECT 2 AS done", parts.get(1).getText());
+	}
 }

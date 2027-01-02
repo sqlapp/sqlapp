@@ -130,9 +130,17 @@ public final class BigQueryBulkInsertExecutor extends JdbcBatchBulkInsertExecuto
 						ps.setQueryTimeout(effective.getBulkCopyTimeout());
 					}
 					parameters.setBind(ps);
-					ps.executeUpdate();
+					final int affected = ps.executeUpdate();
+					final java.sql.SQLWarning warning = ps.getWarnings();
+					if (warning != null) {
+						throw new SQLException("BigQuery native INSERT reported a JDBC warning", warning);
+					}
+					if (affected != values.getRows().size()) {
+						throw new SQLException("BigQuery native INSERT row count mismatch: expected "
+								+ values.getRows().size() + ", got " + affected);
+					}
+					total = Math.addExact(total, affected);
 				}
-				total = Math.addExact(total, values.getRows().size());
 			}
 			return total;
 		} catch (SQLException | RuntimeException | Error ex) {

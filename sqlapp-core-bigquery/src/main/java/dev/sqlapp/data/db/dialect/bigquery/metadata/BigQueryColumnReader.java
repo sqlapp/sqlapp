@@ -61,7 +61,7 @@ public class BigQueryColumnReader extends ColumnReader {
 		final StringBuilder sql = new StringBuilder();
 		sql.append("SELECT c.table_catalog, c.table_schema, c.table_name, c.column_name, c.ordinal_position, ")
 				.append("c.is_nullable, c.data_type, c.column_default, c.is_partitioning_column, ")
-				.append("c.clustering_ordinal_position, c.collation_name, p.description ")
+				.append("c.clustering_ordinal_position, c.collation_name, c.is_hidden, c.is_system_defined, p.description ")
 				.append("FROM ").append(columnsView).append(" c ")
 				.append("LEFT JOIN ").append(fieldPathsView).append(" p ")
 				.append("ON c.table_catalog = p.table_catalog ")
@@ -69,7 +69,7 @@ public class BigQueryColumnReader extends ColumnReader {
 				.append("AND c.table_name = p.table_name ")
 				.append("AND c.column_name = p.column_name ")
 				.append("AND p.field_path = c.column_name ")
-				.append("WHERE 1=1");
+				.append("WHERE (c.is_system_defined IS NULL OR c.is_system_defined <> 'YES')");
 		final List<Object> params = new ArrayList<>();
 		BigQueryMetadataSupport.appendInFilter(sql, "c.table_name", tableNames, params);
 		sql.append(" ORDER BY c.table_schema, c.table_name, c.ordinal_position");
@@ -85,6 +85,10 @@ public class BigQueryColumnReader extends ColumnReader {
 					column.setTableName(rs.getString("table_name"));
 					final String nullable = rs.getString("is_nullable");
 					column.setNullable(!"NO".equalsIgnoreCase(nullable));
+					final String hidden = rs.getString("is_hidden");
+					if ("YES".equalsIgnoreCase(hidden)) {
+						column.setHidden(true);
+					}
 					final String dataType = rs.getString("data_type");
 					applyDataType(column, dataType);
 					final String defaultValue = rs.getString("column_default");

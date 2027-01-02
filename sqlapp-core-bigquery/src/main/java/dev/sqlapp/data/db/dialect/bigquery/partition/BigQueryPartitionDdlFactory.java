@@ -100,10 +100,48 @@ public class BigQueryPartitionDdlFactory implements PartitionDdlFactory {
 		} else {
 			throw new IllegalArgumentException("Unsupported BigQuery partition_id format for drop: " + partitionId);
 		}
+		final String upperExpr = expr.trim().toUpperCase(java.util.Locale.ROOT);
+		if (upperExpr.startsWith("RANGE_BUCKET(")) {
+			throw new IllegalArgumentException(
+					"BigQuery range-bucket partitions are not supported by date partition drop: " + expr);
+		}
+		final String literalKind = resolveTemporalKind(parent, expr, upperExpr);
+		final String lowerLiteral = formatTemporalLiteral(literalKind, start);
+		final String upperLiteral = formatTemporalLiteral(literalKind, end);
 		final BigQuerySqlBuilder builder = (BigQuerySqlBuilder) dialect.createSqlBuilder();
 		builder.delete().from().name(parent, true)
-				.space().where().space()._add(expr)._add(" >= DATE '")._add(start.toString())
-				._add("' AND ")._add(expr)._add(" < DATE '")._add(end.toString())._add("'");
+				.space().where().space()._add(expr)._add(" >= ")._add(lowerLiteral)
+				._add(" AND ")._add(expr)._add(" < ")._add(upperLiteral);
 		return List.of(new SqlOperation(builder.toString(), SqlType.DROP_PARTITION, partition));
+	}
+
+	private String resolveTemporalKind(final Table parent, final String expr, final String upperExpr) {
+		if (upperExpr.startsWith("TIMESTAMP_TRUNC(")) {
+			return "TIMESTAMP";
+		}
+		if (upperExpr.startsWith("DATETIME_TRUNC(")) {
+			return "DATETIME";
+		}
+		if (upperExpr.startsWith("DATE(") || upperExpr.startsWith("DATE_TRUNC(")) {
+			return "DATE";
+		}
+		final String unquoted = dialect.unquote(expr.trim());
+		final var col = parent.getColumns().get(unquoted);
+		if (col != null && col.getDataType() != null) {
+			return switch (col.getDataType()) {
+			case TIMESTAMP, TIMESTAMP_WITH_TIMEZONE -> "TIMESTAMP";
+			case DATETIME -> "DATETIME";
+			default -> "DATE";
+			};
+		}
+		return "DATE";
+	}
+
+	private static String formatTemporalLiteral(final String kind, final LocalDate date) {
+		return switch (kind) {
+		case "TIMESTAMP" -> "TIMESTAMP '" + date + " 00:00:00+00'";
+		case "DATETIME" -> "DATETIME '" + date + " 00:00:00'";
+		default -> "DATE '" + date + "'";
+		};
 	}
 }

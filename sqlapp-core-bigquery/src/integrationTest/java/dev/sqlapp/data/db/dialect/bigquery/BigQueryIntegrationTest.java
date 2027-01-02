@@ -79,6 +79,8 @@ class BigQueryIntegrationTest {
 		final String modelViewName = "sqlapp_it_m_vw_" + suffix;
 		final String mvName = "sqlapp_it_mv_" + suffix;
 		final String stageName = "sqlapp_it_stage_" + suffix;
+		final String compParentName = "sqlapp_it_cp_" + suffix;
+		final String compChildName = "sqlapp_it_cc_" + suffix;
 
 		try (Connection conn = openConnection()) {
 			final Dialect resolved = DialectResolver.getInstance().getDialect(conn);
@@ -145,6 +147,12 @@ class BigQueryIntegrationTest {
 					st.execute("CREATE MATERIALIZED VIEW `" + dataset + "`.`" + mvName
 							+ "` OPTIONS(description='Child count MV') AS SELECT parent_id, COUNT(*) AS cnt FROM `"
 							+ dataset + "`.`" + childName + "` GROUP BY parent_id");
+					st.execute("CREATE TABLE `" + dataset + "`.`" + compParentName
+							+ "` (z_tenant INT64 NOT NULL, a_item STRING(64) NOT NULL, PRIMARY KEY (z_tenant, a_item) NOT ENFORCED)");
+					st.execute("CREATE TABLE `" + dataset + "`.`" + compChildName
+							+ "` (id INT64 NOT NULL, ref_tenant INT64, ref_item STRING(64), "
+							+ "CONSTRAINT fk_comp FOREIGN KEY (ref_tenant, ref_item) REFERENCES `" + dataset + "`.`"
+							+ compParentName + "` (z_tenant, a_item) NOT ENFORCED)");
 				}
 
 				// Verify ALTER VIEW generated from schema diff on live BigQuery
@@ -203,6 +211,21 @@ class BigQueryIntegrationTest {
 				assertEquals("Child count MV", readMv.getRemarks());
 				assertFalse(readMv.getDefinition().isEmpty());
 
+				// Verify composite FK 1-to-1 column pairing (no Cartesian multiplication) and STRING(64) length
+				final Table readCompParent = readSchema.getTables().get(compParentName);
+				assertNotNull(readCompParent);
+				assertEquals(64L, readCompParent.getColumns().get("a_item").getLength());
+				final Table readCompChild = readSchema.getTables().get(compChildName);
+				assertNotNull(readCompChild);
+				assertEquals(1, readCompChild.getConstraints().getForeignKeyConstraints().size());
+				final var compFk = readCompChild.getConstraints().getForeignKeyConstraints().get(0);
+				assertEquals(2, compFk.getColumns().size());
+				assertEquals("ref_tenant", compFk.getColumns().get(0).getName());
+				assertEquals("ref_item", compFk.getColumns().get(1).getName());
+				assertEquals(2, compFk.getRelatedColumns().size());
+				assertEquals("z_tenant", compFk.getRelatedColumns().get(0).getName());
+				assertEquals("a_item", compFk.getRelatedColumns().get(1).getName());
+
 				final var readFn = readSchema.getFunctions().get(funcName);
 				assertNotNull(readFn, "Expected function " + funcName);
 				assertEquals(2, readFn.getArguments().size());
@@ -252,6 +275,8 @@ class BigQueryIntegrationTest {
 				pubProvider.dropStage(conn, stageTbl, expectedStage.objectId());
 			} finally {
 				try (Statement st = conn.createStatement()) {
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + compChildName + "`");
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + compParentName + "`");
 					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + stageName + "`");
 					st.execute("DROP MATERIALIZED VIEW IF EXISTS `" + dataset + "`.`" + mvName + "`");
 					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + modelViewName + "`");
