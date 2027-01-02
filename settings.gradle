@@ -27,6 +27,7 @@ include(
 , 'sqlapp-core'
 , 'sqlapp-command'
 , 'sqlapp-gradle-plugin'
+, 'sqlapp-maven-plugin'
 , 'sqlapp-core-test'
 , 'sqlapp-core-db2'
 , 'sqlapp-core-db2-zos'

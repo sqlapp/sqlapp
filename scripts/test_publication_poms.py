@@ -55,6 +55,7 @@ class PublicationPomTest(unittest.TestCase):
         for module, publication in (
             ("sqlapp-gradle-plugin", "pluginMaven"),
             ("sqlapp-gradle-plugin", "sqlappPluginPluginMarkerMaven"),
+            ("sqlapp-maven-plugin", "mavenJava"),
             ("sqlapp-core", "mavenJava"),
             ("sqlapp-core-databricks", "mavenJava"),
             ("sqlapp-bom", "mavenBom"),
@@ -108,6 +109,14 @@ class PublicationPomTest(unittest.TestCase):
             for constraint in constraints:
                 self.assertEqual("dev.sqlapp", constraint["group"])
                 self.assertEqual(version, constraint["version"]["requires"])
+
+    def test_maven_plugin_has_plugin_packaging(self):
+        document = pom("sqlapp-maven-plugin", "mavenJava")
+        self.assertEqual("maven-plugin", document.findtext("m:packaging", namespaces=NS))
+        dependencies = {item.findtext("m:artifactId", namespaces=NS)
+                        for item in document.findall("m:dependencies/m:dependency", NS)}
+        self.assertIn("sqlapp-command", dependencies)
+        self.assertNotIn("maven-plugin-api", dependencies)
 
     def test_marker_points_to_plugin(self):
         plugin = pom("sqlapp-gradle-plugin", "pluginMaven")

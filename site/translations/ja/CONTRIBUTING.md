@@ -9,6 +9,7 @@ sqlappはJavaとGradleによるマルチプロジェクトのデータベース�
 - sqlapp-core: 共通DBモデル、JDBCアクセス、メタデータ抽象化、SQL生成基盤、共通ユーティリティ。
 - sqlapp-command: ドキュメント、移行、データ転送、スキーマ同期、テストデータ生成のコマンド。
 - sqlapp-gradle-plugin: sqlapp-commandを呼び出すGradleタスク。
+- sqlapp-maven-plugin: sqlapp-commandを呼び出す少数のMavenゴール。
 - sqlapp-core-{db}: DB固有のDialect実装。
 - sqlapp-elk-svg: ELKによるSVG ER図生成。
 

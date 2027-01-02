@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Maintained by hand. PluginDescriptorTest checks it against the fields of the goals. -->
+<plugin>
+  <name>sqlapp-maven-plugin</name>
+  <description>Exports Schema XML and generates HTML database documentation.</description>
+  <groupId>dev.sqlapp</groupId>
+  <artifactId>sqlapp-maven-plugin</artifactId>
+  <version>@version@</version>
+  <goalPrefix>sqlapp</goalPrefix>
+  <isolatedRealm>false</isolatedRealm>
+  <inheritedByDefault>true</inheritedByDefault>
+  <requiredJavaVersion>25</requiredJavaVersion>
+  <requiredMavenVersion>3.9</requiredMavenVersion>
+  <mojos>
+    <mojo>
+      <goal>exportSchemaXml</goal>
+      <description>Reads the structure of a database and writes it as Schema XML.</description>
+      <requiresProject>true</requiresProject>
+      <requiresOnline>false</requiresOnline>
+      <inheritedByDefault>true</inheritedByDefault>
+      <implementation>dev.sqlapp.maven.ExportSchemaXmlMojo</implementation>
+      <language>java</language>
+      <instantiationStrategy>per-lookup</instantiationStrategy>
+      <executionStrategy>once-per-session</executionStrategy>
+      <threadSafe>false</threadSafe>
+      <parameters>
+        <parameter>
+          <name>skip</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Skips the goal.</description>
+        </parameter>
+        <parameter>
+          <name>dataSourceFiles</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Connection settings files (.yaml, .yml, .properties, .json or .xml) with HikariCP names. A later file overrides an earlier one, and the other parameters override the files.</description>
+        </parameter>
+        <parameter>
+          <name>jdbcUrl</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>JDBC URL of the database. Required unless dataSourceFiles has it.</description>
+        </parameter>
+        <parameter>
+          <name>username</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Database user.</description>
+        </parameter>
+        <parameter>
+          <name>password</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Database password. Prefer passwordEnv: Maven writes this value to its debug output (-X).</description>
+        </parameter>
+        <parameter>
+          <name>passwordEnv</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Name of the environment variable that holds the password. Not used when password is set.</description>
+        </parameter>
+        <parameter>
+          <name>driverClassName</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>JDBC driver class. Normally found from the JDBC URL.</description>
+        </parameter>
+        <parameter>
+          <name>target</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Object type to read, for example catalog, schemas or tables.</description>
+        </parameter>
+        <parameter>
+          <name>outputDirectory</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Directory of the Schema XML file.</description>
+        </parameter>
+        <parameter>
+          <name>outputFileName</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>File name. By default the target with a capital first letter, such as Catalog.xml.</description>
+        </parameter>
+        <parameter>
+          <name>includeSchemas</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Schemas to read. All when empty.</description>
+        </parameter>
+        <parameter>
+          <name>excludeSchemas</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Schemas to leave out.</description>
+        </parameter>
+        <parameter>
+          <name>includeTables</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Tables to read. All when empty.</description>
+        </parameter>
+        <parameter>
+          <name>excludeTables</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Tables to leave out.</description>
+        </parameter>
+        <parameter>
+          <name>onlyCurrentSchema</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Reads only the current schema of the connection.</description>
+        </parameter>
+        <parameter>
+          <name>dumpRows</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Also writes the table rows to the XML file.</description>
+        </parameter>
+        <parameter>
+          <name>includeRowDumpTables</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Tables whose rows are written when dumpRows is true. All when empty.</description>
+        </parameter>
+        <parameter>
+          <name>excludeRowDumpTables</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Tables whose rows are not written.</description>
+        </parameter>
+      </parameters>
+      <configuration>
+        <skip implementation="boolean" default-value="false">${sqlapp.skip}</skip>
+        <dataSourceFiles implementation="java.util.List">${sqlapp.dataSourceFiles}</dataSourceFiles>
+        <jdbcUrl implementation="java.lang.String">${sqlapp.jdbcUrl}</jdbcUrl>
+        <username implementation="java.lang.String">${sqlapp.username}</username>
+        <password implementation="java.lang.String">${sqlapp.password}</password>
+        <passwordEnv implementation="java.lang.String">${sqlapp.passwordEnv}</passwordEnv>
+        <driverClassName implementation="java.lang.String">${sqlapp.driverClassName}</driverClassName>
+        <target implementation="java.lang.String" default-value="catalog">${sqlapp.target}</target>
+        <outputDirectory implementation="java.io.File" default-value="${project.build.directory}/sqlapp">${sqlapp.schemaDirectory}</outputDirectory>
+        <outputFileName implementation="java.lang.String">${sqlapp.outputFileName}</outputFileName>
+        <includeSchemas implementation="java.util.List">${sqlapp.includeSchemas}</includeSchemas>
+        <excludeSchemas implementation="java.util.List">${sqlapp.excludeSchemas}</excludeSchemas>
+        <includeTables implementation="java.util.List">${sqlapp.includeTables}</includeTables>
+        <excludeTables implementation="java.util.List">${sqlapp.excludeTables}</excludeTables>
+        <onlyCurrentSchema implementation="boolean" default-value="false">${sqlapp.onlyCurrentSchema}</onlyCurrentSchema>
+        <dumpRows implementation="boolean" default-value="false">${sqlapp.dumpRows}</dumpRows>
+        <includeRowDumpTables implementation="java.util.List">${sqlapp.includeRowDumpTables}</includeRowDumpTables>
+        <excludeRowDumpTables implementation="java.util.List">${sqlapp.excludeRowDumpTables}</excludeRowDumpTables>
+      </configuration>
+    </mojo>
+    <mojo>
+      <goal>generateHtmlDocs</goal>
+      <description>Generates HTML documentation and ER diagrams from Schema XML. Needs no database connection.</description>
+      <requiresProject>false</requiresProject>
+      <requiresOnline>false</requiresOnline>
+      <inheritedByDefault>true</inheritedByDefault>
+      <implementation>dev.sqlapp.maven.GenerateHtmlDocsMojo</implementation>
+      <language>java</language>
+      <instantiationStrategy>per-lookup</instantiationStrategy>
+      <executionStrategy>once-per-session</executionStrategy>
+      <threadSafe>false</threadSafe>
+      <parameters>
+        <parameter>
+          <name>skip</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Skips the goal.</description>
+        </parameter>
+        <parameter>
+          <name>targetFile</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Schema XML file to document.</description>
+        </parameter>
+        <parameter>
+          <name>outputDirectory</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Directory of the HTML files.</description>
+        </parameter>
+        <parameter>
+          <name>locale</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Language tag of the headings and labels, for example en or ja. Normally the locale of the JVM.</description>
+        </parameter>
+        <parameter>
+          <name>viewpointsFile</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>YAML file with schema viewpoints.</description>
+        </parameter>
+        <parameter>
+          <name>viewpointId</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Viewpoint to document. All viewpoints of the file when empty.</description>
+        </parameter>
+        <parameter>
+          <name>dictionaryFileDirectory</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Directory with dictionary files for display names and remarks.</description>
+        </parameter>
+        <parameter>
+          <name>foreignKeyDefinitionDirectory</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Directory with virtual foreign key definitions.</description>
+        </parameter>
+      </parameters>
+      <configuration>
+        <skip implementation="boolean" default-value="false">${sqlapp.skip}</skip>
+        <targetFile implementation="java.io.File" default-value="${project.build.directory}/sqlapp/Catalog.xml">${sqlapp.targetFile}</targetFile>
+        <outputDirectory implementation="java.io.File" default-value="${project.build.directory}/sqlapp/html">${sqlapp.htmlDirectory}</outputDirectory>
+        <locale implementation="java.lang.String">${sqlapp.locale}</locale>
+        <viewpointsFile implementation="java.io.File">${sqlapp.viewpointsFile}</viewpointsFile>
+        <viewpointId implementation="java.lang.String">${sqlapp.viewpointId}</viewpointId>
+        <dictionaryFileDirectory implementation="java.io.File">${sqlapp.dictionaryFileDirectory}</dictionaryFileDirectory>
+        <foreignKeyDefinitionDirectory implementation="java.io.File">${sqlapp.foreignKeyDefinitionDirectory}</foreignKeyDefinitionDirectory>
+      </configuration>
+    </mojo>
+  </mojos>
+</plugin>

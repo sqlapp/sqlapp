@@ -38,7 +38,7 @@ sqlapp は、Maven グループ `dev.sqlapp` で、用途ごとに分かれた�
 
 ソースと Javadoc アーカイブは添付ファイルであり、実行時に必要な依存関係ではありません。 IDE は通常、オンデマンドでそれらをダウンロードします。通常の JAR は、Dialectとプロバイダーの検出に使用される `META-INF/services` リソースを保持します。
 
-リポジトリのセントラル ポータルの集約には、`sqlapp-bom`、コア、コマンド、`sqlapp-jdbc` とその Spring モジュール、テスト サポート、データベース Dialect、レンダラー、および `sqlapp-gradle-plugin` が含まれます。内部の `sqlapp-core-dialect-test` 統合プロジェクトは意図的に除外されています。
+リポジトリのセントラル ポータルの集約には、`sqlapp-bom`、コア、コマンド、`sqlapp-jdbc` とその Spring モジュール、テスト サポート、データベース Dialect、レンダラー、`sqlapp-gradle-plugin`、および `sqlapp-maven-plugin` が含まれます。内部の `sqlapp-core-dialect-test` 統合プロジェクトは意図的に除外されています。
 
 ### BOMでバージョンを揃える {#align-versions-with-the-bom}
 
@@ -183,6 +183,7 @@ dependencies {
  | `sqlapp-jdbc-spring` | `sqlapp-jdbc` 用の Spring トランザクションと例外変換 | `sqlapp-jdbc` | 
  | `sqlapp-jdbc-spring-boot-starter` | クライアントの Spring Boot 自動構成 | `sqlapp-jdbc-spring` | 
  | `sqlapp-gradle-plugin` | ID `dev.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます |
+ | `sqlapp-maven-plugin` | Schema XML の書き出しと HTML ドキュメント生成を行う [Maven ゴール](getting-started/maven.md) | `sqlapp-command`; Dialectはプラグインの依存関係として追加 |
  | `sqlapp-elk-svg` | 現在の ELK ベースの SVG ER レンダラー | `sqlapp-core` | 
  | `sqlapp-testdata` | データ生成で使う氏名や住所などの任意データ | `sqlapp-command` |
  | `sqlapp-core-test` | 共有テストフィクスチャとユーティリティ | `sqlapp-core` | 
