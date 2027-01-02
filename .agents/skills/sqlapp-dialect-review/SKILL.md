@@ -44,7 +44,7 @@ requirement for every Dialect.
 | Domain | Minimum questions to answer from the actual implementation |
 | --- | --- |
 | A. Versioning and flags | Which engine/driver versions resolve to which Dialect? Are feature introductions, inherited defaults, and SQL factories consistent at version boundaries? |
-| B. Type registration | Are native names/aliases, fixed vs variable lengths, precision/scale, unsigned/signed types, native-to-model and model-to-native conversion covered? Does an unsupported type silently become `OTHER`? |
+| B. Type registration | Are native names/aliases, unbounded vs parameterized lengths/precision/scale, composite/nested types (`ARRAY`, `STRUCT`, `RANGE`, etc.), unsigned/signed types, native-to-model and model-to-native conversion covered? Does an unsupported type silently become `OTHER`, or does shared `sqlapp-core` normalization / default precision corrupt the recreated DDL? |
 | C. JDBC read/bind/convert | Are values preserved across read → sqlapp model → write/bind? Consider null, noncanonical values, time units, fractional values, binary/bit, identity, enum, and platform-specific types. |
 | D. Metadata and schema | Do readers preserve defaults, hidden/generated/identity properties, next values, sizes, constraints, ordering, and object definitions through model → DDL recreation? |
 | E. DDL and schema change | Are CREATE/ALTER/DROP, indexes, constraints, partition changes, dependencies, no-op, increase/decrease, and reverse operations valid and lossless? |
@@ -63,7 +63,7 @@ If a domain does not apply, mark `n/a` and explain why. If it applies but is not
 Trace critical end-to-end invariants and try small, observable counterexamples:
 
 - **Preserve values:** DB value → JDBC read → sqlapp value → conversion/serialization → bind/write → value. Include units, magnitude, null, sign, fractional precision, out-of-range/noncanonical inputs, and character/binary semantics where supported.
-- **Preserve schema:** DB metadata → sqlapp schema/model → generated DDL → recreated metadata. Include length, precision, identity state, hidden/generated attributes, partition values, defaults, keys, and constraints.
+- **Preserve schema:** DB metadata → sqlapp schema/model → generated `CREATE` DDL → recreated metadata → `diff()` / generated `ALTER` DDL → re-read metadata across every supported data-type family (unbounded vs parameterized scalars, `ARRAY`/`STRUCT`/`RANGE`/composite types, temporal/interval/JSON/spatial). Check length, precision/scale (no invented defaults for unbounded types), composite-type whitespace/syntax preservation against `sqlapp-core` normalization, catalog-vs-DDL nullability/modifier asymmetries (for example types reported as non-nullable in catalog that forbid `NOT NULL` or `ALTER COLUMN DROP/SET NOT NULL` in DDL), identity state, hidden/generated attributes, partition values, defaults, keys, and constraints.
 - **Generate valid SQL:** Inspect the factory *and* its capability flag; compare output to the selected DB version. Test representative boundary cases such as empty collections, no mutable columns, renames, and both directions of a structural change.
 - **Surface failures:** Check whether load/batch warnings, count differences, data coercion, ignored rows, and cleanup/rollback failures propagate to callers instead of being treated as success.
 - **Respect supported versions:** Check both sides of claimed version boundaries, especially when a base class supplies behavior to older engines.

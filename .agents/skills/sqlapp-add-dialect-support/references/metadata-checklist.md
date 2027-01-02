@@ -19,6 +19,15 @@ DDL. A generated-SQL test does not establish that a real DB accepts the SQL.
   mapping paths. Test explicit and omitted dimensions, zero scale, multibyte
   length and relevant supported boundaries. Verify the recreated type, not just
   the intermediate metadata value.
+- Verify per-data-type round-trips (`metadata -> CREATE -> re-read -> diff()/ALTER`)
+  across all supported type families, including unbounded vs parameterized scalars
+  and composite/nested types (`ARRAY<...>`, `STRUCT<...>`, `RANGE<...>`, etc.).
+  Ensure `DbDataType` default precision/scale are not silently emitted for
+  unbounded types, that `Column.setDataTypeName` normalization does not strip
+  required whitespace/syntax from composite types, and that catalog-vs-DDL
+  nullability or modifier asymmetries (such as catalog-reported `NOT NULL` on
+  `ARRAY` columns where DDL rejects `NOT NULL` or `ALTER COLUMN DROP/SET NOT NULL`)
+  do not break `CREATE`, `ALTER`, or no-op `diff()`.
 
 ## Routine identity and argument order
 
