@@ -378,4 +378,10 @@ public class Vertica extends Dialect {
 	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
 		return true;
 	}
+
+	/** Slow query report from the request history of the Data Collector. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.vertica.slowquery.VerticaSlowQueryReader();
+	}
 }

@@ -53,7 +53,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SAP ASE | 26 | 5 | 12 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
-| Vertica | 24 | 5 | 5 | 16 | 0 |
+| Vertica | 25 | 5 | 4 | 16 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
@@ -371,7 +371,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
-| Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
+| Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | OK |
 | ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | OK |
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
@@ -420,6 +420,8 @@ EDB EPAS の同じ項目（索引メンテナンスとスロークエリレポ�
 14.18、15.13、16.9、17.5 で実行したうえで、2027-01-01 に `OK` へ更新しました。公開イメージが見つからない
 EPAS 18 では、索引メンテナンスとスロークエリレポートを有効にしていません。quay.io の公開イメージは
 廃止予定で、EnterpriseDB Limited Use License の対象です。
+
+Vertica のスロークエリレポートは `OK` です。Data Collector のリクエスト履歴から集計します。25.1 で検証しました。[要件](../gradle-plugin/slow-query-report.md#vertica-requirements)を参照してください。
 
 スロークエリレポートは、Db2 11.5.8、12.1.5 と HANA express 2.00.088 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)と
 SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にしていません。openGauss も、5.0.0、6.0.0、7.0.0-RC3 で実行したうえで、同じ日に更新しました。

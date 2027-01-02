@@ -42,6 +42,8 @@ Supported databases:
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
+- **Vertica** (the request history of the Data Collector, `dc_requests_issued` and
+  `dc_requests_completed`, tested on 25.1). See [Vertica requirements](#vertica-requirements).
 - **TiDB 7.5 LTS and later 7.x/8.x** (completed cluster statement-summary history for the selected database). See [TiDB requirements](#tidb-requirements).
 
 The design specification is in
@@ -100,7 +102,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB and CockroachDB). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB, CockroachDB and Vertica). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -204,6 +206,7 @@ the database:
 | SAP HANA | `STATEMENT_HASH` |
 | openGauss | `unique_sql_id` |
 | H2 | Fingerprint of the text without literals |
+| Vertica | `digest` |
 
 On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown, and
 `schema`, the schema that parsed the statement. On SAP HANA `schema` is the current schema
@@ -402,6 +405,21 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
 - No privilege is needed to read the statistics. They cover all users of the database.
 - H2 records no CPU time and no reads, and no start of the period. Failed executions are not counted.
 
+## Vertica requirements
+
+- The report adds up the requests that **completed in the window** and have the same `digest`.
+  Vertica gives the same digest to requests that differ only in literals.
+- Connect as `dbadmin` or enable the role `SYSMONITOR`, for example with
+  `ALTER USER report_user DEFAULT ROLE SYSMONITOR` after granting it. Otherwise only the
+  requests of the user itself are visible and the report is marked incomplete.
+- COPY, DDL and requests that could not be planned have no digest. They are not listed; the
+  report is marked incomplete and tells their number and time.
+- The Data Collector keeps a limited amount of history. When it has dropped requests of the
+  window, the report is marked incomplete. Raise the retention of `RequestsIssued` and
+  `RequestsCompleted` with `SET_DATA_COLLECTOR_POLICY`.
+- The time includes waiting in a resource pool. CPU time and reads are not read.
+- A version that records no `digest` fails with a message that says so.
+
 ## SQL Server requirements
 
 - Query Store must be enabled (`READ_WRITE` or `READ_ONLY`). When it is `OFF`,
@@ -469,5 +487,5 @@ Query Store is `READ_ONLY` or the
 requested window starts before the oldest interval, modules cannot be resolved
 (dropped or missing `VIEW DEFINITION`), the Oracle database is a cluster,
 Db2 ran statements without metrics, the SAP HANA user lacks `CATALOG READ`,
-the statement statistics of openGauss are full, those of H2 have 100 or more entries, or any statement text is withheld
+the statement statistics of openGauss are full, those of H2 have 100 or more entries, Vertica hides, lacks or has dropped requests, or any statement text is withheld
 (`DISCARDED`, `ENCRYPTED`, `RESTRICTED`, `NOT_MASKABLE`).

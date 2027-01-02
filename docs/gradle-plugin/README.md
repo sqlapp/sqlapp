@@ -70,7 +70,7 @@ use a plugin release that contains the tasks you need.
 | [Statistics maintenance](statistics-maintenance.md) | Planned updates of stale optimizer statistics on SQL Server, PostgreSQL, Oracle and Db2 under the shared maintenance workflow |
 | [Database health check](database-health.md) | Read-only check of a live PostgreSQL, SQL Server, MySQL, MariaDB or Oracle database for sequences running out, unusable indexes, unvalidated constraints and transaction ID wraparound |
 | [Index usage report](index-usage.md) | Read-only report of duplicate, redundant and unused indexes of a live PostgreSQL, SQL Server, MySQL, MariaDB or Oracle database |
-| [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements`, MySQL and MariaDB statement digests, the Oracle shared pool, the Db2 package cache, the SAP HANA plan cache, openGauss unique SQL, H2 query statistics, the ClickHouse query log and SQL Server Query Store |
+| [Slow query report](slow-query-report.md) | Read-only JSON and HTML slow query reports from PostgreSQL `pg_stat_statements`, MySQL and MariaDB statement digests, the Oracle shared pool, the Db2 package cache, the SAP HANA plan cache, openGauss unique SQL, H2 query statistics, the ClickHouse query log, the Vertica request history and SQL Server Query Store |
 
 ## Applying the plugin
 

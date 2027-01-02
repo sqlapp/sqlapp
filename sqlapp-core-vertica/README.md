@@ -720,6 +720,15 @@ rewrites the containers without deleted rows. Vertica purges only rows deleted b
 ancient history mark and reports an error while the mark is at epoch 0. sqlapp does not
 move the mark, because that ends the access to older snapshots.
 
+## Slow query report
+
+`reportSlowQueries` and `createSlowQueryReader()` add up the request history of the Data
+Collector by digest. See the
+[requirements](../docs/gradle-plugin/slow-query-report.md#vertica-requirements).
+
+On 2027-01-02 `VerticaSlowQueryDockerTest` passed on 25.1 on one node: literals, a failed
+request, truncation, a short window, and a user with and without `SYSMONITOR`.
+
 ## Key counters
 
 After a transfer the sequence of an `IDENTITY` column and the sequences that column

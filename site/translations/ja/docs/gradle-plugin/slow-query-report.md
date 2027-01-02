@@ -37,6 +37,8 @@
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
 
+- **Vertica**(Data Collector のリクエスト履歴 `dc_requests_issued` と `dc_requests_completed`。
+  25.1 で試験済み)。[Vertica の要件](#vertica-requirements)を参照してください。
 - **TiDB 7.5 LTS 以降の 7.x/8.x**（選択中のデータベースの、クラスター全体の文サマリー履歴の完了区間）。[TiDB の要件](#tidb-requirements)を参照してください。
 
 設計仕様は[遅いクエリのレポート](../development/slow-query-report.md)にあります。
@@ -87,7 +89,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB、Vertica)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -177,6 +179,7 @@ JSON と HTML のレポートには、データベースで文を調べるため
 | SAP HANA | `STATEMENT_HASH` |
 | openGauss | `unique_sql_id` |
 | H2 | リテラルを除いたテキストのフィンガープリント |
+| Vertica | `digest` |
 
 Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を解析したスキーマを `schema` として示します。SAP HANA の
 `schema` は文のカレントスキーマで、すべてのユーザーで同じだった場合に示します。JSON レポートには `textFingerprint` も
@@ -343,6 +346,19 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 - 統計の読み取りに権限は不要です。データベースのすべてのユーザーが対象です。
 - H2 は CPU 時間、読み取り量、期間の開始を記録しません。失敗した実行は数えません。
 
+## Vertica の要件 {#vertica-requirements}
+
+- **期間内に完了した**リクエストを、同じ `digest` ごとに集計します。リテラルだけが違うリクエストには、Vertica が
+  同じ値を付けます。
+- `dbadmin` で接続するか、ロール `SYSMONITOR` を有効にしてください。付与したうえで、たとえば
+  `ALTER USER report_user DEFAULT ROLE SYSMONITOR` を実行します。有効でないと自分のリクエストしか見えず、
+  レポートは不完全になります。
+- COPY、DDL、計画できなかったリクエストには値がありません。一覧には出さず、件数と時間を示してレポートを不完全とします。
+- Data Collector が残す履歴には上限があります。期間内のリクエストが破棄されていると、レポートは不完全になります。
+  `SET_DATA_COLLECTOR_POLICY` で `RequestsIssued` と `RequestsCompleted` の保存量を増やしてください。
+- 時間にはリソースプールでの待ち時間を含みます。CPU 時間と読み取り量は取得しません。
+- `digest` を記録しないバージョンでは、その旨のメッセージで失敗します。
+
 ## SQL Server の要件 {#sql-server-requirements}
 
 - クエリストアが有効(`READ_WRITE` または `READ_ONLY`)である必要があります。`OFF` のときはタスクが失敗し、
@@ -396,5 +412,5 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
 読めなかった。MySQL か MariaDB のダイジェストのテーブルがいっぱいである。そこでサーバー側のプリペアド文を実行した。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
 解決できない(削除済み、または `VIEW DEFINITION` がない)。Oracle のデータベースがクラスターである。
-Db2 でメトリックのない実行があった。SAP HANA のユーザーに `CATALOG READ` がない。openGauss の文の統計がいっぱいである。H2 の文の統計が 100 件以上ある。文のテキストを出力できない(`DISCARDED`、
+Db2 でメトリックのない実行があった。SAP HANA のユーザーに `CATALOG READ` がない。openGauss の文の統計がいっぱいである。H2 の文の統計が 100 件以上ある。Vertica で見えない、値がない、または破棄されたリクエストがある。文のテキストを出力できない(`DISCARDED`、
 `ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。
