@@ -45,12 +45,18 @@ User ALTER は User.defaultSchemaName にも対応し、リーダーは空でな
 HOST の自動取得は引き続き対象外です。24.8.14.39 では system.users.host_names_like に設定済みの LIKE が現れません。
 認証情報は取得しません。既存の共通 API は変更していません。
 
+TABLE ENGINE と NAMED COLLECTION の権限は、ObjectPrivilege による名前付き対象と明示的な全対象に対応しました。
+リーダーは対象名を objectName と clickhouse.access_object に保持し、スキーマは設定しません。
+24.8 の対象名は一括 SHOW GRANTS で補完します。対象名が空または欠けた旧エクスポートは全対象として再実行せず、再取得してください。
+正確な対象名と部分 REVOKE を XML で保持します。カタログの空の access_object は、null の objectName と clickhouse.table_wildcard=1 に正規化します。
+共通 API・XML 構造は変更しませんが、これらの権限のメタデータ上の識別と生成 SQL が修正されます。
+
 ClickHouse のカタログはロール、ユーザー識別情報、デフォルトロール方針、所属、明示的な権限とサーバー設定を取得します。
 認証・接続元・アカウント設定の完全な再作成情報は取得しないため、識別情報だけのユーザーを Catalog CREATE で再作成することは拒否します。
 ターゲットの User を明示的に作り、User.setPassword で別途パスワードを指定してください。新規ユーザーのデフォルトロールは NONE です。
 ClickHouseDefaultRoles は NONE、固定リスト、ALL、ALL EXCEPT を表し、既存ユーザーには明示的な User ALTER で適用します。
 完全な Catalog CREATE では全所属の付与後にユーザーごとの選択を一度だけ適用します。単独の default=true の所属からは一覧を推測しません。
-24.10 以降は ClickHouse2410 に解決され、接頭辞権限を生成します。24.8–24.9、曖昧な対象、引数付き・廃止済み権限は引き続き拒否します。
+24.10 以降は ClickHouse2410 に解決され、接頭辞権限を生成します。24.8–24.9、曖昧な対象、その他の引数付き・廃止済み権限は引き続き拒否します。
 MASKED のレポートには安全にマスクした SELECT/WITH 本文が現れるようになります。INSERT 本体や不確かな構文は非表示です。
 既存の共通 API と Schema XML 構造は変更していません。デフォルトロール方針は Dialect 固有の specifics に保持します。
 [対応範囲と制限](../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps)を参照してください。

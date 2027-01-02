@@ -54,6 +54,15 @@ default roles may be separate non-atomic operations. HOST is still not exported:
 24.8.14.39 omits configured LIKE values from system.users.host_names_like.
 No authentication material is fetched. Existing shared APIs are unchanged.
 
+TABLE ENGINE and NAMED COLLECTION privileges now support named targets and
+explicit all-target scopes through ObjectPrivilege. The reader stores the target
+in objectName and clickhouse.access_object, with no schema; 24.8 targets are
+recovered by batched SHOW GRANTS. Old exports with empty/missing targets must be
+re-exported, not replayed as all-target grants. Exact targets and partial REVOKE
+survive XML. An empty catalog access_object is normalized to a null objectName
+and clickhouse.table_wildcard=1. Shared API/XML structure is unchanged; metadata
+identity and generated SQL for these access objects are corrected.
+
 ClickHouse catalogs now read roles, user identity/default-role policy, memberships,
 explicit privileges and server settings. Authentication, host and full account
 policies are not exported, so Catalog CREATE still refuses identity-only users.
@@ -63,7 +72,7 @@ a fixed list, ALL or ALL EXCEPT and applies through explicit User ALTER.
 Complete Catalog CREATE applies selections once per user after all grants;
 a single default=true membership does not infer the list. Versions 24.10+ now
 resolve to ClickHouse2410 for prefix generation. 24.8–24.9, ambiguous scopes and
-parameterized/obsolete grants still fail. MASKED reports now show safely masked
+other parameterized/obsolete grants still fail. MASKED reports now show safely masked
 SELECT/WITH text; INSERT payloads and uncertain syntax stay hidden. Existing
 common APIs and Schema XML structure are unchanged; default-role policy uses
 dialect-owned specifics.

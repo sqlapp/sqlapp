@@ -216,7 +216,32 @@ syntax exists. Batched SHOW GRANTS (up to 256 principals per request) detects it
 without N+1 queries. From target 24.10, generation preserves database-prefix
 (db*.*) and table-prefix (db.table*) scopes; 24.8–24.9 reject these scopes before
 execution. Column-scoped prefix grants are invalid in ClickHouse and rejected.
-Parameterized and obsolete grants still require explicit native SQL. Ordinary
+From 24.8, TABLE ENGINE and NAMED COLLECTION privileges (including CREATE,
+ALTER, DROP, SHOW NAMED COLLECTIONS, SHOW NAMED COLLECTIONS SECRETS and NAMED
+COLLECTION ADMIN) use one ON target. The reader retains that target in
+ObjectPrivilege.objectName and clickhouse.access_object, with no schema; an
+explicit clickhouse.table_wildcard=1 with a null objectName means all targets.
+Author ordinary ObjectPrivilege values with hierarchy=false and an objectName,
+or explicitly select the wildcard. Missing targets never imply all objects.
+These scopes do not accept a database, column or prefix. On 24.8 the catalog
+omits the target, so the existing batched SHOW GRANTS recovers it together with
+the prefix flags; no SELECT is added per grant. Literal asterisks and backticks
+in names stay identifiers. Empty catalog access_object values represent the
+all-target scope and are normalized for XML round trips. Object-name filters
+apply to these access objects as well as table grants.
+
+TABLE ENGINE / NAMED COLLECTION targets, all-target grants, GRANT OPTION,
+partial REVOKE, XML recreation and restricted-user rejection were verified on
+24.8.14.39 and 25.8.33.6. Target users/roles must already exist; named collections
+need not exist when their grants are created. The default fixture administrator
+lacks SHOW NAMED COLLECTIONS SECRETS, which NAMED COLLECTION ADMIN also includes.
+For those two types, SQL generation and permission rejection were tested, not
+successful recreation with a secret-enabled administrator. No collection values
+or secrets are fetched. TABLE ENGINE
+requires self-managed ClickHouse; ClickHouse Cloud does not support that grant.
+Source READ/WRITE filters, SET DEFINER and obsolete grants still require explicit
+native SQL. Unknown SHOW GRANTS escapes fail instead of changing target names.
+Ordinary
 and partial column grants were recreated on Docker 24.8.14.39/25.8.33.6; both
 prefix axes were recreated on 25.8. The exact 24.10 server was not run (version
 boundary unit tests and the official version specification only).
@@ -268,7 +293,7 @@ and [native syntax](https://clickhouse.com/docs/reference/syntax).
   No synchronous, rollbackable bounded-delete guarantee is advertised. The matrix
   keeps TODO because the product has native DELETE/mutations; use TTL or existing
   partition retention for this version of sqlapp.
-- Complete account-policy recreation and parameterized/obsolete grants remain
+- Complete account-policy recreation and other parameterized/obsolete grants remain
   partial. Full Catalog CREATE still refuses identity-only exported users;
   read/recreate a Schema for database objects, or author complete access intent
   with credentials supplied separately. Existing common APIs and Schema XML
