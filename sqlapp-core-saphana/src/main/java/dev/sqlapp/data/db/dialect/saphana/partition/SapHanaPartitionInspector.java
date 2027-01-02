@@ -88,6 +88,13 @@ public class SapHanaPartitionInspector implements PartitionInspector {
 		return issues;
 	}
 
+	/** A RANGE partition is dropped together with its HASH subpartitions. */
+	@Override
+	public List<PartitionPlanIssue> validateSubpartitionedExpiry(Table parent, PartitionPolicy policy,
+			Collection<Table> tables) {
+		return List.of();
+	}
+
 	@Override
 	public List<PartitionPlanIssue> validateExistingPartitioning(Table parent, PartitionPolicy policy,
 			PartitionKey resolvedKey) {

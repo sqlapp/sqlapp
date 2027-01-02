@@ -938,7 +938,8 @@ partitions:
 
 SAP HANA 2.0 and later supports planning, creating missing RANGE partitions
 (`ALTER TABLE ... ADD PARTITION`), guarding `PARTITION OTHERS` row moves, and
-reporting expired partitions with `retention`. Name the table `SCHEMA.TABLE`.
+reporting expired partitions with `retention` or dropping them directly with
+`expiry`. Name the table `SCHEMA.TABLE`.
 
 ```yaml
 partitions:
@@ -978,10 +979,21 @@ partitions:
 - SAP HANA DDL auto-commits, so creation runs outside a database transaction.
   The SAP HANA driver does not support `abort`; because nothing is left to
   commit, a lost connection is closed instead and the result is read back.
-- SAP HANA 2.0 has no metadata-only `DETACH` / `EXCHANGE` / `SWITCH` partition
-  operation, so `expiry` (`DETACH`, `ARCHIVE`, `DROP`) is not supported and is
-  reported as `UNSUPPORTED_OPERATION`. Expired partitions are still reported
-  when `retention` is configured.
+- `expiry.action: DROP_PARTITION` drops expired partitions directly
+  (`ALTER TABLE ... DROP PARTITION '2024-01-01' <= VALUES < '2024-02-01'`), and
+  needs `PARTITION_DROP` in the allowed operations. The rows are gone for good:
+  SAP HANA 2.0 has no `DETACH` / `EXCHANGE` / `SWITCH`, so `DETACH`, `archive` and
+  `drop` are reported as `UNSUPPORTED_OPERATION`.
+  - SAP HANA numbers the partitions again after each drop. The statement and the
+    check after it therefore use the bounds and not the number.
+  - SAP HANA drops a partition even when a foreign key still references its rows.
+    sqlapp looks for such rows first and answers `NOT_APPLIED`; delete them before
+    the partition. The check sees only the foreign keys and tables that the user
+    may read, and a row added after it is not seen.
+  - `HASH` subpartitions are dropped with their period when the policy names them
+    in `subpartitionBy`. `PARTITION OTHERS` is never dropped.
+  - A transaction that has changed the table and is still open stops the drop after
+    `lockTimeout`, and nothing is dropped.
 - SAP HANA has no server-side named advisory lock; an in-JVM cooperative lock
   keyed by database identity and `TABLE_OID` is used (emits `IN_JVM_RUN_LOCK`
   `WARNING`; concurrent sqlapp processes are not excluded by the database). `lockTimeout` sets
@@ -1310,7 +1322,7 @@ applyMaintenance {
 | Oracle | 18c (12.2+ dialect model) and later (checked in Docker on 18c XE and Free 23ai/26ai): `RANGE` creation (`ADD` / `SPLIT PARTITION`), detach (`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION` with `FINALIZE`) and `DROP TABLE ... PURGE` retirement (no `ARCHIVE`). See [Oracle](#oracle). |
 | IBM Db2 | LUW 11.5 and 12.1 (`Db2_1150` and later): transactional `RANGE` creation (`ADD PARTITION`), native `DETACH PARTITION ... INTO ...` and `DROP TABLE` retirement (no `ARCHIVE`). See [IBM Db2](#ibm-db2). |
 | IBM Informix | Verified in Docker on Informix 14.10: transactional `FRAGMENT BY EXPRESSION` creation (`ADD PARTITION`, `BEFORE` `REMAINDER` row-move guard), native `DETACH PARTITION` and `DROP TABLE` retirement on transaction-logged databases (no `ARCHIVE`; `RANGE ... INTERVAL` tables are reported as `UNSUPPORTED`). See [IBM Informix](#ibm-informix). |
-| SAP HANA | 2.0 and later: single-column `RANGE` creation (`ADD PARTITION`), `PARTITION OTHERS` row-move guard and `retention` reporting (no `DETACH` / `ARCHIVE` / `DROP`). See [SAP HANA](#sap-hana). |
+| SAP HANA | 2.0 and later: single-column `RANGE` creation (`ADD PARTITION`), `PARTITION OTHERS` row-move guard, `retention` reporting and `DROP_PARTITION` (no `DETACH` / `ARCHIVE`). See [SAP HANA](#sap-hana). |
 | ClickHouse | 24.8 LTS and later (verified in Docker on 24.8 and 25.8): auto-created non-replicated `MergeTree` retention reporting, `DROP_PARTITION` (`ALTER TABLE ... DROP PARTITION ID`), and `MOVE` (`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`). See [ClickHouse](#clickhouse). |
 | Vertica | 25.1.0 and later (verified in Docker on single-node `ratiopbc/vertica-ce:v25.1.0-0`; multi-node clusters are unverified; older versions are `UNSUPPORTED`): auto-created expression-partitioned retention reporting, `DROP_PARTITION` (`DROP_PARTITIONS(..., false)`), and `MOVE` (`MOVE_PARTITIONS_TO_TABLE(..., false)`). See [Vertica](#vertica). |
 | Tables | RANGE partitioning on one `date`, `timestamp` or `timestamp with time zone` column, or on one [expression key](#expression-keys) (PostgreSQL; checked on 10.23, 11.22, 16 and 18.4, and refused by PostgreSQL 15 for the 3-argument form) |

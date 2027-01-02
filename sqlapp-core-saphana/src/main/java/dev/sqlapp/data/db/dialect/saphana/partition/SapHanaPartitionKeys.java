@@ -290,6 +290,18 @@ public final class SapHanaPartitionKeys {
 		return trimmed.indexOf('(') >= 0;
 	}
 
+	/**
+	 * Reads a normalized bound, or a bound of
+	 * {@code PartitionApprovedPlan.canonical}, as the start of its period.
+	 *
+	 * @param literal {@code yyyy-MM-dd}, optionally followed by a time
+	 * @return the date and time
+	 */
+	static LocalDateTime toDateTime(String literal) {
+		return literal.length() == 10 ? LocalDate.parse(literal).atStartOfDay()
+				: LocalDateTime.parse(literal.replace(' ', 'T'));
+	}
+
 	static String stripBoundDecorations(String raw) {
 		if (raw == null) {
 			return null;

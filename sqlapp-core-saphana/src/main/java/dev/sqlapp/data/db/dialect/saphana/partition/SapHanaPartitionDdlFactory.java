@@ -12,6 +12,7 @@ import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.saphana.util.SapHanaSqlBuilder;
+import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
@@ -37,9 +38,10 @@ import dev.sqlapp.data.schemas.Table;
  * <p>
  * SAP HANA 2.0 DDL auto-commits, so creation runs outside a database
  * transaction. SAP HANA 2.0 has no metadata-only {@code DETACH} /
- * {@code EXCHANGE} / {@code SWITCH} partition operation, so expiry detaches are
- * not offered; expired partitions are still reported by
- * {@code planPartitionMaintenance} when {@code retention} is configured.
+ * {@code EXCHANGE} / {@code SWITCH} partition operation, so an expired partition
+ * can only be dropped directly ({@code ALTER TABLE ... DROP PARTITION}). The
+ * statement names the bounds: SAP HANA numbers the partitions again after each
+ * drop.
  * </p>
  */
 public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
@@ -65,7 +67,8 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 	@Override
 	public Set<PartitionOperation> supportedOperations() {
 		return EnumSet.of(PartitionOperation.CREATE_RANGE, PartitionOperation.CREATE_RANGE_MOVING_DEFAULT_ROWS,
-				PartitionOperation.INITIALIZE, PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
+				PartitionOperation.DROP_PARTITION, PartitionOperation.INITIALIZE,
+				PartitionOperation.INITIALIZE_HASH_SUBPARTITION);
 	}
 
 	@Override
@@ -175,9 +178,52 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 		return List.of(new SqlOperation(builder.toString(), SqlType.ADD_PARTITION, partition));
 	}
 
+	/** SAP HANA DDL commits on its own, so a drop runs one statement at a time. */
+	@Override
+	public boolean requiresNoTransaction(DetachMode mode) {
+		return true;
+	}
+
+	@Override
+	public boolean finishesPendingDetaches() {
+		return false;
+	}
+
+	@Override
+	public List<SqlOperation> dropPartition(Table parent, Table partition) {
+		SapHanaPartitionKeys.Key key;
+		try {
+			key = SapHanaPartitionKeys.recognize(parent, true);
+		} catch (PartitionKey.UnsupportedKeyException e) {
+			throw new IllegalArgumentException(
+					"The partition key of " + parent.getName() + " is not supported: " + e.getMessage(), e);
+		}
+		PartitionBound bound = new SapHanaPartitionInspector().partitionsOf(parent, List.of()).stream()
+				.filter(p -> p.name().equals(partition.getName())).map(ExistingPartition::bound).findFirst()
+				.orElseThrow(() -> new IllegalArgumentException(
+						"The partition " + partition.getName() + " of " + parent.getName() + " is not found"));
+		if (bound.type() != PartitionBound.Type.RANGE
+				|| bound.lower().get(0).kind() != PartitionBoundValue.Kind.VALUE
+				|| bound.upper().get(0).kind() != PartitionBoundValue.Kind.VALUE) {
+			throw new IllegalArgumentException("Only a partition with both bounds can be dropped: " + bound);
+		}
+		String range = key.toSql(SapHanaPartitionKeys.toDateTime(bound.lower().get(0).literal())) + " <= VALUES < "
+				+ key.toSql(SapHanaPartitionKeys.toDateTime(bound.upper().get(0).literal()));
+		SapHanaSqlBuilder builder = builder();
+		builder.alter().table().space().name(parent, true)._add(" DROP PARTITION ");
+		if (parent.getPartitioning().getSubPartitioningType() != null) {
+			// subpartitions of a RANGE partition make the table HETEROGENEOUS
+			String expression = key.expression() != null ? key.expression() : dialect.quote(key.column().getName());
+			builder._add("RANGE (")._add(expression)._add(") (PARTITION ")._add(range)._add(")");
+		} else {
+			builder._add(range);
+		}
+		return List.of(new SqlOperation(builder.toString(), SqlType.DROP_PARTITION, partition));
+	}
+
 	@Override
 	public List<SqlOperation> detachPartition(Table parent, Table partition, DetachMode mode) {
-		throw new IllegalArgumentException("SAP HANA 2.0 does not support detaching partitions");
+		throw new IllegalArgumentException("SAP HANA 2.0 does not support detaching partitions; use DROP_PARTITION");
 	}
 
 	@Override
@@ -222,7 +268,7 @@ public class SapHanaPartitionDdlFactory implements PartitionDdlFactory {
 		}
 	}
 
-	private static String formatQueryLiteral(PartitionBoundValue value) {
+	static String formatQueryLiteral(PartitionBoundValue value) {
 		Object typed = value.value();
 		if (typed instanceof LocalDate date) {
 			return "'" + DATE_FORMAT.format(date) + "'";

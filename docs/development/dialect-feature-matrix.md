@@ -48,12 +48,12 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 36 | 0 | 2 | 12 | 0 |
+| SAP HANA | 37 | 0 | 1 | 12 | 0 |
 | Informix | 40 | 1 | 0 | 8 | 1 |
 | SAP ASE | 29 | 5 | 9 | 7 | 0 |
 | Firebird | 33 | 1 | 0 | 16 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
-| Vertica | 28 | 4 | 1 | 17 | 0 |
+| Vertica | 28 | 4 | 0 | 18 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
@@ -388,12 +388,12 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
-| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
+| SAP HANA | OK | OK | N/A | N/A | N/A | OK | OK | TODO | OK |
 | Informix | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | OK | OK |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
-| Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | OK |
+| Vertica | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A | OK |
 | ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | OK |
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |

@@ -542,7 +542,7 @@ partitions:
 
 ## SAP HANA {#sap-hana}
 
-SAP HANA 2.0 以降で、計画、不足している RANGE パーティションの作成（`ALTER TABLE ... ADD PARTITION`）、`PARTITION OTHERS` の行移動ガード、および `retention` による期限切れパーティションの報告ができます。表は `SCHEMA.TABLE` と書きます。
+SAP HANA 2.0 以降で、計画、不足している RANGE パーティションの作成（`ALTER TABLE ... ADD PARTITION`）、`PARTITION OTHERS` の行移動ガード、および期限切れパーティションの報告（`retention`）と直接削除（`expiry`）ができます。表は `SCHEMA.TABLE` と書きます。
 
 ```yaml
 partitions:
@@ -561,7 +561,11 @@ partitions:
   - 式キー: `YEAR(col)` は `yyyy` 境界（1 月始まりの `YEAR`）、`MONTH(col)` は `yyyyMM` 境界（`MONTH` / `YEAR`）、`HOUR(col)` は `'yyyyMMddHH'` 境界（`HOUR` / `DAY` / `MONTH` / `YEAR`）を使います。
 - `PARTITION OTHERS`（デフォルトパーティション）がある場合、SAP HANA は `ADD PARTITION` 時に該当する行を `OTHERS` から新しいパーティションへ自動的に移動します。計画では `DUMMY` に対する 1 回のクエリで各新範囲の行数を `LIMIT (maxRows + 1)` で数え、行がある場合は `defaultPartition.moveRows`、`maxRows`、`PARTITION_DEFAULT_ROW_MOVE` が必要です（指定がない場合は `DEFAULT_PARTITION_HAS_ROWS`）。
 - SAP HANA の DDL は自動コミットするため、作成はデータベーストランザクションの外で実行します。SAP HANA のドライバーは `abort` に対応していませんが、コミットすべき変更が残らないため、切れた接続は代わりに閉じ、結果を読み直します。
-- SAP HANA 2.0 にはメタデータのみの `DETACH` / `EXCHANGE` / `SWITCH` パーティション操作がないため、`expiry`（`DETACH`、`ARCHIVE`、`DROP`）は非対応であり `UNSUPPORTED_OPERATION` として報告します。`retention` を設定した場合の期限切れパーティションの報告は行います。
+- `expiry.action: DROP_PARTITION` は期限切れパーティションを直接削除します（`ALTER TABLE ... DROP PARTITION '2024-01-01' <= VALUES < '2024-02-01'`）。許可する操作に `PARTITION_DROP` が必要です。行は元に戻せません。SAP HANA 2.0 には `DETACH` / `EXCHANGE` / `SWITCH` がないため、`DETACH`、`archive`、`drop` は `UNSUPPORTED_OPERATION` として報告します。
+  - SAP HANA は削除のたびにパーティションの番号を振り直します。そのため、削除の文とその後の確認には、番号ではなく境界を使います。
+  - SAP HANA は、外部キーから参照されている行があってもパーティションを削除します。sqlapp は先にそのような行を探し、あれば `NOT_APPLIED` とします。パーティションより先に参照元の行を削除してください。この確認の対象は、ユーザーが読み取れる外部キーと表だけです。確認の後に追加された行は検出できません。
+  - ポリシーの `subpartitionBy` に `HASH` サブパーティションを指定していれば、期間ごとまとめて削除します。`PARTITION OTHERS` は削除しません。
+  - 表を変更したトランザクションが開いたままの場合、`lockTimeout` の経過後に失敗し、何も削除しません。
 - SAP HANA にはサーバー側の名前付きアドバイザリロックがないため、DB 識別子と `TABLE_OID` をキーにした JVM 内の協調ロックを使います（`IN_JVM_RUN_LOCK` の `WARNING` を出力します。別プロセスの sqlapp 実行は DB では排他されません）。`lockTimeout` は `SET TRANSACTION LOCK WAIT TIMEOUT <ms>` に設定し（エラーコード `131`、`133`、`146` は `LOCK_TIMEOUT`）、`statementTimeout` は JDBC クエリタイムアウトを使います（エラーコード `139`、`613` は `STATEMENT_TIMEOUT`）。
 - DB 識別子は `SYS.M_DATABASE` の `SYSTEM_ID` と `DATABASE_NAME`、親表の識別子は `TABLES.TABLE_OID`、時計は `CURRENT_UTCTIMESTAMP` を使います。識別子は SAP HANA の 127 文字上限で確認し、1,000 パーティションを超えるポリシーは警告します（`MANY_PARTITIONS`）。
 - 接続ユーザーは表のスキーマを所有しているか（`SCHEMAS.SCHEMA_OWNER`）、表またはスキーマに対する `ALTER` 権限が必要です（`EFFECTIVE_PRIVILEGES`）。
@@ -718,7 +722,7 @@ applyMaintenance {
 | Oracle | 18c（12.2 以降の Dialect モデル）以降（Docker で 18c XE および Free 23ai/26ai を確認済み）。`RANGE` の作成（`ADD` / `SPLIT PARTITION`）、切り離し（`FOR EXCHANGE` + `EXCHANGE PARTITION` + `DROP PARTITION`、`FINALIZE` 対応）、`DROP TABLE ... PURGE` による退役（`ARCHIVE` は非対応）。[Oracle](#oracle) を参照してください。 |
 | IBM Db2 | LUW 11.5 および 12.1（`Db2_1150` 以降）。トランザクション内での `RANGE` 作成（`ADD PARTITION`）、ネイティブの `DETACH PARTITION ... INTO ...`、`DROP TABLE` による退役（`ARCHIVE` は非対応）。[IBM Db2](#ibm-db2) を参照してください。 |
 | IBM Informix | Docker で Informix 14.10 を確認済み。ログ有効 DB におけるトランザクション内での `FRAGMENT BY EXPRESSION` 作成（`ADD PARTITION`、`BEFORE` `REMAINDER` 行移動ガード）、ネイティブの `DETACH PARTITION`、`DROP TABLE` による退役（`ARCHIVE` は非対応、`RANGE ... INTERVAL` 表は `UNSUPPORTED`）。[IBM Informix](#ibm-informix) を参照してください。 |
-| SAP HANA | 2.0 以降。単一列 `RANGE` の作成（`ADD PARTITION`）、`PARTITION OTHERS` の行移動ガード、`retention` による期限切れ報告（`DETACH` / `ARCHIVE` / `DROP` は非対応）。[SAP HANA](#sap-hana) を参照してください。 |
+| SAP HANA | 2.0 以降。単一列 `RANGE` の作成（`ADD PARTITION`）、`PARTITION OTHERS` の行移動ガード、`retention` による期限切れ報告、`DROP_PARTITION`（`DETACH` / `ARCHIVE` は非対応）。[SAP HANA](#sap-hana) を参照してください。 |
 | ClickHouse | 24.8 LTS 以降（Docker で 24.8 と 25.8 を確認済み）。自動生成の非複製 `MergeTree` における保持期間報告、`DROP_PARTITION`（`ALTER TABLE ... DROP PARTITION ID`）、および `MOVE`（`ALTER TABLE ... MOVE PARTITION ID ... TO TABLE`）。[ClickHouse](#clickhouse) を参照してください。 |
 | Vertica | 25.1.0 以降（Docker で単一ノードの `ratiopbc/vertica-ce:v25.1.0-0` を確認済み。複数ノードクラスタは未検証。旧バージョンは `UNSUPPORTED`）。自動生成の式パーティションにおける保持期間報告、`DROP_PARTITION`（`DROP_PARTITIONS(..., false)`）、および `MOVE`（`MOVE_PARTITIONS_TO_TABLE(..., false)`）。[Vertica](#vertica) を参照してください。 |
 | 表 | `date`、`timestamp`、`timestamp with time zone` のいずれか 1 列、または[式のキー](#expression-keys) 1 つでの RANGE パーティション分割（PostgreSQL。10.23、11.22、16、18.4 で確認。3 引数の形は PostgreSQL 15 が拒否） |

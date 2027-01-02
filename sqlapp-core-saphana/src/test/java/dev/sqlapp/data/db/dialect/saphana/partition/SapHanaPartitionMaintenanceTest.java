@@ -30,7 +30,6 @@ import dev.sqlapp.data.db.maintenance.partition.ExistingPartition;
 import dev.sqlapp.data.db.maintenance.partition.IdentifierLimit;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.FailureKind;
-import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport.PermissionCheck;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
 import dev.sqlapp.data.db.maintenance.partition.PartitionBoundValue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
@@ -473,6 +472,36 @@ class SapHanaPartitionMaintenanceTest {
 		assertTrue(ok.plan().creates().getFirst().isReady());
 	}
 
+	/** The drop names the bounds, in the form of the key, and not the number. */
+	@Test
+	void plansDirectDropOfExpiredPartitionsByBounds() {
+		PartitionPolicy policy = new PartitionPolicy("orders-monthly", "APP", "ORDERS", PartitionInterval.MONTH, TOKYO,
+				0, 1, null, new PartitionExpiry(PartitionExpiry.Action.DROP_PARTITION, PartitionExpiry.Mode.NORMAL, 1,
+						false, null, null),
+				null, null);
+		PartitionPolicyResult pr = PartitionMaintenance
+				.plan(catalogOf(dateTable(true)), List.of(policy), new PartitionPlanOptions(DIALECT, ENV,
+						Instant.parse("2026-12-10T00:00:00Z"), null, null))
+				.results().getFirst();
+		assertEquals(1, pr.plan().expiries().size(), () -> pr.issues().toString());
+		assertEquals("ALTER TABLE APP.ORDERS DROP PARTITION '2026-10-01' <= VALUES < '2026-11-01'",
+				pr.plan().expiries().getFirst().sql().getFirst().getSqlText());
+		assertFalse(pr.plan().expiries().getFirst().transactional());
+
+		SapHanaPartitionDdlFactory factory = new SapHanaPartitionDdlFactory(DIALECT);
+		assertEquals("ALTER TABLE APP.EVENTS DROP PARTITION '2026-11-01' <= VALUES < '2026-12-01'",
+				factory.dropPartition(timestampTable(DataType.TIMESTAMP), new Table("1")).getFirst().getSqlText());
+		Table subpartitioned = dateTable(false);
+		subpartitioned.getPartitioning().setSubPartitioningType(PartitioningType.Hash);
+		assertEquals(
+				"ALTER TABLE APP.ORDERS DROP PARTITION RANGE (CREATED_AT)"
+						+ " (PARTITION '2026-11-01' <= VALUES < '2026-12-01')",
+				factory.dropPartition(subpartitioned, new Table("2")).getFirst().getSqlText());
+		// OTHERS and an unknown partition are never dropped
+		assertThrows(IllegalArgumentException.class, () -> factory.dropPartition(dateTable(true), new Table("3")));
+		assertThrows(IllegalArgumentException.class, () -> factory.dropPartition(dateTable(true), new Table("9")));
+	}
+
 	@Test
 	void reportsUnsupportedWhenExpiryDetachIsConfigured() {
 		Table table = dateTable(false);
@@ -505,8 +534,6 @@ class SapHanaPartitionMaintenanceTest {
 		assertEquals(0, support.queryTimeoutSeconds(null));
 		assertEquals(1, support.queryTimeoutSeconds(Duration.ofMillis(1)));
 		assertEquals(30, support.queryTimeoutSeconds(Duration.ofSeconds(30)));
-		assertEquals(PermissionCheck.Result.DENIED,
-				support.checkDetachPermissions(null, new TableIdentity(1L, "APP", "ORDERS"), "APP").result());
 
 		// Cooperative lock evicts closed connection owners cleanly
 		AtomicBoolean closed1 = new AtomicBoolean(false);

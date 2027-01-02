@@ -24,6 +24,8 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import javax.sql.DataSource;
 
@@ -45,6 +47,8 @@ import dev.sqlapp.data.db.command.maintenance.ApplyMaintenanceCommand;
 import dev.sqlapp.data.db.command.maintenance.PlanMaintenanceCommand;
 import dev.sqlapp.data.db.dialect.test.LostConnection;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
+import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionParentApplyResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPlanIssue;
 import dev.sqlapp.data.db.maintenance.partition.PartitionPolicyResult;
@@ -450,8 +454,160 @@ class SapHanaPartitionMaintenanceDockerTest {
 		}
 	}
 
-	private static PartitionParentApplyResult applyLost(DataSource ds, File policyFile, Path work) {
+	/**
+	 * Drops two expired partitions in one run, although HANA numbers the partitions
+	 * again after the first, for each form of the key.
+	 */
+	@ParameterizedTest
+	@ValueSource(strings = { "DATE", "TIMESTAMP", "MONTH", "HASH", "MONTH_HASH" })
+	void dropsExpiredPartitionsDirectly(String form) throws Exception {
+		LocalDate month = LocalDate.now(ZoneId.of("UTC")).withDayOfMonth(1);
+		DataSourceSAP ds = dataSource();
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			dropQuietly(sql, "DROP SCHEMA HANA_PART_DROP CASCADE");
+			sql.execute("CREATE SCHEMA HANA_PART_DROP");
+			createMonths(sql, form, month);
+			for (int i = 0; i < 4; i++) {
+				sql.execute("INSERT INTO HANA_PART_DROP.ORDERS VALUES (" + i + ", '" + month.minusMonths(i).plusDays(3)
+						+ "')");
+			}
+			Path work = Files.createTempDirectory(directory, "drop-");
+			File policyFile = dropPolicy(work, form.endsWith("HASH"), 5);
+			PartitionParentApplyResult refused = applyLost(ds, policyFile, work);
+			assertEquals(4L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_DROP.ORDERS"), () -> refused.toString());
+			PartitionParentApplyResult applied = applyDrop(ds, policyFile, work);
+			assertAll(
+					() -> assertEquals(PartitionExpiryResult.Status.APPLIED, applied.expiry().status(),
+							() -> applied.toString()),
+					() -> assertEquals(2, applied.expiry().executedSql().size(), () -> applied.toString()),
+					() -> assertEquals(2L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_DROP.ORDERS")),
+					() -> assertEquals(1L, queryLong(sql, "SELECT MAX(ID) FROM HANA_PART_DROP.ORDERS")),
+					() -> assertEquals(2L,
+							queryLong(sql, "SELECT COUNT(DISTINCT LEVEL_1_RANGE_MIN_VALUE) FROM TABLE_PARTITIONS"
+									+ " WHERE SCHEMA_NAME = 'HANA_PART_DROP' AND TABLE_NAME = 'ORDERS'")));
+			PartitionParentApplyResult again = applyDrop(ds, policyFile, work);
+			assertEquals(PartitionParentApplyResult.Status.NO_CHANGE, again.status(), () -> again.toString());
+			assertEquals(2L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_DROP.ORDERS"));
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+				dropQuietly(sql, "DROP SCHEMA HANA_PART_DROP CASCADE");
+			}
+		}
+	}
+
+	/** HANA itself drops a partition whose rows are still referenced. */
+	@Test
+	void keepsPartitionsWithReferencedOrLockedRows() throws Exception {
+		LocalDate month = LocalDate.now(ZoneId.of("UTC")).withDayOfMonth(1);
+		DataSourceSAP ds = dataSource();
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			dropQuietly(sql, "DROP SCHEMA HANA_PART_DROP CASCADE");
+			sql.execute("CREATE SCHEMA HANA_PART_DROP");
+			createMonths(sql, "DATE", month);
+			sql.execute("ALTER TABLE HANA_PART_DROP.ORDERS ADD PRIMARY KEY (CREATED_AT, ID)");
+			sql.execute("CREATE COLUMN TABLE HANA_PART_DROP.LINES (ORDER_ID BIGINT, ORDER_DATE DATE,"
+					+ " FOREIGN KEY (ORDER_DATE, ORDER_ID) REFERENCES HANA_PART_DROP.ORDERS (CREATED_AT, ID))");
+			LocalDate old = month.minusMonths(3).plusDays(3);
+			sql.execute("INSERT INTO HANA_PART_DROP.ORDERS VALUES (1, '" + old + "')");
+			sql.execute("INSERT INTO HANA_PART_DROP.LINES VALUES (1, '" + old + "')");
+			Path work = Files.createTempDirectory(directory, "drop-");
+			File policyFile = dropPolicy(work, false, 5);
+			PartitionParentApplyResult referenced = applyDrop(ds, policyFile, work);
+			assertEquals(PartitionExpiryResult.Status.NOT_APPLIED, referenced.expiry().status(),
+					() -> referenced.toString());
+			assertTrue(referenced.expiry().message().contains("LINES"), () -> referenced.toString());
+			assertEquals(1L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_DROP.ORDERS"));
+			sql.execute("DELETE FROM HANA_PART_DROP.LINES");
+
+			try (Connection writer = ds.getConnection(); Statement write = writer.createStatement()) {
+				writer.setAutoCommit(false);
+				write.execute("INSERT INTO HANA_PART_DROP.ORDERS VALUES (2, '" + old + "')");
+				PartitionParentApplyResult locked = applyDrop(ds, policyFile, work);
+				assertEquals(PartitionApplySupport.FailureKind.LOCK_TIMEOUT, locked.expiry().failureKind(),
+						() -> locked.toString());
+				writer.rollback();
+			}
+			PartitionParentApplyResult applied = applyDrop(ds, policyFile, work);
+			assertEquals(PartitionExpiryResult.Status.APPLIED, applied.expiry().status(), () -> applied.toString());
+			assertEquals(0L, queryLong(sql, "SELECT COUNT(*) FROM HANA_PART_DROP.ORDERS"));
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+				dropQuietly(sql, "DROP SCHEMA HANA_PART_DROP CASCADE");
+			}
+		}
+	}
+
+	/** A drop whose answer is lost is recognized by the bounds of the partition. */
+	@ParameterizedTest
+	@CsvSource({ "true, VERIFIED_APPLIED, 3", "false, NEEDS_REVIEW, 4" })
+	void readsBackDropPartitionAfterLostConnection(boolean applied, PartitionExpiryResult.Status expected, long left)
+			throws Exception {
+		LocalDate month = LocalDate.now(ZoneId.of("UTC")).withDayOfMonth(1);
+		DataSourceSAP ds = dataSource();
+		try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+			dropQuietly(sql, "DROP SCHEMA HANA_PART_DROP CASCADE");
+			sql.execute("CREATE SCHEMA HANA_PART_DROP");
+			createMonths(sql, "DATE", month);
+			Path work = Files.createTempDirectory(directory, "drop-");
+			PartitionParentApplyResult result = applyDrop(
+					LostConnection.atStatement(ds, "DROP PARTITION", applied, c -> disconnect(ds, c)),
+					dropPolicy(work, false, 1), work);
+			assertAll(() -> assertEquals(expected, result.expiry().status(), () -> result.toString()),
+					() -> assertEquals(left, queryLong(sql, "SELECT COUNT(*) FROM TABLE_PARTITIONS"
+							+ " WHERE SCHEMA_NAME = 'HANA_PART_DROP' AND TABLE_NAME = 'ORDERS'")));
+		} finally {
+			try (Connection conn = ds.getConnection(); Statement sql = conn.createStatement()) {
+				dropQuietly(sql, "DROP SCHEMA HANA_PART_DROP CASCADE");
+			}
+		}
+	}
+
+	/** Creates the partitions of this month and of the three months before it. */
+	private static void createMonths(Statement sql, String form, LocalDate month) throws SQLException {
+		boolean function = form.startsWith("MONTH");
+		DateTimeFormatter format = DateTimeFormatter.ofPattern(function ? "uuuuMM" : "uuuu-MM-dd", Locale.ROOT);
+		String partitions = IntStream.of(3, 2, 1, 0)
+				.mapToObj(i -> "PARTITION '" + format.format(month.minusMonths(i)) + "' <= VALUES < '"
+						+ format.format(month.minusMonths(i - 1)) + "'")
+				.collect(Collectors.joining(", "));
+		sql.execute("CREATE COLUMN TABLE HANA_PART_DROP.ORDERS (ID BIGINT NOT NULL, CREATED_AT "
+				+ ("TIMESTAMP".equals(form) ? form : "DATE") + " NOT NULL) PARTITION BY RANGE ("
+				+ (function ? "MONTH(CREATED_AT)" : "CREATED_AT") + ") (" + (form.endsWith("HASH")
+						? "(" + partitions + ") SUBPARTITION BY HASH (ID) PARTITIONS 2"
+						: partitions)
+				+ ")");
+	}
+
+	private static File dropPolicy(Path work, boolean hash, int maxPerRun) throws Exception {
+		File policyFile = work.resolve("policy.yaml").toFile();
+		Files.writeString(policyFile.toPath(), """
+				partitions:
+				  - id: orders-drop
+				    table: HANA_PART_DROP.ORDERS
+				    interval: MONTH
+				    timeZone: UTC
+				    ahead: 0
+				    retention:
+				      months: 1
+				    expiry:
+				      action: DROP_PARTITION
+				      maxPerRun: %d
+				%s""".formatted(maxPerRun, hash ? "    partitionBy: CREATED_AT\n    subpartitionBy: {type: HASH, column: ID, count: 2}\n" : ""));
+		return policyFile;
+	}
+
+	private static PartitionParentApplyResult applyDrop(DataSource ds, File policyFile, Path work) {
 		ApplyMaintenanceCommand apply = new ApplyMaintenanceCommand();
+		apply.setAllowedOperations(Set.of(MaintenanceOperation.PARTITION_DROP));
+		return run(apply, ds, policyFile, work);
+	}
+
+	private static PartitionParentApplyResult applyLost(DataSource ds, File policyFile, Path work) {
+		return run(new ApplyMaintenanceCommand(), ds, policyFile, work);
+	}
+
+	private static PartitionParentApplyResult run(ApplyMaintenanceCommand apply, DataSource ds, File policyFile,
+			Path work) {
 		apply.setDataSource(ds);
 		apply.setPolicyFile(policyFile);
 		apply.setRunDirectory(work.resolve("runs").toFile());
@@ -459,6 +615,9 @@ class SapHanaPartitionMaintenanceDockerTest {
 			apply.run();
 		} catch (CommandException e) {
 			// the caller asserts the result of a run that did not succeed
+			if (apply.getPartitionResult() == null) {
+				throw e;
+			}
 		}
 		return apply.getPartitionResult().results().getFirst();
 	}

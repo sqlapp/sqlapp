@@ -13,10 +13,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TimeZone;
@@ -27,7 +30,14 @@ import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
 import dev.sqlapp.data.db.maintenance.RunLockHolders;
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.partition.PartitionApplySupport;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiry;
+import dev.sqlapp.data.db.maintenance.partition.PartitionExpiryResult;
 import dev.sqlapp.data.db.maintenance.partition.PartitionKey;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPlan;
+import dev.sqlapp.data.db.maintenance.partition.PartitionPolicy;
+import dev.sqlapp.data.db.maintenance.partition.PartitionRunRecorder;
+import dev.sqlapp.data.db.maintenance.partition.PlannedPartition;
+import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.Table;
@@ -47,6 +57,8 @@ import dev.sqlapp.data.schemas.Table;
  * <li>Permissions: schema owner ({@code SCHEMAS.SCHEMA_OWNER = CURRENT_USER})
  * or {@code ALTER} privilege on the table or schema in
  * {@code EFFECTIVE_PRIVILEGES}.</li>
+ * <li>Direct drop: SAP HANA numbers the partitions again after each drop, so a
+ * dropped partition is recognized by its bounds.</li>
  * </ul>
  */
 public class SapHanaPartitionApplySupport implements PartitionApplySupport {
@@ -178,6 +190,23 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 				st.execute("SET TRANSACTION LOCK WAIT TIMEOUT " + millis);
 			}
 		}
+	}
+
+	/**
+	 * Sets the timeouts for the statements outside a transaction. The lock wait
+	 * timeout belongs to the session, as in {@link #setTimeouts}, so there is
+	 * nothing to put back.
+	 */
+	@Override
+	public Map<String, String> setSessionTimeouts(Connection connection, Duration lockTimeout,
+			Duration statementTimeout) throws SQLException {
+		setTimeouts(connection, lockTimeout, statementTimeout);
+		return Map.of();
+	}
+
+	@Override
+	public boolean restoreSessionSettings(Connection connection, Map<String, String> settings) {
+		return true;
 	}
 
 	@Override
@@ -313,10 +342,96 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 				+ parent.schemaName() + " and lacks ALTER on " + parent.schemaName() + "." + parent.tableName());
 	}
 
+	/** A direct drop needs the same {@code ALTER} privilege as a creation. */
 	@Override
 	public PermissionCheck checkDetachPermissions(Connection connection, TableIdentity parent,
-			String partitionSchemaName) {
-		return new PermissionCheck(PermissionCheck.Result.DENIED, "SAP HANA 2.0 does not support detaching partitions");
+			String partitionSchemaName) throws SQLException {
+		return checkPermissions(connection, parent, partitionSchemaName);
+	}
+
+	/**
+	 * SAP HANA drops a partition without looking at the foreign keys that reference
+	 * the table, so rows that still reference it would be left without their
+	 * parent.
+	 */
+	@Override
+	public String validateBeforeExpiry(Connection connection, TableIdentity parent, PartitionPolicy policy,
+			PartitionPlan plan, PlannedPartition target) throws SQLException {
+		Map<List<String>, List<String>> joins = new LinkedHashMap<>();
+		try (PreparedStatement ps = connection
+				.prepareStatement("SELECT SCHEMA_NAME, TABLE_NAME, CONSTRAINT_NAME, COLUMN_NAME, REFERENCED_COLUMN_NAME"
+						+ " FROM REFERENTIAL_CONSTRAINTS WHERE REFERENCED_SCHEMA_NAME = ? AND REFERENCED_TABLE_NAME = ?"
+						+ " AND IS_ENFORCED = 'TRUE' ORDER BY SCHEMA_NAME, TABLE_NAME, CONSTRAINT_NAME, POSITION")) {
+			ps.setString(1, parent.schemaName());
+			ps.setString(2, parent.tableName());
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					joins.computeIfAbsent(List.of(rs.getString(1), rs.getString(2), rs.getString(3)),
+							k -> new ArrayList<>())
+							.add("c." + quoteIdentifier(rs.getString(4)) + " = p." + quoteIdentifier(rs.getString(5)));
+				}
+			}
+		}
+		if (joins.isEmpty()) {
+			return null;
+		}
+		String key = "p." + quoteIdentifier(readKey(connection, parent.schemaName(), parent.tableName()).column().getName());
+		String range = key + " >= " + SapHanaPartitionDdlFactory.formatQueryLiteral(target.bound().lower().get(0))
+				+ " AND " + key + " < " + SapHanaPartitionDdlFactory.formatQueryLiteral(target.bound().upper().get(0));
+		for (Map.Entry<List<String>, List<String>> join : joins.entrySet()) {
+			String child = quoteIdentifier(join.getKey().get(0)) + "." + quoteIdentifier(join.getKey().get(1));
+			String sql = "SELECT 1 FROM " + quoteIdentifier(parent.schemaName()) + "."
+					+ quoteIdentifier(parent.tableName()) + " p INNER JOIN " + child + " c ON "
+					+ String.join(" AND ", join.getValue()) + " WHERE " + range + " LIMIT 1";
+			if (queryString(connection, sql) != null) {
+				return "Rows of " + child + " reference rows of the partition " + target.name() + " of "
+						+ parent.schemaName() + "." + parent.tableName() + " by the foreign key " + join.getKey().get(2)
+						+ ", and SAP HANA would drop the partition without checking them; delete them first";
+			}
+		}
+		return null;
+	}
+
+	@Override
+	public void executeExpiry(Connection connection, TableIdentity parent, PartitionExpiry.Action action,
+			PlannedPartition expiry, Duration lockTimeout, Duration statementTimeout, List<String> executed)
+			throws SQLException {
+		for (SqlOperation operation : expiry.sql()) {
+			try (Statement st = connection.createStatement()) {
+				st.setQueryTimeout(queryTimeoutSeconds(statementTimeout));
+				st.execute(operation.getSqlText());
+			}
+			executed.add(operation.getSqlText());
+		}
+	}
+
+	/** Looks the partition up by its bounds: its number now names another one. */
+	@Override
+	public PartitionExpiryResult.Status verifyAutoExpiry(Connection connection, TableIdentity parent,
+			PartitionExpiry.Action action, PartitionRunRecorder.DetachTarget target, boolean afterUncertainError)
+			throws SQLException {
+		TableIdentity now = resolveTable(connection, parent.schemaName(), parent.tableName());
+		if (now == null || !now.isSameTable(parent)) {
+			return PartitionExpiryResult.Status.NEEDS_REVIEW;
+		}
+		SapHanaPartitionKeys.Key key = readKey(connection, parent.schemaName(), parent.tableName());
+		LocalDateTime lower = SapHanaPartitionKeys.toDateTime(target.lower());
+		try (PreparedStatement ps = connection.prepareStatement(
+				"SELECT DISTINCT LEVEL_1_RANGE_MIN_VALUE FROM TABLE_PARTITIONS"
+						+ " WHERE SCHEMA_NAME = ? AND TABLE_NAME = ?")) {
+			ps.setString(1, parent.schemaName());
+			ps.setString(2, parent.tableName());
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					String min = key.toLiteral(rs.getString(1));
+					if (min != null && SapHanaPartitionKeys.toDateTime(min).equals(lower)) {
+						return PartitionExpiryResult.Status.NEEDS_REVIEW;
+					}
+				}
+			}
+		}
+		return afterUncertainError ? PartitionExpiryResult.Status.VERIFIED_APPLIED
+				: PartitionExpiryResult.Status.APPLIED;
 	}
 
 	@Override
@@ -369,6 +484,11 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 
 	@Override
 	public PartitionKey resolveKey(Connection connection, String schemaName, String tableName) throws SQLException {
+		return readKey(connection, schemaName, tableName).toPartitionKey();
+	}
+
+	private static SapHanaPartitionKeys.Key readKey(Connection connection, String schemaName, String tableName)
+			throws SQLException {
 		Table table = new Table(tableName);
 		table.setSchemaName(schemaName);
 		try (PreparedStatement ps = connection
@@ -407,7 +527,7 @@ public class SapHanaPartitionApplySupport implements PartitionApplySupport {
 				}
 			}
 		}
-		return SapHanaPartitionKeys.recognize(table, true).toPartitionKey();
+		return SapHanaPartitionKeys.recognize(table, true);
 	}
 
 	@Override
