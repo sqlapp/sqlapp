@@ -50,16 +50,16 @@ JOIN INFORMATION_SCHEMA.KEY_COLUMN_USAGE pk_kcu
       pk_kcu.ORDINAL_POSITION
 WHERE TRUE
   /*if isNotEmpty(catalogName)*/
-  AND pk_tc.TABLE_CATALOG IN /*catalogName*/('%')
+  AND fk_tc.TABLE_CATALOG IN /*catalogName*/('%')
   /*end*/
   /*if isNotEmpty(schemaName)*/
-  AND pk_tc.TABLE_SCHEMA IN /*schemaName*/('%')
+  AND fk_tc.TABLE_SCHEMA IN /*schemaName*/('%')
   /*end*/
   /*if isNotEmpty(tableName)*/
-  AND pk_tc.TABLE_NAME IN /*tableName*/('%')
+  AND fk_tc.TABLE_NAME IN /*tableName*/('%')
   /*end*/
   /*if isNotEmpty(columnName)*/
-  AND pk_kcu.COLUMN_NAME IN /*columnName*/('%')
+  AND fk_kcu.COLUMN_NAME IN /*columnName*/('%')
   /*end*/
-ORDER BY pk_tc.TABLE_CATALOG, pk_tc.TABLE_SCHEMA, pk_tc.TABLE_NAME,
+ORDER BY fk_tc.TABLE_CATALOG, fk_tc.TABLE_SCHEMA, fk_tc.TABLE_NAME,
   fk_tc.CONSTRAINT_NAME, fk_kcu.ORDINAL_POSITION

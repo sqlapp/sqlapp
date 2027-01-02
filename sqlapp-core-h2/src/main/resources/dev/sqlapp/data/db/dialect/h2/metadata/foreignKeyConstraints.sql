@@ -3,15 +3,15 @@ SELECT
 FROM INFORMATION_SCHEMA.CROSS_REFERENCES cr
 WHERE TRUE
   /*if isNotEmpty(catalogName)*/
-  AND cr.pktable_catalog IN /*catalogName*/('%')
+  AND cr.fktable_catalog IN /*catalogName*/('%')
   /*end*/
   /*if isNotEmpty(schemaName)*/
-  AND cr.pktable_schema IN /*schemaName*/('%')
+  AND cr.fktable_schema IN /*schemaName*/('%')
   /*end*/
   /*if isNotEmpty(tableName)*/
-  AND cr.pktable_name IN /*tableName*/('%')
+  AND cr.fktable_name IN /*tableName*/('%')
   /*end*/
   /*if isNotEmpty(columnName)*/
-  AND cr.pkcolumn_name IN /*columnName*/('%')
+  AND cr.fkcolumn_name IN /*columnName*/('%')
   /*end*/
-ORDER BY cr.pktable_catalog, cr.pktable_schema, cr.pktable_name, cr.ordinal_position
+ORDER BY cr.fktable_catalog, cr.fktable_schema, cr.fktable_name, cr.ordinal_position

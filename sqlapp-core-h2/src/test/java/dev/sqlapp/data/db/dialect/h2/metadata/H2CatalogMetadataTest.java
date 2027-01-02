@@ -55,4 +55,20 @@ class H2CatalogMetadataTest {
 			assertNotNull(catalog.getRoles().get("AUDIT"));
 		}
 	}
+
+	@Test
+	void readsTheForeignKeysOfOnlyTheRequestedTables() throws Exception {
+		try (var connection = DriverManager.getConnection("jdbc:h2:mem:"); var statement = connection.createStatement()) {
+			statement.execute("CREATE TABLE PARENT(ID INT PRIMARY KEY)");
+			statement.execute("CREATE TABLE CHILD(ID INT PRIMARY KEY, PARENT_ID INT REFERENCES PARENT)");
+			var tables = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect(connection)
+					.getCatalogReader().getSchemaReader().getTableReader();
+			tables.setSchemaName("PUBLIC");
+			tables.setObjectName("CHILD");
+			var child = tables.getAllFull(connection).getFirst();
+			assertEquals(1, child.getConstraints().getForeignKeyConstraints().size());
+			tables.setObjectName("PARENT");
+			assertEquals(0, tables.getAllFull(connection).getFirst().getConstraints().getForeignKeyConstraints().size());
+		}
+	}
 }
