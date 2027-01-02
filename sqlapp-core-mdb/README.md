@@ -39,14 +39,42 @@ The Access-specific SQL generator supports:
 - truncate semantics through `DELETE FROM`, because Access has no `TRUNCATE`
 - Access cascade-rule capability reporting and mixed-case identifiers
 
-Generated SQL is intended for UCanAccess 5.4.0 and Access `.mdb`/`.accdb`
+Generated SQL is intended for UCanAccess 5.5.0 and Access `.mdb`/`.accdb`
 files. UCanAccess accepts multi-row `VALUES` even though older native Access
 interfaces do not expose all of the same syntax.
 
+## UCanAccess 5.5.0
+
+The module uses UCanAccess 5.5.0 (Jackcess 5.3.0, HSQLDB 2.7.4 unchanged). The
+notes for the older versions below still apply unless stated here.
+
+- **Security.** A crafted Access file could make older versions instantiate
+  arbitrary classes when reading an OLE column; 5.5.0 restricts this.
+- **Product name.** `getDatabaseProductName()` returns `Microsoft Access`
+  instead of a text with `UCanAccess`, and the database version is that of the
+  Access release (14 for Access 2010). The dialect resolver accepts both names.
+  The JDBC name now equals the product name of `MdbFileLoader`.
+- **Generated keys.** `getMetaData()` of a `getGeneratedKeys()` result always
+  fails with "statement is closed" in 5.5.0. The MDB dialect reads the metadata
+  from the wrapped HSQLDB result (`Dialect.getGeneratedKeysMetaData`), so
+  AutoNumber keys work in `JdbcTreeDataSession`, `JdbcHandler` and
+  `SqlappJdbcClient`. Code that calls JDBC directly should read column 1 without
+  the metadata.
+- **OLE columns.** `ResultSet.getBytes()` returns the value, or the embedded file
+  of an OLE package, instead of the internal blob key. In a table without a
+  primary key it returns the whole OLE package.
+- **Conditional INSERT** accepts target columns with spaces in their names, which
+  failed with 5.2.0.
+- **SQLState.** Errors of UCanAccess itself report a standard SQLState instead of
+  `15000`; the error code stays 15000.
+- Still not available through JDBC, checked with 5.5.0: `CREATE VIEW`,
+  `DROP INDEX`, `DROP COLUMN`, `DROP CONSTRAINT`, column changes and renames,
+  GUID columns without AutoNumber, one generated key per row of a batch, and
+  deletes that need `ON DELETE SET NULL`.
+
 ## UCanAccess 5.4.0
 
-The module uses UCanAccess 5.4.0 (Jackcess 5.2.0 and HSQLDB 2.7.4, unchanged).
-The module's regression tests pass unchanged on 5.3.0 and 5.4.0; the notes for
+UCanAccess 5.4.0 kept Jackcess 5.2.0 and HSQLDB 2.7.4. The module's regression tests pass unchanged on 5.3.0 and 5.4.0; the notes for
 5.3.0 and 5.2.0 below still apply unless stated here.
 
 - **SELECT without FROM.** The MDB dialect reports no dummy table, so generic
@@ -202,7 +230,7 @@ statement is still reused. Use explicit, non-AutoNumber keys when maximum
 parent/child loading throughput is required; those rows continue to use JDBC
 batching and reuse one prepared statement per SQL signature.
 
-UCanAccess 5.2.0 cannot persist `CREATE VIEW`, `DROP VIEW`, `DROP INDEX`,
+UCanAccess cannot persist `CREATE VIEW`, `DROP VIEW`, `DROP INDEX`,
 `DROP COLUMN`, `DROP CONSTRAINT`, column renames, or column-definition
 changes through JDBC. The MDB SQL registry rejects these operations with an
 actionable `UnsupportedOperationException` instead of returning SQL that fails
@@ -227,7 +255,7 @@ Access, so each plan warns with `CONCURRENT_UPDATE_UNDETECTED`: run the purge
 when nothing else writes the file. Another connection of the same JVM that
 commits to the file while a batch waits for its row made UCanAccess 5.4.0 fail
 to write the file and deadlock. The run lock is kept in the JVM.
-`MdbRowPurgeTest` in `sqlapp-core-dialect-test` passed with UCanAccess 5.4.0
+`MdbRowPurgeTest` in `sqlapp-core-dialect-test` passed with UCanAccess 5.5.0
 on an Access 2010 file. See the
 [row purge guide](../docs/gradle-plugin/row-purge.md).
 
@@ -382,6 +410,3 @@ outside the flat sqlapp Column model.
 Access SQL has no `MERGE` statement. Direct `SqlType.MERGE` generation is
 therefore rejected explicitly; use conditional INSERT or the data session's
 update-then-insert behavior where its transaction semantics are acceptable.
-UCanAccess 5.2.0 cannot resolve a whitespace-containing target column in
-`INSERT ... SELECT`; this affects the conditional-INSERT factory only. Regular
-prepared INSERT, UPDATE, SELECT and DELETE support such quoted column names.

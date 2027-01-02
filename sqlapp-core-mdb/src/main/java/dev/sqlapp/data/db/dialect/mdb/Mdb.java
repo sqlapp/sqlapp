@@ -22,6 +22,9 @@ package dev.sqlapp.data.db.dialect.mdb;
 import static dev.sqlapp.util.CommonUtils.LEN_1GB;
 import static dev.sqlapp.util.CommonUtils.LEN_2GB;
 
+import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
 import java.util.function.Supplier;
 
 import dev.sqlapp.data.converter.Converters;
@@ -35,6 +38,7 @@ import dev.sqlapp.data.db.dialect.mdb.util.MdbSqlBuilder;
 import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
 import dev.sqlapp.data.schemas.CascadeRule;
+import net.ucanaccess.jdbc.UcanaccessResultSet;
 
 /**
  * Microsoft JET固有情報クラス
@@ -204,6 +208,22 @@ public class Mdb extends Dialect {
 	@Override
 	public int getMaxGeneratedKeysBatchSize() {
 		return 1;
+	}
+
+	/**
+	 * UCanAccess 5.5.0 closes the HSQLDB statement of a generated-key result, and
+	 * its {@code getMetaData()} then fails with "statement is closed". The wrapped
+	 * HSQLDB result stays open and reports the same column.
+	 */
+	@Override
+	public ResultSetMetaData getGeneratedKeysMetaData(final ResultSet generatedKeys) throws SQLException {
+		if (generatedKeys instanceof final UcanaccessResultSet direct) {
+			return direct.getWrapped().getMetaData();
+		}
+		if (generatedKeys.isWrapperFor(UcanaccessResultSet.class)) {
+			return generatedKeys.unwrap(UcanaccessResultSet.class).getWrapped().getMetaData();
+		}
+		return super.getGeneratedKeysMetaData(generatedKeys);
 	}
 
 	@Override

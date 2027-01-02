@@ -7,6 +7,14 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Microsoft Access through UCanAccess 5.5.0
+
+`sqlapp-core-mdb` uses UCanAccess 5.5.0. Upgrade both together: older sqlapp versions do not
+recognize the new JDBC product name `Microsoft Access`. Create approvals, plans, baselines and
+Schema XML again when they record the old product name or version of an Access database, because
+checks compare them with the connection. Errors of UCanAccess itself report a standard SQLState
+instead of `15000`; adapt retry settings that name it.
+
 ## Generated key counters that are only inspected
 
 `GeneratedKeyCounters.Action` has the new constant `BEHIND`, which only the new method

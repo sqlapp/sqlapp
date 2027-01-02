@@ -1352,7 +1352,7 @@ final class EntityWriter {
 		private List<Map<String, Object>> readKeys(final List<Pending<T>> rows) throws SQLException {
 			final List<Map<String, Object>> list = new ArrayList<>();
 			try (ResultSet rs = statement.getGeneratedKeys()) {
-				final ResultSetMetaData metaData = rs.getMetaData();
+				final ResultSetMetaData metaData = dialect.getGeneratedKeysMetaData(rs);
 				int index = 0;
 				while (rs.next()) {
 					if (index >= rows.size()) {

@@ -74,6 +74,6 @@ public class MdbAlterTableFactory extends AbstractAlterTableFactory<MdbSqlBuilde
 
 	private UnsupportedOperationException unsupported(final String operation) {
 		return new UnsupportedOperationException(
-				"Microsoft Access " + operation + " is not persistently supported by UCanAccess 5.2.0");
+				"Microsoft Access " + operation + " is not persistently supported by UCanAccess");
 	}
 }

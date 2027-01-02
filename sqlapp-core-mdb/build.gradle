@@ -4,7 +4,7 @@ plugins {
 
 dependencies {
 	implementation project(':sqlapp-core')
-	implementation('io.github.spannm:ucanaccess:5.4.0')
+	implementation('io.github.spannm:ucanaccess:5.5.0')
 }
 
 javadoc {

@@ -42,7 +42,7 @@ import dev.sqlapp.data.schemas.Table;
  * which takes {@code LIMIT} with a parameter, and writes the deleted rows to
  * the file at the commit; a rollback leaves the file as it was. The predicate
  * is on the deleted rows themselves, and no key is needed. Verified with
- * UCanAccess 5.4.
+ * UCanAccess 5.5.
  * </p>
  * <p>
  * Local tables are purged; linked tables and the tables that UCanAccess could

@@ -21,7 +21,7 @@ import dev.sqlapp.data.db.maintenance.purge.RowPurgePolicyResult;
 
 /**
  * Row purge through the plan and apply commands on a Microsoft Access file
- * (.accdb, Access 2010 format) through UCanAccess 5.4: the batches by
+ * (.accdb, Access 2010 format) through UCanAccess 5.5: the batches by
  * {@code DELETE ... LIMIT ?}, the rows in the file after the run, filters, the
  * refusal of {@code skipLocked}, and restricting and cascading relationships.
  * No container is needed.

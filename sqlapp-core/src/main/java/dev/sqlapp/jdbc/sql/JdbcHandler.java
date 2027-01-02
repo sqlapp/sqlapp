@@ -341,7 +341,7 @@ public class JdbcHandler {
 	 * @throws SQLException
 	 */
 	protected void handleGeneratedKeys(final PreparedStatement statement) throws SQLException {
-		JdbcHandlerUtils.handleGeneratedKeys(statement, generatedKeyHandler, null);
+		JdbcHandlerUtils.handleGeneratedKeys(statement, generatedKeyHandler, this.getDialect());
 	}
 
 	/**

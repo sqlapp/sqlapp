@@ -400,7 +400,8 @@ public final class SqlappJdbcClient {
 				final int count = statement.executeUpdate();
 				final long affected = count >= 0 ? count : largeUpdateCount(statement, count);
 				try (var keys = statement.getGeneratedKeys()) {
-					return new SqlUpdateResult(affected, MapRows.read(keys, source.identity()));
+					return new SqlUpdateResult(affected, MapRows.read(keys,
+							dialect(lease).getGeneratedKeysMetaData(keys), source.identity()));
 				}
 			}
 		});

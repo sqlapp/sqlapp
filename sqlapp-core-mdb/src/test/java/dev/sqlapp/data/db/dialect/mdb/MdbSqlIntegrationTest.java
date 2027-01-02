@@ -358,10 +358,13 @@ class MdbSqlIntegrationTest {
 		final Column id = new Column("ID").setDataType(DataType.INT).setNotNull(true);
 		table.getColumns().add(id);
 		table.getColumns().add(new Column("TXT").setDataType(DataType.NVARCHAR).setLength(80L));
+		// UCanAccess resolves a target column with a space since 5.5.0.
+		table.getColumns().add(new Column("表示 名").setDataType(DataType.NVARCHAR).setLength(80L));
 		table.setPrimaryKey("PK_CONDITIONAL_TARGET", id);
 		final Row row = table.newRow();
 		row.put("ID", 1);
 		row.put("TXT", "first");
+		row.put("表示 名", "一番");
 
 		try (Connection connection = DriverManager
 				.getConnection("jdbc:ucanaccess://" + database.toAbsolutePath() + ";newDatabaseVersion=V2010")) {
@@ -375,6 +378,8 @@ class MdbSqlIntegrationTest {
 				assertEquals(0, statement.executeUpdate());
 			}
 		}
+		assertEquals("一番",
+				MdbFileLoader.loadTable(database, "CONDITIONAL_TARGET").getRows().iterator().next().get("表示 名"));
 
 		final UnsupportedOperationException mergeError = assertThrows(UnsupportedOperationException.class,
 				() -> dialect.createSqlFactoryRegistry().createSql(table, SqlType.MERGE));
@@ -416,7 +421,7 @@ class MdbSqlIntegrationTest {
 			view.setStatement("SELECT ID, PARENT_ID FROM [CHILD TABLE]");
 			final UnsupportedOperationException viewError = assertThrows(UnsupportedOperationException.class,
 					() -> dialect.createSqlFactoryRegistry().createSql(view, SqlType.CREATE));
-			assertTrue(viewError.getMessage().contains("UCanAccess 5.2.0"));
+			assertTrue(viewError.getMessage().contains("UCanAccess does not support CREATE or DROP VIEW"));
 
 			final UnsupportedOperationException indexError = assertThrows(UnsupportedOperationException.class,
 					() -> dialect.createSqlFactoryRegistry().createSql(index, SqlType.DROP));
@@ -496,7 +501,7 @@ class MdbSqlIntegrationTest {
 			renamed.getColumns().get("NEW_VALUE").setName("RENAMED_VALUE");
 			final UnsupportedOperationException renameError = assertThrows(UnsupportedOperationException.class,
 					() -> dialect.createSqlFactoryRegistry().createSql(indexed.diff(renamed)));
-			assertTrue(renameError.getMessage().contains("UCanAccess 5.2.0"));
+			assertTrue(renameError.getMessage().contains("supported by UCanAccess"));
 
 		}
 

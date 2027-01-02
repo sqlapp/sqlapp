@@ -42,6 +42,7 @@ dependencies {
 	// Embedded engines and their dialects for facade acceptance tests.
 	testImplementation project(':sqlapp-core-h2')
 	testImplementation project(':sqlapp-core-hsql')
+	testImplementation project(':sqlapp-core-mdb')
 	// Dialect count syntax assertions; no external database is contacted.
 	testImplementation project(':sqlapp-core-postgres')
 	testImplementation project(':sqlapp-core-mysql')

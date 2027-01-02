@@ -33,7 +33,9 @@ import dev.sqlapp.data.db.dialect.resolver.VersionResolver;
 public class MdbDialectResolver extends ProductNameDialectResolver {
 
 	public MdbDialectResolver() {
-		super(".*(MS *Jet|UCanAccess).*", new MdbVersionResolver());
+		// UCanAccess reports "Microsoft Access" since 5.5.0; older versions put their own
+		// name in the product name.
+		super(".*(MS *Jet|UCanAccess|Microsoft *Access).*", new MdbVersionResolver());
 	}
 
 	/**

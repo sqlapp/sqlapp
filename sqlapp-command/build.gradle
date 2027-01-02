@@ -15,7 +15,7 @@ dependencies {
 	implementation project(':sqlapp-jdbc')
 	// Create local Access fixtures for offline assessment tests.
 	testRuntimeOnly project(':sqlapp-core-mdb')
-	testImplementation('io.github.spannm:ucanaccess:5.4.0')
+	testImplementation('io.github.spannm:ucanaccess:5.5.0')
 	//JDBC
 	api("com.zaxxer:HikariCP:7.1.0")
 	

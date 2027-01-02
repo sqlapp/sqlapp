@@ -61,8 +61,9 @@ final class MapRows {
 		};
 	}
 
-	static List<Map<String, Object>> read(final ResultSet rs, final String identity) throws SQLException {
-		final RowMapper<Map<String, Object>> mapper = mapper(rs.getMetaData(), identity);
+	static List<Map<String, Object>> read(final ResultSet rs, final ResultSetMetaData metaData, final String identity)
+			throws SQLException {
+		final RowMapper<Map<String, Object>> mapper = mapper(metaData, identity);
 		final List<Map<String, Object>> rows = new ArrayList<>();
 		while (rs.next()) {
 			rows.add(mapper.mapRow(rs, rows.size()));

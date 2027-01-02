@@ -4,6 +4,13 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## UCanAccess 5.5.0 による Microsoft Access {#microsoft-access-through-ucanaccess-550}
+
+`sqlapp-core-mdb` は UCanAccess 5.5.0 を使います。両方を同時に更新してください。古い sqlapp は新しい JDBC 製品名
+`Microsoft Access` を認識しません。Access データベースの古い製品名やバージョンを記録した承認、計画、ベースライン、
+Schema XML は作り直してください。検査で接続先と比較するためです。UCanAccess 自身のエラーの SQLState は `15000` ではなく
+標準の値になります。この値を指定した再試行の設定は直してください。
+
 ## 生成キーのカウンターの確認だけを行う処理 {#generated-key-counters-that-are-only-inspected}
 
 `GeneratedKeyCounters.Action` に定数 `BEHIND` を追加しました。これを返すのは、新しいメソッド `GeneratedKeyCounters.inspect` だけです。`Action` を `default` なしの `switch` 式で扱っている場合は、この定数の分岐が必要です。`synchronize` は変わりません。

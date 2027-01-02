@@ -400,7 +400,7 @@ When the start record cannot be written, the table is not purged.
   JDBC query timeout. The run lock is kept in the JVM only, with an
   `IN_JVM_RUN_LOCK` warning.
 - **Microsoft Access** (.mdb and .accdb through UCanAccess, checked with
-  UCanAccess 5.4 on an Access 2010 file): `DELETE ... LIMIT ?`, which
+  UCanAccess 5.5 on an Access 2010 file): `DELETE ... LIMIT ?`, which
   UCanAccess runs on its in-memory copy and writes to the file at each commit;
   no key is needed and no `skipLocked`. Local tables are purged; linked tables
   are refused. Every Access index counts. A relationship with referential

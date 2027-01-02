@@ -286,7 +286,7 @@ maintenance/runs/20261225T030000Z-<run id>/
   計画はこれを `CONCURRENT_UPDATE_UNDETECTED` で知らせます。有効なセカンダリー・インデックスを数えますが、行キーは数えないので、
   期限の列が主キーの先頭にあるときは `requireIndex: false` を設定してください。ロックのタイムアウトはなく、`statementTimeout` は JDBC の問い合わせタイムアウトです。
   実行ロックは JVM の中だけにあり、`IN_JVM_RUN_LOCK` の警告を出します。
-- **Microsoft Access**（UCanAccess を通した .mdb と .accdb。UCanAccess 5.4 と Access 2010 のファイルで確認）: `DELETE ... LIMIT ?` で削除します。
+- **Microsoft Access**（UCanAccess を通した .mdb と .accdb。UCanAccess 5.5 と Access 2010 のファイルで確認）: `DELETE ... LIMIT ?` で削除します。
   UCanAccess はこれをメモリー上の写しで実行し、コミットごとにファイルへ書き込みます。キーは不要で、`skipLocked` には対応しません。
   削除するのはローカルの表で、リンク・テーブルは断ります。Access のインデックスはすべて数えます。参照整合性のあるリレーションシップは外部キーです。
   連鎖削除のあるリレーションシップでは、関連する行をファイルが削除し、UCanAccess はそれについて無害な「persistence mismatch」を記録することがあります。

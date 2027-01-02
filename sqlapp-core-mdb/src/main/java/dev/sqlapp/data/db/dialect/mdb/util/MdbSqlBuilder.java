@@ -28,7 +28,7 @@ public class MdbSqlBuilder extends AbstractSqlBuilder<MdbSqlBuilder> {
 	@Override
 	protected MdbSqlBuilder typeDefinition(final Column column) {
 		if (!column.isIdentity() && column.getDataType() == DataType.UUID) {
-			// UCanAccess 5.2.0 (Persist2Jet) creates every GUID column with
+			// UCanAccess (Persist2Jet, checked with 5.5.0) creates every GUID column with
 			// withAutoNumber(true), so a plain GUID cannot be created through SQL.
 			throw new UnsupportedOperationException(
 					"UCanAccess creates every GUID column as a Replication ID AutoNumber; use MdbJackcessSupport for a non-AutoNumber GUID column: "

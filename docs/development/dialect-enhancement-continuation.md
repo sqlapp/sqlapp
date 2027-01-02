@@ -220,6 +220,10 @@ the JDBC driver cannot return every generated key in input order.
   without FROM, which the MDB dialect generates because it has no dummy table,
   now works; JDBC metadata reports a null catalog and the Access file format as
   product version. See `sqlapp-core-mdb/README.md` ("UCanAccess 5.4.0").
+- MDB/Access moved to UCanAccess 5.5.0 (Jackcess 5.3.0, HSQLDB unchanged). The
+  JDBC product name is now `Microsoft Access`, which the resolver accepts, and
+  the dialect works around the failing metadata of generated-key results. See
+  `sqlapp-core-mdb/README.md` ("UCanAccess 5.5.0").
 
 - H2 2.x exposes linked-table identity through `INFORMATION_SCHEMA.TABLES`,
   but not its connection definition. The Reader recovers the TableLink object;

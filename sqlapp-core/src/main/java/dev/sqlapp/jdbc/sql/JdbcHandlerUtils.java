@@ -118,7 +118,7 @@ public class JdbcHandlerUtils {
 			return;
 		}
 		try (final ResultSet rs = statement.getGeneratedKeys()) {
-			final ResultSetMetaData metaData = rs.getMetaData();
+			final ResultSetMetaData metaData = generatedKeysMetaData(rs, dialect);
 			long rowNo = 0;
 			while (rs.next()) {
 				for (int i = 1; i <= metaData.getColumnCount(); i++) {
@@ -147,7 +147,7 @@ public class JdbcHandlerUtils {
 			final List<GeneratedKeyInfo> result = CommonUtils.list();
 			while (rs.next()) {
 				if (metaData == null) {
-					metaData = rs.getMetaData();
+					metaData = generatedKeysMetaData(rs, dialect);
 				}
 				for (int i = 1; i <= metaData.getColumnCount(); i++) {
 					result.add(new GeneratedKeyInfo(metaData, rs, i));
@@ -155,6 +155,11 @@ public class JdbcHandlerUtils {
 			}
 			return result;
 		}
+	}
+
+	private static ResultSetMetaData generatedKeysMetaData(final ResultSet rs, final Dialect dialect)
+			throws SQLException {
+		return dialect == null ? rs.getMetaData() : dialect.getGeneratedKeysMetaData(rs);
 	}
 
 	/**

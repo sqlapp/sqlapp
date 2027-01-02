@@ -20,6 +20,7 @@
 package dev.sqlapp.data.db.dialect.mdb.resolver;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ServiceLoader;
@@ -37,6 +38,11 @@ public class MdbDialectResolverTest {
 		assertEquals("MS Jet", resolver.getDialect("MS Jet", 0, 0).getProductName());
 		assertEquals("MS Jet", resolver.getDialect("UCanAccess", 5, 1).getProductName());
 		assertEquals("MS Jet", resolver.getDialect("UCanAccess", 5, 2).getProductName());
+		// Product names of UCanAccess up to 5.4.0 and since 5.5.0.
+		assertEquals("MS Jet", resolver
+				.getDialect("UCanAccess driver for Microsoft Access databases using HSQLDB", 2, 7).getProductName());
+		assertEquals("MS Jet", resolver.getDialect("Microsoft Access", 14, 0).getProductName());
+		assertNull(resolver.getDialect("Microsoft SQL Server", 16, 0));
 	}
 
 	@Test

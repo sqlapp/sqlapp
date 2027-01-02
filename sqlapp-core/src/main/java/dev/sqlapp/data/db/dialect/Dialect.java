@@ -32,6 +32,7 @@ import static dev.sqlapp.util.DateUtils.truncateMillisecond;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.util.Collections;
 import java.util.List;
@@ -999,6 +1000,17 @@ public class Dialect implements Comparable<Dialect> {
 	 */
 	public int getMaxGeneratedKeysBatchSize() {
 		return Integer.MAX_VALUE;
+	}
+
+	/**
+	 * Returns the metadata of a generated-key result. Dialects override this when
+	 * their driver cannot report it through {@link ResultSet#getMetaData()}.
+	 *
+	 * @param generatedKeys result of
+	 *                      {@link java.sql.Statement#getGeneratedKeys()}
+	 */
+	public ResultSetMetaData getGeneratedKeysMetaData(final ResultSet generatedKeys) throws SQLException {
+		return generatedKeys.getMetaData();
 	}
 
 	/**
