@@ -178,6 +178,11 @@ public class BigQuery extends Dialect {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.bigquery.slowquery.BigQuerySlowQueryReader();
+	}
+
+	@Override
 	public boolean supportsMerge() {
 		return true;
 	}

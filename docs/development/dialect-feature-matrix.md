@@ -50,7 +50,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
 | Informix | 38 | 1 | 2 | 8 | 1 |
-| SAP ASE | 23 | 5 | 15 | 7 | 0 |
+| SAP ASE | 26 | 5 | 12 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 24 | 5 | 5 | 16 | 0 |
@@ -58,7 +58,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
-| BigQuery | 11 | 0 | 9 | 30 | 0 |
+| BigQuery | 12 | 0 | 8 | 30 | 0 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
@@ -228,7 +228,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | OceanBase (MySQL) | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
-| SAP ASE | Read | Read | Read | TODO | TODO | TODO | Read | OK |
+| SAP ASE | Read | Read | Read | OK | OK | OK | Read | OK |
 | Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
 | Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
@@ -245,6 +245,8 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Server routine privileges are `OK` for T-SQL P/FN/IF/TF objects from 2005: a single joined reader returns RoutinePrivilege, separate from ObjectPrivilege, and the shared permission generator preserves states, grantors and grant options. CLR/extended routine kinds remain on the earlier read-only path. See [supported kinds, permissions and replay](../../sqlapp-core-sqlserver/README.md#routine-permissions).
+
+SAP ASE object, column and routine privileges are `OK`: grants and the exceptions to a grant to `public` are read from `sysprotects` in replay order and generated again. Predicated privileges are not generated. Verified on 16.0 SP03. See [scope and replay](../../sqlapp-core-sybase/README.md#table-column-and-routine-permissions).
 
 SQL Server object/column privileges are `OK` for the documented table/view permissions from 2005: one query per reader, separate object/column rows and state/grantor/option preservation through XML. GRANT, DENY and column REVOKE exceptions are replayed in native scope; CASCADE is explicit. Other securable kinds and newer permission names remain outside generation. See [supported names, privileges and replay order](../../sqlapp-core-sqlserver/README.md#table-view-and-column-permissions).
 
@@ -380,7 +382,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
-| BigQuery | N/A | N/A | N/A | N/A | N/A | TODO | N/A | N/A | TODO |
+| BigQuery | N/A | N/A | N/A | N/A | N/A | TODO | N/A | N/A | OK |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |

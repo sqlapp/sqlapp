@@ -202,6 +202,19 @@ class BigQueryIntegrationTest {
 					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + parentName + "`");
 				}
 			}
+
+			// Verify slow query report against INFORMATION_SCHEMA.JOBS_BY_PROJECT
+			final var slowReader = resolved.createSlowQueryReader();
+			assertNotNull(slowReader);
+			final var report = slowReader.read(conn, dev.sqlapp.data.db.slowquery.SlowQueryReadOptions.defaults());
+			assertEquals(dev.sqlapp.data.db.slowquery.SlowQuerySource.BIGQUERY_JOBS, report.source());
+			assertFalse(report.complete());
+			assertFalse(report.statements().isEmpty());
+			final var noTextReport = slowReader.read(conn, new dev.sqlapp.data.db.slowquery.SlowQueryReadOptions(
+					java.time.Duration.ofHours(1), 50, dev.sqlapp.data.db.slowquery.StatementTextMode.NONE,
+					java.time.Duration.ofSeconds(60)));
+			assertEquals(dev.sqlapp.data.db.slowquery.StatementTextStatus.NOT_REQUESTED,
+					noTextReport.statements().get(0).textStatus());
 		}
 	}
 

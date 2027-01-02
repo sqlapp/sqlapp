@@ -18,6 +18,7 @@ runtimeOnly 'com.google.cloud:google-cloud-bigquery-jdbc:1.13.1'
 - `PRIMARY KEY (...) NOT ENFORCED` and `FOREIGN KEY (...) REFERENCES ... NOT ENFORCED` constraints.
 - Partitioning (`PARTITION BY`), clustering (`CLUSTER BY`), and table/column/view `OPTIONS(description=...)`.
 - `CREATE`/`DROP` schema, `CREATE`/`CREATE TEMP`/`ALTER`/`DROP` table (including `RENAME TO` and PK/FK add/drop), `MERGE`, `CREATE`/`DROP` view, `CREATE`/`DROP` materialized view, and `CREATE` routine from `definition`.
+- Slow query reporting via `BigQuerySlowQueryReader` (`region-<location>.INFORMATION_SCHEMA.JOBS_BY_PROJECT`, requires `roles/bigquery.resourceViewer` or `bigquery.jobs.listAll`, fail-closed GoogleSQL literal masking, connected-region completed jobs only).
 
 ## Running tests
 
