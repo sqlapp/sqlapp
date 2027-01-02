@@ -32,8 +32,8 @@ public @interface DataSet {
 	SyncCounters syncCounters() default SyncCounters.AUTO;
 
 	/**
-	 * Name of the {@code DataSource} field of the test class. Needed only when there
-	 * are several.
+	 * Name of the {@code DataSource} field of the test class, or of the Spring bean with
+	 * {@code sqlapp-dbtest-spring}. Needed only when there are several.
 	 */
 	String dataSource() default "";
 }

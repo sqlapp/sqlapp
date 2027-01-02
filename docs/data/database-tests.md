@@ -48,8 +48,7 @@ several, name the field with `dataSource`.
 - An annotation on a method replaces the same annotation on the class.
 - Rows are loaded after every `@BeforeEach` method and compared before `@AfterEach`. When
   the test method fails, the comparison is skipped.
-- There is no Spring integration yet. In a `@Transactional` Spring test, use the Java API with
-  the connection of the transaction.
+- In a Spring test, add `sqlapp-dbtest-spring`; see [Spring](#spring).
 
 ## Files
 
@@ -98,6 +97,47 @@ Values are compared by column type. `100` equals `100.0`, times with a zone are 
 are the same instant, and the key order in JSON does not matter. An expected value that the
 column cannot hold, such as `1.5` for an integer, is an error in the file.
 
+## Spring
+
+Use `sqlapp-dbtest-spring` instead of `sqlapp-dbtest`. Being on the test classpath is enough:
+
+```groovy
+testImplementation 'dev.sqlapp:sqlapp-dbtest-spring:<sqlapp-version>'
+```
+
+```java
+@SpringBootTest
+@Transactional
+class UserServiceTest {
+    @Autowired UserService service;
+
+    @Test
+    @DataSet("users.yml")
+    @ExpectedDataSet("users-expected.yml")
+    void renamesUser() {
+        service.rename(1, "Sato");
+    }
+}
+```
+
+- The `DataSource` bean of the test context is used; no field is necessary. With several beans
+  the primary one is used. `dataSource` names another bean, or a field when no bean has that
+  name.
+- In a transaction that manages this `DataSource`, as with `@Transactional` on the test, rows
+  are loaded and compared in that transaction and disappear with its rollback. The Java API
+  with `DbTest.of(dataSource)` does the same.
+- Otherwise the loaded rows are committed. This is right for a test that calls a running
+  server, which uses connections of its own. It also applies when the transaction manages only
+  another `DataSource`.
+- In a transaction of the test, pending JPA changes are written before loading and comparing, so
+  the test needs no `flush()`. After loading, the persistence context is cleared: entities that
+  the test already holds are detached and have to be read again. The second-level cache is not
+  changed.
+
+JPA needs a `JpaTransactionManager` that exposes its JDBC connection. Spring Boot with Hibernate
+does this; otherwise loading and comparing fail with a message instead of committing. JTA
+transactions are not supported.
+
 ## Java API
 
 ```java
@@ -107,7 +147,8 @@ service.rename(1, "Sato");
 db.assertMatches("users-expected.yml");
 ```
 
-`DbTest.of(dataSource)` uses its own connection and commits the loaded rows.
+`DbTest.of(dataSource)` uses its own connection and commits the loaded rows, except in a
+[Spring](#spring) transaction.
 `DbTest.of(connection)` works in the current transaction of that connection and neither
 commits nor closes it, so the test can roll everything back. Turn auto-commit off first;
 otherwise every statement is committed at once.
@@ -144,5 +185,6 @@ A tunnel from `localhost` to a remote database cannot be recognized.
 - Tables whose foreign keys form a cycle have no safe order. Loading can fail then, and the
   message names the tables.
 - Loading and comparing are tested on H2, PostgreSQL, MySQL, Oracle and SQL Server. They are
-  not tested on other databases.
+  not tested on other databases. The Spring integration is tested on H2 with Spring 7.1 and
+  Hibernate 7.4.
 - CSV and Excel files, patterns and tolerances are not supported.

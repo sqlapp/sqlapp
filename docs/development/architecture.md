@@ -26,6 +26,7 @@ flowchart TD
     COMMAND -. ServiceLoader .-> TESTDATA
 
     DBTEST[sqlapp-dbtest] --> CORE
+    DBTESTSPRING[sqlapp-dbtest-spring] --> DBTEST
 
     DIALECT[sqlapp-core-db modules] --> CORE
     CORE -. ServiceLoader .-> DIALECT
@@ -207,6 +208,7 @@ column identity.
 | ELK layout and SVG output | `sqlapp-elk-svg` |
 | Names, addresses and similar generator data | `sqlapp-testdata` |
 | Test data loading and table comparison for database tests | `sqlapp-dbtest` |
+| Spring transactions and beans for those tests | `sqlapp-dbtest-spring` |
 | Reusable test utilities | `sqlapp-core-test` |
 | Real-engine integration suites | `sqlapp-core-dialect-test` |
 

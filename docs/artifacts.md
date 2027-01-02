@@ -25,7 +25,7 @@ in Maven XML); replace it with a released version.
 | Use Gradle tasks | Apply `dev.sqlapp.db`, then add the required dialect and JDBC driver to the task runtime classpath |
 | Generate current ELK-based ER diagrams directly | `sqlapp-elk-svg` |
 | Generate names, addresses and similar [realistic test data](data/realistic-test-data.md) | `sqlapp-testdata` on the runtime class path of `sqlapp-command` or the Gradle task |
-| [Load test data and compare tables](data/database-tests.md) in database tests | `sqlapp-dbtest` plus the required dialect and JDBC driver, in the test configuration |
+| [Load test data and compare tables](data/database-tests.md) in database tests | `sqlapp-dbtest`, or `sqlapp-dbtest-spring` in Spring tests, plus the required dialect and JDBC driver, in the test configuration |
 
 `sqlapp-command` exposes `sqlapp-core`, `sqlapp-jdbc` and `sqlapp-elk-svg` transitively.
 The Gradle plugin exposes `sqlapp-command` and includes the Access/MDB,
@@ -214,6 +214,7 @@ the Java plugin, configure an explicit task runtime as described in the
 | `sqlapp-elk-svg` | Current ELK-based SVG ER renderer | `sqlapp-core` |
 | `sqlapp-testdata` | Optional names, addresses and similar data for the data generator | `sqlapp-command` |
 | `sqlapp-dbtest` | [Test data and expected data](data/database-tests.md) for database tests | `sqlapp-core` |
+| `sqlapp-dbtest-spring` | [Spring](data/database-tests.md#spring) transactions and beans for those tests | `sqlapp-dbtest`, Spring JDBC and Spring Test |
 
 The Gradle plugin should normally be applied with the `plugins` block. A direct
 dependency on `dev.sqlapp:sqlapp-gradle-plugin` is intended for plugin

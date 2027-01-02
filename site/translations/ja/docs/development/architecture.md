@@ -23,6 +23,7 @@ flowchart TD
     COMMAND -. ServiceLoader .-> TESTDATA
 
     DBTEST[sqlapp-dbtest] --> CORE
+    DBTESTSPRING[sqlapp-dbtest-spring] --> DBTEST
 
     DIALECT[sqlapp-core-db modules] --> CORE
     CORE -. ServiceLoader .-> DIALECT
@@ -168,6 +169,7 @@ flowchart LR
  | ELK レイアウトと SVG 出力 | `sqlapp-elk-svg` | 
  | 氏名・住所などの生成用データ | `sqlapp-testdata` |
  | データベーステストのデータ投入とテーブル比較 | `sqlapp-dbtest` |
+ | そのテストでの Spring のトランザクションと Bean の利用 | `sqlapp-dbtest-spring` |
  | 再利用可能なテストユーティリティ | `sqlapp-core-test` | 
  | 実エンジン統合スイート | `sqlapp-core-dialect-test` | 
 

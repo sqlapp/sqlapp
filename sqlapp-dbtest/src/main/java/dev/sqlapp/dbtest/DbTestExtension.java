@@ -7,6 +7,8 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.ServiceLoader;
 import java.util.function.Function;
 
 import javax.sql.DataSource;
@@ -17,6 +19,8 @@ import org.junit.jupiter.api.extension.ExtensionContext;
 import org.junit.platform.commons.support.AnnotationSupport;
 import org.junit.platform.commons.support.HierarchyTraversalMode;
 import org.junit.platform.commons.support.ReflectionSupport;
+
+import dev.sqlapp.dbtest.spi.DataSourceLookup;
 
 /**
  * JUnit extension behind {@link DataSet} and {@link ExpectedDataSet}, which
@@ -78,6 +82,16 @@ public final class DbTestExtension implements BeforeTestExecutionCallback, After
 	}
 
 	private static DataSource dataSource(final ExtensionContext context, final String name) {
+		for (final DataSourceLookup lookup : ServiceLoader.load(DataSourceLookup.class)) {
+			final Optional<DataSource> found = lookup.find(context, name);
+			if (found.isPresent()) {
+				return found.get();
+			}
+		}
+		return fromFields(context, name);
+	}
+
+	private static DataSource fromFields(final ExtensionContext context, final String name) {
 		final List<String> names = new ArrayList<>();
 		final List<DataSource> found = new ArrayList<>();
 		// The innermost instance comes last; an outer one is used only without a match there.
@@ -102,7 +116,8 @@ public final class DbTestExtension implements BeforeTestExecutionCallback, After
 		if (found.isEmpty()) {
 			throw new DbTestException(name.isEmpty()
 					? "No DataSource for " + testClass
-							+ ": add a field of type javax.sql.DataSource that is set before the test method runs"
+							+ ": add a field of type javax.sql.DataSource that is set before the test method runs,"
+							+ " or sqlapp-dbtest-spring to use the one of a Spring context"
 					: "No DataSource field " + name + " with a value in " + testClass);
 		}
 		if (found.size() > 1) {

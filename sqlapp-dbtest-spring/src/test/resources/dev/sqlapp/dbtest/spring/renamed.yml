@@ -1,0 +1,3 @@
+users:
+  - { id: 1, name: Sato }
+  - { id: 2, name: Suzuki }

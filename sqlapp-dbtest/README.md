@@ -12,5 +12,7 @@ void renamesUser() {
 }
 ```
 
+In Spring tests use [`sqlapp-dbtest-spring`](../sqlapp-dbtest-spring/README.md).
+
 See [the guide](../docs/data/database-tests.md). The design and the later stages are in the
 [specification](../docs/development/sqlapp-dbtest-spec.md).

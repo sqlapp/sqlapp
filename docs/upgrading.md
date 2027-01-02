@@ -7,6 +7,12 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Generated key counters that are only inspected
+
+`GeneratedKeyCounters.Action` has the new constant `BEHIND`, which only the new method
+`GeneratedKeyCounters.inspect` returns. A `switch` expression over `Action` without a `default`
+needs a case for it. `synchronize` is unchanged.
+
 ## ClickHouse catalog and access metadata
 
 From 24.8, explicit User CREATE/ALTER accepts ClickHouseUserHosts (IP, NAME and REGEXP);

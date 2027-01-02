@@ -2,9 +2,8 @@
 
 [Development index](README.md) · [Design principles](design-principles.md)
 
-Status: approved (2027-01-02); stage 1 is implemented, see the
-[user guide](../data/database-tests.md). Stages 2 and 3 are not started, and names in them are
-proposals.
+Status: approved (2027-01-02); stages 1 and 2 are implemented, see the
+[user guide](../data/database-tests.md). Stage 3 is not started, and names in it are proposals.
 
 ## Goal
 
@@ -276,13 +275,20 @@ method; the method wins. This applies to each annotation separately: a method wi
 is found with `ServiceLoader` when it is on the test classpath, like the dialect providers
 of `sqlapp-core`. There is no separate annotation, and `DbTest.of(dataSource)` uses it too.
 A test class without a Spring context behaves as if the module were absent. With several
-`DataSource` beans the primary one is used, unless the annotation names a bean.
+`DataSource` beans the primary one is used, unless the annotation names a bean. A name that is
+no bean is looked up as a field. Several beans without a primary one are an error.
+
+The engine defines two extension points in `dev.sqlapp.dbtest.spi`: `DataSourceLookup` for the
+annotations and `TransactionParticipant` for the connection. Neither refers to Spring.
 
 - In a transaction that manages this `DataSource`, the engine borrows its connection through
   `DataSourceUtils`. Rows are visible to the test and disappear with its rollback.
 - Otherwise, for example in a test that calls a running server, the engine uses its own
   connection and commits. This includes an active transaction that manages only another
   `DataSource`.
+- A `DataSource` wrapped in a `DelegatingDataSource`, such as
+  `TransactionAwareDataSourceProxy`, is the same one as its target.
+- JTA transactions are not supported.
 - The existing `SpringConnectionProvider` of `sqlapp-jdbc-spring` is not used: its
   `acquireForWrite()` refuses to write without an active transaction, and it would add
   `sqlapp-jdbc` to the dependencies.
@@ -305,6 +311,8 @@ borrowed transaction:
   still be compared. When `flush()` fails, the test fails with that exception as the cause.
 - The second-level cache is not changed. A test that enables it has to evict it.
 - With an owned connection no persistence context is touched.
+- A JPA transaction that uses this `DataSource` without exposing its JDBC connection is an
+  error. An owned connection would commit rows although the test rolls back.
 
 ## Use with sqlapp-jdbc
 

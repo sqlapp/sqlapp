@@ -73,6 +73,7 @@ ext.mavenPublishedModules = [
 	':sqlapp-elk-svg',
 	':sqlapp-testdata',
 	':sqlapp-dbtest',
+	':sqlapp-dbtest-spring',
 	':sqlapp-jdbc',
 	':sqlapp-jdbc-spring',
 	':sqlapp-jdbc-spring-boot-starter'

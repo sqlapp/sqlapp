@@ -38,12 +38,14 @@ public final class DbTest {
 	}
 
 	/**
-	 * Uses a connection of its own for every call; a load is committed. The metadata
-	 * of the used tables is kept as long as the {@code DataSource} exists.
+	 * Uses a connection of its own for every call; a load is committed. With
+	 * {@code sqlapp-dbtest-spring} on the classpath, a call inside a Spring transaction
+	 * that manages this {@code DataSource} joins it instead and commits nothing. The
+	 * metadata of the used tables is kept as long as the {@code DataSource} exists.
 	 */
 	public static DbTest of(final DataSource dataSource) {
 		Objects.requireNonNull(dataSource, "dataSource");
-		return new DbTest(ConnectionSource.owned(dataSource), MetadataCache.of(dataSource), null);
+		return new DbTest(ConnectionSource.of(dataSource), MetadataCache.of(dataSource), null);
 	}
 
 	/**
@@ -81,7 +83,10 @@ public final class DbTest {
 			AllowedHosts.check(scope.connection().getMetaData().getURL());
 			final Dialect dialect = dialect(scope.connection());
 			final List<TableRows> tables = TableRows.resolve(sources, metadata, scope.connection(), dialect);
-			return new DataSetLoader(scope, dialect, options).load(tables);
+			scope.flush();
+			final LoadResult result = new DataSetLoader(scope, dialect, options).load(tables);
+			scope.clear();
+			return result;
 		});
 	}
 
@@ -96,6 +101,7 @@ public final class DbTest {
 		final String differences = run("compare", sources, scope -> {
 			final Dialect dialect = dialect(scope.connection());
 			final List<TableRows> tables = TableRows.resolve(sources, metadata, scope.connection(), dialect);
+			scope.flush();
 			return new DataSetComparator(scope.connection(), dialect).compare(tables);
 		});
 		if (!differences.isEmpty()) {

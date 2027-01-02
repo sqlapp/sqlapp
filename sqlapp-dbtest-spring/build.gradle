@@ -1,0 +1,28 @@
+plugins {
+	id ('dev.sqlapp.maven-deploy')
+}
+
+dependencies {
+	api project(':sqlapp-dbtest')
+	// The versions of sqlapp-jdbc-spring.
+	api('org.springframework:spring-jdbc:7.1.1')
+	api('org.springframework:spring-test:7.1.1')
+	api('org.springframework:spring-context:7.1.1')
+	// Used only when the application has JPA.
+	compileOnly('org.springframework:spring-orm:7.1.1')
+	compileOnly('jakarta.persistence:jakarta.persistence-api:3.2.0')
+	// Applications bring their own JUnit.
+	compileOnly(platform('org.junit:junit-bom:6.1.0'))
+	compileOnly('org.junit.jupiter:junit-jupiter-api')
+	testImplementation('org.junit.platform:junit-platform-testkit')
+	testImplementation project(':sqlapp-core-h2')
+	testImplementation project(':sqlapp-jdbc-spring')
+	testImplementation('com.h2database:h2:2.3.232')
+	testImplementation('org.springframework:spring-orm:7.1.1')
+	// The version that Spring Boot 4.2.1 uses.
+	testImplementation('org.hibernate.orm:hibernate-core:7.4.18.Final')
+}
+
+javadoc {
+	include '**/dbtest/spring/*'
+}

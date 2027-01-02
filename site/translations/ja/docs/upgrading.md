@@ -4,6 +4,10 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## 生成キーのカウンターの確認だけを行う処理 {#generated-key-counters-that-are-only-inspected}
+
+`GeneratedKeyCounters.Action` に定数 `BEHIND` を追加しました。これを返すのは、新しいメソッド `GeneratedKeyCounters.inspect` だけです。`Action` を `default` なしの `switch` 式で扱っている場合は、この定数の分岐が必要です。`synchronize` は変わりません。
+
 ## ClickHouse のカタログとアクセス情報 {#clickhouse-catalog-and-access-metadata}
 
 24.8 以降では、明示的な User CREATE/ALTER に ClickHouseUserHosts（IP、NAME、REGEXP）を指定できます。
