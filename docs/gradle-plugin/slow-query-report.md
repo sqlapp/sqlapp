@@ -433,8 +433,8 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
 - The window selects completed jobs by their **creation time**; the time is from the start to the
   end of the job, without the wait before the start. BigQuery keeps up to 180 days of jobs.
   The task fails when the window has no completed job.
-- A multi-statement script is a job of its own besides the jobs of its statements. Both are
-  listed, so the total counts that time twice.
+- The statements of a multi-statement script are listed. The job of the script itself is left
+  out, because its time includes the time of its statements.
 - Failed jobs are counted. CPU time and reads are not read.
 - Texts with a triple-quoted string, `#` or a backslash escape in a string are withheld as
   `NOT_MASKABLE`.

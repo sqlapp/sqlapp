@@ -304,6 +304,31 @@ class BigQueryIntegrationTest {
 		}
 	}
 
+	@Test
+	void slowQueryReportCountsTheStatementsOfAScriptButNotTheScript() throws Exception {
+		final String marker = "sqlapp_script_" + Long.toString(System.currentTimeMillis(), 36);
+		try (Connection conn = openConnection()) {
+			try (Statement st = conn.createStatement()) {
+				st.execute("DECLARE " + marker + " INT64 DEFAULT 1; SELECT " + marker + " + 1 AS a; SELECT " + marker
+						+ " + 2 AS a, 'x' AS b;");
+			}
+			final var reader = DialectResolver.getInstance().getDialect(conn).createSlowQueryReader();
+			final var options = new dev.sqlapp.data.db.slowquery.SlowQueryReadOptions(java.time.Duration.ofMinutes(10),
+					5000, dev.sqlapp.data.db.slowquery.StatementTextMode.MASKED, java.time.Duration.ofSeconds(60));
+			List<String> texts = List.of();
+			// The jobs view can lag behind the end of the job.
+			for (int i = 0; i < 10 && texts.size() < 2; i++) {
+				if (i > 0) {
+					Thread.sleep(2000);
+				}
+				texts = reader.read(conn, options).statements().stream().map(s -> s.maskedText())
+						.filter(t -> t != null && t.contains(marker)).toList();
+			}
+			assertTrue(texts.stream().filter(t -> t.startsWith("SELECT " + marker)).count() >= 2, texts.toString());
+			assertTrue(texts.stream().noneMatch(t -> t.contains("DECLARE")), texts.toString());
+		}
+	}
+
 	private void executeDdl(final Connection conn, final Dialect dialect, final Table table) throws Exception {
 		final SqlFactory<Table> factory = dialect.createSqlFactoryRegistry().getSqlFactory(table, SqlType.CREATE);
 		factory.getOptions().setDecorateSchemaName(true);

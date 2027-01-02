@@ -60,6 +60,8 @@ public class BigQuerySlowQueryReader implements SlowQueryReader {
 				+ (includeText ? "ANY_VALUE(query) AS sample_query " : "CAST(NULL AS STRING) AS sample_query ")
 				+ "FROM " + regionQualifier + ".INFORMATION_SCHEMA.JOBS_BY_PROJECT "
 				+ "WHERE job_type = 'QUERY' AND state = 'DONE' "
+				// The time of a script includes the time of its child jobs, which are rows of their own.
+				+ "AND statement_type IS DISTINCT FROM 'SCRIPT' "
 				+ "AND start_time IS NOT NULL AND end_time IS NOT NULL "
 				+ "AND creation_time >= TIMESTAMP_MILLIS(?) "
 				+ "AND creation_time < TIMESTAMP_MILLIS(?) "

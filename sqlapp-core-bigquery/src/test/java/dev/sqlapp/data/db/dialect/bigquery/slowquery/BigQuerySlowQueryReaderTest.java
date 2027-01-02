@@ -48,6 +48,15 @@ class BigQuerySlowQueryReaderTest {
 	}
 
 	@Test
+	void leavesOutScriptJobsButKeepsJobsWithoutStatementType() {
+		for (final boolean includeText : new boolean[] { true, false }) {
+			// A plain <> would also drop failed jobs whose statement_type is NULL.
+			assertTrue(BigQuerySlowQueryReader.jobsQuerySql("us", includeText)
+					.contains(" AND statement_type IS DISTINCT FROM 'SCRIPT' "));
+		}
+	}
+
+	@Test
 	void buildsOrderedReportAndHonorsTextModeAndLimit() {
 		final DatabaseIdentity id = new DatabaseIdentity("proj-1", "proj-1", "proj-1");
 		final Instant end = Instant.parse("2027-01-02T07:00:00Z");
