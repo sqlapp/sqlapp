@@ -15,6 +15,20 @@ class ClickHouseSlowQueryReaderTest {
 	private static final Instant END = Instant.parse("2027-01-02T00:00:00Z");
 
 	@Test
+	void emitsOnlyMaskedRepresentativesAndNoneDoesNotRequestSql() {
+		var rows = List.of(new ClickHouseSlowQueryReader.LogRow("1", 2, 20, 10, 0, "SELECT 'private-value', 123"),
+				new ClickHouseSlowQueryReader.LogRow("2", 1, 5, 5, 0, "INSERT INTO t FORMAT CSV\nprivate-value"));
+		var report = ClickHouseSlowQueryReader.buildReport(ID, "24.8", END.minusSeconds(60), END, rows, SlowQueryReadOptions.defaults());
+		assertEquals(StatementTextStatus.SHOWN, report.statements().getFirst().textStatus());
+		assertFalse(report.statements().getFirst().maskedText().contains("private-value"));
+		assertEquals(StatementTextStatus.NOT_MASKABLE, report.statements().getLast().textStatus());
+		assertNull(report.statements().getLast().maskedText());
+		var noText = ClickHouseSlowQueryReader.buildReport(ID, "24.8", END.minusSeconds(60), END, rows,
+				new SlowQueryReadOptions(null, 10, StatementTextMode.NONE, Duration.ofSeconds(1)));
+		assertTrue(noText.statements().stream().allMatch(s -> s.textStatus() == StatementTextStatus.NOT_REQUESTED && s.maskedText() == null));
+	}
+
+	@Test
 	void resolvesTheBaselineAndRejectsOlderServers() {
 		assertInstanceOf(ClickHouseSlowQueryReader.class,
 				DialectResolver.getInstance().getDialect("ClickHouse", 24, 8, null).createSlowQueryReader());
@@ -42,7 +56,8 @@ class ClickHouseSlowQueryReaderTest {
 		assertNull(first.totalCpuTimeMs());
 		assertNull(first.maskedText());
 		assertEquals(StatementTextStatus.NOT_MASKABLE, first.textStatus());
-		assertFalse(ClickHouseSlowQueryReader.SQL.contains(" query,"));
+		assertFalse(ClickHouseSlowQueryReader.sql(false).contains("argMax(query"));
+		assertTrue(ClickHouseSlowQueryReader.sql(true).contains("argMax(query"));
 	}
 
 	@Test

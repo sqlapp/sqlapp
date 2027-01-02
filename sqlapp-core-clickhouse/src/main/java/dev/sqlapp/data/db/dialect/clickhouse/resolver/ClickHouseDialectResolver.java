@@ -17,7 +17,7 @@ public class ClickHouseDialectResolver extends ProductNameDialectResolver {
 			if (major < 24 || major == 24 && minor < 8)
 				throw new UnsupportedOperationException(
 						"ClickHouse 24.8 or later is required; found " + major + "." + minor);
-			return DialectHolder.clickhouse248;
+			return major > 24 || minor >= 10 ? DialectHolder.clickhouse2410 : DialectHolder.clickhouse248;
 		});
 	}
 

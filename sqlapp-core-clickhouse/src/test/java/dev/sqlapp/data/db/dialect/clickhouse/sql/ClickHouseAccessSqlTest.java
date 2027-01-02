@@ -13,6 +13,25 @@ import dev.sqlapp.data.schemas.PrivilegeState;
 
 class ClickHouseAccessSqlTest {
 	@Test
+	void prefixGrantsRequire2410AndKeepThePrefixAxis() {
+		var privilege = new ObjectPrivilege().setPrivilege("SELECT").setGranteeName("reader")
+				.setSchemaName("db").setObjectName("prefix quoted").setHierarchy(false);
+		privilege.getSpecifics().put("clickhouse.is_wildcard", "1");
+		assertThrows(UnsupportedOperationException.class,
+				() -> DialectHolder.clickhouse248.createSqlFactoryRegistry().createSql(privilege, SqlType.CREATE));
+		var registry = DialectHolder.clickhouse2410.createSqlFactoryRegistry();
+		assertTrue(registry.createSql(privilege, SqlType.CREATE).getFirst().getSqlText().contains("`prefix quoted`*"));
+		privilege.setObjectName(null);
+		privilege.getSpecifics().put("clickhouse.table_wildcard", "1");
+		assertTrue(registry.createSql(privilege, SqlType.CREATE).getFirst().getSqlText().contains("`db`*.*"));
+		privilege.getSpecifics().put("clickhouse.table_wildcard", "bad");
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(privilege, SqlType.CREATE));
+		var column = new ColumnPrivilege().setSchemaName("db").setObjectName("t").setColumnName("c")
+				.setPrivilege("SELECT").setGranteeName("reader");
+		column.getSpecifics().put("clickhouse.is_wildcard", "1");
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(column, SqlType.CREATE));
+	}
+	@Test
 	void privilegesKeepWildcardsRevocationsAndRejectAmbiguousScopes() {
 		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
 		var privilege = new ObjectPrivilege().setPrivilege("SELECT").setGranteeName("reader").setHierarchy(false);

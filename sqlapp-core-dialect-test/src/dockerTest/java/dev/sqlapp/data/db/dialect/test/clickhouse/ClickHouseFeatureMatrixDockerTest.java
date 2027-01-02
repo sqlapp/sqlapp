@@ -39,7 +39,8 @@ class ClickHouseFeatureMatrixDockerTest extends ClickHouseDockerTestSupport {
 				assertFalse(report.complete());
 				var entry = report.statements().stream().filter(s -> s.identifier().equals(hash)).findFirst().orElseThrow();
 				assertTrue(entry.executions() >= 2);
-				assertNull(entry.maskedText());
+				assertNotNull(entry.maskedText());
+				assertFalse(entry.maskedText().contains("100"));
 				assertNull(entry.totalLogicalReads());
 				try {
 					statement.execute("CREATE USER sqlapp_test_report IDENTIFIED WITH no_password");
@@ -101,7 +102,16 @@ class ClickHouseFeatureMatrixDockerTest extends ClickHouseDockerTestSupport {
 						var prefix = all.stream().filter(p -> p.getGranteeName().equals("sqlapp_test_grants")
 								&& "1".equals(p.getSpecifics().get("clickhouse.is_wildcard"))).findFirst()
 								.orElseThrow(() -> new AssertionError("Prefix metadata: " + all.stream().map(p -> p.getSpecifics()).toList()));
-						assertThrows(UnsupportedOperationException.class, () -> registry.createSql(prefix, SqlType.CREATE));
+						statement.execute(registry.createSql(prefix, SqlType.CREATE).getFirst().getSqlText());
+						statement.execute(registry.createSql(prefix.clone().setState(PrivilegeState.Revoke), SqlType.REVOKE).getFirst().getSqlText());
+						statement.execute(registry.createSql(prefix, SqlType.GRANT).getFirst().getSqlText());
+						statement.execute("GRANT INSERT ON sqlapp_test_database_prefix*.* TO sqlapp_test_grants");
+						objects.setSchemaName("sqlapp_test_database_prefix");
+						var databasePrefix = objects.getAllFull(connection).stream()
+								.filter(p -> p.getGranteeName().equals("sqlapp_test_grants")).findFirst().orElseThrow();
+						assertNull(databasePrefix.getObjectName());
+						assertEquals("1", databasePrefix.getSpecifics().get("clickhouse.is_wildcard"));
+						statement.execute(registry.createSql(databasePrefix, SqlType.CREATE).getFirst().getSqlText());
 					}
 				} finally {
 					statement.execute("DROP ROLE IF EXISTS sqlapp_test_grants");
