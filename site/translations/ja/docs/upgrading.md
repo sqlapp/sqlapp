@@ -16,6 +16,7 @@
 - H2 と HSQLDB の Catalog の CREATE は、`INFORMATION_SCHEMA`、`SYSTEM_LOBS` と、そのオブジェクトの権限を生成しなくなりました。
   読み取りは従来どおりです。HSQLDB では、所有者が GRANT なしで持つ権限も生成しません。
 - スキーマ `PUBLIC` の CREATE は、H2 では `CREATE SCHEMA IF NOT EXISTS` になり、HSQLDB では生成しません。
+- HSQLDB の Catalog の CREATE は、ほかの権限がすべてそろった `TRIGGER` 権限を `GRANT ALL` として生成します。
 - H2 の Catalog の CREATE は、先にすべてのスキーマを、次に全スキーマのオブジェクトを種類ごとに生成します。
 - 所有者が管理者でない HSQLDB のスキーマは、所有者を specific の `SCHEMA_OWNER` に持ち、CREATE の末尾に `AUTHORIZATION` が
   付くようになりました。所有者は移行先に存在している必要があります。

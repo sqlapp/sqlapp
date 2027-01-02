@@ -109,6 +109,12 @@ public class HsqlGrantPrivilegeFactory extends SimpleSqlFactory<DbCommonObject<?
 		return operations;
 	}
 
+	static String grantAll(ObjectPrivilege privilege) {
+		return "GRANT ALL ON TABLE " + quote(privilege.getSchemaName()) + "." + quote(privilege.getObjectName()) + " TO "
+				+ ("PUBLIC".equals(privilege.getGranteeName()) ? "PUBLIC" : quote(privilege.getGranteeName()))
+				+ (privilege.isGrantable() ? " WITH GRANT OPTION" : "");
+	}
+
 	private static String quote(String name) {
 		return "\"" + name.replace("\"", "\"\"") + "\"";
 	}

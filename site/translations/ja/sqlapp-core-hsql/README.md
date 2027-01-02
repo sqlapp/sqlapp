@@ -17,8 +17,9 @@ HSQLDBのCHECKPOINTは、実行セッションの現在のトランザクショ�
 
 `INFORMATION_SCHEMA`、`SYSTEM_LOBS` と、そのオブジェクトの権限は、読み取りますが作成しません。`PUBLIC` はどのデータベースにも
 あるため、その中のオブジェクトだけを作成します。所有者が管理者でないスキーマは、所有者を specific の `SCHEMA_OWNER` に持ち、
-`AUTHORIZATION` 付きで作成します。HSQLDB は `GRANT ALL` の後に `TRIGGER` を報告しますが、単独で付与すると保持しません。
-このため、その権限があると CREATE は失敗します。モデルから除き、自分で付与してください。
+`AUTHORIZATION` 付きで作成します。HSQLDB が `TRIGGER` を報告するのは `GRANT ALL` の後だけです。
+このため、モデルにその表のほかの権限がすべてあれば `GRANT ALL` として作成します。そろっていなければ、`TRIGGER` は単独で
+付与できないので、CREATE は失敗します。
 
 ## ユーザー {#users}
 

@@ -35,6 +35,8 @@ class HsqlUserAndDefragTest {
 			statement.execute("CREATE TABLE PUBLIC.P (ID INTEGER)");
 			statement.execute("GRANT SELECT, DELETE ON S1.T TO READER");
 			statement.execute("GRANT INSERT ON PUBLIC.P TO PUBLIC");
+			statement.execute("CREATE ROLE WRITER");
+			statement.execute("GRANT ALL ON S1.T TO WRITER WITH GRANT OPTION");
 			statement.execute("CREATE USER \"u \"\"1\" PASSWORD 'old' ADMIN");
 			statement.execute("CREATE USER PLAIN PASSWORD 'old'");
 			statement.execute("ALTER USER \"u \"\"1\" SET INITIAL SCHEMA S1");
@@ -59,6 +61,9 @@ class HsqlUserAndDefragTest {
 			var copy = dialect.getCatalogReader().getAllFull(connection).getFirst();
 			assertEquals(privileges(catalog), privileges(copy));
 			assertTrue(privileges(copy).stream().anyMatch(text -> text.startsWith("READER DELETE S1.T")));
+			assertTrue(privileges(copy).contains("WRITER TRIGGER S1.T"));
+			catalog.getObjectPrivileges().removeIf(p -> "DELETE".equals(p.getPrivilege()));
+			assertThrows(IllegalArgumentException.class, () -> registry.createSql(catalog, SqlType.CREATE));
 			assertEquals("READER", catalog.getSchemas().get("s 2").getSpecifics().get("SCHEMA_OWNER"));
 			assertEquals("READER", copy.getSchemas().get("s 2").getSpecifics().get("SCHEMA_OWNER"));
 			assertNull(copy.getSchemas().get("S1").getSpecifics().get("SCHEMA_OWNER"));
