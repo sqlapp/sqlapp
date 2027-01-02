@@ -11,6 +11,8 @@ configuration, resets statistics, enables extensions or runs `EXPLAIN`.
 
 Supported databases:
 
+- **Google BigQuery** (`INFORMATION_SCHEMA.JOBS_BY_PROJECT` of one region, tested in `asia-northeast1`
+  with JDBC 1.13.1). See [BigQuery requirements](#bigquery-requirements).
 - **ClickHouse 24.8 LTS and later** (node-local query-log intervals). See [ClickHouse requirements](#clickhouse-requirements).
 - **PostgreSQL 10 and later** (`pg_stat_statements`). Derived dialects such as
   Aurora PostgreSQL and YugabyteDB are not enabled automatically.
@@ -102,7 +104,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB, CockroachDB and Vertica). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB, CockroachDB, Vertica and BigQuery). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -207,6 +209,7 @@ the database:
 | openGauss | `unique_sql_id` |
 | H2 | Fingerprint of the text without literals |
 | Vertica | `digest` |
+| BigQuery | `query_info.query_hashes.normalized_literals`, or `job_id` when it is missing |
 
 On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown, and
 `schema`, the schema that parsed the statement. On SAP HANA `schema` is the current schema
@@ -419,6 +422,23 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
   `RequestsCompleted` with `SET_DATA_COLLECTOR_POLICY`.
 - The time includes waiting in a resource pool. CPU time and reads are not read.
 - A version that records no `digest` fails with a message that says so.
+
+## BigQuery requirements
+
+- The user needs `bigquery.jobs.listAll` on the project, for example through the role
+  `roles/bigquery.resourceViewer`. Without it the task fails.
+- The report covers the query jobs of all users of the connected project in **one region**. Set
+  the region with `Location` in the JDBC URL. Without it, `us` is used, or the region that
+  BigQuery names in its error message. Run the task once per region.
+- The window selects completed jobs by their **creation time**; the time is from the start to the
+  end of the job, without the wait before the start. BigQuery keeps up to 180 days of jobs.
+  The task fails when the window has no completed job.
+- A multi-statement script is a job of its own besides the jobs of its statements. Both are
+  listed, so the total counts that time twice.
+- Failed jobs are counted. CPU time and reads are not read.
+- Texts with a triple-quoted string, `#` or a backslash escape in a string are withheld as
+  `NOT_MASKABLE`.
+- The report is always marked incomplete, because running jobs and other regions are missing.
 
 ## SQL Server requirements
 

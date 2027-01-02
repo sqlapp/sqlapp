@@ -9,6 +9,8 @@
 
 対応するデータベース:
 
+- **Google BigQuery**(1 つのリージョンの `INFORMATION_SCHEMA.JOBS_BY_PROJECT`。`asia-northeast1` と
+  JDBC 1.13.1 で試験済み)。[BigQuery の要件](#bigquery-requirements)を参照してください。
 - **ClickHouse 24.8 LTS 以降**。接続ノードのクエリログを区間集計します。[ClickHouse の要件](#clickhouse-requirements)を参照してください。
 - **PostgreSQL 10 以降**(`pg_stat_statements`)。Aurora PostgreSQL、YugabyteDB などの
   派生 Dialect では、自動的には有効になりません。
@@ -89,7 +91,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB、Vertica)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB、Vertica、BigQuery)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -180,6 +182,7 @@ JSON と HTML のレポートには、データベースで文を調べるため
 | openGauss | `unique_sql_id` |
 | H2 | リテラルを除いたテキストのフィンガープリント |
 | Vertica | `digest` |
+| BigQuery | `query_info.query_hashes.normalized_literals`。ないときは `job_id` |
 
 Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を解析したスキーマを `schema` として示します。SAP HANA の
 `schema` は文のカレントスキーマで、すべてのユーザーで同じだった場合に示します。JSON レポートには `textFingerprint` も
@@ -358,6 +361,21 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
   `SET_DATA_COLLECTOR_POLICY` で `RequestsIssued` と `RequestsCompleted` の保存量を増やしてください。
 - 時間にはリソースプールでの待ち時間を含みます。CPU 時間と読み取り量は取得しません。
 - `digest` を記録しないバージョンでは、その旨のメッセージで失敗します。
+
+## BigQuery の要件 {#bigquery-requirements}
+
+- プロジェクトに対する `bigquery.jobs.listAll` が必要です。たとえばロール `roles/bigquery.resourceViewer` で
+  付与できます。ない場合、タスクは失敗します。
+- 対象は、接続先プロジェクトの**1 つのリージョン**にある、すべてのユーザーのクエリジョブです。リージョンは JDBC URL の
+  `Location` で指定します。指定がないと `us` か、BigQuery がエラーメッセージで示したリージョンを使います。
+  リージョンごとにタスクを実行してください。
+- 期間は、完了したジョブを**作成時刻**で選びます。時間はジョブの開始から終了までで、開始前の待ち時間は含みません。
+  BigQuery がジョブを残すのは最大 180 日です。期間内に完了したジョブがない場合、タスクは失敗します。
+- 複数の文からなるスクリプトは、各文のジョブとは別に、それ自体も 1 つのジョブになります。両方を一覧に出すため、
+  合計ではその時間を二重に数えます。
+- 失敗したジョブも数えます。CPU 時間と読み取り量は取得しません。
+- 三重引用符の文字列、`#`、文字列内のバックスラッシュのエスケープを含むテキストは、`NOT_MASKABLE` として出力しません。
+- 実行中のジョブとほかのリージョンが含まれないため、レポートは常に不完全と表示します。
 
 ## SQL Server の要件 {#sql-server-requirements}
 

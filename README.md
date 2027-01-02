@@ -255,7 +255,7 @@ for using the Schema model and SQL APIs directly.
 
 ## Supported databases
 
-The repository contains dialect modules for Db2 (LUW), ClickHouse,
+The repository contains dialect modules for Db2 (LUW), BigQuery, ClickHouse,
 Databricks, DuckDB, Firebird, H2, HSQLDB, Informix, Access/MDB, MariaDB, MySQL,
 Oracle, Phoenix, PostgreSQL, AlloyDB / AlloyDB Omni, YugabyteDB YSQL, openGauss,
 CockroachDB, SAP HANA, Cloud Spanner, SQLite, SQL Server, Sybase ASE and

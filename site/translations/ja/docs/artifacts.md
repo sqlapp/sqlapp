@@ -189,6 +189,7 @@ Gradle プラグインは通常、`plugins` ブロックとともに適用する
 
  | データベースファミリー | 成果物 | 現在バンドルされている JDBC 実装の依存関係 | 
 |---|---|---|
+| Google BigQuery | `sqlapp-core-bigquery` | なし。アプリケーション側でBigQuery JDBC (`com.google.cloud:google-cloud-bigquery-jdbc`)を用意。[対応範囲](../sqlapp-core-bigquery/README.md)を参照 |
 | ClickHouse | `sqlapp-core-clickhouse` | なし。アプリケーション側でClickHouse JDBCドライバーを用意。[対応範囲](../sqlapp-core-clickhouse/README.md)を参照 |
  | IBM Db2 | `sqlapp-core-db2` | なし | 
 | IBM Db2 for i(実験的) | `sqlapp-core-db2-i` | なし。`sqlapp-core-db2`にも依存。[実サーバーでは未検証](../sqlapp-core-db2-i/README.md) |

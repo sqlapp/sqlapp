@@ -232,6 +232,7 @@ recommended.
 
 | Database family | Artifact | Current bundled JDBC implementation dependency |
 |---|---|---|
+| Google BigQuery | `sqlapp-core-bigquery` | None; applications supply BigQuery JDBC (`com.google.cloud:google-cloud-bigquery-jdbc`); see [scope](../sqlapp-core-bigquery/README.md) |
 | ClickHouse | `sqlapp-core-clickhouse` | None; applications supply the ClickHouse JDBC driver; see [scope](../sqlapp-core-clickhouse/README.md) |
 | IBM Db2 | `sqlapp-core-db2` | None |
 | IBM Db2 for i (experimental) | `sqlapp-core-db2-i` | None; also depends on `sqlapp-core-db2`; [real-server verification pending](../sqlapp-core-db2-i/README.md) |

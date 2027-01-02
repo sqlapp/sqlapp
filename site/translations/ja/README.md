@@ -208,7 +208,7 @@ SchemaモデルとSQL APIを直接使う方法は[Java API入門](docs/getting-s
 
 ## 対応データベース {#supported-databases}
 
-このリポジトリには、Db2 (LUW)、ClickHouse、Databricks、DuckDB、Firebird、H2、HSQLDB、Informix、Access/MDB、MariaDB、MySQL、Oracle、Phoenix、PostgreSQL、AlloyDB / AlloyDB Omni、YugabyteDB YSQL、openGauss、CockroachDB、SAP HANA、Cloud Spanner、SQLite、SQL Server、Sybase ASE、VerticaのDialectモジュールがあります。
+このリポジトリには、Db2 (LUW)、BigQuery、ClickHouse、Databricks、DuckDB、Firebird、H2、HSQLDB、Informix、Access/MDB、MariaDB、MySQL、Oracle、Phoenix、PostgreSQL、AlloyDB / AlloyDB Omni、YugabyteDB YSQL、openGauss、CockroachDB、SAP HANA、Cloud Spanner、SQLite、SQL Server、Sybase ASE、VerticaのDialectモジュールがあります。
 実験的なモジュールとして、Db2 for i、Db2 for z/OS、Dr.Sum、HiRDB、Aurora PostgreSQL、Aurora MySQL、EDB Postgres Advanced Server、OceanBase (MySQL mode)、TiDBがあります。
 
 モジュールがあるからといって、すべてのサーバーバージョンですべての機能が動作する保証はありません。
