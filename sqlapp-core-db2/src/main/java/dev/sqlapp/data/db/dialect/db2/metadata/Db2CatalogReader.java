@@ -198,8 +198,10 @@ public class Db2CatalogReader extends CatalogReader {
 
 	@Override
 	protected SettingReader newSettingReader() {
-		// TODO Auto-generated method stub
-		return null;
+		// The configuration views exist from 9.1
+		return getDialect() instanceof dev.sqlapp.data.db.dialect.db2.Db2_910
+				? new Db2SettingReader(this.getDialect())
+				: null;
 	}
 
 	@Override

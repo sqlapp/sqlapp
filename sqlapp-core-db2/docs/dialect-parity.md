@@ -1016,6 +1016,22 @@ On 2027-01-02 a check and a foreign key constraint, added after `SET INTEGRITY .
 were validated on 11.5.8.0 and 12.1.5.0, including both errors. The states after `LOAD`
 and `ATTACH PARTITION` were not run.
 
+## Server settings
+
+`CatalogReader.getSettingReader()` and the reading of a whole catalog return the
+configuration from `SYSIBMADM.DBCFG` and `SYSIBMADM.DBMCFG`, from Db2 9.1. The names start
+with `db.` for the database and `dbm.` for the instance, because Db2 uses a few names in
+both, for example `db.indexrec` and `dbm.indexrec`. On a database with several members the
+values are those of the connected member.
+
+`VALUE_FLAGS` in the specifics tells that Db2 sets a value itself (`AUTOMATIC` or
+`COMPUTED`), and `DEFERRED_VALUE` gives the value after the next activation when it is
+another one. A user without `SELECT` on the two views gets no settings and a warning in
+the log. Registry variables are not read, and no `UPDATE DB CFG` is generated.
+
+On 2027-01-02 `Db2SettingDockerTest` passed on 11.5.8.0 and 12.1.5.0. Other versions have
+unit tests only.
+
 ## Remaining parity gaps
 
 PostgreSQL's general vendor-object coverage is still broader. Federation
