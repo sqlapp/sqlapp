@@ -3,6 +3,7 @@ package dev.sqlapp.data.db.dialect.h2.metadata;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -30,12 +31,11 @@ class H2SecurityAndLinkTest {
 				var statement = connection.createStatement()) {
 			for (String sql : List.of("CREATE ROLE \"R 1\"", "COMMENT ON ROLE \"R 1\" IS 'it''s'",
 					"CREATE USER U1 PASSWORD 'old' ADMIN", "CREATE USER U2 PASSWORD 'old'", "CREATE SCHEMA \"s 1\"",
-					"CREATE TABLE \"s 1\".\"t 1\" (ID INT)", "GRANT SELECT, DELETE ON \"s 1\".\"t 1\" TO \"R 1\"",
+					"CREATE TABLE \"s 1\".\"t 1\" (ID INT)", "CREATE TABLE P (ID INT)", "CREATE VIEW \"s 1\".V AS SELECT ID FROM PUBLIC.P", "GRANT SELECT, DELETE ON \"s 1\".\"t 1\" TO \"R 1\"",
 					"GRANT \"R 1\" TO U1", "GRANT INSERT ON \"s 1\".\"t 1\" TO U1")) {
 				statement.execute(sql);
 			}
 			catalog = read(connection);
-			catalog.getSchemas().removeIf(schema -> !"s 1".equals(schema.getName()));
 		}
 		try (var connection = DriverManager.getConnection("jdbc:h2:mem:h2security", "SA", "");
 				var statement = connection.createStatement()) {
@@ -49,6 +49,7 @@ class H2SecurityAndLinkTest {
 			DriverManager.getConnection("jdbc:h2:mem:h2security", "U1", "it's").close();
 			var copy = read(connection);
 			assertEquals(privileges(catalog), privileges(copy));
+			assertNotNull(copy.getSchemas().get("s 1").getViews().get("V"));
 			assertEquals(3, copy.getObjectPrivileges().size());
 			assertEquals("it's", copy.getRoles().get("R 1").getRemarks());
 			assertTrue(copy.getUsers().get("U1").isAdmin());

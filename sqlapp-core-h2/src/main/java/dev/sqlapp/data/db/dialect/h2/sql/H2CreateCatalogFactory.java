@@ -6,7 +6,10 @@ import java.util.List;
 import dev.sqlapp.data.db.sql.CreateCatalogFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.AbstractDbObject;
 import dev.sqlapp.data.schemas.AbstractDbObjectCollection;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.properties.SchemaNameProperty;
 import dev.sqlapp.data.schemas.User;
 
 /**
@@ -14,6 +17,14 @@ import dev.sqlapp.data.schemas.User;
  * already exist.
  */
 public class H2CreateCatalogFactory extends CreateCatalogFactory {
+	/** Metadata schemas, and the privileges on their objects. */
+	@Override
+	protected boolean isSystemObject(final AbstractDbObject<?> object) {
+		final String schema = object instanceof Schema value ? value.getName()
+				: object instanceof SchemaNameProperty<?> privilege ? privilege.getSchemaName() : null;
+		return schema != null && getDialect().getCatalogReader().getSchemaReader().isSystemSchema(schema);
+	}
+
 	@Override
 	protected void addCreateDbObjectCollection(String propertyName, AbstractDbObjectCollection<?> sc,
 			List<SqlOperation> sqlList) {

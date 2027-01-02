@@ -86,6 +86,7 @@ public class H2SqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 				dev.sqlapp.data.schemas.Role.class, dev.sqlapp.data.schemas.User.class,
 				dev.sqlapp.data.schemas.TableLink.class))
 			registerSqlFactory(type, SqlType.SET_COMMENT, H2SetCommentFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Schema.class, SqlType.CREATE, H2CreateSchemaFactory.class);
 		registerSqlFactory(Table.class, SqlType.INSERT, H2InsertFactory.class);
 		registerSqlFactory(Table.class, SqlType.INSERT_ROWS, H2InsertFactory.Rows.class);
 		if (getDialect() instanceof dev.sqlapp.data.db.dialect.h2.H2_200) {

@@ -3,12 +3,15 @@ package dev.sqlapp.data.db.dialect.hsql.sql;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -26,16 +29,17 @@ class HsqlUserAndDefragTest {
 				var statement = connection.createStatement()) {
 			statement.execute("CREATE SCHEMA S1");
 			statement.execute("CREATE ROLE READER");
+			statement.execute("CREATE TABLE S1.T (ID INTEGER, C CLOB)");
+			statement.execute("CREATE SCHEMA \"s 2\" AUTHORIZATION READER");
+			statement.execute("CREATE TABLE \"s 2\".T2 (ID INTEGER)");
+			statement.execute("CREATE TABLE PUBLIC.P (ID INTEGER)");
+			statement.execute("GRANT SELECT, DELETE ON S1.T TO READER");
+			statement.execute("GRANT INSERT ON PUBLIC.P TO PUBLIC");
 			statement.execute("CREATE USER \"u \"\"1\" PASSWORD 'old' ADMIN");
 			statement.execute("CREATE USER PLAIN PASSWORD 'old'");
 			statement.execute("ALTER USER \"u \"\"1\" SET INITIAL SCHEMA S1");
 			catalog = DialectResolver.getInstance().getDialect(connection).getCatalogReader().getAllFull(connection)
 					.getFirst();
-			catalog.getSchemas().removeIf(schema -> !"S1".equals(schema.getName()));
-			// Rights that the engine gives to PUBLIC are not part of this test.
-			catalog.getObjectPrivileges().clear();
-			catalog.getColumnPrivileges().clear();
-			catalog.getRoutinePrivileges().clear();
 		}
 		try (var connection = DriverManager.getConnection("jdbc:hsqldb:mem:user-target", "SA", "");
 				var statement = connection.createStatement()) {
@@ -52,6 +56,12 @@ class HsqlUserAndDefragTest {
 				assertTrue(rows.next());
 				assertEquals("S1", rows.getString(1));
 			}
+			var copy = dialect.getCatalogReader().getAllFull(connection).getFirst();
+			assertEquals(privileges(catalog), privileges(copy));
+			assertTrue(privileges(copy).stream().anyMatch(text -> text.startsWith("READER DELETE S1.T")));
+			assertEquals("READER", catalog.getSchemas().get("s 2").getSpecifics().get("SCHEMA_OWNER"));
+			assertEquals("READER", copy.getSchemas().get("s 2").getSpecifics().get("SCHEMA_OWNER"));
+			assertNull(copy.getSchemas().get("S1").getSpecifics().get("SCHEMA_OWNER"));
 			var users = dialect.getCatalogReader().getUserReader().getAll(connection);
 			assertTrue(users.stream().anyMatch(u -> u.getName().equals("u \"1") && u.isAdmin()));
 			assertFalse(users.stream().anyMatch(u -> u.getName().equals("PLAIN")));
@@ -60,6 +70,15 @@ class HsqlUserAndDefragTest {
 			}
 			assertEquals(1, dialect.getCatalogReader().getUserReader().getAll(connection).size());
 		}
+	}
+
+	private static List<String> privileges(Catalog catalog) {
+		return Stream.concat(
+				catalog.getObjectPrivileges().stream().map(
+						p -> p.getGranteeName() + " " + p.getPrivilege() + " " + p.getSchemaName() + "." + p.getObjectName()),
+				catalog.getColumnPrivileges().stream().map(p -> p.getGranteeName() + " " + p.getPrivilege() + " "
+						+ p.getSchemaName() + "." + p.getObjectName() + "." + p.getColumnName()))
+				.sorted().toList();
 	}
 
 	@Test

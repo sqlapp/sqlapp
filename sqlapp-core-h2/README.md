@@ -161,7 +161,7 @@ can still be rolled back after CHECKPOINT.
 
 CREATE is generated for roles, users, rights on tables and views (`SELECT`, `INSERT`, `UPDATE`, `DELETE`) and linked
 tables. H2 never shows passwords: set `User.setPassword` and `TableLink.setPassword` before you generate. The SQL
-contains them in plain text. Catalog CREATE leaves out users without a password.
+contains them in plain text. Catalog CREATE leaves out users without a password, and `INFORMATION_SCHEMA`.
 
 On H2 2.x only `SCRIPT` shows the definition of a linked table, and only to administrators; it runs once when a
 schema has links. Other users read the names of the links only. Options such as `READONLY` are kept in

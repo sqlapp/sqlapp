@@ -25,6 +25,13 @@ commit behavior with HSQLDB 2.7.4.
 without unused space. It commits the current transaction too, and other sessions wait until it ends. MEMORY tables do
 not need it.
 
+## Catalog CREATE
+
+`INFORMATION_SCHEMA`, `SYSTEM_LOBS` and the privileges on their objects are read but not created. `PUBLIC` exists in
+every database, so only its objects are created. A schema whose owner is not an administrator has the owner in the
+specific `SCHEMA_OWNER` and is created with `AUTHORIZATION`. HSQLDB reports `TRIGGER` after `GRANT ALL` and does not keep
+it when granted alone, so CREATE fails for such a privilege; remove it from the model and grant it yourself.
+
 ## Users
 
 `SqlType.CREATE` of a `User` generates `CREATE USER ... PASSWORD ... [ADMIN]` and the initial schema. Metadata has no

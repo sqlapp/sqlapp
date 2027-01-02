@@ -11,6 +11,14 @@
 ドメインには列がありませんでした。比較する前に Oracle の Schema XML をエクスポートし直してください。
 古いファイルにないドメインは、差分として報告されます。
 
+## H2 と HSQLDB のシステムスキーマ {#system-schemas-of-h2-and-hsqldb}
+
+- H2 と HSQLDB の Catalog の CREATE は、`INFORMATION_SCHEMA`、`SYSTEM_LOBS` と、そのオブジェクトの権限を生成しなくなりました。
+  読み取りは従来どおりです。HSQLDB では、所有者が GRANT なしで持つ権限も生成しません。
+- スキーマ `PUBLIC` の CREATE は、H2 では `CREATE SCHEMA IF NOT EXISTS` になり、HSQLDB では生成しません。
+- 所有者が管理者でない HSQLDB のスキーマは、所有者を specific の `SCHEMA_OWNER` に持ち、CREATE の末尾に `AUTHORIZATION` が
+  付くようになりました。所有者は移行先に存在している必要があります。
+
 ## H2 のロール、ユーザー、権限、リンク表 {#h2-roles-users-privileges-and-linked-tables}
 
 - H2 の Catalog の CREATE は、ロールと表権限、およびモデルにパスワードがあるユーザーも生成するようになりました。

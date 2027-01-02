@@ -85,6 +85,11 @@ public class H2SchemaReader extends SchemaReader {
 		return result;
 	}
 
+	@Override
+	public boolean isSystemSchema(final String name) {
+		return java.util.Arrays.stream(getDialect().getSystemSchema()).anyMatch(system -> system.equalsIgnoreCase(name));
+	}
+
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {
 		return getSqlNodeCache().getString("schemas.sql");
 	}

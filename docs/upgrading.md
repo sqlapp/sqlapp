@@ -15,6 +15,14 @@ were left out without an error, and multi-column domains had no columns. Export 
 Schema XML again before you compare it: a domain that is missing in an old file is
 reported as a difference.
 
+## System schemas of H2 and HSQLDB
+
+- CREATE of an H2 or HSQLDB Catalog no longer generates `INFORMATION_SCHEMA`, `SYSTEM_LOBS` and the privileges on their
+  objects. They are still read. For HSQLDB it also leaves out the rights that an owner has without a GRANT.
+- CREATE of the schema `PUBLIC` is `CREATE SCHEMA IF NOT EXISTS` for H2 and is left out for HSQLDB.
+- An HSQLDB schema whose owner is not an administrator now has the owner in the specific `SCHEMA_OWNER`, and its CREATE
+  ends with `AUTHORIZATION`. The owner must exist in the target.
+
 ## H2 roles, users, privileges and linked tables
 
 - CREATE of an H2 Catalog now generates its roles and table privileges, and the users that have a password in the

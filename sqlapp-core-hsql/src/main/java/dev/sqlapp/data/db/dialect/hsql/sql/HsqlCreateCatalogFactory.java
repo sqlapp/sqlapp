@@ -10,12 +10,32 @@ import java.util.ArrayList;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.stream.Collectors;
+import dev.sqlapp.data.schemas.AbstractDbObject;
 import dev.sqlapp.data.schemas.AbstractDbObjectCollection;
+import dev.sqlapp.data.schemas.Schema;
+import dev.sqlapp.data.schemas.properties.GrantorNameProperty;
+import dev.sqlapp.data.schemas.properties.SchemaNameProperty;
 import dev.sqlapp.data.db.dialect.hsql.HsqlTextTableSources;
 import dev.sqlapp.data.db.dialect.hsql.HsqlTextTableSources.Source;
 import dev.sqlapp.data.db.sql.SqlType;
 
 public class HsqlCreateCatalogFactory extends CreateCatalogFactory {
+	private static final String SYSTEM_GRANTOR = "_SYSTEM";
+
+	/**
+	 * Metadata schemas, the privileges on their objects, and the privileges that an
+	 * owner has without a GRANT, which HSQLDB reports with the grantor _SYSTEM.
+	 */
+	@Override
+	protected boolean isSystemObject(final AbstractDbObject<?> object) {
+		if (object instanceof GrantorNameProperty<?> granted && SYSTEM_GRANTOR.equals(granted.getGrantorName())) {
+			return true;
+		}
+		final String schema = object instanceof Schema value ? value.getName()
+				: object instanceof SchemaNameProperty<?> privilege ? privilege.getSchemaName() : null;
+		return schema != null && getDialect().getCatalogReader().getSchemaReader().isSystemSchema(schema);
+	}
+
 	@Override
 	protected java.util.Set<String> getCreateCollectionOrder() {
 		var order = new java.util.LinkedHashSet<>(super.getCreateCollectionOrder());
@@ -35,9 +55,10 @@ public class HsqlCreateCatalogFactory extends CreateCatalogFactory {
 		var operations = new ArrayList<SqlOperation>();
 		var initialSchemas = new ArrayList<SqlOperation>();
 		var values = catalog.toMap();
+		var schemas = catalog.getSchemas().stream().filter(schema -> !isSystemObject(schema)).toList();
 		for (String property : getCreateCollectionOrder()) {
 			if ("schemas".equals(property)) {
-				for (var schema : catalog.getSchemas()) {
+				for (var schema : schemas) {
 					var selected = new LinkedHashMap<String, Source>();
 					for (var table : schema.getTables()) {
 						String id = HsqlTextTableSources.id(table);
@@ -72,7 +93,7 @@ public class HsqlCreateCatalogFactory extends CreateCatalogFactory {
 			}
 		}
 		var ordered = new ArrayList<SqlOperation>(
-				HsqlDdlDependencies.order(operations, catalog.getSchemas(), getSqlFactoryRegistry()));
+				HsqlDdlDependencies.order(operations, schemas, getSqlFactoryRegistry()));
 		ordered.addAll(initialSchemas);
 		return ordered;
 	}

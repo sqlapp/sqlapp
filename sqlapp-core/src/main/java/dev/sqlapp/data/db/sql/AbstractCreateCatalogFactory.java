@@ -90,6 +90,14 @@ public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<
 		return sqlList;
 	}
 
+	/**
+	 * Whether the server provides this object of the catalog, such as a schema for
+	 * metadata or a privilege on it. Such an object is read but cannot be created.
+	 */
+	protected boolean isSystemObject(final AbstractDbObject<?> object) {
+		return false;
+	}
+
 	protected void addCreateDbObjectCollection(String propertyName, AbstractDbObjectCollection<?> sc,
 			List<SqlOperation> sqlList) {
 		final Catalog catalog = SchemaObjectProperties.SCHEMAS.getLabel().equals(propertyName)
@@ -101,6 +109,8 @@ public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<
 		}
 		List<SqlOperation> projections = list();
 		for (AbstractDbObject<?> schemaObject : sc) {
+			if (isSystemObject(schemaObject))
+				continue;
 			@SuppressWarnings("rawtypes")
 			SqlFactory sqlFactory = this.getSqlFactoryRegistry().getSqlFactory(schemaObject, SqlType.CREATE);
 			@SuppressWarnings("unchecked")
@@ -120,7 +130,7 @@ public abstract class AbstractCreateCatalogFactory<S extends AbstractSqlBuilder<
 
 	@SuppressWarnings({ "unchecked", "rawtypes" })
 	private void addCreateCrossSchemaCatalogSchemas(final Catalog catalog, final List<SqlOperation> sqlList) {
-		final List<Schema> schemas = catalog.getSchemas();
+		final List<Schema> schemas = catalog.getSchemas().stream().filter(schema -> !isSystemObject(schema)).toList();
 		if (schemas.isEmpty()) {
 			return;
 		}
