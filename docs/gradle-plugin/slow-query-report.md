@@ -44,6 +44,8 @@ Supported databases:
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
+- **SAP ASE** (the statement cache `monCachedStatement`, tested on 16.0 SP03 PL02). See
+  [SAP ASE requirements](#sap-ase-requirements).
 - **Informix** (the SQL trace `sysmaster:syssqltrace`, tested on 12.10, 14.10 and 15.0). See
   [Informix requirements](#informix-requirements).
 - **Vertica** (the request history of the Data Collector, `dc_requests_issued` and
@@ -106,7 +108,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB, CockroachDB, Informix, Vertica and BigQuery). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB, CockroachDB, Informix, Vertica and BigQuery). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, SAP ASE, openGauss and H2) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -210,6 +212,7 @@ the database:
 | SAP HANA | `STATEMENT_HASH` |
 | openGauss | `unique_sql_id` |
 | H2 | Fingerprint of the text without literals |
+| SAP ASE | Fingerprint of the text without literals, or `hashkey:` and the `Hashkey` when the text cannot be shown |
 | Informix | Fingerprint of the text without literals |
 | Vertica | `digest` |
 | BigQuery | `query_info.query_hashes.normalized_literals`, or `job_id` when it is missing |
@@ -410,6 +413,26 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
   with a `//` comment, are together in one entry without a text.
 - No privilege is needed to read the statistics. They cover all users of the database.
 - H2 records no CPU time and no reads, and no start of the period. Failed executions are not counted.
+
+## SAP ASE requirements
+
+- The report reads the **ad hoc statements** of the connected database in the statement cache.
+  Statements inside stored procedures, and statements that ASE does not cache such as DDL, are
+  not in it.
+- ASE collects nothing by default. As a login with `sa_role` run:
+
+  ```sql
+  sp_configure 'enable monitoring', 1
+  sp_configure 'enable stmt cache monitoring', 1
+  ```
+
+  `statement cache size` must be larger than 0. Otherwise the task fails with these commands.
+- The connecting login needs `mon_role`.
+- The statistics are cumulative. Each statement shows since when it has been cached. A statement
+  that leaves the cache loses its numbers, and ASE does not tell that this happened.
+- Statements that differ only in literals are added up, whether or not
+  `enable literal autoparam` is on. ASE writes `@@@V0_INT` and similar names for literals.
+- Times are in whole milliseconds, so a fast statement can show 0.
 
 ## Informix requirements
 

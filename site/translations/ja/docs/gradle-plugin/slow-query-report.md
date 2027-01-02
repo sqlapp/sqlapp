@@ -39,6 +39,8 @@
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
 
+- **SAP ASE**(ステートメントキャッシュ `monCachedStatement`。16.0 SP03 PL02 で試験済み)。
+  [SAP ASE の要件](#sap-ase-requirements)を参照してください。
 - **Informix**(SQL トレース `sysmaster:syssqltrace`。12.10、14.10、15.0 で試験済み)。
   [Informix の要件](#informix-requirements)を参照してください。
 - **Vertica**(Data Collector のリクエスト履歴 `dc_requests_issued` と `dc_requests_completed`。
@@ -93,7 +95,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB、Informix、Vertica、BigQuery)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB、Informix、Vertica、BigQuery)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、SAP ASE、openGauss、H2)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -183,6 +185,7 @@ JSON と HTML のレポートには、データベースで文を調べるため
 | SAP HANA | `STATEMENT_HASH` |
 | openGauss | `unique_sql_id` |
 | H2 | リテラルを除いたテキストのフィンガープリント |
+| SAP ASE | リテラルを除いたテキストのフィンガープリント。テキストを表示できないときは `hashkey:` と `Hashkey` |
 | Informix | リテラルを除いたテキストのフィンガープリント |
 | Vertica | `digest` |
 | BigQuery | `query_info.query_hashes.normalized_literals`。ないときは `job_id` |
@@ -351,6 +354,25 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
   1 つのエントリにまとめます。
 - 統計の読み取りに権限は不要です。データベースのすべてのユーザーが対象です。
 - H2 は CPU 時間、読み取り量、期間の開始を記録しません。失敗した実行は数えません。
+
+## SAP ASE の要件 {#sap-ase-requirements}
+
+- 接続先のデータベースの**アドホックな文**を、ステートメントキャッシュから読み取ります。ストアドプロシージャの中の文と、
+  DDL のように ASE がキャッシュしない文は含みません。
+- 既定では、ASE は統計を集めません。`sa_role` を持つログインで、次を実行してください。
+
+  ```sql
+  sp_configure 'enable monitoring', 1
+  sp_configure 'enable stmt cache monitoring', 1
+  ```
+
+  `statement cache size` は 0 より大きい必要があります。満たしていないときは、これらのコマンドを示して失敗します。
+- 接続するログインには `mon_role` が必要です。
+- 統計は累積です。文ごとに、いつからキャッシュにあるかを示します。キャッシュから外れた文の統計は失われ、ASE は
+  そのことを知らせません。
+- リテラルだけが違う文は、`enable literal autoparam` の設定にかかわらず、まとめて集計します。ASE はリテラルを
+  `@@@V0_INT` などの名前で表します。
+- 時間はミリ秒単位の整数なので、速い文では 0 になることがあります。
 
 ## Informix の要件 {#informix-requirements}
 

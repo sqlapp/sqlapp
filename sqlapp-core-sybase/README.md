@@ -117,6 +117,16 @@ is restarted after a transfer. A higher next value of the source is not applied.
 On 2027-01-02 `SybaseTableMaintenanceDockerTest` passed on 16.0 SP03 PL02 with both lock
 schemes, both modes, a missing option and a missing table. Older versions were not run.
 
+## Slow query report
+
+`reportSlowQueries` and `createSlowQueryReader()` read the ad hoc statements of the statement
+cache. See the
+[requirements](../docs/gradle-plugin/slow-query-report.md#sap-ase-requirements).
+
+On 2027-01-02 `SybaseSlowQueryDockerTest` passed on 16.0 SP03 PL02: monitoring off, literals
+with and without `enable literal autoparam`, truncation, and a login with and without
+`mon_role`. Older versions were not run.
+
 ## Table, column and routine permissions
 
 The object, column and routine privilege readers return the rows of `sysprotects` for tables

@@ -42,4 +42,10 @@ public class Sybase15_7 extends Sybase {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.sybase.purge.SybaseRowPurgeSupport(this);
 	}
+
+	/** Slow query report from the statement cache. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.sybase.slowquery.SybaseSlowQueryReader();
+	}
 }

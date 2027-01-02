@@ -17,6 +17,8 @@ TiDB 7.5 以降でも、クラスター全体の文サマリー履歴の完了�
 
 ClickHouse 24.8 LTS 以降では、接続ノードの system.query_log の完了イベントを区間集計します。24.8.14.39・25.8.33.6 で検証しました。保存期間・サンプリング・書き出し遅延により常に不完全とし、空の区間は失敗させます。MASKED は SELECT/WITH の本文と SETTINGS の値をマスクし、INSERT 本体など不確かな文は非表示にします。NONE では本文を取得しません。CPU と論理ページ読み取りは不明です。[対応範囲](../../sqlapp-core-clickhouse/README.md#slow-query-reporting)を参照してください。
 
+SAP ASE では、ステートメントキャッシュの累積の統計を、リテラルを除いたテキストごとに集計します。`enable literal autoparam` が無効だと、リテラルがテキストに残るためです（16.0 SP03 PL02 で検証しました）。[要件](../gradle-plugin/slow-query-report.md#sap-ase-requirements)を参照してください。
+
 Informix では、SQL トレースを完了時刻の区間で、リテラルを除いたテキストごとに集計します。サーバーのハッシュはリテラルごとに異なるためです（12.10、14.10、15.0 で検証しました）。[要件](../gradle-plugin/slow-query-report.md#informix-requirements)を参照してください。
 
 Vertica では、Data Collector の履歴を完了時刻の区間で、サーバーの `digest` ごとに集計します（25.1 で検証しました）。[要件](../gradle-plugin/slow-query-report.md#vertica-requirements)を参照してください。
@@ -73,7 +75,7 @@ reportSlowQueries {
 
 - 形式のバージョン、データベースの製品とバージョン、データベースの識別情報、レポートの時刻
 - `source`: `PG_STAT_STATEMENTS`、`EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`、`V_SQL`、
-  `DB2_PACKAGE_CACHE`、`M_SQL_PLAN_CACHE`、`OPENGAUSS_UNIQUE_SQL`、`H2_QUERY_STATISTICS`、`INFORMIX_SQL_TRACE`、`VERTICA_REQUESTS`、`QUERY_STORE` のいずれか。拡張機能の
+  `DB2_PACKAGE_CACHE`、`M_SQL_PLAN_CACHE`、`OPENGAUSS_UNIQUE_SQL`、`H2_QUERY_STATISTICS`、`ASE_STATEMENT_CACHE`、`INFORMIX_SQL_TRACE`、`VERTICA_REQUESTS`、`QUERY_STORE` のいずれか。拡張機能の
   バージョン、または結果に影響するオプションも含む
 - `aggregation`: `CUMULATIVE`(最後のリセット以降)または `INTERVAL`
 - 計測期間の開始と終了。開始が分からないときは `null` とし、レポートにその旨を示す
