@@ -2,7 +2,7 @@
 <!-- Maintained by hand. PluginDescriptorTest checks it against the fields of the goals. -->
 <plugin>
   <name>sqlapp-maven-plugin</name>
-  <description>Exports Schema XML and generates HTML database documentation.</description>
+  <description>Exports Schema XML and generates HTML database documentation and sqlapp-jdbc entities.</description>
   <groupId>dev.sqlapp</groupId>
   <artifactId>sqlapp-maven-plugin</artifactId>
   <version>@version@</version>
@@ -250,6 +250,119 @@
         <viewpointId implementation="java.lang.String">${sqlapp.viewpointId}</viewpointId>
         <dictionaryFileDirectory implementation="java.io.File">${sqlapp.dictionaryFileDirectory}</dictionaryFileDirectory>
         <foreignKeyDefinitionDirectory implementation="java.io.File">${sqlapp.foreignKeyDefinitionDirectory}</foreignKeyDefinitionDirectory>
+      </configuration>
+    </mojo>
+    <mojo>
+      <goal>generateJavaEntities</goal>
+      <description>Generates sqlapp-jdbc entities from Schema XML and compiles them with the project. Needs no database connection.</description>
+      <phase>generate-sources</phase>
+      <requiresProject>true</requiresProject>
+      <requiresOnline>false</requiresOnline>
+      <inheritedByDefault>true</inheritedByDefault>
+      <implementation>dev.sqlapp.maven.GenerateJavaEntitiesMojo</implementation>
+      <language>java</language>
+      <instantiationStrategy>per-lookup</instantiationStrategy>
+      <executionStrategy>once-per-session</executionStrategy>
+      <threadSafe>false</threadSafe>
+      <parameters>
+        <parameter>
+          <name>project</name>
+          <type>org.apache.maven.project.MavenProject</type>
+          <required>false</required>
+          <editable>false</editable>
+          <description>The Maven project. Set by Maven.</description>
+        </parameter>
+        <parameter>
+          <name>skip</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Skips the goal.</description>
+        </parameter>
+        <parameter>
+          <name>schemaFile</name>
+          <type>java.io.File</type>
+          <required>true</required>
+          <editable>true</editable>
+          <description>Schema XML file with the tables.</description>
+        </parameter>
+        <parameter>
+          <name>packageName</name>
+          <type>java.lang.String</type>
+          <required>true</required>
+          <editable>true</editable>
+          <description>Package of the generated classes.</description>
+        </parameter>
+        <parameter>
+          <name>outputDirectory</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Directory of the generated sources. Use it only for this goal.</description>
+        </parameter>
+        <parameter>
+          <name>configFile</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>YAML file with overrides of names and types.</description>
+        </parameter>
+        <parameter>
+          <name>tables</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Tables to generate. All ordinary tables when not set.</description>
+        </parameter>
+        <parameter>
+          <name>viewpointsFile</name>
+          <type>java.io.File</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>YAML file with schema viewpoints. Set it together with viewpointId, and not with tables.</description>
+        </parameter>
+        <parameter>
+          <name>viewpointId</name>
+          <type>java.lang.String</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Viewpoint that selects the tables.</description>
+        </parameter>
+        <parameter>
+          <name>validationClasspath</name>
+          <type>java.util.List</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Compiled classes or JAR files used to check custom Java types.</description>
+        </parameter>
+        <parameter>
+          <name>dryRun</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Checks and reports without writing files.</description>
+        </parameter>
+        <parameter>
+          <name>addCompileSourceRoot</name>
+          <type>boolean</type>
+          <required>false</required>
+          <editable>true</editable>
+          <description>Compiles the generated sources with the project.</description>
+        </parameter>
+      </parameters>
+      <configuration>
+        <project implementation="org.apache.maven.project.MavenProject" default-value="${project}"/>
+        <skip implementation="boolean" default-value="false">${sqlapp.skip}</skip>
+        <schemaFile implementation="java.io.File">${sqlapp.schemaFile}</schemaFile>
+        <packageName implementation="java.lang.String">${sqlapp.packageName}</packageName>
+        <outputDirectory implementation="java.io.File" default-value="${project.build.directory}/generated-sources/sqlapp">${sqlapp.entityDirectory}</outputDirectory>
+        <configFile implementation="java.io.File">${sqlapp.entityConfigFile}</configFile>
+        <tables implementation="java.util.List">${sqlapp.tables}</tables>
+        <viewpointsFile implementation="java.io.File">${sqlapp.viewpointsFile}</viewpointsFile>
+        <viewpointId implementation="java.lang.String">${sqlapp.viewpointId}</viewpointId>
+        <validationClasspath implementation="java.util.List">${sqlapp.validationClasspath}</validationClasspath>
+        <dryRun implementation="boolean" default-value="false">${sqlapp.dryRun}</dryRun>
+        <addCompileSourceRoot implementation="boolean" default-value="true">${sqlapp.addCompileSourceRoot}</addCompileSourceRoot>
       </configuration>
     </mojo>
   </mojos>

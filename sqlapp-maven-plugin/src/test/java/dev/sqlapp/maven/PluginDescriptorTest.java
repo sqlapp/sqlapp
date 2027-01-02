@@ -43,12 +43,16 @@ class PluginDescriptorTest {
 			final var properties = new HashSet<String>();
 			for (final Element value : children(child(mojo, "configuration"))) {
 				configuration.put(value.getTagName(), value.getAttribute("implementation"));
+				if (value.getTagName().equals("project")) {
+					assertEquals("${project}", value.getAttribute("default-value"));
+					continue;
+				}
 				assertTrue(value.getTextContent().matches("\\$\\{sqlapp\\.\\w+}"), value.getTextContent());
 				assertTrue(properties.add(value.getTextContent()), value.getTextContent());
 			}
 			assertEquals(fields, configuration);
 		}
-		assertEquals(List.of("exportSchemaXml", "generateHtmlDocs"), goals);
+		assertEquals(List.of("exportSchemaXml", "generateHtmlDocs", "generateJavaEntities"), goals);
 	}
 
 	@Test

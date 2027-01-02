@@ -4,7 +4,7 @@
 
 A Maven build can use sqlapp in two ways:
 
-- `sqlapp-maven-plugin` exports Schema XML and generates HTML documentation;
+- `sqlapp-maven-plugin` exports Schema XML and generates HTML documentation and sqlapp-jdbc entities;
 - the Java libraries give application code the Schema, SQL and command APIs.
 
 The other tasks exist only in the Gradle plugin `dev.sqlapp.db`.
@@ -14,12 +14,13 @@ available in your artifact repository and keep every sqlapp module aligned.
 
 ## Generate database documentation with the Maven plugin
 
-`sqlapp-maven-plugin` has two goals. It is published with versions after `0.96.0`.
+`sqlapp-maven-plugin` has three goals. It is published with versions after `0.96.0`.
 
 | Goal | Purpose |
 |---|---|
 | `exportSchemaXml` | Reads the structure of a database and writes Schema XML |
 | `generateHtmlDocs` | Generates HTML documentation and ER diagrams from Schema XML, without a database connection |
+| `generateJavaEntities` | Generates [sqlapp-jdbc entities](#generate-sqlapp-jdbc-entities-with-the-maven-plugin) from Schema XML, without a database connection |
 
 Declare the dialect and the JDBC driver as dependencies of the plugin. Maven then
 resolves them with your repositories, mirrors and credentials, and they do not become
@@ -61,7 +62,7 @@ dependencies of the application:
 mvn sqlapp:exportSchemaXml sqlapp:generateHtmlDocs
 ```
 
-The documentation starts at `target/sqlapp/html/index.html`. The goals are not bound to a
+The documentation starts at `target/sqlapp/html/index.html`. These two goals are not bound to a
 lifecycle phase, so an ordinary build does not connect to the database.
 
 ### Parameters of `exportSchemaXml`
@@ -79,7 +80,7 @@ lifecycle phase, so an ordinary build does not connect to the database.
 | `onlyCurrentSchema` | `sqlapp.onlyCurrentSchema` | `false` | Reads only the current schema of the connection |
 | `dumpRows` | `sqlapp.dumpRows` | `false` | Also writes the table rows. The Gradle task has the default `true` |
 | `includeRowDumpTables`, `excludeRowDumpTables` | Same name after `sqlapp.` | All | Tables whose rows are written |
-| `skip` | `sqlapp.skip` | `false` | Skips both goals |
+| `skip` | `sqlapp.skip` | `false` | Skips the goals |
 
 ### Parameters of `generateHtmlDocs`
 
@@ -95,8 +96,8 @@ In a multi-module build, run the goals with `--non-recursive`, or every module r
 
 ### Projects that are built with Java 17 or 21
 
-The plugin needs Maven 3.9 or later, and Maven itself must run on Java 25. The application
-does not need Java 25. Keep the normal build on its JDK and generate the documentation in a
+The plugin needs Maven 3.9 or later, and Maven itself must run on Java 25. For the
+documentation goals the application does not need Java 25. Keep the normal build on its JDK and generate the documentation in a
 separate CI job, for example with GitHub Actions:
 
 ```yaml
@@ -108,6 +109,78 @@ separate CI job, for example with GitHub Actions:
   env:
     APP_DB_PASSWORD: ${{ secrets.APP_DB_PASSWORD }}
 ```
+
+## Generate sqlapp-jdbc entities with the Maven plugin
+
+`generateJavaEntities` generates the entity classes of [sqlapp-jdbc](../data/sqlapp-jdbc.md)
+from a Schema XML file. It runs in the `generate-sources` phase and adds its output to the
+sources of the project, so `mvn compile` generates and compiles the classes:
+
+```xml
+<dependencies>
+  <dependency>
+    <groupId>dev.sqlapp</groupId>
+    <artifactId>sqlapp-jdbc</artifactId>
+    <version>YOUR_SQLAPP_VERSION</version>
+  </dependency>
+</dependencies>
+
+<build>
+  <plugins>
+    <plugin>
+      <groupId>dev.sqlapp</groupId>
+      <artifactId>sqlapp-maven-plugin</artifactId>
+      <version>YOUR_SQLAPP_VERSION</version>
+      <executions>
+        <execution>
+          <goals>
+            <goal>generateJavaEntities</goal>
+          </goals>
+          <configuration>
+            <schemaFile>src/main/db/Catalog.xml</schemaFile>
+            <packageName>com.example.entities</packageName>
+            <tables>
+              <table>CUSTOMER</table>
+              <table>
+                <schema>PUBLIC</schema>
+                <name>ORDERS</name>
+              </table>
+            </tables>
+          </configuration>
+        </execution>
+      </executions>
+    </plugin>
+  </plugins>
+</build>
+```
+
+Commit the Schema XML file. The build then needs no database connection, a dialect or a JDBC
+driver. When the database has changed, export the file again, with the connection
+configured as in the previous section, and review the difference:
+
+```shell
+mvn sqlapp:exportSchemaXml -Dsqlapp.schemaDirectory=src/main/db
+mvn compile
+```
+
+| Parameter | Property | Default | Meaning |
+|---|---|---|---|
+| `schemaFile` | `sqlapp.schemaFile` | Required | Schema XML file |
+| `packageName` | `sqlapp.packageName` | Required | Package of the generated classes |
+| `outputDirectory` | `sqlapp.entityDirectory` | `target/generated-sources/sqlapp` | Directory of the sources. Use it only for this goal |
+| `tables` | `sqlapp.tables` | All ordinary tables | Tables, by name or with `catalog`, `schema` and `name` |
+| `viewpointsFile`, `viewpointId` | Same name after `sqlapp.` | None | Select the tables with a [viewpoint](../schema/viewpoints.md) instead of `tables` |
+| `configFile` | `sqlapp.entityConfigFile` | None | YAML file with overrides of names and types |
+| `validationClasspath` | `sqlapp.validationClasspath` | None | Compiled types to check custom Java types against |
+| `dryRun` | `sqlapp.dryRun` | `false` | Checks and reports without writing files |
+| `addCompileSourceRoot` | `sqlapp.addCompileSourceRoot` | `true` | Compiles the sources with the project |
+| `skip` | `sqlapp.skip` | `false` | Skips the goal |
+
+The generated code, the overrides file and the diagnostics are the same as in the Gradle
+task. See [Generate Java entities](../gradle-plugin/java-entities.md).
+
+`sqlapp-jdbc` itself needs Java 25, so a project that uses these classes is built and run on
+Java 25 in any case.
 
 ## Schema model and PostgreSQL runtime
 

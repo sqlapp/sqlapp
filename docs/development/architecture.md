@@ -112,8 +112,8 @@ Task names and properties form a user-facing compatibility surface. See the
 
 ## `sqlapp-maven-plugin`
 
-The Maven plugin exposes a small set of commands as goals: `exportSchemaXml` and
-`generateHtmlDocs`. Goals only map parameters to command objects. Maven supplies the
+The Maven plugin exposes a small set of commands as goals: `exportSchemaXml`,
+`generateHtmlDocs` and `generateJavaEntities`. Goals only map parameters to command objects. Maven supplies the
 dialect and the JDBC driver from the dependencies of the plugin. The descriptor
 `META-INF/maven/plugin.xml` is maintained by hand, and a test compares it with the goal
 classes. Add a goal only when it is useful inside a Maven build; the Gradle plugin remains

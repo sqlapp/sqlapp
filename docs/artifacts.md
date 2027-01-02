@@ -221,7 +221,7 @@ application runtime classpath.
 | `sqlapp-jdbc-spring` | Spring transactions and exception translation for `sqlapp-jdbc` | `sqlapp-jdbc` |
 | `sqlapp-jdbc-spring-boot-starter` | Spring Boot auto-configuration of the client | `sqlapp-jdbc-spring` |
 | `sqlapp-gradle-plugin` | Plugin implementation for ID `dev.sqlapp.db` | `sqlapp-command`; also includes MDB, SQLite, DuckDB and ClickHouse dialects |
-| `sqlapp-maven-plugin` | [Maven goals](getting-started/maven.md) that export Schema XML and generate HTML documentation | `sqlapp-command`; dialects are added as plugin dependencies |
+| `sqlapp-maven-plugin` | [Maven goals](getting-started/maven.md) that export Schema XML and generate HTML documentation and sqlapp-jdbc entities | `sqlapp-command`; dialects are added as plugin dependencies |
 | `sqlapp-elk-svg` | Current ELK-based SVG ER renderer | `sqlapp-core` |
 | `sqlapp-testdata` | Optional names, addresses and similar data for the data generator | `sqlapp-command` |
 | `sqlapp-core-test` | Shared test fixtures and utilities | `sqlapp-core` |

@@ -1,5 +1,6 @@
 package dev.sqlapp.maven;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,6 +12,7 @@ import java.sql.DriverManager;
 import java.util.List;
 
 import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.project.MavenProject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -90,11 +92,57 @@ class SqlappMojoTest {
 	}
 
 	@Test
+	void generatesEntitiesAndCompilesThemWithTheProject() throws Exception {
+		final var all = entities();
+		all.execute();
+		final Path output = all.outputDirectory.toPath();
+		assertTrue(Files.isRegularFile(output.resolve("com/example/Customer.java")));
+		assertTrue(Files.isRegularFile(output.resolve("com/example/Orders.java")));
+		assertEquals(List.of(all.outputDirectory.getPath()), all.project.getCompileSourceRoots());
+
+		final var selected = entities();
+		final var table = new TableName();
+		table.schema = "PUBLIC";
+		table.set("CUSTOMER");
+		selected.tables = List.of(table);
+		selected.addCompileSourceRoot = false;
+		selected.execute();
+		assertTrue(Files.isRegularFile(output.resolve("com/example/Customer.java")));
+		assertFalse(Files.exists(output.resolve("com/example/Orders.java")));
+		assertTrue(selected.project.getCompileSourceRoots().isEmpty());
+	}
+
+	@Test
+	void entityDryRunWritesNothing() throws Exception {
+		final var mojo = entities();
+		mojo.dryRun = true;
+		mojo.execute();
+		assertFalse(mojo.outputDirectory.exists());
+		assertTrue(mojo.project.getCompileSourceRoots().isEmpty());
+	}
+
+	@Test
 	void skipDoesNothing() throws Exception {
 		final var export = export();
 		export.skip = true;
 		export.execute();
 		assertFalse(Files.exists(directory.resolve("Catalog.xml")));
+	}
+
+	/** Entities of the PUBLIC schema, read from the test database. */
+	private GenerateJavaEntitiesMojo entities() throws Exception {
+		final var export = export();
+		export.jdbcUrl = URL;
+		export.username = "SA";
+		export.includeSchemas = List.of("PUBLIC");
+		export.execute();
+		final var mojo = new GenerateJavaEntitiesMojo();
+		mojo.project = new MavenProject();
+		mojo.schemaFile = directory.resolve("Catalog.xml").toFile();
+		mojo.packageName = "com.example";
+		mojo.outputDirectory = directory.resolve("entities").toFile();
+		mojo.addCompileSourceRoot = true;
+		return mojo;
 	}
 
 	private ExportSchemaXmlMojo export() {

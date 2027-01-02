@@ -4,19 +4,23 @@ plugins {
 	id('dev.sqlapp.maven-deploy')
 }
 
-description = 'Maven goals that export Schema XML and generate HTML database documentation'
+description = 'Maven goals that export Schema XML and generate HTML documentation and Java entities'
 
 def mavenVersion = '3.9.16'
 
 dependencies {
 	api project(':sqlapp-command')
+	// Table selectors of the entity generator; already a runtime dependency of the command.
+	implementation project(':sqlapp-jdbc')
 	implementation('com.zaxxer:HikariCP:7.1.0')
 	// Sends sqlapp's log4j-api messages to the SLF4J logger that Maven provides.
 	runtimeOnly('org.apache.logging.log4j:log4j-to-slf4j:2.26.1')
 	// Maven supplies its own API when it runs the plugin.
 	compileOnly("org.apache.maven:maven-plugin-api:${mavenVersion}")
+	compileOnly("org.apache.maven:maven-core:${mavenVersion}")
 
 	testImplementation("org.apache.maven:maven-plugin-api:${mavenVersion}")
+	testImplementation("org.apache.maven:maven-core:${mavenVersion}")
 	testImplementation project(':sqlapp-core-hsql')
 	testImplementation('org.hsqldb:hsqldb:2.7.4')
 }

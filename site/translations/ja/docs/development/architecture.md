@@ -89,7 +89,7 @@ Dialect モジュールは、Java `ServiceLoader` リソースを通じて実装
 
 ## `sqlapp-maven-plugin` {#sqlapp-maven-plugin}
 
-Maven プラグインは、少数のコマンドをゴールとして公開します。現在は `exportSchemaXml` と `generateHtmlDocs` です。ゴールはパラメーターをコマンドオブジェクトへ渡すだけです。Dialect と JDBC ドライバーは、プラグインの依存関係から Maven が用意します。記述子 `META-INF/maven/plugin.xml` は手作業で保守し、ゴールのクラスと一致することをテストで確認します。ゴールは Maven ビルドの中で役立つ場合にだけ追加します。全機能を持つのは引き続き Gradle プラグインです。
+Maven プラグインは、少数のコマンドをゴールとして公開します。現在は `exportSchemaXml`、`generateHtmlDocs`、`generateJavaEntities` です。ゴールはパラメーターをコマンドオブジェクトへ渡すだけです。Dialect と JDBC ドライバーは、プラグインの依存関係から Maven が用意します。記述子 `META-INF/maven/plugin.xml` は手作業で保守し、ゴールのクラスと一致することをテストで確認します。ゴールは Maven ビルドの中で役立つ場合にだけ追加します。全機能を持つのは引き続き Gradle プラグインです。
 
 ## ダイアグラムのレンダリング {#diagram-rendering}
 
