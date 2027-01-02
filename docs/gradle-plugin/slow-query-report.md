@@ -63,10 +63,16 @@ and logical-page reads are unknown. Child queries are excluded to avoid double
 counting. Retention, sampling and asynchronous flushing can omit executions, so
 reports are always marked incomplete. This is node-local, not a cluster total.
 
-SQL text is never read: MASKED requests have NOT_MASKABLE status; NONE retains
-identifiers and metrics only. Unsigned normalized query hashes identify entries.
-Comparisons use server and database UUIDs; databases without a UUID cannot prove
-identity. A baseline lower bound is applied only to the same known database.
+MASKED fetches the latest representative text per query hash and masks SELECT/WITH
+strings, numbers and SETTINGS values, including bare setting strings. Native
+single-quoted backslash escapes, heredocs and comments are handled; quoted
+identifiers remain visible. INSERT data, other statement kinds, multiple
+statements, unclosed quotes/comments and backslash-escaped identifiers are
+withheld as NOT_MASKABLE. Raw text is never emitted in reports or diagnostics.
+NONE does not select the query column and retains identifiers/metrics only.
+Unsigned normalized hashes identify entries. Comparisons use server/database
+UUIDs; databases without a UUID cannot prove identity. Baseline lower bounds
+apply only to a proven matching database.
 See the [module scope](../../sqlapp-core-clickhouse/README.md#slow-query-reporting)
 and [ClickHouse query log](https://clickhouse.com/docs/reference/system-tables/query_log).
 

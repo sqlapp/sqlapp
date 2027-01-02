@@ -54,7 +54,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 24 | 5 | 5 | 16 | 0 |
-| ClickHouse | 16 | 5 | 5 | 24 | 0 |
+| ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
@@ -228,7 +228,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
 | Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
-| ClickHouse | OK | Partial | Read | Partial | Partial | N/A | N/A | OK |
+| ClickHouse | OK | OK | Partial | Partial | Partial | N/A | N/A | OK |
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
@@ -526,20 +526,23 @@ Db2 for i 7.4–7.6 の表ロックは SqlType.LOCK で実装しています（�
 
 ## ClickHouse の実装範囲 {#clickhouse-implementation-scope}
 
-ClickHouse 24.8 LTS 以降について 2027-01-02 に更新しました。接続ノードのサーバー設定とロールを実装しました。
-所属は Partial（デフォルトロール一覧はユーザー単位の明示 SQL が必要）、User は Read（名前、ID、保存先のみ）です。
-オブジェクト権限と列権限は Partial です。通常の対象、GRANT OPTION、部分 REVOKE の取得と生成に対応し、
-接頭辞・引数付き・廃止済み権限は保持しますが生成は拒否します。SHOW CREATE ROLE と SHOW GRANTS の一括取得で、
-system.grants に接頭辞フラグがない場合もオブジェクトごとの問い合わせを避けています。
-スロークエリは system.query_log の初期クエリ完了イベントを集計します。SQL 本文は出力せず、
-ログ条件・保存期間・書き出し遅延による不完全さを報告します。
-使い捨ての 24.8.14.39・25.8.33.6 サーバーと JDBC 0.9.8 で検証しました。
+2027-01-02 に更新しました。ロールと接続ノードのサーバー設定は引き続き実装済みです。
+所属は、完全な Catalog の CREATE またはユーザー単位の明示的な選択によって OK になりました。
+NONE、固定リスト、ALL、ALL EXCEPT は、将来のロール付与に対する意味も保持します。
+User は Partial です。パスワードを明示した CREATE/DROP に対応しましたが、認証・接続元・アカウント設定を自動再作成用にはエクスポートしません。
+デフォルトロール方針は認証情報を取得せずに読み取ります。引数付き・廃止済み権限が未対応のため、オブジェクト／列権限は Partial のままです。
+接頭辞権限は 24.10 以降で生成し、24.8–24.9 では拒否します。SHOW CREATE ROLE と SHOW GRANTS の一括取得により、
+接頭辞フラグのないカタログでもオブジェクトごとの問い合わせを避けます。
+MASKED のスロークエリレポートは SELECT/WITH の代表文をマスクして表示します。ネイティブの文字列・heredoc・コメントと SETTINGS の値にも対応します。
+INSERT 本体、未対応の文、引用が不確かな文は非表示にし、NONE では本文を取得しません。
+ログ条件・保存期間・書き出し遅延による不完全さは引き続き報告します。
+ユーザー・デフォルトロール・マスクは、使い捨ての 24.8.14.39・25.8.33.6 と JDBC 0.9.8 で検証しました。
+接頭辞権限の再適用は 25.8 で検証しました。24.10 そのもののサーバーは実行しておらず、境界の単体テストと公式構文に基づきます。
 
-残る TODO は調査済みですが未実装です。SCD2 にはトランザクションまたは書き込みを停止してテーブルを公開する実行機構が必要です。
-DETACH・切り離し後の退避・削除には、共通機構の独立テーブルという前提ではなく、物理パーツの識別と復旧処理が必要です。
-分割した行削除は分析エンジンを対象外とする承認済み v1 の範囲に従いますが、製品にはミューテーションによる削除があるためセルは TODO のままです。
-アトミック置換は引き続きテーブル単位です。Column mask の疑問符も維持します。
-マネージド Cloud のマスキング機能を、24.8 の自己管理サーバーで利用できるとは扱っていません。
+残る TODO は変更していません。SCD2 にはトランザクションまたは書き込みを停止した公開処理が必要です。
+DETACH・退避・切り離し後の削除には、独立した SQL テーブルではなく物理パーツの識別と復旧が必要です。
+分割した行削除は分析エンジンを対象外とする承認済み v1 の範囲に従います。アトミック置換は引き続きテーブル単位です。
+自己管理サーバーの基準に対する Column mask の疑問符も維持し、Cloud のマスキング対応とは扱いません。
 [実装範囲と制限](../../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps)を参照してください。
 
 Db2 for i 7.4–7.6 の Optimize は SqlType.OPTIMIZE とキャンセル可能な RGZPFM で実装しています。実行時に SQL 名をシステム名へ解決し、永続的な非パーティション SQL 表の単一メンバーを対象にします。既定は排他ロックで、allowRead によりネイティブの読み取り許可ロックを選択できます。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で、両ロック設定での削除済み領域の回収、行・索引の保持、ビューと存在しない対象の拒否を確認しました。ジャーナルが必要で、再編成は呼び出し元トランザクションの rollback では戻りません。7.4/7.6 は単体テストだけです。[対応範囲と権限](../../sqlapp-core-db2-i/README.md#table-reorganization)を参照してください。

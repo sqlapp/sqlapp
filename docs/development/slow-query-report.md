@@ -19,7 +19,7 @@ Related: [database maintenance](maintenance.md),
 [SARIF reports](sarif-report-design.md) and
 [design principles](design-principles.md).
 
-ClickHouse 24.8 LTS and later implements node-local system.query_log completion-event intervals (verified on 24.8.14.39 and 25.8.33.6). Reports always describe retention, sampling and flush incompleteness; an empty interval fails. Raw SQL is not fetched; CPU and logical-page reads stay unknown. See the [scope](../../sqlapp-core-clickhouse/README.md#slow-query-reporting).
+ClickHouse 24.8 LTS and later implements node-local system.query_log completion-event intervals (verified on 24.8.14.39 and 25.8.33.6). Reports always describe retention, sampling and flush incompleteness; an empty interval fails. MASKED now masks SELECT/WITH text and SETTINGS values while withholding INSERT payloads and uncertain syntax; NONE does not fetch text. CPU and logical-page reads stay unknown. See the [scope](../../sqlapp-core-clickhouse/README.md#slow-query-reporting).
 
 ## Decisions
 

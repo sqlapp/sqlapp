@@ -6,13 +6,14 @@
 
 ## ClickHouse のカタログとアクセス情報 {#clickhouse-catalog-and-access-metadata}
 
-ClickHouse のカタログ取得にロール、ユーザー名・ID・保存先、所属、明示的な権限、サーバー設定が加わりました。
-取得には対応するシステムテーブルと SHOW 権限が必要です。認証情報を持たないユーザーは自動再作成できないため、
-以前のようにカタログ全体をそのまま CREATE すると明示的に失敗します。
-データベースオブジェクトの再作成には Schema の取得を使い、アクセス情報は別途確認してください。
-ロール所属の default=true はユーザー全体のデフォルトロール一覧がないと生成できません。
-権限に曖昧な対象、接頭辞、引数付き、廃止済みの設定がある場合も、通常の許可に置き換えず生成を拒否します。
-共通のレポート取得元の列挙には CLICKHOUSE_QUERY_LOG が加わりました。既存 API と Schema XML 形式の削除・変更はありません。
+ClickHouse のカタログはロール、ユーザー識別情報、デフォルトロール方針、所属、明示的な権限とサーバー設定を取得します。
+認証・接続元・アカウント設定の完全な再作成情報は取得しないため、識別情報だけのユーザーを Catalog CREATE で再作成することは拒否します。
+ターゲットの User を明示的に作り、User.setPassword で別途パスワードを指定してください。新規ユーザーのデフォルトロールは NONE です。
+ClickHouseDefaultRoles は NONE、固定リスト、ALL、ALL EXCEPT を表し、既存ユーザーには明示的な User ALTER で適用します。
+完全な Catalog CREATE では全所属の付与後にユーザーごとの選択を一度だけ適用します。単独の default=true の所属からは一覧を推測しません。
+24.10 以降は ClickHouse2410 に解決され、接頭辞権限を生成します。24.8–24.9、曖昧な対象、引数付き・廃止済み権限は引き続き拒否します。
+MASKED のレポートには安全にマスクした SELECT/WITH 本文が現れるようになります。INSERT 本体や不確かな構文は非表示です。
+既存の共通 API と Schema XML 構造は変更していません。デフォルトロール方針は Dialect 固有の specifics に保持します。
 [対応範囲と制限](../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps)を参照してください。
 
 ## Oracle 26ai のメタデータから漏れていたドメイン {#oracle-26ai-domains-missing-from-metadata}

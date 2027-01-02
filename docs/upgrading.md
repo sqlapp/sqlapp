@@ -9,15 +9,19 @@ production database and does not replace database-vendor upgrade guidance.
 
 ## ClickHouse catalog and access metadata
 
-ClickHouse catalog reading now includes roles, user names/IDs/storage, memberships,
-explicit privileges and server settings, requiring corresponding system-table and
-SHOW access. Users without authentication material cannot be recreated: replaying
-a full catalog with CREATE now fails explicitly. Read a Schema to recreate
-database objects and review access entities separately. Membership default=true
-requires a complete user-level default-role list. Ambiguous scopes, prefix,
-parameterized and obsolete grants fail generation instead of becoming ordinary
-grants. The shared report-source enum adds CLICKHOUSE_QUERY_LOG; existing APIs
-and Schema XML formats are not removed or changed.
+ClickHouse catalogs now read roles, user identity/default-role policy, memberships,
+explicit privileges and server settings. Authentication, host and full account
+policies are not exported, so Catalog CREATE still refuses identity-only users.
+Author a target User and supply its password separately with User.setPassword;
+new users start with DEFAULT ROLE NONE. ClickHouseDefaultRoles represents NONE,
+a fixed list, ALL or ALL EXCEPT and applies through explicit User ALTER.
+Complete Catalog CREATE applies selections once per user after all grants;
+a single default=true membership does not infer the list. Versions 24.10+ now
+resolve to ClickHouse2410 for prefix generation. 24.8–24.9, ambiguous scopes and
+parameterized/obsolete grants still fail. MASKED reports now show safely masked
+SELECT/WITH text; INSERT payloads and uncertain syntax stay hidden. Existing
+common APIs and Schema XML structure are unchanged; default-role policy uses
+dialect-owned specifics.
 See the [scope and limits](../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps).
 
 ## Oracle 26ai domains missing from metadata

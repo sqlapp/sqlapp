@@ -54,7 +54,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 24 | 5 | 5 | 16 | 0 |
-| ClickHouse | 16 | 5 | 5 | 24 | 0 |
+| ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
@@ -228,7 +228,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
 | Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
-| ClickHouse | OK | Partial | Read | Partial | Partial | N/A | N/A | OK |
+| ClickHouse | OK | OK | Partial | Partial | Partial | N/A | N/A | OK |
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
@@ -531,24 +531,28 @@ Db2 for i 7.4–7.6 table locking is implemented through SqlType.LOCK (EXCLUSIVE
 
 ## ClickHouse implementation scope
 
-Updated on 2027-01-02 for ClickHouse 24.8 LTS and later. Node-local server
-settings and roles are implemented. Membership is Partial (default-role lists
-need explicit user-level SQL); User is Read (names, IDs and storage only).
-Object and column privileges are Partial: ordinary scopes, GRANT OPTION and
-partial REVOKE are read and generated, while prefix/parameterized/obsolete grants
-are retained and refused by generation. Batched SHOW CREATE ROLE and SHOW GRANTS
-avoid per-object queries, including when system.grants lacks a prefix flag.
-Slow query reporting uses completed initial-query events in system.query_log;
-SQL text is withheld and reports describe logging/retention/flush incompleteness.
-Verified on disposable 24.8.14.39 and 25.8.33.6 servers with JDBC 0.9.8.
+Updated on 2027-01-02. Roles and node-local server settings remain implemented.
+Membership is now OK through complete Catalog CREATE or explicit user-level
+default-role selection: NONE, a fixed list, ALL and ALL EXCEPT retain their
+future-grant meaning. User is Partial: explicit password-backed CREATE/DROP is
+implemented, but authentication, host and account policies are not exported for
+automatic recreation. Default-role policy is read without authentication secrets.
+Object/column privileges remain Partial for parameterized/obsolete grants.
+Prefix grant scopes are generated from 24.10; 24.8–24.9 reject them. Batched
+SHOW CREATE ROLE / SHOW GRANTS avoid per-object queries, including when the
+catalog lacks a prefix flag. MASKED slow-query reports show masked SELECT/WITH
+representatives, including native string/heredoc/comment and SETTINGS syntax.
+INSERT payloads, unsupported statements and uncertain quoting stay hidden; NONE
+does not read query text. Logging/retention/flush incompleteness is still reported.
+User/default-role behavior and masking were verified on disposable 24.8.14.39 and
+25.8.33.6 servers with JDBC 0.9.8. Prefix replay was verified on 25.8; the exact
+24.10 server was not run (unit version boundaries and official syntax only).
 
-Remaining TODOs were inspected, not implemented: SCD2 needs a transactional or
-fenced table-publication executor; DETACH/archive/drop-detached need physical
-part identity and recovery instead of the shared detached-table assumptions.
-Chunked row purge is excluded by the approved analytical-engine v1 scope;
-the cell stays TODO because the product has native mutation-based deletion.
-Atomic replacement remains per table. The Column mask question is unchanged:
-managed Cloud masking is not claimed for the 24.8 self-managed baseline.
+Remaining TODOs are unchanged: SCD2 requires transactional or fenced publication;
+DETACH/archive/drop-detached require physical part identity and recovery rather
+than detached SQL-table assumptions. Chunked row purge is outside the approved
+analytical-engine v1 scope. Atomic replacement remains per table. Column mask
+remains a question for the self-managed baseline; Cloud masking is not claimed.
 See the [implemented scope and limits](../../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps).
 
 Db2 for i 7.4–7.6 Optimize is implemented through SqlType.OPTIMIZE and cancellable RGZPFM. It resolves SQL names to system identifiers at execution and requires one permanent, unpartitioned SQL table member. Exclusive locking is the default; allowRead selects the native exclusive-allow-read lock. On 2027-01-02, a PUB400 IBM i 7.5 test with jt400 21.0.7 verified deleted-record reclamation, row/index preservation and rejection of views/missing targets in both lock modes. Journaling is required; reorganization is not rolled back with the caller transaction. 7.4/7.6 have unit tests only. See [scope and privileges](../../sqlapp-core-db2-i/README.md#table-reorganization).
