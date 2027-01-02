@@ -187,4 +187,72 @@ class BigQueryTest {
 		assertEquals(1, fnOps.size());
 		assertEquals(String.join("\n", fn.getDefinition()), fnOps.get(0).getSqlText());
 	}
+
+	@Test
+	void generatesTemporaryTableDdl() {
+		final Table temp = new Table("staging_events");
+		temp.setSchemaName("test_ds");
+		temp.getColumns().add(new Column("id").setDataType(DataType.BIGINT).setNotNull(true));
+		temp.getColumns().add(new Column("name").setDataType(DataType.VARCHAR));
+
+		final List<SqlOperation> ops = dialect.createSqlFactoryRegistry().createSql(temp, SqlType.CREATE_TEMPORARY);
+		assertEquals(1, ops.size());
+		final String sql = ops.get(0).getSqlText();
+		assertTrue(sql.contains("CREATE TEMP TABLE"), sql);
+		assertTrue(sql.contains("`staging_events`"), sql);
+		assertTrue(!sql.contains("`test_ds`"), sql);
+		assertTrue(sql.contains("`id` INT64 NOT NULL"), sql);
+	}
+
+	@Test
+	void generatesMergeSql() {
+		final Table table = new Table("items");
+		table.setSchemaName("test_ds");
+		final Column id = new Column("id").setDataType(DataType.BIGINT).setNotNull(true);
+		final Column label = new Column("label").setDataType(DataType.VARCHAR);
+		table.getColumns().add(id);
+		table.getColumns().add(label);
+		final UniqueConstraint pk = new UniqueConstraint("pk_items", true);
+		pk.getColumns().add(id);
+		table.getConstraints().add(pk);
+
+		final List<SqlOperation> ops = dialect.createSqlFactoryRegistry().createSql(table, SqlType.MERGE);
+		assertEquals(1, ops.size());
+		final String sql = ops.get(0).getSqlText();
+		assertTrue(sql.contains("MERGE"), sql);
+		assertTrue(sql.contains("USING"), sql);
+		assertTrue(sql.contains("AS `id`"), sql);
+		assertTrue(sql.contains("AS `label`"), sql);
+		assertTrue(sql.contains("WHEN MATCHED"), sql);
+		assertTrue(sql.contains("THEN UPDATE"), sql);
+		assertTrue(sql.contains("WHEN NOT MATCHED"), sql);
+		assertTrue(sql.contains("THEN INSERT"), sql);
+	}
+
+	@Test
+	void generatesAlterTableRenameAndConstraints() {
+		final Table before = new Table("old_items");
+		before.setSchemaName("test_ds");
+		final Column id = new Column("id").setDataType(DataType.BIGINT).setNotNull(true);
+		before.getColumns().add(id);
+		final UniqueConstraint pk = new UniqueConstraint("pk_items", true);
+		pk.getColumns().add(id);
+		before.getConstraints().add(pk);
+
+		final Table renamed = before.clone();
+		renamed.setName("new_items");
+		final List<SqlOperation> renameOps = dialect.createSqlFactoryRegistry().createSql(before.diff(renamed));
+		final String renameSql = String.join("\n", renameOps.stream().map(SqlOperation::getSqlText).toList());
+		assertTrue(renameSql.contains("RENAME TO `new_items`"), renameSql);
+
+		final Table dropPk = before.clone();
+		dropPk.getConstraints().clear();
+		final List<SqlOperation> dropPkOps = dialect.createSqlFactoryRegistry().createSql(before.diff(dropPk));
+		final String dropPkSql = String.join("\n", dropPkOps.stream().map(SqlOperation::getSqlText).toList());
+		assertTrue(dropPkSql.contains("DROP PRIMARY KEY"), dropPkSql);
+
+		final List<SqlOperation> addPkOps = dialect.createSqlFactoryRegistry().createSql(dropPk.diff(before));
+		final String addPkSql = String.join("\n", addPkOps.stream().map(SqlOperation::getSqlText).toList());
+		assertTrue(addPkSql.contains("ADD PRIMARY KEY (`id`) NOT ENFORCED"), addPkSql);
+	}
 }

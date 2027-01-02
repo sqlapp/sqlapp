@@ -64,6 +64,7 @@ public class BigQueryProcedureReader extends ProcedureReader {
 		final List<Object> params = new ArrayList<>();
 		BigQueryMetadataSupport.appendInFilter(sql, "routine_name", procNames, params);
 		sql.append(" ORDER BY routine_schema, routine_name");
+		final List<Procedure> schemaProcs = list();
 		try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
 			for (int i = 0; i < params.size(); i++) {
 				ps.setObject(i + 1, params.get(i));
@@ -88,9 +89,11 @@ public class BigQueryProcedureReader extends ProcedureReader {
 					} else {
 						proc.setLanguage(rs.getString("routine_body"));
 					}
-					result.add(proc);
+					schemaProcs.add(proc);
 				}
 			}
 		}
+		BigQueryMetadataSupport.loadRoutineArguments(connection, getDialect(), catalogName, schemaName, schemaProcs);
+		result.addAll(schemaProcs);
 	}
 }

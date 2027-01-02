@@ -13,11 +13,11 @@ runtimeOnly 'com.google.cloud:google-cloud-bigquery-jdbc:1.13.1'
 
 ## Supported metadata and DDL
 
-- Datasets (`Schema`), tables (`BASE TABLE`, `CLONE`, `SNAPSHOT`, `EXTERNAL`), columns, views, materialized views, functions and procedures via dataset-scoped `INFORMATION_SCHEMA` queries (set-based per dataset, avoiding per-table N+1 queries).
+- Datasets (`Schema`), tables (`BASE TABLE`, `CLONE`, `SNAPSHOT`, `EXTERNAL`), columns, views, materialized views, functions, procedures and routine parameters (`INFORMATION_SCHEMA.PARAMETERS`) via dataset-scoped `INFORMATION_SCHEMA` queries (set-based per dataset, avoiding per-table N+1 queries).
 - BigQuery GoogleSQL types: `INT64`, `FLOAT64`, `NUMERIC`, `BIGNUMERIC`, `BOOL`, `STRING`, `BYTES`, `DATE`, `TIME`, `DATETIME`, `TIMESTAMP`, `INTERVAL`, `JSON`, `GEOGRAPHY`, `ARRAY<...>`, `STRUCT<...>`.
 - `PRIMARY KEY (...) NOT ENFORCED` and `FOREIGN KEY (...) REFERENCES ... NOT ENFORCED` constraints.
 - Partitioning (`PARTITION BY`), clustering (`CLUSTER BY`), and table/column/view `OPTIONS(description=...)`.
-- `CREATE`/`DROP` schema, `CREATE`/`ALTER`/`DROP` table, `CREATE`/`DROP` view, `CREATE`/`DROP` materialized view, and `CREATE` routine from `definition`.
+- `CREATE`/`DROP` schema, `CREATE`/`CREATE TEMP`/`ALTER`/`DROP` table (including `RENAME TO` and PK/FK add/drop), `MERGE`, `CREATE`/`DROP` view, `CREATE`/`DROP` materialized view, and `CREATE` routine from `definition`.
 
 ## Running tests
 

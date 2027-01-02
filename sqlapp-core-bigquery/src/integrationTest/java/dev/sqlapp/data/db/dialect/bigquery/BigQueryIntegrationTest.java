@@ -73,6 +73,8 @@ class BigQueryIntegrationTest {
 		final String parentName = "sqlapp_it_parent_" + suffix;
 		final String childName = "sqlapp_it_child_" + suffix;
 		final String viewName = "sqlapp_it_view_" + suffix;
+		final String funcName = "sqlapp_it_fn_" + suffix;
+		final String procName = "sqlapp_it_sp_" + suffix;
 
 		try (Connection conn = openConnection()) {
 			final Dialect resolved = DialectResolver.getInstance().getDialect(conn);
@@ -121,6 +123,23 @@ class BigQueryIntegrationTest {
 				executeDdl(conn, resolved, child);
 				executeDdl(conn, resolved, view);
 
+				// Verify ALTER TABLE generated from schema diff on live BigQuery
+				final Table alteredParent = parent.clone();
+				alteredParent.setRemarks("Parent test table v2");
+				alteredParent.getColumns().add(new Column("extra_note").setDataType(DataType.VARCHAR).setRemarks("Added col"));
+				final var diff = parent.diff(alteredParent);
+				final var alterFactory = resolved.createSqlFactoryRegistry().getSqlFactory(diff);
+				alterFactory.getOptions().setDecorateSchemaName(true);
+				try (Statement st = conn.createStatement()) {
+					for (SqlOperation op : alterFactory.createDiffSql(diff)) {
+						st.execute(op.getSqlText());
+					}
+					st.execute("CREATE FUNCTION `" + dataset + "`.`" + funcName
+							+ "`(x INT64, label STRING) RETURNS STRING AS (CONCAT(label, ':', CAST(x AS STRING)))");
+					st.execute("CREATE PROCEDURE `" + dataset + "`.`" + procName
+							+ "`(IN p_id INT64, OUT p_msg STRING) BEGIN SET p_msg = CAST(p_id AS STRING); END");
+				}
+
 				final CatalogReader catalogReader = resolved.getCatalogReader();
 				final var schemaReader = catalogReader.getSchemaReader();
 				schemaReader.setSchemaName(dataset);
@@ -131,10 +150,12 @@ class BigQueryIntegrationTest {
 
 				final Table readParent = readSchema.getTables().get(parentName);
 				assertNotNull(readParent, "Expected parent table " + parentName);
-				assertEquals("Parent test table", readParent.getRemarks());
+				assertEquals("Parent test table v2", readParent.getRemarks());
 				assertEquals(DataType.BIGINT, readParent.getColumns().get("id").getDataType());
 				assertTrue(readParent.getColumns().get("id").isNotNull());
 				assertEquals("Parent PK", readParent.getColumns().get("id").getRemarks());
+				assertNotNull(readParent.getColumns().get("extra_note"));
+				assertEquals("Added col", readParent.getColumns().get("extra_note").getRemarks());
 				assertNotNull(readParent.getConstraints().getPrimaryKeyConstraint());
 				assertEquals(Boolean.FALSE, readParent.getConstraints().getPrimaryKeyConstraint().getEnforced());
 
@@ -157,8 +178,25 @@ class BigQueryIntegrationTest {
 				assertEquals("Child summary view", readView.getRemarks());
 				assertNotNull(readView.getStatement());
 				assertTrue(String.join("\n", readView.getStatement()).contains(childName));
+
+				final var readFn = readSchema.getFunctions().get(funcName);
+				assertNotNull(readFn, "Expected function " + funcName);
+				assertEquals(2, readFn.getArguments().size());
+				assertEquals("x", readFn.getArguments().get(0).getName());
+				assertEquals(DataType.BIGINT, readFn.getArguments().get(0).getDataType());
+				assertEquals("label", readFn.getArguments().get(1).getName());
+				assertEquals(DataType.VARCHAR, readFn.getArguments().get(1).getDataType());
+
+				final var readProc = readSchema.getProcedures().get(procName);
+				assertNotNull(readProc, "Expected procedure " + procName);
+				assertEquals(2, readProc.getArguments().size());
+				assertEquals("p_id", readProc.getArguments().get(0).getName());
+				assertEquals("p_msg", readProc.getArguments().get(1).getName());
+				assertEquals(dev.sqlapp.jdbc.sql.ParameterDirection.Output, readProc.getArguments().get(1).getDirection());
 			} finally {
 				try (Statement st = conn.createStatement()) {
+					st.execute("DROP PROCEDURE IF EXISTS `" + dataset + "`.`" + procName + "`");
+					st.execute("DROP FUNCTION IF EXISTS `" + dataset + "`.`" + funcName + "`");
 					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + viewName + "`");
 					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + childName + "`");
 					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + parentName + "`");

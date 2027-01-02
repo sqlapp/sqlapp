@@ -58,7 +58,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
-| BigQuery | 9 | 0 | 11 | 30 | 0 |
+| BigQuery | 11 | 0 | 9 | 30 | 0 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
@@ -97,7 +97,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Databricks | OK | OK | N/A | OK | OK | OK | N/A | OK | ? |
 | Dr.Sum | OK | TODO | OK | OK | N/A | N/A | N/A | ? | ? |
 | Cloud Spanner | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
-| BigQuery | OK | OK | N/A | OK | OK | N/A | N/A | OK | TODO |
+| BigQuery | OK | OK | N/A | OK | OK | N/A | N/A | OK | OK |
 | Phoenix | OK | OK | OK | OK | N/A | N/A | N/A | N/A | N/A |
 | H2 | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
@@ -317,7 +317,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
-| BigQuery | TODO | TODO | TODO | N/A | N/A | TODO | TODO | TODO |
+| BigQuery | TODO | TODO | OK | N/A | N/A | TODO | TODO | TODO |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
 | H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -551,7 +551,11 @@ retains a nonempty default database, but still omits HOST because 24.8.14.39
 fails to expose existing LIKE entries in system.users.host_names_like.
 Host/default-database recreation was tested on 24.8.14.39 and 25.8.33.6.
 
-Object/column privileges remain Partial for parameterized/obsolete grants.
+TABLE ENGINE and NAMED COLLECTION access-object grants now retain their target
+through XML and CREATE/GRANT/REVOKE, including all-target scopes and partial
+revocations. A batched SHOW GRANTS fills the missing 24.8 catalog targets.
+Both 24.8.14.39 and 25.8.33.6 were verified. Object/column privileges remain
+Partial for other parameterized/obsolete grants.
 Prefix grant scopes are generated from 24.10; 24.8–24.9 reject them. Batched
 SHOW CREATE ROLE / SHOW GRANTS avoid per-object queries, including when the
 catalog lacks a prefix flag. MASKED slow-query reports show masked SELECT/WITH

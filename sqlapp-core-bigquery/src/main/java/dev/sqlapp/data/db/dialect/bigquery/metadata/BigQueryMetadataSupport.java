@@ -7,15 +7,24 @@ package dev.sqlapp.data.db.dialect.bigquery.metadata;
 
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
+import dev.sqlapp.data.db.datatype.DataType;
+import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.parameter.ParametersContext;
+import dev.sqlapp.data.schemas.ArgumentRoutine;
+import dev.sqlapp.data.schemas.NamedArgument;
+import dev.sqlapp.jdbc.sql.ParameterDirection;
 import dev.sqlapp.util.CommonUtils;
 
 /**
@@ -215,5 +224,72 @@ final class BigQueryMetadataSupport {
 			params.add(values.get(i));
 		}
 		sql.append(')');
+	}
+
+	/**
+	 * Reads routine parameters for a dataset in one set-based query from
+	 * {@code INFORMATION_SCHEMA.PARAMETERS} and attaches them to matching routines.
+	 */
+	static <T extends ArgumentRoutine<?>> void loadRoutineArguments(final Connection connection, final Dialect dialect,
+			final String catalogName, final String schemaName, final List<T> routines) throws SQLException {
+		if (routines == null || routines.isEmpty()) {
+			return;
+		}
+		final Map<String, T> bySpecific = new LinkedHashMap<>();
+		for (T routine : routines) {
+			final String key = !CommonUtils.isEmpty(routine.getSpecificName()) ? routine.getSpecificName()
+					: routine.getName();
+			if (!CommonUtils.isEmpty(key)) {
+				bySpecific.put(key, routine);
+			}
+		}
+		if (bySpecific.isEmpty()) {
+			return;
+		}
+		final String paramsView = informationSchemaView(catalogName, schemaName, "PARAMETERS");
+		final StringBuilder sql = new StringBuilder();
+		sql.append("SELECT specific_name, ordinal_position, parameter_mode, parameter_name, data_type ")
+				.append("FROM ").append(paramsView).append(" WHERE ordinal_position > 0");
+		final List<Object> bindParams = new ArrayList<>();
+		appendInFilter(sql, "specific_name", new ArrayList<>(bySpecific.keySet()), bindParams);
+		sql.append(" ORDER BY specific_name, ordinal_position");
+		try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
+			for (int i = 0; i < bindParams.size(); i++) {
+				ps.setObject(i + 1, bindParams.get(i));
+			}
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					final T routine = bySpecific.get(rs.getString("specific_name"));
+					if (routine == null) {
+						continue;
+					}
+					final NamedArgument arg = new NamedArgument(rs.getString("parameter_name"));
+					final String mode = rs.getString("parameter_mode");
+					if ("OUT".equalsIgnoreCase(mode)) {
+						arg.setDirection(ParameterDirection.Output);
+					} else if ("INOUT".equalsIgnoreCase(mode)) {
+						arg.setDirection(ParameterDirection.Inout);
+					} else {
+						arg.setDirection(ParameterDirection.Input);
+					}
+					final String dataType = rs.getString("data_type");
+					if (!CommonUtils.isEmpty(dataType)) {
+						final String trimmed = dataType.trim();
+						final String upper = trimmed.toUpperCase(Locale.ROOT);
+						if (upper.startsWith("STRUCT<")) {
+							arg.setDataType(DataType.STRUCT);
+							arg.setDataTypeName(trimmed);
+						} else if (upper.startsWith("ARRAY<STRUCT<")) {
+							arg.setDataType(DataType.STRUCT);
+							arg.setArrayDimension(1);
+							arg.setDataTypeName(trimmed);
+						} else {
+							dialect.setDbType(trimmed, null, null, arg);
+						}
+					}
+					routine.getArguments().add(arg);
+				}
+			}
+		}
 	}
 }

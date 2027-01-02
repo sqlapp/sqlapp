@@ -30,7 +30,9 @@ public class BigQuerySqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Schema.class, SqlType.CREATE, BigQueryCreateSchemaFactory.class);
 		registerSqlFactory(Schema.class, SqlType.DROP, BigQueryDropSchemaFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, BigQueryCreateTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, BigQueryCreateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, BigQueryAlterTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.MERGE, BigQueryMergeFactory.class);
 		registerSqlFactory(View.class, SqlType.CREATE, BigQueryCreateViewFactory.class);
 		registerSqlFactory(MaterializedView.class, SqlType.CREATE, BigQueryCreateMaterializedViewFactory.class);
 		registerSqlFactory(Function.class, SqlType.CREATE, BigQueryCreateFunctionFactory.class);

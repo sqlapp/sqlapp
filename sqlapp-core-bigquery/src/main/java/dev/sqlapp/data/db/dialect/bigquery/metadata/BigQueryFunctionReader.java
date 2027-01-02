@@ -64,6 +64,7 @@ public class BigQueryFunctionReader extends FunctionReader {
 		final List<Object> params = new ArrayList<>();
 		BigQueryMetadataSupport.appendInFilter(sql, "routine_name", functionNames, params);
 		sql.append(" ORDER BY routine_schema, routine_name");
+		final List<Function> schemaFunctions = list();
 		try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
 			for (int i = 0; i < params.size(); i++) {
 				ps.setObject(i + 1, params.get(i));
@@ -88,9 +89,12 @@ public class BigQueryFunctionReader extends FunctionReader {
 					} else {
 						fn.setLanguage(rs.getString("routine_body"));
 					}
-					result.add(fn);
+					schemaFunctions.add(fn);
 				}
 			}
 		}
+		BigQueryMetadataSupport.loadRoutineArguments(connection, getDialect(), catalogName, schemaName,
+				schemaFunctions);
+		result.addAll(schemaFunctions);
 	}
 }

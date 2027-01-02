@@ -178,6 +178,11 @@ public class BigQuery extends Dialect {
 	}
 
 	@Override
+	public boolean supportsMerge() {
+		return true;
+	}
+
+	@Override
 	public NativeUpsertStrategy getNativeUpsertStrategy() {
 		return NativeUpsertStrategy.MERGE_STATEMENT;
 	}
@@ -204,6 +209,24 @@ public class BigQuery extends Dialect {
 	@Override
 	public boolean supportsNonEnforcedConstraint(final Constraint constraint) {
 		return constraint instanceof UniqueConstraint || constraint instanceof ForeignKeyConstraint;
+	}
+
+	@Override
+	public String getTemporaryTableName(final dev.sqlapp.data.schemas.Table table, final String prefix,
+			final String suffix, final boolean withSchema) {
+		String name = table.getName();
+		if (prefix != null && !prefix.isEmpty()) {
+			name = prefix + name;
+		}
+		if (suffix != null && !suffix.isEmpty()) {
+			name = name + suffix;
+		}
+		return quote(name);
+	}
+
+	@Override
+	public boolean isTemporaryTableSessionDrop() {
+		return true;
 	}
 
 	/**
