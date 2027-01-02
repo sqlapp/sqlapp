@@ -216,9 +216,18 @@ public class MigrationPlanCommand extends MigrationCommand {
 			throws java.sql.SQLException {
 		final var metadata = connection.getMetaData();
 		final String fingerprint = new FingerprintBuilder().add(metadata.getURL()).add(connection.getCatalog())
-				.add(connection.getSchema()).sha256();
+				.add(currentSchema(connection)).sha256();
 		return new MigrationPlan.DatabaseIdentity(metadata.getDatabaseProductName(),
 				metadata.getDatabaseProductVersion(), fingerprint);
+	}
+
+	/** Old JDBC drivers such as jTDS do not have {@code getSchema}. */
+	private static String currentSchema(final java.sql.Connection connection) throws java.sql.SQLException {
+		try {
+			return connection.getSchema();
+		} catch (final java.sql.SQLFeatureNotSupportedException | AbstractMethodError unsupported) {
+			return null;
+		}
 	}
 
 	private static String blockerSummary(final MigrationPlan plan) {

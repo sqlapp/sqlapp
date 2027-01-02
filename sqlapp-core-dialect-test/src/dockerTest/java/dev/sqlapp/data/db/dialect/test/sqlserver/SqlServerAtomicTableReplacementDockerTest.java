@@ -89,6 +89,19 @@ class SqlServerAtomicTableReplacementDockerTest {
 		}
 	}
 
+	private void copyNewerRows(MSSQLServerContainer db, String child, Map<String,javax.sql.DataSource> bindings) throws Exception {
+		try (var from=connect(db,"SQLAPP_REPLACE_SOURCE"); var s=from.createStatement()) {
+			s.execute("INSERT dbo."+child+" VALUES (2,1,'new')");
+		}
+		var job=Files.writeString(directory.resolve(child+"_newer.yaml"),"formatVersion: 1\nsource: from\ntarget: to\nsourceSchema: dbo\ntargetSchema: dbo\ntables: ["+child+"]\nschemaMode: CREATE_MISSING\ntargetPreparation: INCREMENTAL\ncreateForeignKeys: false\nincremental:\n  "+child+": {cursor: id}\n");
+		var service=new TransferJobExecutionService();
+		var result=service.execute(service.review(job,bindings,directory),bindings);
+		assertEquals(TransferStagedReplacement.State.COMMITTED,result.staging().state());
+		try (var c=connect(db,"SQLAPP_REPLACE_TARGET"); var s=c.createStatement(); var rows=s.executeQuery("SELECT COUNT(*) FROM dbo."+child)) {
+			assertTrue(rows.next()); assertEquals(2,rows.getInt(1));
+		}
+	}
+
 	private Connection connect(MSSQLServerContainer db, String catalog) throws SQLException {
 		var connection=db.createConnection(""); connection.setCatalog(catalog); return connection;
 	}
@@ -114,6 +127,7 @@ class SqlServerAtomicTableReplacementDockerTest {
 			var result=service.execute(review,bindings);
 			assertEquals(TransferStagedReplacement.State.COMMITTED,result.staging().state());
 			assertTrue(result.verificationResult().isMatch());
+			copyNewerRows(db,child,bindings);
 		}
 		try (var c=connect(db,"SQLAPP_REPLACE_TARGET"); var s=c.createStatement()) {
 			try (var rows=s.executeQuery("SELECT id FROM dbo."+parent)) {assertTrue(rows.next()); assertEquals(reject?99:1,rows.getInt(1));}

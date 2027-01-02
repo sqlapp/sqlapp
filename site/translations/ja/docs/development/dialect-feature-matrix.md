@@ -50,7 +50,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
 | Informix | 40 | 1 | 0 | 8 | 1 |
-| SAP ASE | 28 | 5 | 10 | 7 | 0 |
+| SAP ASE | 29 | 5 | 9 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 27 | 4 | 2 | 17 | 0 |
@@ -310,7 +310,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | OK | OK | OK | OK |
-| SAP ASE | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| SAP ASE | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | OK | TODO | OK | OK |
@@ -345,7 +345,9 @@ Vertica のキーカウンターの再設定は、`IDENTITY` 列とシーケン�
 
 Informix のキーカウンターの再設定は `OK` です。serial 列は挿入したキーに自動で追従し、シーケンスは再開始します。12.10、14.10、15.0 で検証しました。[キーカウンター](../../sqlapp-core-informix/README.md#key-counters)を参照してください。
 
-SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL DatabaseとASEは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
+SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL Databaseは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
+
+SAP ASE の atomic table replacement は 15.7 以降で `OK` です。`STAGED_REPLACE` で行をトランザクション内で置換します。読み取りも置換を待ちます。16.0 SP03 PL02 で検証しました。[範囲と制限](../gradle-plugin/direct-transfer.md#sap-ase-staged-row-replacement)を参照してください。
 
 Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行したうえで、2027-01-02に12c以降を `OK` へ更新しました。SQL Serverと同じく、`STAGED_REPLACE` で行をトランザクション内で置換します。[範囲と制限](../gradle-plugin/direct-transfer.md#oracle-staged-row-replacement)を参照してください。Db2 LUWも、Db2 11.5.8と12.1.5で実行したうえで、同日に11.5以降を `OK` へ更新しました。Db2では読み取りも置換の終了を待ちます。[範囲と制限](../gradle-plugin/direct-transfer.md#db2-staged-row-replacement)を参照してください。
 

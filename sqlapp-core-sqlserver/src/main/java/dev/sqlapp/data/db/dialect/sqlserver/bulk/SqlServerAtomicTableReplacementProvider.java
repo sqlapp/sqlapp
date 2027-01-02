@@ -38,6 +38,11 @@ public final class SqlServerAtomicTableReplacementProvider implements AtomicTabl
 		}).distinct().sorted().toList();
 	}
 
+	/** SQL Server takes an alias only in a second FROM clause. */
+	@Override public String deleteFrom(String table, String alias) {
+		return "DELETE " + table + " FROM " + table + " " + alias;
+	}
+
 	private static String identifier(String name) {
 		if (name.length() > 128 || name.indexOf('\0') >= 0)
 			throw new IllegalArgumentException("Invalid SQL Server table identifier");

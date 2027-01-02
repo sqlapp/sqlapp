@@ -117,6 +117,15 @@ is restarted after a transfer. A higher next value of the source is not applied.
 On 2027-01-02 `SybaseTableMaintenanceDockerTest` passed on 16.0 SP03 PL02 with both lock
 schemes, both modes, a missing option and a missing table. Older versions were not run.
 
+## Staged row replacement
+
+`targetPreparation: STAGED_REPLACE` and `INCREMENTAL` of a transfer job replace the rows of ASE tables
+in one transaction. See the
+[scope and limits](../docs/gradle-plugin/direct-transfer.md#sap-ase-staged-row-replacement).
+
+On 2027-01-02 `SybaseAtomicTableReplacementDockerTest` passed on 16.0 SP03 PL02 with jTDS 1.3.1: refused
+tables, a rollback after a rejected row, a wait for a writer, an IDENTITY key, and `INCREMENTAL`.
+
 ## Index maintenance
 
 The `indexes` section of a maintenance policy rebuilds indexes with `REORG REBUILD`. Tables with

@@ -21,10 +21,10 @@ public class SybaseBulkInsertExecutor extends JdbcBatchBulkInsertExecutor {
 	@Override
 	public long execute(final Connection connection, final Table table, final BulkOption options) throws SQLException {
 		final boolean keepIdentity = options != null && options.isKeepIdentity();
-		if (!keepIdentity) {
+		final String name = dialect.createSqlBuilder().name(table, true).toString();
+		if (!keepIdentity || !hasIdentity(connection, name)) {
 			return super.execute(connection, table, options);
 		}
-		final String name = dialect.createSqlBuilder().name(table, true).toString();
 		try (var statement = connection.createStatement()) {
 			statement.execute("set identity_insert " + name + " on");
 		}
@@ -34,6 +34,20 @@ public class SybaseBulkInsertExecutor extends JdbcBatchBulkInsertExecutor {
 			try (var statement = connection.createStatement()) {
 				statement.execute("set identity_insert " + name + " off");
 			}
+		}
+	}
+
+	/** The server rejects {@code set identity_insert} for a table without an IDENTITY column. */
+	private static boolean hasIdentity(final Connection connection, final String name) throws SQLException {
+		try (var statement = connection.createStatement();
+				var rows = statement.executeQuery("select * from " + name + " where 1 = 0")) {
+			final var columns = rows.getMetaData();
+			for (int i = 1; i <= columns.getColumnCount(); i++) {
+				if (columns.isAutoIncrement(i)) {
+					return true;
+				}
+			}
+			return false;
 		}
 	}
 }

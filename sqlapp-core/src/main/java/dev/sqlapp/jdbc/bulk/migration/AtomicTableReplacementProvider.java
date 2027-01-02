@@ -26,12 +26,23 @@ public interface AtomicTableReplacementProvider {
 	List<String> lockSql(Dialect dialect, List<Table> tables);
 
 	/**
-	 * The alias of the target table as it follows the table name in
-	 * {@code DELETE FROM}. Most databases take the name alone, and Oracle rejects
-	 * {@code AS}.
+	 * Whether the JDBC metadata can be read inside the replacement transaction. When
+	 * it cannot, the locked tables are checked through a second connection, so the
+	 * locks must prevent changes of the table definitions.
 	 */
-	default String deleteAlias(final String alias) {
-		return alias;
+	default boolean readsMetadataInTransaction() {
+		return true;
+	}
+
+	/**
+	 * The start of a DELETE whose condition refers to the target table by an alias.
+	 * Most databases take the alias after the table name, and Oracle rejects
+	 * {@code AS}.
+	 *
+	 * @param table qualified and quoted name of the target table
+	 */
+	default String deleteFrom(final String table, final String alias) {
+		return "DELETE FROM " + table + " " + alias;
 	}
 
 	/**

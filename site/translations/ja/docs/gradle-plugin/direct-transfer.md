@@ -530,7 +530,7 @@ TiDB も、ターゲット接続に `tidb.assumeWritesStopped=true` を明示し
 ターゲットの行変更はトランザクションにまとめますが、外部の停止の強制や表構造の原子的な置換は行いません。
 レビュー SQL は前提を何もしないコメントとして記録します。[TiDB の条件](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
-対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、SQLite、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、SAP ASE 15.7以降（[制限](#sap-ase-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、SQLite、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
 
 DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
 
@@ -635,7 +635,7 @@ String、Nullable(String) と LowCardinality ラッパーを hex で読み、Jav
 ## SQL Serverのステージング後の行置換 {#sql-server-staged-row-replacement}
 
 SQL Server 2005以降では、既存の検証付きJDBC・ファイル転送で
-targetPreparation: STAGED_REPLACEを利用できます。既存のテーブル、索引、権限、制約を
+`targetPreparation: STAGED_REPLACE` と `INCREMENTAL` を利用できます。既存のテーブル、索引、権限、制約を
 維持して行を置換します。テーブル構造の交換やTABLE_REPLACEへの対応ではありません。
 最終トランザクションは空テーブルを含めTABLOCKX/HOLDLOCKロックを名前順に取得し、
 子から親の順に削除して、親から子の順に挿入します。通常の同時書き込みはトランザクションの
@@ -652,7 +652,7 @@ VIEW DEFINITION権限が必要です。カタログ検証は集合単位の1ク�
 共通のステージ作成処理は、CREATEの後で、その新規テーブルに操作メタデータが紐づく
 ALTERだけを許可します。最終投入には実行器のINSERT用の制約・トリガー設定を使います。
 
-このプロバイダーはSQL Server 2000、Azure SQL Database、SAP ASEでは有効になりません。
+このプロバイダーはSQL Server 2000とAzure SQL Databaseでは有効になりません。
 Managed InstanceはSQL Serverの製品経路を利用しますが未検証です。この機能では
 SQL Server 2005–2016、2019、2022も未検証です。Docker検証の結果はSQL Serverモジュールの
 READMEに記載します。
@@ -702,6 +702,27 @@ Db2 for Linux, UNIX and Windows 11.5以降では、`targetPreparation: STAGED_RE
 および移行先スキーマの `CREATEIN` と `DROPIN` が必要です。Db2 for z/OSとDb2 for iには対応していません。
 
 Db2 Community 11.5.8と12.1.5で確認しました。
+
+## SAP ASEのステージング後の行置換 {#sap-ase-staged-row-replacement}
+
+SAP ASE 15.7以降では、`targetPreparation: STAGED_REPLACE` と `INCREMENTAL` を利用できます。1つの
+トランザクションのDELETEとINSERTで行を置き換え、テーブル、索引、権限、制約はそのまま残します。
+
+- トランザクションは最初に、選択したテーブルを `LOCK TABLE ... IN EXCLUSIVE MODE` で名前順にロック
+  します。**ほかのセッションは、読み取るだけでもコミットまで待つ**ので、テーブルを使っていない時間に
+  実行してください。分離レベル0のセッションは待たず、空や書き込み途中のテーブルが見えることがあります。
+- ジョブは、テーブルですでに開いているトランザクションを待ちます。サーバーの既定では、待ち時間に制限は
+  ありません。
+- 削除と挿入は1つのトランザクションとしてログに記録されます。それに足りるログセグメントをデータベースに
+  用意するか、非常に大きいテーブルでは1つのジョブで置き換えるテーブルを減らしてください。
+- トリガー、計算列、`timestamp` 列、アクセスルールを持つテーブルは拒否します。プロキシ表と、通常の表では
+  ないオブジェクトも同じです。メッセージにテーブル名と理由を示します。
+- IDENTITY列の値もコピーします。
+
+IDENTITY列の値を `SET IDENTITY_INSERT` でコピーするため、テーブルの所有者であるか、`sa_role` が必要です。
+ステージングテーブルのための `CREATE TABLE` も必要です。
+
+16.0 SP03 PL02とjTDS 1.3.1で確認しました。15.7では実行していません。
 
 ## H2のステージング後の行置換 {#h2-staged-row-replacement}
 

@@ -50,7 +50,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
 | Informix | 40 | 1 | 0 | 8 | 1 |
-| SAP ASE | 28 | 5 | 10 | 7 | 0 |
+| SAP ASE | 29 | 5 | 9 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 27 | 4 | 2 | 17 | 0 |
@@ -315,7 +315,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
 | SAP HANA | OK | OK | OK | OK | OK | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | OK | OK | OK | OK |
-| SAP ASE | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| SAP ASE | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | OK | TODO | OK | OK |
@@ -351,7 +351,9 @@ Vertica key counter restart is `OK` for `IDENTITY` columns and sequences. Verifi
 
 Informix key counter restart is `OK`: serial columns follow inserted keys by themselves, and sequences are restarted. Verified on 12.10, 14.10 and 15.0. See [key counters](../../sqlapp-core-informix/README.md#key-counters).
 
-SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database and ASE are excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
+SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database is excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
+
+SAP ASE atomic table replacement is `OK` from 15.7, as transactional row replacement through `STAGED_REPLACE`. Readers wait for the replacement too. Verified on 16.0 SP03 PL02. See [scope and limits](../gradle-plugin/direct-transfer.md#sap-ase-staged-row-replacement).
 
 Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as transactional row replacement through `STAGED_REPLACE` like SQL Server, after it ran on Oracle 18c XE and 26ai Free. See [scope and limits](../gradle-plugin/direct-transfer.md#oracle-staged-row-replacement). Db2 LUW followed on the same day for 11.5+, after it ran on Db2 11.5.8 and 12.1.5; there, readers wait for the replacement too. See [scope and limits](../gradle-plugin/direct-transfer.md#db2-staged-row-replacement).
 

@@ -1499,7 +1499,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), SAP ASE 15.7+ (see [its restrictions](#sap-ase-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1728,7 +1728,7 @@ and nested String retain native binary semantics and are reported as excluded.
 
 ## SQL Server staged row replacement
 
-SQL Server 2005+ supports targetPreparation: STAGED_REPLACE through the existing
+SQL Server 2005+ supports `targetPreparation: STAGED_REPLACE` and `INCREMENTAL` through the existing
 verified JDBC/file transfer workflow. This replaces rows, preserving the target
 object, indexes, grants and constraints; it does not exchange table structures or
 implement TABLE_REPLACE. The final transaction obtains TABLOCKX/HOLDLOCK locks in
@@ -1749,7 +1749,7 @@ The shared staging path accepts ALTER follow-ups only after CREATE and only when
 the operation metadata belongs to that newly created table. Final insertion uses
 the executor's INSERT constraint/trigger defaults.
 
-SQL Server 2000, Azure SQL Database and SAP ASE are not enabled by this provider.
+SQL Server 2000 and Azure SQL Database are not enabled by this provider.
 Managed Instance uses the SQL Server product path but has not been verified.
 SQL Server 2005–2016, 2019 and 2022 have not been run for this feature. Docker
 verification is recorded in the SQL Server module README.
@@ -1803,6 +1803,29 @@ The user needs `SELECT`, `INSERT` and `DELETE` on the tables, and `CREATETAB` wi
 the target schema for the staging tables. Db2 for z/OS and Db2 for i are not supported.
 
 Tested on Db2 Community 11.5.8 and 12.1.5.
+
+## SAP ASE staged row replacement
+
+SAP ASE 15.7 and later supports `targetPreparation: STAGED_REPLACE` and `INCREMENTAL`. The rows are
+replaced with DELETE and INSERT in one transaction; the tables, indexes, grants and constraints stay.
+
+- The transaction first locks the selected tables with `LOCK TABLE ... IN EXCLUSIVE MODE`, in name
+  order. **Other sessions wait for the commit even when they only read**, so run the job when the
+  tables are not in use. Sessions with isolation level 0 do not wait and can see empty or half-filled
+  tables.
+- The job waits for transactions that are already open on the tables. By default the server sets no
+  limit for that.
+- The deleted and the inserted rows are logged in one transaction. Size the log segment of the
+  database for it, or replace very large tables with fewer tables in each job.
+- Tables with a trigger, a computed column, a `timestamp` column or an access rule are refused, and
+  so are proxy tables and objects that are not ordinary tables. The message names the table and the
+  reason.
+- The values of IDENTITY columns are copied.
+
+The user must own the tables or have `sa_role`, because the values of IDENTITY columns are copied with
+`SET IDENTITY_INSERT`, and needs `CREATE TABLE` for the staging tables.
+
+Tested on 16.0 SP03 PL02 with jTDS 1.3.1. 15.7 was not run.
 
 ## H2 staged row replacement
 

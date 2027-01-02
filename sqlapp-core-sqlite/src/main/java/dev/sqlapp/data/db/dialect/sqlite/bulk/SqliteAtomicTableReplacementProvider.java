@@ -91,8 +91,8 @@ public final class SqliteAtomicTableReplacementProvider implements AtomicTableRe
 
 	/** SQLite accepts an alias in DELETE only with AS. */
 	@Override
-	public String deleteAlias(final String alias) {
-		return "AS " + alias;
+	public String deleteFrom(final String table, final String alias) {
+		return "DELETE FROM " + table + " AS " + alias;
 	}
 
 	private static String schema(final Table table) {

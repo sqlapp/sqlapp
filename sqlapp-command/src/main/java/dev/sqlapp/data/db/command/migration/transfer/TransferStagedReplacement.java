@@ -625,7 +625,13 @@ public final class TransferStagedReplacement {
 				for (String lock : provider.lockSql(dialect,
 						original.getTasks().stream().map(BulkMigrationJobTask::getEffectiveTargetTable).toList()))
 					executeSql(target, lock);
-				checkTarget(target, original, plan, true);
+				if (provider.readsMetadataInTransaction())
+					checkTarget(target, original, plan, true);
+				else
+					try (var metadata = targetSource.getConnection()) {
+						metadata.setAutoCommit(true);
+						checkTarget(metadata, original, plan, true);
+					}
 				provider.validateTables(target,
 						original.getTasks().stream().map(BulkMigrationJobTask::getEffectiveTargetTable).toList());
 				checkArtifacts.check();
@@ -814,7 +820,7 @@ public final class TransferStagedReplacement {
 			match.append(match.isEmpty() ? "" : " AND ").append("s.").append(keyName).append(" = t.").append(keyName);
 		}
 		return List.of("DELETE FROM " + qualified + " WHERE " + dialect.quote(column.getName()) + " >= ?",
-				"DELETE FROM " + qualified + " " + AtomicTableReplacementProvider.resolve(dialect).deleteAlias("t")
+				AtomicTableReplacementProvider.resolve(dialect).deleteFrom(qualified, "t")
 						+ " WHERE EXISTS (SELECT 1 FROM "
 						+ dialect.createSqlBuilder().name(stage, true) + " s WHERE " + match + ")");
 	}
@@ -891,6 +897,7 @@ public final class TransferStagedReplacement {
 			var rows = new ArrayList<String>();
 			try (var columns = metadata.getColumns(catalogSchemas ? target.schema() : target.catalog(), catalogSchemas ? null : target.schema(), target.table(),
 					null)) {
+				var available = columnLabels(columns);
 				while (columns.next()) {
 					if (!target.table().equals(columns.getString("TABLE_NAME"))
 							|| !Objects.equals(target.schema(), columns.getString(catalogSchemas ? "TABLE_CAT" : "TABLE_SCHEM")))
@@ -898,8 +905,10 @@ public final class TransferStagedReplacement {
 					rows.add(Arrays.asList(columns.getString("COLUMN_NAME"), columns.getInt("DATA_TYPE"),
 							columns.getString("TYPE_NAME"), columns.getLong("COLUMN_SIZE"),
 							columns.getInt("DECIMAL_DIGITS"), columns.getInt("NULLABLE"),
-							columns.getString("COLUMN_DEF"), columns.getString("IS_AUTOINCREMENT"),
-							columns.getString("IS_GENERATEDCOLUMN")).toString());
+							columns.getString("COLUMN_DEF"),
+							available.contains("IS_AUTOINCREMENT") ? columns.getString("IS_AUTOINCREMENT") : null,
+							available.contains("IS_GENERATEDCOLUMN") ? columns.getString("IS_GENERATEDCOLUMN") : null)
+							.toString());
 				}
 			}
 			if (rows.isEmpty()) {
@@ -915,6 +924,15 @@ public final class TransferStagedReplacement {
 			Collections.sort(rows);
 			result.put(target.taskId(), hash(rows));
 		}
+		return result;
+	}
+
+	/** Old JDBC drivers such as jTDS do not return the columns that later JDBC versions added. */
+	private static Set<String> columnLabels(java.sql.ResultSet rows) throws SQLException {
+		var result = new java.util.HashSet<String>();
+		var metadata = rows.getMetaData();
+		for (int i = 1; i <= metadata.getColumnCount(); i++)
+			result.add(metadata.getColumnLabel(i).toUpperCase(java.util.Locale.ROOT));
 		return result;
 	}
 
