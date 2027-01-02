@@ -6,8 +6,10 @@ import dev.sqlapp.data.db.dialect.postgres.util.PostgresSqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractCreateNamedObjectFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.SchemaProperties;
 import dev.sqlapp.data.schemas.Type;
 import dev.sqlapp.util.CommonUtils;
+import dev.sqlapp.util.SimpleBeanUtils;
 
 /**
  * Recreates composite types, preferring the complete definition read from the
@@ -42,9 +44,12 @@ public class PostgresCreateTypeFactory extends AbstractCreateNamedObjectFactory<
 		boolean first = true;
 		for (var column : obj.getColumns()) {
 			builder.comma(!first).name(column).space().typeDefinition(column);
-			if (!CommonUtils.isEmpty(column.getCollation())) {
+			// Only the collation of the attribute itself: the one it inherits from the schema
+			// is the locale of the database, not the name of a collation.
+			final String collation = SimpleBeanUtils.getField(column, SchemaProperties.COLLATION.getLabel());
+			if (!CommonUtils.isEmpty(column.getCollation()) && !CommonUtils.isEmpty(collation)) {
 				builder.space()._add("COLLATE").space();
-				appendCollationName(builder, column.getCollation());
+				appendCollationName(builder, collation);
 			}
 			first = false;
 		}

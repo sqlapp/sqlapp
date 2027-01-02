@@ -11,6 +11,7 @@ import dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83DomainReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Domain;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
+import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 /**
  * Reads openGauss domains and enum types with a query that dolphin can also
@@ -24,6 +25,12 @@ public class OpenGaussDomainReader extends Postgres83DomainReader {
 
 	public OpenGaussDomainReader(final Dialect dialect) {
 		super(dialect);
+	}
+
+	/** Not the query PostgreSQL 9.2 and later use: dolphin reads its {@code #} as a comment. */
+	@Override
+	protected SqlNode getSqlSqlNode(final ProductVersionInfo productVersionInfo) {
+		return getSqlNodeCache().getString("domains.sql");
 	}
 
 	@Override

@@ -31,6 +31,19 @@ class OpenGaussMetadataParsingTest {
 	}
 
 	@Test
+	void readsDomainsWithAQueryDolphinCanRun() {
+		for (var dialect : new dev.sqlapp.data.db.dialect.opengauss.OpenGauss[] {
+				new dev.sqlapp.data.db.dialect.opengauss.OpenGaussB(7, 0, 0),
+				new dev.sqlapp.data.db.dialect.opengauss.OpenGaussA(7, 0, 0) }) {
+			var node = new OpenGaussDomainReader(dialect).getSqlSqlNode(null);
+			assertSame(dev.sqlapp.data.db.metadata.SqlNodeCache.getInstance(OpenGaussDomainReader.class)
+					.getString("domains.sql"), node);
+			assertFalse(node.toString().contains("#1024"), node.toString());
+			assertTrue(node.toString().contains("constraint_validated"), node.toString());
+		}
+	}
+
+	@Test
 	void parsesStorageOptionArrays() {
 		assertEquals(List.of("orientation=row", "compression=no"),
 				OpenGaussTableReader.parseTextArray("{orientation=row,compression=no}"));

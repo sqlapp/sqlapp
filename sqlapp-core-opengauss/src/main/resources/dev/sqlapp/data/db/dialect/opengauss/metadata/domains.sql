@@ -70,6 +70,7 @@ SELECT
 	 END AS interval_type_name
 	 , pg_get_expr(con.conbin, 0) as consrc --ドメイン制約式
 	 , con.conname AS constraint_name
+	 , con.convalidated AS constraint_validated
 	 , condeferrable   AS is_deferrable
 	 , condeferred   AS initially_deferred
 FROM pg_catalog.pg_type t

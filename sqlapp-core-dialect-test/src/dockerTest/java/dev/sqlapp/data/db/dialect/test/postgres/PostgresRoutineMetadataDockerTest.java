@@ -155,12 +155,14 @@ class PostgresRoutineMetadataDockerTest {
 				statement.execute("CREATE SCHEMA bp_types");
 				statement.execute("CREATE DOMAIN bp_types.d AS bpchar");
 				statement.execute("CREATE DOMAIN bp_types.d4 AS bpchar(4)");
-				statement.execute("CREATE TYPE bp_types.c AS (a bpchar, b character(3))");
+				statement.execute("CREATE TYPE bp_types.c AS (a bpchar, b character(3), t text,"
+						+ " x text COLLATE \"C\")");
 				statement.execute("CREATE TABLE bp_types.t (a bpchar, b character(1), c bpchar(5), d bpchar[],"
 						+ " e character(2)[], f character, g bp_types.d)");
 				String catalog = """
 						SELECT string_agg(x, ';' ORDER BY x) FROM (
-						SELECT c.relname || '.' || a.attname || ' ' || a.atttypid::regtype || ' ' || a.atttypmod AS x
+						SELECT c.relname || '.' || a.attname || ' ' || a.atttypid::regtype || ' ' || a.atttypmod
+						|| ' ' || COALESCE((SELECT o.collname FROM pg_collation o WHERE o.oid = a.attcollation), '-') AS x
 						FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
 						WHERE c.relnamespace = 'bp_types'::regnamespace AND a.attnum > 0
 						UNION ALL SELECT t.typname || ' ' || t.typtypmod FROM pg_type t
@@ -174,8 +176,6 @@ class PostgresRoutineMetadataDockerTest {
 				schemaReader.getAllFull(connection).getFirst().writeXml(xml);
 				var schema = new Schema();
 				schema.loadXml(new StringReader(xml.toString()));
-				// Type attributes inherit the collation of the schema, which is no collation name here.
-				schema.setCollation(null);
 				statement.execute("DROP SCHEMA bp_types CASCADE");
 				statement.execute("CREATE SCHEMA bp_types");
 				var factories = dialect.createSqlFactoryRegistry();

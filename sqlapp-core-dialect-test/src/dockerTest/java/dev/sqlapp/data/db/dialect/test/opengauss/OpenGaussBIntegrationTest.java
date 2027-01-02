@@ -266,7 +266,9 @@ class OpenGaussBIntegrationTest {
 				Schema original = read(dialect, connection, schemaName);
 				var registry = dialect.createSqlFactoryRegistry();
 				registry.getOptions().setDecorateSchemaName(true);
-				var operations = registry.createSql(original.diff(target));
+				// As the commands compare: index sizes and other statistics are no difference.
+				var equalsHandler = new dev.sqlapp.data.schemas.DefaultSchemaEqualsHandler();
+				var operations = registry.createSql(original.diff(target, equalsHandler));
 				assertFalse(operations.stream().anyMatch(o -> o.getSqlText().contains("ALTER COLUMN")),
 						operations.toString());
 				try (var statement = connection.createStatement()) {
@@ -275,11 +277,13 @@ class OpenGaussBIntegrationTest {
 					}
 				}
 				Schema altered = read(dialect, connection, schemaName);
-				assertEquals(List.of(), registry.createSql(altered.diff(target)).stream().map(o -> o.getSqlText())
-						.toList());
+				assertEquals(List.of(), registry.createSql(altered.diff(target, equalsHandler)).stream()
+						.map(o -> o.getSqlText()).toList());
 				for (var table : target.getTables()) {
 					var other = altered.getTables().get(table.getName());
 					assertEquals(table.getColumns().toString(), other.getColumns().toString(), table.getName());
+					table.getConstraints().forEach(c -> c.getStatistics().clear());
+					other.getConstraints().forEach(c -> c.getStatistics().clear());
 					assertEquals(table.getConstraints().toString(), other.getConstraints().toString(),
 							table.getName());
 				}

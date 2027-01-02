@@ -341,4 +341,20 @@ class PostgresNamedTypeReferencesTest {
 		assertTrue(withNonDefaultStructured.getDefinition().isEmpty(),
 				"Structured non-default COLLATE on TypeColumn should clear definition");
 	}
+
+	/** PostgreSQL 15 and earlier state the locale of the database as the collation of the schema. */
+	@Test
+	void compositeAttributesDoNotInheritTheLocaleOfTheSchema() {
+		var dialect = dev.sqlapp.data.db.dialect.DialectResolver.getInstance().getDialect("PostgreSQL", 15, 0);
+		var schema = new dev.sqlapp.data.schemas.Schema("s").setDialect(dialect).setCollation("en_US.utf8");
+		var type = new dev.sqlapp.data.schemas.Type("c").setDialect(dialect);
+		schema.getTypes().add(type);
+		for (String name : new String[] { "a", "b" })
+			type.getColumns().add(new dev.sqlapp.data.schemas.TypeColumn(name).setDialect(dialect).setDataTypeName("text"));
+		type.getColumns().get("b").setCollation("C");
+		String sql = dialect.createSqlFactoryRegistry().createSql(type, dev.sqlapp.data.db.sql.SqlType.CREATE).getFirst()
+				.getSqlText();
+		org.junit.jupiter.api.Assertions.assertFalse(sql.contains("en_US"), sql);
+		org.junit.jupiter.api.Assertions.assertTrue(sql.contains("COLLATE \"C\""), sql);
+	}
 }
