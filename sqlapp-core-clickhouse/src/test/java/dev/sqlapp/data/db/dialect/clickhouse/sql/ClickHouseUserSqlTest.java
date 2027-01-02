@@ -6,6 +6,7 @@ import java.io.StringReader;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.clickhouse.ClickHouseDefaultRoles;
+import dev.sqlapp.data.db.dialect.clickhouse.ClickHouseUserHosts;
 import dev.sqlapp.data.db.dialect.clickhouse.DialectHolder;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Catalog;
@@ -15,6 +16,44 @@ import dev.sqlapp.data.schemas.SchemaUtils;
 import dev.sqlapp.data.schemas.User;
 
 class ClickHouseUserSqlTest {
+	@Test
+	void altersOnlyExplicitOptionsAndRejectsEmptyRequests() {
+		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
+		var user = new User("reader").setDefaultSchemaName("quoted database");
+		String sql = registry.createSql(user, SqlType.ALTER).getFirst().getSqlText();
+		assertTrue(sql.contains("DEFAULT DATABASE `quoted database`"));
+		assertFalse(sql.contains("HOST"));
+		assertEquals(1, registry.createSql(user, SqlType.ALTER).size());
+		user.setDefaultSchemaName(" ");
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(user, SqlType.ALTER));
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(new User("reader"), SqlType.ALTER));
+		assertThrows(NullPointerException.class, () -> new ClickHouseUserHosts(null, List.of(), List.of()));
+		assertThrows(IllegalArgumentException.class, () -> new ClickHouseUserHosts(List.of(""), List.of(), List.of()));
+	}
+
+	@Test
+	void preservesAndRendersCompleteHostPolicies() throws Exception {
+		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
+		var hosts = new ClickHouseUserHosts(List.of("192.0.2.0/24"), List.of("host'example"), List.of("^test\\.example$"));
+		var user = hosts.setOn(new User("reader").setPassword("fixture"));
+		User restored = SchemaUtils.readXml(new StringReader(user.asXml()));
+		assertEquals(hosts, ClickHouseUserHosts.get(restored).orElseThrow());
+		String sql = registry.createSql(user, SqlType.CREATE).getFirst().getSqlText();
+		assertTrue(sql.contains("HOST IP '192.0.2.0/24', NAME "));
+		assertTrue(sql.contains("REGEXP "));
+		user.setPassword(null);
+		assertTrue(registry.createSql(user, SqlType.ALTER).getFirst().getSqlText().startsWith("ALTER USER "));
+		new ClickHouseUserHosts(List.of(), List.of(), List.of()).setOn(user);
+		assertTrue(registry.createSql(user, SqlType.ALTER).getFirst().getSqlText().contains("HOST NONE"));
+		user.getSpecifics().put("clickhouse.host", "ANY");
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(user, SqlType.ALTER));
+		user.getSpecifics().remove("clickhouse.host");
+		for (String invalid : List.of("null", "{}", "{\"ip\":[],\"names\":[],\"regexps\":[],\"unknown\":true}")) {
+			user.getSpecifics().put(ClickHouseUserHosts.SPECIFICS_KEY, invalid);
+			assertThrows(RuntimeException.class, () -> registry.createSql(user, SqlType.ALTER));
+		}
+	}
+
 	@Test
 	void requiresExplicitCredentialsAndNeverExportsThemByDefault() throws Exception {
 		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();

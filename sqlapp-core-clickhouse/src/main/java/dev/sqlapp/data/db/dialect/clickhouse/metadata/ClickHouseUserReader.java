@@ -31,6 +31,11 @@ public class ClickHouseUserReader extends UserReader {
 				var object = new User(ClickHouseAccessDefinitions.principalName(rs.getString("name")));
 				object.setId(getString(rs, "id"));
 				object.getSpecifics().put("clickhouse.storage", getString(rs, "storage"));
+				if (rs.contains("default_database")) {
+					String database = rs.getString("default_database");
+					if (database != null && !database.isEmpty())
+						object.setDefaultSchemaName(ClickHouseAccessDefinitions.principalName(database));
+				}
 				if (rs.contains("default_roles_all")) {
 					String all = getString(rs, "default_roles_all");
 					if (!"0".equals(all) && !"1".equals(all))

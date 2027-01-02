@@ -200,7 +200,8 @@ class ClickHouseMetadataTest {
 	@Test
 	void readsUsersAndMembershipWithoutAuthenticationSecrets() throws Exception {
 		Fixture fixture = new Fixture();
-		fixture.rows.add(Map.of("name", "reader", "id", "uuid", "storage", "local_directory"));
+		fixture.rows.add(Map.of("name", "reader", "id", "uuid", "storage", "local_directory",
+				"default_database", "quoted database"));
 		var users = new ClickHouseUserReader(DialectHolder.defaultDialect) {
 			@Override
 			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
@@ -210,6 +211,8 @@ class ClickHouseMetadataTest {
 		var user = users.doGetAll(null, new ParametersContext(), null).getFirst();
 		assertEquals("reader", user.getName());
 		assertEquals("uuid", user.getId());
+		assertEquals("quoted database", user.getDefaultSchemaName());
+		assertEquals(1, fixture.queries.size());
 		assertFalse(fixture.queries.getFirst().contains("auth"));
 		fixture.rows.set(0, Map.of("name", "reader ", "id", "uuid", "storage", "local_directory"));
 		assertThrows(IllegalArgumentException.class, () -> users.doGetAll(null, new ParametersContext(), null));

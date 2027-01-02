@@ -8,6 +8,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.clickhouse.ClickHouseDefaultRoles;
+import dev.sqlapp.data.db.dialect.clickhouse.ClickHouseUserHosts;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Role;
@@ -17,6 +18,53 @@ import dev.sqlapp.data.db.slowquery.SlowQueryReadOptions;
 import dev.sqlapp.data.db.slowquery.StatementTextStatus;
 
 class ClickHouseAccessExtensionDockerTest extends ClickHouseDockerTestSupport {
+	@Test
+	void restoresHostPoliciesAndDefaultDatabaseOnBothVersions() throws Exception {
+		for (String url : new String[] { sourceUrl(), peerUrl() }) {
+			try (var connection = DriverManager.getConnection(url, "default", ""); var statement = connection.createStatement()) {
+				var dialect = DialectResolver.getInstance().getDialect(connection);
+				var registry = dialect.createSqlFactoryRegistry();
+				String name = "sqlapp_test_host_policy", copy = "sqlapp_test_host_copy";
+				var hosts = new ClickHouseUserHosts(List.of("192.0.2.0/24", "2001:db8::/32"),
+						List.of("fixture.example"), List.of("^fixture[.]example$"));
+				try {
+					statement.execute("CREATE DATABASE sqlapp_test_host_database");
+					var user = hosts.setOn(new User(name).setPassword("fixture-password").setDefaultSchemaName("sqlapp_test_host_database"));
+					statement.execute(registry.createSql(user, SqlType.CREATE).getFirst().getSqlText());
+					var reader = dialect.getCatalogReader().getUserReader();
+					reader.setObjectName(name);
+					var read = reader.getAllFull(connection).getFirst();
+					String originalHosts = hostDefinition(statement, name);
+					for (String component : List.of("192.0.2.0/24", "2001:db8::/32", "fixture.example", "^fixture[.]example$"))
+						assertTrue(originalHosts.contains(component));
+					assertEquals("sqlapp_test_host_database", read.getDefaultSchemaName());
+					assertNull(read.getPassword());
+					// Fresh credentials and an explicit selection of modeled policies, not a full account export.
+					var recreated = hosts.setOn(new User(copy).setPassword("fresh-fixture").setDefaultSchemaName(read.getDefaultSchemaName()));
+					statement.execute(registry.createSql(recreated, SqlType.CREATE).getFirst().getSqlText());
+					reader.setObjectName(copy);
+					var reread = reader.getAllFull(connection).getFirst();
+					assertEquals(originalHosts, hostDefinition(statement, copy));
+					assertEquals(read.getDefaultSchemaName(), reread.getDefaultSchemaName());
+					for (var operation : registry.createSql(read, SqlType.ALTER))
+						statement.execute(operation.getSqlText());
+					new ClickHouseUserHosts(List.of(), List.of(), List.of()).setOn(read);
+					for (var operation : registry.createSql(read, SqlType.ALTER))
+						statement.execute(operation.getSqlText());
+					reader.setObjectName(name);
+					assertTrue(hostDefinition(statement, name).startsWith("HOST NONE"));
+					hosts.setOn(read);
+					for (var operation : registry.createSql(read, SqlType.ALTER))
+						statement.execute(operation.getSqlText());
+					assertEquals(originalHosts, hostDefinition(statement, name));
+				} finally {
+					statement.execute("DROP USER IF EXISTS " + name + ", " + copy);
+					statement.execute("DROP DATABASE IF EXISTS sqlapp_test_host_database SYNC");
+				}
+			}
+		}
+	}
+
 	@Test
 	void masksRealNativeQueryTextAndWithholdsInsertBodiesOnBothVersions() throws Exception {
 		for (String url : new String[] { sourceUrl(), peerUrl() }) {
@@ -90,7 +138,8 @@ class ClickHouseAccessExtensionDockerTest extends ClickHouseDockerTestSupport {
 						assertEquals(selection, ClickHouseDefaultRoles.get(read).orElseThrow());
 						assertNull(read.getPassword());
 						assertFalse(read.asXml().contains(password));
-						statement.execute(registry.createSql(read, SqlType.ALTER).getFirst().getSqlText());
+						for (var operation : registry.createSql(read, SqlType.ALTER))
+							statement.execute(operation.getSqlText());
 						assertDefault(url, name, password, r2, selection.allGranted() ? !selection.roles().contains(r2) : selection.roles().contains(r2));
 					}
 					statement.execute(registry.createSql(new RoleMember().setGranteeName(name).setMemberRoleName(r3), SqlType.GRANT).getFirst().getSqlText());
@@ -101,6 +150,16 @@ class ClickHouseAccessExtensionDockerTest extends ClickHouseDockerTestSupport {
 					statement.execute("DROP ROLE IF EXISTS `sqlapp_test_role one`, sqlapp_test_role_two, sqlapp_test_role_three");
 				}
 			}
+		}
+	}
+
+	private static String hostDefinition(java.sql.Statement statement, String user) throws SQLException {
+		try (var rows = statement.executeQuery("SHOW CREATE USER " + user)) {
+			assertTrue(rows.next());
+			String definition = rows.getString(1);
+			int start = definition.indexOf(" HOST ");
+			assertTrue(start > 0);
+			return definition.substring(start + 1);
 		}
 	}
 
