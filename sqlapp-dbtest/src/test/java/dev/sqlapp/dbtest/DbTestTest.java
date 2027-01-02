@@ -375,4 +375,23 @@ class DbTestTest {
 		}
 		assertNull(reference.get());
 	}
+
+	@Test
+	void aMissingDialectIsAnError() throws Exception {
+		try (java.sql.Connection real = java.sql.DriverManager.getConnection("jdbc:h2:mem:")) {
+			final var metaData = proxy(java.sql.DatabaseMetaData.class, real.getMetaData(), "getDatabaseProductName",
+					"Unknown DB");
+			final var connection = proxy(java.sql.Connection.class, real, "getMetaData", metaData);
+			final String message = org.junit.jupiter.api.Assertions
+					.assertThrows(DbTestException.class, () -> DbTest.of(connection).relativeTo(DbTestTest.class).load("users.yml"))
+					.getMessage();
+			org.junit.jupiter.api.Assertions.assertTrue(message.startsWith("No sqlapp dialect for Unknown DB"), message);
+		}
+	}
+
+	private static <T> T proxy(final Class<T> type, final T target, final String replaced, final Object value) {
+		return type.cast(java.lang.reflect.Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] { type },
+				(proxy, method, arguments) -> method.getName().equals(replaced) ? value
+						: method.invoke(target, arguments)));
+	}
 }

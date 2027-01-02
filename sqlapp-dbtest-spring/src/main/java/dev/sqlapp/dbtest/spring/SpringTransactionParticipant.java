@@ -87,6 +87,12 @@ public final class SpringTransactionParticipant implements TransactionParticipan
 
 	private record SpringParticipation(Connection connection, DataSource dataSource) implements Participation {
 
+		/** The target, because a transaction-aware proxy would return the connection of the transaction. */
+		@Override
+		public Connection openSeparate() throws SQLException {
+			return target(dataSource).getConnection();
+		}
+
 		@Override
 		public void flush() {
 			if (JPA) {

@@ -83,8 +83,7 @@ public final class DbTest {
 			AllowedHosts.check(scope.connection().getMetaData().getURL());
 			final Dialect dialect = dialect(scope.connection());
 			final List<TableRows> tables = TableRows.resolve(sources, metadata, scope.connection(), dialect);
-			scope.flush();
-			final LoadResult result = new DataSetLoader(scope, dialect, options).load(tables);
+			final LoadResult result = new DataSetLoader(scope, dialect, options, metadata).load(tables);
 			scope.clear();
 			return result;
 		});
@@ -128,7 +127,14 @@ public final class DbTest {
 		}
 	}
 
-	private static Dialect dialect(final Connection connection) {
-		return DialectResolver.getInstance().getDialect(connection);
+	/** The general dialect would work in part and report wrong differences, so it is refused. */
+	private static Dialect dialect(final Connection connection) throws SQLException {
+		final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
+		if (dialect.getClass() == Dialect.class) {
+			throw new DbTestException("No sqlapp dialect for " + connection.getMetaData().getDatabaseProductName()
+					+ " on the test classpath. Add the module of the database, such as sqlapp-core-h2 or"
+					+ " sqlapp-core-postgres");
+		}
+		return dialect;
 	}
 }

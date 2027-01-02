@@ -94,6 +94,19 @@ final class MetadataCache {
 	 * finds its table through the common parent.
 	 */
 	private final Map<String, Catalog> catalogs = new HashMap<>();
+	/**
+	 * Set when no second connection was available, for example with a pool of one. Each
+	 * attempt can wait for the timeout of the pool, so it is not repeated.
+	 */
+	private volatile boolean singleConnection;
+
+	boolean isSingleConnection() {
+		return singleConnection;
+	}
+
+	void markSingleConnection() {
+		singleConnection = true;
+	}
 
 	synchronized void clear() {
 		names.clear();

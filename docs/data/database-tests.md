@@ -133,6 +133,9 @@ class UserServiceTest {
   the test needs no `flush()`. After loading, the persistence context is cleared: entities that
   the test already holds are detached and have to be read again. The second-level cache is not
   changed.
+- Code under test that leaves the transaction of the test, for example with `REQUIRES_NEW` or in
+  another thread, does not see the loaded rows and can wait for their locks. Test it without
+  `@Transactional`.
 
 JPA needs a `JpaTransactionManager` that exposes its JDBC connection. Spring Boot with Hibernate
 does this; otherwise loading and comparing fail with a message instead of committing. JTA
@@ -154,7 +157,9 @@ commits nor closes it, so the test can roll everything back. Turn auto-commit of
 otherwise every statement is committed at once.
 
 On H2 and Oracle, raising an identity counter commits. In a borrowed transaction it is
-therefore skipped, and a warning is logged when the counter is behind. Leave the key out of the
+therefore skipped, and a warning is logged when the counter is behind. In a
+[Spring](#spring) transaction a second connection raises it before loading, so the rollback stays
+complete; the warning appears only when that is not possible, as with a pool of one connection. Leave the key out of the
 file if the test inserts more rows. `SyncCounters.ALWAYS` raises the counter anyway and gives
 up the rollback. `SyncCounters.OFF` never raises it.
 

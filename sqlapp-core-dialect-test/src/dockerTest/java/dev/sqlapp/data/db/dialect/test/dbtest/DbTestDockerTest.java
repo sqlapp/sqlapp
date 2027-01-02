@@ -15,6 +15,9 @@ import java.util.Locale;
 import javax.sql.DataSource;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.mssqlserver.MSSQLServerContainer;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.oracle.OracleContainer;
@@ -115,7 +118,7 @@ class DbTestDockerTest {
 		}
 		final DbTest db = files(DbTest.of(source));
 		assertAll(() -> loadAndCompare(source, db), () -> failuresLeaveNoChange(source, db),
-				() -> borrowed(source, skipsCounter), () -> {
+				() -> borrowed(source, skipsCounter), () -> joined(source), () -> {
 					if (always != null) {
 						generatedAlways(source, db, acceptsAlwaysKey);
 					}
@@ -168,6 +171,33 @@ class DbTestDockerTest {
 			assertEquals(before, number(connection, "SELECT COUNT(*) FROM dbt_parent"));
 			assertEquals(0, number(connection, "SELECT COUNT(*) FROM dbt_parent WHERE id = 1000"));
 			connection.rollback();
+		}
+	}
+
+	/** With Spring a separate connection raises the counter, and the rollback stays complete. */
+	private static void joined(final DataSource source) throws Exception {
+		final long before;
+		try (Connection connection = source.getConnection()) {
+			before = number(connection, "SELECT COUNT(*) FROM dbt_parent");
+		}
+		// The first transaction already holds a lock on the table when the rows are loaded.
+		for (final boolean locked : new boolean[] { true, false }) {
+			new TransactionTemplate(new DataSourceTransactionManager(source)).executeWithoutResult(status -> {
+				final JdbcTemplate template = new JdbcTemplate(source);
+				if (locked) {
+					template.update("UPDATE dbt_parent SET note = 'locked'");
+				}
+				files(DbTest.of(source)).load("far.yml");
+				if (!locked) {
+					template.update("INSERT INTO dbt_parent (name) VALUES ('next')");
+					assertTrue(template.queryForObject("SELECT id FROM dbt_parent WHERE name = 'next'", Long.class) > 1000);
+				}
+				status.setRollbackOnly();
+			});
+			try (Connection connection = source.getConnection()) {
+				assertEquals(before, number(connection, "SELECT COUNT(*) FROM dbt_parent"));
+				assertEquals(0, number(connection, "SELECT COUNT(*) FROM dbt_parent WHERE id = 1000 OR note = 'locked'"));
+			}
 		}
 	}
 

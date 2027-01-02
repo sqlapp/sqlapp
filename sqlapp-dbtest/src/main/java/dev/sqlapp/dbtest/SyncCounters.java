@@ -8,7 +8,8 @@ package dev.sqlapp.dbtest;
 public enum SyncCounters {
 	/**
 	 * Raises the counters. In a borrowed transaction a counter is left alone and
-	 * reported when raising it would commit that transaction.
+	 * reported when raising it would commit that transaction. In a joined Spring
+	 * transaction a separate connection raises it instead.
 	 */
 	AUTO,
 	/**

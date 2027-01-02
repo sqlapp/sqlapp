@@ -26,6 +26,12 @@ public interface TransactionParticipant {
 		/** The connection, which the caller neither commits nor closes. */
 		Connection connection();
 
+		/**
+		 * Opens a connection outside the transaction. It raises an identity counter where
+		 * that would commit the transaction. The caller closes it.
+		 */
+		Connection openSeparate() throws SQLException;
+
 		/** Writes changes that a persistence layer still holds back. Runs before loading and before comparing. */
 		void flush();
 

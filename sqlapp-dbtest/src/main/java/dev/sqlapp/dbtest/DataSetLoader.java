@@ -1,6 +1,7 @@
 /* Copyright (C) 2027 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.dbtest;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -37,12 +38,20 @@ import dev.sqlapp.jdbc.bulk.GeneratedKeyCounters;
 final class DataSetLoader {
 	private static final Logger logger = LogManager.getLogger(DataSetLoader.class);
 
+	private final ConnectionSource.Scope scope;
 	private final Connection connection;
 	private final boolean owned;
 	private final Dialect dialect;
 	private final LoadOptions options;
+	private final MetadataCache metadata;
+	/** Counters that were raised on a separate connection before the rows were loaded. */
+	private final Map<Column, GeneratedKeyCounters.Result> raisedAhead = new IdentityHashMap<>();
+	private String separateFailure = "";
 
-	DataSetLoader(final ConnectionSource.Scope scope, final Dialect dialect, final LoadOptions options) {
+	DataSetLoader(final ConnectionSource.Scope scope, final Dialect dialect, final LoadOptions options,
+			final MetadataCache metadata) {
+		this.scope = scope;
+		this.metadata = metadata;
 		this.connection = scope.connection();
 		this.owned = scope.owned();
 		this.dialect = dialect;
@@ -83,6 +92,8 @@ final class DataSetLoader {
 
 	private LoadResult loadBorrowed(final List<TableRows> tables, final Map<Table, List<Group>> groups)
 			throws SQLException {
+		raiseCountersAhead(tables, groups);
+		scope.flush();
 		final Savepoint savepoint = savepoint();
 		final Undo undo = savepoint == null ? () -> {
 		} : () -> connection.rollback(savepoint);
@@ -307,6 +318,79 @@ final class DataSetLoader {
 		}
 	}
 
+	/** The identity columns whose values the file gives. */
+	private static List<Column> loadedKeys(final TableRows rows) {
+		return rows.table().getColumns().stream()
+				.filter(column -> column.isIdentity()
+						|| column.getDataType() != null && column.getDataType().isAutoIncrementable())
+				.filter(column -> rows.rows().stream().anyMatch(row -> row.values().get(column.getName()) != null))
+				.toList();
+	}
+
+	/**
+	 * Raises counters on a separate connection where it would commit the joined
+	 * transaction. This comes before any change, because the statement can need a lock
+	 * that the changes would hold. Like a used key, a raised counter is not rolled back.
+	 */
+	private void raiseCountersAhead(final List<TableRows> tables, final Map<Table, List<Group>> groups)
+			throws SQLException {
+		if (options.syncCounters() == SyncCounters.OFF || scope.participation() == null
+				|| metadata.isSingleConnection() || !GeneratedKeyCounters.commitsImplicitly(dialect)) {
+			return;
+		}
+		for (final TableRows rows : tables) {
+			for (final Column column : loadedKeys(rows)) {
+				final Long next = nextKey(groups.get(rows.table()), column);
+				if (next == null || GeneratedKeyCounters.inspect(connection, rows.table(), column, next, false)
+						.action() != GeneratedKeyCounters.Action.BEHIND) {
+					continue;
+				}
+				final Connection separate;
+				try {
+					separate = scope.participation().openSeparate();
+				} catch (final SQLException e) {
+					metadata.markSingleConnection();
+					separateFailure = " No separate connection was available: " + e.getMessage() + ".";
+					return;
+				}
+				try (separate) {
+					final GeneratedKeyCounters.Result result = GeneratedKeyCounters.synchronize(separate, rows.table(),
+							column, next, false);
+					if (!separate.getAutoCommit()) {
+						separate.commit();
+					}
+					raisedAhead.put(column, result);
+				} catch (final SQLException | RuntimeException e) {
+					// For example a lock that the test already holds. The check after loading reports it.
+					separateFailure = " A separate connection could not raise it either: " + e.getMessage() + ".";
+				}
+			}
+		}
+	}
+
+	/** The key after the last one of the file, or null when it does not fit. */
+	private static Long nextKey(final List<Group> groups, final Column column) {
+		final long step = column.getIdentityStep() == null ? 1 : column.getIdentityStep();
+		BigDecimal last = null;
+		for (final Group group : groups) {
+			final Column loaded = group.table().getColumns().get(column.getName());
+			if (loaded == null) {
+				continue;
+			}
+			for (final var row : group.table().getRows()) {
+				if (row.get(loaded) instanceof final Number number) {
+					final BigDecimal key = new BigDecimal(number.toString());
+					last = last == null ? key : step < 0 ? last.min(key) : last.max(key);
+				}
+			}
+		}
+		try {
+			return last == null ? null : last.add(BigDecimal.valueOf(step)).longValueExact();
+		} catch (final ArithmeticException e) {
+			return null;
+		}
+	}
+
 	private List<GeneratedKeyCounters.Result> synchronizeCounters(final List<TableRows> tables) throws SQLException {
 		if (options.syncCounters() == SyncCounters.OFF) {
 			return List.of();
@@ -315,10 +399,10 @@ final class DataSetLoader {
 		final boolean inspectOnly = !owned && !explicit && GeneratedKeyCounters.commitsImplicitly(dialect);
 		final List<GeneratedKeyCounters.Result> results = new ArrayList<>();
 		for (final TableRows rows : tables) {
-			for (final Column column : rows.table().getColumns()) {
-				if (!column.isIdentity()
-						&& (column.getDataType() == null || !column.getDataType().isAutoIncrementable())
-						|| rows.rows().stream().noneMatch(row -> row.values().get(column.getName()) != null)) {
+			for (final Column column : loadedKeys(rows)) {
+				final GeneratedKeyCounters.Result ahead = raisedAhead.get(column);
+				if (ahead != null) {
+					results.add(ahead);
 					continue;
 				}
 				if (!inspectOnly) {
@@ -331,10 +415,11 @@ final class DataSetLoader {
 				if (result.action() == GeneratedKeyCounters.Action.BEHIND) {
 					logger.warn(
 							"The identity counter of {}.{} is at {}, but the loaded keys need {}. It is not raised,"
-									+ " because that would commit the current transaction. An insert without a key can"
+									+ " because that would commit the current transaction.{} An insert without a key can"
 									+ " fail. Leave the key out of the file, run the test without a surrounding"
 									+ " transaction, or use SyncCounters.ALWAYS, which gives up the rollback.",
-							TableRows.displayName(rows.table()), column.getName(), result.before(), result.next());
+							TableRows.displayName(rows.table()), column.getName(), result.before(), result.next(),
+							separateFailure);
 				}
 			}
 		}

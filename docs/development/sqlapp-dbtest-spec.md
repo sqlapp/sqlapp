@@ -88,6 +88,9 @@ is kept. `sqlapp-jdbc` file import already uses such a reduced table copy. An em
 - An array column takes a list.
 - A column that the database computes cannot be loaded; it can be compared.
 
+A database without its dialect module on the classpath is an error. The general dialect would
+work in part and report wrong differences.
+
 ## Loading
 
 | Strategy | Meaning |
@@ -176,6 +179,13 @@ decision, but a provider must also be able to state that its statement is not DD
 | `AUTO` (default) | Raise | Raise when this does not commit; otherwise skip and report |
 | `ALWAYS` | Raise, also where the provider needs an explicit request (Db2) | Raise, even if it commits. The documentation states that the rollback is then lost |
 | `OFF` | Do nothing | Do nothing |
+
+In a joined Spring transaction the engine first tries to raise the counter on a separate
+connection, before it changes a row, because `@Transactional` tests on H2 with generated keys are
+common and their first insert would collide. The raise is not rolled back, as with `setval` in
+PostgreSQL. Without a second connection, or when the test already holds a lock on the table, the
+table above applies. A failed attempt to get a second connection is not repeated for that
+`DataSource`.
 
 `AUTO` skips instead of failing, because many tests never insert another row into the table.
 A skip is reported only when the counter is really behind: as a warning that names the
