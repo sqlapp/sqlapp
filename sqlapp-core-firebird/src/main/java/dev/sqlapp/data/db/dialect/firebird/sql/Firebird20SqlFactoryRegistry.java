@@ -42,5 +42,6 @@ public class Firebird20SqlFactoryRegistry extends FirebirdSqlFactoryRegistry {
 		//
 		registerSqlFactory(Sequence.class, SqlType.CREATE, Firebird20CreateSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.ALTER, Firebird20AlterSequenceFactory.class);
+		registerSqlFactory(Sequence.class, SqlType.SEQUENCE_NEXT_VALUES, Firebird20SequenceNextValuesFactory.class);
 	}
 }

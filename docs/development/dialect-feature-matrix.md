@@ -51,7 +51,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SAP HANA | 33 | 0 | 5 | 12 | 0 |
 | Informix | 35 | 1 | 5 | 8 | 1 |
 | SAP ASE | 21 | 5 | 17 | 7 | 0 |
-| Firebird | 27 | 1 | 7 | 15 | 0 |
+| Firebird | 29 | 1 | 5 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 21 | 5 | 8 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
@@ -301,7 +301,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
-| Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
+| Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | ClickHouse | OK | N/A | N/A | N/A | N/A | Partial | TODO | OK |
@@ -322,6 +322,8 @@ TiDB native-password user creation/deletion (with explicit runtime passwords), r
 MariaDB sequence block fetch was updated to `OK` on 2026-12-30 for the 10.3+ sequence branch. The existing generator fetches actual values in batches of at most 1,000, without recursive CTEs or arithmetic extrapolation. Counts, ordering and native CYCLE/exhaustion semantics are preserved; contiguous or gap-free reservation is not guaranteed. See the [entry point, permissions and limits](../../sqlapp-core-mariadb/README.md#sequence-batch-fetch).
 
 MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. The existing verified JDBC_DIRECT path clones and exchanges same-schema permanent, unpartitioned InnoDB tables without foreign keys or triggers. Publication is per table; optimistic ID/DDL guards require externally coordinated writes and DDL. See the [permissions, journal and limits](../../sqlapp-core-mariadb/README.md#verified-table-replacement).
+
+Firebird sequence block fetch is `OK` from 2.0 through one `EXECUTE BLOCK`, and key counter restart from 3.0 for identity columns and sequences, both verified on 3.0, 4.0 and 5.0; block fetch also ran on 2.5. See the [Firebird scope](../../sqlapp-core-firebird/README.md#sequence-blocks-and-key-counters).
 
 SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database and ASE are excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
 

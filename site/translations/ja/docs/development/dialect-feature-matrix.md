@@ -51,7 +51,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SAP HANA | 33 | 0 | 5 | 12 | 0 |
 | Informix | 35 | 1 | 5 | 8 | 1 |
 | SAP ASE | 21 | 5 | 17 | 7 | 0 |
-| Firebird | 27 | 1 | 7 | 15 | 0 |
+| Firebird | 29 | 1 | 5 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 21 | 5 | 8 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
@@ -301,7 +301,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | SAP HANA | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | Informix | OK | OK | OK | OK | TODO | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
-| Firebird | OK | OK | OK | TODO | TODO | TODO | TODO | OK |
+| Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
 | ClickHouse | OK | N/A | N/A | N/A | N/A | Partial | TODO | OK |
@@ -322,6 +322,8 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 2026-12-30 に MariaDB のシーケンス一括採番を `OK` に更新しました。10.3以降のシーケンス対応系統で、既存のジェネレーターが最大1,000件ずつ実際の採番値を取得します。再帰CTEや計算による補間は使いません。件数・順序とDBのCYCLE・枯渇時の動作を保持しますが、連続範囲や欠番なしの予約は保証しません。[利用方法、必要権限、制限](../../sqlapp-core-mariadb/README.md#sequence-batch-fetch)を参照してください。
 
 2026-12-30 に MariaDB の原子的テーブル置換を `OK` に更新しました。10.6.1以降で、外部キー・トリガーのない同一スキーマ内の永続・非パーティションInnoDB表を、既存の検証付きJDBC_DIRECT経路で複製・交換します。公開は表単位で、ID・DDLの楽観的検査を使うため、書き込みとDDLの外部調整が必要です。[必要権限、ジャーナル、制限](../../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
+
+Firebird のシーケンスのまとめ取りは 2.0 以降で `OK` です。1 回の `EXECUTE BLOCK` で値を取得します。キーカウンターの再設定は 3.0 以降で `OK` で、Identity 列とシーケンスが対象です。どちらも 3.0、4.0、5.0 で検証し、まとめ取りは 2.5 でも実行しました。[Firebird の対応範囲](../../sqlapp-core-firebird/README.md#sequence-blocks-and-key-counters)を参照してください。
 
 SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL DatabaseとASEは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
 

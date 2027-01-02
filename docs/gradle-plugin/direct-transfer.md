@@ -1248,7 +1248,7 @@ at this step is reported as `FINALIZATION`; the copied rows stay committed.
 generatedKeyCounters: WARN   # optional; default SYNCHRONIZE
 ```
 
-PostgreSQL 10+, H2 2.x and Oracle 12c+ are restarted and SQL Server 2005+ is
+PostgreSQL 10+, H2 2.x, Oracle 12c+ and Firebird 3.0+ are restarted and SQL Server 2005+ is
 reseeded with `DBCC CHECKIDENT` (which needs ALTER permission on the table);
 MySQL, MariaDB, HSQLDB, Access and
 SQLite raise the counter past inserted keys by themselves. DuckDB has no identity
