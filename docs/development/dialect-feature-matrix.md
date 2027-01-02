@@ -63,7 +63,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
 | SQLite | 21 | 1 | 0 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
-| Access (MDB) | 6 | 1 | 6 | 36 | 1 |
+| Access (MDB) | 8 | 2 | 0 | 40 | 0 |
 
 ## Tables and constraints
 
@@ -101,7 +101,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | SQLite | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | DuckDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
-| Access (MDB) | OK | OK | OK | OK | OK | ? | N/A | N/A | N/A |
+| Access (MDB) | OK | OK | OK | OK | OK | Partial | N/A | N/A | N/A |
 
 HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table constraint; the dialect supports primary keys, unique indexes and cluster keys. Dr.Sum translates keys to `NOT NULL UNIQUE` or `COMPOUND KEY`. ClickHouse has no enforced primary key; its sorting key is modeled separately. HiRDB CHECK and foreign keys, and SQLite foreign keys, are generated only inside `CREATE TABLE`. YugabyteDB inherits the PostgreSQL `EXCLUDE` code, but the product rejects the constraint.
 
@@ -313,7 +313,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQLite | OK | OK | OK | N/A | OK | OK | OK | OK |
 | DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
-| Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
+| Access (MDB) | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A |
 
 `Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
 
@@ -363,7 +363,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
-| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 
 `—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates. Databricks and Dr.Sum row purge is `N/A`: these analytical engines have no index for an expiry range, and a Delta `DELETE` on Databricks has no row limit and commits on its own; delete expired rows with one statement, or drop partitions. Basic row-purge Java plan/apply on Db2 for i 7.5 was verified on PUB400 with journaled READ_COMMITTED tables on 2027-01-01; advanced scenarios and 7.4/7.6 remain untested. Row purge on Db2 for z/OS and Phoenix is implemented from the vendor documentation and has not run on a server. HiRDB row purge stays `TODO`.
 
@@ -424,6 +424,12 @@ maintenance and statistics are `N/A`: HSQLDB has neither a statement that rebuil
 DuckDB was updated on 2027-01-02. User-defined types, server settings and key counter restart are `OK` after they ran
 in-process on 1.0.0, 1.1.3, 1.2.2, 1.4.4, 1.5.6 and 2.0; see the [module guide](../../sqlapp-core-duckdb/README.md).
 `CHECKPOINT` was already generated through `SqlType.DEFRAG`. Index maintenance is `N/A`: DuckDB has no `REINDEX`.
+
+Access was updated on 2027-01-02 with UCanAccess 5.4.0. Native bulk insert and key counter restart are `OK`. CHECK is
+`Partial`: validation rules are read, and written by the direct Jackcess writer, but a CHECK in JDBC `CREATE TABLE` is gone
+after the file is reopened. Atomic table replacement, the set-based SCD2 snapshot and Transform are `N/A`, because a commit
+is not atomic in the file: a process that stopped during the commit of 100,000 rows left 26,322 of them. Index maintenance
+is `N/A`, because UCanAccess has no statement for it.
 
 SQLite was updated on 2027-01-02. Index maintenance is `OK` for 3.37+, after it ran on 3.55.0; see the
 [scope](../gradle-plugin/index-maintenance.md#sqlite). `VACUUM` was already generated through `SqlType.DEFRAG`. Server

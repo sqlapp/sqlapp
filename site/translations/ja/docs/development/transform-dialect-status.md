@@ -121,7 +121,7 @@
 | **Db2 for i** | `sqlapp-core-db2-i` | `sqlapp-core-db2` 実装後に差分検討。ローカルコンテナなし。 |
 | **Apache Phoenix** | `sqlapp-core-phoenix` | HBase ベース（`UPSERT SELECT`）。トランザクション・一時テーブル制約大。 |
 | **Dr.Sum** | `sqlapp-core-drsum` | 商用分析 DB。ローカルテスト環境なし。 |
-| **MS Access (MDB)** | `sqlapp-core-mdb` | SQL/DDL 機能制約が大きく Transform 実行対象としては低優先。 |
+| **MS Access (MDB)** | `sqlapp-core-mdb` | 対応不可。UCanAccess に `CREATE VIEW` がなく、ファイルへのコミットもアトミックでない。 |
 
 ## 既存 28 Dialect の機能ギャップ {#capability-gaps}
 

@@ -106,6 +106,23 @@ below still applies unless stated here.
   `CCur` and `Round` follow Access more closely, so saved queries executed
   through UCanAccess are closer to the results Access itself returns.
 
+## Bulk insert
+
+An AutoNumber column ignores the value of an INSERT and numbers the row itself.
+`BulkInsertResolver` with `keepIdentity(true)` therefore runs
+`DISABLE AUTOINCREMENT ON` before the JDBC batches and `ENABLE AUTOINCREMENT ON`
+after them, also when the load fails. The next AutoNumber follows the largest
+inserted key. The switch is for the table, so other connections of the same JVM
+should not insert into it meanwhile. The insert method `JDBC_BATCH` does not
+switch AutoNumber off; use `AUTO` or `NATIVE` to keep the keys.
+
+UCanAccess writes a commit to the file row by row. A process that stops during a
+commit leaves a part of the rows, so keep a copy of the file before a large load.
+
+A CHECK constraint in `CREATE TABLE` is enforced only until the file is closed,
+because UCanAccess does not store it. Use the direct Jackcess writer, which stores
+it as a validation rule.
+
 ## Current limitation
 
 Direct JDBC transfer can copy keyless Access tables with full-scan INSERT and
