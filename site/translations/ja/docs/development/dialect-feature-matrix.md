@@ -51,7 +51,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SAP HANA | 36 | 0 | 2 | 12 | 0 |
 | Informix | 40 | 1 | 0 | 8 | 1 |
 | SAP ASE | 29 | 5 | 9 | 7 | 0 |
-| Firebird | 31 | 1 | 3 | 15 | 0 |
+| Firebird | 32 | 1 | 2 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 28 | 4 | 1 | 17 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
@@ -311,7 +311,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | SAP HANA | OK | OK | OK | OK | OK | OK | OK | OK |
 | Informix | OK | OK | OK | OK | OK | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | OK | OK | OK | OK |
-| Firebird | OK | OK | OK | OK | OK | OK | TODO | OK |
+| Firebird | OK | OK | OK | OK | OK | OK | OK | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
 | Vertica | OK | OK | OK | OK | OK | OK | OK | OK |
 | ClickHouse | OK | N/A | N/A | N/A | N/A | Partial | TODO | OK |
@@ -346,6 +346,8 @@ Vertica のキーカウンターの再設定は、`IDENTITY` 列とシーケン�
 Informix のキーカウンターの再設定は `OK` です。serial 列は挿入したキーに自動で追従し、シーケンスは再開始します。12.10、14.10、15.0 で検証しました。[キーカウンター](../../sqlapp-core-informix/README.md#key-counters)を参照してください。
 
 SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL Databaseは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
+
+Firebird の SCD2 snapshot は 3.0 以降で `OK` です。実行ごとにグローバル一時表を作成し、終了時に削除します。3.0、4.0、5.0 で検証しました。[スナップショットの実行](../migration/snapshot.md#type-2-snapshot-execution)を参照してください。
 
 Firebird の atomic table replacement は 4.0 以降で `OK` です。`STAGED_REPLACE` で行をトランザクション内で置換します。このとき、スキーマのない Firebird を転送ジョブの移行先にできるようにしました。4.0 と 5.0 で検証しました。[範囲と制限](../gradle-plugin/direct-transfer.md#firebird-staged-row-replacement)を参照してください。
 

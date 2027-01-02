@@ -27,6 +27,25 @@ public abstract class AbstractStagingMigrationSnapshotExecutor implements SetBas
 
 	protected abstract String createStageSql(String stage, String target, List<String> columns);
 
+	/** The same for databases that need the column types of the model. */
+	protected String createStageSql(final String stage, final Table table, final List<String> columns) {
+		return createStageSql(stage, targetName(table), columns);
+	}
+
+	/**
+	 * Whether a created stage can be used only after a commit. It is committed
+	 * before the target is checked, so the check and the changes stay in one
+	 * transaction.
+	 */
+	protected boolean commitsStage() {
+		return false;
+	}
+
+	/** A parameter for a target column in the select list of the INSERT. */
+	protected String parameter(final Table table, final String column) {
+		return "?";
+	}
+
 	protected abstract String updateTarget(String target);
 
 	protected String updateFrom(final String target) {
@@ -85,9 +104,11 @@ public abstract class AbstractStagingMigrationSnapshotExecutor implements SetBas
 		final String stage = stageIdentifier(stageName());
 		try (var scope = BulkUpsertExecutionScope.begin(connection, true)) {
 			try {
-				MigrationSnapshotTargetValidator.beforeMutation(connection, dialect, target, definition, effectiveAt);
+				if (!commitsStage())
+					MigrationSnapshotTargetValidator.beforeMutation(connection, dialect, target, definition,
+							effectiveAt);
 				try (var statement = connection.createStatement()) {
-					statement.execute(createStageSql(stage, target, data));
+					statement.execute(createStageSql(stage, table, data));
 				}
 				final String cleanupSql = cleanupStageSql(stage);
 				// A DROP may implicitly commit on databases such as HSQLDB. When the
@@ -95,11 +116,16 @@ public abstract class AbstractStagingMigrationSnapshotExecutor implements SetBas
 				// that connection ends instead of violating the caller's boundary.
 				if (cleanupSql != null && scope.isTransactionManaged())
 					scope.addCleanupSql(cleanupSql);
+				if (commitsStage()) {
+					connection.commit();
+					MigrationSnapshotTargetValidator.beforeMutation(connection, dialect, target, definition,
+							effectiveAt);
+				}
 				stage(connection, table, stage, data, definition.keyColumns(), sourceRows, batchSize);
 				requireValidKeys(connection, stage, definition.keyColumns(), null, false, "source snapshot");
 				final long unchanged = unchanged(connection, target, stage, definition);
 				final long expired = close(connection, target, stage, definition, effectiveAt);
-				final long inserted = insert(connection, target, stage, definition, data, effectiveAt);
+				final long inserted = insert(connection, table, target, stage, definition, data, effectiveAt);
 				MigrationSnapshotTargetValidator.afterMutation(connection, dialect, target, definition);
 				guard.check();
 				scope.commit();
@@ -206,7 +232,7 @@ public abstract class AbstractStagingMigrationSnapshotExecutor implements SetBas
 		}
 	}
 
-	private long insert(final Connection c, final String target, final String stage,
+	private long insert(final Connection c, final Table table, final String target, final String stage,
 			final MigrationSnapshotDefinition d, final List<String> data, final Instant at) throws SQLException {
 		final List<String> targetColumns = new ArrayList<>(data);
 		targetColumns.add(d.validFromColumn());
@@ -214,9 +240,10 @@ public abstract class AbstractStagingMigrationSnapshotExecutor implements SetBas
 		if (d.currentColumn() != null)
 			targetColumns.add(d.currentColumn());
 		final StringBuilder sql = new StringBuilder("INSERT INTO ").append(target).append(" (")
-				.append(list(targetColumns, null)).append(") SELECT ").append(list(data, "s")).append(", ?, NULL");
+				.append(list(targetColumns, null)).append(") SELECT ").append(list(data, "s")).append(", ")
+				.append(parameter(table, d.validFromColumn())).append(", NULL");
 		if (d.currentColumn() != null)
-			sql.append(", ?");
+			sql.append(", ").append(parameter(table, d.currentColumn()));
 		sql.append(" FROM ").append(stage).append(" s WHERE NOT EXISTS (SELECT 1 FROM ").append(target)
 				.append(" t WHERE ").append(match(d.keyColumns())).append(" AND ").append(q("t", d.validToColumn()))
 				.append(" IS NULL)");

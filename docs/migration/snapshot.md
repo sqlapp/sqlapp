@@ -125,8 +125,8 @@ The H2 provider creates its local stage with H2's `TRANSACTIONAL` modifier so
 the stage declaration itself also preserves a caller-owned transaction.
 
 `SetBasedMigrationSnapshotExecutor.supportsCallerTransactionAtomicity()`
-exposes this capability to advanced callers. Oracle, SAP HANA, Vertica, and
-SAP ASE return `false`; passing them a connection whose auto-commit is already
+exposes this capability to advanced callers. Oracle, SAP HANA, Vertica,
+SAP ASE, and Firebird return `false`; passing them a connection whose auto-commit is already
 disabled fails before staging DDL is executed. Use an auto-commit connection
 for these providers so the executor can establish and complete its own target
 transaction. Other set-based providers and the prepared-statement fallback can
@@ -134,20 +134,25 @@ join a caller-owned transaction.
 
 Set-based providers are available for H2, HSQLDB, PostgreSQL, DB2, MySQL and
 MariaDB, SQLite, SQL Server, SAP HANA, Oracle 18c and later, Vertica, SAP ASE,
-and Informix. The Oracle provider uses a private temporary table, so older
+Informix, and Firebird 3.0 and later. The Oracle provider uses a private temporary table, so older
 Oracle versions use the streaming fallback. Firebird, Cloud Spanner,
 Phoenix and Access intentionally use the fallback:
 
-- Firebird global temporary table definitions are persistent catalog objects,
-  not safely generated per execution.
 - Cloud Spanner and Phoenix do not provide the connection-local temporary-table
   semantics required by the shared executor.
 - Access/UCanAccess does not offer a suitable native set-based temporary-table
   path; its portable JDBC fallback remains the supported route.
 
+The Firebird provider creates a global temporary table with a unique name,
+commits it, and drops it after the run, also after a failure. The target is
+checked and changed in one transaction after that commit. The user needs the
+right to create tables. The definition of such a table is persistent: if the
+process is killed during a run, an empty table `SQLAPP_SCD2_...` remains and can
+be dropped. Firebird before 3.0 uses the fallback.
+
 Informix uses `WITH NO LOG` only for the disposable session temporary table;
 the target history-table updates remain transaction controlled. The providers
 have real-engine integration coverage with SAP HANA Express 2.0, DB2 Community
-12.1.5, Oracle Database Free 23ai/26ai, Vertica CE 25.1, SAP ASE 16, and Informix
-14.10. A future JDBC driver may still remove current generated-key or
+12.1.5, Oracle Database Free 23ai/26ai, Vertica CE 25.1, SAP ASE 16, Informix
+14.10, and Firebird 3.0, 4.0 and 5.0. A future JDBC driver may still remove current generated-key or
 temporary-table limitations without requiring a public API change.

@@ -96,6 +96,13 @@ clock check, and it has no statement timeout. `FirebirdRowPurgeTest` and
 On 2027-01-02 `FirebirdAtomicTableReplacementDockerTest` passed on 4.0 and 5.0: refused tables, a
 rollback after a rejected row, a wait for a writer while readers go on, and `INCREMENTAL`.
 
+## SCD2 snapshot
+
+On Firebird 3.0+ `executeMigrationSnapshot` compares and changes the rows with set-based SQL through a
+global temporary table. See [snapshot execution](../docs/migration/snapshot.md#type-2-snapshot-execution).
+
+On 2027-01-02 `FirebirdSnapshotDockerTest` passed on 3.0, 4.0 and 5.0.
+
 ## Tests
 
 Run with Java 25 and the repository Gradle Wrapper:
