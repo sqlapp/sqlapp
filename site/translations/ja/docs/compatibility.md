@@ -46,6 +46,8 @@ Cloud Spanner の文は表名を指定できないため、`SqlType.ANALYZE` は
 単体テストだけで、サーバーでは実行していません。専用の実行クラスが必要です。
 [対応範囲](../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
 
+Db2 for i 7.4–7.6 の一時表は SqlType.CREATE_TEMPORARY と SqlType.TRUNCATE_TEMPORARY で実装しています。SESSION 表では列定義・identity・索引に対応し、制約とパーティションは拒否します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で外部テストが成功し、接続間の分離、commit 時の行保持／削除、二重宣言の拒否、identity を再開しないデータ消去を確認しました。7.4/7.6 は単体テストだけです。[対応範囲と使用例](../sqlapp-core-db2-i/README.md#temporary-tables)を参照してください。
+
 Db2 for i 7.4–7.6 は SqlType.LOCK により表ロック SQL（EXCLUSIVE または SHARE）を生成します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で外部テスト2件が成功しました。SHARE 同士の共存、EXCLUSIVE の待機、CLOSE_CURSORS_AT_COMMIT を設定した commit/rollback 後の取得を確認しました。Toolbox の既定の HOLD 動作では明示的なロックが保持されます。7.4/7.6 は単体テストだけです。[表ロック](../sqlapp-core-db2-i/README.md#table-locking)を参照してください。
 
 Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。手動収集に相当する製品機能があるため、マトリクスでは未実装の TODO としています。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。

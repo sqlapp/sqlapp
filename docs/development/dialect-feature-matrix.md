@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 38 | 1 | 3 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 22 | 0 | 18 | 10 | 0 |
+| Db2 for i | 23 | 0 | 17 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -80,7 +80,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SQL Server | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
-| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
+| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
@@ -104,6 +104,8 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Access (MDB) | OK | OK | OK | OK | OK | ? | N/A | N/A | N/A |
 
 HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table constraint; the dialect supports primary keys, unique indexes and cluster keys. Dr.Sum translates keys to `NOT NULL UNIQUE` or `COMPOUND KEY`. ClickHouse has no enforced primary key; its sorting key is modeled separately. HiRDB CHECK and foreign keys, and SQLite foreign keys, are generated only inside `CREATE TABLE`. YugabyteDB inherits the PostgreSQL `EXCLUDE` code, but the product rejects the constraint.
+
+Db2 for i 7.4–7.6 temporary tables are implemented through SqlType.CREATE_TEMPORARY and SqlType.TRUNCATE_TEMPORARY. The SESSION table supports column definitions, identity and indexes; constraints and partitioning are rejected. On 2027-01-02, an external test passed on PUB400 IBM i 7.5 with jt400 21.0.7 for connection isolation, both commit policies, duplicate-declaration rejection and clearing without identity restart. 7.4/7.6 have unit tests only. See [scope and usage](../../sqlapp-core-db2-i/README.md#temporary-tables).
 
 ## Views, routines and types
 

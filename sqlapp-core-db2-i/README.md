@@ -716,3 +716,53 @@ It creates its own journaled table, checks SHARE compatibility and conflicts
 with an EXCLUSIVE lock on a second connection, then checks release on commit
 and rollback. It uses the existing external fixture (IBM i 7.5+), requires
 journal/receiver creation authority, and never locks a pre-existing table.
+
+## Temporary tables
+
+IBM i 7.4–7.6 provides declared, connection-local temporary tables through
+SqlType.CREATE_TEMPORARY. The shared generator uses the Schema table as a
+template for columns and indexes. IBM i rejects all constraints on declared
+temporary tables, so constraints (including primary/unique keys and column
+CHECKs) and partitioning are rejected before SQL generation. Use a constraint-free
+template and explicit indexes; no constraint is silently removed. Triggers and
+permanent-table storage attributes are outside this temporary-table projection.
+
+The common path uses the existing SQL factory registry:
+
+```java
+var temporary = new Table("WORK");
+temporary.getColumns().add(new Column("ID").setDataType(DataType.INT));
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.createSqlRequired(temporary, SqlType.CREATE_TEMPORARY);
+```
+
+The name always resolves in SESSION (IBM i's QTEMP), including generated index
+names; the template's original schema is not used. Shared table options provide
+name prefixes/suffixes and tempTableOnCommitPreserveRows (true by default).
+A false value uses the server default ON COMMIT DELETE ROWS. No WITH REPLACE is
+emitted, so an existing temporary table is not silently replaced.
+
+SqlType.TRUNCATE_TEMPORARY clears rows with DELETE FROM the same session name.
+It does not issue a commit or restart identity values. Invoke it only for a
+temporary table already declared by the caller. The shared getTemporaryTableName
+method returns the quoted name to use for subsequent SQL. The caller owns the
+connection and transaction; HOLD cursor behavior also affects commit processing,
+so use CLOSE_CURSORS_AT_COMMIT when testing commit-time row deletion.
+
+The tables are local to the connection and are removed when it ends. They are
+not discovered by the permanent-table catalog reader. To remove one earlier,
+execute DROP TABLE with its resolved session name. An empty name or a table
+without columns is rejected before generation.
+
+Unit tests cover SQL generation for 7.4–7.6. On 2027-01-02, the external test
+passed on PUB400 IBM i 7.5 with jt400 21.0.7, covering same-name tables on two
+connections, both commit policies, ordinary/unique indexes, duplicate declaration
+rejection and clearing without identity restart. 7.4/7.6 remain untested on a server.
+
+The opt-in external test uses only SESSION tables on two test connections:
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2ITemporaryExternalTest
+```
+
+See IBM's [DECLARE GLOBAL TEMPORARY TABLE reference](https://www.ibm.com/docs/en/i/7.4.0?topic=statements-declare-global-temporary-table).

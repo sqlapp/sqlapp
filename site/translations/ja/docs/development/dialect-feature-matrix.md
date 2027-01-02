@@ -42,7 +42,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 38 | 1 | 3 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 22 | 0 | 18 | 10 | 0 |
+| Db2 for i | 23 | 0 | 17 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -80,7 +80,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SQL Server | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
-| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
+| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
@@ -104,6 +104,8 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Access (MDB) | OK | OK | OK | OK | OK | ? | N/A | N/A | N/A |
 
 HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が DB にないためです。主キー、ユニーク索引、クラスタキーには対応しています。Dr.Sum はキーを `NOT NULL UNIQUE` または `COMPOUND KEY` に変換します。ClickHouse には強制される主キーがなく、ソートキーは別にモデル化しています。HiRDB の CHECK と外部キー、SQLite の外部キーは `CREATE TABLE` の中でだけ生成します。YugabyteDB は PostgreSQL の `EXCLUDE` 用コードを継承していますが、製品側がこの制約を拒否します。
+
+Db2 for i 7.4–7.6 の一時表は SqlType.CREATE_TEMPORARY と SqlType.TRUNCATE_TEMPORARY で実装しています。SESSION 表では列定義・identity・索引に対応し、制約とパーティションは拒否します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で外部テストが成功し、接続間の分離、commit 時の行保持／削除、二重宣言の拒否、identity を再開しないデータ消去を確認しました。7.4/7.6 は単体テストだけです。[対応範囲と使用例](../../sqlapp-core-db2-i/README.md#temporary-tables)を参照してください。
 
 ## ビュー・ルーチン・型 {#views-routines-and-types}
 

@@ -57,6 +57,8 @@ Db2 for z/OS supports `SqlType.ANALYZE` by calling the `RUNSTATS` utility as of
 2027-01-01. It is unit-tested only and has not run on a server. It needs its own
 executor; see the [scope](../sqlapp-core-db2-zos/README.md#table-statistics).
 
+Db2 for i 7.4–7.6 temporary tables are implemented through SqlType.CREATE_TEMPORARY and SqlType.TRUNCATE_TEMPORARY. The SESSION table supports column definitions, identity and indexes; constraints and partitioning are rejected. On 2027-01-02, an external test passed on PUB400 IBM i 7.5 with jt400 21.0.7 for connection isolation, both commit policies, duplicate-declaration rejection and clearing without identity restart. 7.4/7.6 have unit tests only. See [scope and usage](../sqlapp-core-db2-i/README.md#temporary-tables).
+
 Db2 for i 7.4–7.6 generates table-lock SQL (EXCLUSIVE or SHARE) through SqlType.LOCK. Two external tests passed on PUB400 IBM i 7.5 with jt400 21.0.7 on 2027-01-02: compatible SHARE locks, a waiting EXCLUSIVE lock and acquisition after commit/rollback with CLOSE_CURSORS_AT_COMMIT. The Toolbox default HOLD behavior retains explicit locks. 7.4/7.6 remain unit-tested only. See [table locking](../sqlapp-core-db2-i/README.md#table-locking).
 
 Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. The matrix marks this as TODO because equivalent manual collection exists in the product. No statistics update was run on an IBM i server. See the [scope and IBM references](../sqlapp-core-db2-i/README.md#table-statistics).

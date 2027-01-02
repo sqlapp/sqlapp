@@ -56,3 +56,9 @@ tasks.register('db2ILockExternalTest', Test) {
  description = 'Tests generated IBM i table locks on owned journaled tables using two connections.'
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ILockExternalTest'
 }
+
+tasks.register('db2ITemporaryExternalTest', Test) {
+ configure externalSuite
+ description = 'Tests IBM i declared temporary tables using only connection-local SESSION objects.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITemporaryExternalTest'
+}
