@@ -789,6 +789,15 @@ table is locked until the statement ends. A fragmented table is refused, because
 would remove its fragments. The sysadmin function `table repack shrink` works online,
 but it returns a failure as text and not as an error, so sqlapp does not use it.
 
+## Slow query report
+
+`reportSlowQueries` and `createSlowQueryReader()` read the SQL trace, which must be switched
+on. See the [requirements](../docs/gradle-plugin/slow-query-report.md#informix-requirements).
+
+On 2027-01-02 `InformixSlowQueryDockerTest` passed on 12.10.FC12W1DE, 14.10.FC9W1DE and
+15.0.1.0.3: tracing off, literals, prepared statements, a second database, a short window and
+a full trace.
+
 ## Key counters
 
 `SERIAL`, `SERIAL8` and `BIGSERIAL` columns go on after the largest inserted key by

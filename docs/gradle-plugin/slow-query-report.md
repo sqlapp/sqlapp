@@ -44,6 +44,8 @@ Supported databases:
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
+- **Informix** (the SQL trace `sysmaster:syssqltrace`, tested on 12.10, 14.10 and 15.0). See
+  [Informix requirements](#informix-requirements).
 - **Vertica** (the request history of the Data Collector, `dc_requests_issued` and
   `dc_requests_completed`, tested on 25.1). See [Vertica requirements](#vertica-requirements).
 - **TiDB 7.5 LTS and later 7.x/8.x** (completed cluster statement-summary history for the selected database). See [TiDB requirements](#tidb-requirements).
@@ -104,7 +106,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB, CockroachDB, Vertica and BigQuery). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB, CockroachDB, Informix, Vertica and BigQuery). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -208,6 +210,7 @@ the database:
 | SAP HANA | `STATEMENT_HASH` |
 | openGauss | `unique_sql_id` |
 | H2 | Fingerprint of the text without literals |
+| Informix | Fingerprint of the text without literals |
 | Vertica | `digest` |
 | BigQuery | `query_info.query_hashes.normalized_literals`, or `job_id` when it is missing |
 
@@ -408,6 +411,30 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
 - No privilege is needed to read the statistics. They cover all users of the database.
 - H2 records no CPU time and no reads, and no start of the period. Failed executions are not counted.
 
+## Informix requirements
+
+- Informix keeps no statement history until **SQL tracing** is on. Switch it on as `informix`
+  in the database `sysadmin`:
+
+  ```sql
+  EXECUTE FUNCTION task('set sql tracing on', 20000, 4, 'low', 'global');
+  ```
+
+  This keeps the latest 20,000 statements of the whole server with 4 KB each, in 80 MB of
+  shared memory. Tracing costs some time on every statement. It ends when the server stops,
+  unless `SQLTRACE` is set in the configuration. Without tracing the task fails with this hint.
+- The report adds up the executions in the connected database that **completed in the window**
+  and differ only in literals. Texts that cannot be masked, for example with a `{comment}`, are
+  together in one entry without a text. Text in double quotes is hidden too, because Informix
+  uses them for strings unless the client sets `DELIMIDENT`; statements that differ only in
+  quoted names are added up.
+- It is marked incomplete when tracing began after the start of the window, when the trace is
+  full and has dropped statements of the window, when only some users are traced, and when a
+  text is longer than the trace size. Use a shorter window or more traces.
+- A user other than `informix` needs
+  `GRANT SELECT ON syssqltrace` and `GRANT SELECT ON syssqltrace_info` in `sysmaster`.
+- Logical reads are buffer reads. CPU time is not read.
+
 ## Vertica requirements
 
 - The report adds up the requests that **completed in the window** and have the same `digest`.
@@ -507,5 +534,5 @@ Query Store is `READ_ONLY` or the
 requested window starts before the oldest interval, modules cannot be resolved
 (dropped or missing `VIEW DEFINITION`), the Oracle database is a cluster,
 Db2 ran statements without metrics, the SAP HANA user lacks `CATALOG READ`,
-the statement statistics of openGauss are full, those of H2 have 100 or more entries, Vertica hides, lacks or has dropped requests, or any statement text is withheld
+the statement statistics of openGauss are full, those of H2 have 100 or more entries, the SQL trace of Informix does not cover the window, Vertica hides, lacks or has dropped requests, or any statement text is withheld
 (`DISCARDED`, `ENCRYPTED`, `RESTRICTED`, `NOT_MASKABLE`).

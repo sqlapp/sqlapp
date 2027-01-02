@@ -49,7 +49,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
-| Informix | 38 | 1 | 2 | 8 | 1 |
+| Informix | 39 | 1 | 1 | 8 | 1 |
 | SAP ASE | 26 | 5 | 12 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
@@ -371,7 +371,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
-| Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
+| Informix | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
@@ -424,6 +424,8 @@ EDB EPAS の同じ項目（索引メンテナンスとスロークエリレポ�
 14.18、15.13、16.9、17.5 で実行したうえで、2027-01-01 に `OK` へ更新しました。公開イメージが見つからない
 EPAS 18 では、索引メンテナンスとスロークエリレポートを有効にしていません。quay.io の公開イメージは
 廃止予定で、EnterpriseDB Limited Use License の対象です。
+
+Informix のスロークエリレポートは `OK` です。SQL トレースから集計するため、トレースを有効にする必要があります。12.10、14.10、15.0 で検証しました。[要件](../gradle-plugin/slow-query-report.md#informix-requirements)を参照してください。
 
 Vertica のスロークエリレポートは `OK` です。Data Collector のリクエスト履歴から集計します。25.1 で検証しました。[要件](../gradle-plugin/slow-query-report.md#vertica-requirements)を参照してください。
 

@@ -49,7 +49,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
-| Informix | 38 | 1 | 2 | 8 | 1 |
+| Informix | 39 | 1 | 1 | 8 | 1 |
 | SAP ASE | 26 | 5 | 12 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
@@ -377,7 +377,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
-| Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
+| Informix | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
@@ -434,6 +434,8 @@ The same cells of EDB EPAS, index maintenance and the slow query report included
 `OK` on 2027-01-01 after they ran on EPAS 14.18, 15.13, 16.9 and 17.5 in Oracle compatibility mode.
 On EPAS 18, for which no public image was found, index maintenance and the slow query report are not
 enabled. The public images on quay.io are deprecated and under the EnterpriseDB Limited Use License.
+
+The Informix slow query report is `OK` from the SQL trace, which must be switched on. Verified on 12.10, 14.10 and 15.0. See [requirements](../gradle-plugin/slow-query-report.md#informix-requirements).
 
 The Vertica slow query report is `OK` from the request history of the Data Collector. Verified on 25.1. See [requirements](../gradle-plugin/slow-query-report.md#vertica-requirements).
 

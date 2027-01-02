@@ -21,6 +21,8 @@ Related: [database maintenance](maintenance.md),
 
 ClickHouse 24.8 LTS and later implements node-local system.query_log completion-event intervals (verified on 24.8.14.39 and 25.8.33.6). Reports always describe retention, sampling and flush incompleteness; an empty interval fails. MASKED now masks SELECT/WITH text and SETTINGS values while withholding INSERT payloads and uncertain syntax; NONE does not fetch text. CPU and logical-page reads stay unknown. See the [scope](../../sqlapp-core-clickhouse/README.md#slow-query-reporting).
 
+Informix implements completion-time intervals from the SQL trace, added up by the text without literals, because the hash of the server differs for each literal (verified on 12.10, 14.10 and 15.0). See the [requirements](../gradle-plugin/slow-query-report.md#informix-requirements).
+
 Vertica implements completion-time intervals from the Data Collector, added up by the `digest` of the server (verified on 25.1). See the [requirements](../gradle-plugin/slow-query-report.md#vertica-requirements).
 
 ## Decisions
@@ -79,7 +81,7 @@ Each report records:
 - the format version, database product and version, database identity, and the
   time of the report;
 - `source`: `PG_STAT_STATEMENTS`, `EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`, `V_SQL`,
-  `DB2_PACKAGE_CACHE`, `M_SQL_PLAN_CACHE`, `OPENGAUSS_UNIQUE_SQL`, `H2_QUERY_STATISTICS`, `VERTICA_REQUESTS` or `QUERY_STORE`, with the extension version or the options that affect the
+  `DB2_PACKAGE_CACHE`, `M_SQL_PLAN_CACHE`, `OPENGAUSS_UNIQUE_SQL`, `H2_QUERY_STATISTICS`, `INFORMIX_SQL_TRACE`, `VERTICA_REQUESTS` or `QUERY_STORE`, with the extension version or the options that affect the
   result;
 - `aggregation`: `CUMULATIVE` (since the last reset) or `INTERVAL`;
 - the start and end of the measured period. The start is `null` when it is

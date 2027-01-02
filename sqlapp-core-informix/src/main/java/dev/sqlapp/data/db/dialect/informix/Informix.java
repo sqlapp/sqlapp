@@ -399,6 +399,12 @@ public class Informix extends Dialect {
 		return new dev.sqlapp.data.db.dialect.informix.purge.InformixRowPurgeSupport(this);
 	}
 
+	/** Slow query report from the SQL trace, which must be switched on. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.informix.slowquery.InformixSlowQueryReader();
+	}
+
 	@Override
 	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
 		return true;

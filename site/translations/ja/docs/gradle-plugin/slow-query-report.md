@@ -39,6 +39,8 @@
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
 
+- **Informix**(SQL トレース `sysmaster:syssqltrace`。12.10、14.10、15.0 で試験済み)。
+  [Informix の要件](#informix-requirements)を参照してください。
 - **Vertica**(Data Collector のリクエスト履歴 `dc_requests_issued` と `dc_requests_completed`。
   25.1 で試験済み)。[Vertica の要件](#vertica-requirements)を参照してください。
 - **TiDB 7.5 LTS 以降の 7.x/8.x**（選択中のデータベースの、クラスター全体の文サマリー履歴の完了区間）。[TiDB の要件](#tidb-requirements)を参照してください。
@@ -91,7 +93,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB、Vertica、BigQuery)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB、Informix、Vertica、BigQuery)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -181,6 +183,7 @@ JSON と HTML のレポートには、データベースで文を調べるため
 | SAP HANA | `STATEMENT_HASH` |
 | openGauss | `unique_sql_id` |
 | H2 | リテラルを除いたテキストのフィンガープリント |
+| Informix | リテラルを除いたテキストのフィンガープリント |
 | Vertica | `digest` |
 | BigQuery | `query_info.query_hashes.normalized_literals`。ないときは `job_id` |
 
@@ -349,6 +352,29 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 - 統計の読み取りに権限は不要です。データベースのすべてのユーザーが対象です。
 - H2 は CPU 時間、読み取り量、期間の開始を記録しません。失敗した実行は数えません。
 
+## Informix の要件 {#informix-requirements}
+
+- Informix は、**SQL トレース**を有効にするまで文の履歴を残しません。`informix` ユーザーで、データベース
+  `sysadmin` に接続して有効にしてください。
+
+  ```sql
+  EXECUTE FUNCTION task('set sql tracing on', 20000, 4, 'low', 'global');
+  ```
+
+  この例では、サーバー全体の直近 20,000 文を 1 文 4 KB で残し、共有メモリーを 80 MB 使います。トレース中は、
+  すべての文に少し時間がかかります。構成に `SQLTRACE` を設定しない限り、サーバーを止めるとトレースも終わります。
+  トレースが無効なときは、この手順を示して失敗します。
+- 接続先のデータベースで**期間内に完了した**実行を、リテラルだけが違うものをまとめて集計します。`{comment}` を含む
+  など、マスクできない文は、テキストのない 1 つのエントリにまとめます。二重引用符の中も
+  伏せます。クライアントが `DELIMIDENT` を設定しない限り、Informix では文字列を表すためです。そのため、引用符付きの
+  名前だけが違う文はまとめて集計します。
+- 次の場合は、レポートを不完全とします。トレースの開始が期間の開始より後である。トレースがいっぱいで、期間内の文が
+  破棄された。一部のユーザーだけをトレースしている。文がトレースのサイズより長い。期間を短くするか、残す文の数を
+  増やしてください。
+- `informix` 以外のユーザーには、`sysmaster` で `GRANT SELECT ON syssqltrace` と
+  `GRANT SELECT ON syssqltrace_info` が必要です。
+- 論理読み取りはバッファーの読み取りです。CPU 時間は取得しません。
+
 ## Vertica の要件 {#vertica-requirements}
 
 - **期間内に完了した**リクエストを、同じ `digest` ごとに集計します。リテラルだけが違うリクエストには、Vertica が
@@ -430,5 +456,5 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
 読めなかった。MySQL か MariaDB のダイジェストのテーブルがいっぱいである。そこでサーバー側のプリペアド文を実行した。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
 解決できない(削除済み、または `VIEW DEFINITION` がない)。Oracle のデータベースがクラスターである。
-Db2 でメトリックのない実行があった。SAP HANA のユーザーに `CATALOG READ` がない。openGauss の文の統計がいっぱいである。H2 の文の統計が 100 件以上ある。Vertica で見えない、値がない、または破棄されたリクエストがある。文のテキストを出力できない(`DISCARDED`、
+Db2 でメトリックのない実行があった。SAP HANA のユーザーに `CATALOG READ` がない。openGauss の文の統計がいっぱいである。H2 の文の統計が 100 件以上ある。Informix の SQL トレースが期間全体に及ばない。Vertica で見えない、値がない、または破棄されたリクエストがある。文のテキストを出力できない(`DISCARDED`、
 `ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。
