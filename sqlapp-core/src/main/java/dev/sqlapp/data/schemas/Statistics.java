@@ -99,6 +99,13 @@ public enum Statistics {
 	/** Bytes reserved for the object, including unused space. */
 	ALLOCATED_LENGTH() {
 	},
+	/** Logical fragmentation percentage (0 to 100). */
+	FRAGMENTATION() {
+		@Override
+		protected Class<?> getType() {
+			return Double.class;
+		}
+	},
 	/** Time at which the database collected the statistics. */
 	COLLECTED_AT() {
 		@Override
@@ -162,6 +169,8 @@ public enum Statistics {
 			setLongValue(rs, columnKey, statisticsKey, obj);
 		} else if (clazz == Float.class) {
 			setFloatValue(rs, columnKey, statisticsKey, obj);
+		} else if (clazz == Double.class) {
+			setDoubleValue(rs, columnKey, statisticsKey, obj);
 		} else if (clazz == LocalDateTime.class) {
 			final Timestamp value = rs.getTimestamp(columnKey);
 			setValue(obj, value == null ? null : value.toLocalDateTime());
@@ -189,6 +198,20 @@ public enum Statistics {
 			obj.getStatistics().remove(statisticsKey);
 		} else {
 			if (value.compareTo(0f) < 0) {
+				obj.getStatistics().remove(statisticsKey);
+			} else {
+				obj.getStatistics().put(statisticsKey, value);
+			}
+		}
+	}
+
+	protected void setDoubleValue(ExResultSet rs, String columnKey, String statisticsKey, StatisticsProperty<?> obj)
+			throws SQLException {
+		Double value = rs.getDoubleValue(columnKey);
+		if (value == null) {
+			obj.getStatistics().remove(statisticsKey);
+		} else {
+			if (value.compareTo(0d) < 0) {
 				obj.getStatistics().remove(statisticsKey);
 			} else {
 				obj.getStatistics().put(statisticsKey, value);

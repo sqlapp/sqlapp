@@ -41,6 +41,14 @@ Schema XML にテーブル行が含まれている場合、それらの値は生
 
 表示されるすべての SVG には、`diagrams/` ディレクトリ内に対応する UTF-8 Mermaid ソース ファイルと、**Mermaid (.mmd)** ダウンロード リンクがあります。 Mermaid 出力は、他のツールによる交換、編集、レンダリングを目的としています。埋め込まれた SVG は、生成された HTML サイト内のナビゲーションを提供します。
 
+## ストレージ TreeMap {#storage-treemap}
+
+1 つ以上のテーブルまたはインデックスにサイズ統計（`DATA_LENGTH`、`INDEX_LENGTH`、`LOB_LENGTH`、または `ALLOCATED_LENGTH`）がある場合、サイトにはテーブルとインデックスのサイズを対話的に可視化する **ストレージ** タブ（`storage.html`）が含まれます。
+
+- **名前**を **物理名** と **論理名**（表示名がない場合は物理名にフォールバック）で切り替え、対象を **すべて**・**テーブル**・**インデックス** で絞り込み、**なし（フラット）**・**テーブル**・**スキーマ** でグループ化し、物理名・論理名で検索できます。
+- タイルの色は断片化率を表します。10% 未満は緑、10% 以上 30% 未満は黄〜橙、30% 以上は赤、不明な場合は青灰で表示されます。明示的な `FRAGMENTATION`（または `avg_fragmentation_in_percent`）を優先し、存在しない場合は `DATA_FREE`、`n_dead_tup`、または `ALLOCATED_LENGTH` と `DATA_LENGTH` の差分から算出します。
+- テーブルまたはインデックスのタイルをクリックすると、対象テーブルの詳細ページ（`tables/*.html`）へ遷移します。`storage.html` に戻ったときはブラウザ履歴から表示設定を復元します。
+
 ## Viewpoints と辞書 {#viewpoints-and-dictionaries}
 
 ビューポイントは、Schema テーブルの名前付き選択です。 `viewpointsFile` を指定してビューポイントごとに 1 つのタブをリレーションシップ ページに追加するか、`viewpointId` を設定して 1 つの選択したテーブル セットのドキュメントを生成します。基になる Schema XML は変更されません。 YAML 形式と名前解決ルールについては、「[Schemaの視点](viewpoints.md)」を参照してください。
@@ -82,6 +90,7 @@ tasks.named('generateHtmlDocs') {
 |---|---|
  | `index.html` | Catalog の概要とサイトのエントリ ポイント | 
  | `relationships.html` | Catalog および視点 ER の図 | 
+ | `storage.html` | 断片化率で色分けされたテーブル・インデックスのストレージ TreeMap（サイズ統計がある場合） | 
  | `tables.html`, `columns.html`, `indexes.html` | クロススキーマオブジェクトリスト | 
  | `tables/*.html` | テーブル詳細ページとDDLページ | 
  | `schemas/*.html` | Schema の詳細とスキーマ ER の図 | 

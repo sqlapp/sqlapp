@@ -1,0 +1,439 @@
+<div class="panel panel-default treemap-panel">
+	<div class="header">@{escape(getMessage("Storage"))}</div>
+	<div class="body">
+		<div class="treemap-controls" role="group" aria-label="@{escape(getMessage('Storage'))}">
+			<label>@{escape(getMessage("DiagramNames"))}
+				<select id="treemap-name-mode" data-treemap-name-mode>
+					<option value="physical">@{escape(getMessage("DiagramPhysical"))}</option>
+					<option value="logical">@{escape(getMessage("DiagramLogical"))}</option>
+				</select>
+			</label>
+			<label>@{escape(getMessage("StorageTarget"))}
+				<select id="treemap-kind-filter" data-treemap-kind-filter>
+					<option value="all">@{escape(getMessage("StorageTargetAll"))}</option>
+					<option value="table">@{escape(getMessage("Tables"))}</option>
+					<option value="index">@{escape(getMessage("Indexes"))}</option>
+				</select>
+			</label>
+			<label>@{escape(getMessage("StorageGroup"))}
+				<select id="treemap-group-mode" data-treemap-group-mode>
+					<option value="flat">@{escape(getMessage("StorageGroupFlat"))}</option>
+					<option value="table">@{escape(getMessage("Table"))}</option>
+					<option value="schema">@{escape(getMessage("Schema"))}</option>
+				</select>
+			</label>
+			<input id="treemap-search" type="search" aria-label="@{escape(getMessage('StorageSearch'))}" placeholder="@{escape(getMessage('StorageSearch'))}"/>
+		</div>
+		<div class="treemap-summary" id="treemap-summary" aria-live="polite"></div>
+		<div class="treemap-legend" aria-label="@{escape(getMessage('StorageFragmentation'))}">
+			<span class="treemap-legend-title">@{escape(getMessage("StorageFragmentation"))}:</span>
+			<span class="treemap-legend-item"><span class="treemap-swatch treemap-swatch-low"></span>0% – 10%</span>
+			<span class="treemap-legend-item"><span class="treemap-swatch treemap-swatch-mid"></span>10% – 30%</span>
+			<span class="treemap-legend-item"><span class="treemap-swatch treemap-swatch-high"></span>30%+</span>
+			<span class="treemap-legend-item"><span class="treemap-swatch treemap-swatch-na"></span>@{escape(getMessage("StorageFragmentationNA"))}</span>
+			<span class="treemap-legend-sep">|</span>
+			<span class="treemap-legend-item"><span class="treemap-badge treemap-badge-table">T</span> @{escape(getMessage("Table"))}</span>
+			<span class="treemap-legend-item"><span class="treemap-badge treemap-badge-index">I</span> @{escape(getMessage("Index"))}</span>
+		</div>
+		<div id="storage-treemap" class="treemap-canvas" role="region" aria-label="@{escape(getMessage('Storage'))}"></div>
+		<div id="treemap-tooltip" class="treemap-tooltip" role="tooltip" hidden></div>
+	</div>
+</div>
+<script type="application/json" id="treemap-data">@{storageTreeMapJson}</script>
+<script type="application/json" id="treemap-i18n">@{storageTreeMapI18nJson}</script>
+<script>
+(function () {
+	var dataEl = document.getElementById('treemap-data');
+	var i18nEl = document.getElementById('treemap-i18n');
+	var canvas = document.getElementById('storage-treemap');
+	var summaryEl = document.getElementById('treemap-summary');
+	var tooltip = document.getElementById('treemap-tooltip');
+	if (!dataEl || !canvas) { return; }
+	var allItems = [];
+	var i18n = {};
+	try { allItems = JSON.parse(dataEl.textContent || '[]'); } catch (e) { allItems = []; }
+	try { i18n = JSON.parse(i18nEl ? i18nEl.textContent : '{}'); } catch (e) { i18n = {}; }
+
+	var nameSelect = document.getElementById('treemap-name-mode');
+	var kindSelect = document.getElementById('treemap-kind-filter');
+	var groupSelect = document.getElementById('treemap-group-mode');
+	var searchInput = document.getElementById('treemap-search');
+
+	var schemas = new Set(allItems.map(function (it) { return it.schema || ''; }).filter(Boolean));
+	var multiSchema = schemas.size > 1;
+	var saved = typeof history !== 'undefined' && history.state && history.state.sqlappStorageTreeMap;
+	if (saved) {
+		if (saved.nameMode) { nameSelect.value = saved.nameMode; }
+		if (saved.kind) { kindSelect.value = saved.kind; }
+		if (saved.group) { groupSelect.value = saved.group; }
+		if (typeof saved.search === 'string') { searchInput.value = saved.search; }
+	}
+
+	function saveState() {
+		if (typeof history === 'undefined') { return; }
+		var state = Object.assign({}, history.state);
+		state.sqlappStorageTreeMap = {
+			nameMode: nameSelect.value,
+			kind: kindSelect.value,
+			group: groupSelect.value,
+			search: searchInput.value
+		};
+		try { history.replaceState(state, ''); } catch (e) { /* ignore */ }
+	}
+	window.addEventListener('pagehide', saveState);
+
+	function formatBytes(bytes) {
+		if (bytes == null || !Number.isFinite(bytes)) { return '0 B'; }
+		var units = ['B', 'KB', 'MB', 'GB', 'TB', 'PB'];
+		var v = bytes;
+		var u = 0;
+		while (v >= 1024 && u < units.length - 1) {
+			v /= 1024;
+			u++;
+		}
+		return (u === 0 ? v.toFixed(0) : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + ' ' + units[u];
+	}
+
+	function formatNumber(n) {
+		try { return Number(n).toLocaleString(); } catch (e) { return String(n); }
+	}
+
+	function displayName(item, mode) {
+		var base;
+		if (mode === 'logical') {
+			base = item.logicalName || item.name;
+		} else {
+			base = item.name;
+		}
+		if (item.aggregateIndex) {
+			base = base + ' (' + (i18n.indexes || 'Indexes') + ')';
+		}
+		return base;
+	}
+
+	function displayTableName(item, mode) {
+		return mode === 'logical' ? (item.tableLogical || item.table) : item.table;
+	}
+
+	function lerp(a, b, t) {
+		return Math.round(a + (b - a) * t);
+	}
+
+	function rgb(r, g, b) {
+		return 'rgb(' + r + ',' + g + ',' + b + ')';
+	}
+
+	function fragColor(frag, kind) {
+		if (frag == null || !Number.isFinite(frag)) {
+			return kind === 'index'
+				? { bg: '#4f6d8a', fg: '#ffffff' }
+				: { bg: '#3b6ea5', fg: '#ffffff' };
+		}
+		var f = Math.max(0, Math.min(100, frag));
+		var r, g, b;
+		if (f < 10) {
+			var t = f / 10;
+			r = lerp(47, 116, t);
+			g = lerp(158, 184, t);
+			b = lerp(68, 22, t);
+		} else if (f < 30) {
+			var t2 = (f - 10) / 20;
+			r = lerp(217, 232, t2);
+			g = lerp(164, 89, t2);
+			b = lerp(6, 12, t2);
+		} else {
+			var t3 = Math.min(1, (f - 30) / 50);
+			r = lerp(224, 155, t3);
+			g = lerp(49, 24, t3);
+			b = lerp(49, 28, t3);
+		}
+		var lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+		return { bg: rgb(r, g, b), fg: lum > 0.62 ? '#1f2328' : '#ffffff' };
+	}
+
+	// Squarified treemap layout (Bruls, Huizing, van Wijk)
+	function squarify(nodes, x, y, w, h) {
+		var result = [];
+		if (!nodes.length || w <= 0 || h <= 0) { return result; }
+		var total = nodes.reduce(function (s, n) { return s + n.value; }, 0);
+		if (total <= 0) { return result; }
+		var area = w * h;
+		var items = nodes.map(function (n) {
+			return { node: n, area: n.value * area / total };
+		});
+
+		function worst(row, side) {
+			if (!row.length || side <= 0) { return Infinity; }
+			var sum = 0, minA = Infinity, maxA = 0;
+			for (var i = 0; i < row.length; i++) {
+				var a = row[i].area;
+				sum += a;
+				if (a < minA) { minA = a; }
+				if (a > maxA) { maxA = a; }
+			}
+			if (minA <= 0) { return Infinity; }
+			var s2 = side * side;
+			var sum2 = sum * sum;
+			return Math.max((s2 * maxA) / sum2, sum2 / (s2 * minA));
+		}
+
+		var rx = x, ry = y, rw = w, rh = h;
+		var idx = 0;
+		while (idx < items.length) {
+			var horizontal = rw >= rh;
+			var side = horizontal ? rh : rw;
+			var row = [items[idx++]];
+			var curWorst = worst(row, side);
+			while (idx < items.length) {
+				row.push(items[idx]);
+				var nextWorst = worst(row, side);
+				if (nextWorst <= curWorst) {
+					curWorst = nextWorst;
+					idx++;
+				} else {
+					row.pop();
+					break;
+				}
+			}
+			var rowSum = row.reduce(function (s, it) { return s + it.area; }, 0);
+			var thickness = side > 0 ? rowSum / side : 0;
+			var offset = 0;
+			for (var i = 0; i < row.length; i++) {
+				var len = thickness > 0 ? row[i].area / thickness : 0;
+				var rect = horizontal
+					? { node: row[i].node, x: rx, y: ry + offset, w: thickness, h: len }
+					: { node: row[i].node, x: rx + offset, y: ry, w: len, h: thickness };
+				result.push(rect);
+				offset += len;
+			}
+			if (horizontal) {
+				rx += thickness;
+				rw = Math.max(0, rw - thickness);
+			} else {
+				ry += thickness;
+				rh = Math.max(0, rh - thickness);
+			}
+		}
+		return result;
+	}
+
+	function showTooltip(item, totalBytes, event) {
+		tooltip.replaceChildren();
+		var mode = nameSelect.value;
+		var title = document.createElement('div');
+		title.className = 'treemap-tooltip-title';
+		title.textContent = displayName(item, mode);
+		tooltip.appendChild(title);
+
+		var rows = [];
+		rows.push([item.kind === 'index' ? (i18n.index || 'Index') : (i18n.table || 'Table'),
+			item.schema ? item.schema + '.' + item.name : item.name]);
+		if (item.logicalName && item.logicalName !== item.name) {
+			rows.push([i18n.logical || 'Logical', item.logicalName]);
+		}
+		if (item.kind === 'index') {
+			rows.push([i18n.table || 'Table', displayTableName(item, mode)]);
+		}
+		var pct = totalBytes > 0 ? (item.bytes * 100 / totalBytes).toFixed(1) + '%' : '0%';
+		rows.push([i18n.size || 'Size', formatBytes(item.bytes) + ' (' + formatNumber(item.bytes) + ' B, ' + pct + ')']);
+		if (item.rows != null) {
+			rows.push([i18n.rows || 'Rows', formatNumber(item.rows)]);
+		}
+		var fragText = item.fragmentation != null
+			? item.fragmentation.toFixed(1) + '%' + (item.fragmentationSource ? ' (' + item.fragmentationSource + ')' : '')
+			: (i18n.na || 'N/A');
+		rows.push([i18n.fragmentation || 'Fragmentation', fragText]);
+
+		var dl = document.createElement('dl');
+		rows.forEach(function (pair) {
+			var dt = document.createElement('dt');
+			dt.textContent = pair[0];
+			var dd = document.createElement('dd');
+			dd.textContent = pair[1];
+			dl.appendChild(dt);
+			dl.appendChild(dd);
+		});
+		tooltip.appendChild(dl);
+		tooltip.hidden = false;
+		moveTooltip(event);
+	}
+
+	function moveTooltip(event) {
+		if (tooltip.hidden || !event) { return; }
+		var pad = 14;
+		var x = event.clientX + pad;
+		var y = event.clientY + pad;
+		var tw = tooltip.offsetWidth || 260;
+		var th = tooltip.offsetHeight || 140;
+		if (x + tw > window.innerWidth - 8) { x = Math.max(8, event.clientX - tw - pad); }
+		if (y + th > window.innerHeight - 8) { y = Math.max(8, event.clientY - th - pad); }
+		tooltip.style.left = x + 'px';
+		tooltip.style.top = y + 'px';
+	}
+
+	function hideTooltip() {
+		tooltip.hidden = true;
+	}
+
+	function createTile(item, rect, totalBytes, mode) {
+		var a = document.createElement('a');
+		a.className = 'treemap-tile treemap-kind-' + item.kind;
+		a.href = item.url;
+		a.dataset.kind = item.kind;
+		a.dataset.name = item.name;
+		if (item.logicalName) { a.dataset.logicalName = item.logicalName; }
+		if (item.fragmentation != null) { a.dataset.fragmentation = String(item.fragmentation); }
+		var colors = fragColor(item.fragmentation, item.kind);
+		a.style.left = rect.x + 'px';
+		a.style.top = rect.y + 'px';
+		a.style.width = Math.max(1, rect.w) + 'px';
+		a.style.height = Math.max(1, rect.h) + 'px';
+		a.style.backgroundColor = colors.bg;
+		a.style.color = colors.fg;
+
+		var labelText = displayName(item, mode);
+		if (multiSchema && groupSelect.value === 'flat' && item.schema) {
+			labelText = item.schema + '.' + labelText;
+		}
+		var sizeText = formatBytes(item.bytes);
+		var fragText = item.fragmentation != null ? item.fragmentation.toFixed(1) + '%' : '';
+		a.setAttribute('aria-label', labelText + ' ' + sizeText + (fragText ? ' ' + fragText : ''));
+
+		if (rect.w >= 44 && rect.h >= 22) {
+			var header = document.createElement('div');
+			header.className = 'treemap-tile-label';
+			var badge = document.createElement('span');
+			badge.className = 'treemap-badge treemap-badge-' + item.kind;
+			badge.textContent = item.kind === 'index' ? 'I' : 'T';
+			header.appendChild(badge);
+			header.appendChild(document.createTextNode(' ' + labelText));
+			a.appendChild(header);
+		}
+		if (rect.w >= 56 && rect.h >= 38) {
+			var meta = document.createElement('div');
+			meta.className = 'treemap-tile-meta';
+			meta.textContent = sizeText + (fragText ? ' · ' + fragText : '');
+			a.appendChild(meta);
+		}
+
+		a.addEventListener('mouseenter', function (e) { showTooltip(item, totalBytes, e); });
+		a.addEventListener('mousemove', moveTooltip);
+		a.addEventListener('mouseleave', hideTooltip);
+		a.addEventListener('focus', function () {
+			var box = a.getBoundingClientRect();
+			showTooltip(item, totalBytes, { clientX: box.left + 8, clientY: box.bottom });
+		});
+		a.addEventListener('blur', hideTooltip);
+		a.addEventListener('click', saveState);
+		return a;
+	}
+
+	function render() {
+		var mode = nameSelect.value;
+		var kind = kindSelect.value;
+		var group = groupSelect.value;
+		var keyword = (searchInput.value || '').trim().toLocaleLowerCase();
+
+		var filtered = allItems.filter(function (item) {
+			if (kind !== 'all' && item.kind !== kind) { return false; }
+			if (!keyword) { return true; }
+			var haystack = [item.schema, item.table, item.tableLogical, item.name, item.logicalName]
+				.filter(Boolean).join(' ').toLocaleLowerCase();
+			return haystack.includes(keyword);
+		});
+
+		var totalBytes = 0, tableBytes = 0, indexBytes = 0, highFragCount = 0;
+		filtered.forEach(function (item) {
+			totalBytes += item.bytes;
+			if (item.kind === 'table') { tableBytes += item.bytes; }
+			else { indexBytes += item.bytes; }
+			if (item.fragmentation != null && item.fragmentation >= 30) { highFragCount++; }
+		});
+
+		summaryEl.replaceChildren();
+		var stats = [
+			(i18n.total || 'Total') + ': ' + formatBytes(totalBytes) + ' (' + filtered.length + ')',
+			(i18n.tablesSize || 'Tables') + ': ' + formatBytes(tableBytes),
+			(i18n.indexesSize || 'Indexes') + ': ' + formatBytes(indexBytes)
+		];
+		if (highFragCount > 0) {
+			stats.push((i18n.highFrag || 'High fragmentation (>=30%)') + ': ' + highFragCount);
+		}
+		stats.forEach(function (text, idx) {
+			var span = document.createElement('span');
+			span.className = idx === 3 ? 'treemap-stat treemap-stat-warn' : 'treemap-stat';
+			span.textContent = text;
+			summaryEl.appendChild(span);
+		});
+
+		canvas.replaceChildren();
+		hideTooltip();
+		if (!filtered.length) {
+			var empty = document.createElement('p');
+			empty.className = 'treemap-empty';
+			empty.textContent = i18n.noData || 'No matching objects.';
+			canvas.appendChild(empty);
+			return;
+		}
+
+		var width = canvas.clientWidth || 960;
+		var height = canvas.clientHeight || 560;
+
+		if (group === 'flat') {
+			var nodes = filtered.map(function (item) { return { value: item.bytes, item: item }; });
+			squarify(nodes, 0, 0, width, height).forEach(function (rect) {
+				canvas.appendChild(createTile(rect.node.item, rect, totalBytes, mode));
+			});
+		} else {
+			var map = new Map();
+			filtered.forEach(function (item) {
+				var key = group === 'schema'
+					? (item.schema || '(default)')
+					: ((multiSchema && item.schema ? item.schema + '.' : '') + displayTableName(item, mode));
+				var bucket = map.get(key);
+				if (!bucket) {
+					bucket = { key: key, value: 0, items: [] };
+					map.set(key, bucket);
+				}
+				bucket.value += item.bytes;
+				bucket.items.push(item);
+			});
+			var groups = Array.from(map.values()).sort(function (a, b) { return b.value - a.value; });
+			squarify(groups, 0, 0, width, height).forEach(function (gRect) {
+				var headerH = gRect.h >= 42 && gRect.w >= 60 ? 20 : 0;
+				var box = document.createElement('div');
+				box.className = 'treemap-group';
+				box.style.left = gRect.x + 'px';
+				box.style.top = gRect.y + 'px';
+				box.style.width = Math.max(1, gRect.w) + 'px';
+				box.style.height = Math.max(1, gRect.h) + 'px';
+				if (headerH > 0) {
+					var gHeader = document.createElement('div');
+					gHeader.className = 'treemap-group-header';
+					gHeader.textContent = gRect.node.key + ' (' + formatBytes(gRect.node.value) + ')';
+					box.appendChild(gHeader);
+				}
+				var innerW = Math.max(0, gRect.w - 4);
+				var innerH = Math.max(0, gRect.h - headerH - 4);
+				var childNodes = gRect.node.items
+					.slice().sort(function (a, b) { return b.bytes - a.bytes; })
+					.map(function (item) { return { value: item.bytes, item: item }; });
+				squarify(childNodes, 2, headerH + 2, innerW, innerH).forEach(function (cRect) {
+					box.appendChild(createTile(cRect.node.item, cRect, totalBytes, mode));
+				});
+				canvas.appendChild(box);
+			});
+		}
+	}
+
+	[nameSelect, kindSelect, groupSelect].forEach(function (el) {
+		el.addEventListener('change', function () { saveState(); render(); });
+	});
+	searchInput.addEventListener('input', function () { saveState(); render(); });
+
+	if (typeof ResizeObserver !== 'undefined') {
+		new ResizeObserver(render).observe(canvas);
+	}
+	render();
+})();
+</script>

@@ -236,8 +236,10 @@ Long allRows = ObjectStatistics.totalRowCount(orders);
 ```
 
 サイズの単位はバイトで、データベースが報告しない値はnullです。行数はカタログの値で、多くの
-データベースでは推定値です。`totalRowCount` は、行数がパーティションにだけ記録される場合に
-パーティションを合計します。インデックスのサイズはPostgreSQLで読み取ります。データベース固有の
+データベースでは推定値です。`totalRowCount`、`totalDataBytes`、`totalIndexBytes`、
+`totalAllocatedBytes`、`totalLobBytes` は、値がパーティションにだけ記録される場合に
+パーティションを合計します。`getFragmentationPercent()` は、取得できる場合に論理断片化率
+（0〜100）を返します。インデックスのサイズはPostgreSQLで読み取ります。データベース固有の
 値は、`getStatistics().get("seq_scan")` のようにキーで取得できます。
 
 ## 異なるルートからテーブルを検索する {#find-tables-from-different-roots}

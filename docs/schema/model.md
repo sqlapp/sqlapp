@@ -275,8 +275,10 @@ Long allRows = ObjectStatistics.totalRowCount(orders);
 ```
 
 Sizes are bytes, and a value that the database does not report is null. Row counts come
-from the catalog and are estimates on most databases. `totalRowCount` adds the partitions
-when the database records rows only for them. Index sizes are read on PostgreSQL. Other
+from the catalog and are estimates on most databases. `totalRowCount`, `totalDataBytes`,
+`totalIndexBytes`, `totalAllocatedBytes` and `totalLobBytes` add the partitions when the
+database records values only for them. `getFragmentationPercent()` exposes logical
+fragmentation (0 to 100) when available. Index sizes are read on PostgreSQL. Other
 values of a database stay available by key, such as `getStatistics().get("seq_scan")`.
 
 ## Find tables from different roots

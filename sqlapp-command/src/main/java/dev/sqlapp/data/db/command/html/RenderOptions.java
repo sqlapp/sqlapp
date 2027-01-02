@@ -150,6 +150,8 @@ public class RenderOptions implements Cloneable {
 	public String menuIcon(String name) {
 		if ("Relationships".equalsIgnoreCase(name)) {
 			return "<span class=\"icon icon64 icon-sitemap\"></span>";
+		} else if ("Storage".equalsIgnoreCase(name)) {
+			return "<span class=\"icon icon64 icon-bar-chart\"></span>";
 		} else if ("settings".equalsIgnoreCase(name)) {
 			return "<span class=\"icon icon64 icon-cogs\"></span>";
 		} else if ("General".equalsIgnoreCase(name)) {

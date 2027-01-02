@@ -47,6 +47,33 @@ public final class ObjectStatistics extends DbInfo {
 		return set(Statistics.INDEX_LENGTH, value);
 	}
 
+	/** @return bytes used by LOB data of a table or partition, or null */
+	public Long getLobBytes() {
+		return Statistics.LOB_LENGTH.getValue(this);
+	}
+
+	public ObjectStatistics setLobBytes(final Long value) {
+		return set(Statistics.LOB_LENGTH, value);
+	}
+
+	/** @return bytes reserved for the object including unused space, or null */
+	public Long getAllocatedBytes() {
+		return Statistics.ALLOCATED_LENGTH.getValue(this);
+	}
+
+	public ObjectStatistics setAllocatedBytes(final Long value) {
+		return set(Statistics.ALLOCATED_LENGTH, value);
+	}
+
+	/** @return logical fragmentation percentage (0 to 100), or null when not known */
+	public Double getFragmentationPercent() {
+		return Statistics.FRAGMENTATION.getValue(this);
+	}
+
+	public ObjectStatistics setFragmentationPercent(final Double value) {
+		return set(Statistics.FRAGMENTATION, value);
+	}
+
 	/** @return average bytes of a row, or null when not known */
 	public Long getAverageRowBytes() {
 		return Statistics.AVG_ROW_LENGTH.getValue(this);
@@ -94,6 +121,33 @@ public final class ObjectStatistics extends DbInfo {
 	 */
 	public static Long totalDataBytes(final Table table) {
 		return total(table, ObjectStatistics::getDataBytes);
+	}
+
+	/**
+	 * Index size of a table including its partitions.
+	 *
+	 * @return bytes, or null when not known
+	 */
+	public static Long totalIndexBytes(final Table table) {
+		return total(table, ObjectStatistics::getIndexBytes);
+	}
+
+	/**
+	 * Allocated size of a table including its partitions.
+	 *
+	 * @return bytes, or null when not known
+	 */
+	public static Long totalAllocatedBytes(final Table table) {
+		return total(table, ObjectStatistics::getAllocatedBytes);
+	}
+
+	/**
+	 * LOB size of a table including its partitions.
+	 *
+	 * @return bytes, or null when not known
+	 */
+	public static Long totalLobBytes(final Table table) {
+		return total(table, ObjectStatistics::getLobBytes);
 	}
 
 	private static Long total(final Table table, final Function<ObjectStatistics, Long> getter) {
