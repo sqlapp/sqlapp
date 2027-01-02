@@ -82,7 +82,7 @@ when the environment variable is absent the extension test is skipped.
 
 | DuckDB | sqlapp model |
 |---|---|
-| Attached database (`duckdb_databases()`) | Catalog. The internal `system` and `temp` databases are excluded. |
+| Attached database (`duckdb_databases()`) | Catalog, with `path`, `database_type` and `readonly` as specifics. The internal `system` and `temp` databases are excluded. `ATTACH` is not generated: it lasts only as long as the connection, so run it yourself before the SQL of such a catalog. |
 | Schema | Schema. `information_schema` and `pg_catalog` are excluded. |
 | Table, view, column, index, sequence | Table, View, Column, Index, Sequence |
 | PRIMARY KEY / UNIQUE / CHECK / FOREIGN KEY | Constraints (DuckDB 1.1+) |

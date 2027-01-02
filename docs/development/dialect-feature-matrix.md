@@ -192,10 +192,10 @@ SQL Server User-defined type is `Partial` from 2008: two-query table-type metada
 | H2 | N/A | OK | N/A | OK | N/A | N/A |
 | HSQLDB | N/A | OK | N/A | N/A | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A |
-| DuckDB | N/A | N/A | N/A | ? | N/A | N/A |
+| DuckDB | N/A | N/A | N/A | Read | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
-`Note 1`: foreign servers, user mappings and foreign tables (FDW) are handled as [PostgreSQL schema objects](postgresql-schema-objects.md) instead of the `DbLink` model. `Note 2`: Db2 LUW federation has its own typed readers instead of the `DbLink` model. SQL Server and SAP ASE linked servers are read as public database links, and H2 linked tables as table links.
+`Note 1`: foreign servers, user mappings and foreign tables (FDW) are handled as [PostgreSQL schema objects](postgresql-schema-objects.md) instead of the `DbLink` model. `Note 2`: Db2 LUW federation has its own typed readers instead of the `DbLink` model. SQL Server and SAP ASE linked servers are read as public database links, and H2 linked tables as table links. A database that DuckDB attached is read as a `Catalog` with its path; `ATTACH` lasts only as long as the connection and is not generated.
 
 openGauss packages are supported in Oracle-compatible (`A`) databases. Specifications and bodies, including initialization blocks, are read from `gs_package` into complete CREATE statements in `definition` and recreated from them. See the [module scope and limitations](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated). This table is excluded from the summary counts, so this correction does not change them.
 

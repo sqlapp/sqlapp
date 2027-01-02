@@ -188,10 +188,10 @@ SQL Server User-defined type は 2008 以降で `Partial` です。テーブル�
 | H2 | N/A | OK | N/A | OK | N/A | N/A |
 | HSQLDB | N/A | OK | N/A | N/A | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A |
-| DuckDB | N/A | N/A | N/A | ? | N/A | N/A |
+| DuckDB | N/A | N/A | N/A | Read | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
-`Note 1`: 外部サーバー、ユーザーマッピング、外部テーブル（FDW）は `DbLink` モデルではなく [PostgreSQL スキーマオブジェクト](postgresql-schema-objects.md)として扱います。`Note 2`: Db2 LUW のフェデレーションは `DbLink` モデルではなく専用の型付きリーダーで扱います。SQL Server と SAP ASE のリンクサーバーは公開 DB リンクとして、H2 のリンク表はテーブルリンクとして読み取ります。
+`Note 1`: 外部サーバー、ユーザーマッピング、外部テーブル（FDW）は `DbLink` モデルではなく [PostgreSQL スキーマオブジェクト](postgresql-schema-objects.md)として扱います。`Note 2`: Db2 LUW のフェデレーションは `DbLink` モデルではなく専用の型付きリーダーで扱います。SQL Server と SAP ASE のリンクサーバーは公開 DB リンクとして、H2 のリンク表はテーブルリンクとして読み取ります。DuckDB の `ATTACH` したデータベースは、パスを持つ `Catalog` として読み取ります。`ATTACH` は接続中だけ有効なので、生成しません。
 
 openGauss のパッケージは Oracle 互換（`A`）データベースで対応しています。仕様と本体（初期化ブロックを含む）を `gs_package` から読み取り、完全な CREATE 文として `definition` に保持して再作成します。[モジュールの対応範囲と制限](../../sqlapp-core-opengauss/README.md#what-is-read-and-recreated)を参照してください。この表は集計対象外なので、今回の修正で集計値は変わりません。
 
