@@ -42,7 +42,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 41 | 1 | 0 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 25 | 0 | 15 | 10 | 0 |
+| Db2 for i | 26 | 0 | 14 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -296,7 +296,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
-| Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
+| Db2 for i | TODO | OK | OK | OK | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -318,6 +318,8 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | SQLite | OK | OK | OK | N/A | OK | OK | OK | OK |
 | DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | Access (MDB) | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A |
+
+Db2 for i 7.4–7.6 のステージング型 bulk upsert は、IBM i 専用プロバイダー、SESSION 一時表、共通の MERGE・トランザクション処理を使います。ジャーナル処理された対象表とトランザクション分離レベルが必要で、NC は実行前に拒否します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 の外部テスト2件で、型付きデータの挿入・更新、呼び出し元 rollback、重複・CHECK 違反、後片付け、明示的な BY DEFAULT identity キーを確認しました。7.4/7.6 は単体テストだけで、ネイティブ bulk insert と採番カウンターの自動再設定は未実装です。[対応範囲と使用例](../../sqlapp-core-db2-i/README.md#staging-bulk-upsert)を参照してください。
 
 `Note 3`: ClickHouse は `TablePublicationProvider` で 1 表ずつ置換します。ネイティブ bulk insert プロバイダーがない Dialect でも JDBC バッチは使えます。openGauss の bulk upsert と単一文の `SqlType.MERGE` は、どちらも `MERGE` を使います。SQLite の upsert には 3.24 以降が必要です。HiRDB の Transform は `VIEW`・`TABLE`・`INCREMENTAL` に対応し、ビューの置換には制限があります。Transform の詳細は [Transform 機能の Dialect 対応状況](transform-dialect-status.md)を参照してください。
 

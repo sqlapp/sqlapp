@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 41 | 1 | 0 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 25 | 0 | 15 | 10 | 0 |
+| Db2 for i | 26 | 0 | 14 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -296,7 +296,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
-| Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
+| Db2 for i | TODO | OK | OK | OK | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Aurora MySQL | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -318,6 +318,8 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | SQLite | OK | OK | OK | N/A | OK | OK | OK | OK |
 | DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | Access (MDB) | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A |
+
+Db2 for i 7.4–7.6 staging bulk upsert uses an IBM i-only provider, SESSION staging and the shared MERGE/transaction lifecycle. Journaled targets and transactional isolation are required; NC is rejected before execution. On 2027-01-02, two external tests on PUB400 IBM i 7.5 with jt400 21.0.7 verified typed insert/update, caller rollback, duplicate/CHECK failures, cleanup and explicit BY DEFAULT identity keys. 7.4/7.6 have unit tests only; native bulk insert and automatic key-counter synchronization remain unimplemented. See [scope and usage](../../sqlapp-core-db2-i/README.md#staging-bulk-upsert).
 
 `Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert and the single-statement `SqlType.MERGE` both use `MERGE`. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
 
