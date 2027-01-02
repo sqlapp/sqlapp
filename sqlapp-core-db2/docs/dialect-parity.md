@@ -318,7 +318,7 @@ Function paths are emitted before expression-index creation. As with other
 native expression bodies, callers must provide the intended schema context for
 unqualified references not resolved by the captured function path.
 
-PCTFREE/MINPCTUSED, reverse scans, compression, excluded null keys and index
+PCTFREE (from `fillFactor`), MINPCTUSED, reverse scans, compression, excluded null keys and index
 comments now participate in CREATE. Invalid numeric ranges and catalog flags
 fail explicitly. Prior readers retain their original query without TEXT/VIRTUAL.
 Statistical-view keys and specialized XML/text/other native index types require

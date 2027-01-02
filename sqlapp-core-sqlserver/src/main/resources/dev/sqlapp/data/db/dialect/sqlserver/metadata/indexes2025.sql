@@ -17,6 +17,7 @@ SELECT
   , i.is_unique_constraint
   , i.is_unique
   , i.fill_factor
+  , sz.data_length
   , i.is_padded AS pad_index
   , i.is_disabled
   , i.allow_row_locks
@@ -76,6 +77,14 @@ LEFT JOIN (
   FROM sys.json_index_paths
   GROUP BY object_id, index_id
 ) jp ON jp.object_id = i.object_id AND jp.index_id = i.index_id
+LEFT JOIN (
+  SELECT p.object_id, p.index_id, SUM(CAST(a.used_pages AS bigint)) * 8 * 1024 AS data_length
+  FROM sys.partitions p
+  INNER JOIN sys.allocation_units a
+    ON (a.container_id = CASE WHEN a.type IN (1, 3) THEN p.hobt_id ELSE p.partition_id END)
+  WHERE p.index_id > 1 -- a clustered index is the table itself
+  GROUP BY p.object_id, p.index_id
+) sz ON sz.object_id = i.object_id AND sz.index_id = i.index_id
 WHERE i.type IN (1, 2, 3, 4, 5, 6, 8, 9)
   AND i.is_unique_constraint = 0
   AND i.is_primary_key = 0

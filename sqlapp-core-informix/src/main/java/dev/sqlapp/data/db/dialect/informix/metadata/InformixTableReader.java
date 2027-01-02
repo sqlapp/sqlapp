@@ -202,6 +202,7 @@ public class InformixTableReader extends JdbcTableReader {
 				});
 			if (existing == null)
 				table.getConstraints().add(constraint);
+			constraint.getStatistics().setDataBytes(index.getStatistics().getDataBytes());
 			if (backing) {
 				if (index.getName().startsWith(" "))
 					index.setName("sqlapp_" + Integer.toUnsignedString(

@@ -36,7 +36,8 @@ class Db2ExpressionIndexSqlTest {
 	void xmlAndCloningRetainRawExpressionsRandomOrderAndPhysicalOptions() throws Exception {
 		Table table = table();
 		Index index = table.getIndexes().getFirst();
-		index.getSpecifics().putAll(Map.of("INDEXTYPE", "REG", "PCTFREE", "10", "MINPCTUSED", "20", "REVERSE_SCANS",
+		index.setFillFactor(90);
+		index.getSpecifics().putAll(Map.of("INDEXTYPE", "REG", "MINPCTUSED", "20", "REVERSE_SCANS",
 				"N", "COMPRESSION", "Y", "NULLKEYS", "N", "FUNC_PATH", "\"SYSIBM\",\"APP\""));
 		index.setCompression(true);
 		index.setRemarks("index's comment");
@@ -72,7 +73,7 @@ class Db2ExpressionIndexSqlTest {
 	@Test
 	void unsupportedOrdersVirtualKeysAndMalformedOptionsFailInsteadOfBecomingOrdinaryColumns() {
 		Index index = table().getIndexes().getFirst();
-		index.getSpecifics().put("PCTFREE", "100");
+		index.getSpecifics().put("MINPCTUSED", "100");
 		assertThrows(IllegalArgumentException.class, () -> sql(index));
 		index.getSpecifics().clear();
 		index.getColumns().getFirst().getSpecifics().put("DB2_VIRTUAL", "S");

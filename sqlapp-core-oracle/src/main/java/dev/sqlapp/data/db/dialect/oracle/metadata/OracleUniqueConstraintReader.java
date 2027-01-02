@@ -82,6 +82,9 @@ public class OracleUniqueConstraintReader extends UniqueConstraintReader {
 					c.setValidated(getString(rs, "VALIDATED") == null ? null : "VALIDATED".equals(getString(rs, "VALIDATED")));
 					setSpecifics(rs, "RELY", c);
 					setSpecifics(rs, "GENERATED", c);
+					c.setFillFactor(dev.sqlapp.data.schemas.properties.FillFactorProperty.ofPercentFree(
+							getInteger(rs, "INDEX_PCT_FREE"), OracleIndexReader.DEFAULT_PCT_FREE));
+					dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "DATA_LENGTH", c);
 					result.add(c);
 					colMap.put(schema_name, constraint_name, columnList);
 					map.put(schema_name, constraint_name, c);

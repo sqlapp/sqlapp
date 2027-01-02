@@ -38,6 +38,7 @@ import dev.sqlapp.data.schemas.properties.PartitioningProperty;
 import dev.sqlapp.data.schemas.properties.TableNameProperty;
 import dev.sqlapp.data.schemas.properties.UniqueProperty;
 import dev.sqlapp.data.schemas.properties.VectorDistanceTypeProperty;
+import dev.sqlapp.data.schemas.properties.FillFactorProperty;
 import dev.sqlapp.data.schemas.properties.NullsDistinctProperty;
 import dev.sqlapp.data.schemas.properties.VisibleProperty;
 import dev.sqlapp.data.schemas.properties.WhereProperty;
@@ -58,7 +59,7 @@ public final class Index extends AbstractSchemaObject<Index>
 		ReferenceColumnsProperty<Index>, IncludedColumnsProperty<Index>, CompressionProperty<Index>,
 		CompressionTypeProperty<Index>, IndexTypeProperty<Index>, PartitioningProperty<Index>, WhereProperty<Index>,
 		VectorDistanceTypeProperty<Index>, TableSpaceProperty<Index>, VisibleProperty<Index>,
-		NullsDistinctProperty<Index> {
+		NullsDistinctProperty<Index>, FillFactorProperty<Index> {
 	/** ユニーク */
 	private boolean unique = (Boolean) SchemaProperties.UNIQUE.getDefaultValue();
 	/** インデックスタイプ */
@@ -87,6 +88,8 @@ public final class Index extends AbstractSchemaObject<Index>
 	private boolean visible = (Boolean) SchemaProperties.VISIBLE.getDefaultValue();
 	/** Null treatment of a unique key; null means the database default */
 	private NullsDistinct nullsDistinct = null;
+	/** Percentage of a page filled at build; null means the database default */
+	private Integer fillFactor = null;
 
 	protected Index() {
 	}
@@ -135,6 +138,17 @@ public final class Index extends AbstractSchemaObject<Index>
 	@Override
 	public Index setVisible(final boolean visible) {
 		this.visible = visible;
+		return this;
+	}
+
+	@Override
+	public Integer getFillFactor() {
+		return fillFactor;
+	}
+
+	@Override
+	public Index setFillFactor(final Integer fillFactor) {
+		this.fillFactor = FillFactorProperty.check(fillFactor);
 		return this;
 	}
 
@@ -264,6 +278,9 @@ public final class Index extends AbstractSchemaObject<Index>
 		if (!equals(SchemaProperties.NULLS_DISTINCT, val, equalsHandler)) {
 			return false;
 		}
+		if (!equals(SchemaProperties.FILL_FACTOR, val, equalsHandler)) {
+			return false;
+		}
 		if (!equals(SchemaProperties.COMPRESSION, val, equalsHandler)) {
 			return false;
 		}
@@ -312,6 +329,7 @@ public final class Index extends AbstractSchemaObject<Index>
 		builder.add(SchemaProperties.ENABLED, this.isEnabled());
 		builder.add(SchemaProperties.VISIBLE, this.isVisible());
 		builder.add(SchemaProperties.NULLS_DISTINCT, this.getNullsDistinct());
+		builder.add(SchemaProperties.FILL_FACTOR, this.getFillFactor());
 		builder.add(SchemaProperties.COMPRESSION, this.isCompression());
 		builder.add(SchemaProperties.COMPRESSION_TYPE, this.getCompressionType());
 		builder.add(SchemaProperties.TABLE_SPACE_NAME, this.getTableSpaceName());
@@ -469,6 +487,7 @@ public final class Index extends AbstractSchemaObject<Index>
 			stax.writeAttribute(SchemaProperties.VISIBLE.getLabel(), this.isVisible());
 		}
 		stax.writeAttribute(SchemaProperties.NULLS_DISTINCT.getLabel(), this.getNullsDistinct());
+		stax.writeAttribute(SchemaProperties.FILL_FACTOR.getLabel(), this.getFillFactor());
 	}
 
 	@Override

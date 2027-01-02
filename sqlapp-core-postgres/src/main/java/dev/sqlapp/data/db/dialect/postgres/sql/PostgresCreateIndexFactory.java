@@ -105,7 +105,10 @@ public class PostgresCreateIndexFactory extends AbstractCreateIndexFactory<Postg
 		if (options != null) {
 			if (options.isBlank())
 				throw new IllegalArgumentException("Empty PostgreSQL index options");
-			builder.space()._add("WITH (")._add(options)._add(")");
+			builder.space()._add("WITH (");
+			if (obj.getFillFactor() != null)
+				builder._add("fillfactor = ")._add(obj.getFillFactor())._add(", ");
+			builder._add(options)._add(")");
 			return;
 		}
 		Map<String, String> map = createIndexWithOption(obj, table);
@@ -127,12 +130,11 @@ public class PostgresCreateIndexFactory extends AbstractCreateIndexFactory<Postg
 	protected Map<String, String> createIndexWithOption(final Index obj, final Table table) {
 		final Map<String, String> map = CommonUtils.linkedMap();
 		String key = PostgresIndexOptions.FILLFACTOR.toString();
-		String val = obj.getSpecifics().get(key);
-		if (val != null) {
-			map.put(key, val);
+		if (obj.getFillFactor() != null) {
+			map.put(key, obj.getFillFactor().toString());
 		}
 		key = PostgresIndexOptions.BUFFERING.toString();
-		val = obj.getSpecifics().get(key);
+		String val = obj.getSpecifics().get(key);
 		if (val != null) {
 			map.put(key, val);
 		}

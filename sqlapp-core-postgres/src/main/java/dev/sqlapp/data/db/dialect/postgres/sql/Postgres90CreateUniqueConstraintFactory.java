@@ -8,6 +8,7 @@ import dev.sqlapp.data.schemas.UniqueConstraint;
 public class Postgres90CreateUniqueConstraintFactory extends PostgresCreateUniqueConstraintFactory {
 	@Override
 	protected void addDeferrability(UniqueConstraint constraint, PostgresSqlBuilder builder) {
+		PostgresConstraintOptions.appendFillFactor(constraint, builder);
 		PostgresConstraintOptions.appendDeferrability(constraint, builder);
 	}
 }

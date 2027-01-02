@@ -297,12 +297,8 @@ public class SqlServerCreateIndexFactory extends AbstractCreateIndexFactory<SqlS
 				legacy.add("PAD_INDEX");
 		}
 		String fill = options.get("FILLFACTOR");
-		if (fill != null) {
-			int percent = Integer.parseInt(fill);
-			if (percent < 0 || percent > 100)
-				throw new IllegalArgumentException("FILLFACTOR must be between 0 and 100: " + fill);
-			legacy.add("FILLFACTOR = " + percent);
-		}
+		if (fill != null)
+			legacy.add("FILLFACTOR = " + fill);
 		for (String key : java.util.List.of("ALLOW_ROW_LOCKS", "ALLOW_PAGE_LOCKS")) {
 			if (options.containsKey(key))
 				throw new IllegalArgumentException(key + " requires SQL Server 2005 or later");
@@ -318,15 +314,8 @@ public class SqlServerCreateIndexFactory extends AbstractCreateIndexFactory<SqlS
 		if (val != null) {
 			map.put(key, val);
 		}
-		key = SqlServer2000IndexReader.FILL_FACTOR;
-		val = obj.getSpecifics().get(key);
-		if (val != null) {
-			map.put(SqlServerIndexOptions.FILLFACTOR.toString(), val);
-		} else {
-			val = obj.getSpecifics().get(SqlServerIndexOptions.FILLFACTOR.toString());
-			if (val != null) {
-				map.put(SqlServerIndexOptions.FILLFACTOR.toString(), val);
-			}
+		if (obj.getFillFactor() != null) {
+			map.put(SqlServerIndexOptions.FILLFACTOR.toString(), obj.getFillFactor().toString());
 		}
 		key = SqlServerIndexOptions.ALLOW_ROW_LOCKS.toString();
 		val = obj.getSpecifics().get(key);

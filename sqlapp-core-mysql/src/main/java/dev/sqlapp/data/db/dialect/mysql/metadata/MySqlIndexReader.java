@@ -104,7 +104,27 @@ public class MySqlIndexReader extends IndexReader {
 				referenceColumn.setLength(subPart);
 			}
 		});
+		readSizes(connection, context, result);
 		return result;
+	}
+
+	private void readSizes(final Connection connection, final ParametersContext context,
+			final List<Index> objects) {
+		if (objects.isEmpty()) {
+			return;
+		}
+		final java.util.Map<List<String>, Long> sizes = new java.util.HashMap<>();
+		MySqlIndexSizes.read(() -> execute(connection, getSqlNodeCache().getString("indexSizes.sql"), context,
+				new ResultSetNextHandler() {
+					@Override
+					public void handleResultSetNext(ExResultSet rs) throws SQLException {
+						MySqlIndexSizes.add(sizes, rs.getString("database_name"), rs.getString("table_name"),
+								rs.getString("index_name"), rs.getLong("data_length"));
+					}
+				}), logger::debug);
+		// The primary key of InnoDB is the table itself.
+		objects.stream().filter(index -> !"PRIMARY".equals(index.getName())).forEach(index -> index.getStatistics()
+				.setDataBytes(sizes.get(List.of(index.getSchemaName(), index.getTableName(), index.getName()))));
 	}
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {

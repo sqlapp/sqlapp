@@ -113,6 +113,8 @@ public class Db2HostCreateIndexFactory extends CreateIndexFactory {
 			builder._add(" NOT PARTITIONED");
 		if (cluster)
 			builder._add(" CLUSTER");
+		if (index.getFillFactor() != null && platform == Platform.ZOS)
+			builder._add(" PCTFREE ")._add(100 - index.getFillFactor());
 	}
 
 	private void key(ReferenceColumn column, AbstractSqlBuilder<?> builder) {

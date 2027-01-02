@@ -27,7 +27,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.datatype.DataType;
-import dev.sqlapp.data.db.dialect.sqlserver.metadata.SqlServer2000IndexReader;
 import dev.sqlapp.data.db.dialect.sqlserver.util.SqlServerIndexOptions;
 import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
@@ -57,7 +56,7 @@ public class SqlServerCreateIndexFactoryTest extends AbstractSqlServer11SqlFacto
 		table.getIndexes().add("IDX_tableA1", table.getColumns().get("colC")).getColumns().get(0).setOrder(Order.Desc);
 		final Index index = table.getIndexes().get("IDX_tableA1");
 		index.setWhere("colC>1");
-		index.getSpecifics().put(SqlServer2000IndexReader.FILL_FACTOR, "40");
+		index.setFillFactor(40);
 		index.getSpecifics().put(SqlServerIndexOptions.PAD_INDEX.toString(), "ON");
 		index.getSpecifics().put(SqlServerIndexOptions.ALLOW_ROW_LOCKS.toString(), "ON");
 		index.getSpecifics().put(SqlServerIndexOptions.ALLOW_PAGE_LOCKS.toString(), "ON");

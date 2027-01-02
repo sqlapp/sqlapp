@@ -158,15 +158,13 @@ final class HiRDBPhysicalSupport {
 	}
 
 	static void validateIndex(Map<String, String> values) {
-		if (values.get("hirdb.FREE_AREA") != null)
-			percentage(values.get("hirdb.FREE_AREA"), 99, "hirdb.FREE_AREA");
 		if (values.get("hirdb.SPLIT_OPT") != null && !"U".equals(values.get("hirdb.SPLIT_OPT")))
 			throw new IllegalArgumentException("hirdb.SPLIT_OPT must be U (UNBALANCED SPLIT)");
 	}
 
-	static void addIndexOptions(Map<String, String> values, AbstractSqlBuilder<?> builder) {
-		if (values.get("hirdb.FREE_AREA") != null)
-			builder._add(" PCTFREE=")._add(values.get("hirdb.FREE_AREA"));
+	static void addIndexOptions(Integer fillFactor, Map<String, String> values, AbstractSqlBuilder<?> builder) {
+		if (fillFactor != null)
+			builder._add(" PCTFREE=")._add(100 - fillFactor);
 		if (values.get("hirdb.SPLIT_OPT") != null)
 			builder._add(" UNBALANCED SPLIT");
 	}

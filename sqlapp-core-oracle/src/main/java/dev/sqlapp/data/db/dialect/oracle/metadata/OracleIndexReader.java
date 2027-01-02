@@ -40,6 +40,7 @@ import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.PartitioningType;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.data.schemas.SubPartition;
+import dev.sqlapp.data.schemas.properties.FillFactorProperty;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
@@ -52,6 +53,8 @@ import dev.sqlapp.util.DoubleKeyMap;
  * 
  */
 public class OracleIndexReader extends IndexReader {
+	/** PCTFREE of an index created without the clause. */
+	static final int DEFAULT_PCT_FREE = 10;
 
 	public OracleIndexReader(Dialect dialect) {
 		super(dialect);
@@ -99,8 +102,12 @@ public class OracleIndexReader extends IndexReader {
 						index.setUnique(false);
 					}
 					for (String key : OracleUtils.getTableStatisticsKeys()) {
-						setSpecifics(rs, key, index);
+						if (!PCT_FREE.equalsIgnoreCase(key))
+							setSpecifics(rs, key, index);
 					}
+					if (!"DOMAIN".equals(indexType) && !"FUNCTION-BASED DOMAIN".equals(indexType))
+						index.setFillFactor(FillFactorProperty.ofPercentFree(getInteger(rs, PCT_FREE),
+								DEFAULT_PCT_FREE));
 					String partitioned = getString(rs, PARTTITIONED_KEY);
 					if ("YES".equalsIgnoreCase(partitioned)) {
 						index.getSpecifics().put(PARTTITIONED_KEY, Boolean.TRUE.toString());
@@ -120,6 +127,7 @@ public class OracleIndexReader extends IndexReader {
 					//
 					setStatistics(rs, "BLEVEL", index);
 					setStatistics(rs, "LEAF_BLOCKS", index);
+					dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "DATA_LENGTH", index);
 					//
 					map.put(schema_name, name, index);
 					result.add(index);
@@ -212,6 +220,11 @@ public class OracleIndexReader extends IndexReader {
 					if (!"NONE".equalsIgnoreCase(subType))
 						info.setSubPartitioningType(subType);
 					index.setPartitioning(info);
+					// ALL_INDEXES has no PCT_FREE of a partitioned index.
+					if (index.getIndexType() != dev.sqlapp.data.schemas.IndexType.Domain
+							&& index.getIndexType() != dev.sqlapp.data.schemas.IndexType.FunctionDomain)
+						index.setFillFactor(FillFactorProperty.ofPercentFree(getInteger(rs, "DEF_PCT_FREE"),
+								DEFAULT_PCT_FREE));
 				}
 				addIndexPartition(rs, index.getPartitioning());
 			}

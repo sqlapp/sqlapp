@@ -453,6 +453,9 @@ boolean first=true;
 								@if{_prefix.nullsDistinctCount>0}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("NullsDistinct")}>@{getMessage("NullsDistinct")}</th>
 								@end{}
+								@if{_prefix.fillFactorCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("FillFactor")}>@{getMessage("FillFactor")}</th>
+								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Order")}>@{getMessage("Order")}</th>
 								@if{_prefix.includedColumnsCount>0}
@@ -489,6 +492,9 @@ boolean first=true;
 								@end{}
 								@if{_prefix.nullsDistinctCount>0}
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("NullsDistinct")}>@{escape(index.?nullsDistinct.?displayName)}</td>
+								@end{}
+								@if{_prefix.fillFactorCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("FillFactor")}>@{index.fillFactor}</td>
 								@end{}
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>

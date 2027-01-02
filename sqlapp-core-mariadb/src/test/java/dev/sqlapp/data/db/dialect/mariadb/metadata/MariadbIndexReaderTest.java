@@ -31,6 +31,8 @@ class MariadbIndexReaderTest {
 		@Override
 		protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
 			queries++;
+			if (n.toString().contains("innodb_index_stats"))
+				return null;
 			try {
 				for (String table : List.of("orders", "archive")) {
 					for (int position = 1; position <= 2; position++) {
@@ -76,10 +78,10 @@ class MariadbIndexReaderTest {
 	}
 
 	@Test
-	void ignoredCompositeIndexesRoundTripInOneQuery() throws Exception {
+	void ignoredCompositeIndexesRoundTripInOneQueryBesideTheSizes() throws Exception {
 		var reader = new Reader(8, "YES");
 		var indexes = reader.read();
-		assertEquals(1, reader.queries);
+		assertEquals(2, reader.queries);
 		assertEquals(2, indexes.size());
 		assertNotEquals(indexes.get(0).getTableName(), indexes.get(1).getTableName());
 		for (Index index : indexes) {
@@ -108,7 +110,7 @@ class MariadbIndexReaderTest {
 	void absentLegacyIgnoredColumnAndExplicitNoKeepIndexEnabled() {
 		for (Reader reader : List.of(new Reader(5, null), new Reader(6, "NO"))) {
 			assertTrue(reader.read().stream().allMatch(Index::isEnabled));
-			assertEquals(1, reader.queries);
+			assertEquals(2, reader.queries);
 		}
 	}
 }

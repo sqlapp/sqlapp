@@ -1076,8 +1076,8 @@ class HiRDBObjectsIntegrationTest {
 			f.create(f.sql(t, SqlType.CREATE), f.sql(t, SqlType.DROP));
 			var ix = new Index("SQLAPP_HIRDB_BTREE_EXPLICIT_IX").setIndexType(IndexType.BTree);
 			ix.getColumns().add("V");
-			ix.getSpecifics()
-					.putAll(Map.of("hirdb.EXCEPT_VALUES", "Y", "hirdb.N_EXCEPT_VALUES", "1", "hirdb.FREE_AREA", "10"));
+			ix.getSpecifics().putAll(Map.of("hirdb.EXCEPT_VALUES", "Y", "hirdb.N_EXCEPT_VALUES", "1"));
+			ix.setFillFactor(90);
 			t.getIndexes().add(ix);
 			f.execute(f.sql(ix, SqlType.CREATE));
 			f.execute("INSERT INTO " + f.name("BTREE_EXPLICIT") + " VALUES(1,NULL)");
@@ -3459,14 +3459,14 @@ class HiRDBObjectsIntegrationTest {
 			var index = new Index("SQLAPP_HIRDB_PHY_IX").setUnique(true);
 			index.getColumns().add("ID");
 			table.getIndexes().add(index);
-			index.getSpecifics().put("hirdb.FREE_AREA", "17");
+			index.setFillFactor(83);
 			index.getSpecifics().put("hirdb.SPLIT_OPT", "U");
 			f.execute(f.sql(index, SqlType.CREATE));
 			var reader = f.dialect.getCatalogReader().getSchemaReader().getTableReader();
 			reader.setSchemaName(f.schema);
 			reader.setObjectName(table.getName());
 			var loaded = reader.getAllFull(f.connection).getFirst().getIndexes().get(index.getName());
-			assertEquals("17", loaded.getSpecifics().get("hirdb.FREE_AREA"));
+			assertEquals(83, loaded.getFillFactor());
 			assertEquals("U", loaded.getSpecifics().get("hirdb.SPLIT_OPT"));
 			f.connection.rollback();
 			f.execute(f.sql(loaded, SqlType.DROP));
@@ -3898,7 +3898,7 @@ class HiRDBObjectsIntegrationTest {
 					var index = new Index("CLUSTER").setIndexType(IndexType.Clustered);
 					index.getColumns().add("ID");
 					index.getColumns().add("V");
-					index.getSpecifics().put("hirdb.FREE_AREA", "23");
+					index.setFillFactor(77);
 					index.getSpecifics().put("hirdb.SPLIT_OPT", "U");
 					table.getIndexes().add(index);
 				} else {
@@ -3907,7 +3907,7 @@ class HiRDBObjectsIntegrationTest {
 					primary.getColumns().add("V");
 					if (mode.equals("PCLS"))
 						primary.setIndexType(IndexType.Clustered);
-					primary.getSpecifics().put("hirdb.FREE_AREA", "23");
+					primary.setFillFactor(77);
 					primary.getSpecifics().put("hirdb.SPLIT_OPT", "U");
 					table.getConstraints().add(primary);
 				}
@@ -3918,7 +3918,8 @@ class HiRDBObjectsIntegrationTest {
 				var actual = reader.getAllFull(f.connection).getFirst();
 				var options = mode.equals("CLS") ? actual.getIndexes().getFirst().getSpecifics()
 						: actual.getConstraints().getPrimaryKeyConstraint().getSpecifics();
-				assertEquals("23", options.get("hirdb.FREE_AREA"));
+				assertEquals(77, mode.equals("CLS") ? actual.getIndexes().getFirst().getFillFactor()
+						: actual.getConstraints().getPrimaryKeyConstraint().getFillFactor());
 				assertEquals("U", options.get("hirdb.SPLIT_OPT"));
 				f.connection.rollback();
 				f.execute(f.sql(table, SqlType.DROP));

@@ -26,6 +26,7 @@ SELECT
 , CASE INDEXPROPERTY(SI.id, SI.name, 'IsAutoStatistics') WHEN 0 THEN 1 ELSE 0 END
   AS statistics_norecompute
 , INDEXPROPERTY(SI.id, SI.name, 'IndexFillFactor') AS fill_factor
+, CASE WHEN si.indid > 1 THEN CAST(si.used AS bigint) * 8 * 1024 END AS data_length --indid 1 is the table itself
 , INDEXKEY_PROPERTY(SI.id, SI.indid, c.colid, 'IsDescending') AS is_descending
 , sfg.groupname AS file_group_name
 FROM sysobjects so

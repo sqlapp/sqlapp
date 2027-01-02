@@ -89,7 +89,10 @@ public class Db2IndexReader extends IndexReader {
 						setSpecifics(rs, "FUNC_PATH", index);
 						setSpecifics(rs, "NULLKEYS", index);
 					}
-					setSpecifics(rs, "PCTFREE", index);
+					// -1 is an index created without the clause.
+					index.setFillFactor(
+							dev.sqlapp.data.schemas.properties.FillFactorProperty.ofPercentFree(getInteger(rs, "PCTFREE"), -1));
+					dev.sqlapp.data.schemas.Statistics.DATA_LENGTH.setValue(rs, "DATA_LENGTH", index);
 					//
 					setSpecifics(rs, "MINPCTUSED", index);
 					setSpecifics(rs, "REVERSE_SCANS", index);

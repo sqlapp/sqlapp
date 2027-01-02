@@ -35,6 +35,11 @@ final class OracleConstraintState {
 			throw new IllegalArgumentException("Invalid constraint RELY: " + constraint.getName());
 		if (rely != null)
 			builder.space()._add(rely);
+		if (constraint instanceof dev.sqlapp.data.schemas.UniqueConstraint unique && unique.getFillFactor() != null
+				&& !Boolean.FALSE.equals(constraint.getEnforced())) {
+			builder.space()._add("USING INDEX");
+			OracleIndexRebuildOptions.percentFree(unique.getFillFactor(), builder);
+		}
 		if (constraint.getEnforced() != null || validated != null)
 			builder.space()._add(!Boolean.FALSE.equals(constraint.getEnforced()) ? "ENABLE" : "DISABLE");
 		if (validated != null)

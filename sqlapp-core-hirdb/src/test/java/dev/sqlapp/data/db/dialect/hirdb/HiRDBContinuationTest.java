@@ -183,13 +183,10 @@ class HiRDBContinuationTest {
 		index.getColumns().add("ID");
 		table.getIndexes().add(index);
 		var registry = dialect.createSqlFactoryRegistry();
-		index.getSpecifics().put("hirdb.FREE_AREA", "17");
+		index.setFillFactor(83);
 		index.getSpecifics().put("hirdb.SPLIT_OPT", "U");
 		assertTrue(registry.createSql(index, SqlType.CREATE).getFirst().getSqlText()
 				.endsWith("PCTFREE=17 UNBALANCED SPLIT"));
-		index.getSpecifics().put("hirdb.FREE_AREA", "17;DROP TABLE T");
-		assertThrows(IllegalArgumentException.class, () -> registry.createSql(index, SqlType.CREATE));
-		index.getSpecifics().put("hirdb.FREE_AREA", "17");
 		index.setIndexType(IndexType.Xml);
 		assertThrows(UnsupportedOperationException.class, () -> registry.createSql(index, SqlType.CREATE));
 	}

@@ -9,6 +9,11 @@ SELECT
 , CASE WHEN si.indid = 1 OR (si.status2 & 512) = 512 THEN 1 ELSE 2 END AS type
 , 0 AS is_disabled
 , si.fill_factor AS fill_factor
+/*if isNotEmpty(usedPages)*/
+, convert(bigint, CASE WHEN si.indid = 1
+    THEN used_pages(db_id(), so.id, 1) - used_pages(db_id(), so.id, 0)
+    ELSE used_pages(db_id(), so.id, si.indid) END) * @@maxpagesize AS data_length
+/*end*/
 , NULL AS pad_index
 , NULL AS allow_row_locks
 , NULL AS allow_page_locks

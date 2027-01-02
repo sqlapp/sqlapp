@@ -66,7 +66,7 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 			return;
 		}
 		if (index.getIndexType() != null && index.getIndexType() != IndexType.BTree
-				&& (index.getSpecifics().containsKey("hirdb.FREE_AREA")
+				&& (index.getFillFactor() != null
 						|| index.getSpecifics().containsKey("hirdb.SPLIT_OPT")))
 			throw new UnsupportedOperationException(
 					"HiRDB physical options are implemented only for basic B-tree indexes");
@@ -140,7 +140,7 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 		} else
 			super.addCreateObject(index, builder);
 		HiRDBIndexPlacementSupport.append(index, builder);
-		HiRDBPhysicalSupport.addIndexOptions(index.getSpecifics(), builder);
+		HiRDBPhysicalSupport.addIndexOptions(index.getFillFactor(), index.getSpecifics(), builder);
 		if ("Y".equals(exceptValues)) {
 			builder._add(" EXCEPT VALUES (");
 			for (int i = 0; i < index.getColumns().size(); i++)
@@ -185,7 +185,7 @@ public class HiRDBCreateIndexFactory extends CreateIndexFactory {
 		if ("Y".equals(tag) && !index.isUnique())
 			builder._add("USING UNIQUE TAG ");
 		builder._add("FROM '")._add(path.replace("'", "''"))._add("' AS ")._add(normalized);
-		HiRDBPhysicalSupport.addIndexOptions(index.getSpecifics(), builder);
+		HiRDBPhysicalSupport.addIndexOptions(index.getFillFactor(), index.getSpecifics(), builder);
 	}
 
 	private static String partialType(String type) {

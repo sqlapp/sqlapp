@@ -5856,6 +5856,36 @@ public enum SchemaProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
+	FILL_FACTOR() {
+		@Override
+		public final Class<?> getPropertyClass() {
+			return FillFactorProperty.class;
+		}
+
+		@Override
+		public Class<?> getValueClass() {
+			return Integer.class;
+		}
+
+		@Override
+		public boolean isInstanceof(final Object obj) {
+			return obj instanceof FillFactorProperty;
+		}
+
+		@Override
+		protected final boolean setValueInternal(final Object obj, final Object value) {
+			((FillFactorProperty<?>) obj).setFillFactor(toInteger(value));
+			return true;
+		}
+
+		@Override
+		public Integer getValue(final Object obj) {
+			if (isGetterInstanceof(obj)) {
+				return ((FillFactorProperty<?>) obj).getFillFactor();
+			}
+			return null;
+		}
+	},
 	NULLS_DISTINCT() {
 		@Override
 		public final Class<?> getPropertyClass() {

@@ -15,7 +15,16 @@ final class OracleIndexRebuildOptions {
 
 	static boolean physicalChange(Index before, Index after) {
 		return !Objects.equals(before.getTableSpaceName(), after.getTableSpaceName())
-				|| compressionChange(before, after);
+				|| fillFactorChange(before, after) || compressionChange(before, after);
+	}
+
+	static boolean fillFactorChange(Index before, Index after) {
+		return !Objects.equals(before.getFillFactor(), after.getFillFactor());
+	}
+
+	/** Oracle configures the free space; an index without a value uses PCTFREE 10. */
+	static void percentFree(Integer fillFactor, OracleSqlBuilder builder) {
+		builder.space()._add("PCTFREE")._add(" ")._add(fillFactor == null ? 10 : 100 - fillFactor);
 	}
 
 	static boolean compressionChange(Index before, Index after) {

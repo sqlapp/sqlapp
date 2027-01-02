@@ -54,6 +54,7 @@ public class InformixCreateIndexFactory extends AbstractCreateIndexFactory<Abstr
 			if (owner != null || parameters != null)
 				throw new IllegalArgumentException(
 						"Informix access-method parameters/owner require a method name: " + index.getName());
+			addFillFactor(index, builder);
 			addStorage(index, builder);
 			addMode(index, builder);
 			return;
@@ -67,8 +68,14 @@ public class InformixCreateIndexFactory extends AbstractCreateIndexFactory<Abstr
 		builder.name(method);
 		if (parameters != null && !parameters.isBlank())
 			builder.space()._add('(')._add(parameters)._add(')');
+		addFillFactor(index, builder);
 		addStorage(index, builder);
 		addMode(index, builder);
+	}
+
+	private void addFillFactor(final Index index, final AbstractSqlBuilder<?> builder) {
+		if (index.getFillFactor() != null)
+			builder.space()._add("FILLFACTOR ")._add(index.getFillFactor());
 	}
 
 	private void addStorage(final Index index, final AbstractSqlBuilder<?> builder) {

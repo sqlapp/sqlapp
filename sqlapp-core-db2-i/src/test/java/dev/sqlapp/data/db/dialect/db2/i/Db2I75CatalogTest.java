@@ -87,6 +87,7 @@ class Db2I75CatalogTest {
 				.map(op -> op.getSqlText()).reduce("", (a, b) -> a + "\n" + b);
 		assertTrue(sql.contains("CHECK"), sql);
 		assertTrue(sql.contains("CREATE INDEX \"IXOWNER\".\"IX\""), sql);
+		assertEquals(8192L, table.getIndexes().get(0).getStatistics().getDataBytes());
 		assertTrue(sql.contains("DESC") || sql.contains("Desc"), sql);
 	}
 
@@ -132,6 +133,7 @@ class Db2I75CatalogTest {
 				return rows(List.of(row("SCHEMA_NAME", "APP", "TABLE_NAME", "T", "INDEX_SCHEMA", "IXOWNER",
 						"INDEX_NAME", "IX", "KEY_COUNT", mode.equals("missing-key") ? 2 : 1, "KEY_POSITION", 1,
 						"UNIQUE_FLAG", "N", "COLUMN_NAME", "B", "COLUMN_ORDER", "D", "REMARKS", null,
+						"DATA_LENGTH", 8192L,
 						"UNSUPPORTED_INDEX", mode.equals("unsupported-index") ? "EXPRESSION" : "")));
 			if (sql.contains("host:checks"))
 				return rows(List.of(row("SCHEMA_NAME", "APP", "TABLE_NAME", "T", "CONSTRAINT_NAME", "IX", "CHECK_TEXT",

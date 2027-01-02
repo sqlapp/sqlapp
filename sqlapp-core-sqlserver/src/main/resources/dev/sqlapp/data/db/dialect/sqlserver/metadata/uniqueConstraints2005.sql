@@ -18,6 +18,7 @@ SELECT
   , i.allow_row_locks
   , i.allow_page_locks
   , i.fill_factor
+  , sz.data_length
   , i.ignore_dup_key
   , i.is_disabled
   , ic.is_descending_key
@@ -45,6 +46,14 @@ LEFT OUTER JOIN sys.stats st
   AND i.object_id=st.object_id)
 LEFT OUTER JOIN sys.data_spaces AS ds 
   ON (i.data_space_id=ds.data_space_id) 
+LEFT JOIN (
+  SELECT p.object_id, p.index_id, SUM(CAST(a.used_pages AS bigint)) * 8 * 1024 AS data_length
+  FROM sys.partitions p
+  INNER JOIN sys.allocation_units a
+    ON (a.container_id = CASE WHEN a.type IN (1, 3) THEN p.hobt_id ELSE p.partition_id END)
+  WHERE p.index_id > 1 -- a clustered index is the table itself
+  GROUP BY p.object_id, p.index_id
+) sz ON sz.object_id = i.object_id AND sz.index_id = i.index_id
 WHERE 1=1
   /*if isNotEmpty(schemaName) */
   AND s.name IN /*schemaName;type=NVARCHAR*/('%')

@@ -90,6 +90,20 @@ Export Schema XML again if it contains one of these values; the old forms are no
   and `type` of SQL Server files. A changed threshold is now reported as a difference. MySQL
   no longer repeats `ROW_FORMAT` in the statistics.
 
+## Index fill factor
+
+The fill factor of an index or unique constraint is the property `fillFactor`. Export Schema XML
+again if it contains one of these specifics of an index or key; they are no longer used:
+
+- `fillfactor` of PostgreSQL, which was also part of the specific `OPTIONS`
+- `FILLFACTOR` and `fill_factor` of SQL Server, `fill_factor` of SAP ASE
+- `PCT_FREE` of Oracle, `PCTFREE` of Db2 LUW and `hirdb.FREE_AREA` of HiRDB. These are free
+  space: `PCTFREE` 20 is now `fillFactor="80"`.
+- `BTREE_FILL_FACTOR` of SAP HANA
+
+The values of tables do not change. CREATE statements of Oracle, SAP ASE and SAP HANA now contain
+the fill factor, and Oracle rebuilds an index whose fill factor differs.
+
 ## SQL Server linked servers
 
 From 2005, PublicDbLink metadata now excludes local/legacy remote server entries

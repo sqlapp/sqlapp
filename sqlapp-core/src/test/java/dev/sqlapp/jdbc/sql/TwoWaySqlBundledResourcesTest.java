@@ -200,6 +200,7 @@ class TwoWaySqlBundledResourcesTest {
 		context.put("id", List.of(1));
 		context.put("indexName", List.of("IDX_A"));
 		context.put("indexNames", List.of("IDX_A"));
+		context.put("indexSize", "true");
 		context.put("maskName", List.of("MASK_A"));
 		context.put("mvewLogName", List.of("MVL_A"));
 		context.put("materializedViewName", List.of("MV_A"));
@@ -231,6 +232,7 @@ class TwoWaySqlBundledResourcesTest {
 		context.put("tableSpaceName", List.of("TS_A"));
 		context.put("triggerName", List.of("TRG_A"));
 		context.put("typeId", 1L);
+		context.put("usedPages", "true");
 		context.put("typeName", List.of("TYPE_A"));
 		context.put("userName", List.of("USR_A"));
 		context.put("viewName", List.of("VW_A"));

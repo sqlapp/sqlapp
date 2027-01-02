@@ -36,6 +36,8 @@ class MariadbPeriodKeyFilterTest {
 
 		@Override
 		protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+			if (n.toString().contains("innodb_index_stats"))
+				return null;
 			queries++;
 			boolean periods = n.eval(p).getSql().contains("KEY_PERIOD_USAGE");
 			try {

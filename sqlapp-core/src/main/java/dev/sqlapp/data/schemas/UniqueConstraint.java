@@ -28,6 +28,7 @@ import java.util.function.Supplier;
 import javax.xml.stream.XMLStreamException;
 
 import dev.sqlapp.data.schemas.properties.IndexTypeProperty;
+import dev.sqlapp.data.schemas.properties.FillFactorProperty;
 import dev.sqlapp.data.schemas.properties.NullsDistinctProperty;
 import dev.sqlapp.data.schemas.properties.PrimaryKeyProperty;
 import dev.sqlapp.data.schemas.properties.VisibleProperty;
@@ -48,7 +49,7 @@ public final class UniqueConstraint extends Constraint
 		implements PrimaryKeyProperty<UniqueConstraint>, IndexProperty<UniqueConstraint>,
 		ReferenceColumnsProperty<UniqueConstraint>, IndexTypeProperty<UniqueConstraint>,
 		dev.sqlapp.data.schemas.properties.IncludedColumnsProperty<UniqueConstraint>,
-		VisibleProperty<UniqueConstraint>, NullsDistinctProperty<UniqueConstraint> {
+		VisibleProperty<UniqueConstraint>, NullsDistinctProperty<UniqueConstraint>, FillFactorProperty<UniqueConstraint> {
 
 	@SuppressWarnings("unused")
 	private final Index index = new Index();
@@ -58,6 +59,8 @@ public final class UniqueConstraint extends Constraint
 	private boolean visible = (Boolean) SchemaProperties.VISIBLE.getDefaultValue();
 	/** Null treatment of a unique key; null means the database default */
 	private NullsDistinct nullsDistinct = null;
+	/** Percentage of a page filled at build; null means the database default */
+	private Integer fillFactor = null;
 	/** プライマリキー制約名 */
 	protected static final String PRIMARY_KEY_CONSTRAINT = SchemaProperties.PRIMARY_KEY.getLabel() + "Constraint";
 
@@ -169,6 +172,17 @@ public final class UniqueConstraint extends Constraint
 	}
 
 	@Override
+	public Integer getFillFactor() {
+		return fillFactor;
+	}
+
+	@Override
+	public UniqueConstraint setFillFactor(final Integer fillFactor) {
+		this.fillFactor = FillFactorProperty.check(fillFactor);
+		return this;
+	}
+
+	@Override
 	public NullsDistinct getNullsDistinct() {
 		return nullsDistinct;
 	}
@@ -225,6 +239,7 @@ public final class UniqueConstraint extends Constraint
 		builder.add(SchemaProperties.INDEX_TYPE, this.getIndexType());
 		builder.add(SchemaProperties.VISIBLE, this.isVisible());
 		builder.add(SchemaProperties.NULLS_DISTINCT, this.getNullsDistinct());
+		builder.add(SchemaProperties.FILL_FACTOR, this.getFillFactor());
 		super.toStringDetail(builder);
 	}
 
@@ -269,6 +284,7 @@ public final class UniqueConstraint extends Constraint
 			stax.writeAttribute(SchemaProperties.VISIBLE.getLabel(), this.isVisible());
 		}
 		stax.writeAttribute(SchemaProperties.NULLS_DISTINCT.getLabel(), this.getNullsDistinct());
+		stax.writeAttribute(SchemaProperties.FILL_FACTOR.getLabel(), this.getFillFactor());
 	}
 
 	@Override
@@ -339,6 +355,9 @@ public final class UniqueConstraint extends Constraint
 			return false;
 		}
 		if (!equals(SchemaProperties.NULLS_DISTINCT, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.FILL_FACTOR, val, equalsHandler)) {
 			return false;
 		}
 		if (!equals(SchemaObjectProperties.INCLUDED_COLUMNS, val, equalsHandler)) {

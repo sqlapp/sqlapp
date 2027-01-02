@@ -53,6 +53,7 @@ public class Postgres180CreateUniqueConstraintFactory
 	@Override
 	protected void addDeferrability(UniqueConstraint constraint, AbstractSqlBuilder<?> builder) {
 		PostgresConstraintOptions.appendIncludes(constraint, builder);
+		PostgresConstraintOptions.appendFillFactor(constraint, builder);
 		PostgresConstraintOptions.appendDeferrability(constraint, builder);
 	}
 

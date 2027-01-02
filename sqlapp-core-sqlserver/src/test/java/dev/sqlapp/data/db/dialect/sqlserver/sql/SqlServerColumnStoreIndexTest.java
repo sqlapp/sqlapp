@@ -99,7 +99,7 @@ class SqlServerColumnStoreIndexTest {
 	void onlyColumnStoreOptionsAreEmitted() {
 		final Index index = nonclustered(table(), "Amount");
 		index.getSpecifics().put("PAD_INDEX", "OFF");
-		index.getSpecifics().put("FILLFACTOR", "80");
+		index.setFillFactor(80);
 		index.getSpecifics().put("ALLOW_ROW_LOCKS", "ON");
 		index.getSpecifics().put("ALLOW_PAGE_LOCKS", "ON");
 		index.getSpecifics().put("IGNORE_DUP_KEY", "OFF");

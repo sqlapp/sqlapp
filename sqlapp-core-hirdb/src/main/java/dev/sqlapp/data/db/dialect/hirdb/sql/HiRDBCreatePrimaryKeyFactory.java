@@ -92,6 +92,6 @@ public class HiRDBCreatePrimaryKeyFactory extends CreateUniqueConstraintFactory 
 			HiRDBPlacementSupport.append(areas, table, builder);
 		if (area != null)
 			builder._add(" IN ").name(area);
-		HiRDBPhysicalSupport.addIndexOptions(key.getSpecifics(), builder);
+		HiRDBPhysicalSupport.addIndexOptions(key.getFillFactor(), key.getSpecifics(), builder);
 	}
 }

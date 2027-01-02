@@ -30,6 +30,7 @@ import dev.sqlapp.data.db.dialect.sqlserver.resolver.SqlServerDialectResolver;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
+import dev.sqlapp.data.schemas.properties.FillFactorProperty;
 import dev.sqlapp.data.schemas.properties.SpecificsProperty;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.util.CommonUtils;
@@ -69,17 +70,14 @@ public enum SqlServerIndexOptions {
 	FILLFACTOR() {
 		@Override
 		public void setIndex(Index index, Object value) {
-			Integer val = Converters.standard().convertObject(value, Integer.class);
-			if (val == null) {
-				index.getSpecifics().remove(getColumnKey());
-				index.getSpecifics().remove(toString());
-			} else if (val.intValue() >= 0 && val.intValue() <= 100) {
-				index.getSpecifics().remove(getColumnKey());
-				index.getSpecifics().remove(toString());
-				if (val.intValue() != 0) {
-					index.getSpecifics().put(this.toString(), val);
-				}
-			}
+			index.setFillFactor(
+					FillFactorProperty.ofCatalog(Converters.standard().convertObject(value, Integer.class)));
+		}
+
+		@Override
+		public void setUniqueConstraint(final ExResultSet rs, UniqueConstraint uc) throws SQLException {
+			setParams(rs, value -> uc.setFillFactor(
+					FillFactorProperty.ofCatalog(Converters.standard().convertObject(value, Integer.class))));
 		}
 
 		@Override

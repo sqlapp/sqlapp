@@ -113,7 +113,7 @@ public class PostgresTruncateTemporaryTableSqlFactoryTest extends AbstractPostgr
 		index.getColumns().add("cold", col -> {
 			col.setIncludedColumn(true);
 		});
-		index.getSpecifics().put("fillfactor", 50);
+		index.setFillFactor(50);
 		index.getSpecifics().put("buffering", "off");
 		index.setRemarks("idx comment");
 		//

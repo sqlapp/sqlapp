@@ -87,7 +87,7 @@ class PostgresSchemaRecreationTest extends AbstractPostgresSqlFactoryTest {
 			table.getIndexes().add(index);
 			index.getColumns().add("id", dev.sqlapp.data.schemas.Order.Desc);
 			index.getIncludedColumns().add("label");
-			index.getSpecifics().put("fillfactor", "80");
+			index.setFillFactor(80);
 			index.setWhere("length(label) > 0");
 			String sql = registry.createSql(index, SqlType.CREATE).get(0).getSqlText();
 			assertTrue(sql.contains("DESC"), sql);

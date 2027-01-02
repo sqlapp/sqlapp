@@ -84,6 +84,20 @@
   SQL Serverのファイルの `type` です。しきい値の変更は差分として報告されます。MySQLは
   `ROW_FORMAT` を統計に重ねて入れなくなりました。
 
+## インデックスの充填率 {#index-fill-factor}
+
+インデックスと一意制約の充填率は、プロパティ `fillFactor` になりました。インデックスやキーに
+次のspecificsを含むSchema XMLは、書き出し直してください。これらは使われなくなりました。
+
+- PostgreSQLの `fillfactor`。specificsの `OPTIONS` にも含まれていました
+- SQL Serverの `FILLFACTOR` と `fill_factor`、SAP ASEの `fill_factor`
+- Oracleの `PCT_FREE`、Db2 LUWの `PCTFREE`、HiRDBの `hirdb.FREE_AREA`。これらは空き領域の割合なので、
+  `PCTFREE` 20は `fillFactor="80"` になります
+- SAP HANAの `BTREE_FILL_FACTOR`
+
+テーブルの値は変わりません。Oracle、SAP ASE、SAP HANAのCREATE文に充填率が含まれるようになり、
+Oracleでは充填率が異なるインデックスを再構築します。
+
 ## SQL Serverのリンクサーバー {#sql-server-linked-servers}
 
 2005以降のPublicDbLinkメタデータはローカル・旧式のリモートサーバーを除外し、ログイン対応の

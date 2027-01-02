@@ -27,7 +27,7 @@ SELECT
      WHERE op.oid=i.indclass[a.attnum-1]),'')
  || CASE WHEN am.amname IN ('btree','lsm') AND a.attnum <= i.indnatts THEN
       CASE WHEN (i.indoption[a.attnum-1] & 1)=1 THEN ' DESC' ELSE ' ASC' END
-   || CASE WHEN (i.indoption[a.attnum-1] & 2)=2 THEN ' NULLS FIRST' ELSE ' NULLS LAST' END ELSE '' END AS key_sql, ci.reloptions AS index_options,
+   || CASE WHEN (i.indoption[a.attnum-1] & 2)=2 THEN ' NULLS FIRST' ELSE ' NULLS LAST' END ELSE '' END AS key_sql, ci.reloptions AS index_options, NULLIF(ci.relpages, 0)::bigint * 8 * 1024 AS data_length,
  (SELECT spcname FROM pg_catalog.pg_tablespace WHERE oid=ci.reltablespace) AS index_tablespace
 FROM pg_catalog.pg_index i
 INNER JOIN pg_catalog.pg_class ci

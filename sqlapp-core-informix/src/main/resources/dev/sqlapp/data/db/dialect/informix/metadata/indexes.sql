@@ -8,6 +8,7 @@ SELECT
 , s.state AS index_state
 , i.indexkeys::LVARCHAR AS raw_index_keys
 , i.clustered AS is_clustered
+, CASE WHEN i.leaves > 0 THEN i.leaves * i.pagesize END AS data_length
 , i.amid AS access_method
 , i.amparam AS access_parameters
 , am.am_name AS access_method_name

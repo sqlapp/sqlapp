@@ -21,6 +21,7 @@ SELECT
 , INDEXPROPERTY(si.id, si.name, 'IsAutoStatistics')
   AS auto_create_statistics
 , INDEXPROPERTY(si.id, si.name, 'IndexFillFactor') AS fill_factor
+, CASE WHEN si.indid > 1 THEN CAST(si.used AS bigint) * 8 * 1024 END AS data_length --indid 1 is the table itself
 , INDEXKEY_PROPERTY(si.id, si.indid, c.colid, 'IsDescending') AS is_descending_key
 , OBJECTPROPERTY(con.constid, 'CnstIsDisabled')  AS is_disabled --制約の無効化(1 or 0)
 , sfg.groupname AS index_file_group_name
