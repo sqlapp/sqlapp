@@ -53,7 +53,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SAP ASE | 26 | 5 | 12 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
-| Vertica | 25 | 5 | 4 | 16 | 0 |
+| Vertica | 27 | 4 | 2 | 17 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
@@ -227,7 +227,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | SAP ASE | Read | Read | Read | OK | OK | OK | Read | OK |
 | Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
-| Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
+| Vertica | Read | Read | Read | OK | N/A | OK | Read | OK |
 | ClickHouse | OK | OK | Partial | Partial | Partial | N/A | N/A | OK |
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
@@ -240,6 +240,8 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Serverのルーチン権限は、2005以降のT-SQLのP/FN/IF/TFを対象に`OK`です。結合した1クエリでObjectPrivilegeとは分けてRoutinePrivilegeへ読み取り、共通の権限生成で状態・付与者・付与オプションを保持します。CLR/拡張ルーチンの種別は、従来の読取のみの経路を維持します。[対応種別・権限・再適用](../../sqlapp-core-sqlserver/README.md#routine-permissions)を参照してください。
+
+Vertica のオブジェクト権限とルーチン権限は `OK` です。表、ビュー、シーケンス、スキーマ、リソースプールと、引数の型で区別したすべての種類の関数・プロシージャが対象です。Vertica には列に対する権限付与がありません。25.1 で検証しました。[対応範囲と制限](../../sqlapp-core-vertica/README.md#object-and-routine-permissions)を参照してください。
 
 SAP ASE のオブジェクト・列・ルーチン権限は `OK` です。付与と、`public` への付与に対する例外を `sysprotects` から再現できる順に読み、同じ内容を生成します。述語付き権限は生成しません。16.0 SP03 で検証しました。[対応範囲と再現](../../sqlapp-core-sybase/README.md#table-column-and-routine-permissions)を参照してください。
 

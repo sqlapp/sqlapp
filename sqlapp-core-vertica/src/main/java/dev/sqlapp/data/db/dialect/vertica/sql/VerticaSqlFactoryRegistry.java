@@ -39,6 +39,14 @@ public class VerticaSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Table.class, SqlType.ANALYZE, VerticaAnalyzeTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.LOCK, VerticaLockTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.OPTIMIZE, VerticaOptimizeTableFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.GRANT,
+				VerticaPrivilegeFactories.GrantObject.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.ObjectPrivilege.class, SqlType.REVOKE,
+				VerticaPrivilegeFactories.RevokeObject.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoutinePrivilege.class, SqlType.GRANT,
+				VerticaPrivilegeFactories.GrantRoutine.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoutinePrivilege.class, SqlType.REVOKE,
+				VerticaPrivilegeFactories.RevokeRoutine.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Schema.class, SqlType.CREATE, VerticaCreateSchemaFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Projection.class, SqlType.DROP, VerticaDropProjectionFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Projection.class, SqlType.ALTER,

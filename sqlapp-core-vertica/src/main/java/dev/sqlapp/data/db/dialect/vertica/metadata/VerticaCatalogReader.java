@@ -105,7 +105,7 @@ public class VerticaCatalogReader extends CatalogReader {
 
 	@Override
 	protected RoutinePrivilegeReader newRoutinePrivilegeReader() {
-		return null;
+		return new VerticaRoutinePrivilegeReader(this.getDialect());
 	}
 
 	@Override

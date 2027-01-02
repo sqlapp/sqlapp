@@ -27,6 +27,13 @@ public class VerticaObjectPrivilegeReader extends ObjectPrivilegeReader {
 	}
 
 	@Override
+	protected ParametersContext defaultParametersContext(final Connection connection) {
+		final ParametersContext context = super.defaultParametersContext(connection);
+		context.put("schemaName", nativeCaseString(connection, getSchemaName()));
+		return context;
+	}
+
+	@Override
 	protected List<ObjectPrivilege> doGetAll(final Connection connection, final ParametersContext context,
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlNodeCache().getString("objectPrivileges.sql");
@@ -34,27 +41,15 @@ public class VerticaObjectPrivilegeReader extends ObjectPrivilegeReader {
 		execute(connection, node, context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
-				String descriptions = getString(rs, "privileges_description");
-				if (descriptions == null) {
-					return;
-				}
-				for (String description : descriptions.split(",")) {
-					String privilege = description.trim();
-					if (privilege.isEmpty()) {
-						continue;
-					}
-					boolean grantable = privilege.endsWith("*");
-					if (grantable) {
-						privilege = privilege.substring(0, privilege.length() - 1).trim();
-					}
+				for (var granted : VerticaGrantedPrivileges.parse(getString(rs, "privileges_description"))) {
 					ObjectPrivilege objectPrivilege = new ObjectPrivilege();
 					objectPrivilege.setCatalogName(getString(rs, CATALOG_NAME));
 					objectPrivilege.setSchemaName(getString(rs, SCHEMA_NAME));
 					objectPrivilege.setObjectName(getString(rs, OBJECT_NAME));
-					objectPrivilege.setPrivilege(privilege);
+					objectPrivilege.setPrivilege(granted.privilege());
 					objectPrivilege.setGrantorName(getString(rs, GRANTOR));
 					objectPrivilege.setGranteeName(getString(rs, GRANTEE));
-					objectPrivilege.setGrantable(grantable);
+					objectPrivilege.setGrantable(granted.grantable());
 					setSpecifics(rs, "object_type", objectPrivilege);
 					result.add(objectPrivilege);
 				}

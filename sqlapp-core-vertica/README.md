@@ -720,6 +720,33 @@ rewrites the containers without deleted rows. Vertica purges only rows deleted b
 ancient history mark and reports an error while the mark is at epoch 0. sqlapp does not
 move the mark, because that ends the access to older snapshots.
 
+## Object and routine permissions
+
+The object and routine privilege readers return one entry for each privilege in
+`V_CATALOG.GRANTS`. `SqlType.GRANT` generates the `GRANT` that restores it, `SqlType.REVOKE`
+the `REVOKE`:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+for (var privilege : dialect.getCatalogReader().getRoutinePrivilegeReader().getAll(connection)) {
+    var operations = registry.createSqlRequired(privilege, SqlType.GRANT);
+}
+```
+
+Statements are generated for tables, views, sequences, schemas and resource pools, and for
+functions of every kind and procedures. Other object types, such as locations, libraries and
+client authentication, are read only. The specific name of a routine is its signature, for
+example `f(INT, VARCHAR)`, because overloads share the object name; set it for a privilege that
+you create yourself. Routines are no longer part of the object privileges. Grants on the virtual
+schemas `v_catalog`, `v_monitor` and `v_internal` are left out, because nobody can change them.
+
+Vertica records the connected user as the grantor, so a replay does not restore other grantors.
+`REVOKE` has no `CASCADE`. Vertica has no grants on columns; access policies are not read.
+
+On 2027-01-02 `VerticaPrivilegeDockerTest` passed on 25.1: the grants were the same after all of
+them were revoked and replayed, with two overloads and each kind of function. Other versions were
+not run.
+
 ## Slow query report
 
 `reportSlowQueries` and `createSlowQueryReader()` add up the request history of the Data

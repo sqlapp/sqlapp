@@ -53,7 +53,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SAP ASE | 26 | 5 | 12 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
-| Vertica | 25 | 5 | 4 | 16 | 0 |
+| Vertica | 27 | 4 | 2 | 17 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
@@ -231,7 +231,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | SAP ASE | Read | Read | Read | OK | OK | OK | Read | OK |
 | Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
-| Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
+| Vertica | Read | Read | Read | OK | N/A | OK | Read | OK |
 | ClickHouse | OK | OK | Partial | Partial | Partial | N/A | N/A | OK |
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
@@ -245,6 +245,8 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Server routine privileges are `OK` for T-SQL P/FN/IF/TF objects from 2005: a single joined reader returns RoutinePrivilege, separate from ObjectPrivilege, and the shared permission generator preserves states, grantors and grant options. CLR/extended routine kinds remain on the earlier read-only path. See [supported kinds, permissions and replay](../../sqlapp-core-sqlserver/README.md#routine-permissions).
+
+Vertica object and routine privileges are `OK`: tables, views, sequences, schemas and resource pools, and every kind of function and procedure by its argument types. Vertica has no grants on columns. Verified on 25.1. See [scope and limits](../../sqlapp-core-vertica/README.md#object-and-routine-permissions).
 
 SAP ASE object, column and routine privileges are `OK`: grants and the exceptions to a grant to `public` are read from `sysprotects` in replay order and generated again. Predicated privileges are not generated. Verified on 16.0 SP03. See [scope and replay](../../sqlapp-core-sybase/README.md#table-column-and-routine-permissions).
 
