@@ -381,7 +381,9 @@ public final class TransferSchemaPreparation {
 			schemaExists = nativeSchema != null;
 			if (schemaExists)
 				availableSchemas.add(nativeSchema.getName());
-		} else if (catalogSchemas)
+		} else if (first.getSchemaName() == null && dev.sqlapp.jdbc.JdbcUtils.hasNoSchemas(metadata))
+			schemaExists = true;
+		else if (catalogSchemas)
 			try (var catalogs = metadata.getCatalogs()) {
 				while (catalogs.next()) {
 					final String name = catalogs.getString("TABLE_CAT");

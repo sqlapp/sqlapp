@@ -622,9 +622,8 @@ public final class TransferStagedReplacement {
 			target.setAutoCommit(false);
 			boolean commitAttempted = false;
 			try {
-				for (String lock : provider.lockSql(dialect,
-						original.getTasks().stream().map(BulkMigrationJobTask::getEffectiveTargetTable).toList()))
-					executeSql(target, lock);
+				provider.lock(target, dialect,
+						original.getTasks().stream().map(BulkMigrationJobTask::getEffectiveTargetTable).toList());
 				if (provider.readsMetadataInTransaction())
 					checkTarget(target, original, plan, true);
 				else

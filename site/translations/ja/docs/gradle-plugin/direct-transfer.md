@@ -530,7 +530,7 @@ TiDB も、ターゲット接続に `tidb.assumeWritesStopped=true` を明示し
 ターゲットの行変更はトランザクションにまとめますが、外部の停止の強制や表構造の原子的な置換は行いません。
 レビュー SQL は前提を何もしないコメントとして記録します。[TiDB の条件](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
-対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、SAP ASE 15.7以降（[制限](#sap-ase-staged-row-replacement)を参照）、SAP HANA（[制限](#sap-hana-staged-row-replacement)を参照）、Vertica 9.0以降（[制限](#vertica-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、SQLite、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、SAP ASE 15.7以降（[制限](#sap-ase-staged-row-replacement)を参照）、SAP HANA（[制限](#sap-hana-staged-row-replacement)を参照）、Vertica 9.0以降（[制限](#vertica-staged-row-replacement)を参照）、Firebird 4.0以降（[制限](#firebird-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、SQLite、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
 
 DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
 
@@ -770,6 +770,29 @@ DELETEとINSERTで行を置き換え、テーブル、プロジェクション�
 必要です。移行先テーブルの所有者で接続するのが最も簡単です。
 
 25.1で確認しました。ほかのバージョンでは実行していません。
+
+## Firebirdのステージング後の行置換 {#firebird-staged-row-replacement}
+
+Firebird 4.0以降では、`targetPreparation: STAGED_REPLACE` と `INCREMENTAL` を利用できます。1つのトランザクションの
+DELETEとINSERTで行を置き換え、テーブル、索引、権限、制約はそのまま残します。Firebirdにはスキーマがないため、
+`targetSchema` は指定しません。
+
+- トランザクションは、選択したテーブルを `RESERVING ... FOR PROTECTED WRITE` で予約して始まります。ほかの
+  セッションの問い合わせは待たされず、コミットまで古い行が見えます。ほかの書き込みは待ちます。
+- ジョブは、テーブルを変更してまだ開いているトランザクションを待ちます。接続のトランザクションパラメーターの
+  ロックタイムアウト（`isc_tpb_lock_timeout`）で制限できます。既定では制限がありません。
+- トランザクションは `READ COMMITTED` です。ほかの書き込みは予約で防げます。ジョブが待っている間に
+  コミットされた行も置き換えます。
+- 削除した行は、ガベージコレクションかスイープで消えるまで、古いレコードバージョンとしてデータベース
+  ファイルに残ります。そのため、ファイルは新しい行の量とほぼ同じだけ大きくなります。
+- 有効なトリガー、計算列、`GENERATED ALWAYS` のidentity列を持つテーブルは拒否します。ビュー、外部テーブル、
+  一時表も同じです。メッセージにテーブル名と理由を示します。
+
+ユーザーには、テーブルの `SELECT`、`INSERT`、`DELETE` と、ステージングテーブルを作成する権限が必要です。
+接続はJaybirdドライバーのものに限ります。
+
+4.0と5.0、Jaybird 6.0.5で確認しました。Firebird 3.0は、チェックポイント表の名前を受け付けないため、
+転送ジョブの移行先にできません。
 
 ## H2のステージング後の行置換 {#h2-staged-row-replacement}
 

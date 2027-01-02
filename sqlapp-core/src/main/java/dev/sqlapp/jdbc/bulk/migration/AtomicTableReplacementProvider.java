@@ -26,6 +26,20 @@ public interface AtomicTableReplacementProvider {
 	List<String> lockSql(Dialect dialect, List<Table> tables);
 
 	/**
+	 * Locks the tables at the start of the replacement transaction, before its
+	 * first statement. By default this executes {@link #lockSql}, which is also
+	 * what a review shows.
+	 */
+	default void lock(final Connection connection, final Dialect dialect, final List<Table> tables)
+			throws SQLException {
+		try (var statement = connection.createStatement()) {
+			for (final String sql : lockSql(dialect, tables)) {
+				statement.execute(sql);
+			}
+		}
+	}
+
+	/**
 	 * Whether the JDBC metadata can be read inside the replacement transaction. When
 	 * it cannot, the locked tables are checked through a second connection, so the
 	 * locks must prevent changes of the table definitions.

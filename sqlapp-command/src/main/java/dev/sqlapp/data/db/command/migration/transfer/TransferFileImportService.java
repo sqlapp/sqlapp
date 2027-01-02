@@ -741,11 +741,8 @@ public final class TransferFileImportService {
 	private static BulkMigrationJobPlan plan(Loaded loaded, Connection connection) throws Exception {
 		final var dialect = TransferJobPreparationService.dialect(connection);
 		TransferJobPreparationService.validateInsertMethod(dialect, loaded.configuration());
-		final String schema = loaded.configuration().targetSchema() == null
-				? dialect.getCatalogReader().getSchemaReader().getCurrentSchemaName(connection)
-				: loaded.configuration().targetSchema();
-		if (schema == null || schema.isBlank())
-			throw new IllegalArgumentException("Set an exact targetSchema.");
+		final String schema = TransferJobPreparationService.targetSchema(connection, dialect,
+				loaded.configuration().targetSchema());
 		final var tasks = new ArrayList<BulkMigrationJobTask>();
 		for (final var member : loaded.snapshot().manifest().tables()) {
 			final var source = loaded.sources().get(member.taskId());

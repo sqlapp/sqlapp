@@ -1499,7 +1499,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), SAP ASE 15.7+ (see [its restrictions](#sap-ase-staged-row-replacement)), SAP HANA (see [its restrictions](#sap-hana-staged-row-replacement)), Vertica 9.0+ (see [its restrictions](#vertica-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), SAP ASE 15.7+ (see [its restrictions](#sap-ase-staged-row-replacement)), SAP HANA (see [its restrictions](#sap-hana-staged-row-replacement)), Vertica 9.0+ (see [its restrictions](#vertica-staged-row-replacement)), Firebird 4.0+ (see [its restrictions](#firebird-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1875,6 +1875,30 @@ The user needs to read, delete, insert into and lock the tables, and to create t
 schema for the staging tables. The simplest way is to connect as the owner of the target tables.
 
 Tested on 25.1. Other versions were not run.
+
+## Firebird staged row replacement
+
+Firebird 4.0 and later supports `targetPreparation: STAGED_REPLACE` and `INCREMENTAL`. The rows are
+replaced with DELETE and INSERT in one transaction; the tables, indexes, grants and constraints stay.
+Firebird has no schemas: leave `targetSchema` out.
+
+- The transaction starts with a reservation of the selected tables, `RESERVING ... FOR PROTECTED WRITE`.
+  Queries of other sessions are not blocked and see the old rows until the commit. Other writers wait.
+- The job waits for transactions that have changed the tables and are still open. A lock timeout in the
+  transaction parameters of the connection (`isc_tpb_lock_timeout`) limits that; by default there is no
+  limit.
+- The transaction is `READ COMMITTED`. The reservation keeps other writers out, and the rows that they
+  committed while the job waited are replaced too.
+- The deleted rows stay in the database file as old record versions until garbage collection or a sweep
+  removes them, so the file grows by about the size of the new rows.
+- Tables with an active trigger, a computed column or a `GENERATED ALWAYS` identity column are refused,
+  and so are views, external tables and temporary tables. The message names the table and the reason.
+
+The user needs `SELECT`, `INSERT` and `DELETE` on the tables and the right to create tables for the
+staging tables. The connection must be one of the Jaybird driver.
+
+Tested on 4.0 and 5.0 with Jaybird 6.0.5. Firebird 3.0 cannot be the target of a transfer job, because
+it does not accept the name of the checkpoint table.
 
 ## H2 staged row replacement
 

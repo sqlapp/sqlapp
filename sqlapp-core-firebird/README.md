@@ -87,6 +87,15 @@ clock check, and it has no statement timeout. `FirebirdRowPurgeTest` and
 `Firebird40RowPurgeTest` passed on 5.0 and 4.0. See the
 [row purge guide](../docs/gradle-plugin/row-purge.md).
 
+## Staged row replacement
+
+`targetPreparation: STAGED_REPLACE` and `INCREMENTAL` of a transfer job replace the rows of Firebird
+4.0+ tables in one transaction. See the
+[scope and limits](../docs/gradle-plugin/direct-transfer.md#firebird-staged-row-replacement).
+
+On 2027-01-02 `FirebirdAtomicTableReplacementDockerTest` passed on 4.0 and 5.0: refused tables, a
+rollback after a rejected row, a wait for a writer while readers go on, and `INCREMENTAL`.
+
 ## Tests
 
 Run with Java 25 and the repository Gradle Wrapper:

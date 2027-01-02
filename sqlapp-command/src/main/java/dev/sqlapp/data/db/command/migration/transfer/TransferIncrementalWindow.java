@@ -68,7 +68,7 @@ final class TransferIncrementalWindow {
 			final Object max;
 			try (var statement = target.createStatement();
 					var rows = statement.executeQuery("SELECT max(" + dialect.quote(found[2]) + ") FROM "
-							+ dialect.quote(found[0]) + "." + dialect.quote(found[1]))) {
+							+ (found[0] == null ? "" : dialect.quote(found[0]) + ".") + dialect.quote(found[1]))) {
 				rows.next();
 				max = rows.getObject(1);
 			}

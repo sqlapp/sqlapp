@@ -72,6 +72,14 @@ public class JdbcUtils {
 	}
 
 	/**
+	 * Whether table names have neither a schema nor a catalog, as in Firebird before
+	 * 6.0. The schema name of its tables is null.
+	 */
+	public static boolean hasNoSchemas(final java.sql.DatabaseMetaData metadata) throws java.sql.SQLException {
+		return !metadata.supportsSchemasInTableDefinitions() && !metadata.supportsCatalogsInTableDefinitions();
+	}
+
+	/**
 	 * The JDBC metadata of a connection as its dialect reads it; see
 	 * {@link dev.sqlapp.data.db.dialect.Dialect#getJdbcMetaData(java.sql.Connection)}.
 	 * Use it for metadata queries such as {@code getTables} and

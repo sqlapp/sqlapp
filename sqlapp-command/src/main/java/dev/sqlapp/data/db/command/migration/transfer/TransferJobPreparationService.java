@@ -138,12 +138,12 @@ public final class TransferJobPreparationService {
 			});
 			if (stagingBuffer)
 				prepareStagingSchema(schema, snapshot.fingerprint());
-			final String targetSchema = configuration.targetSchema() == null
-					? targetDialect.getCatalogReader().getSchemaReader().getCurrentSchemaName(to)
-					: configuration.targetSchema();
-			if (targetSchema == null || targetSchema.isBlank())
-				throw new PreparationException(
-						"Set targetSchema explicitly; the target current schema is unavailable.");
+			final String targetSchema;
+			try {
+				targetSchema = targetSchema(to, targetDialect, configuration.targetSchema());
+			} catch (IllegalArgumentException failure) {
+				throw new PreparationException(failure.getMessage());
+			}
 			if (nonTransactional
 					&& java.util.Objects.equals(sourceDialect.getProductName(), targetDialect.getProductName())
 					&& configuration.schemaMode() != TransferJobConfiguration.SchemaMode.REQUIRE_EXISTING
@@ -403,6 +403,24 @@ public final class TransferJobPreparationService {
 		} catch (Exception failure) {
 			throw new PreparationException(phase, failure);
 		}
+	}
+
+	/** The schema of the target tables, which is null only for a database without schemas. */
+	static String targetSchema(Connection connection, Dialect dialect, String configured)
+			throws java.sql.SQLException {
+		final var reader = dialect.getCatalogReader().getSchemaReader();
+		if (dev.sqlapp.jdbc.JdbcUtils.hasNoSchemas(dev.sqlapp.jdbc.JdbcUtils.metaData(connection))
+				&& reader.getCurrentSchemaName(connection) == null) {
+			if (configured != null)
+				throw new IllegalArgumentException(
+						"Remove targetSchema; " + dialect.getProductName() + " has no schemas.");
+			return null;
+		}
+		final String schema = configured == null ? reader.getCurrentSchemaName(connection) : configured;
+		if (schema == null || schema.isBlank())
+			throw new IllegalArgumentException(
+					"Set targetSchema explicitly; the target current schema is unavailable.");
+		return schema;
 	}
 
 	private static Prepared withDraft(Prepared prepared, Dialect target, java.util.function.Consumer<String> draft) {
