@@ -325,4 +325,129 @@ class BigQueryIntegrationTest {
 			}
 		}
 	}
+
+	@Test
+	void roundTripsAllDataTypesFromMetadataThroughCreateAndAlter() throws Exception {
+		final String dataset = System.getenv("SQLAPP_BIGQUERY_DATASET");
+		final long suffix = System.currentTimeMillis();
+		final String srcName = "sqlapp_it_types_src_" + suffix;
+		final String dstName = "sqlapp_it_types_dst_" + suffix;
+
+		try (Connection conn = openConnection()) {
+			final Dialect resolved = DialectResolver.getInstance().getDialect(conn);
+			try {
+				try (Statement st = conn.createStatement()) {
+					st.execute("CREATE TABLE `" + dataset + "`.`" + srcName + "` ("
+							+ "  c_int INT64 DEFAULT 0 NOT NULL OPTIONS(description='int col')"
+							+ ", c_float FLOAT64"
+							+ ", c_num NUMERIC"
+							+ ", c_num_p NUMERIC(10)"
+							+ ", c_num_ps NUMERIC(10, 2)"
+							+ ", c_bignum BIGNUMERIC"
+							+ ", c_bignum_ps BIGNUMERIC(48, 10)"
+							+ ", c_bool BOOL DEFAULT TRUE"
+							+ ", c_str STRING DEFAULT 'init'"
+							+ ", c_str_len STRING(64) NOT NULL"
+							+ ", c_bytes BYTES"
+							+ ", c_bytes_len BYTES(32)"
+							+ ", c_date DATE"
+							+ ", c_time TIME"
+							+ ", c_dt DATETIME"
+							+ ", c_ts TIMESTAMP DEFAULT CURRENT_TIMESTAMP()"
+							+ ", c_interval INTERVAL"
+							+ ", c_json JSON"
+							+ ", c_geo GEOGRAPHY"
+							+ ", c_range_date RANGE<DATE>"
+							+ ", c_range_ts RANGE<TIMESTAMP>"
+							+ ", c_arr_int ARRAY<INT64>"
+							+ ", c_arr_str ARRAY<STRING(32)>"
+							+ ", c_arr_num ARRAY<NUMERIC(10, 2)>"
+							+ ", c_struct STRUCT<k STRING, v INT64>"
+							+ ", PRIMARY KEY (c_int) NOT ENFORCED"
+							+ ") OPTIONS(description='All types source')");
+				}
+
+				// 1. Read metadata of src table
+				final var schemaReader = resolved.getCatalogReader().getSchemaReader();
+				schemaReader.setSchemaName(dataset);
+				final Table readSrc = schemaReader.getAllFull(conn).get(0).getTables().get(srcName);
+				assertNotNull(readSrc, "Expected source table " + srcName);
+				assertEquals(25, readSrc.getColumns().size());
+
+				// 2. Clone read metadata -> recreate as dstName using BigQueryCreateTableFactory
+				final Table clonedForDst = readSrc.clone();
+				clonedForDst.setName(dstName);
+				clonedForDst.setDefinition((String) null);
+				executeDdl(conn, resolved, clonedForDst);
+
+				// 3. Read metadata of recreated dst table and verify every column matches src
+				final var dstReader = resolved.getCatalogReader().getSchemaReader();
+				dstReader.setSchemaName(dataset);
+				final Table readDst = dstReader.getAllFull(conn).get(0).getTables().get(dstName);
+				assertNotNull(readDst, "Expected recreated table " + dstName);
+				assertEquals(readSrc.getColumns().size(), readDst.getColumns().size());
+				assertEquals(readSrc.getRemarks(), readDst.getRemarks());
+				for (Column srcCol : readSrc.getColumns()) {
+					final Column dstCol = readDst.getColumns().get(srcCol.getName());
+					assertNotNull(dstCol, "Missing column " + srcCol.getName());
+					assertEquals(srcCol.getDataType(), dstCol.getDataType(), "DataType mismatch: " + srcCol.getName());
+					assertEquals(srcCol.getLength(), dstCol.getLength(), "Length mismatch: " + srcCol.getName());
+					assertEquals(srcCol.getScale(), dstCol.getScale(), "Scale mismatch: " + srcCol.getName());
+					assertEquals(srcCol.getArrayDimension(), dstCol.getArrayDimension(),
+							"ArrayDimension mismatch: " + srcCol.getName());
+					assertEquals(srcCol.isNotNull(), dstCol.isNotNull(), "NotNull mismatch: " + srcCol.getName());
+					assertEquals(srcCol.getDefaultValue(), dstCol.getDefaultValue(),
+							"Default mismatch: " + srcCol.getName());
+					assertEquals(srcCol.getRemarks(), dstCol.getRemarks(), "Remarks mismatch: " + srcCol.getName());
+					assertEquals(resolved.createSqlBuilder().typeDefinition(srcCol).toString(),
+							resolved.createSqlBuilder().typeDefinition(dstCol).toString(),
+							"Type SQL mismatch: " + srcCol.getName());
+				}
+
+				// 4. Alter recreated table via schema diff (type widening, DROP NOT NULL, DEFAULT, remarks, ADD/DROP col)
+				final Table target = readDst.clone();
+				target.setRemarks("All types altered");
+				target.getColumns().get("c_str_len").setLength(128L).setNotNull(false).setRemarks("widened");
+				target.getColumns().get("c_str").setDefaultValue("'updated'");
+				target.getColumns().get("c_bool").setDefaultValue(null);
+				target.getColumns().remove("c_float");
+				target.getColumns().add(new Column("c_added_num").setDataType(DataType.NUMERIC).setLength(12L)
+						.setScale(3).setRemarks("added numeric"));
+
+				final var diff = readDst.diff(target);
+				final var alterFactory = resolved.createSqlFactoryRegistry().getSqlFactory(diff);
+				alterFactory.getOptions().setDecorateSchemaName(true);
+				final List<SqlOperation> alterOps = alterFactory.createDiffSql(diff);
+				assertFalse(alterOps.isEmpty());
+				try (Statement st = conn.createStatement()) {
+					for (SqlOperation op : alterOps) {
+						st.execute(op.getSqlText());
+					}
+				}
+
+				// 5. Re-read altered table and verify all changes persisted
+				final var afterReader = resolved.getCatalogReader().getSchemaReader();
+				afterReader.setSchemaName(dataset);
+				final Table readAfter = afterReader.getAllFull(conn).get(0).getTables().get(dstName);
+				assertEquals("All types altered", readAfter.getRemarks());
+				assertEquals(128L, readAfter.getColumns().get("c_str_len").getLength());
+				assertFalse(readAfter.getColumns().get("c_str_len").isNotNull());
+				assertEquals("widened", readAfter.getColumns().get("c_str_len").getRemarks());
+				assertEquals("'updated'", readAfter.getColumns().get("c_str").getDefaultValue());
+				assertEquals(null, readAfter.getColumns().get("c_bool").getDefaultValue());
+				assertEquals(null, readAfter.getColumns().get("c_float"));
+				final Column added = readAfter.getColumns().get("c_added_num");
+				assertNotNull(added);
+				assertEquals(DataType.NUMERIC, added.getDataType());
+				assertEquals(12L, added.getLength());
+				assertEquals(3, added.getScale());
+				assertEquals("added numeric", added.getRemarks());
+			} finally {
+				try (Statement st = conn.createStatement()) {
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + dstName + "`");
+					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + srcName + "`");
+				}
+			}
+		}
+	}
 }

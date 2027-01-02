@@ -32,15 +32,23 @@ public class BigQuerySqlBuilder extends AbstractSqlBuilder<BigQuerySqlBuilder> {
 
 	@Override
 	public BigQuerySqlBuilder typeDefinition(final Column column) {
-		if (column.getDataTypeName() != null
-				&& column.getDataTypeName().trim().toUpperCase(java.util.Locale.ROOT).startsWith("STRUCT<")) {
-			_add(column.getDataTypeName().trim());
+		final String rawType = column.getSpecifics()
+				.get(dev.sqlapp.data.db.dialect.bigquery.metadata.BigQueryColumnReader.RAW_DATA_TYPE);
+		if (!CommonUtils.isEmpty(rawType)) {
+			_add(rawType.trim());
 			return instance();
 		}
-		if (column.getArrayDimension() > 0 && column.getDataTypeName() != null
-				&& column.getDataTypeName().trim().toUpperCase(java.util.Locale.ROOT).startsWith("ARRAY<")) {
-			_add(column.getDataTypeName().trim());
-			return instance();
+		if (column.getDataTypeName() != null) {
+			final String trimmed = column.getDataTypeName().trim();
+			final String upper = trimmed.toUpperCase(java.util.Locale.ROOT);
+			if (upper.startsWith("STRUCT<") || upper.startsWith("RANGE<")) {
+				_add(trimmed);
+				return instance();
+			}
+			if (column.getArrayDimension() > 0 && upper.startsWith("ARRAY<")) {
+				_add(trimmed);
+				return instance();
+			}
 		}
 		if (column.getArrayDimension() > 0) {
 			final Column element = column.clone();
@@ -50,19 +58,58 @@ public class BigQuerySqlBuilder extends AbstractSqlBuilder<BigQuerySqlBuilder> {
 			_add(">");
 			return instance();
 		}
-		if (column.getDataType() != null && column.getLength() != null && column.getLength() > 0
-				&& column.getLength() < Long.MAX_VALUE) {
-			if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.VARCHAR
-					|| column.getDataType() == dev.sqlapp.data.db.datatype.DataType.NVARCHAR) {
-				_add("STRING(")._add(column.getLength())._add(")");
+		if (column.getDataType() != null) {
+			final var dt = column.getDataType();
+			if (dt == dev.sqlapp.data.db.datatype.DataType.VARCHAR
+					|| dt == dev.sqlapp.data.db.datatype.DataType.NVARCHAR) {
+				if (column.getLength() != null && column.getLength() > 0 && column.getLength() < Long.MAX_VALUE) {
+					_add("STRING(")._add(column.getLength())._add(")");
+				} else {
+					_add("STRING");
+				}
 				return instance();
 			}
-			if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.VARBINARY) {
-				_add("BYTES(")._add(column.getLength())._add(")");
+			if (dt == dev.sqlapp.data.db.datatype.DataType.VARBINARY) {
+				if (column.getLength() != null && column.getLength() > 0 && column.getLength() < Long.MAX_VALUE) {
+					_add("BYTES(")._add(column.getLength())._add(")");
+				} else {
+					_add("BYTES");
+				}
+				return instance();
+			}
+			if (dt == dev.sqlapp.data.db.datatype.DataType.NUMERIC
+					|| dt == dev.sqlapp.data.db.datatype.DataType.DECIMAL) {
+				final String name = dt == dev.sqlapp.data.db.datatype.DataType.DECIMAL ? "BIGNUMERIC" : "NUMERIC";
+				if (column.getLength() != null && column.getLength() > 0) {
+					_add(name)._add("(")._add(column.getLength());
+					if (column.getScale() != null && column.getScale() > 0) {
+						_add(", ")._add(column.getScale());
+					}
+					_add(")");
+				} else {
+					_add(name);
+				}
 				return instance();
 			}
 		}
 		return super.typeDefinition(column);
+	}
+
+	public static boolean isArrayColumn(final Column column) {
+		if (column == null) {
+			return false;
+		}
+		if (column.getArrayDimension() > 0) {
+			return true;
+		}
+		final String rawType = column.getSpecifics()
+				.get(dev.sqlapp.data.db.dialect.bigquery.metadata.BigQueryColumnReader.RAW_DATA_TYPE);
+		if (!CommonUtils.isEmpty(rawType) && rawType.trim().toUpperCase(java.util.Locale.ROOT).startsWith("ARRAY<")) {
+			return true;
+		}
+		final String typeName = column.getDataTypeName();
+		return !CommonUtils.isEmpty(typeName)
+				&& typeName.trim().toUpperCase(java.util.Locale.ROOT).startsWith("ARRAY<");
 	}
 
 	@Override
@@ -71,7 +118,7 @@ public class BigQuerySqlBuilder extends AbstractSqlBuilder<BigQuerySqlBuilder> {
 		if (!CommonUtils.isEmpty(column.getDefaultValue())) {
 			space().default_().space()._add(column.getDefaultValue());
 		}
-		if (column.isNotNull()) {
+		if (column.isNotNull() && !isArrayColumn(column)) {
 			space().not().null_();
 		}
 		if (withRemarks && !CommonUtils.isEmpty(column.getRemarks())) {

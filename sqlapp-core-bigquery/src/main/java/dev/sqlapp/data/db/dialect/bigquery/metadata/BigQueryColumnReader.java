@@ -31,6 +31,7 @@ public class BigQueryColumnReader extends ColumnReader {
 
 	public static final String IS_PARTITIONING_COLUMN = "bigquery.is_partitioning_column";
 	public static final String CLUSTERING_ORDINAL_POSITION = "bigquery.clustering_ordinal_position";
+	public static final String RAW_DATA_TYPE = "bigquery.raw_data_type";
 
 	public BigQueryColumnReader(final Dialect dialect) {
 		super(dialect);
@@ -126,12 +127,27 @@ public class BigQueryColumnReader extends ColumnReader {
 		if (upper.startsWith("STRUCT<")) {
 			column.setDataType(DataType.STRUCT);
 			column.setDataTypeName(trimmed);
+			column.getSpecifics().put(RAW_DATA_TYPE, trimmed);
 			return;
 		}
 		if (upper.startsWith("ARRAY<STRUCT<")) {
 			column.setDataType(DataType.STRUCT);
 			column.setArrayDimension(1);
 			column.setDataTypeName(trimmed);
+			column.getSpecifics().put(RAW_DATA_TYPE, trimmed);
+			return;
+		}
+		if (upper.startsWith("RANGE<")) {
+			column.setDataType(DataType.OTHER);
+			column.setDataTypeName(trimmed);
+			column.getSpecifics().put(RAW_DATA_TYPE, trimmed);
+			return;
+		}
+		if (upper.startsWith("ARRAY<RANGE<")) {
+			column.setDataType(DataType.OTHER);
+			column.setArrayDimension(1);
+			column.setDataTypeName(trimmed);
+			column.getSpecifics().put(RAW_DATA_TYPE, trimmed);
 			return;
 		}
 		getDialect().setDbType(trimmed, null, null, column);

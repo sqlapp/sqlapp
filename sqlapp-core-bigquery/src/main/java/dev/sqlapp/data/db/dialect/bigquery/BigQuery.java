@@ -75,16 +75,16 @@ public class BigQuery extends Dialect {
 			type.addColumnTypeMatcher("DOUBLE");
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
-		// NUMERIC
+		// NUMERIC (unbounded precision/scale by default; NUMERIC(P) and NUMERIC(P, S) also supported)
 		getDbDataTypes().addNumeric("NUMERIC", type -> {
 			type.addColumnTypeMatcher("DECIMAL");
-			type.setDefaultPrecision(38).setDefaultScale(9).setMaxPrecision(38).setMaxScale(9);
+			type.setMaxPrecision(38).setMaxScale(9);
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
-		// BIGNUMERIC
+		// BIGNUMERIC (unbounded precision/scale by default; BIGNUMERIC(P) and BIGNUMERIC(P, S) also supported)
 		getDbDataTypes().addDecimal("BIGNUMERIC", type -> {
 			type.addColumnTypeMatcher("BIGDECIMAL");
-			type.setDefaultPrecision(76).setDefaultScale(38).setMaxPrecision(76).setMaxScale(38);
+			type.setMaxPrecision(76).setMaxScale(38);
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
 		// DATE

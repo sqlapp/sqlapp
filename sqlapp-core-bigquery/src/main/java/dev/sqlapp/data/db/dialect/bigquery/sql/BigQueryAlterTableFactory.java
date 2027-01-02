@@ -158,16 +158,18 @@ public class BigQueryAlterTableFactory extends AbstractAlterTableFactory<BigQuer
 					.space().set().space()._add("DATA TYPE ").typeDefinition(column);
 			add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
 		}
-		if (!oldColumn.isNotNull() && column.isNotNull()) {
-			throw new UnsupportedOperationException(
-					"BigQuery does not support ALTER COLUMN SET NOT NULL: " + table.getName() + "." + column.getName());
-		}
-		if (oldColumn.isNotNull() && !column.isNotNull()) {
-			final BigQuerySqlBuilder builder = createSqlBuilder();
-			builder.alter().table().name(table, getOptions().isDecorateSchemaName())
-					.space().alter().column().name(column)
-					.space().drop().not().null_();
-			add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
+		if (!BigQuerySqlBuilder.isArrayColumn(column)) {
+			if (!oldColumn.isNotNull() && column.isNotNull()) {
+				throw new UnsupportedOperationException(
+						"BigQuery does not support ALTER COLUMN SET NOT NULL: " + table.getName() + "." + column.getName());
+			}
+			if (oldColumn.isNotNull() && !column.isNotNull()) {
+				final BigQuerySqlBuilder builder = createSqlBuilder();
+				builder.alter().table().name(table, getOptions().isDecorateSchemaName())
+						.space().alter().column().name(column)
+						.space().drop().not().null_();
+				add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
+			}
 		}
 		if (!Objects.equals(oldColumn.getDefaultValue(), column.getDefaultValue())) {
 			final BigQuerySqlBuilder builder = createSqlBuilder();

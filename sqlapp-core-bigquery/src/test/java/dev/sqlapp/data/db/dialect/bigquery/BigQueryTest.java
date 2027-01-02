@@ -52,24 +52,49 @@ class BigQueryTest {
 	void mapsScalarArrayAndStructDataTypes() {
 		assertType("INT64", DataType.BIGINT, 0, "INT64");
 		assertType("FLOAT64", DataType.DOUBLE, 0, "FLOAT64");
-		assertType("NUMERIC", DataType.NUMERIC, 0, "NUMERIC(38,9)");
-		assertType("BIGNUMERIC", DataType.DECIMAL, 0, "BIGNUMERIC(76,38)");
+		assertType("NUMERIC", DataType.NUMERIC, 0, "NUMERIC");
+		assertType("NUMERIC(10)", DataType.NUMERIC, 0, "NUMERIC(10)");
+		assertType("NUMERIC(10, 2)", DataType.NUMERIC, 0, "NUMERIC(10, 2)");
+		assertType("BIGNUMERIC", DataType.DECIMAL, 0, "BIGNUMERIC");
+		assertType("BIGNUMERIC(48, 10)", DataType.DECIMAL, 0, "BIGNUMERIC(48, 10)");
 		assertType("BOOL", DataType.BOOLEAN, 0, "BOOL");
 		assertType("STRING", DataType.VARCHAR, 0, "STRING");
+		assertType("STRING(64)", DataType.VARCHAR, 0, "STRING(64)");
 		assertType("BYTES", DataType.VARBINARY, 0, "BYTES");
+		assertType("BYTES(32)", DataType.VARBINARY, 0, "BYTES(32)");
 		assertType("DATE", DataType.DATE, 0, "DATE");
 		assertType("TIME", DataType.TIME, 0, "TIME");
 		assertType("DATETIME", DataType.DATETIME, 0, "DATETIME");
 		assertType("TIMESTAMP", DataType.TIMESTAMP, 0, "TIMESTAMP");
+		assertType("INTERVAL", DataType.INTERVAL, 0, "INTERVAL");
 		assertType("JSON", DataType.JSON, 0, "JSON");
 		assertType("GEOGRAPHY", DataType.GEOGRAPHY, 0, "GEOGRAPHY");
 		assertType("ARRAY<STRING>", DataType.VARCHAR, 1, "ARRAY<STRING>");
+		assertType("ARRAY<STRING(32)>", DataType.VARCHAR, 1, "ARRAY<STRING(32)>");
 		assertType("ARRAY<INT64>", DataType.BIGINT, 1, "ARRAY<INT64>");
+		assertType("ARRAY<NUMERIC(10, 2)>", DataType.NUMERIC, 1, "ARRAY<NUMERIC(10, 2)>");
+
+		final Column rangeCol = new Column("period");
+		rangeCol.setDataType(DataType.OTHER);
+		rangeCol.setDataTypeName("RANGE<DATE>");
+		assertEquals("RANGE<DATE>", dialect.createSqlBuilder().typeDefinition(rangeCol).toString());
 
 		final Column structCol = new Column("payload");
 		structCol.setDataType(DataType.STRUCT);
 		structCol.setDataTypeName("STRUCT<id INT64, label STRING>");
-		assertEquals("STRUCT<ID INT64,LABEL STRING>", dialect.createSqlBuilder().typeDefinition(structCol).toString());
+		structCol.getSpecifics().put(BigQueryColumnReader.RAW_DATA_TYPE, "STRUCT<id INT64, label STRING>");
+		assertEquals("STRUCT<id INT64, label STRING>", dialect.createSqlBuilder().typeDefinition(structCol).toString());
+
+		final Column arrNotNull = new Column("tags");
+		dialect.setDbType("ARRAY<INT64>", null, null, arrNotNull);
+		arrNotNull.setNotNull(true);
+		assertEquals("ARRAY<INT64>", dialect.createSqlBuilder().definition(arrNotNull, true).toString());
+
+		final Table arrBefore = new Table("t_arr").setSchemaName("test_ds");
+		arrBefore.getColumns().add(arrNotNull);
+		final Table arrAfter = arrBefore.clone();
+		arrAfter.getColumns().get("tags").setNotNull(false);
+		assertEquals(0, dialect.createSqlFactoryRegistry().createSql(arrBefore.diff(arrAfter)).size());
 	}
 
 	private void assertType(final String dbType, final DataType expectedType, final int expectedDim,
