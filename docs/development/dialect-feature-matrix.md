@@ -48,7 +48,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 35 | 0 | 3 | 12 | 0 |
+| SAP HANA | 36 | 0 | 2 | 12 | 0 |
 | Informix | 40 | 1 | 0 | 8 | 1 |
 | SAP ASE | 29 | 5 | 9 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
@@ -313,7 +313,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | MariaDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | TiDB | OK | OK | OK | OK | OK | Partial | OK | OK |
 | OceanBase (MySQL) | TODO | OK | OK | OK | OK | TODO | OK | OK |
-| SAP HANA | OK | OK | OK | OK | OK | TODO | OK | OK |
+| SAP HANA | OK | OK | OK | OK | OK | OK | OK | OK |
 | Informix | OK | OK | OK | OK | OK | OK | OK | OK |
 | SAP ASE | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
@@ -352,6 +352,8 @@ Vertica key counter restart is `OK` for `IDENTITY` columns and sequences. Verifi
 Informix key counter restart is `OK`: serial columns follow inserted keys by themselves, and sequences are restarted. Verified on 12.10, 14.10 and 15.0. See [key counters](../../sqlapp-core-informix/README.md#key-counters).
 
 SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database is excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
+
+SAP HANA atomic table replacement is `OK`, as transactional row replacement through `STAGED_REPLACE`. Readers see the old rows until the commit. Verified on HANA express 2.00.088. See [scope and limits](../gradle-plugin/direct-transfer.md#sap-hana-staged-row-replacement).
 
 SAP ASE atomic table replacement is `OK` from 15.7, as transactional row replacement through `STAGED_REPLACE`. Readers wait for the replacement too. Verified on 16.0 SP03 PL02. See [scope and limits](../gradle-plugin/direct-transfer.md#sap-ase-staged-row-replacement).
 

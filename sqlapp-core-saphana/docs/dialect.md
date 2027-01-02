@@ -150,6 +150,18 @@ with `ALTER SEQUENCE ... RESTART WITH`. The check takes one value of the sequenc
 On 2027-01-02 `SapHanaTableMaintenanceDockerTest` passed on HANA express 2.00.088. HANA
 Cloud inherits both and is unverified.
 
+## Staged row replacement
+
+`targetPreparation: STAGED_REPLACE` and `INCREMENTAL` of a transfer job replace the rows of HANA tables
+in one transaction. See the
+[scope and limits](../../docs/gradle-plugin/direct-transfer.md#sap-hana-staged-row-replacement).
+
+On 2027-01-02 `SapHanaAtomicTableReplacementDockerTest` passed on HANA express 2.00.088: refused tables, a
+rollback after a rejected row, a wait for a writer while readers go on, and `INCREMENTAL`.
+
+`SqlType.DROP` of a table generates a plain `DROP TABLE`. `CASCADE` would also drop the views that use
+the table.
+
 ## Column masks, views, jobs and remote sources
 
 These were verified on HANA express 2.00.088 by reading, dropping and recreating the objects.

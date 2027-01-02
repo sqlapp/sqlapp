@@ -1499,7 +1499,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), SAP ASE 15.7+ (see [its restrictions](#sap-ase-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), SAP ASE 15.7+ (see [its restrictions](#sap-ase-staged-row-replacement)), SAP HANA (see [its restrictions](#sap-hana-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1826,6 +1826,29 @@ The user must own the tables or have `sa_role`, because the values of IDENTITY c
 `SET IDENTITY_INSERT`, and needs `CREATE TABLE` for the staging tables.
 
 Tested on 16.0 SP03 PL02 with jTDS 1.3.1. 15.7 was not run.
+
+## SAP HANA staged row replacement
+
+SAP HANA supports `targetPreparation: STAGED_REPLACE` and `INCREMENTAL`. The rows are replaced with
+DELETE and INSERT in one transaction; the tables, indexes, grants and constraints stay.
+
+- The transaction first locks the selected tables with `LOCK TABLE ... IN EXCLUSIVE MODE`, in name
+  order. Queries of other sessions are not blocked and see the old rows until the commit. Other
+  writers wait.
+- The job waits for transactions that are already open on the tables, up to `lock_wait_timeout` of
+  the server (30 minutes by default).
+- The transaction is `READ COMMITTED`. The locks keep other writers out, and the rows that they
+  committed while the job waited are replaced too.
+- Column tables keep the deleted and the inserted rows in memory until the next delta merge, so
+  very large tables need room for both.
+- Tables with an enabled trigger, a generated column or a `GENERATED ALWAYS` identity column are
+  refused, and so are system-versioned tables, temporary tables and objects that are not row or
+  column tables. The message names the table and the reason.
+
+The user needs to read, delete, insert into and lock the tables, and `CREATE ANY` on the target schema
+for the staging tables. The simplest way is to connect as the owner of the target tables.
+
+Tested on HANA express 2.00.088. SAP HANA Cloud was not run.
 
 ## H2 staged row replacement
 

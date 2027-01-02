@@ -91,6 +91,7 @@ public class SapHanaSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		}
 		registerSqlFactory(Table.class, SqlType.CREATE, SapHanaCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, SapHanaAlterTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.DROP, SapHanaDropTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, SapHahaCreateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.TRUNCATE_TEMPORARY, SapHanaTruncateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.LOCK, SapHanaLockTableFactory.class);
