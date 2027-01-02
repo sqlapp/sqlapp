@@ -15,10 +15,35 @@ contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), and [MariaDB 10.5+](#mariadb). Every other
+Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), [MariaDB 10.5+](#mariadb), and [SQLite 3.37+](#sqlite). Every other
 database, including SQL Server 2000 and the other products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
+
+## SQLite {#sqlite}
+
+SQLite 3.37+ rebuilds single indexes with `REINDEX`, including those of `PRIMARY KEY` and `UNIQUE` constraints.
+Fragmentation is the unused percent of the pages of an index, read from `dbstat`. The order of the pages in the file
+is not measured.
+
+```yaml
+indexes:
+  - id: all-indexes
+    rebuildFrom: 30
+    rebuild:
+      online: OFF
+```
+
+- **Allow `INDEX_REBUILD_OFFLINE`.** `REINDEX` blocks every writer of the database, so no rebuild is online. With the
+  default `online: REQUIRED` every rebuild is skipped.
+- SQLite has no `REORGANIZE`: below `rebuildFrom` nothing is done.
+- `dbstat` is a compile option of SQLite, which the SQLite JDBC driver has. Without it, name the tables and use
+  `strategy: REBUILD`.
+- The primary key of a `WITHOUT ROWID` table is the table itself and is not rebuilt.
+- The run lock is kept in the JVM. Waiting for another writer ends after the shorter of `lockTimeout` and
+  `statementTimeout`; a running `REINDEX` has no time limit.
+
+Tested in-process with SQLite 3.55.0, attached databases included.
 
 ## MySQL {#mysql}
 

@@ -14,9 +14,33 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)、[SQLite 3.37 以降](#sqlite)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
+
+## SQLite {#sqlite}
+
+SQLite 3.37 以降では、`REINDEX` でインデックスを1つずつ再構築します。`PRIMARY KEY` と `UNIQUE` 制約のインデックスも対象です。
+断片化は、`dbstat` から読み取ったインデックスのページの未使用率です。ファイル内のページの並び順は測定しません。
+
+```yaml
+indexes:
+  - id: all-indexes
+    rebuildFrom: 30
+    rebuild:
+      online: OFF
+```
+
+- **`INDEX_REBUILD_OFFLINE` を許可してください。** `REINDEX` はデータベースへの書き込みをすべて止めるため、オンラインの
+  再構築はありません。既定の `online: REQUIRED` では、再構築をすべて見送ります。
+- SQLite に `REORGANIZE` はありません。`rebuildFrom` 未満では何もしません。
+- `dbstat` は SQLite のコンパイルオプションで、SQLite JDBC ドライバーでは有効です。使えない場合は、表を指定して
+  `strategy: REBUILD` を使います。
+- `WITHOUT ROWID` 表の主キーは表そのものなので、再構築しません。
+- 実行ロックは JVM 内で保持します。ほかの書き込みを待つ時間は、`lockTimeout` と `statementTimeout` の短い方までです。
+  実行中の `REINDEX` に時間制限はありません。
+
+接続した(attach)データベースも含め、SQLite 3.55.0 のプロセス内実行でテスト済みです。
 
 ## MySQL {#mysql}
 

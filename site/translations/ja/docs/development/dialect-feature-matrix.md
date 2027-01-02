@@ -61,7 +61,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 26 | 3 | 0 | 21 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
-| SQLite | 18 | 0 | 4 | 28 | 0 |
+| SQLite | 20 | 1 | 1 | 28 | 0 |
 | DuckDB | 21 | 0 | 5 | 24 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
 
@@ -235,7 +235,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
 | H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
@@ -359,7 +359,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
@@ -411,6 +411,11 @@ H2 は 2027-01-02 に更新しました。ロール所属、一括挿入(JDBC �
 レポートは、2.0.206、2.2.224、2.5.252 で組み込み実行したうえで、H2 2.x を `OK` としました。行置換は 2.5.252 の代わりに
 2.3.232 で実行しました。索引の保守は `N/A` です。H2 には索引を再構築する文がありません。
 
+SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 以降で `OK` です(3.55.0 で実行済み)。
+[対応範囲](../gradle-plugin/index-maintenance.md#sqlite)を参照してください。`VACUUM` は以前から `SqlType.DEFRAG` で生成できます。
+サーバー設定は `Partial` です。`getSettingReader()` で PRAGMA を読み取れますが、JDBC ドライバーがカタログを返さないため、
+カタログのエクスポートには含まれません。
+
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 
 | Dialect | DDLロールバック | LOCK TABLE | 統計更新 | VACUUM / 最適化 | 制約の後検証 | COPYストリーム |
@@ -445,7 +450,7 @@ H2 は 2027-01-02 に更新しました。ロール所属、一括挿入(JDBC �
 | Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
-| SQLite | OK | N/A | OK | TODO | N/A | N/A |
+| SQLite | OK | N/A | OK | OK | N/A | N/A |
 | DuckDB | OK | N/A | OK | TODO | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 

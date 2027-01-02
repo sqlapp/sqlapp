@@ -8,6 +8,7 @@ package dev.sqlapp.data.db.dialect.sqlite.metadata;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.jdbc.metadata.JdbcCatalogReader;
 import dev.sqlapp.data.db.metadata.SchemaReader;
+import dev.sqlapp.data.db.metadata.SettingReader;
 
 /** SQLite catalog reader. */
 public class SqliteCatalogReader extends JdbcCatalogReader {
@@ -18,5 +19,10 @@ public class SqliteCatalogReader extends JdbcCatalogReader {
 	@Override
 	protected SchemaReader newSchemaReader() {
 		return new SqliteSchemaReader(getDialect());
+	}
+
+	@Override
+	protected SettingReader newSettingReader() {
+		return new SqliteSettingReader(getDialect());
 	}
 }

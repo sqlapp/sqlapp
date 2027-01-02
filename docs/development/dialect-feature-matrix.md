@@ -61,7 +61,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 26 | 3 | 0 | 21 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
-| SQLite | 18 | 0 | 4 | 28 | 0 |
+| SQLite | 20 | 1 | 1 | 28 | 0 |
 | DuckDB | 21 | 0 | 5 | 24 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
 
@@ -235,7 +235,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
 | H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
@@ -359,7 +359,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
@@ -416,6 +416,11 @@ H2 was updated on 2027-01-02. Role membership, bulk insert (JDBC batches), bulk 
 the slow query report are `OK` for H2 2.x, after they ran in-process on 2.0.206, 2.2.224 and 2.5.252; the replacement
 ran on 2.3.232 instead of 2.5.252. Index maintenance is `N/A`: H2 has no statement that rebuilds an index.
 
+SQLite was updated on 2027-01-02. Index maintenance is `OK` for 3.37+, after it ran on 3.55.0; see the
+[scope](../gradle-plugin/index-maintenance.md#sqlite). `VACUUM` was already generated through `SqlType.DEFRAG`. Server
+settings are `Partial`: `getSettingReader()` reads the pragmas, but a catalog export does not contain them, because
+the JDBC driver reports no catalog.
+
 ## SQL operations and transactions
 
 | Dialect | Transactional DDL | LOCK TABLE | Analyze statistics | Vacuum / optimize | Validate constraint | COPY stream |
@@ -450,7 +455,7 @@ ran on 2.3.232 instead of 2.5.252. Index maintenance is `N/A`: H2 has no stateme
 | Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
-| SQLite | OK | N/A | OK | TODO | N/A | N/A |
+| SQLite | OK | N/A | OK | OK | N/A | N/A |
 | DuckDB | OK | N/A | OK | TODO | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
