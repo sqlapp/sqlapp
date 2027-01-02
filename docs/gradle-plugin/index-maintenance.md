@@ -15,7 +15,7 @@ contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), [MariaDB 10.5+](#mariadb), [SAP ASE 15.7+](#sap-ase), [Informix](#informix), and [SQLite 3.37+](#sqlite). Every other
+Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), [MariaDB 10.5+](#mariadb), [SAP ASE 15.7+](#sap-ase), [Informix](#informix), [Firebird 4.0+](#firebird), and [SQLite 3.37+](#sqlite). Every other
 database, including SQL Server 2000 and the other products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
@@ -425,6 +425,36 @@ The user needs access to the SQL administration API: a member of the DBSA group,
 database with logging.
 
 Tested on 12.10.FC12W1, 14.10.FC9W1 and 15.0.1.0.3.
+
+## Firebird {#firebird}
+
+Firebird 4.0 and later uses the same policy, plan and apply. The statement is `ALTER INDEX ... ACTIVE`,
+which rebuilds an active index. Write table names without a schema.
+
+- **Unique indexes, and the indexes of primary, unique and foreign keys, are `EXCLUDED`.** On 4.0.2
+  and 5.0.0, a rebuild that fails leaves the index unused until the next successful rebuild, although
+  the catalog still shows it as active. For a unique index the server then accepts duplicate keys; for
+  a foreign key, later changes of its tables stop the database with an internal consistency check.
+- For the other indexes sqlapp reserves the table in the transaction of the rebuild. When another
+  transaction has changed the table and is still open, the operation is `FAILED` after the lock
+  timeout, before the index is touched. If a rebuild fails for another reason, such as a full disk,
+  repeat it: until then queries do not use the index.
+- The numbers are those of `gstat -i`, read through the service manager with the login of the
+  connection. Fragmentation is 100 minus the page density when the pages are less than half full, and
+  0 otherwise. The server reports the density in steps of 20 percent. `scanMode` changes nothing.
+- Entries of deleted rows count as used until garbage collection removes them. On ascending indexes
+  the garbage collection also merged pages in the tests, so mostly descending indexes need a rebuild.
+- There is no online rebuild: set `rebuild: {online: PREFERRED}` or `OFF`, and allow
+  `INDEX_REBUILD_OFFLINE`. Queries continue during the rebuild, and changes of the table wait. There
+  is no `REORGANIZE`; `maxDop`, `sortInTempdb` and `waitAtLowPriority` are errors.
+- gstat can select only tables whose names consist of ASCII letters, digits, `_` and `$`. When a policy
+  has another name, or more than 100 tables with indexes, all indexes of the database are read.
+
+Planning needs the system privileges `USE_GSTAT_UTILITY` and `IGNORE_DB_TRIGGERS`; SYSDBA has them. A
+rebuild needs the right to alter the table. The connection must be one of the Jaybird driver. Firebird
+3.0 is not supported, because the lock timeout and the run lock need 4.0.
+
+Tested on 4.0.2 and 5.0.0.
 
 ## Planning
 

@@ -51,7 +51,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SAP HANA | 36 | 0 | 2 | 12 | 0 |
 | Informix | 40 | 1 | 0 | 8 | 1 |
 | SAP ASE | 29 | 5 | 9 | 7 | 0 |
-| Firebird | 32 | 1 | 2 | 15 | 0 |
+| Firebird | 33 | 1 | 0 | 16 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 28 | 4 | 1 | 17 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
@@ -353,6 +353,8 @@ Informix key counter restart is `OK`: serial columns follow inserted keys by the
 
 SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database is excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
 
+Firebird index maintenance is `OK` from 4.0, for indexes that are neither unique nor of a foreign key. Verified on 4.0.2 and 5.0.0. See [scope and limits](../gradle-plugin/index-maintenance.md#firebird). The slow query report is `N/A`: the monitoring tables show only the statements of current connections, the profiler of 5.0 records one session that started it, and a trace is a log file.
+
 Firebird SCD2 snapshot is `OK` from 3.0, through a global temporary table that each run creates and drops. Verified on 3.0, 4.0 and 5.0. See [snapshot execution](../migration/snapshot.md#type-2-snapshot-execution).
 
 Firebird atomic table replacement is `OK` from 4.0, as transactional row replacement through `STAGED_REPLACE`. Transfer jobs accept Firebird, which has no schemas, as a target since then. Verified on 4.0 and 5.0. See [scope and limits](../gradle-plugin/direct-transfer.md#firebird-staged-row-replacement).
@@ -389,7 +391,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
 | Informix | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | OK | OK |
-| Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
+| Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | OK |
 | ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | OK |

@@ -1897,7 +1897,7 @@ Firebird has no schemas: leave `targetSchema` out.
 The user needs `SELECT`, `INSERT` and `DELETE` on the tables and the right to create tables for the
 staging tables. The connection must be one of the Jaybird driver.
 
-Tested on 4.0 and 5.0 with Jaybird 6.0.5. Firebird 3.0 cannot be the target of a transfer job, because
+Tested on 4.0 and 5.0 with Jaybird 6.0.7. Firebird 3.0 cannot be the target of a transfer job, because
 it does not accept the name of the checkpoint table.
 
 ## H2 staged row replacement

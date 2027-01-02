@@ -26,6 +26,11 @@ public record TableIdentity(long id, String schemaName, String tableName, String
 		this(id, schemaName, tableName, null);
 	}
 
+	/** @return {@code schema.table}, or the table alone for a database without schemas */
+	public String qualifiedName() {
+		return schemaName == null || schemaName.isEmpty() ? tableName : schemaName + "." + tableName;
+	}
+
 	/**
 	 * @return {@code true} when both identities refer to the same physical table
 	 */

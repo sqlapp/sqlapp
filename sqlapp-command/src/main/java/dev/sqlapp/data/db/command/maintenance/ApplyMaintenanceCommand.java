@@ -472,7 +472,7 @@ public class ApplyMaintenanceCommand extends AbstractDataSourceCommand {
 			if (item.item() != null) {
 				builder.append(' ').append(item.item().measurement().key());
 			} else if (item.table() != null) {
-				builder.append(' ').append(item.table().schemaName()).append('.').append(item.table().tableName());
+				builder.append(' ').append(item.table().qualifiedName());
 			}
 			if (item.sqlState() != null) {
 				builder.append(" SQLSTATE ").append(item.sqlState());

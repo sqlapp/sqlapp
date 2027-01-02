@@ -41,6 +41,12 @@ public class Firebird40 extends Firebird30 {
 		super(nextVersionDialectSupplier);
 	}
 
+	/** Index maintenance with the statistics of gstat and ALTER INDEX. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.firebird.maintenance.FirebirdIndexMaintenanceSupport();
+	}
+
 	/** The run lock of maintenance, in this JVM, and the lock timeout of the transactions. */
 	@Override
 	public dev.sqlapp.data.db.maintenance.MaintenanceSessionSupport createMaintenanceSessionSupport() {

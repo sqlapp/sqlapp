@@ -94,8 +94,8 @@ public final class MaintenanceTables {
 			for (TableIdentity table : selected) {
 				String owner = owners.putIfAbsent(table.id(), id);
 				if (owner != null) {
-					problems.accept(id, new Problem(Code.DUPLICATE_POLICY_TABLE, table.schemaName() + "."
-							+ table.tableName() + " is covered by the " + kind + " policy " + owner + " too"));
+					problems.accept(id, new Problem(Code.DUPLICATE_POLICY_TABLE, table.qualifiedName()
+							+ " is covered by the " + kind + " policy " + owner + " too"));
 				}
 			}
 			result.put(id, List.copyOf(selected));

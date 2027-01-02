@@ -14,7 +14,7 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)、[SAP ASE 15.7 以降](#sap-ase)、[Informix](#informix)、[SQLite 3.37 以降](#sqlite)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)、[SAP ASE 15.7 以降](#sap-ase)、[Informix](#informix)、[Firebird 4.0以降](#firebird)、[SQLite 3.37 以降](#sqlite)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
 
@@ -392,6 +392,34 @@ repack は、表で開いているトランザクションを無制限に待ち�
 できます。接続には `DELIMIDENT=Y` と、ログを取るデータベースが必要です。
 
 12.10.FC12W1、14.10.FC9W1、15.0.1.0.3 で確認しました。
+
+## Firebird {#firebird}
+
+Firebird 4.0 以降でも、ポリシー、計画、適用は同じです。実行するのは `ALTER INDEX ... ACTIVE` で、有効な索引を
+再構築します。テーブル名はスキーマなしで書きます。
+
+- **一意索引と、主キー、一意キー、外部キーの索引は `EXCLUDED` です。** 4.0.2 と 5.0.0 では、再構築が失敗すると、
+  カタログでは有効と表示されたまま、次に再構築が成功するまで索引が使われません。このとき一意索引では、サーバーが
+  重複したキーを受け入れます。外部キーでは、その後のテーブルの変更で、データベースが内部整合性エラーで停止します。
+- それ以外の索引では、再構築のトランザクションでテーブルを予約します。テーブルを変更したほかのトランザクションが
+  開いたままのときは、索引に触れる前に、ロックタイムアウトで `FAILED` になります。ディスク不足など、ほかの理由で
+  再構築が失敗したときは、もう一度実行してください。成功するまで、問い合わせはその索引を使いません。
+- 数値は `gstat -i` のもので、接続のログイン情報を使ってサービスマネージャーから読み取ります。断片化は、ページの
+  半分未満しか使われていないとき 100 からページ密度を引いた値で、それ以外は 0 です。サーバーは密度を 20 パーセント
+  刻みで報告します。`scanMode` を変えても結果は同じです。
+- 削除した行の項目は、ガベージコレクションで消えるまで使用中と数えます。テストでは、昇順の索引のページは
+  ガベージコレクションのときに結合されました。そのため、再構築が必要になるのは主に降順の索引です。
+- オンラインの再構築はありません。`rebuild: {online: PREFERRED}` または `OFF` を指定し、`INDEX_REBUILD_OFFLINE` を
+  許可してください。再構築中も問い合わせは続けられますが、テーブルの変更は待ちます。`REORGANIZE` はなく、`maxDop`、
+  `sortInTempdb`、`waitAtLowPriority` はエラーです。
+- gstat で選べるのは、名前が ASCII の英数字、`_`、`$` だけのテーブルです。ポリシーにほかの名前があるか、索引を持つ
+  テーブルが 100 を超えるときは、データベースのすべての索引を読み取ります。
+
+計画には、システム権限の `USE_GSTAT_UTILITY` と `IGNORE_DB_TRIGGERS` が必要です。SYSDBA はこれらを持っています。
+再構築には、テーブルを変更する権限が必要です。接続は Jaybird ドライバーのものに限ります。Firebird 3.0 は、ロック
+タイムアウトと実行ロックに 4.0 が必要なため、対応していません。
+
+4.0.2 と 5.0.0 で確認しました。
 
 ## 計画 {#planning}
 

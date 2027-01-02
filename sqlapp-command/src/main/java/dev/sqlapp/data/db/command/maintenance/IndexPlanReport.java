@@ -57,7 +57,7 @@ public final class IndexPlanReport {
 			policy.put("id", result.policy().id());
 			policy.put("strategy", result.policy().strategy().name());
 			policy.put("status", result.status().name());
-			policy.put("tables", result.tables().stream().map(t -> t.schemaName() + "." + t.tableName()).toList());
+			policy.put("tables", result.tables().stream().map(TableIdentity::qualifiedName).toList());
 			policy.put("issues", issues(result.issues()));
 			policy.put("items", result.items().stream().map(IndexPlanReport::item).toList());
 			policies.add(policy);
@@ -118,7 +118,7 @@ public final class IndexPlanReport {
 		Map<String, Object> map = new LinkedHashMap<>();
 		map.put("policyId", result.policyId());
 		TableIdentity table = result.table();
-		map.put("table", table == null ? null : table.schemaName() + "." + table.tableName());
+		map.put("table", table == null ? null : table.qualifiedName());
 		map.put("tableId", table == null ? null : table.id());
 		if (result.item() != null) {
 			map.putAll(item(result.item()));

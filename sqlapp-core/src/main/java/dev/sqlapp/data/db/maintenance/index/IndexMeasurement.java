@@ -11,7 +11,8 @@ import java.util.Objects;
  * have no measurements; their primitive fragmentation and page-count values are placeholders, valid
  * only when measured is true, and reports must emit null for unmeasured metrics.
  *
- * @param schemaName           schema of the table
+ * @param schemaName           schema of the table, or an empty string for a
+ *                             database without schemas
  * @param tableName            table
  * @param tableId              object ID of the table
  * @param indexName            index, or {@code null} for a heap or whole-table unit
@@ -69,7 +70,7 @@ public record IndexMeasurement(String schemaName, String tableName, long tableId
 
 	/** @return {@code schema.table.index}, or {@code schema.table} for a heap */
 	public String target() {
-		return schemaName + "." + tableName + (indexName == null ? "" : "." + indexName);
+		return (schemaName.isEmpty() ? "" : schemaName + ".") + tableName + (indexName == null ? "" : "." + indexName);
 	}
 
 	/**

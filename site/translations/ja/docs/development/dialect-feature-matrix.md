@@ -51,7 +51,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SAP HANA | 36 | 0 | 2 | 12 | 0 |
 | Informix | 40 | 1 | 0 | 8 | 1 |
 | SAP ASE | 29 | 5 | 9 | 7 | 0 |
-| Firebird | 32 | 1 | 2 | 15 | 0 |
+| Firebird | 33 | 1 | 0 | 16 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 28 | 4 | 1 | 17 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
@@ -347,6 +347,8 @@ Informix のキーカウンターの再設定は `OK` です。serial 列は挿�
 
 SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL Databaseは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
 
+Firebird の index maintenance は 4.0 以降で `OK` です。対象は、一意索引でも外部キーの索引でもない索引です。4.0.2 と 5.0.0 で検証しました。[範囲と制限](../gradle-plugin/index-maintenance.md#firebird)を参照してください。スロークエリレポートは `N/A` です。監視テーブルで見えるのは現在の接続の文だけで、5.0 のプロファイラーは開始したセッションだけを記録し、トレースはログファイルだからです。
+
 Firebird の SCD2 snapshot は 3.0 以降で `OK` です。実行ごとにグローバル一時表を作成し、終了時に削除します。3.0、4.0、5.0 で検証しました。[スナップショットの実行](../migration/snapshot.md#type-2-snapshot-execution)を参照してください。
 
 Firebird の atomic table replacement は 4.0 以降で `OK` です。`STAGED_REPLACE` で行をトランザクション内で置換します。このとき、スキーマのない Firebird を転送ジョブの移行先にできるようにしました。4.0 と 5.0 で検証しました。[範囲と制限](../gradle-plugin/direct-transfer.md#firebird-staged-row-replacement)を参照してください。
@@ -383,7 +385,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
 | Informix | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | OK | OK |
-| Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
+| Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | OK |
 | ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | OK |

@@ -103,6 +103,14 @@ global temporary table. See [snapshot execution](../docs/migration/snapshot.md#t
 
 On 2027-01-02 `FirebirdSnapshotDockerTest` passed on 3.0, 4.0 and 5.0.
 
+## Index maintenance
+
+On Firebird 4.0+ `planMaintenance` and `applyMaintenance` rebuild sparse indexes with
+`ALTER INDEX ... ACTIVE`, except unique indexes and those of foreign keys. See the
+[scope and limits](../docs/gradle-plugin/index-maintenance.md#firebird).
+
+On 2027-01-02 `FirebirdIndexMaintenanceDockerTest` passed on 4.0.2 and 5.0.0.
+
 ## Tests
 
 Run with Java 25 and the repository Gradle Wrapper:

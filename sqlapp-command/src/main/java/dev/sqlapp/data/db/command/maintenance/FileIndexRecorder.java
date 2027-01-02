@@ -67,7 +67,7 @@ public class FileIndexRecorder implements IndexRunRecorder {
 		map.put("runId", run.runId());
 		map.put("policyId", policyId);
 		map.put("status", "STARTED");
-		map.put("table", table.schemaName() + "." + table.tableName());
+		map.put("table", table.qualifiedName());
 		map.put("tableId", table.id());
 		map.put("items", items.stream().map(IndexPlanReport::item).toList());
 		tables.put(table.id(), map);
