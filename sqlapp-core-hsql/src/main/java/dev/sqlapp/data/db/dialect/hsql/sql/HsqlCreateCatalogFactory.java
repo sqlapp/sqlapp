@@ -33,6 +33,7 @@ public class HsqlCreateCatalogFactory extends CreateCatalogFactory {
 				catalog.getSchemas().stream().flatMap(s -> s.getTables().stream()).filter(HsqlTextTableSources::isText)
 						.map(HsqlTextTableSources::id).collect(Collectors.toSet()));
 		var operations = new ArrayList<SqlOperation>();
+		var initialSchemas = new ArrayList<SqlOperation>();
 		var values = catalog.toMap();
 		for (String property : getCreateCollectionOrder()) {
 			if ("schemas".equals(property)) {
@@ -57,10 +58,22 @@ public class HsqlCreateCatalogFactory extends CreateCatalogFactory {
 						operations.addAll(factory.createSql(schema));
 					}
 				}
+			} else if ("users".equals(property)) {
+				// Users without a password, as metadata gives them, must already exist.
+				for (var user : catalog.getUsers()) {
+					if (user.getPassword() != null) {
+						for (SqlOperation operation : getSqlFactoryRegistry().createSql(user, SqlType.CREATE)) {
+							(operation.getSqlType() == SqlType.ALTER ? initialSchemas : operations).add(operation);
+						}
+					}
+				}
 			} else if (values.get(property) instanceof AbstractDbObjectCollection<?> collection) {
 				addCreateDbObjectCollection(property, collection, operations);
 			}
 		}
-		return HsqlDdlDependencies.order(operations, catalog.getSchemas(), getSqlFactoryRegistry());
+		var ordered = new ArrayList<SqlOperation>(
+				HsqlDdlDependencies.order(operations, catalog.getSchemas(), getSqlFactoryRegistry()));
+		ordered.addAll(initialSchemas);
+		return ordered;
 	}
 }

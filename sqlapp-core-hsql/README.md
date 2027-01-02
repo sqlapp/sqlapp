@@ -19,6 +19,18 @@ execute it inside work that must remain rollbackable. It can wait for other
 sessions to commit or roll back. A disposable file-database test verifies the
 commit behavior with HSQLDB 2.7.4.
 
+### Defragmentation
+
+`createSqlRequired(SqlType.DEFRAG)` generates `CHECKPOINT DEFRAG`, which writes the `.data` file of CACHED tables anew
+without unused space. It commits the current transaction too, and other sessions wait until it ends. MEMORY tables do
+not need it.
+
+## Users
+
+`SqlType.CREATE` of a `User` generates `CREATE USER ... PASSWORD ... [ADMIN]` and the initial schema. Metadata has no
+password, so set it with `User.setPassword`; the SQL contains it in plain text. Catalog CREATE leaves out users without
+a password, which must already exist.
+
 ## Row purge
 
 HSQLDB 2.4 and later support row purge (`rowPurge` of `planMaintenance` and

@@ -34,6 +34,7 @@ public class Hsql2SqlFactoryRegistry extends HsqlSqlFactoryRegistry {
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
 		registerSqlFactory(dev.sqlapp.data.schemas.Role.class, SqlType.CREATE, HsqlCreateRoleFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.CREATE, HsqlCreateUserFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.CREATE, HsqlGrantRoleMemberFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.GRANT, HsqlGrantRoleMemberFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.REVOKE, HsqlRevokeRoleMemberFactory.class);

@@ -60,7 +60,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 26 | 3 | 0 | 21 | 0 |
-| HSQLDB | 30 | 1 | 2 | 16 | 1 |
+| HSQLDB | 32 | 0 | 0 | 18 | 0 |
 | SQLite | 20 | 1 | 1 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
@@ -234,7 +234,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
 | H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
-| HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
+| HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
@@ -360,7 +360,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
-| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
@@ -418,6 +418,9 @@ H2 was updated on 2027-01-02. Role membership, bulk insert (JDBC batches), bulk 
 the slow query report are `OK` for H2 2.x, after they ran in-process on 2.0.206, 2.2.224 and 2.5.252; the replacement
 ran on 2.3.232 instead of 2.5.252. Index maintenance is `N/A`: H2 has no statement that rebuilds an index.
 
+HSQLDB was updated on 2027-01-02, after it ran in-process on 2.7.4. Users and `CHECKPOINT DEFRAG` are `OK`. Index
+maintenance and statistics are `N/A`: HSQLDB has neither a statement that rebuilds an index nor one that collects statistics.
+
 DuckDB was updated on 2027-01-02. User-defined types, server settings and key counter restart are `OK` after they ran
 in-process on 1.0.0, 1.1.3, 1.2.2, 1.4.4, 1.5.6 and 2.0; see the [module guide](../../sqlapp-core-duckdb/README.md).
 `CHECKPOINT` was already generated through `SqlType.DEFRAG`. Index maintenance is `N/A`: DuckDB has no `REINDEX`.
@@ -460,7 +463,7 @@ the JDBC driver reports no catalog.
 | Cloud Spanner | N/A | N/A | OK | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
-| HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
+| HSQLDB | N/A | OK | N/A | OK | N/A | N/A |
 | SQLite | OK | N/A | OK | OK | N/A | N/A |
 | DuckDB | OK | N/A | OK | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |

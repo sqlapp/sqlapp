@@ -60,7 +60,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 26 | 3 | 0 | 21 | 0 |
-| HSQLDB | 30 | 1 | 2 | 16 | 1 |
+| HSQLDB | 32 | 0 | 0 | 18 | 0 |
 | SQLite | 20 | 1 | 1 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
@@ -234,7 +234,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
 | H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
-| HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
+| HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
@@ -360,7 +360,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
-| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
@@ -413,6 +413,9 @@ H2 は 2027-01-02 に更新しました。ロール所属、一括挿入(JDBC �
 レポートは、2.0.206、2.2.224、2.5.252 で組み込み実行したうえで、H2 2.x を `OK` としました。行置換は 2.5.252 の代わりに
 2.3.232 で実行しました。索引の保守は `N/A` です。H2 には索引を再構築する文がありません。
 
+HSQLDB は 2027-01-02 に更新しました(2.7.4 のプロセス内で実行済み)。ユーザーと `CHECKPOINT DEFRAG` は `OK` です。インデックスを
+再構築する文も統計を収集する文も HSQLDB にはないため、インデックス保守と統計収集は `N/A` です。
+
 DuckDB は 2027-01-02 に更新しました。ユーザー定義型、サーバー設定、キーカウンターの再開始は `OK` です。1.0.0、1.1.3、1.2.2、
 1.4.4、1.5.6、2.0 のプロセス内で実行済みです。[モジュールのガイド](../../sqlapp-core-duckdb/README.md)を参照してください。
 `CHECKPOINT` は以前から `SqlType.DEFRAG` で生成できます。DuckDB に `REINDEX` はないため、インデックス保守は `N/A` です。
@@ -455,7 +458,7 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 | Cloud Spanner | N/A | N/A | OK | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
-| HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
+| HSQLDB | N/A | OK | N/A | OK | N/A | N/A |
 | SQLite | OK | N/A | OK | OK | N/A | N/A |
 | DuckDB | OK | N/A | OK | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |

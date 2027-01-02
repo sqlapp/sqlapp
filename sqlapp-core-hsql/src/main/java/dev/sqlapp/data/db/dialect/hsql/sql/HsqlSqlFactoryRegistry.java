@@ -49,6 +49,7 @@ public class HsqlSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 	protected void initializeAllSqls() {
 		super.initializeAllSqls();
 		registerSqlFactory(SqlType.CHECKPOINT, HsqlCheckpointFactory.class);
+		registerSqlFactory(SqlType.DEFRAG, HsqlDefragFactory.class);
 		registerSqlFactory(Schema.class, SqlType.CREATE, HsqlCreateSchemaFactory.class);
 		registerSqlFactory(Catalog.class, SqlType.CREATE, HsqlCreateCatalogFactory.class);
 		for (Class<?> privilege : java.util.List.of(dev.sqlapp.data.schemas.ObjectPrivilege.class,
