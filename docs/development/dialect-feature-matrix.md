@@ -59,7 +59,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
-| H2 | 26 | 3 | 0 | 21 | 0 |
+| H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
 | SQLite | 20 | 1 | 1 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
@@ -185,7 +185,7 @@ SQL Server User-defined type is `Partial` from 2008: two-query table-type metada
 | Dr.Sum | N/A | N/A | N/A | N/A | N/A | N/A |
 | Cloud Spanner | N/A | OK | N/A | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A |
-| H2 | N/A | OK | N/A | Read | N/A | N/A |
+| H2 | N/A | OK | N/A | OK | N/A | N/A |
 | HSQLDB | N/A | OK | N/A | N/A | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A |
 | DuckDB | N/A | N/A | N/A | ? | N/A | N/A |
@@ -233,7 +233,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
-| H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
+| H2 | OK | OK | OK | OK | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
@@ -429,6 +429,9 @@ SQLite was updated on 2027-01-02. Index maintenance is `OK` for 3.37+, after it 
 [scope](../gradle-plugin/index-maintenance.md#sqlite). `VACUUM` was already generated through `SqlType.DEFRAG`. Server
 settings are `Partial`: `getSettingReader()` reads the pragmas, but a catalog export does not contain them, because
 the JDBC driver reports no catalog.
+
+Roles, users, table privileges and linked tables (DB link) of H2 followed on the same day, after they ran on 2.5.252.
+Rights on a whole schema and `ALTER ANY SCHEMA` are not read.
 
 ## SQL operations and transactions
 

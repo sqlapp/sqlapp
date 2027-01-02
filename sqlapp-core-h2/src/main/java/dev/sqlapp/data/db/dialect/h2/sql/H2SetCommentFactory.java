@@ -15,7 +15,10 @@ import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Sequence;
+import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.TableLink;
+import dev.sqlapp.data.schemas.User;
 import dev.sqlapp.data.schemas.Trigger;
 import dev.sqlapp.data.schemas.View;
 
@@ -44,6 +47,12 @@ public class H2SetCommentFactory extends AbstractSqlFactory<AbstractNamedObject<
 			kind = "CONSTANT";
 		else if (object instanceof Schema)
 			kind = "SCHEMA";
+		else if (object instanceof TableLink)
+			kind = "TABLE";
+		else if (object instanceof Role)
+			kind = "ROLE";
+		else if (object instanceof User)
+			kind = "USER";
 		else
 			throw new IllegalArgumentException(
 					"H2 comments are not supported for " + object.getClass().getSimpleName());

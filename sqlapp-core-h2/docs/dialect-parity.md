@@ -58,7 +58,7 @@ been implemented or verified.
 | Synonyms | Native source/target identities, filtered set retrieval, CREATE and DROP |
 | Constraints and indexes | Existing primary/unique/FK/check readers remain in use; indexes retain direction and NULLS FIRST/LAST; generated recreation and native ALTER execute against H2 |
 | Catalog, users and roles | 2.x catalog name, users (admin flag, remarks) and roles; built-in INFORMATION_SCHEMA views are read without a definition |
-| Linked tables | Read only as table links, not as ordinary or temporary tables |
+| Linked tables | Table links, not ordinary or temporary tables; CREATE needs the password from the caller |
 | Index kinds | HASH and SPATIAL map to the shared index type; UNIQUE index null treatment uses `nullsDistinct` like constraints. Index types H2 lacks (for example GIN from another database) are created as ordinary indexes |
 | Identity defaults | An unspecified generation type is created as BY DEFAULT, matching INSERT/MERGE planning; identity with ON UPDATE is rejected. `h2.identityCache` is retained only when it differs from H2's default of 32 |
 | String limits | CHAR/VARCHAR/BINARY families allow 1,000,000,000 in 2.x |

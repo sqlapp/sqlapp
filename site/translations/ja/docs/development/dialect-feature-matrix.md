@@ -59,7 +59,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
-| H2 | 26 | 3 | 0 | 21 | 0 |
+| H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
 | SQLite | 20 | 1 | 1 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
@@ -185,7 +185,7 @@ SQL Server User-defined type は 2008 以降で `Partial` です。テーブル�
 | Dr.Sum | N/A | N/A | N/A | N/A | N/A | N/A |
 | Cloud Spanner | N/A | OK | N/A | N/A | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A |
-| H2 | N/A | OK | N/A | Read | N/A | N/A |
+| H2 | N/A | OK | N/A | OK | N/A | N/A |
 | HSQLDB | N/A | OK | N/A | N/A | N/A | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A |
 | DuckDB | N/A | N/A | N/A | ? | N/A | N/A |
@@ -233,7 +233,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
-| H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
+| H2 | OK | OK | OK | OK | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
@@ -415,6 +415,9 @@ H2 は 2027-01-02 に更新しました。ロール所属、一括挿入(JDBC �
 
 HSQLDB は 2027-01-02 に更新しました(2.7.4 のプロセス内で実行済み)。ユーザーと `CHECKPOINT DEFRAG` は `OK` です。インデックスを
 再構築する文も統計を収集する文も HSQLDB にはないため、インデックス保守と統計収集は `N/A` です。
+
+H2 のロール、ユーザー、表権限、リンク表(DB リンク)も同じ日に `OK` にしました(2.5.252 で実行済み)。スキーマ全体の権限と
+`ALTER ANY SCHEMA` は読み取りません。
 
 DuckDB は 2027-01-02 に更新しました。ユーザー定義型、サーバー設定、キーカウンターの再開始は `OK` です。1.0.0、1.1.3、1.2.2、
 1.4.4、1.5.6、2.0 のプロセス内で実行済みです。[モジュールのガイド](../../sqlapp-core-duckdb/README.md)を参照してください。

@@ -7,6 +7,14 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## H2 roles, users, privileges and linked tables
+
+- CREATE of an H2 Catalog now generates its roles and table privileges, and the users that have a password in the
+  model. Users without a password, as metadata gives them, are left out and must already exist.
+- CREATE of an H2 Schema now generates its linked tables. A link with a user needs `TableLink.setPassword` (empty for
+  none), or generation fails; before, the link was left out without an error. Remove the link from the Schema to keep
+  the former result.
+
 ## Byte length removed from the Schema model
 
 - `octetLength` is removed from columns, arguments, function return types, domains and
