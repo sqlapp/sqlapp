@@ -206,6 +206,11 @@ and MERGES flags. The CREATE factory emits `CREATE OPERATOR` without `OR REPLACE
 which PostgreSQL does not have, so creating an operator that exists fails. The
 DROP factory names both argument types and uses `NONE` for a missing one.
 
+ALTER changes an operator with `ALTER OPERATOR ... SET` where the server can: the
+RESTRICT and JOIN estimators on PostgreSQL 9.5 and later, and on PostgreSQL 17 and later
+also a commutator, a negator, HASHES or MERGES that the operator does not have yet.
+Every other change drops the operator and creates it again.
+
 Operator classes use the shared `OperatorClass` model. Its data type is the input
 type of the class. The values without a model property are in `specifics`:
 
@@ -238,9 +243,10 @@ between, a `DO` block drops the members of the old class that the server left in
 family.
 
 Limits: the server refuses to drop a class that an index uses, so a change that replaces
-the class fails then; drop that index first and create it again. ALTER makes no SQL for
-an operator that exists on both sides and differs. Members that somebody added to a family of `pg_catalog` or of an extension
-are not read. A class in a family of another schema needs that schema to be created
+the class fails then; drop that index first and create it again. In the same way it
+refuses to drop an operator that an operator class or a view uses. The owner and the
+comment of an operator or class are not read, so one that is created again loses them.
+Members that somebody added to a family of `pg_catalog` or of an extension are not read. A class in a family of another schema needs that schema to be created
 first when the schemas are created one by one.
 
 `PostgresOperatorRoundTripDockerTest` reads operators and operator classes (btree,

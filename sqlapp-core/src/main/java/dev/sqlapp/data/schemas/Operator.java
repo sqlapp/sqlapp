@@ -124,22 +124,39 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 				builder.append(getName());
 			}
 			builder.append("(");
-			if (this.leftArgument == null) {
-				builder.append(",");
-				if (this.rightArgument != null) {
-					builder.append(rightArgument.getDataTypeName());
-				}
-			} else {
-				builder.append(leftArgument.getDataTypeName());
-				builder.append(",");
-				if (this.rightArgument != null) {
-					builder.append(rightArgument.getDataTypeName());
-				}
-			}
+			builder.append(typeName(this.leftArgument));
+			builder.append(",");
+			builder.append(typeName(this.rightArgument));
 			builder.append(")");
 			return builder.toString();
 		}
 		return getName();
+	}
+
+	@Override
+	protected AbstractNamedObjectXmlReaderHandler<Operator> getDbObjectXmlReaderHandler() {
+		return new AbstractNamedObjectXmlReaderHandler<Operator>(this.newInstance()) {
+			/**
+			 * The name alone does not tell operators of other argument types apart, and the
+			 * arguments follow later. The collection compares them when the operator is added.
+			 */
+			@Override
+			protected Operator getInstance(Object parentObject, String name, String specificName, String schemaName,
+					Operator obj) {
+				return obj;
+			}
+		};
+	}
+
+	/** A type that the dialect knows has no name of its own, only a data type. */
+	private static String typeName(OperatorArgument argument) {
+		if (argument == null) {
+			return "";
+		}
+		if (argument.getDataTypeName() != null) {
+			return argument.getDataTypeName();
+		}
+		return argument.getDataType() == null ? "" : argument.getDataType().name();
 	}
 
 	/**
@@ -330,6 +347,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 		argument.setDialect(this.getDialect());
 		argument.setDataTypeName(leftArgument);
 		this.leftArgument = argument;
+		renewParent();
 		validate();
 		return this;
 	}
@@ -364,6 +382,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 		argument.setDialect(this.getDialect());
 		argument.setDataTypeName(rightArgument);
 		this.rightArgument = argument;
+		renewParent();
 		validate();
 		return this;
 	}

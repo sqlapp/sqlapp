@@ -113,6 +113,21 @@ public class PostgresAlterSchemaFactory extends AlterSchemaFactory {
 					|| object instanceof dev.sqlapp.data.schemas.Procedure;
 		});
 		result.addAll(before);
+		// ALTER OPERATOR can name a commutator or negator that is created in the same change.
+		var alteredOperators = new java.util.ArrayList<SqlOperation>();
+		move(remaining, alteredOperators,
+				operation -> operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.ALTER
+						&& operation.getTarget() instanceof dev.sqlapp.data.schemas.Operator
+						|| operation.getSqlType() == dev.sqlapp.data.db.sql.SqlType.ALTER
+								&& operation.getOriginal() instanceof dev.sqlapp.data.schemas.Operator);
+		int afterCreates = 0;
+		for (int i = 0; i < remaining.size(); i++) {
+			if (remaining.get(i).getSqlType() == dev.sqlapp.data.db.sql.SqlType.CREATE
+					&& (remaining.get(i).getOriginal() instanceof dev.sqlapp.data.schemas.Operator
+							|| remaining.get(i).getTarget() instanceof dev.sqlapp.data.schemas.Operator))
+				afterCreates = i + 1;
+		}
+		remaining.addAll(afterCreates, alteredOperators);
 		var views = new java.util.ArrayList<SqlOperation>();
 		for (var operation : remaining) {
 			if (isView(operation))

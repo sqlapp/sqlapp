@@ -146,7 +146,80 @@ class PostgresOperatorFactoryTest {
 		return member;
 	}
 
+	private Schema operators(Dialect dialect) {
+		Schema schema = new Schema("app");
+		schema.setDialect(dialect);
+		for (String type : List.of("int4", "int8")) {
+			Operator operator = new Operator("===");
+			operator.setDialect(dialect);
+			operator.setFunctionSchemaName("pg_catalog").setFunctionName(type + "eq");
+			operator.setLeftArgument(type);
+			operator.setRightArgument(type);
+			schema.getOperators().add(operator);
+		}
+		return schema;
+	}
+
+	@Test
+	void changedOperatorIsAlteredWhereTheVersionCan() {
+		for (int version : new int[] { 9, 16, 18 }) {
+			Dialect dialect = DialectResolver.getInstance().getDialect("postgres", version, 0, null);
+			Schema original = operators(dialect);
+			assertEquals(List.of(), alter(dialect, original, operators(dialect)));
+
+			// only the overload with the changed value
+			Schema estimator = operators(dialect);
+			estimator.getOperators().get(1).setRestrictFunctionSchemaName("pg_catalog").setRestrictFunctionName("eqsel");
+			List<String> sql = alter(dialect, original, estimator);
+			if (version == 9) {
+				assertEquals(List.of("DROP OPERATOR app.=== (BIGINT, BIGINT)", "CREATE OPERATOR app.==="), heads(sql));
+			} else {
+				assertEquals(List.of("ALTER OPERATOR app.=== (BIGINT, BIGINT) SET (RESTRICT = pg_catalog.eqsel)"), sql);
+				assertEquals(List.of("ALTER OPERATOR app.=== (BIGINT, BIGINT) SET (RESTRICT = NONE)"),
+						alter(dialect, estimator, original));
+			}
+
+			Schema linked = operators(dialect);
+			linked.getOperators().get(0).setCommutativeOperatorName("===").setHashes(true);
+			sql = alter(dialect, original, linked);
+			if (version == 18) {
+				assertEquals(List.of("ALTER OPERATOR app.=== (INT, INT) SET (COMMUTATOR = OPERATOR(app.===), HASHES)"),
+						sql);
+			} else {
+				assertEquals(List.of("DROP OPERATOR app.=== (INT, INT)", "CREATE OPERATOR app.==="), heads(sql));
+			}
+			// no version can remove them
+			assertEquals(List.of("DROP OPERATOR app.=== (INT, INT)", "CREATE OPERATOR app.==="),
+					heads(alter(dialect, linked, original)));
+		}
+	}
+
+	@Test
+	void newCommutatorIsCreatedBeforeTheOperatorThatNamesIt() {
+		Schema original = operators(dialect);
+		Schema target = operators(dialect);
+		Operator commutator = new Operator("~==");
+		target.getOperators().add(commutator);
+		commutator.setFunctionSchemaName("pg_catalog").setFunctionName("int4eq");
+		commutator.setLeftArgument("int4");
+		commutator.setRightArgument("int4");
+		commutator.setCommutativeOperatorName("===");
+		target.getOperators().get(0).setCommutativeOperatorName("~==");
+		assertEquals(List.of("CREATE OPERATOR app.~==",
+				"ALTER OPERATOR app.=== (INT, INT) SET (COMMUTATOR = OPERATOR(app.~==))"),
+				heads(alter(original, target)));
+	}
+
+	/** Without the multiline body of CREATE. */
+	private static List<String> heads(List<String> sql) {
+		return sql.stream().map(text -> text.startsWith("CREATE") ? text.replaceFirst("(?s) \\(.*", "") : text).toList();
+	}
+
 	private List<String> alter(Schema original, Schema target) {
+		return alter(dialect, original, target);
+	}
+
+	private static List<String> alter(Dialect dialect, Schema original, Schema target) {
 		var registry = dialect.createSqlFactoryRegistry();
 		registry.getOptions().setDecorateSchemaName(true);
 		SqlFactory<Schema> factory = registry.getSqlFactory(original, SqlType.ALTER);

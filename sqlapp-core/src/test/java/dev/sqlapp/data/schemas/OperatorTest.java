@@ -116,6 +116,12 @@ public class OperatorTest extends AbstractDbObjectTest<Operator> {
 		operator.setRestrictFunctionSchemaName("s4").setRestrictFunctionName("eqsel");
 		operator.setJoinFunctionSchemaName("s5").setJoinFunctionName("eqjoinsel");
 		assertReferences(operator);
+		operator.setCommutativeOperatorName(null).setNegationOperatorName(null);
+		operator.setRestrictFunctionName(null).setJoinFunctionName(null);
+		assertNull(operator.getCommutativeOperatorName());
+		assertNull(operator.getNegationOperatorName());
+		assertNull(operator.getRestrictFunctionName());
+		assertNull(operator.getJoinFunctionName());
 	}
 
 	@Test
@@ -129,6 +135,34 @@ public class OperatorTest extends AbstractDbObjectTest<Operator> {
 		assertPrefix(operator);
 		Catalog read = SchemaUtils.readXml(new StringReader(catalog.asXml()));
 		assertPrefix(read.getSchemas().get("app").getOperators().get(0));
+	}
+
+	@Test
+	public void overloadsOfKnownTypesStayApart() throws Exception {
+		Catalog catalog = new Catalog("db");
+		catalog.setDialect(dialect);
+		Schema schema = new Schema("app");
+		catalog.getSchemas().add(schema);
+		for (String type : new String[] { "int", "bigint" }) {
+			Operator operator = new Operator("===");
+			operator.setDialect(dialect);
+			operator.setId(type);
+			operator.setLeftArgument(type);
+			operator.setRightArgument(type);
+			schema.getOperators().add(operator);
+		}
+		assertOverloads(catalog);
+		assertOverloads(catalog.clone());
+		assertOverloads(SchemaUtils.readXml(new StringReader(catalog.asXml())));
+	}
+
+	private static void assertOverloads(Catalog catalog) {
+		OperatorCollection operators = catalog.getSchemas().get("app").getOperators();
+		assertEquals("[===(INT,INT), ===(BIGINT,BIGINT)]",
+				operators.stream().map(Operator::getSpecificName).toList().toString());
+		for (Operator operator : operators) {
+			assertSame(operator, operators.get(operator.getSpecificName()));
+		}
 	}
 
 	private static void assertPrefix(Operator operator) {

@@ -70,16 +70,62 @@ public final class PostgresFamilyOperatorAssertions {
 							+ "COMMUTATOR = OPERATOR(app.<<<))",
 					"CREATE OPERATOR app.!!! (PROCEDURE = app.empty, RIGHTARG = int[])",
 					"CREATE OPERATOR app.~~~ (PROCEDURE = app.has, LEFTARG = \"Odd s\".\"Mood\", "
-							+ "RIGHTARG = \"Odd s\".\"Mood\"[])")) {
+							+ "RIGHTARG = \"Odd s\".\"Mood\"[])",
+					"CREATE OPERATOR app.=== (PROCEDURE = int8eq, LEFTARG = bigint, RIGHTARG = bigint)")) {
 				statement.execute(sql);
 			}
-			int count = 6;
+			int count = 7;
 			if (connection.getMetaData().getDatabaseMajorVersion() < 14) {
 				statement.execute("CREATE OPERATOR app.### (PROCEDURE = app.empty, LEFTARG = int[])");
 				count++;
 			}
 			recreate(connection, statement, count);
+			verifyOperatorAlter(connection, statement);
 		}
+	}
+
+	/** Changes operators on the server and lets the differences undo and repeat the changes. */
+	private static void verifyOperatorAlter(Connection connection, Statement statement) throws Exception {
+		List<String> schemas = List.of("app", "Odd s");
+		List<String> before = rows(statement, OPERATORS);
+		Catalog original = read(connection, schemas);
+		SqlFactoryRegistry registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
+		registry.getOptions().setDecorateSchemaName(true);
+		SqlFactory<Catalog> alter = registry.getSqlFactory(original, SqlType.ALTER);
+		Catalog changed = original.clone();
+		for (String schema : schemas) {
+			for (var operator : changed.getSchemas().get(schema).getOperators()) {
+				switch (operator.getName()) {
+				case "!==" -> operator.setRestrictFunctionName(null);
+				case "<<<", ">>>" -> operator.setCommutativeOperatorName(null);
+				case "===" -> {
+					if ("int8eq".equals(operator.getFunctionName())) {
+						operator.setJoinFunctionSchemaName("pg_catalog").setJoinFunctionName("eqjoinsel");
+					} else {
+						operator.setHashes(false);
+					}
+				}
+				default -> {
+				}
+				}
+			}
+		}
+		List<SqlOperation> operations = alter.createDiffSql(original.diff(changed));
+		assertEquals(List.of(2L, 3L, 3L), counts(operations), operations.toString());
+		execute(statement, operations);
+		assertEquals(List.of(), alter.createDiffSql(read(connection, schemas).diff(changed)).stream()
+				.map(SqlOperation::getSqlText).toList());
+
+		operations = alter.createDiffSql(read(connection, schemas).diff(original));
+		assertEquals(connection.getMetaData().getDatabaseMajorVersion() >= 17 ? List.of(5L, 0L, 0L)
+				: List.of(2L, 3L, 3L), counts(operations), operations.toString());
+		execute(statement, operations);
+		assertEquals(before, rows(statement, OPERATORS));
+	}
+
+	private static List<Long> counts(List<SqlOperation> operations) {
+		return List.of("ALTER", "DROP", "CREATE").stream().map(verb -> operations.stream()
+				.filter(operation -> operation.getSqlText().startsWith(verb + " OPERATOR ")).count()).toList();
 	}
 
 	public static void verifyOperatorClasses(Connection connection) throws Exception {
