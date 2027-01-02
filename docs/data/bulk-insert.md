@@ -237,7 +237,10 @@ overriding `GENERATED ALWAYS` identities. SAP HANA uses ngdbc batching.
 Firebird uses Jaybird batching, Informix uses the Informix JDBC driver, and
 SQLite uses Xerial JDBC batching. HSQLDB 2.x uses the same portable JDBC batch
 path for INSERT migration jobs and batched `MERGE` statements for UPSERT,
-including update-only and insert-only policies. Oracle retains its native
+including update-only and insert-only policies. H2 2.x does the same without a
+staging table, and writes kept `GENERATED ALWAYS` identities with
+`OVERRIDING SYSTEM VALUE`. Its UPSERT refuses binary and ARRAY values of domain
+columns. Oracle retains its native
 empty-string-is-NULL semantics. Informix character conversion follows the
 database and client locales configured for the JDBC connection.
 

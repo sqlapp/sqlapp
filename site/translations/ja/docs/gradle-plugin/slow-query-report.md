@@ -31,6 +31,8 @@
   有効にしていません。[SAP HANA の要件](#sap-hana-requirements)を参照してください。
 - **openGauss 5.0 以降**(`dbe_perf.statement`。5.0.0、6.0.0、7.0.0-RC3 の、すべての互換モードのデータベースで
   試験済み。`B` は 6.0.0 以降)。[openGauss の要件](#opengauss-requirements)を参照してください。
+- **H2 2.0 以降**(`INFORMATION_SCHEMA.QUERY_STATISTICS`。既定では無効です。2.0.206、2.2.224、2.5.252 で試験済み)。
+  [H2 の要件](#h2-requirements)を参照してください。
 - **SQL Server 2016 以降、Azure SQL Database、Azure SQL Managed Instance**(クエリストアのみ)。
   `sys.dm_exec_query_stats` は使いません。
 
@@ -61,7 +63,7 @@ tasks.named('reportSlowQueries') {
 | `reportFile` | `--report-file` | なし | 出力する JSON レポート |
 | `htmlReportFile` | `--html-report-file` | なし | 出力する HTML レポート |
 | `limit` | `--limit` | `20` | HTML レポートとコンソールで、順位表ごとに表示する文の数 |
-| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss)で設定すると失敗します。 |
+| `window` | `--window` | `PT24H`(区間を持つ統計のみ) | 区間を持つ統計(クエリストア、TiDB、CockroachDB)で、現在からさかのぼる期間(ISO-8601)。累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)で設定すると失敗します。 |
 | `maxStatements` | `--max-statements` | `5000` | JSON レポートに残す文の最大数。合計時間の大きい順 |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` または `NONE`。リテラルは決して出力しません。 |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | カタログの問い合わせごとのタイムアウト(ISO-8601) |
@@ -123,7 +125,7 @@ tasks.named('reportSlowQueries') {
   ください。
 - `failOnRegression` が `true` のときは、証拠が残るように、JSON と HTML のレポートを出力してからタスクを
   失敗させます。
-- 累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
+- 累積の統計(PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2)では、ベースラインとの差分を計算します。ただし、リセット(PostgreSQL では
   `stats_reset` またはエントリごとの `stats_since`、MySQL と MariaDB では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`、
   Db2 では `INSERT_TIMESTAMP`、SAP HANA では `LAST_PREPARATION_TIMESTAMP`、openGauss ではサーバーの起動)が
   あった場合は、現在の値をそのまま使い、`resetOccurred` を記録します。
@@ -150,6 +152,7 @@ JSON と HTML のレポートには、データベースで文を調べるため
 | Db2 | `STMTID`。ゼロのときは 16 進数の `EXECUTABLE_ID` |
 | SAP HANA | `STATEMENT_HASH` |
 | openGauss | `unique_sql_id` |
+| H2 | リテラルを除いたテキストのフィンガープリント |
 
 Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を解析したスキーマを `schema` として示します。SAP HANA の
 `schema` は文のカレントスキーマで、すべてのユーザーで同じだった場合に示します。JSON レポートには `textFingerprint` も
@@ -305,6 +308,17 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 - サーバーに MySQL 互換(`B`)のデータベースがあるときは、二重引用符で囲まれたテキストもマスクし、バックスラッシュか
   `#` を含むテキストは出力しません。その意味を確定できないためです。
 
+## H2 の要件 {#h2-requirements}
+
+- **統計を有効にしてください。** 管理者で `SET QUERY_STATISTICS TRUE` を実行します。データベースを閉じると、H2 は設定も
+  統計も失います。有効でないときは、タスクが失敗してこの文を示します。
+- アプリケーションの SQL にリテラルがある場合は、**`QUERY_STATISTICS_MAX_ENTRIES` を大きくしてください。** H2 はテキストごとに
+  1 つのエントリを持ち、既定では 100 件を超えると古いものを捨てます。100 件以上のとき、レポートは不完全として扱います。
+- リテラルだけが異なるテキストは、1 つの文に合計します。`//` コメントがあるなど、マスクできないテキストは、テキストのない
+  1 つのエントリにまとめます。
+- 統計の読み取りに権限は不要です。データベースのすべてのユーザーが対象です。
+- H2 は CPU 時間、読み取り量、期間の開始を記録しません。失敗した実行は数えません。
+
 ## SQL Server の要件 {#sql-server-requirements}
 
 - クエリストアが有効(`READ_WRITE` または `READ_ONLY`)である必要があります。`OFF` のときはタスクが失敗し、
@@ -351,12 +365,12 @@ Oracle では、表示しているテキストの `SQL_ID` を `sqlId`、文を�
 
 次の場合、タスクは空のレポートを出力せずに**失敗**します。Dialect またはバージョンが未対応、
 `pg_stat_statements` がないか事前に読み込まれていない、MySQL か MariaDB が文ダイジェストを集めていないか、そこでデータベースが
-選択されていない、Db2 がどの文も計測していない、SAP HANA がプランキャッシュの統計を集めていない、openGauss が文の統計を集めていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
+選択されていない、Db2 がどの文も計測していない、SAP HANA がプランキャッシュの統計を集めていない、openGauss か H2 が文の統計を集めていない、クエリストアが `OFF` または `ERROR`、必要な権限がない、
 累積の統計に `window` を指定した。
 
 次の場合、タスクは `complete: false` で**成功**し、HTML とコンソールに警告を表示します。`pg_read_all_stats` が
 なく、ほかのユーザーの文がある。PostgreSQL がエントリを追い出した(`dealloc > 0`)か、`pg_stat_statements_info` を
 読めなかった。MySQL か MariaDB のダイジェストのテーブルがいっぱいである。そこでサーバー側のプリペアド文を実行した。クエリストアが `READ_ONLY` であるか、要求した期間が最も古い区間より前に始まる。モジュールを
 解決できない(削除済み、または `VIEW DEFINITION` がない)。Oracle のデータベースがクラスターである。
-Db2 でメトリックのない実行があった。SAP HANA のユーザーに `CATALOG READ` がない。openGauss の文の統計がいっぱいである。文のテキストを出力できない(`DISCARDED`、
+Db2 でメトリックのない実行があった。SAP HANA のユーザーに `CATALOG READ` がない。openGauss の文の統計がいっぱいである。H2 の文の統計が 100 件以上ある。文のテキストを出力できない(`DISCARDED`、
 `ENCRYPTED`、`RESTRICTED`、`NOT_MASKABLE`)。

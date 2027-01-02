@@ -59,7 +59,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
-| H2 | 21 | 3 | 6 | 20 | 0 |
+| H2 | 26 | 3 | 0 | 21 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
 | SQLite | 18 | 0 | 4 | 28 | 0 |
 | DuckDB | 21 | 0 | 5 | 24 | 0 |
@@ -231,7 +231,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
-| H2 | Read | TODO | Read | Read | N/A | N/A | N/A | OK |
+| H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
@@ -305,7 +305,7 @@ Oracle のルーチン権限は10g以降で `OK` です。単独のルーチン�
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
-| H2 | TODO | TODO | OK | OK | OK | TODO | OK | OK |
+| H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
@@ -355,7 +355,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
-| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
+| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
@@ -404,6 +404,10 @@ SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にして�
 
 索引の保守は、Db2 11.5.8 と 12.1.5 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)を `OK` へ更新しました。
 Oracle(18c 以降)は、Oracle 18c XE と 26ai Free で実行したうえで、2027-01-02 に `OK` へ更新しました。
+
+H2 は 2027-01-02 に更新しました。ロール所属、一括挿入(JDBC バッチ)、一括 upsert、ステージング後の行置換、遅いクエリの
+レポートは、2.0.206、2.2.224、2.5.252 で組み込み実行したうえで、H2 2.x を `OK` としました。行置換は 2.5.252 の代わりに
+2.3.232 で実行しました。索引の保守は `N/A` です。H2 には索引を再構築する文がありません。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 

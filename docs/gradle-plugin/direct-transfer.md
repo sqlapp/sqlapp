@@ -1497,7 +1497,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1795,3 +1795,19 @@ The user needs `SELECT`, `INSERT` and `DELETE` on the tables, and `CREATETAB` wi
 the target schema for the staging tables. Db2 for z/OS and Db2 for i are not supported.
 
 Tested on Db2 Community 11.5.8 and 12.1.5.
+
+## H2 staged row replacement
+
+H2 2.0 and later supports `targetPreparation: STAGED_REPLACE` and `INCREMENTAL`. The rows are replaced with
+DELETE and INSERT in one transaction; the tables, indexes, grants and constraints stay. Readers see the
+old rows until the commit.
+
+- **H2 cannot lock a table against inserts**, so nothing else should write to the tables during the job. A
+  row that another connection commits before the final verification makes the job fail and roll back. Only a
+  row committed between that verification and the commit stays unnoticed next to the new rows.
+- A DELETE waits for rows that other transactions have changed, up to the `LOCK_TIMEOUT` of the connection,
+  and then the job fails and rolls back.
+- Tables with a trigger are refused, and so are views, temporary tables and linked tables.
+- The values of `GENERATED ALWAYS` identity columns are copied, except with `insertMethod: JDBC_BATCH`.
+
+Tested on H2 2.0.206, 2.2.224 and 2.3.232. H2 1.x is not supported.

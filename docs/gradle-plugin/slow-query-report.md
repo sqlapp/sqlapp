@@ -36,6 +36,8 @@ Supported databases:
   enabled, because it has not been tested. See [SAP HANA requirements](#sap-hana-requirements).
 - **openGauss 5.0 and later** (`dbe_perf.statement`, tested on 5.0.0, 6.0.0 and 7.0.0-RC3 in
   databases of every compatibility mode; `B` from 6.0.0). See [openGauss requirements](#opengauss-requirements).
+- **H2 2.0 and later** (`INFORMATION_SCHEMA.QUERY_STATISTICS`, which is off by default; tested on 2.0.206,
+  2.2.224 and 2.5.252). See [H2 requirements](#h2-requirements).
 - **SQL Server 2016 and later, Azure SQL Database and Azure SQL Managed
   Instance** (Query Store only). `sys.dm_exec_query_stats` is not used.
 
@@ -68,7 +70,7 @@ The task covers the connected database only. At least one of `reportFile` or
 | `reportFile` | `--report-file` | none | JSON report file to write. |
 | `htmlReportFile` | `--html-report-file` | none | HTML report file to write. |
 | `limit` | `--limit` | `20` | Statements shown per ranking in the HTML report and console output. |
-| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB and CockroachDB). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA and openGauss) fails. |
+| `window` | `--window` | `PT24H` (interval sources only) | ISO-8601 duration before now for interval sources (Query Store, TiDB and CockroachDB). Setting it for a cumulative source (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2) fails. |
 | `maxStatements` | `--max-statements` | `5000` | Maximum statements kept in the JSON report, ordered by total time. |
 | `statementText` | `--statement-text` | `MASKED` | `MASKED` or `NONE`. Literals are never written. |
 | `statementTimeout` | `--statement-timeout` | `PT60S` | ISO-8601 timeout for each catalog query. |
@@ -137,7 +139,7 @@ tasks.named('reportSlowQueries') {
   for infrequent batch queries.
 - When `failOnRegression` is `true`, the JSON and HTML reports are written
   before the task fails so the evidence is preserved.
-- On cumulative sources (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA and openGauss), differences are computed
+- On cumulative sources (PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2), differences are computed
   from the baseline unless a reset (`stats_reset` or per-entry `stats_since` on
   PostgreSQL, `FIRST_SEEN` on MySQL and MariaDB, `LAST_LOAD_TIME` on Oracle,
   `INSERT_TIMESTAMP` on Db2, `LAST_PREPARATION_TIMESTAMP` on SAP HANA,
@@ -171,6 +173,7 @@ the database:
 | Db2 | `STMTID`, or `EXECUTABLE_ID` in hexadecimal when it is zero |
 | SAP HANA | `STATEMENT_HASH` |
 | openGauss | `unique_sql_id` |
+| H2 | Fingerprint of the text without literals |
 
 On Oracle the report also shows `sqlId`, the `SQL_ID` of the text shown, and
 `schema`, the schema that parsed the statement. On SAP HANA `schema` is the current schema
@@ -358,6 +361,17 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
 - When the server has a MySQL-compatible database (`B`), text in double quotes is masked as well,
   and a text with a backslash or `#` is withheld, because their meaning is not certain.
 
+## H2 requirements
+
+- **Switch the statistics on.** As an administrator, run `SET QUERY_STATISTICS TRUE`. H2 forgets the setting
+  and the statistics when the database is closed. Without it, the task fails and shows this statement.
+- **Raise `QUERY_STATISTICS_MAX_ENTRIES`** when the application has literals in its SQL. H2 keeps one entry for
+  each text, 100 by default, and drops older ones. From 100 entries on, the report is marked incomplete.
+- Texts that differ only in literals are added up to one statement. Texts that cannot be masked, for example
+  with a `//` comment, are together in one entry without a text.
+- No privilege is needed to read the statistics. They cover all users of the database.
+- H2 records no CPU time and no reads, and no start of the period. Failed executions are not counted.
+
 ## SQL Server requirements
 
 - Query Store must be enabled (`READ_WRITE` or `READ_ONLY`). When it is `OFF`,
@@ -412,7 +426,7 @@ The [MySQL requirements](#mysql-requirements) apply, with these differences:
 The task **fails** without writing an empty report when the dialect/version is
 unsupported, `pg_stat_statements` is missing or not preloaded, MySQL or MariaDB does not
 collect statement digests or no database is selected there, Db2 measures no statement, SAP HANA does not
-collect plan cache statistics, openGauss does not collect statement statistics, Query Store is
+collect plan cache statistics, openGauss or H2 does not collect statement statistics, Query Store is
 `OFF`/`ERROR`, required privileges are missing, or `window` is passed for a
 cumulative source.
 
@@ -425,5 +439,5 @@ Query Store is `READ_ONLY` or the
 requested window starts before the oldest interval, modules cannot be resolved
 (dropped or missing `VIEW DEFINITION`), the Oracle database is a cluster,
 Db2 ran statements without metrics, the SAP HANA user lacks `CATALOG READ`,
-the statement statistics of openGauss are full, or any statement text is withheld
+the statement statistics of openGauss are full, those of H2 have 100 or more entries, or any statement text is withheld
 (`DISCARDED`, `ENCRYPTED`, `RESTRICTED`, `NOT_MASKABLE`).

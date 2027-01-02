@@ -156,3 +156,12 @@ See the [H2 checkpoint documentation](https://h2database.github.io/html/commands
 
 A disposable file-database test with H2 2.3.232 verifies that caller changes
 can still be rolled back after CHECKPOINT.
+
+## Role memberships
+
+Catalog metadata has the roles granted to users, to roles and to `PUBLIC`, and GRANT and REVOKE are generated
+from them. H2 shows the grants to administrators only; another user reads an empty list. H2 has neither an
+admin option nor default roles, and stores the names of users and roles in upper case.
+
+管理者で接続すると、ユーザー、ロール、`PUBLIC` に付与されたロールを読み取り、GRANTとREVOKEを生成します。
+管理者以外には空の一覧になります。ADMIN OPTIONと既定のロールはH2にありません。

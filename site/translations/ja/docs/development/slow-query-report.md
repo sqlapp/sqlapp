@@ -4,7 +4,7 @@
 ついて実装済みです(2026-12-26)。ベースラインとの比較と `failOnRegression` を含みます。
 [遅いクエリのレポートのガイド](../gradle-plugin/slow-query-report.md)を参照してください。フェーズ 3 は
 [MySQL](#mysql) 5.7 以降、[MariaDB](#mariadb) 10.5 以降、[Oracle](#oracle) 12c 以降、
-[Db2](#db2) 11.5 以降、[SAP HANA](#sap-hana) 2.0、[openGauss](#opengauss) 5.0 以降について実装済みです。フェーズ 4 は[スキーマの情報](#schema-context)として実装済みです(2026-12-27)。
+[Db2](#db2) 11.5 以降、[SAP HANA](#sap-hana) 2.0、[openGauss](#opengauss) 5.0 以降、[H2](#h2) 2.0 以降について実装済みです。フェーズ 4 は[スキーマの情報](#schema-context)として実装済みです(2026-12-27)。
 
 TiDB 7.5 以降でも、クラスター全体の文サマリー履歴の完了区間による区間レポートに対応しました。保存期間や退避で実行が欠け得るため、常に不完全と表示します。区間境界、プライバシー、識別子の要件は [TiDB の対応範囲](../../sqlapp-core-tidb/README.md#slow-query-reporting)を参照してください。MySQL / Oracle のフェーズを有効にするものではありません。
 
@@ -67,7 +67,7 @@ reportSlowQueries {
 
 - 形式のバージョン、データベースの製品とバージョン、データベースの識別情報、レポートの時刻
 - `source`: `PG_STAT_STATEMENTS`、`EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`、`V_SQL`、
-  `DB2_PACKAGE_CACHE`、`M_SQL_PLAN_CACHE`、`OPENGAUSS_UNIQUE_SQL`、`QUERY_STORE` のいずれか。拡張機能の
+  `DB2_PACKAGE_CACHE`、`M_SQL_PLAN_CACHE`、`OPENGAUSS_UNIQUE_SQL`、`H2_QUERY_STATISTICS`、`QUERY_STORE` のいずれか。拡張機能の
   バージョン、または結果に影響するオプションも含む
 - `aggregation`: `CUMULATIVE`(最後のリセット以降)または `INTERVAL`
 - 計測期間の開始と終了。開始が分からないときは `null` とし、レポートにその旨を示す
@@ -315,6 +315,17 @@ openGauss 5.0 以降の、すべての互換モードに対応します。取得
 - JDBC のプリペアド文の実行は数えられます。SQL の `EXECUTE` は数えられませんでした。
 - 未検証: スタンバイとクラスター。統計はサーバーごとにあります。
 
+## H2 {#h2}
+
+H2 2.0 以降に対応します。取得元は `INFORMATION_SCHEMA.QUERY_STATISTICS` です。2027-01-02 に 2.0.206、2.1.214、2.2.224、
+2.3.232、2.5.252 で次の点を確認しました。
+
+- `QUERY_STATISTICS` の設定は読み取れません。リーダー自身の問い合わせも記録されるため、ビューが空なら統計は無効です。
+- エントリは、完全に同じ SQL テキストごとに 1 つです。リーダーは、マスクしたテキストのフィンガープリントで合計します。
+- エントリ数の上限も読み取れないため、既定の上限である 100 件に達したら、いっぱいの可能性があるとみなします。
+- マスク処理は `//` コメントを認識しません。コメント内の引用符でリテラルの始まりが分からなくなり得るため、この
+  コメントがあるテキストはマスクできないものとして扱います。
+
 ## SQL テキストのマスク {#masking-sql-text}
 
 リテラルはどの取得元にも残り得ます。クエリストアは、ユーザーが送ったままのテキストを保持します。PostgreSQL は
@@ -429,14 +440,14 @@ PostgreSQL の通常の文字列に含まれるバックスラッシュが該当
 
 ### 累積の取得元 {#cumulative-sources}
 
-PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
+PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2 の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
 文ごとに求めます。
 
 | 場合 | 現在の期間 |
 |---|---|
 | ベースライン以降にリセットがない | 現在の値からベースラインの値を引く |
 | `stats_reset`、またはエントリの `stats_since`(MySQL と MariaDB では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`、Db2 では `INSERT_TIMESTAMP`、SAP HANA では `LAST_PREPARATION_TIMESTAMP`)がベースラインより後 | 現在の値をそのまま使う |
-| 不明(PostgreSQL 13 以前、Oracle、Db2、SAP HANA、openGauss)で、減った値がない | 現在の値からベースラインの値を引き、推定と記録する |
+| 不明(PostgreSQL 13 以前、Oracle、Db2、SAP HANA、openGauss、H2)で、減った値がない | 現在の値からベースラインの値を引き、推定と記録する |
 | 不明で、減った値がある | `NOT_COMPARABLE` |
 
 比較した文ごとに、`resetOccurred` と現在の期間の実際の開始(`stats_reset`、`stats_since`、`FIRST_SEEN`、`LAST_LOAD_TIME` のいずれか)を記録し、
@@ -473,6 +484,7 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
    - Db2: 実装済み。[Db2](#db2) を参照。
    - SAP HANA: 実装済み。[SAP HANA](#sap-hana) を参照。
    - openGauss: 実装済み。[openGauss](#opengauss) を参照。
+   - H2: 実装済み。[H2](#h2) を参照。
 4. スキーマの情報: 実装済み。[スキーマの情報](#schema-context)を参照。
 
 この作業は、[データベースの保守](maintenance.md#statistics-maintenance)の `statistics` の節の後に予定しています。

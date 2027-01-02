@@ -304,8 +304,8 @@ code:
   this route on Oracle also when the import owns its connection, because creating the
   staging table needs the `CREATE TABLE` privilege, which production accounts often
   lack. `REQUIRED` selects staging for large files.
-- **H2** has no bulk provider but has a verified native UPSERT, so it uses JDBC
-  batches.
+- **H2** 2.x has a bulk upsert without a staging table: JDBC batches of `MERGE` that
+  join a transaction.
 - **Sybase ASE, Vertica, Databricks and Phoenix** have neither for `merge()`: refused
   before the file is read.
 - **ClickHouse, Databricks and Phoenix**: a JDBC batch alone does not make an import atomic.
@@ -340,7 +340,7 @@ The choice changes the route, not the validation, the column rules or the demand
 that a failed load is undone.
 
 - `REQUIRED` is refused where the bulk upsert does not use a staging table
-  (CockroachDB, DuckDB, Firebird, HSQLDB, SQLite) or does not exist (H2). Executors do
+  (CockroachDB, DuckDB, Firebird, H2, HSQLDB, SQLite). Executors do
   not report this today, so they need a small method for it.
 - `REQUIRED` on Oracle works only when the import owns its connection: creating and
   dropping the staging table commits. A table

@@ -360,10 +360,9 @@ class ReportSlowQueriesCommandTest {
 
 	@Test
 	void failsOnUnsupportedDialectWithoutWritingEmptyReport() throws Exception {
-		org.h2.jdbcx.JdbcDataSource ds = new org.h2.jdbcx.JdbcDataSource();
-		ds.setURL("jdbc:h2:mem:slow_query_unsupported;DB_CLOSE_DELAY=-1");
-		ds.setUser("sa");
-		ds.setPassword("");
+		org.hsqldb.jdbc.JDBCDataSource ds = new org.hsqldb.jdbc.JDBCDataSource();
+		ds.setUrl("jdbc:hsqldb:mem:slow_query_unsupported");
+		ds.setUser("SA");
 
 		Path jsonPath = tempDir.resolve("unsupported.json");
 		ReportSlowQueriesCommand cmd = new ReportSlowQueriesCommand();

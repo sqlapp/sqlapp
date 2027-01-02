@@ -23,7 +23,7 @@ public final class SlowQueryComparator {
 	/** Sources that lose the counters of a statement when it leaves the cache. */
 	private static final Set<SlowQuerySource> STATEMENT_CACHES = Set.of(SlowQuerySource.V_SQL,
 			SlowQuerySource.DB2_PACKAGE_CACHE, SlowQuerySource.M_SQL_PLAN_CACHE,
-			SlowQuerySource.OPENGAUSS_UNIQUE_SQL);
+			SlowQuerySource.OPENGAUSS_UNIQUE_SQL, SlowQuerySource.H2_QUERY_STATISTICS);
 
 	private SlowQueryComparator() {
 	}

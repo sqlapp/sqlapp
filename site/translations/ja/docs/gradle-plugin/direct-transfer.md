@@ -530,7 +530,7 @@ TiDB も、ターゲット接続に `tidb.assumeWritesStopped=true` を明示し
 ターゲットの行変更はトランザクションにまとめますが、外部の停止の強制や表構造の原子的な置換は行いません。
 レビュー SQL は前提を何もしないコメントとして記録します。[TiDB の条件](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
-対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
 
 DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
 
@@ -700,3 +700,19 @@ Db2 for Linux, UNIX and Windows 11.5以降では、`targetPreparation: STAGED_RE
 および移行先スキーマの `CREATEIN` と `DROPIN` が必要です。Db2 for z/OSとDb2 for iには対応していません。
 
 Db2 Community 11.5.8と12.1.5で確認しました。
+
+## H2のステージング後の行置換 {#h2-staged-row-replacement}
+
+H2 2.0以降では、`targetPreparation: STAGED_REPLACE` と `INCREMENTAL` を利用できます。1つのトランザクションの
+DELETEとINSERTで行を置き換え、テーブル、索引、権限、制約はそのまま残します。読み取り側には、コミットまで
+古い行が見えます。
+
+- **H2には、テーブルへの挿入を止めるロックがありません**。ジョブの実行中は、ほかからテーブルに書き込まないで
+  ください。最後の照合より前にほかの接続が行をコミットすると、ジョブは失敗してロールバックします。その照合と
+  コミットの間にコミットされた行だけは検出できず、新しい行と並んで残ります。
+- DELETEは、ほかのトランザクションが変更した行を接続の `LOCK_TIMEOUT` まで待ちます。それを過ぎると、ジョブは
+  失敗してロールバックします。
+- トリガーのあるテーブル、ビュー、一時表、リンク表は拒否します。
+- `GENERATED ALWAYS` のidentity列の値もコピーします。ただし、`insertMethod: JDBC_BATCH` のときを除きます。
+
+H2 2.0.206、2.2.224、2.3.232で確認しました。H2 1.xには対応していません。

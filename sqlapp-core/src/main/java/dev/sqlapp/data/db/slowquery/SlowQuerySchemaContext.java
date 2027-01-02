@@ -157,7 +157,7 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 			return statement.schema();
 		}
 		return switch (report.source()) {
-		case PG_STAT_STATEMENTS, V_SQL -> null;
+		case PG_STAT_STATEMENTS, V_SQL, H2_QUERY_STATISTICS -> null;
 		case QUERY_STORE -> statement.module() != null ? statement.module().schemaName() : null;
 		// MySQL and its relatives, where a database is a schema
 		default -> report.databaseIdentity().databaseName();
@@ -307,6 +307,7 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 			case DB2_PACKAGE_CACHE -> SqlLiteralMasker.Options.DB2;
 			case M_SQL_PLAN_CACHE -> SqlLiteralMasker.Options.SAP_HANA;
 			case OPENGAUSS_UNIQUE_SQL -> SqlLiteralMasker.Options.OPENGAUSS;
+			case H2_QUERY_STATISTICS -> SqlLiteralMasker.Options.H2;
 			default -> SqlLiteralMasker.Options.MYSQL_DIGEST;
 			});
 			if (sql.isBlank() || !masked.maskable()) {

@@ -5,7 +5,7 @@ PostgreSQL 10+ (`pg_stat_statements`) and SQL Server 2016+ (Query Store),
 including baseline comparison and `failOnRegression`; see the
 [slow query report guide](../gradle-plugin/slow-query-report.md). Phase 3 is
 implemented for [MySQL](#mysql) 5.7+, [MariaDB](#mariadb) 10.5+ [Oracle](#oracle) 12c+,
-[Db2](#db2) 11.5+, [SAP HANA](#sap-hana) 2.0 and [openGauss](#opengauss) 5.0+. Phase 4 is
+[Db2](#db2) 11.5+, [SAP HANA](#sap-hana) 2.0, [openGauss](#opengauss) 5.0+ and [H2](#h2) 2.0+. Phase 4 is
 implemented as [schema context](#schema-context) (2026-12-27).
 
 TiDB 7.5+ also implements interval reporting from completed cluster statement-summary history. It always marks reports incomplete because retention and eviction can omit executions. The [TiDB scope](../../sqlapp-core-tidb/README.md#slow-query-reporting) describes boundaries, privacy and identity requirements. This does not enable the MySQL/Oracle phase.
@@ -75,7 +75,7 @@ Each report records:
 - the format version, database product and version, database identity, and the
   time of the report;
 - `source`: `PG_STAT_STATEMENTS`, `EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`, `V_SQL`,
-  `DB2_PACKAGE_CACHE`, `M_SQL_PLAN_CACHE`, `OPENGAUSS_UNIQUE_SQL` or `QUERY_STORE`, with the extension version or the options that affect the
+  `DB2_PACKAGE_CACHE`, `M_SQL_PLAN_CACHE`, `OPENGAUSS_UNIQUE_SQL`, `H2_QUERY_STATISTICS` or `QUERY_STORE`, with the extension version or the options that affect the
   result;
 - `aggregation`: `CUMULATIVE` (since the last reset) or `INTERVAL`;
 - the start and end of the measured period. The start is `null` when it is
@@ -379,6 +379,18 @@ not `pg_stat_statements`. Checked on 5.0.0, 6.0.0 and 7.0.0-RC3 on 2027-01-01:
 - Executions of prepared statements of JDBC are counted. An SQL `EXECUTE` was not.
 - Not verified: a standby and a cluster. Each server has its own statistics.
 
+## H2
+
+Supported from H2 2.0. The source is `INFORMATION_SCHEMA.QUERY_STATISTICS`. Checked on 2.0.206, 2.1.214, 2.2.224,
+2.3.232 and 2.5.252 on 2027-01-02:
+
+- The setting `QUERY_STATISTICS` cannot be read. The queries of the reader itself are recorded, so an empty view
+  means that the statistics are off.
+- An entry is one exact SQL text. The reader adds the texts up by the fingerprint of the masked text.
+- The limit of entries cannot be read either, so 100 entries, the default limit, count as possibly full.
+- The masker does not know `//` comments. A quote in one could hide where a literal begins, so a text with such
+  a comment is not maskable.
+
 ## Masking SQL text
 
 Literals can remain in every source. Query Store keeps the text as the user sent
@@ -518,14 +530,14 @@ never a regression.
 
 ### Cumulative sources
 
-PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA and openGauss values grow from the last reset, so two reports of the same database
+PostgreSQL, MySQL, MariaDB, Oracle, Db2, SAP HANA, openGauss and H2 values grow from the last reset, so two reports of the same database
 overlap. The current period is found for each statement:
 
 | Case | Current period |
 |---|---|
 | No reset since the baseline | Current values minus baseline values |
 | `stats_reset`, or `stats_since` (MySQL and MariaDB: `FIRST_SEEN`, Oracle: `LAST_LOAD_TIME`, Db2: `INSERT_TIMESTAMP`, SAP HANA: `LAST_PREPARATION_TIMESTAMP`) of the entry, is later than the baseline | Current values as they are |
-| Not known (PostgreSQL 13 and earlier, Oracle, Db2, SAP HANA and openGauss) and no value decreased | Current values minus baseline values, marked as an estimate |
+| Not known (PostgreSQL 13 and earlier, Oracle, Db2, SAP HANA, openGauss and H2) and no value decreased | Current values minus baseline values, marked as an estimate |
 | Not known, and a value decreased | `NOT_COMPARABLE` |
 
 Each compared statement records `resetOccurred` and the real start of its current
@@ -566,6 +578,7 @@ for the whole set, never one query for each statement.
    - Db2: implemented, see [Db2](#db2).
    - SAP HANA: implemented, see [SAP HANA](#sap-hana).
    - openGauss: implemented, see [openGauss](#opengauss).
+   - H2: implemented, see [H2](#h2).
 4. Schema context: implemented, see [Schema context](#schema-context).
 
 This work is planned after the `statistics` section of

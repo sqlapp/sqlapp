@@ -66,6 +66,9 @@ public class H2SqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Domain.class, SqlType.CREATE, H2CreateDomainFactory.class);
 		registerSqlFactory(Domain.class, SqlType.DROP, H2DropDomainFactory.class);
 		registerSqlFactory(Table.class, SqlType.LOCK, H2LockTableFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.CREATE, H2GrantRoleMemberFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.GRANT, H2GrantRoleMemberFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.RoleMember.class, SqlType.REVOKE, H2RevokeRoleMemberFactory.class);
 		registerSqlFactory(Table.class, SqlType.ANALYZE, H2AnalyzeTableFactory.class);
 		for (Class<?> type : java.util.List.<Class<?>>of(Table.class, View.class, dev.sqlapp.data.schemas.Column.class,
 				dev.sqlapp.data.schemas.Index.class, Domain.class, Sequence.class, Function.class, Trigger.class,

@@ -40,7 +40,7 @@ class BulkInputH2Test {
 	}
 
 	ImportRoute insertRoute() {
-		return ImportRoute.JDBC_BATCH;
+		return ImportRoute.BULK_INSERT;
 	}
 
 	@BeforeEach

@@ -88,6 +88,9 @@ public final class SqlLiteralMasker {
 		/** openGauss: PostgreSQL, and the backticks of MySQL-compatible databases. */
 		public static final Options OPENGAUSS = new Options(true, true, false, true, true, true, false);
 
+		/** H2: {@code $$} strings, nested comments and the backticks of the MySQL modes. */
+		public static final Options H2 = new Options(true, true, false, false, true, true, false);
+
 		/** openGauss with a MySQL-compatible database, where double quotes can enclose a string. */
 		public static final Options OPENGAUSS_B = new Options(true, true, false, true, false, true, false);
 	}

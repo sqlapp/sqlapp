@@ -69,6 +69,11 @@ public class H2_200 extends H2 {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.h2.slowquery.H2SlowQueryReader();
+	}
+
+	@Override
 	public String getSequenceNextValString(String sequenceName) {
 		return "SELECT NEXT VALUE FOR " + sequenceName;
 	}

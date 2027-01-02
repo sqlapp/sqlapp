@@ -59,7 +59,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
-| H2 | 21 | 3 | 6 | 20 | 0 |
+| H2 | 26 | 3 | 0 | 21 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
 | SQLite | 18 | 0 | 4 | 28 | 0 |
 | DuckDB | 21 | 0 | 5 | 24 | 0 |
@@ -231,7 +231,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
-| H2 | Read | TODO | Read | Read | N/A | N/A | N/A | OK |
+| H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
@@ -305,7 +305,7 @@ Oracle routine privileges are `OK` from 10g: `EXECUTE` and `DEBUG` grants on sta
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
-| H2 | TODO | TODO | OK | OK | OK | TODO | OK | OK |
+| H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
@@ -355,7 +355,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
-| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
+| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
@@ -409,6 +409,10 @@ openGauss followed on the same day, after it ran on 5.0.0, 6.0.0 and 7.0.0-RC3.
 Index maintenance was updated to `OK` for Db2 LUW (11.5+) on 2027-01-01 after it ran on Db2
 11.5.8 and 12.1.5. It was updated to `OK` for Oracle (18c+) on 2027-01-02 after it ran on Oracle 18c XE
 and 26ai Free.
+
+H2 was updated on 2027-01-02. Role membership, bulk insert (JDBC batches), bulk upsert, staged row replacement and
+the slow query report are `OK` for H2 2.x, after they ran in-process on 2.0.206, 2.2.224 and 2.5.252; the replacement
+ran on 2.3.232 instead of 2.5.252. Index maintenance is `N/A`: H2 has no statement that rebuilds an index.
 
 ## SQL operations and transactions
 
