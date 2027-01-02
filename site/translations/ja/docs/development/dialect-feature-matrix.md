@@ -62,7 +62,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | H2 | 26 | 3 | 0 | 21 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
 | SQLite | 20 | 1 | 1 | 28 | 0 |
-| DuckDB | 21 | 0 | 5 | 24 | 0 |
+| DuckDB | 25 | 0 | 0 | 25 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
 
 ## テーブルと制約 {#tables-and-constraints}
@@ -142,7 +142,7 @@ Db2 for i 7.4–7.6 の一時表は SqlType.CREATE_TEMPORARY と SqlType.TRUNCAT
 | H2 | OK | N/A | OK | N/A | OK | OK | OK | N/A | N/A | N/A |
 | HSQLDB | OK | N/A | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | SQLite | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A | N/A |
-| DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
+| DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | OK | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。AlloyDB Omni、EDB EPAS、YugabyteDB、openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
@@ -236,7 +236,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
-| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Serverのルーチン権限は、2005以降のT-SQLのP/FN/IF/TFを対象に`OK`です。結合した1クエリでObjectPrivilegeとは分けてRoutinePrivilegeへ読み取り、共通の権限生成で状態・付与者・付与オプションを保持します。CLR/拡張ルーチンの種別は、従来の読取のみの経路を維持します。[対応種別・権限・再適用](../../sqlapp-core-sqlserver/README.md#routine-permissions)を参照してください。
@@ -312,7 +312,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
-| DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
+| DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
 
 `Note 3`: ClickHouse は `TablePublicationProvider` で 1 表ずつ置換します。ネイティブ bulk insert プロバイダーがない Dialect でも JDBC バッチは使えます。openGauss の bulk upsert は `MERGE` を使いますが、単一文の `SqlType.MERGE` ファクトリは有効になっていません。SQLite の upsert には 3.24 以降が必要です。HiRDB の Transform は `VIEW`・`TABLE`・`INCREMENTAL` に対応し、ビューの置換には制限があります。Transform の詳細は [Transform 機能の Dialect 対応状況](transform-dialect-status.md)を参照してください。
@@ -362,7 +362,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
-| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
 `—`: パーティションを切り離してから表を削除する方式のため不要です。PostgreSQL と、YugabyteDB を除く派生 Dialect は `DETACH ... CONCURRENTLY` にも対応します。ClickHouse と Vertica は INSERT 時にパーティションが自動作成されます。Aurora MySQL は、MySQL と同じに動くという仮定のもとで、MySQL のパーティション保守と行パージを継承します。Aurora では確認していません。TiDB は範囲作成、デフォルト分割、直接期限切れ削除に対応し、安定したクラスター識別子と最下位キーの非 NULL 条件が必要です。モジュール README を参照してください。OceanBase が対応するのは作成と直接削除だけです。Cloud Spanner の行パージは `N/A` です。Spanner は行削除ポリシー（TTL）で期限の過ぎた行を削除し、Schema モデルはそれを読み取り、生成し、移行します。Databricks と Dr.Sum の行パージは `N/A` です。これらの分析用エンジンには期限の範囲に使うインデックスがなく、Databricks の Delta の `DELETE` には行数の上限がなく、それだけでコミットされます。期限の過ぎた行は 1 つの文で削除するか、パーティションを削除してください。Db2 for i 7.5の基本的な行パージのJava APIによる計画・適用は、2027-01-01にPUB400のジャーナル処理したREAD_COMMITTEDの表で検証しました。高度なシナリオと7.4／7.6は未検証です。Db2 for z/OS、Phoenix の行パージはベンダーのドキュメントに基づいて実装し、サーバーでは実行していません。HiRDB の行パージは `TODO` のままです。
@@ -413,6 +413,10 @@ H2 は 2027-01-02 に更新しました。ロール所属、一括挿入(JDBC �
 レポートは、2.0.206、2.2.224、2.5.252 で組み込み実行したうえで、H2 2.x を `OK` としました。行置換は 2.5.252 の代わりに
 2.3.232 で実行しました。索引の保守は `N/A` です。H2 には索引を再構築する文がありません。
 
+DuckDB は 2027-01-02 に更新しました。ユーザー定義型、サーバー設定、キーカウンターの再開始は `OK` です。1.0.0、1.1.3、1.2.2、
+1.4.4、1.5.6、2.0 のプロセス内で実行済みです。[モジュールのガイド](../../sqlapp-core-duckdb/README.md)を参照してください。
+`CHECKPOINT` は以前から `SqlType.DEFRAG` で生成できます。DuckDB に `REINDEX` はないため、インデックス保守は `N/A` です。
+
 SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 以降で `OK` です(3.55.0 で実行済み)。
 [対応範囲](../gradle-plugin/index-maintenance.md#sqlite)を参照してください。`VACUUM` は以前から `SqlType.DEFRAG` で生成できます。
 サーバー設定は `Partial` です。`getSettingReader()` で PRAGMA を読み取れますが、JDBC ドライバーがカタログを返さないため、
@@ -453,7 +457,7 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
 | SQLite | OK | N/A | OK | OK | N/A | N/A |
-| DuckDB | OK | N/A | OK | TODO | N/A | N/A |
+| DuckDB | OK | N/A | OK | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
 「DDLロールバック」は `isDdlRollbackable()` の値です。この列の `N/A` は、Dialect が DDL をロールバック不可として扱うことを示します。PostgreSQL の `ANALYZE` と `VACUUM` のオプションは `PostgresMaintenanceBuilder` で生成します。CockroachDB と YugabyteDB の `?` は、PostgreSQL の SQL を継承しているものの、製品側で使えるか確認していないことを示します。

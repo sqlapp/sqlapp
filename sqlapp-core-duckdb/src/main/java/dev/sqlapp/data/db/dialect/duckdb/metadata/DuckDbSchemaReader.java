@@ -115,7 +115,7 @@ public class DuckDbSchemaReader extends SchemaReader {
 
 	@Override
 	protected TypeReader newTypeReader() {
-		return null;
+		return new DuckDbTypeReader(getDialect());
 	}
 
 	@Override

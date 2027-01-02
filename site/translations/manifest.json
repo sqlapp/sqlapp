@@ -40,7 +40,7 @@
   "docs/gradle-plugin/bulk-migration.md": "65e5b6f47fefd79efdda944476b57a04e32c2c409326b5fffcd2c9f159ab69e9",
   "docs/gradle-plugin/custom-tasks-and-migrations.md": "104fd7070a33527e36fecd35d453af223f8fbb23f95ca50bb8b9c1d392e3685d",
   "docs/gradle-plugin/database-migration-assessment.md": "333bade9606475633f9fe7073149f8c8290c7a636b89f67b392961e6a1dcb94a",
-  "docs/gradle-plugin/direct-transfer.md": "504fd397b8307350b9547e3d389d48e741b361f5ad83bf35053b4e0afc79201a",
+  "docs/gradle-plugin/direct-transfer.md": "185d711d9cb639e1764e09938c540da67c5ae8b59854afab59ea2347a6d6d672",
   "docs/gradle-plugin/example-project.md": "52e62c6f147296341d2d354d5865b6825f01810c405ae8683524478254045a83",
   "docs/gradle-plugin/file-transfer.md": "c83f5aeefbe216b02cd007f2ab0bf7a1f5a69f6dbbf7cc560738e1f453a57a98",
   "docs/gradle-plugin/kotlin-dsl.md": "8b0f3f494229652023087efc5ea47eaa6677cb71f6666bfe3581448c97da9c6d",

@@ -439,8 +439,8 @@ for the target product, and the sequence itself is migrated:
   past the source's next value. It is never moved back. This follows
   `generatedKeyCounters`: `WARN` leaves sequences unchanged. Results appear with
   the identity counters in the transfer result.
-- Targets: PostgreSQL, SQL Server 2012+, Oracle 12c+ (raising needs 18c+) and
-  MariaDB 10.3+. MySQL and SQLite have no sequences, so such DEFAULTs stay
+- Targets: PostgreSQL, SQL Server 2012+, Oracle 12c+ (raising needs 18c+),
+  MariaDB 10.3+ and DuckDB. MySQL and SQLite have no sequences, so such DEFAULTs stay
   unresolved (`DEFAULT_SEQUENCE_UNSUPPORTED`); use an identity column or a column
   decision.
 - The captured next value is part of the reviewed source Schema. If the source
@@ -1251,7 +1251,9 @@ generatedKeyCounters: WARN   # optional; default SYNCHRONIZE
 PostgreSQL 10+, H2 2.x and Oracle 12c+ are restarted and SQL Server 2005+ is
 reseeded with `DBCC CHECKIDENT` (which needs ALTER permission on the table);
 MySQL, MariaDB, HSQLDB and
-SQLite raise the counter past inserted keys by themselves. Db2 for LUW never
+SQLite raise the counter past inserted keys by themselves. DuckDB has no identity
+columns; the sequence in `DEFAULT nextval(...)` is raised with `setval`, or before
+DuckDB 2.0 by taking the values in between (at most 1,000,000,000). Db2 for LUW never
 restarts a generator unless the job sets `generatedKeyCounters: SYNCHRONIZE`
 explicitly; its catalog reports a restart only after the next generated value,
 so a repeated run with a smaller source value can move an unused restart point

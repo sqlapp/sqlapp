@@ -62,7 +62,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | H2 | 26 | 3 | 0 | 21 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
 | SQLite | 20 | 1 | 1 | 28 | 0 |
-| DuckDB | 21 | 0 | 5 | 24 | 0 |
+| DuckDB | 25 | 0 | 0 | 25 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
 
 ## Tables and constraints
@@ -142,7 +142,7 @@ Db2 for i 7.4–7.6 temporary tables are implemented through SqlType.CREATE_TEMP
 | H2 | OK | N/A | OK | N/A | OK | OK | OK | N/A | N/A | N/A |
 | HSQLDB | OK | N/A | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | SQLite | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A | N/A |
-| DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
+| DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | OK | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on AlloyDB Omni, EDB EPAS, YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
@@ -236,7 +236,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
-| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Server routine privileges are `OK` for T-SQL P/FN/IF/TF objects from 2005: a single joined reader returns RoutinePrivilege, separate from ObjectPrivilege, and the shared permission generator preserves states, grantors and grant options. CLR/extended routine kinds remain on the earlier read-only path. See [supported kinds, permissions and replay](../../sqlapp-core-sqlserver/README.md#routine-permissions).
@@ -312,7 +312,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
-| DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
+| DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
 
 `Note 3`: ClickHouse replaces one table at a time through `TablePublicationProvider`. A dialect without a native bulk insert provider can still use JDBC batches. openGauss bulk upsert uses `MERGE`, but the single-statement `SqlType.MERGE` factory is not enabled. SQLite upsert needs 3.24 or later. HiRDB Transform supports `VIEW`, `TABLE` and `INCREMENTAL`, with restrictions on view replacement. The Transform details are in [Transform dialect support status](transform-dialect-status.md).
@@ -362,7 +362,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
-| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
 `—`: not needed, because the dialect detaches a partition first and then drops the table. PostgreSQL and its derived dialects except YugabyteDB also offer `DETACH ... CONCURRENTLY`. ClickHouse and Vertica create partitions on insert. Aurora MySQL inherits the MySQL partition maintenance and row purge on the assumption that it behaves as MySQL; this is not verified on Aurora. TiDB supports range creation, default splitting and direct expiry with a stable cluster identity and non-nullable lowest key; see its module README. OceanBase supports creating and directly dropping partitions only. Cloud Spanner row purge is `N/A`: Spanner deletes expired rows with its row deletion policy (TTL), which the Schema model reads, generates and migrates. Databricks and Dr.Sum row purge is `N/A`: these analytical engines have no index for an expiry range, and a Delta `DELETE` on Databricks has no row limit and commits on its own; delete expired rows with one statement, or drop partitions. Basic row-purge Java plan/apply on Db2 for i 7.5 was verified on PUB400 with journaled READ_COMMITTED tables on 2027-01-01; advanced scenarios and 7.4/7.6 remain untested. Row purge on Db2 for z/OS and Phoenix is implemented from the vendor documentation and has not run on a server. HiRDB row purge stays `TODO`.
@@ -418,6 +418,10 @@ H2 was updated on 2027-01-02. Role membership, bulk insert (JDBC batches), bulk 
 the slow query report are `OK` for H2 2.x, after they ran in-process on 2.0.206, 2.2.224 and 2.5.252; the replacement
 ran on 2.3.232 instead of 2.5.252. Index maintenance is `N/A`: H2 has no statement that rebuilds an index.
 
+DuckDB was updated on 2027-01-02. User-defined types, server settings and key counter restart are `OK` after they ran
+in-process on 1.0.0, 1.1.3, 1.2.2, 1.4.4, 1.5.6 and 2.0; see the [module guide](../../sqlapp-core-duckdb/README.md).
+`CHECKPOINT` was already generated through `SqlType.DEFRAG`. Index maintenance is `N/A`: DuckDB has no `REINDEX`.
+
 SQLite was updated on 2027-01-02. Index maintenance is `OK` for 3.37+, after it ran on 3.55.0; see the
 [scope](../gradle-plugin/index-maintenance.md#sqlite). `VACUUM` was already generated through `SqlType.DEFRAG`. Server
 settings are `Partial`: `getSettingReader()` reads the pragmas, but a catalog export does not contain them, because
@@ -458,7 +462,7 @@ the JDBC driver reports no catalog.
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
 | SQLite | OK | N/A | OK | OK | N/A | N/A |
-| DuckDB | OK | N/A | OK | TODO | N/A | N/A |
+| DuckDB | OK | N/A | OK | OK | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
 SQL Server statistics updates are `OK` for table-level maintenance from 2005. The existing `SqlType.ANALYZE` generates `UPDATE STATISTICS` for all existing table statistics by default. The SQL Server factory optionally selects statistics/index names and `FULLSCAN`, `SAMPLE` or `RESAMPLE`, returning one operation per selected name. Partition options and indexed views are excluded. See [scope and execution](../../sqlapp-core-sqlserver/README.md#table-statistics).

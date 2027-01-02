@@ -15,6 +15,7 @@ import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.Sequence;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.Type;
 import dev.sqlapp.data.schemas.View;
 
 /**
@@ -50,12 +51,14 @@ public class DuckDbSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Function.class, SqlType.DROP, DuckDbDropFunctionFactory.class);
 		registerSqlFactory(Domain.class, SqlType.CREATE, DuckDbCreateDomainFactory.class);
 		registerSqlFactory(Domain.class, SqlType.DROP, DuckDbDropDomainFactory.class);
+		registerSqlFactory(Type.class, SqlType.CREATE, DuckDbCreateTypeFactory.class);
+		registerSqlFactory(Type.class, SqlType.DROP, DuckDbDropTypeFactory.class);
 		registerSqlFactory(Index.class, SqlType.CREATE, DuckDbCreateIndexFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.CREATE, DuckDbCreateSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.ALTER, DuckDbAlterSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.SEQUENCE_NEXT_VALUES, DuckDbSequenceNextValuesFactory.class);
 		for (final Class<?> type : java.util.List.<Class<?>>of(Table.class, View.class, Column.class, Index.class,
-				Sequence.class, Function.class, Domain.class)) {
+				Sequence.class, Function.class, Domain.class, Type.class)) {
 			registerSqlFactory(type, SqlType.SET_COMMENT, DuckDbSetCommentFactory.class);
 		}
 	}
