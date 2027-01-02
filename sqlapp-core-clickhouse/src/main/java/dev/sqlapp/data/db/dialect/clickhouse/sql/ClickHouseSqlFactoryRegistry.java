@@ -28,6 +28,11 @@ public class ClickHouseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 
 	@Override
 	protected void initializeAllSqls() {
+		registerSqlFactory(Role.class, SqlType.CREATE, ClickHouseCreateRoleFactory.class);
+		registerSqlFactory(Role.class, SqlType.DROP, ClickHouseDropRoleFactory.class);
+		registerSqlFactory(RoleMember.class, SqlType.CREATE, ClickHouseGrantRoleMemberFactory.class);
+		registerSqlFactory(RoleMember.class, SqlType.GRANT, ClickHouseGrantRoleMemberFactory.class);
+		registerSqlFactory(RoleMember.class, SqlType.REVOKE, ClickHouseRevokeRoleMemberFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, ClickHouseCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, ClickHouseAlterTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, ClickHouseCreateTemporaryTableFactory.class);

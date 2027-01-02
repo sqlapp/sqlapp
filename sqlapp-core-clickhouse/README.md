@@ -127,6 +127,27 @@ read the schema again after applying projection changes before recreating tables
 
 ## SQL operations and value transfer
 
+### Access entities
+
+The catalog reader exports roles, user names/IDs/storage and explicit role
+memberships in node-local batches. Role definitions use `SHOW CREATE ROLE` in
+batches of 256 names, retaining settings and profile references without one
+query per role. Role CREATE/DROP and membership GRANT/REVOKE support quoted names
+and ADMIN OPTION. SHOW ROLES / SHOW USERS and access to the corresponding system
+tables are required. Referenced settings profiles must already exist; sqlapp
+does not export their definitions. User authentication, hosts and user settings
+are not exported, and automatic user CREATE remains unsupported.
+
+Membership metadata preserves default-role selection. GRANT/REVOKE alone does
+not restore that user-level selection: generate ordinary grants with
+`default=false`, then apply a complete explicit DEFAULT ROLE list. Generating a
+grant with `default=true` fails instead of overwriting unrelated defaults.
+Access entities stored in XML remain read-only on the server; DDL does not edit
+configuration files. The operations are not transactional. Verified on Docker
+24.8.14.39 and 25.8.33.6 on 2027-01-02, including role settings recreation.
+See the [SHOW reference](https://clickhouse.com/docs/reference/statements/show)
+and [membership reference](https://clickhouse.com/docs/reference/system-tables/role_grants).
+
 Factories support database CREATE/DROP, table CREATE/DROP/TRUNCATE, Memory
 temporary tables, SELECT including LIMIT/OFFSET, INSERT, typed INSERT_ROWS,
 view/materialized-view/SQL-function CREATE/DROP, comments and ordinary OPTIMIZE.

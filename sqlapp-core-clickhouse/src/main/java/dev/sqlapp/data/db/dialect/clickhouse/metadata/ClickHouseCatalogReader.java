@@ -91,12 +91,12 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected UserReader newUserReader() {
-		return null;
+		return new ClickHouseUserReader(getDialect());
 	}
 
 	@Override
 	protected RoleReader newRoleReader() {
-		return null;
+		return new ClickHouseRoleReader(getDialect());
 	}
 
 	@Override
@@ -121,7 +121,7 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected RoleMemberReader newRoleMemberReader() {
-		return null;
+		return new ClickHouseRoleMemberReader(getDialect());
 	}
 
 	@Override

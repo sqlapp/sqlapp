@@ -191,6 +191,49 @@ class ClickHouseMetadataTest {
 		assertInstanceOf(ClickHouseSettingReader.class, DialectHolder.defaultDialect.getCatalogReader().getSettingReader());
 	}
 
+	@Test
+	void readsUsersAndMembershipWithoutAuthenticationSecrets() throws Exception {
+		Fixture fixture = new Fixture();
+		fixture.rows.add(Map.of("name", "reader", "id", "uuid", "storage", "local_directory"));
+		var users = new ClickHouseUserReader(DialectHolder.defaultDialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var user = users.doGetAll(null, new ParametersContext(), null).getFirst();
+		assertEquals("reader", user.getName());
+		assertEquals("uuid", user.getId());
+		assertFalse(fixture.queries.getFirst().contains("auth"));
+		fixture.rows.clear();
+		fixture.rows.add(Map.of("grantee", "reader", "grantee_type", "USER", "granted_role_name", "role",
+				"with_admin_option", "1", "granted_role_is_default", "0"));
+		var members = new ClickHouseRoleMemberReader(DialectHolder.defaultDialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var member = members.doGetAll(null, new ParametersContext(), null).getFirst();
+		assertTrue(member.isAdmin());
+		assertFalse(member.isDefault());
+		assertEquals("reader", member.getGranteeName());
+		assertEquals("role", member.getMemberRoleName());
+		assertEquals(2, fixture.queries.size());
+		RoleMember restored = SchemaUtils.readXml(new StringReader(member.asXml()));
+		assertEquals(member, restored);
+	}
+
+	@Test
+	void parsesCanonicalRoleIdentitiesAndRejectsMalformedDefinitions() {
+		assertEquals("reader", ClickHouseAccessDefinitions.roleName("CREATE ROLE reader SETTINGS max_threads = 2"));
+		assertEquals("a` b", ClickHouseAccessDefinitions.roleName("CREATE ROLE `a`` b` SETTINGS max_threads = 2"));
+		assertEquals("a`b", ClickHouseAccessDefinitions.roleName("CREATE ROLE `a\\`b`"));
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE ROLE "));
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE USER reader"));
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE ROLE `broken"));
+	}
+
 	private static Map<String, Object> tableRow(String name) {
 		return new HashMap<>(Map.of("table_name", name, "table_schema", "db", "remarks", "table comment",
 				"create_table_query", "CREATE TABLE db." + name + " (id UInt64) ENGINE = MergeTree ORDER BY id;",
