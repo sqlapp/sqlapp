@@ -173,6 +173,12 @@ public class BigQuery extends Dialect {
 	}
 
 	@Override
+	protected dev.sqlapp.data.db.dialect.SqlScriptSyntax createSqlScriptSyntax() {
+		return new dev.sqlapp.data.db.dialect.SqlScriptSyntax(this,
+				() -> new dev.sqlapp.data.db.dialect.bigquery.util.BigQuerySqlSplitter(this));
+	}
+
+	@Override
 	protected IdentifierSyntax createIdentifierSyntax() {
 		return new IdentifierSyntax('`', '`');
 	}

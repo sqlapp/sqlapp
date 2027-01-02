@@ -298,4 +298,55 @@ class BigQueryTest {
 		final String loadedDdl = dialect.createSqlFactoryRegistry().createSql(loaded, SqlType.CREATE).get(0).getSqlText();
 		assertEquals(origDdl, loadedDdl);
 	}
+
+	@Test
+	void splitsGoogleSqlScriptsWithTripleQuotesHashCommentsAndProcedures() {
+		final String script = """
+				# Header comment with ; semicolon
+				CREATE PROCEDURE `ds`.`p_demo`(IN x INT64)
+				BEGIN
+				  DECLARE msg STRING DEFAULT \"\"\"hello; world\"\"\";
+				  SELECT CASE WHEN x > 0 THEN 'pos;1' ELSE 'neg;2' END;
+				END;
+				SELECT 1 AS ok;
+				""";
+		final var parts = dialect.createSqlSplitter().parse(script);
+		assertEquals(2, parts.size(), () -> "Unexpected split: " + parts);
+		assertTrue(parts.get(0).getText().contains("CREATE PROCEDURE"), parts.get(0).getText());
+		assertTrue(parts.get(0).getText().contains("END"), parts.get(0).getText());
+		assertEquals("SELECT 1 AS ok", parts.get(1).getText());
+	}
+
+	@Test
+	void generatesAlterViewAndAlterSchemaDdl() {
+		final View beforeView = new View("v_items");
+		beforeView.setSchemaName("test_ds");
+		beforeView.setRemarks("Old view");
+		beforeView.setStatement("SELECT 1 AS id");
+
+		final View remarksOnly = (View) beforeView.clone();
+		remarksOnly.setRemarks("New view");
+		final var remarkOps = dialect.createSqlFactoryRegistry().createSql(beforeView.diff(remarksOnly));
+		assertEquals(1, remarkOps.size());
+		assertTrue(remarkOps.get(0).getSqlText().contains("ALTER VIEW")
+				&& remarkOps.get(0).getSqlText().contains("SET OPTIONS(description='New view')"),
+				remarkOps.get(0).getSqlText());
+
+		final View queryChanged = (View) beforeView.clone();
+		queryChanged.setStatement("SELECT 2 AS id");
+		final var replaceOps = dialect.createSqlFactoryRegistry().createSql(beforeView.diff(queryChanged));
+		assertEquals(1, replaceOps.size());
+		assertTrue(replaceOps.get(0).getSqlText().contains("CREATE OR REPLACE VIEW")
+				&& replaceOps.get(0).getSqlText().contains("SELECT 2 AS id"),
+				replaceOps.get(0).getSqlText());
+
+		final Schema beforeSchema = new Schema("analytics");
+		beforeSchema.setRemarks("Old");
+		final Schema afterSchema = beforeSchema.clone();
+		afterSchema.setRemarks("Updated dataset");
+		final var schemaOps = dialect.createSqlFactoryRegistry().createSql(beforeSchema.diff(afterSchema));
+		assertEquals(1, schemaOps.size());
+		assertTrue(schemaOps.get(0).getSqlText().contains("ALTER SCHEMA `analytics` SET OPTIONS(description='Updated dataset')"),
+				schemaOps.get(0).getSqlText());
+	}
 }

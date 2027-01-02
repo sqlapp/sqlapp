@@ -77,6 +77,7 @@ class BigQueryIntegrationTest {
 		final String procName = "sqlapp_it_sp_" + suffix;
 		final String modelTableName = "sqlapp_it_m_tbl_" + suffix;
 		final String modelViewName = "sqlapp_it_m_vw_" + suffix;
+		final String mvName = "sqlapp_it_mv_" + suffix;
 
 		try (Connection conn = openConnection()) {
 			final Dialect resolved = DialectResolver.getInstance().getDialect(conn);
@@ -140,6 +141,21 @@ class BigQueryIntegrationTest {
 							+ "`(x INT64, label STRING) RETURNS STRING AS (CONCAT(label, ':', CAST(x AS STRING)))");
 					st.execute("CREATE PROCEDURE `" + dataset + "`.`" + procName
 							+ "`(IN p_id INT64, OUT p_msg STRING) BEGIN SET p_msg = CAST(p_id AS STRING); END");
+					st.execute("CREATE MATERIALIZED VIEW `" + dataset + "`.`" + mvName
+							+ "` OPTIONS(description='Child count MV') AS SELECT parent_id, COUNT(*) AS cnt FROM `"
+							+ dataset + "`.`" + childName + "` GROUP BY parent_id");
+				}
+
+				// Verify ALTER VIEW generated from schema diff on live BigQuery
+				final View alteredView = (View) view.clone();
+				alteredView.setRemarks("Child summary view v2");
+				final var viewDiff = view.diff(alteredView);
+				final var alterViewFactory = resolved.createSqlFactoryRegistry().getSqlFactory(viewDiff);
+				alterViewFactory.getOptions().setDecorateSchemaName(true);
+				try (Statement st = conn.createStatement()) {
+					for (SqlOperation op : alterViewFactory.createDiffSql(viewDiff)) {
+						st.execute(op.getSqlText());
+					}
 				}
 
 				final CatalogReader catalogReader = resolved.getCatalogReader();
@@ -177,9 +193,14 @@ class BigQueryIntegrationTest {
 
 				final View readView = readSchema.getViews().get(viewName);
 				assertNotNull(readView, "Expected view " + viewName);
-				assertEquals("Child summary view", readView.getRemarks());
+				assertEquals("Child summary view v2", readView.getRemarks());
 				assertNotNull(readView.getStatement());
 				assertTrue(String.join("\n", readView.getStatement()).contains(childName));
+
+				final var readMv = readSchema.getMaterializedViews().get(mvName);
+				assertNotNull(readMv, "Expected materialized view " + mvName);
+				assertEquals("Child count MV", readMv.getRemarks());
+				assertFalse(readMv.getDefinition().isEmpty());
 
 				final var readFn = readSchema.getFunctions().get(funcName);
 				assertNotNull(readFn, "Expected function " + funcName);
@@ -217,6 +238,7 @@ class BigQueryIntegrationTest {
 				}
 			} finally {
 				try (Statement st = conn.createStatement()) {
+					st.execute("DROP MATERIALIZED VIEW IF EXISTS `" + dataset + "`.`" + mvName + "`");
 					st.execute("DROP VIEW IF EXISTS `" + dataset + "`.`" + modelViewName + "`");
 					st.execute("DROP TABLE IF EXISTS `" + dataset + "`.`" + modelTableName + "`");
 					st.execute("DROP PROCEDURE IF EXISTS `" + dataset + "`.`" + procName + "`");
