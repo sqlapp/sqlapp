@@ -31,7 +31,6 @@ test {
 sourceSets {
 	dockerTest {
 		java.srcDir file('src/dockerTest/java')
-		resources.srcDir file('src/dockerTest/resources')
 		compileClasspath += sourceSets.main.output
 		runtimeClasspath += output + compileClasspath
 	}
@@ -113,6 +112,7 @@ dependencies {
 	dockerTestImplementation project(':sqlapp-core-clickhouse')
 	dockerTestImplementation project(':sqlapp-core-phoenix')
 	// Docker acceptance tests directly use the JDBC client API.
+	dockerTestImplementation project(':sqlapp-dbtest')
 	dockerTestImplementation project(':sqlapp-jdbc')
 	dockerTestRuntimeOnly 'com.clickhouse:clickhouse-jdbc:0.9.8:all'
 	implementation project(':sqlapp-command')

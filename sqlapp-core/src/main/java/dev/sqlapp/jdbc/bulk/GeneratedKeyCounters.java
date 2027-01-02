@@ -27,6 +27,11 @@ public final class GeneratedKeyCounters {
 	public enum Action {
 		/** The generator was restarted at {@link Result#next()}. */
 		RESTARTED,
+		/**
+		 * The generator is behind {@link Result#next()}. Only
+		 * {@link GeneratedKeyCounters#inspect} returns this; nothing was changed.
+		 */
+		BEHIND,
 		/** The generator was already at or beyond the required value. */
 		ALREADY_SAFE,
 		/** The database advances the counter past inserted keys by itself. */
@@ -55,6 +60,29 @@ public final class GeneratedKeyCounters {
 	}
 
 	/**
+	 * Whether {@link #synchronize} would end the current transaction of the
+	 * connection when it has to restart a generator, because the database commits DDL
+	 * implicitly.
+	 */
+	public static boolean commitsImplicitly(final Dialect dialect) {
+		return GeneratedKeyCounterProvider.find(dialect)
+				.map(provider -> !provider.followsInsertedKeys() && provider.restartCommitsImplicitly(dialect))
+				.orElse(false);
+	}
+
+	/**
+	 * Checks one identity/serial column like {@link #synchronize}, but never restarts
+	 * its generator.
+	 *
+	 * @return the result, with {@link Action#BEHIND} where {@link #synchronize} would
+	 *         restart the generator at {@link Result#next()}
+	 */
+	public static Result inspect(final Connection connection, final Table table, final Column column,
+			final Long sourceNext, final boolean explicit) throws SQLException {
+		return process(connection, table, column, sourceNext, explicit, false);
+	}
+
+	/**
 	 * Synchronizes one identity/serial column of a populated target table.
 	 *
 	 * @param sourceNext the source model's next value ({@code identityNextValue}),
@@ -63,6 +91,11 @@ public final class GeneratedKeyCounters {
 	 */
 	public static Result synchronize(final Connection connection, final Table table, final Column column,
 			final Long sourceNext, final boolean explicit) throws SQLException {
+		return process(connection, table, column, sourceNext, explicit, true);
+	}
+
+	private static Result process(final Connection connection, final Table table, final Column column,
+			final Long sourceNext, final boolean explicit, final boolean restart) throws SQLException {
 		final Dialect dialect = DialectResolver.getInstance().getDialect(connection);
 		final Optional<GeneratedKeyCounterProvider> found = GeneratedKeyCounterProvider.find(dialect);
 		if (found.isEmpty() || found.get().requiresExplicitRequest() && !explicit) {
@@ -89,6 +122,9 @@ public final class GeneratedKeyCounters {
 		final BigInteger current = provider.currentNext(connection, dialect, table, column);
 		if (required == null || current != null && !isBeyond(required, current, ascending)) {
 			return new Result(table.getName(), column.getName(), Action.ALREADY_SAFE, current, current, List.of());
+		}
+		if (!restart) {
+			return new Result(table.getName(), column.getName(), Action.BEHIND, current, required, List.of());
 		}
 		final List<String> statements = provider.restart(connection, dialect, table, column, required);
 		return new Result(table.getName(), column.getName(), Action.RESTARTED, current, required, statements);

@@ -1,0 +1,6 @@
+dbt_child:
+  - { id: 1, parent_id: 10, amount: 12.5, flag: true, at_time: '2026-01-02 03:04:05.678', doc: { b: [1, 2], a: x }, uuid_key: 550e8400-e29b-41d4-a716-446655440000, bin: AQID, code: ab, ratio: 1.1, day: 2026-01-02 }
+  - { id: 2, parent_id: 11, amount: null }
+dbt_parent:
+  - { id: 10, name: 佐藤, note: null }
+  - { id: 11, name: Suzuki }

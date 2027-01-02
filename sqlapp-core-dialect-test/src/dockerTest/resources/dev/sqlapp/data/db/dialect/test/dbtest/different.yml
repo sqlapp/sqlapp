@@ -1,0 +1,2 @@
+dbt_child:
+  - { id: 1, amount: 12.51, flag: false, doc: { a: x } }

@@ -22,6 +22,8 @@ flowchart TD
     TESTDATA[sqlapp-testdata] --> COMMAND
     COMMAND -. ServiceLoader .-> TESTDATA
 
+    DBTEST[sqlapp-dbtest] --> CORE
+
     DIALECT[sqlapp-core-db modules] --> CORE
     CORE -. ServiceLoader .-> DIALECT
 
@@ -165,6 +167,7 @@ flowchart LR
  | Maven のゴールとその記述子 | `sqlapp-maven-plugin` | 
  | ELK レイアウトと SVG 出力 | `sqlapp-elk-svg` | 
  | 氏名・住所などの生成用データ | `sqlapp-testdata` |
+ | データベーステストのデータ投入とテーブル比較 | `sqlapp-dbtest` |
  | 再利用可能なテストユーティリティ | `sqlapp-core-test` | 
  | 実エンジン統合スイート | `sqlapp-core-dialect-test` | 
 

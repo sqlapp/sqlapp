@@ -39,6 +39,15 @@ public interface GeneratedKeyCounterProvider {
 	}
 
 	/**
+	 * Whether {@link #restart} ends the current transaction because it runs DDL on a
+	 * database that commits it implicitly. A provider that restarts with another kind
+	 * of statement overrides this.
+	 */
+	default boolean restartCommitsImplicitly(final Dialect dialect) {
+		return !dialect.isDdlRollbackable();
+	}
+
+	/**
 	 * @return false when the target column has no generator, so there is nothing to
 	 *         synchronize
 	 */

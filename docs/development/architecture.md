@@ -25,6 +25,8 @@ flowchart TD
     TESTDATA[sqlapp-testdata] --> COMMAND
     COMMAND -. ServiceLoader .-> TESTDATA
 
+    DBTEST[sqlapp-dbtest] --> CORE
+
     DIALECT[sqlapp-core-db modules] --> CORE
     CORE -. ServiceLoader .-> DIALECT
 
@@ -204,6 +206,7 @@ column identity.
 | Maven goals and their descriptor | `sqlapp-maven-plugin` |
 | ELK layout and SVG output | `sqlapp-elk-svg` |
 | Names, addresses and similar generator data | `sqlapp-testdata` |
+| Test data loading and table comparison for database tests | `sqlapp-dbtest` |
 | Reusable test utilities | `sqlapp-core-test` |
 | Real-engine integration suites | `sqlapp-core-dialect-test` |
 

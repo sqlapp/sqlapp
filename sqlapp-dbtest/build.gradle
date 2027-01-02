@@ -1,0 +1,17 @@
+plugins {
+	id ('dev.sqlapp.maven-deploy')
+}
+
+dependencies {
+	api project(':sqlapp-core')
+	// Applications bring their own JUnit; the Java API works without it.
+	compileOnly(platform('org.junit:junit-bom:6.1.0'))
+	compileOnly('org.junit.jupiter:junit-jupiter-api')
+	testImplementation('org.junit.platform:junit-platform-testkit')
+	testImplementation project(':sqlapp-core-h2')
+	testImplementation('com.h2database:h2:2.3.232')
+}
+
+javadoc {
+	include '**/dbtest/*'
+}

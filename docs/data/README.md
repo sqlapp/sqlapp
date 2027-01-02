@@ -6,6 +6,7 @@
 |---|---|
 | Generate large test datasets from Excel rules | [Test-data generation](test-data-generation.md) |
 | Generate names, addresses, email addresses and card numbers for a language and region | [Realistic test data](realistic-test-data.md) |
+| Load rows before a database test and compare the tables after it | [Test data and expected data](database-tests.md) |
 | Author or validate generator YAML and MVEL rules | [Generator YAML and MVEL reference](generator-reference.md) |
 | Reproduce and validate generated datasets | [Generator validation and reproducibility](generator-reproducibility.md) |
 | Convert Java and JDBC values | [Value converters](converters.md) |

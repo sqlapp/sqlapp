@@ -23,6 +23,7 @@ Working with AI? Start with the [reading order and implementation/test map](ai-g
 | Review the planned Gradle project support of sqlapp Desktop | [Desktop project support](desktop-project-support-spec.md) |
 | Review proposed desktop packages for Windows, macOS and Linux | [Desktop distribution](desktop-distribution-spec.md) |
 | Review the design for importing CSV and TSV files with sqlapp-jdbc | [sqlapp-jdbc file import](sqlapp-jdbc-file-import.md) |
+| Review the design of test data loading and expected data comparison (stage 1 implemented) | [sqlapp-dbtest specification](sqlapp-dbtest-spec.md) |
 | Review follow-up priorities, Schema checks and Export contracts | [sqlapp-jdbc follow-up enhancements](sqlapp-jdbc-enhancements.md) |
 | Review Bean structure declarations, audit annotations and CREATE/ALTER integration | [Bean declarations and audit values](sqlapp-jdbc-bean-declarations.md) |
 | Review dialect support and design for returning generated values from `merge()` | [Returning generated values from `merge()`](sqlapp-jdbc-merge-generated-values.md) |

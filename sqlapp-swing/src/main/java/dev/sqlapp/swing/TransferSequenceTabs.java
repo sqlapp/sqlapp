@@ -101,6 +101,7 @@ final class TransferSequenceTabs {
 	private static String actionLabel(GeneratedKeyCounters.Action action) {
 		return switch (action) {
 		case RESTARTED -> "Raised past copied keys";
+		case BEHIND -> "Behind copied keys";
 		case ALREADY_SAFE -> "Already past copied keys";
 		case FOLLOWS_INSERTED_KEYS -> "Follows inserted keys";
 		case NO_GENERATOR -> "Sequence not found";

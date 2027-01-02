@@ -6,6 +6,7 @@
 |---|---|
 | Excelのルールから大量のテストデータを生成する | [テストデータ生成](test-data-generation.md) |
 | 言語と地域を選んで氏名・住所・メールアドレス・カード番号を生成する | [現実的なテストデータ](realistic-test-data.md) |
+| データベーステストの前に行を投入し、後でテーブルを比較する | [テストデータと期待データ](database-tests.md) |
 | テストデータ生成のYAML・MVELルールを記述・検証する | [テストデータ生成 YAML・MVEL リファレンス](generator-reference.md) |
 | 生成データセットの再現性と検証を確認する | [ジェネレーターの検証と再現性](generator-reproducibility.md) |
 | JavaとJDBCの値を変換する | [値のコンバーター](converters.md) |
