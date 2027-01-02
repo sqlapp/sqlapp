@@ -11,6 +11,7 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -80,10 +81,35 @@ public class BigQuerySchemaReader extends SchemaReader {
 					result.add(schema);
 				}
 			}
+			readDescriptions(connection, catalogName, result);
 		} catch (SQLException e) {
 			throw new RuntimeException("Failed to read BigQuery datasets", e);
 		}
 		return result;
+	}
+
+	/**
+	 * {@code SCHEMATA_OPTIONS} has the datasets of one location only, the location
+	 * of the connection. A missing permission must not prevent reading the tables.
+	 */
+	private void readDescriptions(final Connection connection, final String catalogName, final List<Schema> schemas) {
+		if (schemas.isEmpty()) {
+			return;
+		}
+		final String view = (CommonUtils.isEmpty(catalogName) ? ""
+				: BigQueryMetadataSupport.quoteIdentifier(catalogName) + ".") + "INFORMATION_SCHEMA.SCHEMATA_OPTIONS";
+		try (Statement statement = connection.createStatement();
+				ResultSet rs = statement.executeQuery(
+						"SELECT schema_name, option_value FROM " + view + " WHERE option_name = 'description'")) {
+			while (rs.next()) {
+				final String name = rs.getString(1);
+				final String description = BigQueryMetadataSupport.unquoteOptionString(rs.getString(2));
+				schemas.stream().filter(schema -> schema.getName().equals(name))
+						.forEach(schema -> schema.setRemarks(description));
+			}
+		} catch (SQLException e) {
+			logger.warn("Cannot read the descriptions of the BigQuery datasets; they are left empty", e);
+		}
 	}
 
 	@Override

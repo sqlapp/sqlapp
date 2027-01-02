@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryTableProperties;
 import dev.sqlapp.data.db.metadata.CheckConstraintReader;
 import dev.sqlapp.data.db.metadata.ColumnReader;
 import dev.sqlapp.data.db.metadata.ExcludeConstraintReader;
@@ -60,47 +61,61 @@ public class BigQueryTableReader extends TableReader {
 		final String optionsView = BigQueryMetadataSupport.informationSchemaView(catalogName, schemaName,
 				"TABLE_OPTIONS");
 		final StringBuilder sql = new StringBuilder();
-		sql.append("SELECT t.table_catalog, t.table_schema, t.table_name, t.table_type, t.ddl, o.option_value AS description ")
+		sql.append("SELECT t.table_catalog, t.table_schema, t.table_name, t.table_type, t.ddl, o.option_name, o.option_value ")
 				.append("FROM ").append(tablesView).append(" t ")
 				.append("LEFT JOIN ").append(optionsView).append(" o ")
 				.append("ON t.table_catalog = o.table_catalog ")
 				.append("AND t.table_schema = o.table_schema ")
 				.append("AND t.table_name = o.table_name ")
-				.append("AND o.option_name = 'description' ")
 				.append("WHERE t.table_type IN ('BASE TABLE', 'CLONE', 'SNAPSHOT', 'EXTERNAL')");
 		final List<Object> params = new ArrayList<>();
 		BigQueryMetadataSupport.appendInFilter(sql, "t.table_name", tableNames, params);
-		sql.append(" ORDER BY t.table_schema, t.table_name");
+		sql.append(" ORDER BY t.table_schema, t.table_name, o.option_name");
 		final List<Table> schemaTables = list();
 		try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
 			for (int i = 0; i < params.size(); i++) {
 				ps.setObject(i + 1, params.get(i));
 			}
 			try (ResultSet rs = ps.executeQuery()) {
+				Table current = null;
 				while (rs.next()) {
+					// One row per option, and one row for a table without options.
+					if (current != null && current.getName().equals(rs.getString("table_name"))) {
+						applyOption(current, rs.getString("option_name"), rs.getString("option_value"));
+						continue;
+					}
 					final Table table = createTable(rs.getString("table_name"));
 					table.setDialect(getDialect());
 					table.setCatalogName(rs.getString("table_catalog"));
 					table.setSchemaName(rs.getString("table_schema"));
 					final String tableType = rs.getString("table_type");
 					if (!CommonUtils.isEmpty(tableType)) {
-						table.getSpecifics().put("bigquery.table_type", tableType);
+						table.getSpecifics().put(BigQueryTableProperties.TABLE_TYPE, tableType);
 					}
 					final String ddl = rs.getString("ddl");
 					if (!CommonUtils.isEmpty(ddl)) {
 						table.setDefinition(ddl);
 						dev.sqlapp.data.db.dialect.bigquery.util.BigQueryDdlParser.enrich(table, ddl);
 					}
-					final String desc = BigQueryMetadataSupport.unquoteOptionString(rs.getString("description"));
-					if (!CommonUtils.isEmpty(desc)) {
-						table.setRemarks(desc);
-					}
+					applyOption(table, rs.getString("option_name"), rs.getString("option_value"));
 					schemaTables.add(table);
+					current = table;
 				}
 			}
 		}
 		loadActivePartitions(connection, catalogName, schemaName, schemaTables);
 		result.addAll(schemaTables);
+	}
+
+	static void applyOption(final Table table, final String name, final String value) {
+		if (CommonUtils.isEmpty(name) || CommonUtils.isEmpty(value)) {
+			return;
+		}
+		if ("description".equals(name)) {
+			table.setRemarks(BigQueryMetadataSupport.unquoteOptionString(value));
+		} else {
+			table.getSpecifics().put(BigQueryTableProperties.OPTION_PREFIX + name, value);
+		}
 	}
 
 	private void loadActivePartitions(final Connection connection, final String catalogName, final String schemaName,

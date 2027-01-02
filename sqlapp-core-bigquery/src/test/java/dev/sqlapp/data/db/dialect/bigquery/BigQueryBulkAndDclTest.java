@@ -141,7 +141,7 @@ class BigQueryBulkAndDclTest {
 				"TIMESTAMP_TRUNC(created_at, DAY)");
 		final var tsOps = ddlFactory.dropPartition(tsTable, new dev.sqlapp.data.schemas.Table("20261201"));
 		assertEquals(
-				"DELETE FROM `analytics`.`ts_events` WHERE TIMESTAMP_TRUNC(created_at, DAY) >= TIMESTAMP '2026-12-01 00:00:00+00' AND TIMESTAMP_TRUNC(created_at, DAY) < TIMESTAMP '2026-12-02 00:00:00+00'",
+				"DELETE FROM `analytics`.`ts_events` WHERE created_at >= TIMESTAMP '2026-12-01 00:00:00+00' AND created_at < TIMESTAMP '2026-12-02 00:00:00+00'",
 				tsOps.get(0).getSqlText());
 
 		final var bucketTable = new dev.sqlapp.data.schemas.Table("bucket_events").setSchemaName("analytics");

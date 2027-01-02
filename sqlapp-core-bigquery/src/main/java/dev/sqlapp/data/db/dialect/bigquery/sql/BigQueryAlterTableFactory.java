@@ -5,10 +5,12 @@
  */
 package dev.sqlapp.data.db.dialect.bigquery.sql;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import dev.sqlapp.data.db.dialect.bigquery.metadata.BigQueryColumnReader;
 import dev.sqlapp.data.db.dialect.bigquery.util.BigQuerySqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractAlterTableFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
@@ -147,16 +149,57 @@ public class BigQueryAlterTableFactory extends AbstractAlterTableFactory<BigQuer
 			builder._add(")");
 			add(result, createOperation(builder.toString(), SqlType.ALTER, originalTable, table));
 		}
+		addOptions(originalTable, table, result);
+		if (!BigQueryTableProperties.partitionBy(originalTable).equals(BigQueryTableProperties.partitionBy(table))) {
+			throw new UnsupportedOperationException(
+					"BigQuery cannot change PARTITION BY of an existing table; recreate the table: " + table.getName());
+		}
+		if (!BigQueryTableProperties.clusterBy(originalTable)
+				.equalsIgnoreCase(BigQueryTableProperties.clusterBy(table))) {
+			throw new UnsupportedOperationException(
+					"BigQuery SQL cannot change CLUSTER BY of an existing table; recreate the table or change it with the BigQuery API: "
+							+ table.getName());
+		}
+	}
+
+	private void addOptions(final Table originalTable, final Table table, final List<SqlOperation> result) {
+		final Map<String, String> original = BigQueryTableProperties.options(originalTable);
+		final Map<String, String> target = BigQueryTableProperties.options(table);
+		final List<String> changes = new ArrayList<>();
+		target.forEach((name, value) -> {
+			if (!value.equals(original.get(name))) {
+				changes.add(name + "=" + value);
+			}
+		});
+		original.keySet().stream().filter(name -> !target.containsKey(name)).forEach(name -> changes.add(name + "=NULL"));
+		if (!changes.isEmpty()) {
+			final BigQuerySqlBuilder builder = createSqlBuilder();
+			builder.alter().table().name(table, getOptions().isDecorateSchemaName()).space().set().space().options()
+					._add("(" + String.join(", ", changes) + ")");
+			add(result, createOperation(builder.toString(), SqlType.ALTER, originalTable, table));
+		}
 	}
 
 	@Override
 	protected void addAddColumn(final Table originalTable, final Table table, final DbObjectDifference diff,
 			final List<SqlOperation> result) {
 		final Column column = diff.getTarget(Column.class);
+		if (column.isNotNull() && !BigQuerySqlBuilder.isArrayColumn(column)) {
+			throw new UnsupportedOperationException(
+					"BigQuery does not support ADD COLUMN with NOT NULL: " + table.getName() + "." + column.getName());
+		}
 		final BigQuerySqlBuilder builder = createSqlBuilder();
 		builder.alter().table().name(table, getOptions().isDecorateSchemaName())
-				.space().add().column().name(column).space().definition(column, true);
+				.space().add().column().name(column).space().definition(column.clone().setDefaultValue(null), true);
 		add(result, createOperation(builder.toString(), SqlType.ALTER, column));
+		if (!CommonUtils.isEmpty(column.getDefaultValue())) {
+			// ADD COLUMN does not accept DEFAULT.
+			final BigQuerySqlBuilder setDefault = createSqlBuilder();
+			setDefault.alter().table().name(table, getOptions().isDecorateSchemaName())
+					.space().alter().column().name(column)
+					.space().set().default_().space()._add(column.getDefaultValue());
+			add(result, createOperation(setDefault.toString(), SqlType.ALTER, column));
+		}
 	}
 
 	@Override
@@ -172,6 +215,11 @@ public class BigQueryAlterTableFactory extends AbstractAlterTableFactory<BigQuer
 	@Override
 	protected void addAlterColumn(final Table originalTable, final Table table, final Column oldColumn,
 			final Column column, final DbObjectDifference diff, final List<SqlOperation> result) {
+		if (!Objects.requireNonNullElse(oldColumn.getCollation(), "")
+				.equals(Objects.requireNonNullElse(column.getCollation(), ""))) {
+			throw new UnsupportedOperationException("BigQuery cannot change the collation of an existing column: "
+					+ table.getName() + "." + column.getName());
+		}
 		final String origType = createSqlBuilder().typeDefinition(oldColumn).toString();
 		final String targetType = createSqlBuilder().typeDefinition(column).toString();
 		if (!Objects.equals(origType, targetType)) {
@@ -203,6 +251,15 @@ public class BigQueryAlterTableFactory extends AbstractAlterTableFactory<BigQuer
 			} else {
 				builder.space().set().default_().space()._add(column.getDefaultValue());
 			}
+			add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
+		}
+		final String roundingMode = column.getSpecifics().get(BigQueryColumnReader.ROUNDING_MODE);
+		if (!Objects.equals(oldColumn.getSpecifics().get(BigQueryColumnReader.ROUNDING_MODE), roundingMode)) {
+			final BigQuerySqlBuilder builder = createSqlBuilder();
+			builder.alter().table().name(table, getOptions().isDecorateSchemaName())
+					.space().alter().column().name(column).space().set().space().options()._add("(rounding_mode=")
+					._add(CommonUtils.isEmpty(roundingMode) ? "NULL" : getDialect().toStringLiteral(roundingMode))
+					._add(")");
 			add(result, createOperation(builder.toString(), SqlType.ALTER, oldColumn, column));
 		}
 		if (!Objects.equals(oldColumn.getRemarks(), column.getRemarks())) {

@@ -27,6 +27,11 @@ import dev.sqlapp.util.CommonUtils;
  */
 public class BigQueryFunctionReader extends FunctionReader {
 
+	/** Specifics key of a routine type other than {@code FUNCTION}. */
+	public static final String ROUTINE_TYPE = "bigquery.routine_type";
+
+	public static final String TABLE_FUNCTION = "TABLE FUNCTION";
+
 	protected BigQueryFunctionReader(final Dialect dialect) {
 		super(dialect);
 	}
@@ -60,7 +65,7 @@ public class BigQueryFunctionReader extends FunctionReader {
 		sql.append("SELECT routine_catalog, routine_schema, routine_name, specific_name, routine_type, ")
 				.append("data_type, routine_body, routine_definition, external_language, ddl ")
 				.append("FROM ").append(routinesView).append(" ")
-				.append("WHERE routine_type IN ('FUNCTION', 'TABLE VALUED FUNCTION')");
+				.append("WHERE routine_type IN ('FUNCTION', 'TABLE FUNCTION', 'AGGREGATE FUNCTION')");
 		final List<Object> params = new ArrayList<>();
 		BigQueryMetadataSupport.appendInFilter(sql, "routine_name", functionNames, params);
 		sql.append(" ORDER BY routine_schema, routine_name");
@@ -75,6 +80,10 @@ public class BigQueryFunctionReader extends FunctionReader {
 					fn.setCatalogName(rs.getString("routine_catalog"));
 					fn.setSchemaName(rs.getString("routine_schema"));
 					fn.setSpecificName(rs.getString("specific_name"));
+					final String routineType = rs.getString("routine_type");
+					if (!"FUNCTION".equals(routineType)) {
+						fn.getSpecifics().put(ROUTINE_TYPE, routineType);
+					}
 					final String returnType = rs.getString("data_type");
 					if (!CommonUtils.isEmpty(returnType)) {
 						BigQueryMetadataSupport.applyRoutineDataType(getDialect(), fn.getReturning(), returnType);

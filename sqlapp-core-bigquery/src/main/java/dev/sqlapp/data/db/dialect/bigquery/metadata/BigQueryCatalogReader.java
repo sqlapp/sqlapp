@@ -6,6 +6,7 @@
 package dev.sqlapp.data.db.dialect.bigquery.metadata;
 
 import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
@@ -54,8 +55,8 @@ public class BigQueryCatalogReader extends CatalogReader {
 		try {
 			final String name = BigQueryMetadataSupport.resolveCatalog(connection, context);
 			result.add(new Catalog(name));
-		} catch (Exception e) {
-			result.add(new Catalog());
+		} catch (SQLException e) {
+			throw new RuntimeException("Failed to read the BigQuery project", e);
 		}
 		return result;
 	}

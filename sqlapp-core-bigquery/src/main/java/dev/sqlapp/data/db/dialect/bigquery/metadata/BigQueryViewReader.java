@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateViewFactory;
+import dev.sqlapp.data.db.dialect.bigquery.util.BigQueryDdlParser;
 import dev.sqlapp.data.db.metadata.ColumnReader;
 import dev.sqlapp.data.db.metadata.ExcludeConstraintReader;
 import dev.sqlapp.data.db.metadata.IndexReader;
@@ -91,6 +93,9 @@ public class BigQueryViewReader extends ViewReader {
 					final String ddl = rs.getString("ddl");
 					if (!CommonUtils.isEmpty(ddl)) {
 						view.setDefinition(ddl);
+						if (BigQueryDdlParser.hasViewColumnList(ddl)) {
+							view.getSpecifics().put(BigQueryCreateViewFactory.COLUMN_LIST, "YES");
+						}
 					}
 					final String desc = BigQueryMetadataSupport.unquoteOptionString(rs.getString("description"));
 					if (!CommonUtils.isEmpty(desc)) {

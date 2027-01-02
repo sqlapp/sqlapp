@@ -31,6 +31,7 @@ public class BigQueryColumnReader extends ColumnReader {
 
 	public static final String IS_PARTITIONING_COLUMN = "bigquery.is_partitioning_column";
 	public static final String CLUSTERING_ORDINAL_POSITION = "bigquery.clustering_ordinal_position";
+	public static final String ROUNDING_MODE = "bigquery.rounding_mode";
 	public static final String RAW_DATA_TYPE = "bigquery.raw_data_type";
 
 	public BigQueryColumnReader(final Dialect dialect) {
@@ -62,7 +63,7 @@ public class BigQueryColumnReader extends ColumnReader {
 		final StringBuilder sql = new StringBuilder();
 		sql.append("SELECT c.table_catalog, c.table_schema, c.table_name, c.column_name, c.ordinal_position, ")
 				.append("c.is_nullable, c.data_type, c.column_default, c.is_partitioning_column, ")
-				.append("c.clustering_ordinal_position, c.collation_name, c.is_hidden, c.is_system_defined, p.description ")
+				.append("c.clustering_ordinal_position, c.collation_name, c.rounding_mode, c.is_hidden, c.is_system_defined, p.description ")
 				.append("FROM ").append(columnsView).append(" c ")
 				.append("LEFT JOIN ").append(fieldPathsView).append(" p ")
 				.append("ON c.table_catalog = p.table_catalog ")
@@ -103,6 +104,10 @@ public class BigQueryColumnReader extends ColumnReader {
 					final String description = rs.getString("description");
 					if (!CommonUtils.isEmpty(description)) {
 						column.setRemarks(description);
+					}
+					final String roundingMode = rs.getString("rounding_mode");
+					if (!CommonUtils.isEmpty(roundingMode)) {
+						column.getSpecifics().put(ROUNDING_MODE, roundingMode);
 					}
 					final String isPart = rs.getString("is_partitioning_column");
 					if ("YES".equalsIgnoreCase(isPart)) {

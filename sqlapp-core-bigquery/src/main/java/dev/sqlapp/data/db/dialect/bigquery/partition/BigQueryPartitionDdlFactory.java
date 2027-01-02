@@ -12,6 +12,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory;
@@ -37,6 +39,8 @@ public class BigQueryPartitionDdlFactory implements PartitionDdlFactory {
 
 	private static final DateTimeFormatter DAILY_ID = DateTimeFormatter.BASIC_ISO_DATE;
 	private static final DateTimeFormatter MONTHLY_ID = DateTimeFormatter.ofPattern("yyyyMM");
+
+	private static final Pattern TRUNC = Pattern.compile("(?is)(?:TIMESTAMP|DATETIME|DATE)_TRUNC\\(\\s*([^,()]+?)\\s*,.*\\)");
 
 	private final Dialect dialect;
 
@@ -106,12 +110,16 @@ public class BigQueryPartitionDdlFactory implements PartitionDdlFactory {
 					"BigQuery range-bucket partitions are not supported by date partition drop: " + expr);
 		}
 		final String literalKind = resolveTemporalKind(parent, expr, upperExpr);
+		// A condition on the column itself, not on TRUNC(column), is what BigQuery accepts for
+		// every granularity of a table with require_partition_filter.
+		final Matcher truncated = TRUNC.matcher(expr.trim());
+		final String operand = truncated.matches() ? truncated.group(1) : expr;
 		final String lowerLiteral = formatTemporalLiteral(literalKind, start);
 		final String upperLiteral = formatTemporalLiteral(literalKind, end);
 		final BigQuerySqlBuilder builder = (BigQuerySqlBuilder) dialect.createSqlBuilder();
 		builder.delete().from().name(parent, true)
-				.space().where().space()._add(expr)._add(" >= ")._add(lowerLiteral)
-				._add(" AND ")._add(expr)._add(" < ")._add(upperLiteral);
+				.space().where().space()._add(operand)._add(" >= ")._add(lowerLiteral)
+				._add(" AND ")._add(operand)._add(" < ")._add(upperLiteral);
 		return List.of(new SqlOperation(builder.toString(), SqlType.DROP_PARTITION, partition));
 	}
 

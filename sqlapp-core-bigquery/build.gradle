@@ -35,6 +35,9 @@ tasks.register('integrationTest', Test) {
 	classpath = sourceSets.integrationTest.runtimeClasspath
 	useJUnitPlatform()
 	outputs.upToDateWhen { false }
+	// The tests wait for the server most of the time and use their own objects.
+	maxParallelForks = 2
+	systemProperty 'junit.jupiter.execution.parallel.enabled', 'true'
 	doFirst {
 		if (providers.gradleProperty('bigqueryAllowDdl').orNull != 'true') {
 			throw new GradleException('Explicit authorization required: -PbigqueryAllowDdl=true')
@@ -46,7 +49,7 @@ tasks.register('integrationTest', Test) {
 			}
 			environment 'SQLAPP_BIGQUERY_' + key, value
 		}
-		for (String opt : ['ACCESS_TOKEN', 'LOCATION', 'OAUTH_TYPE', 'CREDENTIALS']) {
+		for (String opt : ['ACCESS_TOKEN', 'LOCATION', 'OAUTH_TYPE', 'CREDENTIALS', 'ALLOW_DML']) {
 			String value = providers.environmentVariable('SQLAPP_BIGQUERY_' + opt).orNull
 			if (value) {
 				environment 'SQLAPP_BIGQUERY_' + opt, value

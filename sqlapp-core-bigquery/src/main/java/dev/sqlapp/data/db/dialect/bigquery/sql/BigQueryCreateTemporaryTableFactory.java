@@ -24,6 +24,12 @@ public class BigQueryCreateTemporaryTableFactory extends AbstractCreateTemporary
 	}
 
 	@Override
+	protected void addUniqueConstraintDefinitions(final Table table, final BigQuerySqlBuilder builder) {
+		table.getConstraints().getUniqueConstraints()
+				.forEach(constraint -> BigQueryTableProperties.addPrimaryKey(constraint, builder));
+	}
+
+	@Override
 	protected void addOption(final Table table, final BigQuerySqlBuilder builder) {
 	}
 }

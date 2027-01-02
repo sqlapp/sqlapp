@@ -6,6 +6,7 @@
 package dev.sqlapp.data.db.dialect.bigquery.util;
 
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory;
 import dev.sqlapp.data.schemas.Table;
@@ -121,6 +122,15 @@ public final class BigQueryDdlParser {
 			return expr.endsWith(";") ? expr.substring(0, expr.length() - 1).trim() : (expr.isEmpty() ? null : expr);
 		}
 		return null;
+	}
+
+	private static final Pattern VIEW_COLUMN_LIST = Pattern
+			.compile("^\\s*CREATE\\s+(?:OR\\s+REPLACE\\s+)?VIEW\\s+(?:IF\\s+NOT\\s+EXISTS\\s+)?[^\\s(]+\\s*\\(.*",
+					Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+
+	/** Whether the view names its columns, which the query alone cannot recreate. */
+	public static boolean hasViewColumnList(final String ddl) {
+		return ddl != null && VIEW_COLUMN_LIST.matcher(ddl).matches();
 	}
 
 	private static boolean matchesKeyword(final String upper, final int index, final String keyword) {

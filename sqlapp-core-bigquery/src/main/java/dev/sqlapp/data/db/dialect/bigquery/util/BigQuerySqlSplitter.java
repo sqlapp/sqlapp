@@ -5,6 +5,8 @@
  */
 package dev.sqlapp.data.db.dialect.bigquery.util;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -19,15 +21,23 @@ import dev.sqlapp.util.CommonUtils;
  * Preserves semicolons inside single/double/triple-quoted string literals
  * (including raw {@code r'...'} / {@code R"..."} strings), backtick
  * identifiers, {@code --} / {@code #} / {@code /* ... *&#47;} comments, and
- * {@code BEGIN ... END} compound blocks (including nested
+ * {@code BEGIN ... END} compound blocks and the control statements
  * {@code IF ... END IF}, {@code LOOP ... END LOOP}, {@code WHILE ... END WHILE},
- * {@code REPEAT ... END REPEAT}, {@code FOR ... END FOR}, and
- * {@code CASE ... END} constructs).
+ * {@code REPEAT ... END REPEAT}, {@code FOR ... END FOR} and
+ * {@code CASE ... END CASE}, nested or at the top level of the script.
+ * {@code BEGIN TRANSACTION} and {@code BEGIN;} do not open a block.
  * </p>
  */
 public class BigQuerySqlSplitter extends SqlSplitter {
 
-	private static final Set<String> END_QUALIFIERS = Set.of("IF", "LOOP", "WHILE", "REPEAT", "FOR");
+	private static final Set<String> CONTROL_STATEMENTS = Set.of("IF", "LOOP", "WHILE", "REPEAT", "FOR");
+
+	/** Words after which a new statement starts inside a block. */
+	private static final Set<String> STATEMENT_OPENERS = Set.of("THEN", "ELSE", "DO", "LOOP", "REPEAT", "BEGIN");
+
+	private enum Block {
+		STATEMENT, CASE_EXPRESSION
+	}
 
 	public BigQuerySqlSplitter(final Dialect dialect) {
 		super(dialect);
@@ -41,7 +51,9 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 		}
 		final StringBuilder current = new StringBuilder();
 		final int len = input.length();
-		int blockDepth = 0;
+		final Deque<Block> blocks = new ArrayDeque<>();
+		boolean statementStart = true;
+		boolean label = false;
 		int parenDepth = 0;
 		boolean hasCode = false;
 
@@ -79,6 +91,7 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 				final int quotePos = i + prefixLen;
 				final char q = input.charAt(quotePos);
 				hasCode = true;
+				statementStart = false;
 				final int endPos = consumeQuoted(input, quotePos, q, !isRaw);
 				current.append(input, i, endPos);
 				i = endPos;
@@ -88,6 +101,7 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 			// Triple-quoted strings, single/double quoted strings, or backtick identifiers
 			if (c == '\'' || c == '"' || c == '`') {
 				hasCode = true;
+				statementStart = false;
 				final int endPos = consumeQuoted(input, i, c, true);
 				current.append(input, i, endPos);
 				i = endPos;
@@ -96,6 +110,7 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 
 			if (c == '(') {
 				hasCode = true;
+				statementStart = false;
 				parenDepth++;
 				current.append(c);
 				i++;
@@ -115,19 +130,37 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 			if (Character.isLetter(c) || c == '_') {
 				hasCode = true;
 				final int start = i;
+				final boolean first = statementStart;
+				statementStart = false;
+				label = first;
 				while (i < len && (Character.isLetterOrDigit(input.charAt(i)) || input.charAt(i) == '_')) {
 					i++;
 				}
 				final String word = input.substring(start, i);
 				final String upper = word.toUpperCase(Locale.ROOT);
 				if (parenDepth == 0) {
-					if ("BEGIN".equals(upper) || "CASE".equals(upper)) {
-						blockDepth++;
-					} else if ("END".equals(upper) && blockDepth > 0) {
-						final String nextWord = peekNextWord(input, i);
-						if (nextWord == null || !END_QUALIFIERS.contains(nextWord)) {
-							blockDepth--;
+					final boolean expression = blocks.peek() == Block.CASE_EXPRESSION;
+					if ("BEGIN".equals(upper)) {
+						if (!isTransactionStart(input, i)) {
+							blocks.push(Block.STATEMENT);
+							statementStart = true;
 						}
+					} else if ("CASE".equals(upper)) {
+						blocks.push(first ? Block.STATEMENT : Block.CASE_EXPRESSION);
+					} else if (first && CONTROL_STATEMENTS.contains(upper)) {
+						blocks.push(Block.STATEMENT);
+						statementStart = STATEMENT_OPENERS.contains(upper);
+					} else if ("END".equals(upper) && !blocks.isEmpty()) {
+						blocks.pop();
+						final String nextWord = expression ? null : peekNextWord(input, i);
+						if (nextWord != null && ("CASE".equals(nextWord) || CONTROL_STATEMENTS.contains(nextWord))) {
+							// END IF and the like: the second word does not open a block.
+							i = input.toUpperCase(Locale.ROOT).indexOf(nextWord, i) + nextWord.length();
+							current.append(input, start, i);
+							continue;
+						}
+					} else if (!expression && STATEMENT_OPENERS.contains(upper)) {
+						statementStart = true;
 					}
 				}
 				current.append(word);
@@ -135,19 +168,23 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 			}
 
 			// Top-level statement terminator
-			if (c == ';' && blockDepth == 0 && parenDepth == 0) {
+			if (c == ';' && blocks.isEmpty() && parenDepth == 0) {
 				final String stmt = current.toString().trim();
 				if (!stmt.isEmpty() && hasCode) {
 					results.add(new SplitResult(TextType.SQL, stmt));
 				}
 				current.setLength(0);
 				hasCode = false;
+				statementStart = true;
 				i++;
 				continue;
 			}
 
 			if (!Character.isWhitespace(c)) {
 				hasCode = true;
+				// A semicolon inside a block and "label:" are followed by a statement.
+				statementStart = c == ';' || c == ':' && label;
+				label = false;
 			}
 			current.append(c);
 			i++;
@@ -208,6 +245,31 @@ public class BigQuerySqlSplitter extends SqlSplitter {
 			}
 		}
 		return len;
+	}
+
+	private static boolean isTransactionStart(final String input, final int from) {
+		final int next = skipBlanksAndComments(input, from);
+		return next >= input.length() || input.charAt(next) == ';'
+				|| input.regionMatches(true, next, "TRANSACTION", 0, "TRANSACTION".length());
+	}
+
+	private static int skipBlanksAndComments(final String input, final int from) {
+		int i = from;
+		while (i < input.length()) {
+			final char c = input.charAt(i);
+			if (Character.isWhitespace(c)) {
+				i++;
+			} else if (c == '#' || input.startsWith("--", i)) {
+				final int end = input.indexOf('\n', i);
+				i = end < 0 ? input.length() : end;
+			} else if (input.startsWith("/*", i)) {
+				final int end = input.indexOf("*/", i + 2);
+				i = end < 0 ? input.length() : end + 2;
+			} else {
+				break;
+			}
+		}
+		return i;
 	}
 
 	private static String peekNextWord(final String input, final int from) {

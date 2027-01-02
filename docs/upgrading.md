@@ -28,6 +28,21 @@ instead of `15000`; adapt retry settings that name it.
 `GeneratedKeyCounters.inspect` returns. A `switch` expression over `Action` without a `default`
 needs a case for it. `synchronize` is unchanged.
 
+## BigQuery DDL, options and routine kinds
+
+The BigQuery reader now keeps table options, view column names and descriptions, `rounding_mode`
+and dataset descriptions, and it returns table functions and aggregate functions. Foreign key names
+no longer start with the table name. Create Schema XML again before you compare it: an option that
+is missing in old XML is generated as a reset to `NULL`.
+
+- Changes that BigQuery cannot make to an existing table now throw `UnsupportedOperationException`
+  instead of being ignored or failing on the server: `PARTITION BY`, `CLUSTER BY`, collation, and
+  adding a `NOT NULL` column. Recreate the table instead.
+- External tables and snapshots are created only from their `definition`.
+- `FLOAT`, `MONEY`, binary large object and `ENUM` columns of other databases get a BigQuery type,
+  and a decimal type that does not fit `NUMERIC` becomes `BIGNUMERIC`.
+- Statements for all rows end with `WHERE TRUE`.
+
 ## ClickHouse catalog and access metadata
 
 From 24.8, explicit User CREATE/ALTER accepts ClickHouseUserHosts (IP, NAME and REGEXP);

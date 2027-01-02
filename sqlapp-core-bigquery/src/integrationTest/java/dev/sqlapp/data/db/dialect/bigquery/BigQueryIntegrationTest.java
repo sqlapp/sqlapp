@@ -43,6 +43,10 @@ import dev.sqlapp.data.schemas.View;
 class BigQueryIntegrationTest {
 
 	private Connection openConnection() throws Exception {
+		return openConnection("");
+	}
+
+	static Connection openConnection(final String properties) throws Exception {
 		final String project = System.getenv("SQLAPP_BIGQUERY_PROJECT");
 		final String dataset = System.getenv("SQLAPP_BIGQUERY_DATASET");
 		final String accessToken = System.getenv("SQLAPP_BIGQUERY_ACCESS_TOKEN");
@@ -63,7 +67,7 @@ class BigQueryIntegrationTest {
 		} else {
 			url.append("OAuthType=").append((oauthType != null && !oauthType.isBlank()) ? oauthType : "3").append(';');
 		}
-		return DriverManager.getConnection(url.toString());
+		return DriverManager.getConnection(url.append(properties).toString());
 	}
 
 	@Test

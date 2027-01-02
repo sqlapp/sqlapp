@@ -7,7 +7,9 @@ package dev.sqlapp.data.db.dialect.bigquery.sql;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 
 import dev.sqlapp.data.db.dialect.bigquery.util.BigQuerySqlBuilder;
 import dev.sqlapp.data.db.sql.SqlOperation;
@@ -25,12 +27,20 @@ public class BigQueryAlterViewFactory extends BigQueryCreateViewFactory {
 	public List<SqlOperation> createSql(final View obj) {
 		final BigQuerySqlBuilder builder = createSqlBuilder();
 		builder.create().or().replace().view().space().name(obj, getOptions().isDecorateSchemaName());
+		addColumnList(obj, builder);
 		if (!CommonUtils.isEmpty(obj.getRemarks())) {
 			builder.space().options()._add("(description=").sqlChar(obj.getRemarks())._add(")");
 		}
 		builder.space().as().lineBreak()._add(obj.getStatement());
 		final List<SqlOperation> result = new ArrayList<>();
 		add(result, createOperation(builder.toString(), SqlType.ALTER, obj));
+		return result;
+	}
+
+	private static Map<String, String> columnRemarks(final View view) {
+		final Map<String, String> result = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+		view.getColumns().stream().filter(column -> !CommonUtils.isEmpty(column.getRemarks()))
+				.forEach(column -> result.put(column.getName(), column.getRemarks()));
 		return result;
 	}
 
@@ -41,10 +51,11 @@ public class BigQueryAlterViewFactory extends BigQueryCreateViewFactory {
 		}
 		final boolean statementChanged = !Objects.equals(original.getStatement(), target.getStatement());
 		final boolean remarksChanged = !Objects.equals(original.getRemarks(), target.getRemarks());
-		if (!statementChanged && !remarksChanged) {
+		final boolean columnsChanged = !columnRemarks(original).equals(columnRemarks(target));
+		if (!statementChanged && !remarksChanged && !columnsChanged) {
 			return List.of();
 		}
-		if (statementChanged) {
+		if (statementChanged || columnsChanged) {
 			return createSql(target);
 		}
 		final BigQuerySqlBuilder builder = createSqlBuilder();

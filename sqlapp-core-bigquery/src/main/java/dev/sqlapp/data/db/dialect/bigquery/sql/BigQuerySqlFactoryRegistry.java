@@ -36,10 +36,15 @@ public class BigQuerySqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Table.class, SqlType.CREATE, BigQueryCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, BigQueryCreateTemporaryTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, BigQueryAlterTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.DROP, BigQueryDropTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.DELETE_ALL, BigQueryAllRowsFactories.Delete.class);
+		registerSqlFactory(Table.class, SqlType.UPDATE_TABLE, BigQueryAllRowsFactories.Update.class);
 		registerSqlFactory(Table.class, SqlType.MERGE, BigQueryMergeFactory.class);
 		registerSqlFactory(View.class, SqlType.CREATE, BigQueryCreateViewFactory.class);
 		registerSqlFactory(View.class, SqlType.ALTER, BigQueryAlterViewFactory.class);
 		registerSqlFactory(MaterializedView.class, SqlType.CREATE, BigQueryCreateMaterializedViewFactory.class);
+		registerSqlFactory(MaterializedView.class, SqlType.DROP, BigQueryDropMaterializedViewFactory.class);
+		registerSqlFactory(Function.class, SqlType.DROP, BigQueryDropFunctionFactory.class);
 		registerSqlFactory(Function.class, SqlType.CREATE, BigQueryCreateFunctionFactory.class);
 		registerSqlFactory(Procedure.class, SqlType.CREATE, BigQueryCreateProcedureFactory.class);
 		registerSqlFactory(ObjectPrivilege.class, SqlType.GRANT, BigQueryGrantObjectPrivilegeFactory.class);

@@ -22,6 +22,19 @@ Schema XML は作り直してください。検査で接続先と比較するた
 
 `GeneratedKeyCounters.Action` に定数 `BEHIND` を追加しました。これを返すのは、新しいメソッド `GeneratedKeyCounters.inspect` だけです。`Action` を `default` なしの `switch` 式で扱っている場合は、この定数の分岐が必要です。`synchronize` は変わりません。
 
+## BigQuery の DDL、オプション、ルーチンの種類 {#bigquery-ddl-options-and-routine-kinds}
+
+BigQuery のリーダーは、テーブルオプション、ビューの列名と説明、`rounding_mode`、データセットの説明を保持し、
+テーブル関数と集計関数も返すようになりました。外部キー名の先頭にテーブル名は付きません。比較する前に Schema XML を
+作り直してください。古い XML にないオプションは、`NULL` に戻す変更として生成されます。
+
+- BigQuery が既存テーブルに対して実行できない変更は、無視したりサーバーで失敗したりせず、`UnsupportedOperationException` を
+  スローします。対象は `PARTITION BY`、`CLUSTER BY`、照合順序の変更と、`NOT NULL` 列の追加です。テーブルを作り直してください。
+- 外部テーブルとスナップショットは、`definition` からだけ作成します。
+- 他のデータベースの `FLOAT`、`MONEY`、バイナリラージオブジェクト、`ENUM` の列は BigQuery の型になります。
+  `NUMERIC` に収まらない 10 進数型は `BIGNUMERIC` になります。
+- 全行を対象とする文の末尾は `WHERE TRUE` になります。
+
 ## ClickHouse のカタログとアクセス情報 {#clickhouse-catalog-and-access-metadata}
 
 24.8 以降では、明示的な User CREATE/ALTER に ClickHouseUserHosts（IP、NAME、REGEXP）を指定できます。

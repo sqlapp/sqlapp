@@ -195,6 +195,30 @@ final class BigQueryMetadataSupport {
 				case '\'':
 					out.append('\'');
 					break;
+				case 'a':
+					out.append('\u0007');
+					break;
+				case 'b':
+					out.append('\b');
+					break;
+				case 'f':
+					out.append('\f');
+					break;
+				case 'v':
+					out.append('\u000b');
+					break;
+				case 'x', 'X':
+					i = appendCodePoint(out, body, i, 1, 2, 16);
+					break;
+				case 'u':
+					i = appendCodePoint(out, body, i, 1, 4, 16);
+					break;
+				case 'U':
+					i = appendCodePoint(out, body, i, 1, 8, 16);
+					break;
+				case '0', '1', '2', '3':
+					i = appendCodePoint(out, body, i, 0, 3, 8);
+					break;
 				default:
 					out.append(next);
 					break;
@@ -204,6 +228,17 @@ final class BigQueryMetadataSupport {
 			}
 		}
 		return out.toString();
+	}
+
+	/** Decodes a numeric escape and returns the index of its last character. */
+	private static int appendCodePoint(final StringBuilder out, final String body, final int index, final int skip,
+			final int digits, final int radix) {
+		final int end = index + skip + digits;
+		if (end > body.length()) {
+			throw new IllegalArgumentException("Incomplete escape in a BigQuery string literal: " + body);
+		}
+		out.appendCodePoint(Integer.parseInt(body.substring(index + skip, end), radix));
+		return end - 1;
 	}
 
 	/**

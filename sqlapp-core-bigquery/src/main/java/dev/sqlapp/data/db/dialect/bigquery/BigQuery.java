@@ -9,6 +9,7 @@ import java.time.ZoneId;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
+import dev.sqlapp.data.converter.BooleanConverter;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.datatype.util.ColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.CharacterLengthSupport;
@@ -18,10 +19,13 @@ import dev.sqlapp.data.db.dialect.LiteralSyntax;
 import dev.sqlapp.data.db.dialect.bigquery.db.datatype.util.BigQueryArrayColumnTypeMatcher;
 import dev.sqlapp.data.db.dialect.bigquery.metadata.BigQueryCatalogReader;
 import dev.sqlapp.data.db.dialect.bigquery.sql.BigQuerySqlFactoryRegistry;
+import dev.sqlapp.data.db.dialect.bigquery.util.BigQueryDateTimeTypeHandler;
 import dev.sqlapp.data.db.dialect.bigquery.util.BigQuerySqlBuilder;
+import dev.sqlapp.data.db.dialect.bigquery.util.BigQueryTextTypeHandler;
 import dev.sqlapp.data.db.metadata.CatalogReader;
 import dev.sqlapp.data.db.sql.NativeUpsertStrategy;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
+import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
 import dev.sqlapp.data.schemas.UniqueConstraint;
@@ -52,7 +56,7 @@ public class BigQuery extends Dialect {
 		// BYTES (unbounded by default; BYTES(L) also supported)
 		getDbDataTypes().addVarBinary("BYTES", Long.MAX_VALUE, type -> {
 			type.setCreateFormat("BYTES");
-			type.setLiteral("b'", "'").setDefaultValueLiteral("b''");
+			type.setLiteral("FROM_HEX('", "')").setDefaultValueLiteral("b''");
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
 		// BOOL
@@ -85,6 +89,7 @@ public class BigQuery extends Dialect {
 		getDbDataTypes().addDecimal("BIGNUMERIC", type -> {
 			type.addColumnTypeMatcher("BIGDECIMAL");
 			type.setMaxPrecision(76).setMaxScale(38);
+			type.setJdbcTypeHandler(new BigQueryTextTypeHandler(DataType.DECIMAL));
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
 		// DATE
@@ -102,6 +107,7 @@ public class BigQuery extends Dialect {
 		getDbDataTypes().addDateTime("DATETIME", type -> {
 			type.setLiteral("DATETIME '", "'").setDefaultValueLiteral(getCurrentDateTimeFunction());
 			type.setCreateFormat("DATETIME");
+			type.setJdbcTypeHandler(new BigQueryDateTimeTypeHandler(DataType.DATETIME));
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
 		// TIMESTAMP (instant in UTC)
@@ -110,19 +116,26 @@ public class BigQuery extends Dialect {
 					.toInstant().toString());
 			type.setLiteral("TIMESTAMP '", "'").setDefaultValueLiteral(getCurrentTimestampFunction());
 			type.setCreateFormat("TIMESTAMP");
+			type.setJdbcTypeHandler(new BigQueryDateTimeTypeHandler(DataType.TIMESTAMP));
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
 		// INTERVAL
 		getDbDataTypes().addInterval(type -> {
 			type.setCreateFormat("INTERVAL");
+			type.setDefaultValueLiteral("NULL");
+			type.setJdbcTypeHandler(new BigQueryTextTypeHandler(DataType.INTERVAL));
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
 		// JSON
 		getDbDataTypes().addJsonType(type -> {
+			type.setDefaultValueLiteral("NULL");
+			type.setJdbcTypeHandler(new BigQueryTextTypeHandler(DataType.JSON));
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
 		// GEOGRAPHY
 		getDbDataTypes().addGeography(type -> {
+			type.setDefaultValueLiteral("NULL");
+			type.setJdbcTypeHandler(new BigQueryTextTypeHandler(DataType.GEOGRAPHY));
 			type.convertColumnTypeMatchers(columnTypeMatcherConverter);
 		});
 	}
@@ -199,6 +212,17 @@ public class BigQuery extends Dialect {
 	}
 
 	@Override
+	public boolean supportsValues() {
+		return true;
+	}
+
+	/** GoogleSQL has no {@code VALUES} table constructor; this relation has one row. */
+	@Override
+	public String getSelectDummyTableName() {
+		return "UNNEST([0])";
+	}
+
+	@Override
 	public boolean supportsMerge() {
 		return true;
 	}
@@ -257,6 +281,23 @@ public class BigQuery extends Dialect {
 	@Override
 	protected LiteralSyntax createLiteralSyntax() {
 		return new LiteralSyntax(this) {
+			@Override
+			public String getSqlValueDefinition(final Column column, final Object value) {
+				if (value == null || column.getArrayDimension() > 0 || getDbDataType(column) == null) {
+					return super.getSqlValueDefinition(column, value);
+				}
+				if (getDbDataType(column).getJdbcTypeHandler() instanceof BigQueryTextTypeHandler handler) {
+					return handler.writeExpression(toStringLiteral(handler.encode(value)), column);
+				}
+				if (column.getDataType().isCharacter()) {
+					return toStringLiteral(value.toString());
+				}
+				if (column.getDataType() == DataType.BOOLEAN) {
+					return Boolean.TRUE.equals(new BooleanConverter().convertObject(value)) ? "TRUE" : "FALSE";
+				}
+				return super.getSqlValueDefinition(column, value);
+			}
+
 			@Override
 			public String toStringLiteral(final String value) {
 				if (value == null) {

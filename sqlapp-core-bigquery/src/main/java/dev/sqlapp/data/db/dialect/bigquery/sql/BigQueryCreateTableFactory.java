@@ -5,15 +5,17 @@
  */
 package dev.sqlapp.data.db.dialect.bigquery.sql;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.bigquery.metadata.BigQueryColumnReader;
 import dev.sqlapp.data.db.dialect.bigquery.util.BigQuerySqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractCreateTableFactory;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.ForeignKeyConstraint;
-import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.util.CommonUtils;
@@ -24,6 +26,23 @@ import dev.sqlapp.util.CommonUtils;
 public class BigQueryCreateTableFactory extends AbstractCreateTableFactory<BigQuerySqlBuilder> {
 
 	public static final String PARTITION_BY = "bigquery.partition_by";
+
+	/**
+	 * The definition of an external table or a snapshot, which the columns alone
+	 * cannot recreate, is the DDL that BigQuery reported.
+	 */
+	@Override
+	public List<SqlOperation> createSql(final Table table) {
+		if (!BigQueryTableProperties.isType(table, "EXTERNAL") && !BigQueryTableProperties.isType(table, "SNAPSHOT")) {
+			return super.createSql(table);
+		}
+		if (CommonUtils.isEmpty(table.getDefinition())) {
+			throw new UnsupportedOperationException("CREATE of a BigQuery "
+					+ table.getSpecifics().get(BigQueryTableProperties.TABLE_TYPE)
+					+ " table requires its definition: " + table.getName());
+		}
+		return List.of(createOperation(String.join("\n", table.getDefinition()), SqlType.CREATE, table));
+	}
 
 	@Override
 	protected void addCreateObject(final Table table, final BigQuerySqlBuilder builder) {
@@ -39,23 +58,7 @@ public class BigQueryCreateTableFactory extends AbstractCreateTableFactory<BigQu
 	@Override
 	protected void addUniqueConstraintDefinitions(final Table table, final BigQuerySqlBuilder builder) {
 		for (UniqueConstraint constraint : table.getConstraints().getUniqueConstraints()) {
-			if (!constraint.isPrimaryKey()) {
-				throw new UnsupportedOperationException(
-						"BigQuery does not support non-primary-key UNIQUE constraints: " + constraint.getName());
-			}
-			if (constraint.getColumns().isEmpty()) {
-				continue;
-			}
-			builder.lineBreak().comma()._add("PRIMARY KEY (");
-			int i = 0;
-			for (ReferenceColumn col : constraint.getColumns()) {
-				if (i > 0) {
-					builder._add(", ");
-				}
-				builder._add(getDialect().quote(col.getName()));
-				i++;
-			}
-			builder._add(") NOT ENFORCED");
+			BigQueryTableProperties.addPrimaryKey(constraint, builder);
 		}
 	}
 
@@ -119,8 +122,13 @@ public class BigQueryCreateTableFactory extends AbstractCreateTableFactory<BigQu
 				builder.comma(i > 0).name(clusterColumns.get(i));
 			}
 		}
+		final List<String> options = new ArrayList<>();
 		if (!CommonUtils.isEmpty(table.getRemarks())) {
-			builder.lineBreak().options()._add("(description=").sqlChar(table.getRemarks())._add(")");
+			options.add("description=" + getDialect().toStringLiteral(table.getRemarks()));
+		}
+		BigQueryTableProperties.options(table).forEach((name, value) -> options.add(name + "=" + value));
+		if (!options.isEmpty()) {
+			builder.lineBreak().options()._add("(" + String.join(", ", options) + ")");
 		}
 	}
 
@@ -137,7 +145,7 @@ public class BigQueryCreateTableFactory extends AbstractCreateTableFactory<BigQu
 		return null;
 	}
 
-	private List<Column> resolveClusterColumns(final Table table) {
+	static List<Column> resolveClusterColumns(final Table table) {
 		return table.getColumns().stream()
 				.filter(col -> !CommonUtils
 						.isEmpty(col.getSpecifics().get(BigQueryColumnReader.CLUSTERING_ORDINAL_POSITION)))

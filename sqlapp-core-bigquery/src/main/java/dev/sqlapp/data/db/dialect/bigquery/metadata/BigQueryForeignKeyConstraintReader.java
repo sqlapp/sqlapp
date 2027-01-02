@@ -57,7 +57,16 @@ public class BigQueryForeignKeyConstraintReader extends ForeignKeyConstraintRead
 		}
 		final List<ForeignKeyConstraint> result = list(map.values());
 		setForeignKeyConstraintColumns(tColMap, result);
+		// The columns are matched by schema and name, so the table prefix has to stay until here.
+		result.forEach(fk -> fk.setName(constraintName(fk.getTableName(), fk.getName())));
 		return result;
+	}
+
+	/** BigQuery reports the constraint {@code fk1} of the table {@code t} as {@code t.fk1}. */
+	static String constraintName(final String tableName, final String reportedName) {
+		final String prefix = tableName + ".";
+		return reportedName != null && reportedName.startsWith(prefix) ? reportedName.substring(prefix.length())
+				: reportedName;
 	}
 
 	private void readSchemaForeignKeys(final Connection connection, final String catalogName, final String schemaName,
