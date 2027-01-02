@@ -814,13 +814,16 @@ public final class TransferStagedReplacement {
 		if (key == null || key.getColumns().isEmpty())
 			throw new IllegalArgumentException("An incremental window needs the primary key of " + table.getName());
 		var stage = table.clone().setName(names.stageTable());
+		var provider = AtomicTableReplacementProvider.resolve(dialect);
+		String targetRow = provider.deleteQualifier(qualified, "t");
 		var match = new StringBuilder();
 		for (var keyColumn : key.getColumns()) {
 			var keyName = dialect.quote(keyColumn.getName());
-			match.append(match.isEmpty() ? "" : " AND ").append("s.").append(keyName).append(" = t.").append(keyName);
+			match.append(match.isEmpty() ? "" : " AND ").append("s.").append(keyName).append(" = ").append(targetRow)
+					.append(".").append(keyName);
 		}
 		return List.of("DELETE FROM " + qualified + " WHERE " + dialect.quote(column.getName()) + " >= ?",
-				AtomicTableReplacementProvider.resolve(dialect).deleteFrom(qualified, "t")
+				provider.deleteFrom(qualified, "t")
 						+ " WHERE EXISTS (SELECT 1 FROM "
 						+ dialect.createSqlBuilder().name(stage, true) + " s WHERE " + match + ")");
 	}

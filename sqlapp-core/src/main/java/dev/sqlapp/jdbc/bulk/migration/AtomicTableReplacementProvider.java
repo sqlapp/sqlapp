@@ -46,6 +46,14 @@ public interface AtomicTableReplacementProvider {
 	}
 
 	/**
+	 * What qualifies the columns of the target table in the condition of
+	 * {@link #deleteFrom}: the alias, or the table name where a DELETE takes none.
+	 */
+	default String deleteQualifier(final String table, final String alias) {
+		return alias;
+	}
+
+	/**
 	 * The JDBC isolation level of the replacement transaction, or {@code null} for the
 	 * one of stable reads. A provider can choose a weaker level when its table locks
 	 * already keep every other writer out.

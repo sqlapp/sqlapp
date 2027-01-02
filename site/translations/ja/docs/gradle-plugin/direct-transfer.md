@@ -530,7 +530,7 @@ TiDB も、ターゲット接続に `tidb.assumeWritesStopped=true` を明示し
 ターゲットの行変更はトランザクションにまとめますが、外部の停止の強制や表構造の原子的な置換は行いません。
 レビュー SQL は前提を何もしないコメントとして記録します。[TiDB の条件](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
-対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、SAP ASE 15.7以降（[制限](#sap-ase-staged-row-replacement)を参照）、SAP HANA（[制限](#sap-hana-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、SQLite、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、SAP ASE 15.7以降（[制限](#sap-ase-staged-row-replacement)を参照）、SAP HANA（[制限](#sap-hana-staged-row-replacement)を参照）、Vertica 9.0以降（[制限](#vertica-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、SQLite、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
 
 DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
 
@@ -746,6 +746,30 @@ DELETEとINSERTで行を置き換え、テーブル、索引、権限、制約�
 `CREATE ANY` が必要です。移行先テーブルの所有者で接続するのが最も簡単です。
 
 HANA express 2.00.088で確認しました。SAP HANA Cloudでは実行していません。
+
+## Verticaのステージング後の行置換 {#vertica-staged-row-replacement}
+
+Vertica 9.0以降では、`targetPreparation: STAGED_REPLACE` と `INCREMENTAL` を利用できます。1つのトランザクションの
+DELETEとINSERTで行を置き換え、テーブル、プロジェクション、権限、制約はそのまま残します。
+
+- トランザクションは、選択したテーブルを `LOCK TABLE ... IN EXCLUSIVE MODE` で名前順にロックします。ほかの
+  セッションの問い合わせは待たされず、コミットまで古い行が見えます。ただし、`SERIALIZABLE` の
+  トランザクションで読むセッションは待ちます。ほかの書き込みも待ちます。
+- ロックの前に、各テーブルに対して行のない `INSERT` を実行します。Verticaはテーブルの既定のプロジェクションを
+  最初の `INSERT` で作成しますが、テーブルがロックされている間は作成できないためです。
+- ジョブは、テーブルですでに開いているトランザクションを、データベースの `LockTimeout`（既定は5分）まで
+  待ちます。それを過ぎると、失敗してロールバックします。
+- IDENTITY列を持つテーブルは、Verticaが値を受け付けないため拒否します。有効なアクセスポリシーを持つテーブル、
+  flexテーブル、外部テーブル、一時表、テーブルではないオブジェクトも同じです。メッセージにテーブル名と理由を
+  示します。
+- Verticaは外部キーを検査しません。主キー、一意キー、`CHECK` 制約も、`ENABLED` のときだけ検査します。
+- 削除した行は、パージするまでストレージに残ります。大きいテーブルを何度も置き換えるときは、間にパージが
+  必要です。
+
+ユーザーには、テーブルの読み取り・削除・挿入・ロックと、移行先スキーマでステージングテーブルを作成する権限が
+必要です。移行先テーブルの所有者で接続するのが最も簡単です。
+
+25.1で確認しました。ほかのバージョンでは実行していません。
 
 ## H2のステージング後の行置換 {#h2-staged-row-replacement}
 

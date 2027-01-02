@@ -747,6 +747,15 @@ On 2027-01-02 `VerticaPrivilegeDockerTest` passed on 25.1: the grants were the s
 them were revoked and replayed, with two overloads and each kind of function. Other versions were
 not run.
 
+## Staged row replacement
+
+`targetPreparation: STAGED_REPLACE` and `INCREMENTAL` of a transfer job replace the rows of Vertica
+tables in one transaction. See the
+[scope and limits](../docs/gradle-plugin/direct-transfer.md#vertica-staged-row-replacement).
+
+On 2027-01-02 `VerticaAtomicTableReplacementDockerTest` passed on 25.1: refused tables, a rollback
+after a rejected row, a wait for a writer while readers go on, and `INCREMENTAL`.
+
 ## Slow query report
 
 `reportSlowQueries` and `createSlowQueryReader()` add up the request history of the Data

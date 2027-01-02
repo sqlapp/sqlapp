@@ -53,7 +53,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SAP ASE | 29 | 5 | 9 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
-| Vertica | 27 | 4 | 2 | 17 | 0 |
+| Vertica | 28 | 4 | 1 | 17 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
@@ -313,7 +313,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | SAP ASE | OK | OK | OK | N/A | OK | OK | OK | OK |
 | Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
-| Vertica | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Vertica | OK | OK | OK | OK | OK | OK | OK | OK |
 | ClickHouse | OK | N/A | N/A | N/A | N/A | Partial | TODO | OK |
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
@@ -346,6 +346,8 @@ Vertica のキーカウンターの再設定は、`IDENTITY` 列とシーケン�
 Informix のキーカウンターの再設定は `OK` です。serial 列は挿入したキーに自動で追従し、シーケンスは再開始します。12.10、14.10、15.0 で検証しました。[キーカウンター](../../sqlapp-core-informix/README.md#key-counters)を参照してください。
 
 SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL Databaseは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
+
+Vertica の atomic table replacement は 9.0 以降で `OK` です。`STAGED_REPLACE` で行をトランザクション内で置換します。IDENTITY 列を持つテーブルは拒否します。25.1 で検証しました。[範囲と制限](../gradle-plugin/direct-transfer.md#vertica-staged-row-replacement)を参照してください。
 
 SAP HANA の atomic table replacement は `OK` です。`STAGED_REPLACE` で行をトランザクション内で置換します。読み取り側には、コミットまで古い行が見えます。HANA express 2.00.088 で検証しました。[範囲と制限](../gradle-plugin/direct-transfer.md#sap-hana-staged-row-replacement)を参照してください。
 

@@ -1499,7 +1499,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), SAP ASE 15.7+ (see [its restrictions](#sap-ase-staged-row-replacement)), SAP HANA (see [its restrictions](#sap-hana-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), SAP ASE 15.7+ (see [its restrictions](#sap-ase-staged-row-replacement)), SAP HANA (see [its restrictions](#sap-hana-staged-row-replacement)), Vertica 9.0+ (see [its restrictions](#vertica-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1849,6 +1849,32 @@ The user needs to read, delete, insert into and lock the tables, and `CREATE ANY
 for the staging tables. The simplest way is to connect as the owner of the target tables.
 
 Tested on HANA express 2.00.088. SAP HANA Cloud was not run.
+
+## Vertica staged row replacement
+
+Vertica 9.0 and later supports `targetPreparation: STAGED_REPLACE` and `INCREMENTAL`. The rows are
+replaced with DELETE and INSERT in one transaction; the tables, projections, grants and constraints
+stay.
+
+- The transaction locks the selected tables with `LOCK TABLE ... IN EXCLUSIVE MODE`, in name order.
+  Queries of other sessions are not blocked and see the old rows until the commit, except sessions
+  that read in `SERIALIZABLE` transactions. Other writers wait.
+- Before the locks, the job runs an `INSERT` without rows on each table. Vertica creates the default
+  projections of a table with its first `INSERT`, and could not do so while the table is locked.
+- The job waits for transactions that are already open on the tables, up to the `LockTimeout` of the
+  database (5 minutes by default), and then fails and rolls back.
+- Tables with an IDENTITY column are refused, because Vertica accepts no values for it. So are tables
+  with an enabled access policy, flex, external and temporary tables, and objects that are not
+  tables. The message names the table and the reason.
+- Vertica does not enforce foreign keys, and checks primary keys, unique keys and `CHECK` constraints
+  only when they are `ENABLED`.
+- Deleted rows stay in the storage until they are purged. Many replacements of large tables need
+  purges between them.
+
+The user needs to read, delete, insert into and lock the tables, and to create tables in the target
+schema for the staging tables. The simplest way is to connect as the owner of the target tables.
+
+Tested on 25.1. Other versions were not run.
 
 ## H2 staged row replacement
 
