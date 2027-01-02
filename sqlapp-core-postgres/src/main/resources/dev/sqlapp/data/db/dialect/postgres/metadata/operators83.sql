@@ -4,12 +4,12 @@ SELECT
   , o.*
   , n.nspname AS schema_name
   , CASE WHEN lt.oid IS NULL THEN NULL
-      ELSE CASE WHEN nlt.nspname = 'pg_catalog' THEN COALESCE(lte.typname, lt.typname)
+      ELSE CASE WHEN nlt.nspname = 'pg_catalog' THEN CASE COALESCE(lte.typname, lt.typname) WHEN 'char' THEN '"char"' ELSE COALESCE(lte.typname, lt.typname) END
         ELSE quote_ident(nlt.nspname) || '.' || quote_ident(COALESCE(lte.typname, lt.typname)) END
         || CASE WHEN lte.oid IS NULL THEN '' ELSE '[]' END
       END AS left_type
   , CASE WHEN rt.oid IS NULL THEN NULL
-      ELSE CASE WHEN nrt.nspname = 'pg_catalog' THEN COALESCE(rte.typname, rt.typname)
+      ELSE CASE WHEN nrt.nspname = 'pg_catalog' THEN CASE COALESCE(rte.typname, rt.typname) WHEN 'char' THEN '"char"' ELSE COALESCE(rte.typname, rt.typname) END
         ELSE quote_ident(nrt.nspname) || '.' || quote_ident(COALESCE(rte.typname, rt.typname)) END
         || CASE WHEN rte.oid IS NULL THEN '' ELSE '[]' END
       END AS right_type

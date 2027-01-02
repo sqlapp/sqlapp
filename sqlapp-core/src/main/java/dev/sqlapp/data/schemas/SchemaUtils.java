@@ -1336,7 +1336,9 @@ public class SchemaUtils {
 
 	/**
 	 * Preserves a quoted, unqualified user type while retaining builtin type
-	 * aliases.
+	 * aliases. {@code "char"} is the exception among the builtin names: in
+	 * PostgreSQL it is a type of its own, different from {@code char}, and only the
+	 * quotes tell them apart.
 	 */
 	public static boolean isQuotedUserTypeName(String value) {
 		if (value == null)
@@ -1346,10 +1348,10 @@ public class SchemaUtils {
 		// Preserve it even before an XML reader has attached the owning dialect.
 		if (text.matches("`(?:[^`]|``)*`(?:\\[\\])*"))
 			return true;
-		if (!text.matches("\"(?:[^\"]|\"\")*\""))
+		if (!text.matches("\"(?:[^\"]|\"\")*\"(?:\\[\\])*"))
 			return false;
-		String name = text.substring(1, text.length() - 1).replace("\"\"", "\"");
-		return dev.sqlapp.data.db.datatype.DataType.toType(name) == dev.sqlapp.data.db.datatype.DataType.OTHER;
+		String name = text.substring(1, text.lastIndexOf('"')).replace("\"\"", "\"");
+		return "char".equals(name) || dev.sqlapp.data.db.datatype.DataType.toType(name) == dev.sqlapp.data.db.datatype.DataType.OTHER;
 	}
 
 	/**

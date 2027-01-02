@@ -5,7 +5,7 @@ SELECT
   , procn.nspname AS function_schema
   , ampr.amprocnum
   , proc.proname AS function_name
-  , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN COALESCE(e.typname, t.typname)
+  , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN CASE COALESCE(e.typname, t.typname) WHEN 'char' THEN '"char"' ELSE COALESCE(e.typname, t.typname) END
         ELSE quote_ident(n.nspname) || '.' || quote_ident(COALESCE(e.typname, t.typname)) END
         || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
       FROM pg_catalog.pg_type t
@@ -14,7 +14,7 @@ SELECT
       LEFT OUTER JOIN pg_catalog.pg_type e
         ON (t.typelem=e.oid AND t.typlen=-1 AND e.typarray=t.oid)
       WHERE t.oid=ampr.amproclefttype) AS left_type
-  , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN COALESCE(e.typname, t.typname)
+  , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN CASE COALESCE(e.typname, t.typname) WHEN 'char' THEN '"char"' ELSE COALESCE(e.typname, t.typname) END
         ELSE quote_ident(n.nspname) || '.' || quote_ident(COALESCE(e.typname, t.typname)) END
         || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
       FROM pg_catalog.pg_type t
@@ -24,7 +24,7 @@ SELECT
         ON (t.typelem=e.oid AND t.typlen=-1 AND e.typarray=t.oid)
       WHERE t.oid=ampr.amprocrighttype) AS right_type
   , CASE WHEN ampr.amproclefttype = opc.opcintype AND ampr.amprocrighttype = opc.opcintype THEN 0 ELSE 1 END AS other_types
-  , array_to_string(ARRAY(SELECT (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN COALESCE(e.typname, t.typname)
+  , array_to_string(ARRAY(SELECT (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN CASE COALESCE(e.typname, t.typname) WHEN 'char' THEN '"char"' ELSE COALESCE(e.typname, t.typname) END
         ELSE quote_ident(n.nspname) || '.' || quote_ident(COALESCE(e.typname, t.typname)) END
         || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
       FROM pg_catalog.pg_type t

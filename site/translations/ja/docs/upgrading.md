@@ -578,6 +578,12 @@ openGauss B の複合型は、enum・domain・配列の属性で dolphin が実�
 XML の形式は変わりませんが、新しいエクスポートには従来欠けていた属性の照合情報が含まれる場合があります。
 検証したバージョンと範囲は[Docker 検証記録](development/roadmap-history.md#docker-follow-up)を参照してください。
 
+PostgreSQL の型 `"char"` は `CHAR` として読み取られなくなりました。
+この型の列・ドメイン・属性・引数・戻り値は、引用符を含む型名 `"char"` を持つ `OTHER` になります。
+そのため `f("char")` と `f(character)` のようなオーバーロードは 2 つの別のルーチンとなり、DDL は宣言どおりの型を再作成します。
+この型を使うスキーマは再エクスポートしてください。古い XML ファイルには `CHAR` と記録されています。
+別のデータベースへの変換ではこの型は置き換えられません。先に列を `CHAR(1)` に変更してください。
+
 ## 名前付き型参照と SQL コメント実行 {#named-type-references-and-sql-comment-execution}
 
 - **`SqlType.COMMENT` 操作を JDBC へ送信しないように変更しました。**

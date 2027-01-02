@@ -32,6 +32,26 @@ class Postgres160Test {
 
 	Dialect dialect = DialectResolver.getInstance().getDialect("Postgres", 16, 0, 0);
 
+	/** Only the quotes tell the one-byte type "char" from character. */
+	@Test
+	void testQuotedCharIsATypeOfItsOwn() {
+		for (Column column : new Column[] { createColumn("colName"), new Column("colName") }) {
+			column.setDataTypeName("\"char\"");
+			if (column.getDialect() != null) {
+				assertEquals(DataType.OTHER, column.getDataType());
+			}
+			assertEquals("\"char\"", column.getDataTypeName());
+		}
+		assertEquals("\"char\"[]", dialect.normalizeDataTypeName("\"char\"[]"));
+		Column column = createColumn("colName");
+		column.setDataTypeName("\"char\"");
+		assertEquals("char", dialect.getJdbcArrayElementType(column));
+		// The quotes of other builtin names still do not matter.
+		column = createColumn("colName");
+		column.setDataTypeName("\"varchar\"");
+		assertEquals(DataType.VARCHAR, column.getDataType());
+	}
+
 	@Test
 	void testChar() {
 		Column column = createColumn("colName");

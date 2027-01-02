@@ -7,7 +7,7 @@ SELECT
   , opfn.nspname AS operator_family_schema
   , opf.opfname AS operator_family_name
   , am.amname as index_type
-  , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN COALESCE(e.typname, t.typname)
+  , (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN CASE COALESCE(e.typname, t.typname) WHEN 'char' THEN '"char"' ELSE COALESCE(e.typname, t.typname) END
         ELSE quote_ident(n.nspname) || '.' || quote_ident(COALESCE(e.typname, t.typname)) END
         || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
       FROM pg_catalog.pg_type t
@@ -17,7 +17,7 @@ SELECT
         ON (t.typelem=e.oid AND t.typlen=-1 AND e.typarray=t.oid)
       WHERE t.oid=oc.opcintype) AS data_type
   , CASE WHEN oc.opckeytype NOT IN (0, oc.opcintype) THEN
-      (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN COALESCE(e.typname, t.typname)
+      (SELECT CASE WHEN n.nspname = 'pg_catalog' THEN CASE COALESCE(e.typname, t.typname) WHEN 'char' THEN '"char"' ELSE COALESCE(e.typname, t.typname) END
         ELSE quote_ident(n.nspname) || '.' || quote_ident(COALESCE(e.typname, t.typname)) END
         || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
       FROM pg_catalog.pg_type t

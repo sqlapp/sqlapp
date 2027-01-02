@@ -153,6 +153,9 @@ public class Postgres extends Dialect {
 		if (type == null) {
 			return null;
 		}
+		if ("\"char\"".equals(column.getDataTypeName())) {
+			return "char";
+		}
 		// The length tells TEXT from VARCHAR(n).
 		final long length = column.getLength() == null ? 1 : column.getLength();
 		DbDataType<?> dbDataType = type == DataType.VARCHAR ? null : getDbDataTypes().getDbType(type);

@@ -3,6 +3,10 @@ package dev.sqlapp.data.db.dialect.test.postgres;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.io.StringReader;
+import java.io.StringWriter;
+import java.util.HashSet;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.params.ParameterizedTest;
@@ -13,6 +17,8 @@ import dev.sqlapp.data.db.dialect.DialectResolver;
 import dev.sqlapp.data.db.dialect.test.CountingJdbc;
 import dev.sqlapp.data.db.dialect.test.ReusableTestcontainers;
 import dev.sqlapp.data.db.metadata.ReaderOptions;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Schema;
 
 class PostgresRoutineMetadataDockerTest {
 	@ParameterizedTest
@@ -60,6 +66,89 @@ class PostgresRoutineMetadataDockerTest {
 				assertEquals(1, queries.get(), "one type query for all routine privileges");
 				System.out.println(image + ": verified 26 routines, cross-schema quoted types, defaults and TABLE returns");
 			}
+		}
+	}
+
+	/** "char" is a type of its own: read as character, routines and operators share a name. */
+	@ParameterizedTest
+	@ValueSource(strings = { "postgres:10.23-bullseye", "postgres:18.4" })
+	void keepsTheTypeQuotedCharApartFromCharacter(String image) throws Exception {
+		try (var container = ReusableTestcontainers.configure(new PostgreSQLContainer(image))) {
+			ReusableTestcontainers.start(container);
+			try (var connection = container.createConnection(""); var statement = connection.createStatement()) {
+				statement.execute("CREATE SCHEMA char_types");
+				statement.execute("CREATE DOMAIN char_types.d AS \"char\"");
+				statement.execute("CREATE TABLE char_types.t (a \"char\", b character(1), c \"char\"[])");
+				for (String type : List.of("\"char\"", "character", "\"char\"[]"))
+					statement.execute("CREATE FUNCTION char_types.f(" + type + ") RETURNS " + type
+							+ " AS 'SELECT $1' LANGUAGE sql");
+				String catalog = """
+						SELECT string_agg(x, E'\\n' ORDER BY x) FROM (
+						SELECT p.oid::regprocedure || ' ' || format_type(p.prorettype, NULL) AS x
+						FROM pg_proc p WHERE p.pronamespace = 'char_types'::regnamespace
+						UNION ALL SELECT a.attname || ' ' || format_type(a.atttypid, a.atttypmod)
+						FROM pg_attribute a WHERE a.attrelid = 'char_types.t'::regclass AND a.attnum > 0
+						UNION ALL SELECT t.typname || ' ' || format_type(t.typbasetype, t.typtypmod)
+						FROM pg_type t WHERE t.oid = 'char_types.d'::regtype) s""";
+				String before = value(statement, catalog);
+
+				var dialect = DialectResolver.getInstance().getDialect(connection);
+				var schemaReader = dialect.getCatalogReader().getSchemaReader();
+				var functions = schemaReader.getFunctionReader();
+				functions.setReaderOptions(new ReaderOptions());
+				var names = new HashSet<String>();
+				functions.getAllFull(connection).forEach(f -> assertTrue(
+						names.add(f.getSchemaName() + "." + f.getSpecificName()), f.getSpecificName()));
+				assertTrue(names.contains("pg_catalog.text(\"char\")"));
+				var operators = schemaReader.getOperatorReader();
+				operators.setReaderOptions(new ReaderOptions());
+				names.clear();
+				operators.getAllFull(connection).forEach(o -> assertTrue(
+						names.add(o.getSchemaName() + "." + o.getSpecificName()), o.getSpecificName()));
+				assertTrue(names.contains("pg_catalog.=(\"char\",\"char\")"), names.toString());
+				var classes = schemaReader.getOperatorClassReader();
+				classes.setReaderOptions(new ReaderOptions());
+				var charClasses = classes.getAllFull(connection).stream().filter(c -> c.getName().equals("char_ops"))
+						.toList();
+				assertFalse(charClasses.isEmpty());
+				charClasses.forEach(c -> assertEquals("\"char\"", c.getDataTypeName()));
+
+				schemaReader.setReaderOptions(new ReaderOptions());
+				schemaReader.setSchemaName("char_types");
+				var xml = new StringWriter();
+				schemaReader.getAllFull(connection).getFirst().writeXml(xml);
+				var schema = new Schema();
+				schema.loadXml(new StringReader(xml.toString()));
+				assertEquals(3, schema.getFunctions().size());
+				statement.execute("DROP SCHEMA char_types CASCADE");
+				statement.execute("CREATE SCHEMA char_types");
+				var factories = dialect.createSqlFactoryRegistry();
+				for (var domain : schema.getDomains())
+					statement.execute(factories.createSql(domain, SqlType.CREATE).getFirst().getSqlText());
+				for (var table : schema.getTables())
+					statement.execute(factories.createSql(table, SqlType.CREATE).getFirst().getSqlText());
+				for (var function : schema.getFunctions())
+					statement.execute(factories.createSql(function, SqlType.CREATE).getFirst().getSqlText());
+				assertEquals(before, value(statement, catalog), image);
+
+				var elementType = dialect.getJdbcArrayElementType(schema.getTables().get("t").getColumns().get("c"));
+				try (var insert = connection.prepareStatement("INSERT INTO char_types.t (c) VALUES (?)")) {
+					insert.setArray(1, connection.createArrayOf(elementType, new Object[] { "x", "y" }));
+					insert.executeUpdate();
+				}
+				assertEquals("{x,y}", value(statement, "SELECT c::text FROM char_types.t"));
+				for (var function : schema.getFunctions())
+					statement.execute(factories.createSql(function, SqlType.DROP).getFirst().getSqlText());
+				assertEquals("0", value(statement,
+						"SELECT count(*) FROM pg_proc WHERE pronamespace = 'char_types'::regnamespace"));
+			}
+		}
+	}
+
+	private static String value(java.sql.Statement statement, String sql) throws java.sql.SQLException {
+		try (var rs = statement.executeQuery(sql)) {
+			assertTrue(rs.next());
+			return rs.getString(1);
 		}
 	}
 }

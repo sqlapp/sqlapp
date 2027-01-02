@@ -149,6 +149,10 @@ public class PostgresUtils extends ReaderUtils {
 			String elemName = optionalString(rs, "element_type_name");
 			productDataType = !isEmpty(elemName) ? elemName : ltrim(productDataType, '_');
 		}
+		if ("char".equals(productDataType)) {
+			// The catalog name of character is bpchar; char is the type "char".
+			productDataType = "\"char\"";
+		}
 		productDataType = notEmpty(intervalTypeName, productDataType);
 		Long maxLength = getLong(rs, "max_length");
 		Long numericPrecision = getLong(rs, "numeric_precision");

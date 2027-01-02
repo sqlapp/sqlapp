@@ -219,7 +219,8 @@ public class PostgresSchemaObjectReader {
 
 	private String typeName(String oid) {
 		return """
-				(SELECT CASE WHEN tn.nspname='pg_catalog' THEN COALESCE(e.typname,t.typname)
+				(SELECT CASE WHEN tn.nspname='pg_catalog' THEN CASE COALESCE(e.typname,t.typname)
+				  WHEN 'char' THEN '"char"' ELSE COALESCE(e.typname,t.typname) END
 				 ELSE quote_ident(tn.nspname) || '.' || quote_ident(COALESCE(e.typname,t.typname)) END
 				 || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
 				 FROM pg_catalog.pg_type t JOIN pg_catalog.pg_namespace tn ON tn.oid=t.typnamespace

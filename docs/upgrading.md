@@ -635,6 +635,13 @@ unchanged, but new exports can contain previously missing attribute collations.
 See the [Docker verification record](development/roadmap-history.md#docker-follow-up)
 for the tested versions and boundaries.
 
+The type `"char"` of PostgreSQL is no longer read as `CHAR`. Columns, domains,
+attributes, arguments and return types of that type are now `OTHER` with the type
+name `"char"`, quotes included, so overloads such as `f("char")` and `f(character)`
+are two routines and DDL recreates the declared type. Export schemas that use it
+again: an old XML file states `CHAR`. Conversion to another database does not replace
+the type; change such a column to `CHAR(1)` first.
+
 ## Named-type references and SQL comment execution
 
 - **`SqlType.COMMENT` operations are no longer executed against JDBC.**
