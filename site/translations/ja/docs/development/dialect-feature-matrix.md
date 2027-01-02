@@ -53,7 +53,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SAP ASE | 21 | 5 | 17 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
-| Vertica | 21 | 5 | 8 | 16 | 0 |
+| Vertica | 24 | 5 | 5 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
@@ -307,7 +307,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | SAP ASE | OK | OK | OK | N/A | TODO | TODO | OK | OK |
 | Firebird | OK | OK | OK | OK | OK | TODO | TODO | OK |
 | HiRDB | TODO | TODO | N/A | TODO | N/A | TODO | TODO | OK |
-| Vertica | OK | OK | OK | OK | TODO | TODO | OK | OK |
+| Vertica | OK | OK | OK | OK | OK | TODO | OK | OK |
 | ClickHouse | OK | N/A | N/A | N/A | N/A | Partial | TODO | OK |
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
@@ -328,6 +328,8 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 2026-12-30 に MariaDB の原子的テーブル置換を `OK` に更新しました。10.6.1以降で、外部キー・トリガーのない同一スキーマ内の永続・非パーティションInnoDB表を、既存の検証付きJDBC_DIRECT経路で複製・交換します。公開は表単位で、ID・DDLの楽観的検査を使うため、書き込みとDDLの外部調整が必要です。[必要権限、ジャーナル、制限](../../sqlapp-core-mariadb/README.md#verified-table-replacement)を参照してください。
 
 Firebird のシーケンスのまとめ取りは 2.0 以降で `OK` です。1 回の `EXECUTE BLOCK` で値を取得します。キーカウンターの再設定は 3.0 以降で `OK` で、Identity 列とシーケンスが対象です。どちらも 3.0、4.0、5.0 で検証し、まとめ取りは 2.5 でも実行しました。[Firebird の対応範囲](../../sqlapp-core-firebird/README.md#sequence-blocks-and-key-counters)を参照してください。
+
+Vertica のキーカウンターの再設定は、`IDENTITY` 列とシーケンスが対象で `OK` です。25.1 で検証しました。[キーカウンター](../../sqlapp-core-vertica/README.md#key-counters)を参照してください。
 
 Informix のキーカウンターの再設定は `OK` です。serial 列は挿入したキーに自動で追従し、シーケンスは再開始します。12.10、14.10、15.0 で検証しました。[キーカウンター](../../sqlapp-core-informix/README.md#key-counters)を参照してください。
 
@@ -469,7 +471,7 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 | SAP ASE | OK | OK | OK | TODO | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
 | HiRDB | N/A | OK | N/A | ? | N/A | N/A |
-| Vertica | N/A | TODO | OK | TODO | N/A | N/A |
+| Vertica | N/A | OK | OK | OK | N/A | N/A |
 | ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
@@ -486,6 +488,8 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 SQL Serverの統計更新は2005以降のテーブル単位で `OK` です。既存の `SqlType.ANALYZE` から、既定では全既存統計の `UPDATE STATISTICS` を生成します。SQL Server用ファクトリでは個別統計/インデックス名と `FULLSCAN`・`SAMPLE`・`RESAMPLE` を任意に指定でき、指定名ごとにSQLを返します。パーティション設定やインデックス付きビューは対象外です。[対応範囲と実行方法](../../sqlapp-core-sqlserver/README.md#table-statistics)を参照してください。
 
 SQL Server の optimize は、2005 以降の行ストアインデックス再編成で `OK` です。入口は `SqlType.OPTIMIZE` で、既定では全インデックスを再編成し、任意で対象名と LOB 圧縮を指定できます。ヒープのデータページ回収、統計更新、再構築は対象外で、ネイティブの制限は実行エラーとして伝わります。[範囲とトランザクションの制限](../../sqlapp-core-sqlserver/README.md#index-reorganization)を参照してください。
+
+Vertica の `LOCK TABLE` と optimize は `SqlType.LOCK` と `SqlType.OPTIMIZE` で `OK` です。optimize は表に対して Tuple Mover の mergeout を実行し、`PURGE_TABLE` も選べます。25.1 で検証しました。[対応範囲と制限](../../sqlapp-core-vertica/README.md#table-locks-and-storage-merges)を参照してください。
 
 Informix の `LOCK TABLE` と optimize は `SqlType.LOCK` と `SqlType.OPTIMIZE` で `OK` です。optimize は、断片化していない表を `ALTER FRAGMENT ... INIT` で元の dbspace に作り直します。12.10、14.10、15.0 で検証しました。[対応範囲と制限](../../sqlapp-core-informix/README.md#table-locks-and-rebuilds)を参照してください。
 

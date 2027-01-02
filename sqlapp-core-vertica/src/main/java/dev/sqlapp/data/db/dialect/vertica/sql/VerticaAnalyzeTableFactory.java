@@ -28,15 +28,18 @@ public class VerticaAnalyzeTableFactory extends AbstractAnalyzeTableFactory<Vert
 		if (table == null || table.getName() == null || table.getName().isBlank()) {
 			throw new IllegalArgumentException("ANALYZE_STATISTICS requires a table name.");
 		}
-		builder._add("SELECT ANALYZE_STATISTICS('");
-		if (getOptions().isDecorateSchemaName() && table.getSchemaName() != null) {
-			builder._add(identifier(table.getSchemaName()))._add(".");
-		}
-		builder._add(identifier(table.getName()))._add("'");
+		builder._add("SELECT ANALYZE_STATISTICS(");
+		builder._add(tableLiteral(table, getOptions().isDecorateSchemaName()));
 		if (samplePercent != null) {
 			builder._add(", ")._add(BigDecimal.valueOf(samplePercent).toPlainString());
 		}
 		builder._add(")");
+	}
+
+	/** The name of a table as the string argument of a Vertica function. */
+	static String tableLiteral(Table table, boolean withSchema) {
+		return "'" + (withSchema && table.getSchemaName() != null ? identifier(table.getSchemaName()) + "." : "")
+				+ identifier(table.getName()) + "'";
 	}
 
 	/** A quoted identifier inside the string literal of the function. */

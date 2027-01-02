@@ -702,3 +702,32 @@ maintenance connection outside application transactions.
 The factory is registered for every Vertica dialect. On 2027-01-01
 `VerticaAnalyzeTableDockerTest` passed on 25.1.0 with quoted names, a sample
 percentage and a missing table; older versions and missing privileges were not run.
+
+## Table locks and storage merges
+
+`SqlType.LOCK` generates `LOCK TABLE ... IN EXCLUSIVE MODE`, or `SHARE` through the lock
+mode of the table options. The lock ends with the transaction, so turn auto-commit off.
+
+`SqlType.OPTIMIZE` merges the storage containers of all projections of the table, as the
+Tuple Mover does in the background:
+
+```sql
+SELECT DO_TM_TASK('mergeout', '"store"."orders"')
+```
+
+`VerticaOptimizeTableFactory.setMode(Mode.PURGE)` calls `PURGE_TABLE` instead, which
+rewrites the containers without deleted rows. Vertica purges only rows deleted before the
+ancient history mark and reports an error while the mark is at epoch 0. sqlapp does not
+move the mark, because that ends the access to older snapshots.
+
+## Key counters
+
+After a transfer the sequence of an `IDENTITY` column and the sequences that column
+defaults use are raised with `ALTER SEQUENCE ... RESTART WITH`. The next value is read
+from `v_catalog.sequences`. Vertica gives every session its own block of values, and a
+session that still has cached values goes on using them after a restart. Reconnect
+sessions that used the sequence before. Vertica itself refuses explicit values for an
+`IDENTITY` column.
+
+On 2027-01-02 `VerticaTableMaintenanceDockerTest` passed on 25.1.0 for locks, both
+optimize modes and key counters. Older versions were not run.
