@@ -86,6 +86,18 @@ class SpannerMetadataReaderTest {
 	}
 
 	@Test
+	void acceptsAnalyzeForTheDatabaseOnly() throws Exception {
+		try (var connection = createConnection("analyze-" + UUID.randomUUID().toString().substring(0, 8));
+				var statement = connection.createStatement()) {
+			statement.execute("CREATE TABLE T (ID INT64) PRIMARY KEY (ID)");
+			final var operation = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry()
+					.createSqlRequired(new Catalog(), SqlType.ANALYZE).getFirst();
+			statement.execute(operation.getSqlText());
+			assertThrows(SQLException.class, () -> statement.execute(operation.getSqlText() + " T"));
+		}
+	}
+
+	@Test
 	void createsAltersAndDropsChangeStreams() throws Exception {
 		try (var connection = createConnection("stream-" + UUID.randomUUID().toString().substring(0, 8));
 				var statement = connection.createStatement()) {

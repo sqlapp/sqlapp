@@ -16,7 +16,7 @@ class OracleIndexLifecycleTest {
 		index.getColumns().add("ID");
 		table.getIndexes().add(index);
 		index.getSpecifics().put("oracle.index.status", "VALID");
-		index.getSpecifics().put("oracle.index.visibility", "VISIBLE");
+		index.setVisible(true);
 		return table;
 	}
 
@@ -31,7 +31,7 @@ class OracleIndexLifecycleTest {
 	@Test
 	void tableVisibilityDiffUsesAlterAndPreservesQualifiedQuotedName() throws Exception {
 		Table before = table(), after = before.clone();
-		after.getIndexes().get(0).getSpecifics().put("oracle.index.visibility", "INVISIBLE");
+		after.getIndexes().get(0).setVisible(false);
 		Table restored = SchemaUtils.readXml(new java.io.StringReader(after.asXml()));
 		assertEquals(List.of("ALTER INDEX \"Mixed Owner\".\"Mixed Index\" INVISIBLE"), diff(before, restored));
 		assertEquals(List.of("ALTER INDEX \"Mixed Owner\".\"Mixed Index\" VISIBLE"), diff(after, before));
@@ -41,7 +41,7 @@ class OracleIndexLifecycleTest {
 	void unusableAndRecoveryUseSeparateStateStatements() {
 		Table before = table(), after = before.clone();
 		after.getIndexes().get(0).getSpecifics().put("oracle.index.status", "UNUSABLE");
-		after.getIndexes().get(0).getSpecifics().put("oracle.index.visibility", "INVISIBLE");
+		after.getIndexes().get(0).setVisible(false);
 		assertEquals(List.of("ALTER INDEX \"Mixed Owner\".\"Mixed Index\" UNUSABLE",
 				"ALTER INDEX \"Mixed Owner\".\"Mixed Index\" INVISIBLE"), diff(before, after));
 		assertEquals(List.of("ALTER INDEX \"Mixed Owner\".\"Mixed Index\" REBUILD",
@@ -63,7 +63,7 @@ class OracleIndexLifecycleTest {
 	void structuralAndStateChangesCannotBeCombined() {
 		Table before = table(), after = before.clone();
 		Index index = after.getIndexes().get(0);
-		index.getSpecifics().put("oracle.index.visibility", "INVISIBLE");
+		index.setVisible(false);
 		index.setUnique(true);
 		assertThrows(IllegalArgumentException.class, () -> diff(before, after));
 		index.setUnique(false);
@@ -72,12 +72,10 @@ class OracleIndexLifecycleTest {
 	}
 
 	@Test
-	void invalidOrRemovedStatesAndOldVisibilityFail() {
+	void invalidStatesAndOldVisibilityFail() {
 		Table before = table(), after = before.clone();
 		Index index = after.getIndexes().get(0);
-		index.getSpecifics().remove("oracle.index.visibility");
-		assertThrows(IllegalArgumentException.class, () -> diff(before, after));
-		index.getSpecifics().put("oracle.index.visibility", "INVISIBLE");
+		index.setVisible(false);
 		var factory = DialectHolder.oracle10gDialect.createSqlFactoryRegistry().getSqlFactory(index, SqlType.ALTER);
 		assertThrows(IllegalArgumentException.class,
 				() -> factory.createDiffSql(before.getIndexes().get(0).diff(index)));
@@ -103,7 +101,7 @@ class OracleIndexLifecycleTest {
 		Table before = table();
 		before.getIndexes().get(0).setPartitioning(new Partitioning());
 		Table after = before.clone();
-		after.getIndexes().get(0).getSpecifics().put("oracle.index.visibility", "INVISIBLE");
+		after.getIndexes().get(0).setVisible(false);
 		assertEquals(List.of("ALTER INDEX \"Mixed Owner\".\"Mixed Index\" INVISIBLE"), diff(before, after));
 		after.getIndexes().get(0).getSpecifics().put("oracle.index.status", "UNUSABLE");
 		assertThrows(IllegalArgumentException.class, () -> diff(before, after));

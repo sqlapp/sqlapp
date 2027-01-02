@@ -153,7 +153,7 @@ final class SqlServerMetadataAuditAssertions {
 							restored.getIndexes().get("IX_SHARED").getPartitioning().getPartitionSchemeName());
 					for (var part : restored.getPartitioning().getPartitions()) {
 						assertEquals(1L, ((Number) Statistics.ROWS.getValue(part)).longValue());
-						assertTrue(Long.parseLong(part.getStatistics().get("total_space")) > 0);
+						assertTrue(part.getStatistics().getDataBytes() > 0);
 					}
 					sql.execute("DROP TABLE dbo." + name);
 					for (var operation : registry.createSql(restored, SqlType.CREATE)) {

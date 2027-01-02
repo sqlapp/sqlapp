@@ -71,7 +71,7 @@ public class DefaultSchemaEqualsHandler extends ExcludeFilterEqualsHandler {
 		super(SchemaProperties.CREATED_AT.getLabel(), SchemaProperties.LAST_ALTERED_AT.getLabel(),
 				SchemaProperties.STATISTICS.getLabel(), SchemaProperties.DISPLAY_NAME.getLabel(),
 				SchemaProperties.DISPLAY_REMARKS.getLabel(), SchemaProperties.VIRTUAL.getLabel(),
-				SchemaProperties.OCTET_LENGTH.getLabel(), SchemaObjectProperties.ROWS.getLabel());
+				SchemaObjectProperties.ROWS.getLabel());
 	}
 
 	/**

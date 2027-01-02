@@ -87,6 +87,52 @@ Direct routine EXECUTE grants read by the catalog reader are represented as
 `RoutinePrivilege`; pass them to `registry.createSql(grant, SqlType.GRANT)` or
 `SqlType.REVOKE`. Replays execute under the current database session's authority.
 
+## Table statistics
+
+`SqlType.ANALYZE` on a Schema `Table` generates `REFRESH STATISTICS ON` the table,
+which refreshes all of its existing data statistics objects:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var operations = registry.createSqlRequired(table, SqlType.ANALYZE);
+```
+
+HANA creates no data statistics objects by itself, and this operation does not
+create any: a table without them fails with error 1089. Create them once with
+`SqlType.CREATE_STATISTICS`:
+
+```java
+var creation = registry.createSqlRequired(table, SqlType.CREATE_STATISTICS);
+```
+
+This generates `CREATE STATISTICS ON` the table without options, so HANA builds a
+histogram for each column and leaves out columns whose type it does not support, such
+as `BLOB`. To choose the objects, configure the factory:
+
+```java
+var factory = (SapHanaCreateStatisticsFactory) registry.getSqlFactory(table, SqlType.CREATE_STATISTICS);
+factory.setColumnNames(List.of("CUSTOMER_ID", "STATUS"));
+factory.setStatisticsType(StatisticsType.SIMPLE);
+factory.setRefreshType(RefreshType.AUTO);
+var creation = factory.createSql(table);
+```
+
+`HISTOGRAM`, `SIMPLE` and `TOPK` create one object for each column; `SKETCH` and
+`SAMPLE` create one object for all given columns together. Name the columns for those
+two: without names HANA rejects a table that has an unsupported column (error 1092).
+HANA has no `IF NOT EXISTS` for statistics, so creating the same type on the same
+column again fails with error 1093.
+
+Statistics objects are not part of the Schema model, so schema differences never
+create them. On HANA express, deleted rows stayed in the refreshed row count until a
+delta merge.
+
+On 2027-01-01 `SapHanaAnalyzeTableDockerTest` passed on HANA express 2.00.088: two
+statistics objects refreshed at once, quoted names, a table without statistics, a
+missing table, and the creation of every statistics type with both refresh types. HANA Cloud inherits the factory and is unverified, as are older
+Platform versions and missing privileges.
+
 ## Compatibility and limits
 
 Public method signatures and Schema XML/YAML formats are unchanged. Native

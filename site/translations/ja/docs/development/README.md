@@ -20,6 +20,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | SchemaからJava実行時Entityを生成する提案を確認する | [Entity生成仕様](sqlapp-jdbc-entity-generation-spec.md) |
 | Schema XMLをER図で編集する機能の提案を確認する | [Schema designer仕様](schema-designer-spec.md) |
 | 表の改名宣言の作業を続ける | [表の改名宣言](table-renames-spec.md) |
+| sqlapp DesktopのGradleプロジェクト支援の計画を確認する | [デスクトップのプロジェクト支援](desktop-project-support-spec.md) |
 | Windows、macOS、Linux向けデスクトップ配布の提案を確認する | [デスクトップ配布](desktop-distribution-spec.md) |
 | sqlapp-jdbcによるCSV・TSVファイル取り込みの設計を確認する | [sqlapp-jdbcのファイル取り込み](sqlapp-jdbc-file-import.md) |
 | 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |

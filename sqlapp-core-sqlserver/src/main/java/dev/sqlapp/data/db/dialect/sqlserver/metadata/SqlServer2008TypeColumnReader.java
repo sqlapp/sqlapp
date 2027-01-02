@@ -87,7 +87,6 @@ public class SqlServer2008TypeColumnReader extends TypeColumnReader {
 		obj.setIdentity(rs.getBoolean("is_identity"));
 		this.getDialect().setDbType(productDataType, temporal ? max_length : notZero(max_length, precision), scale, obj);
 		obj.setCollation(getString(rs, "collation_name"));
-		obj.setOctetLength(byteLength);
 		obj.setDefaultValue(SqlServerUtils.unwrapParentheses(getString(rs, "default_definition")));
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));

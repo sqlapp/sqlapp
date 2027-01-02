@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import dev.sqlapp.data.db.command.exceptions.CommandException;
 import dev.sqlapp.data.db.maintenance.MaintenanceKind;
+import dev.sqlapp.data.db.maintenance.statistics.StatisticsPolicy;
 import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
 
 class MaintenancePolicyFileTest {
@@ -205,12 +206,51 @@ class MaintenancePolicyFileTest {
 		assertTrue(message.contains("housekeeping.runRecords.extra: unknown key"), message);
 	}
 
-	/** A section of a kind that cannot run yet is never ignored. */
 	@Test
-	void rejectsTheSectionsOfKindsNotSupportedYet() {
-		CommandException e = assertThrows(CommandException.class,
-				() -> MaintenancePolicyFile.read("statistics:\n  - id: x\n"));
-		assertTrue(e.getMessage().contains("statistics: this kind of maintenance is not supported"), e.getMessage());
+	void readsTheStatisticsSection() {
+		MaintenancePolicyFile.Policies policies = MaintenancePolicyFile.read("""
+				statistics:
+				  - id: defaults
+				  - id: sales
+				    tables: [dbo.orders]
+				    excludeTables: [dbo.staging_*]
+				    minModifications: 500
+				    modificationRatio: 0.05
+				    maxAge: P7D
+				    sample: 20
+				    statementTimeout: PT10M
+				  - id: full
+				    enabled: false
+				    sample: fullscan
+				""");
+		assertEquals(java.util.Set.of(MaintenanceKind.STATISTICS), policies.kinds());
+		assertEquals(List.of(new StatisticsPolicy("defaults"),
+				new StatisticsPolicy("sales", List.of("dbo.orders"), List.of("dbo.staging_*"), 500, 0.05,
+						Duration.ofDays(7), StatisticsPolicy.Sample.percent(20), Duration.ofMinutes(10))),
+				policies.statistics());
+		assertEquals(List.of("full"), policies.disabledPolicies(MaintenanceKind.STATISTICS));
+	}
+
+	@Test
+	void everyErrorOfTheStatisticsSectionNamesItsPlace() {
+		CommandException e = assertThrows(CommandException.class, () -> MaintenancePolicyFile.read("""
+				indexes:
+				  - id: same
+				statistics:
+				  - id: same
+				  - { id: a, minModifications: 0 }
+				  - { id: b, modificationRatio: 10 }
+				  - { id: c, maxAge: 7 days }
+				  - { id: d, sample: 0 }
+				  - { id: e, sample: HALF }
+				  - { id: f, samples: 20 }
+				"""));
+		String message = e.getMessage();
+		for (String expected : List.of("statistics: policy id same is used in indexes too",
+				"statistics[1].minModifications", "statistics[2].modificationRatio", "statistics[3].maxAge",
+				"statistics[4].sample", "statistics[5].sample", "statistics[6].samples: unknown key")) {
+			assertTrue(message.contains(expected), expected + " in " + message);
+		}
 	}
 
 	@Test

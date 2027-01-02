@@ -127,7 +127,7 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 		getMaxClockSkew().set(duration);
 	}
 
-	@Option(option = "max-duration", description = "Longest time of the whole apply for index maintenance, as an ISO-8601 duration such as PT2H")
+	@Option(option = "max-duration", description = "Longest time of the whole apply for index and statistics maintenance, as an ISO-8601 duration such as PT2H")
 	public void setMaxDurationOption(String duration) {
 		getMaxDuration().set(duration);
 	}
@@ -181,9 +181,9 @@ public abstract class ApplyMaintenanceTask extends AbstractDbTask<ApplyMaintenan
 	public abstract Property<String> getMaxClockSkew();
 
 	/**
-	 * Longest time of the whole apply for index maintenance, as an ISO-8601
-	 * duration such as PT2H: no index operation starts after it, and a resumable
-	 * rebuild pauses at it. No limit by default.
+	 * Longest time of the whole apply for index and statistics maintenance, as an ISO-8601
+	 * duration such as PT2H: no operation of these kinds starts after it, and a
+	 * resumable rebuild pauses at it. No limit by default.
 	 */
 	@Input
 	@Optional

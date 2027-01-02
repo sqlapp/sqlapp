@@ -17,7 +17,6 @@ import dev.sqlapp.data.schemas.SchemaObjectProperties;
 
 /** Isolated index visibility and usability transitions. */
 public class OracleAlterIndexFactory extends SimpleSqlFactory<Index, OracleSqlBuilder> {
-	static final String VISIBILITY = "oracle.index.visibility";
 	static final String STATUS = "oracle.index.status";
 
 	static boolean hasStateChange(Index before, Index after) {
@@ -26,7 +25,7 @@ public class OracleAlterIndexFactory extends SimpleSqlFactory<Index, OracleSqlBu
 				|| OracleDomainIndex.isDomain(before)
 						&& !Objects.equals(before.getPartitioning(), after.getPartitioning())
 				|| !Objects.equals(before.getName(), after.getName())
-				|| !Objects.equals(before.getSpecifics().get(VISIBILITY), after.getSpecifics().get(VISIBILITY))
+				|| before.isVisible() != after.isVisible()
 				|| !Objects.equals(before.getSpecifics().get(STATUS), after.getSpecifics().get(STATUS))
 				|| OracleIndexPartitionLifecycle.changed(before, after);
 	}
@@ -66,7 +65,7 @@ public class OracleAlterIndexFactory extends SimpleSqlFactory<Index, OracleSqlBu
 		var changes = difference.toDifference().getChangedProperties(getDialect());
 		for (String property : changes.keySet()) {
 			if (!Set.of(SchemaProperties.SPECIFICS.getLabel(), SchemaObjectProperties.PARTITIONING.getLabel(),
-					VISIBILITY, STATUS, SchemaProperties.NAME.getLabel(), SchemaProperties.TABLE_SPACE_NAME.getLabel(),
+					SchemaProperties.VISIBLE.getLabel(), STATUS, SchemaProperties.NAME.getLabel(), SchemaProperties.TABLE_SPACE_NAME.getLabel(),
 					SchemaProperties.COMPRESSION.getLabel(), SchemaProperties.COMPRESSION_TYPE.getLabel(),
 					"oracle.index.prefixLength").contains(property))
 				throw new IllegalArgumentException(
@@ -75,7 +74,7 @@ public class OracleAlterIndexFactory extends SimpleSqlFactory<Index, OracleSqlBu
 		var keys = new java.util.HashSet<>(before.getSpecifics().keySet());
 		keys.addAll(after.getSpecifics().keySet());
 		for (String key : keys) {
-			if (!Set.of(VISIBILITY, STATUS, "oracle.index.prefixLength").contains(key)
+			if (!Set.of(STATUS, "oracle.index.prefixLength").contains(key)
 					&& !Objects.equals(before.getSpecifics().get(key), after.getSpecifics().get(key)))
 				throw new IllegalArgumentException("Unsupported simultaneous index property change: " + key);
 		}
@@ -143,13 +142,10 @@ public class OracleAlterIndexFactory extends SimpleSqlFactory<Index, OracleSqlBu
 				throw new IllegalArgumentException(
 						"Unsupported index status transition: " + oldStatus + " -> " + newStatus);
 		}
-		if (!Objects.equals(before.getSpecifics().get(VISIBILITY), after.getSpecifics().get(VISIBILITY))) {
+		if (before.isVisible() != after.isVisible()) {
 			if (!(getDialect() instanceof Oracle11g))
 				throw new IllegalArgumentException("Index visibility requires Oracle 11g or later");
-			String visibility = after.getSpecifics().get(VISIBILITY);
-			if (!"VISIBLE".equals(visibility) && !"INVISIBLE".equals(visibility))
-				throw new IllegalArgumentException("Target index visibility must be VISIBLE or INVISIBLE");
-			result.add(operation(before, after, visibility, SqlType.ALTER));
+			result.add(operation(before, after, after.isVisible() ? "VISIBLE" : "INVISIBLE", SqlType.ALTER));
 		}
 		if (!Objects.equals(before.getName(), after.getName())) {
 			if (after.getName() == null || after.getName().isBlank())

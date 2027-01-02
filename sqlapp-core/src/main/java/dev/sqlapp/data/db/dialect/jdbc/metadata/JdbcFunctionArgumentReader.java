@@ -109,7 +109,6 @@ public class JdbcFunctionArgumentReader extends RoutineArgumentReader<Function> 
 		}
 		this.getDialect().setDbType(sqlType, productDataType, length, scale, obj);
 		obj.setNullable(allowDBNull);
-		obj.setOctetLength(rs.getLongValue("CHAR_OCTET_LENGTH"));
 		obj.setDirection(switch (rs.getInt("COLUMN_TYPE")) {
 		case DatabaseMetaData.functionColumnIn -> ParameterDirection.Input;
 		case DatabaseMetaData.functionColumnOut -> ParameterDirection.Output;
@@ -164,7 +163,6 @@ public class JdbcFunctionArgumentReader extends RoutineArgumentReader<Function> 
 		target.setDataTypeName(source.getDataTypeName());
 		target.setLength(source.getLength());
 		target.setScale(source.getScale());
-		target.setOctetLength(source.getOctetLength());
 		target.setArrayDimension(source.getArrayDimension());
 		target.setArrayDimensionLowerBound(source.getArrayDimensionLowerBound());
 		target.setArrayDimensionUpperBound(source.getArrayDimensionUpperBound());

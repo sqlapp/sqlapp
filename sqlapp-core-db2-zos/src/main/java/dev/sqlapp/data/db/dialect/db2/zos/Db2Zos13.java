@@ -31,6 +31,18 @@ public class Db2Zos13 extends AbstractDb2HostDialect {
 		return "db2-zos";
 	}
 
+	/**
+	 * The shared host factories, and table statistics through the RUNSTATS utility.
+	 * See {@link dev.sqlapp.data.db.dialect.db2.zos.sql.Db2ZosAnalyzeTableFactory}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.sql.SqlFactoryRegistry createSqlFactoryRegistry() {
+		var registry = super.createSqlFactoryRegistry();
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Table.class, dev.sqlapp.data.db.sql.SqlType.ANALYZE,
+				dev.sqlapp.data.db.dialect.db2.zos.sql.Db2ZosAnalyzeTableFactory.class);
+		return registry;
+	}
+
 	@Override
 	public CatalogReader getCatalogReader() {
 		return new Db2Zos13CatalogReader(this);

@@ -20,6 +20,9 @@ flowchart TD
     COMMAND --> ELK[sqlapp-elk-svg]
     ELK --> CORE
 
+    TESTDATA[sqlapp-testdata] --> COMMAND
+    COMMAND -. ServiceLoader .-> TESTDATA
+
     DIALECT[sqlapp-core-db modules] --> CORE
     CORE -. ServiceLoader .-> DIALECT
 
@@ -188,6 +191,7 @@ column identity.
 | YAML/JSON/file command configuration | `sqlapp-command` |
 | Gradle properties and task registration | `sqlapp-gradle-plugin` |
 | ELK layout and SVG output | `sqlapp-elk-svg` |
+| Names, addresses and similar generator data | `sqlapp-testdata` |
 | Reusable test utilities | `sqlapp-core-test` |
 | Real-engine integration suites | `sqlapp-core-dialect-test` |
 

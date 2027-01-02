@@ -1,6 +1,6 @@
 # Schema designer
 
-[Development index](README.md) · [Design principles](design-principles.md) · [Schema viewpoints](../schema/viewpoints.md)
+[Development index](README.md) · [Design principles](design-principles.md) · [Schema viewpoints](../schema/viewpoints.md) · [Desktop project support](desktop-project-support-spec.md)
 
 Status: stages 1 (view), 2 (edit), 3 (connect, including Type/Domain references and
 hand-over to the migration plan) and 4 (indexes, unique and check constraints, viewpoint

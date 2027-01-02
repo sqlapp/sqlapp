@@ -33,35 +33,35 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 |---|--:|--:|--:|--:|--:|
 | **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
-| AlloyDB | 40 | 7 | 2 | 1 | 0 |
-| EDB EPAS | 40 | 7 | 2 | 1 | 0 |
+| AlloyDB | 49 | 0 | 0 | 1 | 0 |
+| EDB EPAS | 49 | 0 | 0 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 23 | 0 | 18 | 6 | 3 |
-| openGauss | 37 | 3 | 9 | 0 | 1 |
-| Oracle | 33 | 7 | 4 | 6 | 0 |
+| openGauss | 38 | 3 | 8 | 0 | 1 |
+| Oracle | 36 | 7 | 1 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
-| Db2 LUW | 34 | 1 | 7 | 8 | 0 |
-| Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
-| Db2 for i | 21 | 0 | 19 | 10 | 0 |
+| Db2 LUW | 38 | 1 | 3 | 8 | 0 |
+| Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
+| Db2 for i | 24 | 0 | 16 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 31 | 0 | 7 | 12 | 0 |
-| Informix | 34 | 1 | 6 | 8 | 1 |
-| SAP ASE | 20 | 5 | 18 | 7 | 0 |
+| SAP HANA | 33 | 0 | 5 | 12 | 0 |
+| Informix | 35 | 1 | 5 | 8 | 1 |
+| SAP ASE | 21 | 5 | 17 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
-| HiRDB | 17 | 2 | 16 | 12 | 3 |
-| Vertica | 20 | 5 | 9 | 16 | 0 |
+| HiRDB | 17 | 2 | 15 | 13 | 3 |
+| Vertica | 21 | 5 | 8 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
-| Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
-| Phoenix | 10 | 2 | 5 | 33 | 0 |
-| H2 | 21 | 3 | 6 | 20 | 0 |
+| Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
+| Phoenix | 11 | 2 | 4 | 33 | 0 |
+| H2 | 26 | 3 | 0 | 21 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
-| SQLite | 18 | 0 | 4 | 28 | 0 |
+| SQLite | 20 | 1 | 1 | 28 | 0 |
 | DuckDB | 21 | 0 | 5 | 24 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
 
@@ -80,7 +80,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SQL Server | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
-| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
+| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
@@ -105,14 +105,16 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 
 HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が DB にないためです。主キー、ユニーク索引、クラスタキーには対応しています。Dr.Sum はキーを `NOT NULL UNIQUE` または `COMPOUND KEY` に変換します。ClickHouse には強制される主キーがなく、ソートキーは別にモデル化しています。HiRDB の CHECK と外部キー、SQLite の外部キーは `CREATE TABLE` の中でだけ生成します。YugabyteDB は PostgreSQL の `EXCLUDE` 用コードを継承していますが、製品側がこの制約を拒否します。
 
+Db2 for i 7.4–7.6 の一時表は SqlType.CREATE_TEMPORARY と SqlType.TRUNCATE_TEMPORARY で実装しています。SESSION 表では列定義・identity・索引に対応し、制約とパーティションは拒否します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で外部テストが成功し、接続間の分離、commit 時の行保持／削除、二重宣言の拒否、identity を再開しないデータ消去を確認しました。7.4/7.6 は単体テストだけです。[対応範囲と使用例](../../sqlapp-core-db2-i/README.md#temporary-tables)を参照してください。
+
 ## ビュー・ルーチン・型 {#views-routines-and-types}
 
 | Dialect | ビュー | マテビュー | 関数 | プロシージャ | トリガー | シーケンス | ドメイン | ユーザー定義型 | ルール | 演算子 / クラス |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | TODO | TODO | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -143,7 +145,7 @@ HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が 
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。YugabyteDB と openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
+PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。AlloyDB Omni、EDB EPAS、YugabyteDB、openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
 
 SQL ServerのDomainは、2005以降の通常のスカラー別名型の範囲で `OK` です。1クエリの読取と、基底型・サイズ・NULL可否を保持する `CREATE TYPE` / `DROP TYPE` に対応します。照合順序の不一致と古いDEFAULT/RULEバインドの自動再作成は拒否し、CLR型・テーブル型は対象外です。[対応範囲と使用方法](../../sqlapp-core-sqlserver/README.md#alias-data-types)を参照してください。
 
@@ -205,16 +207,16 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
-| AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
-| EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | N/A | TODO |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
-| Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
+| Oracle | Read | Read | Read | Read | Read | OK | Read | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
-| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
+| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -231,9 +233,9 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
-| H2 | Read | TODO | Read | Read | N/A | N/A | N/A | OK |
+| H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
@@ -271,6 +273,10 @@ Azure SQL DatabaseのファイルグループCREATE/DROPは意図的にスキッ
 なります。Managed InstanceはSQL Serverの
 ファイルグループ動作を維持します。[プラットフォーム別の範囲](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion)を参照してください。
 
+Oracle のルーチン権限は10g以降で `OK` です。単独のルーチンとパッケージに対する `EXECUTE` と `DEBUG` の付与を1クエリで読み取り、`GRANT` / `REVOKE` を生成します。すべての付与を取得するには `DBA_TAB_PRIVS` を参照できる必要があります。[対応範囲、権限、再適用](../../sqlapp-core-oracle/README.md#routine-privileges)を参照してください。
+
+Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() により QSYS2.SYSTEM_VALUE_INFO から1クエリで読み取ります。文字列の空白と数値の精度を保持し、権限不足などで取得できない値は null とし、元の表示マーカーと説明を残します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 の読み取り専用テストで158件の設定、名前フィルター、Catalog XML を確認しました。システム値は変更していません。7.4/7.6 は単体テストだけです。[対応範囲と権限](../../sqlapp-core-db2-i/README.md#server-system-values)を参照してください。
+
 ## データ転送と Transform {#data-transfer-and-transform}
 
 | Dialect | ネイティブbulk insert | bulk upsert | MERGE / upsert SQL | シーケンス一括採番 | 採番カウンター再設定 | 表の原子的置換 | SCD2スナップショット | Transform |
@@ -282,9 +288,9 @@ Azure SQL DatabaseのファイルグループCREATE/DROPは意図的にスキッ
 | YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | CockroachDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
-| Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
-| Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
@@ -303,7 +309,7 @@ Azure SQL DatabaseのファイルグループCREATE/DROPは意図的にスキッ
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
-| H2 | TODO | TODO | OK | OK | OK | TODO | OK | OK |
+| H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
@@ -319,20 +325,22 @@ TiDB は実行時パスワードを明示するネイティブパスワードユ
 
 SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLACEで行をトランザクション内で置換し、物理的なTABLE_REPLACEではありません。既存テーブルを維持し、TABLOCKX/HOLDLOCKで空・非空の対象を保護します。副作用のあるテーブル機能はバージョン別の集合単位のカタログ検証で拒否します。Azure SQL DatabaseとASEは対象外です。[範囲と権限](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement)を参照してください。
 
+Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行したうえで、2027-01-02に12c以降を `OK` へ更新しました。SQL Serverと同じく、`STAGED_REPLACE` で行をトランザクション内で置換します。[範囲と制限](../gradle-plugin/direct-transfer.md#oracle-staged-row-replacement)を参照してください。Db2 LUWも、Db2 11.5.8と12.1.5で実行したうえで、同日に11.5以降を `OK` へ更新しました。Db2では読み取りも置換の終了を待ちます。[範囲と制限](../gradle-plugin/direct-transfer.md#db2-staged-row-replacement)を参照してください。
+
 ## パーティション・行・索引・クエリの保守 {#partition-row-index-and-query-maintenance}
 
 | Dialect | パーティション作成 | デフォルト行の移動 | 切り離し | 切り離し表の退避 | 切り離し表の削除 | 直接削除 / 移動 | 行パージ | 索引保守 | スロークエリ |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| AlloyDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | TODO | TODO | TODO | TODO | TODO | TODO | OK | N/A | TODO |
-| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
-| Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
+| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
+| Oracle | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
-| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
+| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
@@ -340,7 +348,7 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
-| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
+| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
@@ -351,9 +359,9 @@ SQL Serverのatomic table replacementは2005以降で `OK` です。STAGED_REPLA
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
-| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
+| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
@@ -384,6 +392,32 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 外部の書き込みとDDLの調整が必要です。
 [対応範囲と復旧の制限](../../sqlapp-core-mysql/README.md#verified-table-replacement)を参照してください。
 
+AlloyDB の索引メンテナンスとスロークエリレポートは、AlloyDB Omni 15、16、17 で実行したうえで、
+2027-01-01 に `OK` へ更新しました。
+
+AlloyDB のルール、ロール、ロールメンバーシップ、ユーザー、オブジェクト権限、列権限、テーブルスペースは、
+AlloyDB Omni 15、16、17 で読み取り・再作成・変更を確認したうえで、2027-01-01 に `OK` へ更新しました。
+
+EDB EPAS の同じ項目（索引メンテナンスとスロークエリレポートを含む）も、Oracle 互換モードの EPAS
+14.18、15.13、16.9、17.5 で実行したうえで、2027-01-01 に `OK` へ更新しました。公開イメージが見つからない
+EPAS 18 では、索引メンテナンスとスロークエリレポートを有効にしていません。quay.io の公開イメージは
+廃止予定で、EnterpriseDB Limited Use License の対象です。
+
+スロークエリレポートは、Db2 11.5.8、12.1.5 と HANA express 2.00.088 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)と
+SAP HANA 2.0 を `OK` へ更新しました。HANA Cloud では有効にしていません。openGauss も、5.0.0、6.0.0、7.0.0-RC3 で実行したうえで、同じ日に更新しました。
+
+索引の保守は、Db2 11.5.8 と 12.1.5 で実行したうえで、2027-01-01 に Db2 LUW(11.5 以降)を `OK` へ更新しました。
+Oracle(18c 以降)は、Oracle 18c XE と 26ai Free で実行したうえで、2027-01-02 に `OK` へ更新しました。
+
+H2 は 2027-01-02 に更新しました。ロール所属、一括挿入(JDBC バッチ)、一括 upsert、ステージング後の行置換、遅いクエリの
+レポートは、2.0.206、2.2.224、2.5.252 で組み込み実行したうえで、H2 2.x を `OK` としました。行置換は 2.5.252 の代わりに
+2.3.232 で実行しました。索引の保守は `N/A` です。H2 には索引を再構築する文がありません。
+
+SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 以降で `OK` です(3.55.0 で実行済み)。
+[対応範囲](../gradle-plugin/index-maintenance.md#sqlite)を参照してください。`VACUUM` は以前から `SqlType.DEFRAG` で生成できます。
+サーバー設定は `Partial` です。`getSettingReader()` で PRAGMA を読み取れますが、JDBC ドライバーがカタログを返さないため、
+カタログのエクスポートには含まれません。
+
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 
 | Dialect | DDLロールバック | LOCK TABLE | 統計更新 | VACUUM / 最適化 | 制約の後検証 | COPYストリーム |
@@ -397,28 +431,28 @@ MySQLの原子的テーブル置換は、8.0.3以降で同一Schema内の永続�
 | openGauss | OK | OK | OK | OK | OK | OK |
 | Oracle | N/A | OK | OK | TODO | OK | N/A |
 | SQL Server | OK | OK | OK | OK | OK | N/A |
-| Db2 LUW | OK | OK | TODO | TODO | TODO | N/A |
-| Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
-| Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
+| Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
+| Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
+| Db2 for i | OK | OK | TODO | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
 | TiDB | N/A | OK | OK | OK | N/A | N/A |
 | OceanBase (MySQL) | N/A | OK | OK | OK | N/A | N/A |
-| SAP HANA | N/A | OK | TODO | TODO | N/A | N/A |
-| Informix | OK | TODO | TODO | TODO | ? | N/A |
-| SAP ASE | OK | OK | TODO | TODO | N/A | N/A |
+| SAP HANA | N/A | OK | OK | TODO | N/A | N/A |
+| Informix | OK | TODO | OK | TODO | ? | N/A |
+| SAP ASE | OK | OK | OK | TODO | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
-| HiRDB | N/A | OK | TODO | ? | N/A | N/A |
-| Vertica | N/A | TODO | TODO | TODO | N/A | N/A |
+| HiRDB | N/A | OK | N/A | ? | N/A | N/A |
+| Vertica | N/A | TODO | OK | TODO | N/A | N/A |
 | ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
-| Cloud Spanner | N/A | N/A | TODO | N/A | N/A | N/A |
-| Phoenix | N/A | N/A | TODO | N/A | N/A | N/A |
+| Cloud Spanner | N/A | N/A | OK | N/A | N/A | N/A |
+| Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
-| SQLite | OK | N/A | OK | TODO | N/A | N/A |
+| SQLite | OK | N/A | OK | OK | N/A | N/A |
 | DuckDB | OK | N/A | OK | TODO | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
@@ -430,8 +464,22 @@ SQL Server の optimize は、2005 以降の行ストアインデックス再編
 
 Oracle の統計更新は10g以降で `OK` です。`SqlType.ANALYZE` から
 `DBMS_STATS.GATHER_TABLE_STATS` を生成し、サーバーの既定設定に従います。
-サンプリング率とインデックス統計の収集は任意で指定できます。今回の変更は実機未検証です。
+サンプリング率とインデックス統計の収集は任意で指定できます。18c XE と Oracle Free 23.26.4 で検証しました。
 [対応範囲、権限、トランザクションの制限](../../sqlapp-core-oracle/README.md#table-statistics)を参照してください。
+
+Db2 LUW と Informix の統計更新は `SqlType.ANALYZE` で `OK` です。Db2 は `RUNSTATS` を呼び出し、既定で分布統計とインデックス統計も収集します。11.5.8 と 12.1.5 で検証しました。Informix は `UPDATE STATISTICS` をサーバー既定のモードで生成します。12.10、14.10、15.0 で検証しました。対応範囲は [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) と [Informix](../../sqlapp-core-informix/README.md#table-statistics) を参照してください。
+
+SAP HANA、SAP ASE、Vertica の統計更新は `SqlType.ANALYZE` で `OK` です。HANA は `REFRESH STATISTICS` を使い、既存の統計オブジェクトが必要です。統計オブジェクトは `SqlType.CREATE_STATISTICS` で作成できます。ASE は `UPDATE STATISTICS` を使い、対象列の範囲を選べます。Vertica は `ANALYZE_STATISTICS` を使います。HANA express 2.00.088、ASE 16、Vertica 25.1 で検証しました。対応範囲は [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics)、[ASE](../../sqlapp-core-sybase/README.md#table-statistics)、[Vertica](../../sqlapp-core-vertica/README.md#table-statistics) を参照してください。
+
+Phoenix の統計更新は `SqlType.ANALYZE` で `OK` です。`UPDATE STATISTICS` を使い、既定では表とその索引を対象にします。5.0.0 と 5.3.2 で検証しました。[対応範囲](../../sqlapp-core-phoenix/README.md#table-statistics)を参照してください。
+
+Cloud Spanner の統計更新は、データベース全体を対象として `OK` です。`ANALYZE` は表名を指定できないため、`SqlType.ANALYZE` を `Catalog` に登録しています。確認したのはエミュレーターだけです。HiRDB は、統計を SQL ではなく `pdgetcst` コマンドで収集するため `N/A` です。対応範囲は [Cloud Spanner](../../sqlapp-core-spanner/README.md#optimizer-statistics) と [HiRDB](../../sqlapp-core-hirdb/README.md#optimizer-statistics) を参照してください。
+
+Db2 for z/OS の統計更新は `SqlType.ANALYZE` で `OK` です。`SYSPROC.DSNUTILU` で `RUNSTATS` ユーティリティを呼び出します。実行には、戻りコードも確認する `Db2ZosUtilityExecutor` を使ってください。単体テストだけで、サーバーでは実行していません。[対応範囲](../../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
+
+Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。手動収集に相当する製品機能があるため、マトリクスでは未実装の TODO としています。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
+
+Db2 for i 7.4–7.6 の表ロックは SqlType.LOCK で実装しています（既定は EXCLUSIVE、共通の表オプションで SHARE を指定可能）。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で外部テスト2件が成功しました。SHARE の共存、EXCLUSIVE の待機、CLOSE_CURSORS_AT_COMMIT を設定した commit/rollback 後の取得を確認しました。Toolbox の既定の HOLD 動作では明示的なロックが保持されます。7.4/7.6 は単体テストだけです。[対応範囲と使用例](../../sqlapp-core-db2-i/README.md#table-locking)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 
@@ -451,4 +499,4 @@ Oracle の統計更新は10g以降で `OK` です。`SqlType.ANALYZE` から
 
 ## PostgreSQL 自体の未開発機能 {#gaps-on-postgresql-itself}
 
-比較対象の機能はすべて実装済みです。残っているのは統計の保守で、まだどの Dialect も実装していません。
+比較対象の機能はすべて実装済みです。統計は `SqlType.ANALYZE` で更新できます。`planMaintenance` と `applyMaintenance` で実行する `maintenance.yaml` の `statistics` セクションは SQL Server、PostgreSQL、AlloyDB、EDB EPAS、Oracle、Db2 LUW だけが実装済みです。[統計メンテナンス](../gradle-plugin/statistics-maintenance.md)を参照してください。

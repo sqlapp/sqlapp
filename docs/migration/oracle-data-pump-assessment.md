@@ -147,8 +147,8 @@ case-insensitive matches produce `oracle.charset.source-column-ambiguous`.
 When modeled BYTE/CHAR semantics disagree with live `CHAR_USED`, the report
 adds `oracle.charset.source-semantics-mismatch` and includes the mismatch count
 in online coverage.
-Differences between modeled `length`/`octetLength` and live
-`CHAR_LENGTH`/`DATA_LENGTH` produce `oracle.charset.source-length-mismatch`.
+Differences between modeled `length` and live `CHAR_LENGTH` produce
+`oracle.charset.source-length-mismatch`, which also reports the live `DATA_LENGTH`.
 Missing modeled values are treated as unknown rather than mismatches.
 Differences between database and national character types, or bounded and
 LOB/LONG types, produce `oracle.charset.source-character-type-mismatch` because
@@ -199,8 +199,7 @@ Oracle `UTF8` is not treated as an alias for `AL32UTF8`.
 
 These are metadata checks. They do not scan rows or original bytes, detect
 replacement characters, calculate a fixed expansion multiplier, or report an
-overflow count or required width. The source `octetLength` is not assumed to be
-the destination limit. Index key lengths, byte-oriented SQL/PLSQL, client
+overflow count or required width. Index key lengths, byte-oriented SQL/PLSQL, client
 buffers, and invalid source bytes remain explicit validation items. No DDL or
 Schema data is transformed.
 

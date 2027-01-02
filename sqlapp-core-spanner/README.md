@@ -59,6 +59,27 @@ JDBC labels. The CHECK reader skips reserved `CK_IS_NOT_NULL_` entries
 because their semantics are already represented by column nullability.
 Hosted-service option discovery requires separate verification.
 
+## Optimizer statistics
+
+Spanner's `ANALYZE` takes no object name, so `SqlType.ANALYZE` is registered for the
+`Catalog` (the database) and not for a `Table`:
+
+```java
+var operations = dialect.createSqlFactoryRegistry()
+    .createSqlRequired(new Catalog(), SqlType.ANALYZE);
+```
+
+The statement always applies to the connected database; the Catalog name is not used.
+It is a DDL statement that starts a long-running operation and cancels automatically
+triggered statistics that are being created. Spanner already creates a statistics
+package every three days, and the optimizer can take up to ten minutes to use a new
+one. Run it after large data changes, not after each table. See
+[query optimizer overview](https://docs.cloud.google.com/spanner/docs/query-optimizer/overview).
+
+On 2027-01-01 the emulator accepted `ANALYZE` and rejected a table name after it. The
+emulator does not show whether a statistics package is built; the hosted service was
+not run.
+
 ## Database role metadata
 
 The Catalog reader loads user-defined database roles in one query against

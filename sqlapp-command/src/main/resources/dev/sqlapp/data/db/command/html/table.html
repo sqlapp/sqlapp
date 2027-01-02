@@ -447,6 +447,12 @@ boolean first=true;
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Unique")}>@{getMessage("Unique")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Type")}>@{getMessage("Type")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Enable")}>@{getMessage("Enable")}</th>
+								@if{_prefix.invisibleCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Visible")}>@{getMessage("Visible")}</th>
+								@end{}
+								@if{_prefix.nullsDistinctCount>0}
+								<th rowspan="2" @{renderOptions.tableHeaderColAttr("NullsDistinct")}>@{getMessage("NullsDistinct")}</th>
+								@end{}
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Columns")}>@{getMessage("Columns")}</th>
 								<th rowspan="2" @{renderOptions.tableHeaderColAttr("Order")}>@{getMessage("Order")}</th>
 								@if{_prefix.includedColumnsCount>0}
@@ -478,6 +484,12 @@ boolean first=true;
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Unique")}>@{renderOptions.checkIcon(index.unique)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Type")}>@{escape(index.?indexType.?displayName)}</td>
 								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Enable")}>@{renderOptions.checkIcon(index.enabled)}</td>
+								@if{_prefix.invisibleCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("Visible")}>@{renderOptions.checkIcon(index.visible)}</td>
+								@end{}
+								@if{_prefix.nullsDistinctCount>0}
+								<td rowspan="@{rowspanSize}" @{renderOptions.tableBodyColAttr("NullsDistinct")}>@{escape(index.?nullsDistinct.?displayName)}</td>
+								@end{}
 								@end{}
 								<td @{renderOptions.tableBodyColAttr("Columns")}>@{escape(column.name)}</td>
 								<td @{renderOptions.tableBodyColAttr("Order")}>@{escape(column.order)}</td>

@@ -52,6 +52,18 @@ public class Db2I75 extends AbstractDb2HostDialect {
 		return new Db2I75CatalogReader(this);
 	}
 
+	@Override
+	public dev.sqlapp.data.db.sql.SqlFactoryRegistry createSqlFactoryRegistry() {
+		var registry = super.createSqlFactoryRegistry();
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Table.class, dev.sqlapp.data.db.sql.SqlType.LOCK,
+				dev.sqlapp.data.db.dialect.db2.i.sql.Db2ILockTableFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Table.class, dev.sqlapp.data.db.sql.SqlType.CREATE_TEMPORARY,
+				dev.sqlapp.data.db.dialect.db2.i.sql.Db2ICreateTemporaryTableFactory.class);
+		registry.registerSqlFactory(dev.sqlapp.data.schemas.Table.class, dev.sqlapp.data.db.sql.SqlType.TRUNCATE_TEMPORARY,
+				dev.sqlapp.data.db.dialect.db2.i.sql.Db2ITruncateTemporaryTableFactory.class);
+		return registry;
+	}
+
 	/**
 	 * Session operations of row purge. See
 	 * {@link dev.sqlapp.data.db.dialect.db2.i.purge.Db2IMaintenanceSessionSupport}.

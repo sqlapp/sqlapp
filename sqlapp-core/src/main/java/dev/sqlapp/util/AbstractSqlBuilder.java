@@ -3713,7 +3713,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 */
 	protected T typeDefinition(final AbstractColumn<?> column) {
 		return typeDefinition(column.getDataType(), column.getDataTypeName(),
-				CommonUtils.notZero(column.getLength(), column.getOctetLength()), column.getScale());
+				CommonUtils.notZero(column.getLength()), column.getScale());
 	}
 
 	/**
@@ -3723,7 +3723,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 */
 	protected T typeDefinition(final DataTypeSetProperties<?> column) {
 		return typeDefinition(column.getDataType(), column.getDataTypeName(),
-				CommonUtils.notZero(column.getLength(), column.getOctetLength()), column.getScale());
+				CommonUtils.notZero(column.getLength()), column.getScale());
 	}
 
 	/**
@@ -3742,7 +3742,7 @@ public class AbstractSqlBuilder<T extends AbstractSqlBuilder<?>> implements Clon
 	 */
 	protected T typeDefinition(final FunctionReturning column) {
 		return typeDefinition(column.getDataType(), column.getDataTypeName(),
-				CommonUtils.notZero(column.getLength(), column.getOctetLength()), column.getScale());
+				CommonUtils.notZero(column.getLength()), column.getScale());
 	}
 
 	/**

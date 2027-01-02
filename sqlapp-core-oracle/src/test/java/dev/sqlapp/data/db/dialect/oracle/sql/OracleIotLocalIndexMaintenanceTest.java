@@ -189,7 +189,7 @@ class OracleIotLocalIndexMaintenanceTest {
 		after.getIndexes().get(0).getPartitioning().getPartitions().get(1).setName("IP1");
 		assertThrows(IllegalArgumentException.class, () -> sql(before, after));
 		Table changed = split(before);
-		changed.getIndexes().get(0).getSpecifics().put("oracle.index.visibility", "INVISIBLE");
+		changed.getIndexes().get(0).setVisible(false);
 		assertThrows(IllegalArgumentException.class, () -> sql(before, changed));
 	}
 

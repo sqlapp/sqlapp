@@ -1,0 +1,20 @@
+plugins {
+	id ('dev.sqlapp.maven-deploy')
+}
+
+dependencies {
+	// The TestDataProvider interface belongs to the generator in sqlapp-command.
+	api project(':sqlapp-command')
+	// Run the generator against an embedded database.
+	testImplementation project(':sqlapp-core-hsql')
+	testImplementation('org.hsqldb:hsqldb:2.7.4')
+}
+
+jar {
+	manifest {
+		attributes "Bundle-ManifestVersion": "1"
+		attributes "Bundle-Name": project.name
+		attributes "Bundle-SymbolicName": project.group + "." + project.name
+		attributes "Bundle-Version": project.version
+	}
+}

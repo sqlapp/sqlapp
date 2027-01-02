@@ -17,6 +17,9 @@ flowchart TD
     COMMAND --> ELK[sqlapp-elk-svg]
     ELK --> CORE
 
+    TESTDATA[sqlapp-testdata] --> COMMAND
+    COMMAND -. ServiceLoader .-> TESTDATA
+
     DIALECT[sqlapp-core-db modules] --> CORE
     CORE -. ServiceLoader .-> DIALECT
 
@@ -154,6 +157,7 @@ flowchart LR
  | YAML/JSON/fileコマンド構成 | `sqlapp-command` | 
  | Gradle のプロパティとタスクの登録 | `sqlapp-gradle-plugin` | 
  | ELK レイアウトと SVG 出力 | `sqlapp-elk-svg` | 
+ | 氏名・住所などの生成用データ | `sqlapp-testdata` |
  | 再利用可能なテストユーティリティ | `sqlapp-core-test` | 
  | 実エンジン統合スイート | `sqlapp-core-dialect-test` | 
 

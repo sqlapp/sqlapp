@@ -92,9 +92,8 @@ public class Oracle23aiCreateIndexFactory extends OracleCreateIndexFactory {
 	}
 
 	private void validateVectorState(Index index) {
-		String visibility = index.getSpecifics().get("oracle.index.visibility");
 		String status = index.getSpecifics().get("oracle.index.status");
-		if (visibility != null && !"VISIBLE".equals(visibility)
+		if (!index.isVisible()
 				|| status != null && !"VALID".equals(status) && !"N/A".equals(status))
 			throw new IllegalArgumentException(
 					"Vector index state requires dedicated lifecycle support: " + index.getName());

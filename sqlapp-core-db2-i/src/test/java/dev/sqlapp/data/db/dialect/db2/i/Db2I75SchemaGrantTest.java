@@ -43,12 +43,13 @@ class Db2I75SchemaGrantTest {
 	}
 
 	@Test
-	void fullCatalogLoadingIncludesSchemaGrantsOnce() {
+	void fullCatalogLoadingIncludesSchemaGrantsAndSettingsOnce() {
 		var calls = new AtomicInteger();
 		var catalogs = new Db2I75().getCatalogReader().getAllFull(connection(calls, new ArrayList<>(), "normal"));
 		assertEquals(1, catalogs.size());
 		assertEquals(2, catalogs.get(0).getSchemaPrivileges().size());
-		assertEquals(5, calls.get(), "Schemas, object/routine/column grants and one schema-grant query");
+		assertEquals("1208", catalogs.get(0).getSettings().get("QCCSID").getValue());
+		assertEquals(6, calls.get(), "Schemas, object/routine/column grants, schema grants and system values");
 	}
 
 	@Test
@@ -140,6 +141,9 @@ class Db2I75SchemaGrantTest {
 				if (!sm.getName().equals("executeQuery"))
 					return fallback(sm.getReturnType());
 				calls.incrementAndGet();
+				if (query.contains("SYSTEM_VALUE_INFO"))
+					return rows(List.of(row("SYSTEM_VALUE_NAME", "QCCSID", "CURRENT_NUMERIC_VALUE", 1208,
+							"CURRENT_CHARACTER_VALUE", null)));
 				if (!query.contains("host:schemaGrants"))
 					return rows(List.of());
 				assertTrue(query.contains("SYSSCHEMAAUTH"));

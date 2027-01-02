@@ -9,23 +9,20 @@ import java.util.Locale;
 public enum MaintenanceKind {
 
 	/** Partition DDL: create, detach, archive, drop and default-row moves. */
-	PARTITIONS("partitions", true),
+	PARTITIONS("partitions"),
 	/** Chunked deletion of expired rows. */
-	ROW_PURGE("rowPurge", true),
+	ROW_PURGE("rowPurge"),
 	/** {@code REORGANIZE} or {@code REBUILD} of fragmented indexes. */
-	INDEXES("indexes", true),
+	INDEXES("indexes"),
 	/** Update of statistics with many modifications. */
-	STATISTICS("statistics", false),
+	STATISTICS("statistics"),
 	/** Deletion of old run records. */
-	HOUSEKEEPING("housekeeping", true);
+	HOUSEKEEPING("housekeeping");
 
 	private final String sectionName;
 
-	private final boolean implemented;
-
-	MaintenanceKind(String sectionName, boolean implemented) {
+	MaintenanceKind(String sectionName) {
 		this.sectionName = sectionName;
-		this.implemented = implemented;
 	}
 
 	/**
@@ -34,14 +31,6 @@ public enum MaintenanceKind {
 	 */
 	public String sectionName() {
 		return sectionName;
-	}
-
-	/**
-	 * @return {@code false} for a kind that this version of sqlapp specifies but
-	 *         cannot plan or apply yet
-	 */
-	public boolean isImplemented() {
-		return implemented;
 	}
 
 	/**

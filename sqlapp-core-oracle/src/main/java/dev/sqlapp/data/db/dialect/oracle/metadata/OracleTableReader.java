@@ -138,6 +138,7 @@ public class OracleTableReader extends TableReader {
 		}
 		Statistics.ROWS.setValue(rs, "NUM_ROWS", table);
 		Statistics.AVG_ROW_LENGTH.setValue(rs, "AVG_ROW_LEN", table);
+		Statistics.COLLECTED_AT.setValue(rs, "LAST_ANALYZED", table);
 		return table;
 	}
 
@@ -290,6 +291,7 @@ public class OracleTableReader extends TableReader {
 		//
 		Statistics.ROWS.setValue(rs, "NUM_ROWS", partition);
 		Statistics.AVG_ROW_LENGTH.setValue(rs, "AVG_ROW_LEN", partition);
+		Statistics.COLLECTED_AT.setValue(rs, "LAST_ANALYZED", partition);
 		this.setStatistics(rs, "BLOCKS", partition);
 		this.setStatistics(rs, "EMPTY_BLOCKS", partition);
 		this.setStatistics(rs, "AVG_SPACE", partition);

@@ -21,13 +21,17 @@ dependencies {
  // IBM Toolbox is needed only for the opt-in IBM i server tests.
  externalTestRuntimeOnly 'net.sf.jt400:jt400:21.0.7'
 }
-def externalSuite = {
+def readOnlyExternalSuite = {
  group = 'verification'
  testClassesDirs = sourceSets.externalTest.output.classesDirs
  classpath = sourceSets.externalTest.runtimeClasspath
  useJUnitPlatform()
  outputs.upToDateWhen { false }
  outputs.doNotCacheIf('External database state must be verified on every run') { true }
+}
+
+def externalSuite = {
+ configure readOnlyExternalSuite
  doFirst {
   if (System.getenv('SQLAPP_DB2_I_ALLOW_DESTRUCTIVE_TESTS') != 'true') {
    throw new GradleException('Set SQLAPP_DB2_I_ALLOW_DESTRUCTIVE_TESTS=true only for an authorized test schema.')
@@ -48,4 +52,23 @@ tasks.register('db2ITriggerExternalTest', Test) {
  configure externalSuite
  description = 'Tests Db2 for i triggers; requires explicit CREATE/DROP TRIGGER authority.'
  filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITriggerExternalTest'
+}
+
+tasks.register('db2ILockExternalTest', Test) {
+ configure externalSuite
+ testLogging.showStandardStreams = true
+ description = 'Tests generated IBM i table locks on owned journaled tables using two connections.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ILockExternalTest'
+}
+
+tasks.register('db2ITemporaryExternalTest', Test) {
+ configure externalSuite
+ description = 'Tests IBM i declared temporary tables using only connection-local SESSION objects.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ITemporaryExternalTest'
+}
+
+tasks.register('db2ISettingsExternalTest', Test) {
+ configure readOnlyExternalSuite
+ description = 'Reads IBM i system values without changing database objects or server settings.'
+ filter.includeTestsMatching 'dev.sqlapp.data.db.dialect.db2.i.Db2ISettingsExternalTest'
 }

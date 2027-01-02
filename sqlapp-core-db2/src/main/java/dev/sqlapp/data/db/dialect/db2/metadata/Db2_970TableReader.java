@@ -23,6 +23,7 @@ import java.sql.SQLException;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Partition;
+import dev.sqlapp.data.schemas.Statistics;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.properties.StatisticsProperty;
 import dev.sqlapp.jdbc.ExResultSet;
@@ -50,17 +51,17 @@ public class Db2_970TableReader extends Db2_950TableReader {
 		final Partition partition = super.readPartition(rs, table);
 		final String indexTableSpace = getString(rs, "INDEX_TABLE_SPACE");
 		partition.setIndexTableSpaceName(indexTableSpace);
-		this.setStatistics(rs, "CARD", partition);
+		Statistics.ROWS.setValue(rs, "CARD", partition);
 		this.setStatistics(rs, "OVERFLOW", partition);
 		this.setStatistics(rs, "NPAGES", partition);
 		this.setStatistics(rs, "FPAGES", partition);
 		this.setStatistics(rs, "ACTIVE_BLOCKS", partition);
-		this.setStatistics(rs, "AVGROWSIZE", partition);
-		this.setStatistics(rs, "PCTROWSCOMPRESSED", partition);
+		Statistics.AVG_ROW_LENGTH.setValue(rs, "AVGROWSIZE", partition);
+		Statistics.PCT_ROWS_COMPRESSED.setValue(rs, "PCTROWSCOMPRESSED", partition);
 		this.setStatistics(rs, "PCTPAGESAVED", partition);
-		this.setStatistics(rs, "AVGCOMPRESSEDROWSIZE", partition);
-		this.setStatistics(rs, "AVGROWCOMPRESSIONRATIO", partition);
-		this.setStatistics(rs, "STATS_TIME", partition);
+		Statistics.AVG_COMPRESSED_ROW_LENGTH.setValue(rs, "AVGCOMPRESSEDROWSIZE", partition);
+		Statistics.AVG_ROW_COMPRESSION_RATIO.setValue(rs, "AVGROWCOMPRESSIONRATIO", partition);
+		Statistics.COLLECTED_AT.setValue(rs, "STATS_TIME", partition);
 		this.setStatistics(rs, "LASTUSED", partition);
 		return partition;
 	}

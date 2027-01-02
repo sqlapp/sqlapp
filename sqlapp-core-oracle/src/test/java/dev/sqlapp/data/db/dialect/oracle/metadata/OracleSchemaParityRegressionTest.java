@@ -75,7 +75,7 @@ class OracleSchemaParityRegressionTest {
 
 			@Override
 			public Timestamp getTimestamp(String key) {
-				return null;
+				return values.get(key) == null ? null : Timestamp.valueOf(values.get(key));
 			}
 		};
 	}
@@ -178,7 +178,10 @@ class OracleSchemaParityRegressionTest {
 		}
 		Table table = new OracleTableReader(DialectHolder.oracle26aiDialect)
 				.createTable(row(Map.of("OWNER", "APP", "TABLE_NAME", "T", "COMPRESSION", "ENABLED", "COMPRESS_FOR",
-						"OLTP", "TABLESPACE_NAME", "Data Space", "STATUS", "VALID")));
+						"OLTP", "TABLESPACE_NAME", "Data Space", "STATUS", "VALID", "NUM_ROWS", "12", "LAST_ANALYZED",
+						"2027-01-02 03:04:05")));
+		assertEquals(12L, table.getStatistics().getRowCount());
+		assertEquals(java.time.LocalDateTime.of(2027, 1, 2, 3, 4, 5), table.getStatistics().getCollectedAt());
 		table.getColumns().add(new Column("ID").setDataType(DataType.INT));
 		String sql = create(table);
 		assertTrue(sql.contains("TABLESPACE \"Data Space\""), sql);

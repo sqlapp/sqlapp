@@ -60,7 +60,7 @@ class MariadbInheritedSchemaSqlTest {
 		index.getIncludedColumns().clear();
 		var primary = new dev.sqlapp.data.schemas.UniqueConstraint("pk_invalid", true);
 		primary.getColumns().add(table.getColumns().get("id"));
-		primary.getIndex().setEnabled(false);
+		primary.setVisible(false);
 		table.getConstraints().add(primary);
 		assertThrows(IllegalArgumentException.class, () -> sql(table, SqlType.CREATE));
 	}
@@ -177,7 +177,7 @@ class MariadbInheritedSchemaSqlTest {
 		Table table = table();
 		Index index = new Index("uq_code");
 		index.setUnique(true);
-		index.setEnabled(false);
+		index.setVisible(false);
 		index.getColumns().add(table.getColumns().get("code"), Order.Desc).setLength(8L);
 		table.getIndexes().add(index);
 		String sql = sql(table, SqlType.CREATE);

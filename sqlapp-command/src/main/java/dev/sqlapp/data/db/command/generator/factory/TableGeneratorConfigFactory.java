@@ -48,6 +48,7 @@ import dev.sqlapp.data.db.command.generator.config.FileGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.QueryGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataProviders;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SqlFactory;
 import dev.sqlapp.data.db.sql.SqlFactoryRegistry;
@@ -101,6 +102,19 @@ public class TableGeneratorConfigFactory {
 	private boolean minimal = false;
 
 	/**
+	 * When true, templates use a test data generator, such as person.fullName, for
+	 * columns whose name clearly matches one. Without a TestDataProvider on the
+	 * class path this has no effect.
+	 */
+	private boolean inferGenerators = true;
+
+	/**
+	 * Language tag, such as ja-JP, of the suggested test data; null uses the JVM
+	 * default locale.
+	 */
+	private String dataLocale;
+
+	/**
 	 * テーブルの値からTableDataGeneratorConfigを作成します
 	 * 
 	 * @param table        テーブル
@@ -124,6 +138,7 @@ public class TableGeneratorConfigFactory {
 		}
 		setColumnDefaultValues(table, dialect, config);
 		setColumnRelationGroup(table, dialect, config);
+		setColumnGenerators(table, config);
 		return config;
 	}
 
@@ -325,6 +340,35 @@ public class TableGeneratorConfigFactory {
 			vals.addAll(column.getValues());
 			colConfig.setValues(vals);
 		}
+	}
+
+	/**
+	 * Replaces the random text of columns such as names and addresses with test data
+	 * generators and records their locale in the configuration.
+	 */
+	protected void setColumnGenerators(Table table, TableGeneratorConfig config) {
+		if (!inferGenerators) {
+			return;
+		}
+		TestDataProviders.find(dataLocale).ifPresent(providers -> {
+			for (final Column column : table.getColumns()) {
+				final ColumnGeneratorConfig colConfig = config.getColumns().get(column.getName());
+				if (colConfig.isPrimaryKeyAndForeignKeyColumn() || !CommonUtils.isEmpty(colConfig.getLookupGroup())
+						|| !CommonUtils.isEmpty(colConfig.getValues())) {
+					continue;
+				}
+				providers.inferGenerator(column).ifPresent(generator -> {
+					colConfig.setGenerator(generator);
+					colConfig.setMinValue(null);
+					colConfig.setMaxValue(null);
+					colConfig.setNextValue(null);
+					colConfig.setFormatExpression(null);
+					if (!Locale.ROOT.equals(providers.getLocale())) {
+						config.setLocale(providers.getLocale().toLanguageTag());
+					}
+				});
+			}
+		});
 	}
 
 	protected void setColumnRelationGroup(Table table, Dialect dialect, TableGeneratorConfig config) {

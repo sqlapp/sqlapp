@@ -378,6 +378,13 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 						continue;
 					}
 				}
+				if (constraint instanceof final UniqueConstraint unique && !unique.isPrimaryKey()
+						&& isVisibilityChangeOnly(diff)) {
+					sqlBuilder.comma(!sqlBuilder.isFirstElement()).alter().index().name(unique, false).space()
+							._add(unique.isVisible() ? "VISIBLE" : "INVISIBLE");
+					sqlBuilder.setFirstElement(false);
+					continue;
+				}
 				sqlBuilder.comma(!sqlBuilder.isFirstElement());
 				dropConstraintDefinition(originalConstraint, sqlBuilder);
 				if (constraint instanceof ForeignKeyConstraint) {
@@ -396,6 +403,16 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 				sqlBuilder.setFirstElement(false);
 			}
 		}
+	}
+
+	/** MySQL 8.0 and later change the visibility without rebuilding the index. */
+	private boolean isVisibilityChangeOnly(final DbObjectDifference diff) {
+		if (!(getDialect() instanceof dev.sqlapp.data.db.dialect.mysql.MySql800)
+				|| !"MySQL".equalsIgnoreCase(getDialect().getProductName())) {
+			return false;
+		}
+		final Map<String, Difference<?>> changes = diff.toDifference().getChangedProperties(getDialect());
+		return changes.size() == 1 && changes.containsKey(SchemaProperties.VISIBLE.getLabel());
 	}
 
 	private Constraint resolveForRecreation(Table originalTable, Table table, Constraint requested) {
@@ -505,13 +522,17 @@ public class MySqlAlterTableFactory extends AbstractAlterTableFactory<MySqlSqlBu
 		for (final DbObjectDifference diff : indexDiff.getList(State.Modified)) {
 			final Index originalIndex = diff.getOriginal(Index.class);
 			final Index index = diff.getTarget(Index.class);
-			Map<String, Difference<?>> changes = diff.toDifference().getChangedProperties(getDialect());
-			if (getDialect() instanceof dev.sqlapp.data.db.dialect.mysql.MySql800
-					&& "MySQL".equalsIgnoreCase(getDialect().getProductName()) && changes.size() == 1
-					&& changes.containsKey(SchemaProperties.ENABLED.getLabel())) {
+			final DbObjectDifference conDiff = consMap.get(originalIndex.getName());
+			if (conDiff != null && conDiff.getState() == State.Modified && conDiff.toDifference()
+					.getChangedProperties(getDialect()).containsKey(SchemaProperties.VISIBLE.getLabel())) {
+				// The metadata lists the index of a UNIQUE constraint twice, and the
+				// constraint has already changed it.
+				continue;
+			}
+			if (isVisibilityChangeOnly(diff)) {
 				MySqlIndexValidation.validate(index, table, getDialect(), false, false);
 				builder.comma(!builder.isFirstElement()).alter().index().name(index, false).space()
-						._add(index.isEnabled() ? "VISIBLE" : "INVISIBLE");
+						._add(index.isVisible() ? "VISIBLE" : "INVISIBLE");
 				builder.setFirstElement(false);
 				continue;
 			}

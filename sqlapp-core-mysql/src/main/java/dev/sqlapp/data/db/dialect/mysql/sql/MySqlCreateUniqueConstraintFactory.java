@@ -35,6 +35,7 @@ public class MySqlCreateUniqueConstraintFactory extends AbstractCreateUniqueCons
 
 	@Override
 	public void addObjectDetail(UniqueConstraint obj, Table table, MySqlSqlBuilder builder) {
+		MySqlIndexValidation.validateVisibility(obj.getName(), obj.isVisible(), obj.isPrimaryKey(), getDialect());
 		MySqlIndexValidation.validate(obj.getIndex(), table == null ? obj.getTable() : table, getDialect(),
 				obj.isPrimaryKey(), true);
 		addConstraintName(obj, builder);
@@ -67,7 +68,7 @@ public class MySqlCreateUniqueConstraintFactory extends AbstractCreateUniqueCons
 		if (obj.getRemarks() != null) {
 			builder.comment().space().sqlChar(obj.getRemarks());
 		}
-		if (!obj.getIndex().isEnabled()) {
+		if (!obj.isVisible()) {
 			builder.space()._add("MariaDB".equalsIgnoreCase(getDialect().getProductName()) ? "IGNORED" : "INVISIBLE");
 		}
 	}

@@ -21,9 +21,25 @@ final class MySqlIndexValidation {
 		return column.getColumn() != null || (table != null && table.getColumns().contains(column.getName()));
 	}
 
-	static void validate(Index index, Table table, Dialect dialect, boolean primary, boolean constraint) {
-		boolean mysql8 = dialect instanceof MySql800 && ("MySQL".equalsIgnoreCase(dialect.getProductName())
+	private static boolean isMySql8(Dialect dialect) {
+		return dialect instanceof MySql800 && ("MySQL".equalsIgnoreCase(dialect.getProductName())
 				|| dialect instanceof dev.sqlapp.data.db.dialect.mysql.MySqlModernIndexSupport);
+	}
+
+	static void validateVisibility(String name, boolean visible, boolean primary, Dialect dialect) {
+		if (visible) {
+			return;
+		}
+		if (primary) {
+			throw new IllegalArgumentException("A primary index cannot be INVISIBLE or IGNORED: " + name);
+		}
+		if (!isMySql8(dialect) && !"MariaDB".equalsIgnoreCase(dialect.getProductName())) {
+			throw new IllegalArgumentException("Invisible indexes require MySQL 8.0 or later: " + name);
+		}
+	}
+
+	static void validate(Index index, Table table, Dialect dialect, boolean primary, boolean constraint) {
+		boolean mysql8 = isMySql8(dialect);
 		boolean maria = "MariaDB".equalsIgnoreCase(dialect.getProductName());
 		if (index.getColumns().isEmpty()) {
 			throw new IllegalArgumentException("Index requires at least one key part: " + index.getName());
@@ -46,15 +62,6 @@ final class MySqlIndexValidation {
 		if ((type == IndexType.FullText || isSpatial(type)) && (index.isUnique() || constraint)) {
 			throw new IllegalArgumentException(
 					"FULLTEXT/SPATIAL cannot be a unique or primary index: " + index.getName());
-		}
-		if (!index.isEnabled()) {
-			if (primary) {
-				throw new IllegalArgumentException(
-						"A primary index cannot be INVISIBLE or IGNORED: " + index.getName());
-			}
-			if (!mysql8 && !maria) {
-				throw new IllegalArgumentException("Invisible indexes require MySQL 8.0 or later: " + index.getName());
-			}
 		}
 		for (ReferenceColumn column : index.getColumns()) {
 			if (column.isIncludedColumn() || column.getNullsOrder() != null) {

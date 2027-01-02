@@ -81,7 +81,7 @@ public class H2IndexReader extends IndexReader {
 						else if (kind != null && kind.contains("SPATIAL"))
 							index.setIndexType(dev.sqlapp.data.schemas.IndexType.Spatial);
 						if (uniqueness && nullTreatment)
-							index.getSpecifics().put("h2.nullsDistinct", getString(rs, "NULLS_DISTINCT"));
+							index.setNullsDistinct(H2NullTreatment.parse(getString(rs, "NULLS_DISTINCT")));
 					}
 					//
 					map.put(catalog_name, schema_name, name, index);

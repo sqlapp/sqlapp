@@ -362,7 +362,7 @@ type consumers must be restored separately; no implicit public grant is added.
 Per-type ownership overrides and permissions are not read or replayed here.
 
 The model keeps the base type, character length, numeric precision/scale and
-nullability. Native byte length is supplemental octetLength. MAX types are read
+nullability. MAX types are read
 with the shared native size representation. TIME/DATETIME2/DATETIMEOFFSET use
 length for fractional precision (including zero), and require 2008+. The reader
 fetches all requested aliases in one joined query; schema/name filters are bound
@@ -470,6 +470,12 @@ SQL Server samples pages and may read more rows than requested, especially for
 small tables. Zero is accepted as explicit native syntax but produces statistics
 without data. RESAMPLE reuses each statistic's previous sample rate and can
 therefore perform a full scan. No PERSIST_SAMPLE_PERCENT setting is added.
+
+An update turns automatic updates on again for statistics that were created with
+`NORECOMPUTE`. Call `setNoRecompute(true)` to add the option and keep them off.
+
+To find and update only stale statistics on a schedule, use
+[statistics maintenance](../docs/gradle-plugin/statistics-maintenance.md).
 
 Partition options, MAXDOP, indexed views and statistics creation remain outside
 this entry point. SQL Server 2000, shared models/formats and version resolution

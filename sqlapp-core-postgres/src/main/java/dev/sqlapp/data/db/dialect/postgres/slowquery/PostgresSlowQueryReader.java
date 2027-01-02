@@ -67,15 +67,15 @@ public class PostgresSlowQueryReader implements SlowQueryReader {
 				options.statementTimeoutSeconds());
 
 		DatabaseIdentity identity = identify(connection);
-		return buildReport(meta, caps, statsInfo, identity, rows, options);
+		return buildReport(dialect.getProductName(), meta, caps, statsInfo, identity, rows, options);
 	}
 
 	/**
 	 * Aggregates already-read PostgreSQL rows into a {@link SlowQueryReport}.
 	 * Package-private for unit testing without a database.
 	 */
-	static SlowQueryReport buildReport(ExtensionMetadata meta, ExtensionCapabilities caps, StatsInfo statsInfo,
-			DatabaseIdentity identity, List<RawRow> rows, SlowQueryReadOptions options) {
+	static SlowQueryReport buildReport(String product, ExtensionMetadata meta, ExtensionCapabilities caps,
+			StatsInfo statsInfo, DatabaseIdentity identity, List<RawRow> rows, SlowQueryReadOptions options) {
 		Map<StatementKey, StatementAccumulator> grouped = new LinkedHashMap<>();
 		long hiddenCount = 0;
 		double hiddenTotalTimeMs = 0.0;
@@ -205,7 +205,7 @@ public class PostgresSlowQueryReader implements SlowQueryReader {
 		}
 
 		boolean complete = incompleteReasons.isEmpty();
-		return new SlowQueryReport(SlowQueryReport.FORMAT_VERSION, "PostgreSQL", meta.serverVersion(),
+		return new SlowQueryReport(SlowQueryReport.FORMAT_VERSION, product, meta.serverVersion(),
 				identity != null ? identity : DatabaseIdentity.UNKNOWN, meta.reportedAt(),
 				SlowQuerySource.PG_STAT_STATEMENTS, sourceDetails, SlowQueryAggregation.CUMULATIVE,
 				statsInfo.statsReset(), meta.reportedAt(), meta.blockSizeBytes(), complete, incompleteReasons,

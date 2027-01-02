@@ -97,6 +97,53 @@ class SchemaComparisonPanelTest {
 	}
 
 	@Test
+	void riskIsCheckedAfterComparingAndAFailureCanBeRetried() throws Exception {
+		final var checks = new java.util.ArrayDeque<>(
+				java.util.List.of(SchemaCheck.completed(1, 2, true, "first"), SchemaCheck.failed("cause")));
+		final var ref = new java.util.concurrent.atomic.AtomicReference<SchemaComparisonPanel>();
+		SwingUtilities.invokeAndWait(() -> {
+			final var panel = new SchemaComparisonPanel(request -> {
+				assertTrue(request.withDown());
+				return new SchemaComparisonService.Result(request.original(), request.target(), "review", "SQL", 1);
+			}, (result, destination, sqlDraft) -> {
+			});
+			panel.riskChecker = request -> checks.removeFirst();
+			ref.set(panel);
+			panel.original.setText("before.xml");
+			panel.target.setText("after.xml");
+			panel.compare.doClick();
+		});
+		final var panel = ref.get();
+		awaitRisk(panel, SchemaCheck.State.FINDINGS);
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals("Risk of the changes: 1 finding, 2 could not be judged (policy failed)",
+					panel.riskStatus.getText());
+			assertTrue(panel.saveSql.isEnabled(), "findings do not block");
+			panel.checkRisk.doClick();
+			assertEquals(SchemaCheck.State.NOT_CHECKED, panel.risk().state(), "the old result is not current");
+		});
+		awaitRisk(panel, SchemaCheck.State.FAILED);
+		SwingUtilities.invokeAndWait(() -> {
+			assertEquals("Retry", panel.checkRisk.getText());
+			assertEquals("cause", panel.riskPreview.getText());
+			assertTrue(panel.saveSql.isEnabled());
+			assertTrue(panel.riskForApply().contains("unknown"));
+			panel.target.setText("other.xml");
+			assertEquals(SchemaCheck.NOT_CHECKED, panel.risk());
+			assertFalse(panel.checkRisk.isEnabled());
+		});
+	}
+
+	private static void awaitRisk(final SchemaComparisonPanel panel, final SchemaCheck.State state) throws Exception {
+		final boolean[] reached = new boolean[1];
+		for (int i = 0; i < 500 && !reached[0]; i++) {
+			Thread.sleep(10);
+			SwingUtilities.invokeAndWait(() -> reached[0] = panel.risk().state() == state);
+		}
+		assertTrue(reached[0]);
+	}
+
+	@Test
 	void discardsComparisonCompletedAfterInputsChanged() throws Exception {
 		final var ref = new java.util.concurrent.atomic.AtomicReference<SchemaComparisonPanel>();
 		final var release = new java.util.concurrent.CountDownLatch(1);
@@ -184,6 +231,8 @@ class SchemaComparisonPanelTest {
 		SwingUtilities.invokeAndWait(() -> {
 			final var panel = new SchemaComparisonPanel();
 			panel.target.setText(design.toString());
+			assertEquals(design.getParent().toFile(), panel.outputChooser(true).getCurrentDirectory());
+			panel.setDraftDirectory(() -> upDir);
 			assertEquals(upDir.toFile(), panel.outputChooser(true).getCurrentDirectory());
 			assertEquals(design.getParent().toFile(), panel.outputChooser(false).getCurrentDirectory());
 		});

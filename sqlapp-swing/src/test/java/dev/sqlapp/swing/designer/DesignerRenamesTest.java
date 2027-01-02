@@ -106,6 +106,141 @@ class DesignerRenamesTest {
 		assertEquals(file(column("ORDERS", "REMARK", "MEMO")), state(renames).declarations());
 	}
 
+	private SavedNames saved() {
+		final var names = new SavedNames();
+		names.record(design.getTables());
+		return names;
+	}
+
+	@Test
+	void aNewBaselineFinishesARenameAndTheNextOneStartsThere() {
+		final Table orders = design.getTable("ORDERS");
+		final var renames = renames();
+		final var names = saved();
+		orders.setName("SALES");
+		orders.getColumns().get("REMARK").setName("NOTE");
+		names.record(design.getTables());
+		final var first = state(renames).declarations();
+		// Renamed again before the first rename was applied and exported.
+		orders.setName("SALES_2");
+		orders.getColumns().get("NOTE").setName("MEMO");
+		baseline.getTable("ORDERS").setName("SALES");
+		baseline.getTable("SALES").getColumns().get("REMARK").setName("NOTE");
+		renames.rebase(design.getTables(), baseline.getTables(), first, names);
+		assertEquals(List.of(), renames.questions());
+		assertEquals(2, renames.entries().size());
+		assertTrue(renames.entries().stream().allMatch(DesignerRenames.Entry::finished), renames.entries()::toString);
+		renames.remove(renames.entries());
+		assertEquals(file(table("SALES", "SALES_2", null), column("SALES", "NOTE", "MEMO")),
+				state(renames).declarations());
+		// Undoing the applied rename is a rename back.
+		orders.setName("ORDERS");
+		orders.getColumns().get("MEMO").setName("REMARK");
+		assertEquals(file(table("SALES", "ORDERS", null), column("SALES", "NOTE", "REMARK")),
+				state(renames).declarations());
+	}
+
+	@Test
+	void aBaselineWithoutTheRenameFinishesNothing() {
+		final Table orders = design.getTable("ORDERS");
+		final var renames = renames();
+		final var names = saved();
+		orders.setName("SALES");
+		orders.getColumns().get("REMARK").setName("NOTE");
+		names.record(design.getTables());
+		final var first = state(renames).declarations();
+		renames.rebase(design.getTables(), baseline.getTables(), first, names);
+		assertEquals(List.of(), renames.entries());
+		assertEquals(first, state(renames).declarations());
+		// Only the table was renamed in the database.
+		baseline.getTable("ORDERS").setName("SALES");
+		renames.rebase(design.getTables(), baseline.getTables(), first, names);
+		assertTrue(renames.entries().stream().allMatch(DesignerRenames.Entry::done), renames.entries()::toString);
+		renames.remove(renames.entries());
+		assertEquals(file(column("SALES", "REMARK", "NOTE")), state(renames).declarations());
+	}
+
+	@Test
+	void anIntermediateNameReplacesTheEntry() {
+		final Table orders = design.getTable("ORDERS");
+		final var renames = renames();
+		final var names = saved();
+		orders.setName("B");
+		names.record(design.getTables());
+		orders.setName("C");
+		names.record(design.getTables());
+		final var first = state(renames).declarations();
+		baseline.getTable("ORDERS").setName("B");
+		renames.rebase(design.getTables(), baseline.getTables(), first, names);
+		assertEquals(List.of(new DesignerRenames.Entry(table("ORDERS", "C", null), false, true)), renames.entries());
+		renames.remove(renames.entries());
+		assertEquals(file(table("B", "C", null)), state(renames).declarations());
+	}
+
+	@Test
+	void anUncertainNameIsAskedAndNotGuessed() {
+		final Table orders = design.getTable("ORDERS");
+		final var renames = renames();
+		final var names = saved();
+		orders.setName("SALES");
+		names.record(design.getTables());
+		final var first = state(renames).declarations();
+		// The old and the new name exist, so either can be the table.
+		DesignerFixture.table(baseline, "SALES", null);
+		renames.rebase(design.getTables(), baseline.getTables(), first, names);
+		assertEquals(List.of("ORDERS", "SALES"), renames.questions().getFirst().names());
+		assertFalse(state(renames).storable());
+		assertEquals(List.of(new DesignerRenames.Entry(table("ORDERS", "SALES", null), false)), renames.entries());
+		renames.answer(renames.questions().getFirst(), "SALES", names);
+		assertEquals(List.of(), renames.questions());
+		assertTrue(state(renames).problems().isEmpty());
+	}
+
+	@Test
+	void undoBringsBackTheNameOfADeletedColumn() throws Exception {
+		DesignerFixture.write(baseline, directory.resolve("schemas/baseline/catalog.xml"));
+		final Path file = DesignerFixture.write(design, directory.resolve("schemas/design/catalog.xml"));
+		final var document = DesignerDocument.open(file, null, OPTIONS, RUNNING);
+		final var editor = document.editor();
+		final Table orders = editor.tables().stream().filter(table -> table.getName().equals("ORDERS")).findFirst()
+				.orElseThrow();
+		editor.renameTable(orders, "SALES");
+		editor.renameColumn(orders.getColumns().get("REMARK"), "NOTE");
+		document.saveSchema(file, document.content());
+		editor.renameColumn(orders.getColumns().get("NOTE"), "MEMO");
+		editor.deleteColumns(List.of(orders.getColumns().get("MEMO")));
+		final Table details = editor.tables().stream().filter(table -> table.getName().equals("DETAILS")).findFirst()
+				.orElseThrow();
+		editor.deleteTables(List.of(details));
+		// The saved design was applied meanwhile.
+		Files.copy(file, directory.resolve("schemas/baseline/catalog.xml"),
+				java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+		assertTrue(document.isBaselineChanged());
+		document.refreshBaseline();
+		assertFalse(document.isBaselineChanged());
+		assertEquals(file(), document.renames().declarations());
+		editor.undo();
+		editor.undo();
+		assertEquals(file(column("SALES", "NOTE", "MEMO")), document.renames().declarations());
+		editor.renameTable(details, "LINES");
+		assertEquals(file(table("DETAILS", "LINES", null), column("SALES", "NOTE", "MEMO")),
+				document.renames().declarations());
+	}
+
+	@Test
+	void anUnreadableBaselineStoresNothingUntilItCanBeRead() throws Exception {
+		final Path baselineFile = DesignerFixture.write(baseline, directory.resolve("schemas/baseline/catalog.xml"));
+		final Path file = DesignerFixture.write(design, directory.resolve("schemas/design/catalog.xml"));
+		final var document = DesignerDocument.open(file, null, OPTIONS, RUNNING);
+		Files.writeString(baselineFile, "broken");
+		document.refreshBaseline();
+		assertNotNull(document.baselineProblem());
+		assertTrue(document.isBaselineChanged(), "tried again later");
+		DesignerFixture.write(baseline, baselineFile);
+		document.refreshBaseline();
+		assertNull(document.baselineProblem());
+	}
+
 	@Test
 	void swapsAndReusedNamesAreExplained() {
 		final var renames = renames();

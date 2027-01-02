@@ -284,6 +284,15 @@ public class SqlServer2005 extends SqlServer2000 {
 		return new dev.sqlapp.data.db.dialect.sqlserver.maintenance.SqlServerIndexMaintenanceSupport();
 	}
 
+	/**
+	 * Statistics maintenance for SQL Server 2008 R2 SP2, 2012 SP1 and later and
+	 * Azure SQL; the version is checked on the connection.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.statistics.StatisticsMaintenanceSupport createStatisticsMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.sqlserver.maintenance.SqlServerStatisticsMaintenanceSupport(this);
+	}
+
 	@Override
 	public boolean supportsTableRename() {
 		return true;

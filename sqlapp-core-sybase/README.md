@@ -80,6 +80,28 @@ The cutoff and filter values are bound as `java.sql` values, as jTDS binds no
 `java.time` value. `SybaseRowPurgeTest` passed on 16.0 SP03 with jTDS 1.3.1.
 See the [row purge guide](../docs/gradle-plugin/row-purge.md).
 
+## Table statistics
+
+`SqlType.ANALYZE` on a Schema `Table` generates one `UPDATE STATISTICS` statement:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var operations = registry.createSqlRequired(table, SqlType.ANALYZE);
+```
+
+`SybaseAnalyzeTableFactory.setScope` selects the columns: `LEADING_INDEX_COLUMNS`
+(the default, `UPDATE STATISTICS`), `INDEX_COLUMNS` (`UPDATE INDEX STATISTICS`) or
+`ALL_COLUMNS` (`UPDATE ALL STATISTICS`). `setSamplePercent` adds
+`WITH SAMPLING = n PERCENT` with 1 to 100. Steps, partitions and single indexes are
+not exposed. The default gathers column statistics for indexed columns only; use
+`ALL_COLUMNS` for a table without indexes. The user needs to own the table or have
+the permission for `UPDATE STATISTICS`.
+
+On 2027-01-01 `SybaseAnalyzeTableDockerTest` passed on a server that jTDS reports as
+16.3: every scope, sampling, a name with a space and a missing table. Older versions
+and missing privileges were not run.
+
 ## Validation and remaining limits
 
 Tests cover owner identity, chunk boundaries, hidden/missing source, triggers,

@@ -43,21 +43,21 @@ class WorkflowGuidanceTest {
 		SwingUtilities.invokeAndWait(() -> {
 			final var tabs = new JTabbedPane();
 			final var tools = new JTabbedPane();
-			final var targets = new EnumMap<MigrationStartPanel.Destination, Component>(
-					MigrationStartPanel.Destination.class);
-			for (var destination : MigrationStartPanel.Destination.values()) {
+			final var targets = new EnumMap<ProjectStartPanel.Destination, Component>(
+					ProjectStartPanel.Destination.class);
+			for (var destination : ProjectStartPanel.Destination.values()) {
 				final var screen = new JPanel();
 				targets.put(destination, screen);
-				if (destination == MigrationStartPanel.Destination.SQL_EDITOR)
+				if (destination == ProjectStartPanel.Destination.SQL_EDITOR)
 					tools.addTab(destination.name(), screen);
 				else
 					tabs.addTab(destination.name(), screen);
 			}
 			tabs.addTab("Tools", tools);
-			final var start = MigrationStartPanel.install(tabs, targets);
-			start.buttons.get(MigrationStartPanel.Destination.SQL_EDITOR).doClick(0);
+			final var start = ProjectStartPanel.install(tabs, new JPanel(), targets);
+			start.buttons.get(ProjectStartPanel.Destination.SQL_EDITOR).doClick(0);
 			assertSame(tools, tabs.getSelectedComponent());
-			assertSame(targets.get(MigrationStartPanel.Destination.SQL_EDITOR), tools.getSelectedComponent());
+			assertSame(targets.get(ProjectStartPanel.Destination.SQL_EDITOR), tools.getSelectedComponent());
 		});
 	}
 

@@ -22,6 +22,7 @@ package dev.sqlapp.data.schemas.properties;
 import java.util.Map;
 
 import dev.sqlapp.data.schemas.DbInfo;
+import dev.sqlapp.data.schemas.ObjectStatistics;
 
 public interface StatisticsProperty<T> {
 	/**
@@ -29,7 +30,7 @@ public interface StatisticsProperty<T> {
 	 * 
 	 * @return the Statistics
 	 */
-	DbInfo getStatistics();
+	ObjectStatistics getStatistics();
 
 	/**
 	 * set Statistics

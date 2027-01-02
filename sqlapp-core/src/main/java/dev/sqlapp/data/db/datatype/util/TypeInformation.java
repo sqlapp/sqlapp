@@ -58,7 +58,6 @@ public class TypeInformation {
 
 	private boolean setDefaultScale = false;
 
-	private Optional<Long> octetLength = Optional.empty();
 
 	private Optional<Integer> scale = Optional.empty();
 
@@ -372,25 +371,6 @@ public class TypeInformation {
 	}
 
 	/**
-	 * octetLengthを取得します
-	 * 
-	 * @return Optional<Long>
-	 */
-	public Optional<Long> getOctetLength() {
-		return octetLength;
-	}
-
-	/**
-	 * octetLengthを設定します
-	 * 
-	 * @param value octetLength
-	 */
-	public void setOctetLength(Object value) {
-		Long val = Converters.standard().convertObject(value, Long.class);
-		octetLength = Optional.ofNullable(val);
-	}
-
-	/**
 	 * scaleを取得します
 	 * 
 	 * @return scale
@@ -497,7 +477,6 @@ public class TypeInformation {
 			}
 		}
 		if (dbDataType instanceof AbstractNoSizeType) {
-			SchemaProperties.OCTET_LENGTH.setValue(column, null);
 			SchemaProperties.LENGTH.setValue(column, null);
 			SchemaProperties.SCALE.setValue(column, null);
 		} else if (dbDataType instanceof AbstractLengthType) {
@@ -508,7 +487,6 @@ public class TypeInformation {
 			SchemaProperties.SCALE.setValue(column, null);
 		} else if (dbDataType instanceof AbstractScaleType) {
 			setLength(column);
-			SchemaProperties.OCTET_LENGTH.setValue(column, null);
 			SchemaProperties.LENGTH.setValue(column, null);
 		} else {
 			setLength(column);
@@ -532,9 +510,6 @@ public class TypeInformation {
 	}
 
 	private void setLength(DataTypeNameProperty<?> column) {
-		if (this.getOctetLength().isPresent()) {
-			SchemaProperties.OCTET_LENGTH.setValue(column, this.getOctetLength().get());
-		}
 		if (this.getLength().isPresent()) {
 			SchemaProperties.LENGTH.setValue(column, this.getLength().get());
 		} else {

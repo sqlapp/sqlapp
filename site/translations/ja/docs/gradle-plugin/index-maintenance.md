@@ -14,9 +14,33 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)。SQL Server 2000 と、PostgreSQL をもとにした製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)、[SQLite 3.37 以降](#sqlite)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
+
+## SQLite {#sqlite}
+
+SQLite 3.37 以降では、`REINDEX` でインデックスを1つずつ再構築します。`PRIMARY KEY` と `UNIQUE` 制約のインデックスも対象です。
+断片化は、`dbstat` から読み取ったインデックスのページの未使用率です。ファイル内のページの並び順は測定しません。
+
+```yaml
+indexes:
+  - id: all-indexes
+    rebuildFrom: 30
+    rebuild:
+      online: OFF
+```
+
+- **`INDEX_REBUILD_OFFLINE` を許可してください。** `REINDEX` はデータベースへの書き込みをすべて止めるため、オンラインの
+  再構築はありません。既定の `online: REQUIRED` では、再構築をすべて見送ります。
+- SQLite に `REORGANIZE` はありません。`rebuildFrom` 未満では何もしません。
+- `dbstat` は SQLite のコンパイルオプションで、SQLite JDBC ドライバーでは有効です。使えない場合は、表を指定して
+  `strategy: REBUILD` を使います。
+- `WITHOUT ROWID` 表の主キーは表そのものなので、再構築しません。
+- 実行ロックは JVM 内で保持します。ほかの書き込みを待つ時間は、`lockTimeout` と `statementTimeout` の短い方までです。
+  実行中の `REINDEX` に時間制限はありません。
+
+接続した(attach)データベースも含め、SQLite 3.55.0 のプロセス内実行でテスト済みです。
 
 ## MySQL {#mysql}
 
@@ -220,6 +244,100 @@ PostgreSQL でもポリシー、計画、適用は同じです。違いは次の
 タイムアウトなどで失敗すると、PostgreSQL は元の索引を残し、末尾が `_ccnew` または `_ccold` の
 無効な索引も残します。sqlapp は次の計画でそれを `EXCLUDED` と報告し、削除はしません。
 `DROP INDEX CONCURRENTLY` で削除してください。
+
+## AlloyDB {#alloydb}
+
+AlloyDB の動作は [PostgreSQL](#postgresql) と同じで、対応するすべてのバージョンでオンラインで再構築
+します。スキーマ `google_ml` の表は、AlloyDB の拡張のものなので、対象に選びません。
+ScaNN 索引は、B-tree 以外のほかの索引と同じく `EXCLUDED` と報告します。AlloyDB Omni 15.17.0、
+16.8.0、17.9.0 で試験済みです。マネージドの Google Cloud AlloyDB では試験していません。
+
+## EDB Postgres Advanced Server {#edb-postgres-advanced-server}
+
+EDB Postgres Advanced Server の動作は [PostgreSQL](#postgresql) と同じで、対応するすべてのバージョンで
+オンラインで再構築します。スキーマ `sys` の表は製品のものなので、対象に選びません。Oracle 互換モードの
+14.18、15.13、16.9、17.5 で試験済みです。バージョン 18 は試験していないため、`UNSUPPORTED` と報告します。
+
+## Db2 for Linux, UNIX and Windows {#db2}
+
+Db2 11.5 以降でも、ポリシー、計画、適用は同じです。数値は `REORGCHK` のもので、Db2 がカタログの
+統計から計算します。そのため、**索引の統計が最新であることが必要です**。Db2 の既定である自動の
+`RUNSTATS` で足ります。統計がない索引は、`not measured` として `EXCLUDED` になります。
+
+- 断片化は、`F7`(削除済みの印が付いた行識別子)、`F8`(空のリーフページ)、および `REORGCHK` が
+  `F5` に印を付けたときだけ加えるリーフページの未使用部分(100 - `F5`)のうち、最も大きい値です。
+  ページ密度は `F5`、ページ数はリーフページの数です。`scanMode` を変えても結果は同じです。
+- `REORGANIZE` は `REORG INDEX ... CLEANUP ALL` です。削除済みの項目を取り除き、空のページを
+  解放します。
+- **再構築は表のすべての索引が対象です**。Db2 には索引を1つだけ再構築する方法がないためです。
+  `REORG INDEXES ALL` を使い、データパーティションでは `ON DATA PARTITION` を付けて、その
+  パーティションの分割された索引をすべて再構築します。実行は1回で、ほかの索引の結果には
+  `covered by the statement of ...` と表示します。何も必要としない索引も一緒に再構築されます。
+  単独で再構築できるのは、パーティション表の分割されていない索引だけです。
+- オンラインの再構築は `ALLOW WRITE ACCESS`、`online: OFF` では `ALLOW NO ACCESS` を使います。
+  再開可能な再構築はありません。`maxDop`、`sortInTempdb`、`waitAtLowPriority` を設定した
+  ポリシーはエラーです。
+- 表の操作が終わると、`RUNSTATS ... FOR SAMPLED DETAILED INDEXES` を1回実行して、変更した索引の
+  統計を更新します。更新しないと、次の計画が古い数値を見て、もう一度再構築してしまいます。
+  `maxDuration` を使い切っていても実行します。表と列の分布の統計は残ります。失敗すると、索引の
+  保守は済んでいても実行は `FAILED` になります。次の適用の前に `RUNSTATS` を実行してください。
+- 計画と記録のパーティション番号は、`DATAPARTITIONID` + 1 です。
+- 多次元クラスタリング(MDC)表、挿入時刻クラスタリング(ITC)表、列編成表の索引と、XML 索引、
+  拡張索引は `EXCLUDED` と報告します。ただし、表を再構築すると、その表の XML 索引と拡張索引も
+  再構築されます。
+
+ユーザーには、表の `CONTROL`、または権限 `SQLADM`、`DBADM`、`SYSMAINT`、`SYSCTRL`、`SYSADM` の
+いずれかが必要です。確認するのはサーバーで、足りないと各操作が `SQL2214N` で `FAILED` になります。
+`DBADM` のないユーザーで使うときは、管理者がデータベースごとに一度だけ次を実行しておく必要が
+あります。Db2 が初回の利用時に表スペースを作るためです。
+
+```sql
+CALL SYSPROC.REORGCHK_IX_STATS('T', 'USER');
+-- Db2 12.1 and later, for the run lock:
+BEGIN DECLARE H VARCHAR(128); CALL DBMS_LOCK.ALLOCATE_UNIQUE('sqlapp', H); END
+```
+
+Db2 Community 11.5.8 と 12.1.5 で確認しました。Db2 for z/OS と Db2 for i には対応していません。
+
+## Oracle {#oracle}
+
+Oracle 18c(12.2.0.2)以降でも、ポリシー、計画、適用は同じです。Oracle で索引を正確に測る方法は
+`ANALYZE INDEX ... VALIDATE STRUCTURE` だけで、実行中は表を変更できません。そこで sqlapp は、項目に
+必要な領域をオプティマイザ統計から見積もります。そのため、**表と索引の統計が最新であることが必要です**。
+ほとんどの表では、Oracle の自動統計収集で足ります。大量に削除したあとは、計画の前に
+`DBMS_STATS.GATHER_TABLE_STATS` を実行してください。
+
+- 断片化は、再構築で減らせるリーフブロックの割合(%)です。50 以上のときだけ報告し、それ未満は 0 と
+  します。ランダムなキーの索引は 70% ほど埋まっているのが普通で、再構築しても効果が続かないためです。
+  ページ密度はリーフブロックの使用率の見積もり、ページ数はリーフブロックの数です。`scanMode` を変えても
+  結果は同じです。
+- `REORGANIZE` は `COALESCE` です。表の変更を止めずにリーフブロックをまとめます。既定のしきい値では、
+  対象になった索引は再構築します。代わりに `COALESCE` を使うには `rebuildFrom: 100` を設定します。
+- 再構築は `REBUILD ONLINE` です。Standard Edition など、オンラインの索引作成がないエディションでは、
+  ポリシーがオフラインの再構築を許していなければ `COALESCE` を使います。再開可能な再構築はありません。
+  `maxDop`、`sortInTempdb`、`waitAtLowPriority` を設定したポリシーはエラーです。
+- 索引のパーティションとサブパーティションは、1つずつ計画して保守します。計画と記録での番号は、
+  そのオブジェクト ID です。
+- `COALESCE` のあとは、`DBMS_STATS.GATHER_INDEX_STATS` で変更した索引の統計を更新します。更新しないと、
+  次の計画が古い数値を見てしまうためです。再構築では Oracle が統計を更新します。
+- 統計がないかロックされている索引、圧縮された索引、索引構成表の索引は、`not measured` として
+  `EXCLUDED` になります。Oracle は、既定ではハッシュサブパーティションの統計を集めません。
+  `GRANULARITY => 'ALL'` を使ってください。`strategy: REBUILD` のポリシーなら、このような索引も
+  測らずに再構築します。
+- ビットマップ索引、ドメイン索引、クラスタ索引、索引構成表そのものの索引と、使用不可の索引は `EXCLUDED`
+  です。一時表は対象に選びません。
+
+`REBUILD ONLINE` は、表で開いているトランザクションを無制限に待ちます。この待ちは `statementTimeout` でも
+`DDL_LOCK_TIMEOUT` でも終わりません。そこで sqlapp は、先に表の共有ロックを取得してすぐ解放します
+(`LOCK TABLE ... IN SHARE MODE WAIT`)。同じトランザクションを、ロックタイムアウトまでに限って待つためです。
+ロックを取得できないと、操作は `ORA-00054` で `FAILED` になり、索引は変わりません。その間、表の変更が待たされる
+ことがあります。ロックの解放後に始まったトランザクションが、再構築を遅らせる可能性は残ります。
+
+ユーザーには、索引の所有者であるか、`ALTER ANY INDEX` が必要です。ほかの所有者の索引の統計を更新するには
+`ANALYZE ANY` も必要です。確認するのはサーバーで、権限が足りないと操作は `FAILED` になります。
+
+Oracle Database 18c XE と Oracle AI Database 26ai Free(23.26.4)で確認しました。Standard Edition では
+試験していません。
 
 ## 計画 {#planning}
 

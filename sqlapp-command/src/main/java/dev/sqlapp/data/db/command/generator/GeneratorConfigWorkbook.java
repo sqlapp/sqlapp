@@ -47,6 +47,7 @@ import dev.sqlapp.data.db.command.generator.config.FileGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.QueryGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.TableGeneratorConfig;
 import dev.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataFilter;
 import dev.sqlapp.data.db.command.util.ExcelCommandUtils;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.command.util.ExcelUtils;
@@ -66,8 +67,14 @@ public enum GeneratorConfigWorkbook {
 			CellStyle cellStyleHeader = ExcelCommandUtils.createCellStyleHeader(sheet);
 			CellStyle cellStyle = ExcelCommandUtils.createCellStyle(sheet);
 			setCellValue(row, j, getMessage(locale, schemaName), null, cellStyleHeader);
+			setCellValue(row, j + 1, getMessage(locale, dataLocale), getMessage(locale, dataLocaleComment),
+					cellStyleHeader);
+			setCellValue(row, j + 2, getMessage(locale, dataFilter), getMessage(locale, dataFilterComment),
+					cellStyleHeader);
 			row = ExcelUtils.getOrCreateRow(sheet, i++);
 			setCellValue(row, j, config.getSchemaName(), null, cellStyle);
+			setCellValue(row, j + 1, config.getLocale(), null, cellStyle);
+			setCellValue(row, j + 2, TestDataFilter.format(config.getFilter()), null, cellStyle);
 			//
 			row = ExcelUtils.getOrCreateRow(sheet, i++);
 			setCellValue(row, j, getMessage(locale, tableName), null, cellStyleHeader);
@@ -133,6 +140,10 @@ public enum GeneratorConfigWorkbook {
 			Row row = sheet.getRow(i++);
 			Cell cell = ExcelUtils.getOrCreateCell(row, j);
 			config.setSchemaName(ExcelUtils.getCellValue(cell, String.class));
+			final String localeValue = ExcelUtils.getCellValue(ExcelUtils.getOrCreateCell(row, j + 1), String.class);
+			config.setLocale(CommonUtils.isBlank(localeValue) ? null : localeValue);
+			config.setFilter(TestDataFilter
+					.parse(ExcelUtils.getCellValue(ExcelUtils.getOrCreateCell(row, j + 2), String.class)));
 			i++;
 			row = sheet.getRow(i++);
 			cell = ExcelUtils.getOrCreateCell(row, j);
@@ -190,6 +201,8 @@ public enum GeneratorConfigWorkbook {
 					getMessage(locale, nextValueComment), cellStyleHeader);
 			ExcelCommandUtils.setCellValue(row, j++, getMessage(locale, formatExpression),
 					getMessage(locale, formatExpressionComment), cellStyleHeader);
+			ExcelCommandUtils.setCellValue(row, j++, getMessage(locale, generator),
+					getMessage(locale, generatorComment), cellStyleHeader);
 			String valuesText = getMessage(locale, values);
 			ExcelCommandUtils.setCellValue(row, j++, valuesText + "1", null, cellStyleHeader);
 			for (int k = 0; k < valuesMax; k++) {
@@ -209,6 +222,7 @@ public enum GeneratorConfigWorkbook {
 				ExcelCommandUtils.setCellValue(row, j++, col.getMaxValue(), null, cellStyle);
 				ExcelCommandUtils.setCellValue(row, j++, col.getNextValue(), null, cellStyle);
 				ExcelCommandUtils.setCellValue(row, j++, col.getFormatExpression(), null, cellStyle);
+				ExcelCommandUtils.setCellValue(row, j++, col.getGenerator(), null, cellStyle);
 				ExcelCommandUtils.setCellValue(row, j++, col.getValues(), null, cellStyle);
 				if (!CommonUtils.isEmpty(col.getValues())) {
 					j = j + col.getValues().size();
@@ -227,6 +241,8 @@ public enum GeneratorConfigWorkbook {
 		public void readFromSheet(final Workbook wb, final TableGeneratorConfig config) {
 			final String sheetName = this.name();
 			final Sheet sheet = ExcelUtils.getSheet(wb, sheetName);
+			// Workbooks written by earlier versions have the values in this position.
+			final boolean hasGenerator = isGeneratorHeader(sheet.getRow(0));
 			readRows(sheet, "name", row -> {
 				int j = 0;
 				final ColumnGeneratorConfig def = new ColumnGeneratorConfig();
@@ -237,6 +253,10 @@ public enum GeneratorConfigWorkbook {
 				def.setMaxValue(ExcelUtils.getCellValue(row, j++, String.class));
 				def.setNextValue(ExcelUtils.getCellValue(row, j++, String.class));
 				def.setFormatExpression(ExcelUtils.getCellValue(row, j++, String.class));
+				if (hasGenerator) {
+					final String value = ExcelUtils.getCellValue(row, j++, String.class);
+					def.setGenerator(CommonUtils.isBlank(value) ? null : value);
+				}
 				while (j < row.getLastCellNum()) {
 					Object val = ExcelUtils.getCellValue(row, j++);
 					if (CommonUtils.isEmpty(val)) {
@@ -450,6 +470,14 @@ public enum GeneratorConfigWorkbook {
 		}
 	}
 
+	private static final int GENERATOR_COLUMN = 7;
+
+	private static boolean isGeneratorHeader(final Row header) {
+		final Object value = header == null ? null : ExcelUtils.getCellValue(header, GENERATOR_COLUMN);
+		return value != null && List.of(Locale.ROOT, Locale.ENGLISH, Locale.JAPANESE).stream()
+				.anyMatch(locale -> getMessage(locale, generator).equals(value.toString()));
+	}
+
 	private static boolean hasValue(final Row row) {
 		if (row == null) {
 			return false;
@@ -556,6 +584,12 @@ public enum GeneratorConfigWorkbook {
 	private static final String tableName = "tableName";
 	private static final String columnName = "columnName";
 	private static final String dataType = "dataType";
+	private static final String dataFilter = "dataFilter";
+	private static final String dataFilterComment = "dataFilterComment";
+	private static final String dataLocale = "dataLocale";
+	private static final String dataLocaleComment = "dataLocaleComment";
+	private static final String generator = "generator";
+	private static final String generatorComment = "generatorComment";
 	private static final String lookupGroup = "lookupGroup";
 	private static final String lookupGroupComment = "lookupGroupComment";
 	private static final String minValue = "minValue";

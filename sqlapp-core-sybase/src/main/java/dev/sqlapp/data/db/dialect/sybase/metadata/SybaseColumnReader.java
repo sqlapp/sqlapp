@@ -180,7 +180,6 @@ public class SybaseColumnReader extends ColumnReader {
 			obj.setFormula(rs.getString("computed_definition"));
 			obj.setFormulaPersisted(rs.getBoolean("is_computed_persisted"));
 		}
-		// column.setOctetLength(rs.getInt("CHAR_OCTET_LENGTH"));
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setTableName(getString(rs, TABLE_NAME));

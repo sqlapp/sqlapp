@@ -159,7 +159,7 @@ This rule applies only to a TYPE_NAME use, where the named object itself is the
 declared column type. It is not a rule for every Domain reference. Oracle's Domain
 ASSOCIATION retains a separate physical type: NUMBER(5) DOMAIN d and NUMBER(10)
 DOMAIN d differ even when d is unchanged. Preserve existing physical dataType,
-dataTypeName, length, octetLength, scale, character semantics and value conversion
+dataTypeName, length, scale, character semantics and value conversion
 for association uses. This increment does not remove their existing use-site
 physical-type syntax or silently migrate Oracle columns to DataType.DOMAIN.
 
@@ -189,10 +189,10 @@ DDL. Clone preserves the in-memory setting/omission; XML canonical omission must
 preserve effective semantics when dialect context is reloaded. Getter calls do
 not mutate either representation.
 
-| Binding on a column/attribute | Canonical dataType | Canonical length / octetLength / scale | Other semantics |
+| Binding on a column/attribute | Canonical dataType | Canonical length / scale | Other semantics |
 | --- | --- | --- | --- |
-| TYPE root (TYPE_NAME) | DataType.OTHER | null / null / null | Render the typed identity; do not dispatch by the legacy STRUCT marker |
-| Ordinary Domain type use (TYPE_NAME) | DataType.DOMAIN | null / null / null | Domain itself retains its underlying scalar/array definition and parameters |
+| TYPE root (TYPE_NAME) | DataType.OTHER | null / null | Render the typed identity; do not dispatch by the legacy STRUCT marker |
+| Ordinary Domain type use (TYPE_NAME) | DataType.DOMAIN | null / null | Domain itself retains its underlying scalar/array definition and parameters |
 | Named enum Domain type use (TYPE_NAME) | DataType.DOMAIN (not ENUM) | null / null / null | The target Domain has DataType.ENUM and ordered labels; the bound column uses that target for its String value semantics |
 | TYPE_NAME binding with outer arrayDimension > 0 | Same as the bound base kind | null / null / null | Dimensions wrap that identity exactly once |
 | Domain association (ASSOCIATION), including Oracle | Existing physical dataType | Existing physical parameters | Compare and render both physical type and association; no canonical null projection |
@@ -205,7 +205,7 @@ programmatic construction retain raw input for diagnosis; semantic comparison
 projects a valid binding to the canonical tuple without mutation. Thus historical
 OTHER/STRUCT/ENUM/underlying-scalar markers and copied size metadata do not cause
 spurious differences between the same valid TYPE_NAME references. Ordinary and full
-comparison exclude DATA_TYPE_NAME and compare DATA_TYPE, LENGTH, OCTET_LENGTH
+comparison exclude DATA_TYPE_NAME and compare DATA_TYPE, LENGTH
 and SCALE through this canonical projection only for valid TYPE_NAME pairs.
 ASSOCIATION and unknown-mode pairs compare their physical/raw properties as well
 as reference identity. Native-only

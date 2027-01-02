@@ -3,7 +3,8 @@
 状態: フェーズ 1 と 2 は、PostgreSQL 10 以降(`pg_stat_statements`)と SQL Server 2016 以降(クエリストア)に
 ついて実装済みです(2026-12-26)。ベースラインとの比較と `failOnRegression` を含みます。
 [遅いクエリのレポートのガイド](../gradle-plugin/slow-query-report.md)を参照してください。フェーズ 3 は
-[MySQL](#mysql) 5.7 以降、[MariaDB](#mariadb) 10.5 以降、[Oracle](#oracle) 12c 以降について実装済みです。フェーズ 4 は[スキーマの情報](#schema-context)として実装済みです(2026-12-27)。
+[MySQL](#mysql) 5.7 以降、[MariaDB](#mariadb) 10.5 以降、[Oracle](#oracle) 12c 以降、
+[Db2](#db2) 11.5 以降、[SAP HANA](#sap-hana) 2.0、[openGauss](#opengauss) 5.0 以降、[H2](#h2) 2.0 以降について実装済みです。フェーズ 4 は[スキーマの情報](#schema-context)として実装済みです(2026-12-27)。
 
 TiDB 7.5 以降でも、クラスター全体の文サマリー履歴の完了区間による区間レポートに対応しました。保存期間や退避で実行が欠け得るため、常に不完全と表示します。区間境界、プライバシー、識別子の要件は [TiDB の対応範囲](../../sqlapp-core-tidb/README.md#slow-query-reporting)を参照してください。MySQL / Oracle のフェーズを有効にするものではありません。
 
@@ -65,7 +66,8 @@ reportSlowQueries {
 各レポートには次を記録します。
 
 - 形式のバージョン、データベースの製品とバージョン、データベースの識別情報、レポートの時刻
-- `source`: `PG_STAT_STATEMENTS`、`EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`、`V_SQL`、`QUERY_STORE` のいずれか。拡張機能の
+- `source`: `PG_STAT_STATEMENTS`、`EVENTS_STATEMENTS_SUMMARY_BY_DIGEST`、`V_SQL`、
+  `DB2_PACKAGE_CACHE`、`M_SQL_PLAN_CACHE`、`OPENGAUSS_UNIQUE_SQL`、`H2_QUERY_STATISTICS`、`QUERY_STORE` のいずれか。拡張機能の
   バージョン、または結果に影響するオプションも含む
 - `aggregation`: `CUMULATIVE`(最後のリセット以降)または `INTERVAL`
 - 計測期間の開始と終了。開始が分からないときは `null` とし、レポートにその旨を示す
@@ -268,6 +270,62 @@ Oracle Database 12c から対応します。取得元は共有プール、つま
   `:?` になります。
 - 未検証: 12c、19c、21c、クラスター、スタンバイ、コンテナーでないデータベース。
 
+## Db2 {#db2}
+
+Db2 for Linux, UNIX and Windows 11.5 以降に対応します。取得元は、全メンバーの `MON_GET_PKG_CACHE_STMT` です。
+2027-01-01 に 11.5.8 と 12.1.5 で次の点を確認しました。
+
+- リテラルかコメントだけが異なる文は `STMTID` が同じなので、これを識別子にします。
+- テーブルに対する DDL と `RUNSTATS` は、そのテーブルを使うエントリを削除し、`GRANT` は動的なエントリをすべて
+  削除します。その後は `INSERT_TIMESTAMP` がベースラインより後になるため、数え直しになったと分かります。
+- `MON_ACT_METRICS` が `NONE` のとき、実行回数は数えられますが、時間はゼロのままです。平均が実際より小さく
+  ならないように `NUM_COORD_EXEC_WITH_METRICS` だけを使い、ほかの実行があればレポートを不完全とします。
+- プロシージャの静的 SQL には独自のエントリがあり、`CALL` にもその時間が含まれるため、合計は計算しません。
+- 識別情報は、ホスト、インスタンス、スキーマ `SYSIBM` の作成日時です。
+- 未検証: 複数のメンバー(pureScale、データベースパーティション)。
+
+## SAP HANA {#sap-hana}
+
+SAP HANA 2.0 に対応します。取得元は `M_SQL_PLAN_CACHE` です。2027-01-01 に SAP HANA express 2.00.088 で次の点を
+確認しました。
+
+- `STATEMENT_HASH` はリテラルごとに異なります。複数のユーザーのエントリは合算します。
+- DDL の後、HANA は文を準備し直します。値は維持され、`LAST_PREPARATION_TIMESTAMP` が変わります。そのため、これが
+  数え始めの日時になるのは `PREPARATION_COUNT` が 1 の間だけです。それ以外では、数え始めは不明とします。
+- `CATALOG READ` がないと、ビューはエラーを出さずに、そのユーザーの文だけを返します。
+- プロシージャの SQL には独自のエントリがあり、`CALL` にもその時間が含まれるため、合計は計算しません。
+- 識別情報は、システム ID、ホスト、スキーマ `SYS` の作成日時で、再起動しても変わりません。
+- 未検証: 複数のホストと HANA Cloud。HANA Cloud の Dialect はリーダーを返しません。
+
+## openGauss {#opengauss}
+
+openGauss 5.0 以降の、すべての互換モードに対応します。取得元は `pg_stat_statements` ではなく
+`dbe_perf.statement` です。2027-01-01 に 5.0.0、6.0.0、7.0.0-RC3 で次の点を確認しました。
+
+- ビューにデータベースの列がないため、レポートはサーバー全体を対象にします。2 つのデータベースにある同名の
+  テーブルでは、`unique_sql_id` が異なります。
+- エントリが `instr_unique_sql_count` に達すると、新しい文は痕跡なく記録されなくなります。既定の 100 のとき、
+  5.0.0 は 99 件、6.0.0 は 100 件で止まったため、1 件少ない時点でいっぱいとみなします。
+- `enable_resource_track` が無効か、件数が 0 のとき、ビューは空になります。負荷のないサーバーとは区別し、
+  エラーにします。
+- クエリのリテラルはサーバーが置き換えますが、`PREPARE`、`DO`、`CREATE FUNCTION` などのユーティリティ文では残ります。
+  すべてのテキストをもう一度マスクします。テキストのデータベースは不明なので、サーバーに `B` のデータベースが
+  1 つでもあれば、すべてのテキストに厳しい規則を使います。
+- DDL では値が維持されます。数え直しと分かるのは、サーバーの起動だけです。
+- JDBC のプリペアド文の実行は数えられます。SQL の `EXECUTE` は数えられませんでした。
+- 未検証: スタンバイとクラスター。統計はサーバーごとにあります。
+
+## H2 {#h2}
+
+H2 2.0 以降に対応します。取得元は `INFORMATION_SCHEMA.QUERY_STATISTICS` です。2027-01-02 に 2.0.206、2.1.214、2.2.224、
+2.3.232、2.5.252 で次の点を確認しました。
+
+- `QUERY_STATISTICS` の設定は読み取れません。リーダー自身の問い合わせも記録されるため、ビューが空なら統計は無効です。
+- エントリは、完全に同じ SQL テキストごとに 1 つです。リーダーは、マスクしたテキストのフィンガープリントで合計します。
+- エントリ数の上限も読み取れないため、既定の上限である 100 件に達したら、いっぱいの可能性があるとみなします。
+- マスク処理は `//` コメントを認識しません。コメント内の引用符でリテラルの始まりが分からなくなり得るため、この
+  コメントがあるテキストはマスクできないものとして扱います。
+
 ## SQL テキストのマスク {#masking-sql-text}
 
 リテラルはどの取得元にも残り得ます。クエリストアは、ユーザーが送ったままのテキストを保持します。PostgreSQL は
@@ -382,14 +440,14 @@ PostgreSQL の通常の文字列に含まれるバックスラッシュが該当
 
 ### 累積の取得元 {#cumulative-sources}
 
-PostgreSQL、MySQL、MariaDB、Oracle の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
+PostgreSQL、MySQL、MariaDB、Oracle、Db2、SAP HANA、openGauss、H2 の値は最後のリセットから増え続けるため、同じデータベースの 2 つのレポートは重なります。現在の期間は
 文ごとに求めます。
 
 | 場合 | 現在の期間 |
 |---|---|
 | ベースライン以降にリセットがない | 現在の値からベースラインの値を引く |
-| `stats_reset`、またはエントリの `stats_since`(MySQL と MariaDB では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`)がベースラインより後 | 現在の値をそのまま使う |
-| 不明(PostgreSQL 13 以前と Oracle)で、減った値がない | 現在の値からベースラインの値を引き、推定と記録する |
+| `stats_reset`、またはエントリの `stats_since`(MySQL と MariaDB では `FIRST_SEEN`、Oracle では `LAST_LOAD_TIME`、Db2 では `INSERT_TIMESTAMP`、SAP HANA では `LAST_PREPARATION_TIMESTAMP`)がベースラインより後 | 現在の値をそのまま使う |
+| 不明(PostgreSQL 13 以前、Oracle、Db2、SAP HANA、openGauss、H2)で、減った値がない | 現在の値からベースラインの値を引き、推定と記録する |
 | 不明で、減った値がある | `NOT_COMPARABLE` |
 
 比較した文ごとに、`resetOccurred` と現在の期間の実際の開始(`stats_reset`、`stats_since`、`FIRST_SEEN`、`LAST_LOAD_TIME` のいずれか)を記録し、
@@ -407,7 +465,7 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
 | モジュール | 変更 |
 |---|---|
 | `sqlapp-core` | パッケージ `dev.sqlapp.data.db.slowquery`: レポートのモデル、リーダーのインターフェース、JDBC を使わない比較、マスク処理。`Dialect.createSlowQueryReader()` は、未対応のとき `null` |
-| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-oracle` | リーダーと、バージョンごとの SQL |
+| `sqlapp-core-postgres`、`sqlapp-core-sqlserver`、`sqlapp-core-mysql`、`sqlapp-core-oracle`、`sqlapp-core-db2`、`sqlapp-core-saphana`、`sqlapp-core-opengauss` | リーダーと、バージョンごとの SQL |
 | `sqlapp-command` | `ReportSlowQueriesCommand`、JSON と HTML の出力 |
 | `sqlapp-gradle-plugin` | プロパティの公開だけを行う `ReportSlowQueriesTask` |
 
@@ -423,6 +481,10 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
    - MySQL: 実装済み。[MySQL](#mysql) を参照。
    - MariaDB: 実装済み。[MariaDB](#mariadb) を参照。
    - Oracle: 実装済み。[Oracle](#oracle) を参照。
+   - Db2: 実装済み。[Db2](#db2) を参照。
+   - SAP HANA: 実装済み。[SAP HANA](#sap-hana) を参照。
+   - openGauss: 実装済み。[openGauss](#opengauss) を参照。
+   - H2: 実装済み。[H2](#h2) を参照。
 4. スキーマの情報: 実装済み。[スキーマの情報](#schema-context)を参照。
 
 この作業は、[データベースの保守](maintenance.md#statistics-maintenance)の `statistics` の節の後に予定しています。
@@ -443,6 +505,12 @@ PostgreSQL 14 から 16 では、追い出されたエントリが、それ自�
 - Docker、MariaDB 10.5、11.4、11.8: 上と同じ項目。
 - Docker、Oracle 18c XE と 23ai Free: リテラルのまとめ、差し引き、DDL による数え直し、`SYS` の文、権限のない
   ログイン、`V$SQLSTATS` だけにある文(カーソルを隠すビューで再現)。
+- Docker、Db2 11.5.8 と 12.1.5: リテラルのまとめ、差し引き、DDL による数え直し、記載した権限がないログインと
+  あるログイン、メトリックのない実行。
+- Docker、SAP HANA express 2.00.088: リテラルごとのエントリ、`CATALOG READ` のないログイン、DDL をまたぐ差し引き、
+  消去したプランキャッシュ、無効にした統計。
+- Docker、openGauss 5.0.0、6.0.0、7.0.0-RC3: モード `PG`、`A`、`B`(dolphin のない 5.0.0 のイメージを除く)、`C` のデータベース、JDBC のプリペアド文、DDL を
+  またぐ差し引き、`MONADMIN` のないログイン、いっぱいになった統計と無効にした統計。
 - Docker、PostgreSQL 17、MySQL 8.4、MariaDB 11.4、SQL Server 2022、Oracle 23ai Free: 同じデータベースの文と `exportSchemaXml` の
   スキーマ XML の照合。行数、索引、パーティション化したテーブルを含む。
 - Azure SQL には、使用を許可された外部のデータベースが必要です。それまでは未検証とし、互換性一覧にもそう

@@ -9,6 +9,7 @@ import dev.sqlapp.data.db.sql.SqlSignature;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.IdentityGenerationType;
+import dev.sqlapp.data.schemas.NullsDistinct;
 import dev.sqlapp.data.schemas.Table;
 
 /**
@@ -69,21 +70,7 @@ public class H2MergeFactory extends AbstractMergeTableFactory<H2SqlBuilder> {
 				builder._add(",");
 			var column = columns.get(i);
 			String value = getValueDefinitionForMerge(column);
-			builder._add("CAST(")._add(value).as().space();
-			// CAST to a bounded string/binary type silently truncates in H2. Keep
-			// input wide so the target assignment can report a length violation.
-			if (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.JSON)
-				builder.addTypeDefinition(column);
-			else
-				switch (column.getDataType().getJdbcType()) {
-				case CHAR, VARCHAR, LONGVARCHAR, NCHAR, NVARCHAR, LONGNVARCHAR ->
-					builder._add(column.getDataType() == dev.sqlapp.data.db.datatype.DataType.VARCHAR_IGNORECASE
-							? "VARCHAR_IGNORECASE"
-							: "VARCHAR");
-				case BINARY, VARBINARY, LONGVARBINARY -> builder._add("VARBINARY");
-				default -> builder.addTypeDefinition(column);
-				}
-			builder._add(")");
+			builder._add("CAST(")._add(value).as().space()._add(sourceType(getDialect(), column))._add(")");
 		}
 		builder.lineBreak()._add(")");
 		if (getSqlType() == SqlType.MERGE_ROWS)
@@ -95,6 +82,29 @@ public class H2MergeFactory extends AbstractMergeTableFactory<H2SqlBuilder> {
 			builder.name(columns.get(i));
 		}
 		builder._add(")");
+	}
+
+	/**
+	 * Type of a value before it is assigned to the column. CAST to a bounded
+	 * string/binary type silently truncates in H2, so the type is wide and the
+	 * assignment can report a length violation.
+	 */
+	public static String sourceType(dev.sqlapp.data.db.dialect.Dialect dialect, Column column) {
+		if (column.getDataType() != dev.sqlapp.data.db.datatype.DataType.JSON) {
+			String array = " ARRAY".repeat(column.getArrayDimension());
+			switch (column.getDataType().getJdbcType()) {
+			case CHAR, VARCHAR, LONGVARCHAR, NCHAR, NVARCHAR, LONGNVARCHAR:
+				return (column.getDataType() == dev.sqlapp.data.db.datatype.DataType.VARCHAR_IGNORECASE
+						? "VARCHAR_IGNORECASE"
+						: "VARCHAR") + array;
+			case BINARY, VARBINARY, LONGVARBINARY:
+				return "VARBINARY" + array;
+			default:
+			}
+		}
+		var builder = new H2SqlBuilder(dialect);
+		builder.addTypeDefinition(column);
+		return builder.toString().strip();
 	}
 
 	@Override
@@ -115,8 +125,8 @@ public class H2MergeFactory extends AbstractMergeTableFactory<H2SqlBuilder> {
 		var policies = table.getConstraints().getUniqueConstraints().stream()
 				.filter(constraint -> constraint.getColumns().size() == keys.size()
 						&& constraint.getColumns().stream().allMatch(column -> names.contains(column.getName())))
-				.map(constraint -> constraint.getSpecifics().get("h2.nullsDistinct")).toList();
-		boolean nullSafe = policies.contains("NO") || policies.contains("ALL");
+				.map(constraint -> constraint.getNullsDistinct()).toList();
+		boolean nullSafe = policies.contains(NullsDistinct.NotDistinct) || policies.contains(NullsDistinct.AllDistinct);
 		builder.on().space()._add("(");
 		int position = 0;
 		for (var key : keys) {
@@ -137,7 +147,7 @@ public class H2MergeFactory extends AbstractMergeTableFactory<H2SqlBuilder> {
 				builder._add("))");
 			}
 		}
-		if (nullSafe && !policies.contains("NO")) {
+		if (nullSafe && !policies.contains(NullsDistinct.NotDistinct)) {
 			builder._add(" AND (");
 			int index = 0;
 			for (var key : keys) {

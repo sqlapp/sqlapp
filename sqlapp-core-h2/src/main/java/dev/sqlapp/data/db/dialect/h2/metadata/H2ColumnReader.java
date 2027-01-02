@@ -69,7 +69,6 @@ public class H2ColumnReader extends ColumnReader {
 				column.setDefaultValue(getString(rs, "COLUMN_DEFAULT"));
 				String productDataType = getString(rs, "TYPE_NAME");
 				column.setLength(getLong(rs, "CHARACTER_MAXIMUM_LENGTH"));
-				column.setOctetLength(getLong(rs, "CHARACTER_OCTET_LENGTH"));
 				column.setScale(rs.getInt("NUMERIC_SCALE"));
 				column.setDataTypeName(productDataType);
 				column.setSequenceName(getString(rs, "SEQUENCE_NAME"));

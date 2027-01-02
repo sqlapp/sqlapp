@@ -10,9 +10,11 @@ partition tasks, and the first shared types. Phase 2 is implemented
 SQL, see the [index maintenance guide](../gradle-plugin/index-maintenance.md)
 and [Implementation notes](#index-implementation-notes). Phase 5 is implemented
 (2026-12-26): the `housekeeping` section with `RUN_RECORD_DELETE`, host-level
-`.maintenance.lock`, and `attentionRequired` summary output. The `statistics`
-section is still rejected as not supported yet. The rest of this document is
-not implemented.
+`.maintenance.lock`, and `attentionRequired` summary output. Phase 4 is
+implemented (2027-01-01): the `statistics` section for SQL Server and PostgreSQL, see the
+[statistics maintenance guide](../gradle-plugin/statistics-maintenance.md) and
+[Implementation notes](#statistics-implementation-notes). The rest of this
+document is not implemented.
 
 This specification combines the operational maintenance features of sqlapp into
 one workflow, `planMaintenance` / `applyMaintenance`, with one policy file. It
@@ -57,8 +59,8 @@ Agreed on 2026-12-26:
 |---|---|---|---|
 | Partitions | `partitions` | Partition DDL: create, detach, archive, drop, default-row move | Existing: PostgreSQL, MySQL, MariaDB, SQL Server, Oracle, SAP HANA, Db2, Informix, ClickHouse, Vertica |
 | Row purge | `rowPurge` | Chunked `DELETE` of expired rows | As specified in [row purge maintenance](row-purge-maintenance.md) |
-| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
-| Statistics | `statistics` | `UPDATE STATISTICS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later |
+| Indexes | `indexes` | `ALTER INDEX ... REORGANIZE` or `REBUILD` by fragmentation, or explicit whole-table rebuilds | SQL Server 2005+, PostgreSQL 10+, Db2 LUW 11.5+, Oracle 18c+, MySQL 5.7+ and MariaDB 10.5+ (explicit InnoDB rebuild) |
+| Statistics | `statistics` | `UPDATE STATISTICS`, `ANALYZE`, `DBMS_STATS` or `RUNSTATS` for statistics with many modifications | SQL Server 2008 R2 SP2, 2012 SP1 and later, PostgreSQL 10+, AlloyDB 15 to 17, EDB EPAS 14 to 17, Oracle 18c+, Db2 LUW 11.5+ |
 | Housekeeping | `housekeeping` | Deletes old sqlapp run records from the local run directory | Every database (local files only) |
 
 The kinds always run in this order in one apply:
@@ -378,6 +380,31 @@ use SHOW CREATE TABLE with the caller's SQL mode unchanged. Compressed case-mapp
 filename encodings are rejected explicitly. Other MySQL-derived products are
 not enabled. See [scope and permissions](../gradle-plugin/index-maintenance.md#mysql).
 
+### Db2
+
+Db2 LUW 11.5+ measures with `SYSPROC.REORGCHK_IX_STATS`, one call for each plan, instead of
+repeating its formulas. `F7` and `F8` become 0 with a cleanup, and a marked `F5` passes with a
+rebuild, so the largest of them always converges. `F5` counts only when it is marked: a healthy
+index that grows by page splits uses about 70% of its pages. Two additions to the shared
+applier serve Db2 and are available to every dialect: a statement that several indexes share
+runs once, and `IndexMaintenanceSupport.afterOperations` returns one closing statement for a
+table. Db2 needs the second because `REORG` does not update the statistics it is measured from,
+and `RUNSTATS` cannot be limited to one data partition. See the
+[public guide](../gradle-plugin/index-maintenance.md#db2).
+
+### Oracle
+
+Oracle 18c+ has no set-based, non-blocking fragmentation measure: `ANALYZE INDEX ... VALIDATE
+STRUCTURE` locks the table and handles one index. The dialect estimates the leaf density from
+`AVG_COL_LEN`, `NUM_ROWS`, `LEAF_BLOCKS`, `PCT_FREE` and `INI_TRANS`. On 26ai the estimate was
+within 1 point of the analyzed `PCT_USED` for most test indexes; short or `NULL`-rich keys differ
+more, because `AVG_COL_LEN` is rounded. Only a saving of at least half of the blocks counts, which
+also leaves room for this error. `REBUILD ONLINE` waits for open transactions without limit, so
+`IndexMaintenanceSupport.execute` receives the lock timeout and the dialect waits with a share lock
+first. An index partition is numbered by its object ID, because positions change when partitions are
+dropped. An explicit `strategy: REBUILD` no longer requires a measurement, in any dialect. See the
+[public guide](../gradle-plugin/index-maintenance.md#oracle).
+
 ### Index decision
 
 Thresholds are half-open, as in every other sqlapp range:
@@ -576,7 +603,7 @@ Phase 3 implements this section with these decisions and deviations:
   resumable rebuild gets 5 minutes more, because it pauses itself at
   `MAX_DURATION`.
 - **`maxDuration`.** The run budget starts when the apply starts and is used by
-  index maintenance only. No index operation starts after it.
+  index and statistics maintenance. No operation of these kinds starts after it.
 - **Offline rebuilds** leave `ONLINE` out, since `OFF` is the default and a
   single-partition rebuild before 2014 does not accept the option.
 - **Statuses that do not fail the run:** `NO_CHANGE`, `EXCLUDED`, `NOT_ALLOWED`,
@@ -593,7 +620,7 @@ A statistics object is updated when:
 
 - it has never been updated and its table has rows, or
 - `modification_counter >= max(minModifications, rows * modificationRatio)`, or
-- `maxAge` is set and `last_updated` is older than `maxAge`.
+- `maxAge` is set and `last_updated` is at least `maxAge` ago.
 
 There is no rule that skips the statistics of rebuilt indexes. The apply
 measures the statistics after the index step, so statistics that a rebuild
@@ -628,12 +655,12 @@ SELECT s.name AS schema_name, t.name AS table_name, st.name AS stats_name,
 FROM sys.tables t
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.stats st ON st.object_id = t.object_id
-CROSS APPLY sys.dm_db_stats_properties(st.object_id, st.stats_id) sp
+OUTER APPLY sys.dm_db_stats_properties(st.object_id, st.stats_id) sp
 WHERE t.is_ms_shipped = 0
 ```
 
 ```sql
-UPDATE STATISTICS [dbo].[orders] ([stats_name]) [WITH FULLSCAN | SAMPLE 20 PERCENT | RESAMPLE];
+UPDATE STATISTICS [dbo].[orders] [stats_name] [WITH FULLSCAN | SAMPLE 20 PERCENT | RESAMPLE [, NORECOMPUTE]];
 ```
 
 - `sys.dm_db_stats_properties` exists from SQL Server 2008 R2 SP2 and 2012 SP1.
@@ -643,6 +670,97 @@ UPDATE STATISTICS [dbo].[orders] ([stats_name]) [WITH FULLSCAN | SAMPLE 20 PERCE
   memory-optimized tables and incremental per-partition statistics are
   excluded and reported.
 - One statement runs per statistics object of a table, under the table lock.
+
+### Implementation notes {#statistics-implementation-notes}
+
+Phase 4 implements this section with these decisions and deviations:
+
+- **Unreadable is not never updated.** `sys.dm_db_stats_properties` returns no
+  row when the user lacks `SELECT`, and a row of `NULL` for statistics that were
+  never updated. `OUTER APPLY` keeps both, and the first is a `NOT_MEASURED`
+  error instead of a silent gap.
+- **`NORECOMPUTE` is kept.** `UPDATE STATISTICS` without it turns automatic
+  updates on again, so statistics with `no_recompute = 1` are updated with it.
+- **More exclusions.** Statistics of columnstore, disabled and hypothetical
+  indexes, external tables, and tables whose clustered index is disabled.
+- **Locks only where needed.** The apply measures all tables in one pass (1000
+  tables per statement) and locks and measures again only the tables with stale
+  statistics.
+- **Approval** covers the statistics to update and the `sample` setting. A
+  changed `sample` makes the policy `NOT_APPROVED`.
+- **Ages** are computed by the server, because `last_updated` has no time zone.
+- **SQL** comes from the `SqlType.ANALYZE` factory of the dialect.
+- **Statuses** are those of index maintenance without `NOT_ALLOWED`. Records are
+  `statistics-<object id>.json`, plus a `statistics` section in `run.json`.
+- **`maxDuration`** applies to statistics as well as to indexes.
+
+### Statistics on PostgreSQL
+
+PostgreSQL 10+ is implemented (2027-01-01) with these decisions:
+
+- **One item per table**, because `ANALYZE` updates all statistics of a table.
+  The name of the statistics is `null`, and the key is `schema.table`.
+- **The partitioned table is an item** from PostgreSQL 14, because autovacuum
+  never analyzes it. The server counts no modifications for it, so they are the
+  difference between `reltuples` of the partitions and its own, plus
+  `n_mod_since_analyze` of the partitions.
+- **No `ANALYZE ONLY`** on PostgreSQL 18. It would leave the counters of the
+  partitions as they are, and the partitioned table would be stale on every run.
+- **`StatisticsMaintenanceSupport.covers`** tells the applier that the statement
+  of the partitioned table also analyzed a partition, so it runs once.
+- **`StatisticsMaintenanceSupport.sampleProblem`** rejects a `sample` that the
+  database does not have, instead of ignoring it.
+- **Permissions are checked first**, because `ANALYZE` without permission
+  succeeds with a warning.
+
+See the [public guide](../gradle-plugin/statistics-maintenance.md#postgresql).
+
+### Statistics on Oracle
+
+Oracle 18c+ is implemented (2027-01-02) with these decisions:
+
+- **A table and each of its partitions are items.** The table statement uses the
+  preferences of the table and covers the partitions; a partition alone is gathered
+  with `granularity => 'PARTITION'`, which does not read the other partitions.
+- **Modifications come from `*_TAB_MODIFICATIONS` without a flush**, which needs
+  `ANALYZE ANY`. On 18c and 23ai the views show counts that are still in memory, but
+  for the lowest level only, so the sum of the partitions is used when it is higher
+  than the count of the table. Partition counts older than the statistics of the
+  table are left out of that sum; otherwise a locked partition would keep the table
+  stale forever.
+- **Tables of other users need `DBA_TAB_MODIFICATIONS`.** `ALL_TAB_MODIFICATIONS`
+  leaves them out without an error, which would look like no modifications: on 23ai
+  even with `ANALYZE ANY`, on 18c for partitioned tables with `SELECT` only.
+- **The number of rows can be unknown** (`tableRows` is -1, `null` in the plan): no
+  statistics, no counts, but a segment, as after `DELETE_TABLE_STATS`. Such a table is
+  gathered. Without a segment it is empty and left alone, because statistics of an
+  empty table mislead the optimizer after the first load.
+
+See the [public guide](../gradle-plugin/statistics-maintenance.md#oracle).
+
+### Statistics on Db2
+
+Db2 LUW 11.5+ is implemented (2027-01-02) with these decisions:
+
+- **One item per table**, because `RUNSTATS` cannot be limited to a data partition.
+  The counts of the data partitions are added.
+- **Modifications come from `STATS_ROWS_MODIFIED` of `MON_GET_TABLE`.** It survives a
+  deactivation, rounded, but the function returns no row for a data partition that was
+  not accessed since the activation. A missing row must not be read as no modifications:
+  after a night job connects to an idle database, that would be every table.
+- **Tables without a row are opened** with `TABLESAMPLE SYSTEM(0.0001)`, which reads
+  a few pages of every data partition. `ADMIN_GET_TAB_INFO`, `REORGCHK_TB_STATS` and
+  `ADMIN_GET_TAB_DICTIONARY_INFO` open no table, so this is one statement for each such
+  table, an exception to set-based reading. A table that stays incomplete is
+  `NOT_MEASURED`.
+- **A count of -1** follows `TRUNCATE` and `LOAD REPLACE`. The old number of rows says
+  nothing about the new one, so `modifications` -1 (`null` in the plan) is always stale.
+- **The number of rows now is not known** after changes, because Db2 counts inserts and
+  deletes together.
+- **The server checks the permission to apply**, which can come from an operating system
+  group that SQL cannot see.
+
+See the [public guide](../gradle-plugin/statistics-maintenance.md#db2).
 
 ## Housekeeping
 
@@ -766,12 +884,13 @@ These are incompatible changes, allowed before 1.0 and to be listed in
    handling. Implemented (2026-12-25); see
    [Implementation notes](#index-implementation-notes).
 4. **SQL Server statistics maintenance**, measured after the index step so that
-   statistics already updated by a rebuild are not updated twice.
+   statistics already updated by a rebuild are not updated twice. Implemented
+   (2027-01-01); see [Implementation notes](#statistics-implementation-notes).
 5. **Housekeeping** of run records.
 6. **More databases** for indexes and statistics: PostgreSQL (`ANALYZE`,
    `REINDEX ... CONCURRENTLY` from 12, fragmentation through the `pgstattuple`
-   extension; indexes implemented 2026-12-26), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
-   `RUNSTATS`), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`).
+   extension; implemented 2026-12-26 for indexes and 2027-01-01 for statistics), Db2 (`REORG INDEXES ... CLEANUP` or full `REORG INDEXES`,
+   `RUNSTATS`; implemented 2027-01-01 for indexes and 2027-01-02 for statistics), Oracle (`COALESCE` or `REBUILD ONLINE`, `DBMS_STATS`; implemented 2027-01-02).
 
 Phases 2 and 3 do not depend on each other after phase 1.
 

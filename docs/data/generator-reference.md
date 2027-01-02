@@ -67,6 +67,8 @@ A configuration file (`*.yaml`, `*.yml`, `*.json`, `*.toml`, `*.xlsx`) maps to
 | `name` | Literal target table name | Dots are not split into schema qualifiers. |
 | `randomSeed` | Deterministic seed (`Long`) | Optional; command `randomSeed` overrides this value. |
 | `baseTime` | Fixed `LocalDateTime` (`"2026-01-02T03:04:00"`) | Optional; exposed as `_baseTime`. Command `baseTime` overrides this value. |
+| `locale` | Language tag such as `ja-JP` for column generators | Optional; defaults to the command `dataLocale`. |
+| `filter` | Restricts realistic test data, such as `address.region: [東京都]` ([guide](realistic-test-data.md#use-only-some-of-the-data)) | Optional; defaults to the command `dataFilter`. |
 | `dataSourceExpression` | MVEL expression returning an `Iterable` | Typically `iterator(100)`. Runs **per row** returned by `startValueSql`. |
 | `columnMappingExpression` | MVEL expression returning a `Map` or `null` | Maps each item of `dataSourceExpression` onto the generated row. |
 | `startValueSql` | SQL producing seed/parent rows | One row gives `N` generated rows for `iterator(N)`. |
@@ -88,6 +90,7 @@ A configuration file (`*.yaml`, `*.yml`, `*.json`, `*.toml`, `*.xlsx`) maps to
 | `name` | Column name. |
 | `dataType` | Canonical sqlapp `DataType` name. |
 | `lookupGroup` | References one key in `queries` or `files` (must be unambiguous). |
+| `generator` | Realistic value such as `person.fullName`; needs `sqlapp-testdata` ([guide](realistic-test-data.md)). |
 | `minValue` | MVEL expression for the initial/lower bound. |
 | `maxValue` | MVEL expression for the **exclusive** upper bound (`min <= x < max`). Reaching `maxValue` wraps around to `minValue` (or the first generated value). |
 | `nextValue` | MVEL expression evaluated for each generated row. |
@@ -100,9 +103,10 @@ A configuration file (`*.yaml`, `*.yml`, `*.json`, `*.toml`, `*.xlsx`) maps to
 **Value precedence** (highest to lowest):
 
 1. `lookupGroup` (Query or File lookup)
-2. `values` (cyclic candidate list)
-3. `nextValue` (MVEL expression, wrapped at `maxValue` when set)
-4. `startValueSql` / `minValue` carried as-is
+2. `generator` (realistic test data)
+3. `values` (cyclic candidate list)
+4. `nextValue` (MVEL expression, wrapped at `maxValue` when set)
+5. `startValueSql` / `minValue` carried as-is
 
 `formatExpression` runs after value generation. `columnMappingExpression` (at the
 table level) is merged onto the row after generation.
@@ -175,6 +179,8 @@ Registered automatically from `GeneratorMvelUtils` and `MvelUtils`:
 | `minimal` | `GenerateDataConfigCommand` / `GenerateDataConfigTask` | `false` | `true` omits sample dummy lookups (`Group1`, `FileGroup1`) and boilerplate SQL (`insertSql`, `startCountSql`, `finishCountSql`). |
 | `randomSeed` | `GenerateDataInsertCommand` / `GenerateDataTask` | `null` | Deterministic seed for lookups and built-in random helpers. |
 | `baseTime` | `GenerateDataInsertCommand` / `GenerateDataTask` | `null` | Fixed `LocalDateTime` exposed as `_baseTime`. |
+| `dataLocale` | All generator commands and tasks | `null` | Language tag of realistic test data; the JVM default locale when omitted. |
+| `dataFilter` | `GenerateDataInsertCommand` / `GenerateDataTask`, file and Tree JSONL output | `null` | Restricts realistic test data in configurations without `filter`. |
 | `countRowsBeforeInsert` | `GenerateDataInsertCommand` / `GenerateDataTask` | `true` | `false` skips pre-counting sources for faster start on large inputs. |
 | `insertMethod` | `GenerateDataInsertCommand` / `GenerateDataTask` | `JDBC_BATCH` | `JDBC_BATCH`, `AUTO`, or `NATIVE`. |
 | `dmlBatchSize` / `batchesPerCommit` | `GenerateDataInsertCommand` / `GenerateDataTask` | `500` / `Long.MAX_VALUE` | Batch and intermediate commit cadence. |

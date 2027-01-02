@@ -195,6 +195,41 @@ privileges. Extension configuration-table data is not part of metadata export.
 Dedicated HTML object pages and a portable shared object model remain separate
 work; the payload remains accessible through the Schema specifics.
 
+## Operators
+
+Operators use the shared `Operator` model, not `PostgresSchemaObject`. The reader
+keeps prefix and postfix operators, the element type of array arguments
+(`int4[]`), the schemas of the function, commutator and negator, and the HASHES
+and MERGES flags. The CREATE factory emits `CREATE OPERATOR` without `OR REPLACE`,
+which PostgreSQL does not have, so creating an operator that exists fails. The
+DROP factory names both argument types and uses `NONE` for a missing one.
+
+Operator classes use the shared `OperatorClass` model. Its data type is the input
+type of the class. Three values without a model property are in `specifics`:
+
+| Key | Owner | Value |
+| --- | --- | --- |
+| `STORAGE_TYPE` | Class | Type stored in the index, when it is not the input type |
+| `INDEX_METHOD` | Class | Index method that `IndexType` does not have, such as `spgist` |
+| `MEMBER_TYPES` | Operator or function member | The two types of the member, when they are not the input type |
+
+PostgreSQL 14 and later bind some members to the operator family and not to the
+class. The reader takes such a member when the family has no other class, or when
+both types of the member are the input type.
+
+Limits: operator families are not modeled. A class is created without `FAMILY`,
+so it gets a family with its own name; members that belong only to a family shared
+by several classes are not read. `FOR ORDER BY` operators are read without their
+sort family, and the server rejects the generated `CREATE OPERATOR CLASS`.
+`DROP OPERATOR CLASS` leaves the family. Before the class is created again under
+the same name, drop that family with `DROP OPERATOR FAMILY` if it still has
+members.
+
+`PostgresOperatorRoundTripDockerTest` reads operators and operator classes (btree,
+hash, GIN, GiST and SP-GiST), restores them from XML, drops and creates them, and
+compares the server catalogs on PostgreSQL 10.23 and 18.4.
+`YugabyteOperatorTest` runs the same checks on YugabyteDB 2026.1.2.0.
+
 ## Native partitions
 
 A partition (a table with a `PartitionParent`) is created with

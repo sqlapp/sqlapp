@@ -363,12 +363,11 @@ final class NamedTypeReferences {
 		// Check non-canonical properties advisory for TYPE_NAME bindings
 		if (effectiveSemantics == DomainReferenceSemantics.TYPE_NAME) {
 			final DataType canonicalType = canonicalDataType(identity.kind());
-			if (column.getDataType() != canonicalType || column.getLength() != null || column.getOctetLength() != null
-					|| column.getScale() != null) {
+			if (column.getDataType() != canonicalType || column.getLength() != null || column.getScale() != null) {
 				diagnostics.add(new NamedTypeReferenceDiagnostic(Severity.INFO, Code.NONCANONICAL_PROPERTIES, ownerPath,
 						identity.kind(), identity.writtenSchemaName(), targetSchema.getName(), identity.name(),
 						"Column has noncanonical physical properties for a TYPE_NAME binding (canonical dataType="
-								+ canonicalType + ", length/octetLength/scale=null)",
+								+ canonicalType + ", length/scale=null)",
 						List.of()));
 			}
 		}
@@ -443,7 +442,7 @@ final class NamedTypeReferences {
 
 	/**
 	 * Returns true if both columns hold valid TYPE_NAME bindings so that semantic
-	 * comparison projects DATA_TYPE/LENGTH/OCTET_LENGTH/SCALE canonically and
+	 * comparison projects DATA_TYPE/LENGTH/SCALE canonically and
 	 * excludes DATA_TYPE_NAME.
 	 */
 	static boolean usesCanonicalTypeNameProjection(final AbstractColumn<?> a, final AbstractColumn<?> b) {

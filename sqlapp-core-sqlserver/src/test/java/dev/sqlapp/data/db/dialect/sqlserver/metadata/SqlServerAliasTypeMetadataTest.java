@@ -36,7 +36,6 @@ class SqlServerAliasTypeMetadataTest {
 	void preservesNativePrecisionAndUnicodeLengths() throws Exception {
 		var numeric=read("decimal",13,21,4);assertEquals(21L,numeric.getLength());assertEquals(4,numeric.getScale());
 		assertEquals(21L,read("nvarchar",42,0,0).getLength());
-		assertEquals(42L,read("nvarchar",42,0,0).getOctetLength());
 		assertEquals(53L,read("float",8,53,0).getLength());
 		for(String type:new String[]{"time","datetime2","datetimeoffset"})
 			for(int precision:new int[]{0,3,7}) {

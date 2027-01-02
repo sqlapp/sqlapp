@@ -15,6 +15,7 @@ import dev.sqlapp.data.schemas.Table;
 public class SqlServerAnalyzeTableFactory extends AbstractAnalyzeTableFactory<SqlServerSqlBuilder> {
 	private List<String> statisticsNames = List.of();
 	private Sampling sampling = Sampling.serverDefault();
+	private boolean noRecompute;
 
 	/** Empty means all existing table statistics. Names are raw, not prequoted. */
 	public List<String> getStatisticsNames() { return statisticsNames; }
@@ -34,6 +35,14 @@ public class SqlServerAnalyzeTableFactory extends AbstractAnalyzeTableFactory<Sq
 	public void setSampling(Sampling sampling) {
 		this.sampling = Objects.requireNonNull(sampling, "sampling");
 	}
+
+	public boolean isNoRecompute() { return noRecompute; }
+
+	/**
+	 * Adds NORECOMPUTE, which keeps the server from updating the statistics by
+	 * itself. An update without it turns automatic updates on again.
+	 */
+	public void setNoRecompute(boolean noRecompute) { this.noRecompute = noRecompute; }
 
 	@Override
 	public List<SqlOperation> createSql(Table table) {
@@ -69,6 +78,9 @@ public class SqlServerAnalyzeTableFactory extends AbstractAnalyzeTableFactory<Sq
 		case RESAMPLE -> builder._add(" WITH RESAMPLE");
 		case SAMPLE_PERCENT -> builder._add(" WITH SAMPLE ")._add(sampling.amount().toString())._add(" PERCENT");
 		case SAMPLE_ROWS -> builder._add(" WITH SAMPLE ")._add(sampling.amount().toString())._add(" ROWS");
+		}
+		if (noRecompute) {
+			builder._add(sampling.mode() == SamplingMode.DEFAULT ? " WITH NORECOMPUTE" : ", NORECOMPUTE");
 		}
 	}
 

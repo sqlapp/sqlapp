@@ -90,6 +90,20 @@ public final class OperatorClass extends AbstractSchemaObject<OperatorClass>
 		return () -> new OperatorClass();
 	}
 
+	/**
+	 * An operator class has no array dimension, so an array type keeps its whole
+	 * name, for example {@code int4[]}.
+	 */
+	@Override
+	public OperatorClass setDataTypeName(String dataTypeName) {
+		if (dataTypeName != null && dataTypeName.endsWith("[]")) {
+			setDataType(DataType.ARRAY);
+			setDataTypeNameInternal(dataTypeName);
+			return this;
+		}
+		return DataTypeProperties.super.setDataTypeName(dataTypeName);
+	}
+
 	protected void setDataTypeNameInternal(String dataTypeName) {
 		this.dataTypeName = dataTypeName;
 	}

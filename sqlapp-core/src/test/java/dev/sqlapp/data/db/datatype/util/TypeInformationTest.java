@@ -173,17 +173,6 @@ class TypeInformationTest {
 	}
 
 	@Test
-	void testOctetLength() {
-		// AbstractColumn
-		Column column = new Column();
-		TypeInformation typeInfomation = new TypeInformation();
-		assertNull(column.getOctetLength());
-		typeInfomation.setOctetLength(12);
-		typeInfomation.set(column);
-		assertEquals(12L, column.getOctetLength());
-	}
-
-	@Test
 	void testScale() {
 		// AbstractColumn
 		Column column = new Column();

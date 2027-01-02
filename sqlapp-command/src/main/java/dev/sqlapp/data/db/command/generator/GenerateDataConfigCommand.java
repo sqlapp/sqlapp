@@ -151,7 +151,9 @@ public class GenerateDataConfigCommand extends AbstractTableCommand implements T
 		} catch (Exception e) {
 			throw new RuntimeException(e);
 		}
-		if (tables.isEmpty()) {
+		// Schema XML contains every table; a database was already read with the filters.
+		final List<Table> selected = filterTables(tables);
+		if (selected.isEmpty()) {
 			info("No table found. includeSchemas=" + Arrays.toString(this.getIncludeSchemas()) + ", excludeSchemas="
 					+ Arrays.toString(this.getExcludeSchemas()) + ", includeTables="
 					+ Arrays.toString(this.getIncludeTables()) + ", excludeTables="
@@ -170,7 +172,7 @@ public class GenerateDataConfigCommand extends AbstractTableCommand implements T
 		// configuration file, so their file names are qualified with the schema name.
 		final Map<String, Long> nameCounts = tables.stream()
 				.collect(Collectors.groupingBy(t -> t.getName().toUpperCase(Locale.ROOT), Collectors.counting()));
-		for (Table table : tables) {
+		for (Table table : selected) {
 			final boolean duplicated = nameCounts.get(table.getName().toUpperCase(Locale.ROOT)) > 1;
 			final String baseName = duplicated && !CommonUtils.isBlank(table.getSchemaName())
 					? table.getSchemaName() + "." + table.getName()
@@ -244,6 +246,19 @@ public class GenerateDataConfigCommand extends AbstractTableCommand implements T
 	@Override
 	public void setRowAmplificationFactor(Function<Table, Integer> value) {
 		this.getGeneratorConfigFactory().setRowAmplificationFactor(value);
+	}
+
+	public String getDataLocale() {
+		return this.getGeneratorConfigFactory().getDataLocale();
+	}
+
+	/**
+	 * Language tag, such as ja-JP, of the test data that templates suggest. Null uses
+	 * the JVM default locale. It is unrelated to {@code locale}, the language of the
+	 * labels in Excel templates.
+	 */
+	public void setDataLocale(String dataLocale) {
+		this.getGeneratorConfigFactory().setDataLocale(dataLocale);
 	}
 
 	public boolean isMinimal() {

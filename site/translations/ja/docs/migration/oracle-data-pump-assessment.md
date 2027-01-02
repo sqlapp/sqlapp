@@ -79,7 +79,7 @@ tasks.named('assessMigration') {
 
 各所有者は、選択されたテーブル、一致したテーブル、欠落しているテーブル、モデル化された列とデータベース文字列、欠落または曖昧な列、スキャン候補、成功したスキャン、および失敗したスキャンの数を含む `oracle.charset.online-coverage` 結果も受け取ります。選択したテーブルが `ALL_TABLES` に表示されない場合は、`oracle.charset.source-table-missing` 警告が生成されます。識別子の正確なスペルが推奨されます。それ以外の場合は、引用符で囲まれていない通常の Oracle 名に対して、大文字と小文字を区別しない一意の一致が受け入れられます。大文字と小文字を区別して複数の一致を行うと、`oracle.charset.source-table-ambiguous` が生成され、スキャンされません。これらの結果を使用して、レポートが意図した Schema XML 範囲をカバーしていることを確認します。コマンドが成功しただけでは、すべてのデータ列がスキャンされたことを意味しません。
 
-接続された文字列メタデータにないモデル化された文字列は、`oracle.charset.source-column-missing` を生成します。これは、ライブ タイプが文字タイプではなくなった列もキャッチします。大文字と小文字を区別しない一意でない一致では、`oracle.charset.source-column-ambiguous` が生成されます。モデル化された BYTE/CHAR セマンティクスがライブ `CHAR_USED` と一致しない場合、レポートには `oracle.charset.source-semantics-mismatch` が追加され、オンライン カバレッジの不一致数が含まれます。モデル化された `length`/`octetLength` とライブ `CHAR_LENGTH`/`DATA_LENGTH` の違いにより、`oracle.charset.source-length-mismatch` が生成されます。欠落しているモデル値は、不一致ではなく不明として扱われます。データベース文字タイプと各国語文字タイプ、または境界付きタイプと LOB/LONG タイプの間の違いにより、適用される文字セットまたは移行処理が変わるため、`oracle.charset.source-character-type-mismatch` が生成されます。
+接続された文字列メタデータにないモデル化された文字列は、`oracle.charset.source-column-missing` を生成します。これは、ライブ タイプが文字タイプではなくなった列もキャッチします。大文字と小文字を区別しない一意でない一致では、`oracle.charset.source-column-ambiguous` が生成されます。モデル化された BYTE/CHAR セマンティクスがライブ `CHAR_USED` と一致しない場合、レポートには `oracle.charset.source-semantics-mismatch` が追加され、オンライン カバレッジの不一致数が含まれます。モデル化された `length` とライブ `CHAR_LENGTH` の違いにより、`oracle.charset.source-length-mismatch` が生成され、ライブ `DATA_LENGTH` も報告されます。欠落しているモデル値は、不一致ではなく不明として扱われます。データベース文字タイプと各国語文字タイプ、または境界付きタイプと LOB/LONG タイプの間の違いにより、適用される文字セットまたは移行処理が変わるため、`oracle.charset.source-character-type-mismatch` が生成されます。
 
 Schema XML またはキャプチャされた Catalog 設定で、接続されたデータベースの `NLS_CHARACTERSET` とは異なるソース文字セットが指定されている場合、レポートには `oracle.charset.source-mismatch` 警告が追加されます。ソース ID が確認されるまで、これを古いスナップショットまたは間違った DataSource として扱ってください。
 
@@ -103,7 +103,7 @@ Schema XML またはキャプチャされた Catalog 設定で、接続された
 
 列の検出結果では、カタログ、スキーマ、テーブル、列が個別の ID フィールドとして保持されます。モデルのセマンティクスは親メタデータから継承される場合があります。修正する前に、実際の列 `CHAR_USED` と照合して DDL をインポートしてください。継承された NLS デフォルトは、既存の列がどのように作成されたかを証明するものではありません。 Oracle `UTF8` は、`AL32UTF8` のエイリアスとして扱われません。
 
-これらはメタデータのチェックです。行や元のバイトのスキャン、置換文字の検出、固定拡張乗数の計算、オーバーフロー数や必要な幅の報告は行いません。ソース `octetLength` は宛先制限であるとは想定されません。インデックス キーの長さ、バイト指向の SQL/PLSQL、クライアント バッファー、および無効なソース バイトは、明示的な検証項目のままです。 DDL または Schema データは変換されません。
+これらはメタデータのチェックです。行や元のバイトのスキャン、置換文字の検出、固定拡張乗数の計算、オーバーフロー数や必要な幅の報告は行いません。インデックス キーの長さ、バイト指向の SQL/PLSQL、クライアント バッファー、および無効なソース バイトは、明示的な検証項目のままです。 DDL または Schema データは変換されません。
 
 ### ソースクエリと権限 {#source-queries-and-privileges}
 

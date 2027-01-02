@@ -208,7 +208,7 @@ class TiDbCompatibilityTest {
 					assertNotNull(expression, read.getIndexes().toString());
 					assertTrue(expression.getColumns().getFirst().getName().toLowerCase().contains("lower"),
 							expression.getColumns().toString());
-					assertFalse(read.getIndexes().get("ix_hidden").isEnabled(), "INVISIBLE index");
+					assertFalse(read.getIndexes().get("ix_hidden").isVisible(), "INVISIBLE index");
 					assertEquals(5L, read.getIndexes().get("ix_code_prefix").getColumns().getFirst().getLength());
 					var childRead = schema.getTables().get(child);
 					assertEquals("NONCLUSTERED",
@@ -253,7 +253,7 @@ class TiDbCompatibilityTest {
 					assertNotNull(copy.getConstraints().get("ck_amount_r"), copy.getConstraints().toString());
 					assertNotNull(copy.getConstraints().get("uq_code_r"), copy.getConstraints().toString());
 					assertEquals(read.getIndexes().size(), copy.getIndexes().size(), copy.getIndexes().toString());
-					assertFalse(copy.getIndexes().get("ix_hidden_r").isEnabled());
+					assertFalse(copy.getIndexes().get("ix_hidden_r").isVisible());
 					assertEquals("NONCLUSTERED", reread.getTables().get(childCopy).getConstraints()
 							.getPrimaryKeyConstraint().getSpecifics().get(TiDB.CLUSTERED));
 					assertNotNull(reread.getTables().get(childCopy).getConstraints().get("fk_parent_r"));

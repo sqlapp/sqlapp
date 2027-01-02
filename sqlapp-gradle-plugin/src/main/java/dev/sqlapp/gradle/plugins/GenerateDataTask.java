@@ -63,6 +63,16 @@ public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDat
 	@org.gradle.api.tasks.Optional
 	public abstract org.gradle.api.provider.Property<String> getBaseTime();
 
+	/** Language tag, such as ja-JP, of generated names, addresses and similar data. */
+	@org.gradle.api.tasks.Input
+	@org.gradle.api.tasks.Optional
+	public abstract org.gradle.api.provider.Property<String> getDataLocale();
+
+	/** Accepted values by generator name, such as address.region, for all tables. */
+	@org.gradle.api.tasks.Input
+	@org.gradle.api.tasks.Optional
+	public abstract org.gradle.api.provider.MapProperty<String, java.util.List<String>> getDataFilter();
+
 	/** Keep exact progress by default; false avoids count-only source scans. */
 	@org.gradle.api.tasks.Input
 	public abstract org.gradle.api.provider.Property<Boolean> getCountRowsBeforeInsert();
@@ -171,6 +181,10 @@ public abstract class GenerateDataTask extends AbstractDirectoryTask<GenerateDat
 			command.setInsertMethod(getInsertMethod().get());
 		}
 		command.setRandomSeed(getRandomSeed().getOrNull());
+		command.setDataLocale(getDataLocale().getOrNull());
+		if (!getDataFilter().getOrElse(java.util.Map.of()).isEmpty()) {
+			command.setDataFilter(getDataFilter().get());
+		}
 		if (getBaseTime().isPresent()) {
 			command.setBaseTime(java.time.LocalDateTime.parse(getBaseTime().get()));
 		}

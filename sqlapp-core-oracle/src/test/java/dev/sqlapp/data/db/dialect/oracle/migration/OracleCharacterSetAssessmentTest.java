@@ -25,7 +25,7 @@ class OracleCharacterSetAssessmentTest {
 
 	private Column column(final Schema schema, final String table, final DataType type,
 			final CharacterSemantics semantics) {
-		final var result = new Column("C.with.dot").setDataType(type).setLength(20).setOctetLength(20)
+		final var result = new Column("C.with.dot").setDataType(type).setLength(20)
 				.setCharacterSemantics(semantics);
 		final var owner = new Table(table);
 		owner.getColumns().add(result);

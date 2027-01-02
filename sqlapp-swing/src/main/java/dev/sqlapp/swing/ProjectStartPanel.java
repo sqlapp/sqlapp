@@ -1,0 +1,169 @@
+/* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
+package dev.sqlapp.swing;
+
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.GridLayout;
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JTextArea;
+import javax.swing.JToggleButton;
+
+/** Task-oriented navigation; never opens files, connects or executes jobs. */
+final class ProjectStartPanel extends JPanel {
+	private static final long serialVersionUID = 1L;
+
+	enum Destination {
+		DATA, FILE, MDB, COMPARE, REPORTS, SCHEMA_PLAN, TEST_DATA, SQL_EDITOR, JOB_EDITOR, DRIVERS, LEGACY_DATA
+	}
+
+	final Map<Destination, JButton> buttons = new EnumMap<>(Destination.class);
+	/** Opens a window of its own; the application adds the action. */
+	final JButton designer = new JButton("Open Schema designer");
+	final JToggleButton more = new JToggleButton("More tools");
+	final JPanel tools = new JPanel(new GridLayout(0, 2, 8, 4));
+
+	ProjectStartPanel(final JPanel project, final Consumer<Destination> navigate) {
+		super(new BorderLayout());
+		Objects.requireNonNull(navigate);
+		final var content = new Content();
+		content.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
+		final var heading = new JPanel(new BorderLayout(0, 16));
+		final var title = new JLabel("Design, change and fill the database of your project");
+		title.setFont(title.getFont().deriveFont(Font.BOLD, 24f));
+		heading.add(title, BorderLayout.NORTH);
+		heading.add(project, BorderLayout.CENTER);
+		content.add(heading, BorderLayout.NORTH);
+		final var cards = new JPanel(new GridLayout(2, 1, 0, 12));
+		cards.add(card("Open a Schema file",
+				"Show one Schema XML file as an ER diagram and edit it, with or without a project.\n"
+						+ "The designer opens in its own window. It does not connect to a database.",
+				designer));
+		cards.add(card("Transfer data between databases",
+				"Copy schemas and rows directly, by a file package, or from an Access MDB / ACCDB file.\n"
+						+ "No project and no YAML preparation is needed. Review the target before importing.",
+				button(Destination.DATA, "Direct JDBC", navigate), button(Destination.FILE, "File package", navigate),
+				button(Destination.MDB, "Access file", navigate)));
+		// Keeps the cards at their height in a tall window.
+		final var top = new JPanel(new BorderLayout());
+		top.add(cards, BorderLayout.NORTH);
+		content.add(top, BorderLayout.CENTER);
+		tools.add(button(Destination.COMPARE, "Compare Schema definitions", navigate));
+		tools.add(button(Destination.SCHEMA_PLAN, "Review / apply SQL migrations", navigate));
+		tools.add(button(Destination.TEST_DATA, "Test data", navigate));
+		tools.add(button(Destination.REPORTS, "Saved reports", navigate));
+		tools.add(button(Destination.SQL_EDITOR, "SQL editor", navigate));
+		tools.add(button(Destination.JOB_EDITOR, "Job YAML editor", navigate));
+		tools.add(button(Destination.DRIVERS, "JDBC drivers", navigate));
+		tools.add(button(Destination.LEGACY_DATA, "Advanced Data Job", navigate));
+		tools.setVisible(false);
+		more.addActionListener(event -> {
+			tools.setVisible(more.isSelected());
+			more.setText(more.isSelected() ? "Fewer tools" : "More tools");
+			content.revalidate();
+		});
+		final var extra = new JPanel(new BorderLayout(0, 8));
+		final var toggle = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+		toggle.add(more);
+		extra.add(toggle, BorderLayout.NORTH);
+		extra.add(tools, BorderLayout.CENTER);
+		extra.add(new JLabel(
+				"Opening a tool keeps existing inputs and unsaved edits. Connections and execution remain explicit."),
+				BorderLayout.SOUTH);
+		content.add(extra, BorderLayout.SOUTH);
+		final var scroll = new JScrollPane(content);
+		scroll.setBorder(BorderFactory.createEmptyBorder());
+		scroll.getVerticalScrollBar().setUnitIncrement(16);
+		add(scroll, BorderLayout.CENTER);
+	}
+
+	private static final class Content extends JPanel implements javax.swing.Scrollable {
+		private static final long serialVersionUID = 1L;
+
+		Content() {
+			super(new BorderLayout(12, 16));
+		}
+
+		@Override
+		public java.awt.Dimension getPreferredScrollableViewportSize() {
+			return getPreferredSize();
+		}
+
+		@Override
+		public int getScrollableUnitIncrement(java.awt.Rectangle visible, int orientation, int direction) {
+			return 16;
+		}
+
+		@Override
+		public int getScrollableBlockIncrement(java.awt.Rectangle visible, int orientation, int direction) {
+			return Math.max(16,
+					(orientation == javax.swing.SwingConstants.VERTICAL ? visible.height : visible.width) - 16);
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportWidth() {
+			return true;
+		}
+
+		@Override
+		public boolean getScrollableTracksViewportHeight() {
+			return getParent() instanceof javax.swing.JViewport viewport
+					&& viewport.getHeight() > getPreferredSize().height;
+		}
+	}
+
+	private JButton button(Destination destination, String text, Consumer<Destination> navigate) {
+		final var button = new JButton(text);
+		button.addActionListener(event -> navigate.accept(destination));
+		buttons.put(destination, button);
+		return button;
+	}
+
+	private JPanel card(String title, String description, JButton... buttons) {
+		final var card = new JPanel(new BorderLayout(16, 8));
+		card.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEtchedBorder(),
+				BorderFactory.createEmptyBorder(16, 16, 16, 16)));
+		final var label = new JLabel(title);
+		label.setFont(label.getFont().deriveFont(Font.BOLD, 17f));
+		card.add(label, BorderLayout.NORTH);
+		final var text = new JTextArea(description, 3, 48);
+		text.setFont(label.getFont().deriveFont(Font.PLAIN, 13f));
+		text.setEditable(false);
+		text.setLineWrap(true);
+		text.setWrapStyleWord(true);
+		text.setOpaque(false);
+		text.setFocusable(false);
+		card.add(text, BorderLayout.CENTER);
+		final var actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+		for (final var button : buttons)
+			actions.add(button);
+		card.add(actions, BorderLayout.EAST);
+		return card;
+	}
+
+	static ProjectStartPanel install(JTabbedPane tabs, JPanel project,
+			Map<Destination, ? extends Component> destinations) {
+		final var targets = new EnumMap<Destination, Component>(Destination.class);
+		for (var destination : Destination.values()) {
+			final var target = destinations.get(destination);
+			if (target == null || !NestedTabs.contains(tabs, target))
+				throw new IllegalArgumentException("Missing tool tab for " + destination);
+			targets.put(destination, target);
+		}
+		final var start = new ProjectStartPanel(project,
+				destination -> NestedTabs.select(tabs, targets.get(destination)));
+		tabs.insertTab("Project", null, start, "Open a project or choose a task", 0);
+		tabs.setSelectedComponent(start);
+		return start;
+	}
+}

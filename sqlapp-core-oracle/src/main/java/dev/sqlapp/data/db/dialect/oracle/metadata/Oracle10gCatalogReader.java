@@ -38,4 +38,9 @@ public class Oracle10gCatalogReader extends OracleCatalogReader {
 	protected SchemaReader newSchemaReader() {
 		return new Oracle10gSchemaReader(this.getDialect());
 	}
+
+	@Override
+	protected dev.sqlapp.data.db.metadata.RoutinePrivilegeReader newRoutinePrivilegeReader() {
+		return new OracleRoutinePrivilegeReader(getDialect());
+	}
 }

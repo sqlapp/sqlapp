@@ -144,8 +144,6 @@ public final class Domain extends AbstractColumn<Domain>
 		// including types whose ordinary columns do not serialize a size.
 		if (getDataType() != null && !getDataType().isFixedSize() && !getDataType().isInterval()) {
 			stax.writeAttribute(SchemaProperties.LENGTH.getLabel(), getLength());
-			if (!java.util.Objects.equals(getLength(), getOctetLength()))
-				stax.writeAttribute(SchemaProperties.OCTET_LENGTH.getLabel(), getOctetLength());
 		}
 		stax.writeAttribute(SchemaProperties.CHECK.getLabel(), this.getCheck());
 		stax.writeAttribute(SchemaProperties.ON_UPDATE.getLabel(), this.getOnUpdate());

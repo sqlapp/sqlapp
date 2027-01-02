@@ -28,6 +28,7 @@ import dev.sqlapp.data.schemas.Schema;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.data.schemas.viewpoint.SchemaViewpoint;
+import dev.sqlapp.swing.project.SqlappProject;
 
 /** Questions of the designer to the user; replaced in tests. */
 interface DesignerPrompts {
@@ -40,10 +41,10 @@ interface DesignerPrompts {
 
 	void show(String title, List<String> lines);
 
-	DesignerProject.Source chooseSource(List<DesignerProject.Source> sources);
+	SqlappProject.Source chooseSource(List<SqlappProject.Source> sources);
 
 	/** @return true to copy to the design folder, false to view, null to cancel */
-	Boolean createDesign(DesignerProject.Source source, Path design);
+	Boolean createDesign(SqlappProject.Source source, Path design);
 
 	/** @return null to cancel */
 	Start startProject(Path project);
@@ -65,6 +66,14 @@ interface DesignerPrompts {
 
 	/** @return entries of the rename file to remove */
 	List<DesignerRenames.Entry> renames(List<String> current, List<DesignerRenames.Entry> entries);
+
+	/**
+	 * Asks for the name of a table or column in a new baseline.
+	 *
+	 * @return one of the names, an empty text for a new object, or null to decide
+	 *         later
+	 */
+	String baselineName(String object, List<String> names);
 
 	/** @return the settings, or null */
 	ForeignKeyPanel.Choice foreignKey(SchemaEditor editor, Table child, Table parent, ForeignKeyConstraint existing);
@@ -110,13 +119,13 @@ interface DesignerPrompts {
 		}
 
 		@Override
-		public DesignerProject.Source chooseSource(final List<DesignerProject.Source> sources) {
-			return (DesignerProject.Source) JOptionPane.showInputDialog(owner, "Schema to open:", "Open project",
+		public SqlappProject.Source chooseSource(final List<SqlappProject.Source> sources) {
+			return (SqlappProject.Source) JOptionPane.showInputDialog(owner, "Schema to open:", "Open project",
 					JOptionPane.QUESTION_MESSAGE, null, sources.toArray(), sources.getFirst());
 		}
 
 		@Override
-		public Boolean createDesign(final DesignerProject.Source source, final Path design) {
+		public Boolean createDesign(final SqlappProject.Source source, final Path design) {
 			final Object[] choices = { "Create design", "View only", "Cancel" };
 			final int answer = JOptionPane.showOptionDialog(owner,
 					"There is no design for this Schema yet.\nCopy " + source.file().getFileName() + " to\n" + design
@@ -129,7 +138,7 @@ interface DesignerPrompts {
 		public Start startProject(final Path project) {
 			final Object[] choices = { "New Schema\u2026", "Choose file\u2026", "Cancel" };
 			final int answer = JOptionPane.showOptionDialog(owner,
-					"There is no Schema XML in schemas/design, schemas/baseline or schemas/latest of\n" + project
+					"There is no Schema XML in the design, baseline and export folders of\n" + project
 							+ "\nCreate a new Schema, or choose a file in another folder?"
 							+ "\nThe chosen file is remembered for this project on this computer.",
 					"Open project", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE, null, choices, choices[0]);
@@ -240,7 +249,7 @@ interface DesignerPrompts {
 			final var list = new javax.swing.JList<>(entries.toArray(DesignerRenames.Entry[]::new));
 			list.setVisibleRowCount(6);
 			for (int i = 0; i < entries.size(); i++)
-				if (entries.get(i).finished())
+				if (entries.get(i).done())
 					list.addSelectionInterval(i, i);
 			final var kept = new JPanel(new BorderLayout(0, 4));
 			kept.add(new JLabel("Other entries of the rename file. Select the entries to remove:"),
@@ -251,6 +260,18 @@ interface DesignerPrompts {
 			return JOptionPane.showOptionDialog(owner, panel, "Renames since the baseline", JOptionPane.DEFAULT_OPTION,
 					JOptionPane.PLAIN_MESSAGE, null, choices, choices[1]) == 0 ? list.getSelectedValuesList()
 							: List.of();
+		}
+
+		@Override
+		public String baselineName(final String object, final List<String> names) {
+			final List<String> choices = new java.util.ArrayList<>(names);
+			final String added = "(new, not in the baseline)";
+			choices.add(added);
+			final Object chosen = JOptionPane.showInputDialog(owner,
+					object + "\n\nThe baseline was replaced and the earlier name is not certain.\nWhich name does it have"
+							+ " in the new baseline?",
+					"Name in the baseline", JOptionPane.QUESTION_MESSAGE, null, choices.toArray(), choices.getFirst());
+			return chosen == null ? null : chosen.equals(added) ? "" : (String) chosen;
 		}
 
 		@Override

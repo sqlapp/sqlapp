@@ -25,7 +25,7 @@ class FirebirdColumnMetadataTest {
 	}
 
 	@Test
-	void preservesCharacterLengthSeparatelyFromByteLengthAndReadsRemarksAndDefaults() throws Exception {
+	void readsCharacterLengthInsteadOfByteLengthAndReadsRemarksAndDefaults() throws Exception {
 		var values = values();
 		values.put("FIELD_TYPE", 37);
 		values.put("FIELD_LENGTH", 40);
@@ -34,7 +34,6 @@ class FirebirdColumnMetadataTest {
 		values.put("DEFAULT_SOURCE", "DEFAULT 'unknown'");
 		Column column = read(values);
 		assertEquals(10L, column.getLength());
-		assertEquals(40L, column.getOctetLength());
 		assertEquals("customer name", column.getRemarks());
 		assertEquals("'unknown'", column.getDefaultValue());
 	}

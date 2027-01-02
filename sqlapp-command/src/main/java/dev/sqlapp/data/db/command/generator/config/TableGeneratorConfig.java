@@ -37,6 +37,8 @@ import dev.sqlapp.data.converter.Converters;
 import dev.sqlapp.data.db.command.dataconfig.ConfigFileType;
 import dev.sqlapp.data.db.command.exceptions.InvalidExpressionResultTypeException;
 import dev.sqlapp.data.db.command.generator.factory.TableGeneratorConfigFactory;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataContext;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataProviders;
 import dev.sqlapp.data.db.command.generator.util.CachedMvelEvaluatorUtils;
 import dev.sqlapp.data.parameter.ParameterDefinition;
 import dev.sqlapp.data.parameter.ParametersContext;
@@ -65,6 +67,34 @@ public class TableGeneratorConfig {
 	/** Fixed date/time available to generation expressions as _baseTime. */
 	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
 	private java.time.LocalDateTime baseTime;
+	/** Language tag, such as ja-JP, of the data that column generators produce. */
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+	private String locale;
+	/** Language tag used when {@link #locale} is not set. */
+	@JsonIgnore
+	private String defaultLocale;
+	/**
+	 * Accepted values by generator name, such as {@code address.region}. An empty
+	 * map removes the filter of the command.
+	 */
+	@com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+	@com.fasterxml.jackson.annotation.JsonFormat(with = com.fasterxml.jackson.annotation.JsonFormat.Feature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
+	private Map<String, List<String>> filter;
+	/** Filter used when {@link #filter} is not set. */
+	@JsonIgnore
+	private Map<String, List<String>> defaultFilter;
+	@JsonIgnore
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private java.util.Random generatorRandom;
+	@JsonIgnore
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private long generatorRunSeed;
+	@JsonIgnore
+	@Getter(lombok.AccessLevel.NONE)
+	@Setter(lombok.AccessLevel.NONE)
+	private TestDataProviders.Row generatorRow;
 	@JsonIgnore
 	private final Map<Object, Map<String, Object>> selectedRows = new java.util.IdentityHashMap<>();
 
@@ -336,6 +366,74 @@ public class TableGeneratorConfig {
 	}
 
 	/**
+	 * Resolves the {@code generator} setting of every column, so that a missing
+	 * provider, an unknown locale or an unknown name is reported before
+	 * initialization SQL and INSERT. Without such a setting no provider is needed.
+	 *
+	 * @param defaultLocale language tag for a configuration without {@code locale};
+	 *                      null uses the JVM default locale
+	 * @param defaultFilter filter for a configuration without {@code filter}, or null
+	 */
+	public void resolveGenerators(String defaultLocale, Map<String, List<String>> defaultFilter) {
+		this.defaultLocale = defaultLocale;
+		this.defaultFilter = defaultFilter;
+		resolveGenerators();
+	}
+
+	private void resolveGenerators() {
+		TestDataProviders providers = null;
+		for (final ColumnGeneratorConfig col : columns.values()) {
+			col.setResolvedGenerator(null);
+			if (!usesGenerator(col)) {
+				continue;
+			}
+			try {
+				if (providers == null) {
+					providers = TestDataProviders.resolve(CommonUtils.isBlank(locale) ? defaultLocale : locale)
+							.withFilter(filter == null ? defaultFilter : filter);
+				}
+				col.setResolvedGenerator(providers.getGenerator(col.getGenerator()));
+			} catch (IllegalArgumentException e) {
+				throw new IllegalArgumentException(invalid("Column " + col.getName() + ": " + e.getMessage()).getMessage(),
+						e);
+			}
+		}
+		validateFilterGroups();
+	}
+
+	/** A misspelled group would leave the values unfiltered without notice. */
+	private void validateFilterGroups() {
+		if (filter == null) {
+			return;
+		}
+		final java.util.Set<String> groups = columns.values().stream().map(ColumnGeneratorConfig::getResolvedGenerator)
+				.filter(g -> g != null).map(TestDataProviders.Generator::group)
+				.collect(java.util.stream.Collectors.toSet());
+		for (final String key : filter.keySet()) {
+			final int at = key.indexOf('@');
+			if (groups.isEmpty() || at >= 0 && !groups.contains(key.substring(at + 1).trim())) {
+				throw invalid("filter " + key + " has no effect: no column has a generator"
+						+ (at < 0 ? "" : " with " + key.substring(at).trim()));
+			}
+		}
+	}
+
+	private static boolean usesGenerator(ColumnGeneratorConfig col) {
+		return !CommonUtils.isBlank(col.getGenerator()) && CommonUtils.isEmpty(col.getLookupGroup());
+	}
+
+	/** Starts the random stream of the column generators for a run. */
+	private void initializeGeneratorState() {
+		generatorRow = null;
+		generatorRandom = null;
+		resolveGenerators();
+		if (columns.values().stream().anyMatch(c -> c.getResolvedGenerator() != null)) {
+			generatorRandom = createSelectionRandom("TestData");
+			generatorRunSeed = generatorRandom.nextLong();
+		}
+	}
+
+	/**
 	 * Returns NOT NULL columns without a default that have no generator setting.
 	 * They are only valid if columnMappingExpression or a custom insertSql supplies
 	 * them.
@@ -429,6 +527,7 @@ public class TableGeneratorConfig {
 			}
 		}
 		maxValues.remove(ParameterDefinition.COUNTSQL_KEY_PARANETER_NAME);
+		initializeGeneratorState();
 		columns.values().forEach(c -> {
 			c.initializeSelectionState(this);
 			if (c.getMinValueObject() != null && c.getMaxValueObject() != null
@@ -506,6 +605,12 @@ public class TableGeneratorConfig {
 	 */
 	public Map<String, Object> generateValue(long rowNumber, long index) {
 		selectedRows.clear();
+		if (generatorRandom != null) {
+			// One seed for each row, whatever columns are configured.
+			generatorRow = new TestDataProviders.Row(
+					new TestDataContext(generatorRandom.nextLong(), index, generatorRunSeed,
+							baseTime == null ? java.time.LocalDate.now() : baseTime.toLocalDate()));
+		}
 		final Map<String, Object> map = CommonUtils.linkedMap();
 		map.put("_baseTime", baseTime);
 		map.put(ROW_NO_KEY, rowNumber);
@@ -524,7 +629,8 @@ public class TableGeneratorConfig {
 				final boolean fromSql = sqlStartValueKeys.contains(colConfig.getName());
 				final boolean useStartValueAsIs = obj != null && colConfig.getNullRate() == null
 						&& colConfig.getQueryGeneratorConfig() == null
-						&& colConfig.getFileGeneratorConfig() == null && CommonUtils.isEmpty(colConfig.getValues())
+						&& colConfig.getFileGeneratorConfig() == null && colConfig.getResolvedGenerator() == null
+						&& CommonUtils.isEmpty(colConfig.getValues())
 						&& (CommonUtils.isEmpty(colConfig.getNextValue()) || (firstOverall && !fromSql)
 						// Parent key values selected for a primary-key foreign key are the values
 						// themselves, not previous values.
@@ -632,6 +738,9 @@ public class TableGeneratorConfig {
 				return ResultHolder.Of(obj);
 			}
 			return ResultHolder.empty();
+		}
+		if (colConfig.getResolvedGenerator() != null) {
+			return ResultHolder.Of(generatorRow.get(colConfig.getResolvedGenerator()));
 		}
 		// Valuesから取得
 		if (!CommonUtils.isEmpty(colConfig.getValues())) {

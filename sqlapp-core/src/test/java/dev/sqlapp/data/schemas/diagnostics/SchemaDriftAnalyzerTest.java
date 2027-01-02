@@ -177,6 +177,26 @@ class SchemaDriftAnalyzerTest {
 	}
 
 	@Test
+	void unstatedConstraintStateMatchesTheDefaultOnly() {
+		final Consumer<Schema> enforced = s -> s.getTables().forEach(table -> table.getConstraints()
+				.forEach(constraint -> constraint.setEnforced(true).setValidated(true)));
+		final SchemaDriftResult result = analyze(enforced);
+		assertTrue(result.findings().isEmpty(), () -> result.findings().toString());
+		assertTrue(result.items().stream().allMatch(item -> item.kind() == SchemaDriftItemKind.MATCHED));
+
+		// A constraint that was switched off is not what the expected Schema says.
+		final DiagnosticFinding disabled = only(analyze(enforced.andThen(
+				s -> customer(s).getConstraints().get("ck_status").setEnforced(false))));
+		assertEquals("DRIFT005", disabled.ruleId());
+		assertEquals("false", disabled.provenance().get("actual.enforced"));
+
+		// A stated value is compared as before.
+		final DiagnosticFinding stated = only(SchemaDriftAnalyzer.analyze(
+				catalog(s -> customer(s).getConstraints().get("ck_status").setValidated(false)), catalog(enforced)));
+		assertEquals("true", stated.provenance().get("actual.validated"));
+	}
+
+	@Test
 	void foreignKeyRuleDifferenceIsDetected() {
 		final SchemaDriftResult result = analyze(s -> {
 			final dev.sqlapp.data.schemas.ForeignKeyConstraint fk = (dev.sqlapp.data.schemas.ForeignKeyConstraint) s

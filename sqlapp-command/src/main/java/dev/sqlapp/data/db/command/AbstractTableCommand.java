@@ -97,6 +97,17 @@ public abstract class AbstractTableCommand extends AbstractSchemaDataSourceComma
 		return schemaReader;
 	}
 
+	/**
+	 * Applies the schema and table filters to tables that were not read from a
+	 * database, for example from Schema XML.
+	 */
+	protected List<Table> filterTables(final List<Table> tables) {
+		final ReadDbObjectPredicate filter = getMetadataReaderFilter();
+		return tables.stream().filter(t -> filter.test(t, null)
+				&& (CommonUtils.isBlank(t.getSchemaName()) || filter.test(new Schema(t.getSchemaName()), null)))
+				.toList();
+	}
+
 	protected List<Table> getTables(Connection connection, final Dialect dialect) throws SQLException {
 		final Catalog catalog = new Catalog();
 		catalog.setDialect(dialect);

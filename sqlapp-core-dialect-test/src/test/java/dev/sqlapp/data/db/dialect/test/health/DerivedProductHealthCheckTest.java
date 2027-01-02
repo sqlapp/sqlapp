@@ -1,6 +1,7 @@
 /* Copyright (C) 2026-2026 Tatsuo Satoh <multisqllib@gmail.com> */
 package dev.sqlapp.data.db.dialect.test.health;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -21,6 +22,9 @@ import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres14;
 import dev.sqlapp.data.db.dialect.aurora.postgres.AuroraPostgres17;
 import dev.sqlapp.data.db.dialect.cockroach.CockroachDB;
 import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle14;
+import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle15;
+import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle16;
+import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle17;
 import dev.sqlapp.data.db.dialect.edb.oracle.EdbOracle18;
 import dev.sqlapp.data.db.dialect.oceanbase.mysql.OceanBaseMySql43;
 import dev.sqlapp.data.db.dialect.opengauss.OpenGauss;
@@ -41,6 +45,18 @@ class DerivedProductHealthCheckTest {
 				new OceanBaseMySql43())) {
 			assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(new dev.sqlapp.data.schemas.Table("t"), SqlType.ANALYZE)
 					instanceof dev.sqlapp.data.db.dialect.oracle.sql.OracleAnalyzeTableFactory);
+		}
+	}
+	@Test
+	void oracleRoutinePrivilegesAreNotEnabledByOracleCompatibilityModes() {
+		for (final Dialect dialect : List.of(new EdbOracle14(), new EdbOracle18(),
+				new dev.sqlapp.data.db.dialect.opengauss.OpenGaussA(7, 0, 0),
+				new OceanBaseMySql43())) {
+			for (final SqlType type : List.of(SqlType.GRANT, SqlType.REVOKE))
+				assertFalse(dialect.createSqlFactoryRegistry().getSqlFactory(new dev.sqlapp.data.schemas.RoutinePrivilege(), type)
+						instanceof dev.sqlapp.data.db.dialect.oracle.sql.OracleGrantRoutinePrivilegeFactory);
+			assertFalse(dialect.getCatalogReader().getRoutinePrivilegeReader()
+					instanceof dev.sqlapp.data.db.dialect.oracle.metadata.OracleRoutinePrivilegeReader);
 		}
 	}
 	@Test
@@ -215,8 +231,27 @@ class DerivedProductHealthCheckTest {
 			assertNull(dialect.createHealthCatalogReader(), dialect.getClass().getName());
 			assertNull(dialect.createIndexUsageReader(), dialect.getClass().getName());
 		}
+		// Index and statistics maintenance and the slow query report are enabled on AlloyDB and EDB 14 to 17, where they ran on a real engine.
+		for (final Dialect dialect : List.of(new AlloyDB15(), new AlloyDB17(), new EdbOracle14(), new EdbOracle15(),
+				new EdbOracle16(), new EdbOracle17())) {
+			assertNotNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
+			assertNotNull(dialect.createStatisticsMaintenanceSupport(), dialect.getClass().getName());
+			assertNotNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
+		}
+		for (final Dialect dialect : List.of(new AuroraPostgres14(), new AuroraPostgres17(), new EdbOracle18(),
+				new Yugabyte11(), new Yugabyte15())) {
+			assertNull(dialect.createIndexMaintenanceSupport(), dialect.getClass().getName());
+			assertNull(dialect.createStatisticsMaintenanceSupport(), dialect.getClass().getName());
+			assertNull(dialect.createSlowQueryReader(), dialect.getClass().getName());
+		}
+		// openGauss has a slow query reader of its own
+		final Dialect openGauss = new OpenGauss(7, 0, 0);
+		assertNull(openGauss.createIndexMaintenanceSupport());
+		assertNull(openGauss.createStatisticsMaintenanceSupport());
+		assertEquals("OpenGaussSlowQueryReader", openGauss.createSlowQueryReader().getClass().getSimpleName());
 		// CockroachDB has its own health check, index usage, and slow query readers instead of inheriting PostgreSQL's.
 		final Dialect cockroach = new CockroachDB();
+		assertNull(cockroach.createStatisticsMaintenanceSupport());
 		assertNotEquals("PostgresHealthCatalogReader", cockroach.createHealthCatalogReader().getClass().getSimpleName());
 		assertNotEquals("PostgresIndexUsageReader", cockroach.createIndexUsageReader().getClass().getSimpleName());
 		assertNotEquals("PostgresSlowQueryReader", cockroach.createSlowQueryReader().getClass().getSimpleName());
@@ -237,6 +272,15 @@ class DerivedProductHealthCheckTest {
 		// TiDB has its own health check and index usage readers instead of inheriting MySQL's.
 		assertNotEquals("MySqlHealthCatalogReader", new TiDb75().createHealthCatalogReader().getClass().getSimpleName());
 		assertNotEquals("MySqlIndexUsageReader", new TiDb75().createIndexUsageReader().getClass().getSimpleName());
+	}
+
+	@Test
+	void slowQueryReportOfDb2AndHanaIsNotInherited() {
+		final DialectResolver resolver = DialectResolver.getInstance();
+		assertNotNull(resolver.getDialect("DB2", 11, 5, null).createSlowQueryReader());
+		assertNotNull(resolver.getDialect("HDB", 2, 0, null).createSlowQueryReader());
+		// Not verified on a HANA Cloud tenant
+		assertNull(resolver.getDialect("HDB", 4, 0, null).createSlowQueryReader());
 	}
 
 	@Test

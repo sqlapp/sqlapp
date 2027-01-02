@@ -74,7 +74,7 @@ public class H2UniqueConstraintReader extends UniqueConstraintReader {
 					c.setTableName(table_name);
 					c.setRemarks(getString(rs, REMARKS));
 					if (!primary && H2Versions.supportsNullTreatment(productVersionInfo)) {
-						c.getSpecifics().put("h2.nullsDistinct", getString(rs, "NULLS_DISTINCT"));
+						c.setNullsDistinct(H2NullTreatment.parse(getString(rs, "NULLS_DISTINCT")));
 					}
 					// String index_name = getString(rs, "unique_index_name");
 					// boolean isGenerated = rs.getBoolean("is_generated");

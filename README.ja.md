@@ -28,7 +28,7 @@ SchemaSpy、tbls、Flyway、Liquibase、dbt、MyBatis、ETLツールとの比較
 | リレーション整合性のある大量テストデータを生成する | DBメタデータからのExcelルールテンプレート、FK対応ルックアップ、JDBCバッチ・ネイティブバルク投入。[ガイド](docs/data/test-data-generation.md) |
 | 関連するデータを検証付きで移行する | 依存順の転送、明示設定による再開、行数・行ハッシュ検証、修復計画。[ガイド](docs/migration/README.md) |
 | レガシーなスキーマを段階的にモダナイズする | Staged Migration：作業用DBでTransformのSQLモデルにより新スキーマを構築・テストしてから移行先へ公開。[ガイド](docs/gradle-plugin/migration-models.md#staged-migration) |
-| GUIでスキーマ設計・比較・移行を行う | ER Schema Designer、YAML不要の直接JDBC転送・CSV/TSV/JSONL・Access移行、スキーマ比較、移行計画の確認（Java同梱パッケージあり）。[sqlapp Desktop](sqlapp-swing/README.md) |
+| GUIでプロジェクトのスキーマを設計・変更する | Gradleプロジェクトを開いてER図の編集、baselineとの比較、移行計画の確認。YAML不要のJDBC・CSV/TSV/JSONL・Access転送にも対応（Java同梱パッケージあり）。[sqlapp Desktop](sqlapp-swing/README.md) |
 | Javaエンティティ生成や2-way SQL・ツリー書き込みを使う | Schema XMLからの保護領域付きJavaエンティティ生成、実験的な実行可能2-way SQL・`count()`/`stream()`・ネイティブUPSERT・親子ツリーセッション・Spring Boot starter。[Javaエンティティ](docs/gradle-plugin/java-entities.md) · [sqlapp-jdbc](docs/data/sqlapp-jdbc.md) |
 | スキーマ変更を確認・管理する | 差分SQL、Migration replay、バージョン管理されたSQL移行、DDLリスク診断、使い捨てDBリハーサル、ドリフト検知、CI向けSARIF。[DDLリスク診断](docs/gradle-plugin/ddl-risk-diagnostics.md) · [バージョン管理移行](docs/gradle-plugin/versioned-migrations.md) |
 | 稼働中DBを診断・定期メンテナンスする | 読み取り専用のヘルスチェック・重複/未使用インデックス・スロークエリレポート、パーティション・古い行の削除（row purge）・インデックス保守の計画と実行。[ヘルスチェック](docs/gradle-plugin/database-health.md) · [パーティション](docs/gradle-plugin/partition-maintenance.md) · [行削除](docs/gradle-plugin/row-purge.md) |

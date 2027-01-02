@@ -1,0 +1,35 @@
+# part	text	minAge	weight
+department	销售部
+department	市场部
+department	财务部
+department	人力资源部
+department	行政部
+department	研发部
+department	生产部
+department	采购部
+department	物流部
+department	质量管理部
+department	信息技术部
+department	法务部
+department	客户服务部
+department	公关部
+department	产品部
+department	运营部
+department	工程部
+department	审计部
+department	总经理办公室
+department	国际业务部
+department	战略发展部
+jobTitle	职员	0	40
+jobTitle	专员	20	18
+jobTitle	主管	26	12
+jobTitle	工程师	23	12
+jobTitle	高级工程师	30	4
+jobTitle	副经理	30	4
+jobTitle	经理	32	8
+jobTitle	高级经理	35	3
+jobTitle	副总监	37	1
+jobTitle	总监	38	2
+jobTitle	副总经理	40	1
+jobTitle	总经理	40	1
+jobTitle	董事长	45	1

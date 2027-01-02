@@ -82,7 +82,6 @@ public class MySqlColumnReader extends ColumnReader {
 		column.setTableName(getString(rs, TABLE_NAME));
 		String productDataType = getString(rs, "DATA_TYPE");
 		String columnType = getString(rs, "COLUMN_TYPE");
-		Long octetLength = getLong(rs, "CHARACTER_OCTET_LENGTH");
 		Integer numericScale = getInteger(rs, "NUMERIC_SCALE");
 		String extra = getString(rs, "EXTRA");
 		// if ("set".equalsIgnoreCase(productDataType)
@@ -97,11 +96,6 @@ public class MySqlColumnReader extends ColumnReader {
 		getDialect().setDbType(productDataType, getMaxLength(rs), numericScale, column);
 		if (autoIncrement && autoIncrementCurrent != null && autoIncrementCurrent > 0) {
 			column.setIdentityNextValue(autoIncrementCurrent);
-		}
-		if (column.getDataType().isFixedSize()) {
-			if (octetLength != null && octetLength.longValue() > 0) {
-				column.setOctetLength(octetLength);
-			}
 		}
 		Matcher matcher = ON_UPDATE_PATTERN.matcher(extra == null ? "" : extra);
 		if (matcher.find()) {

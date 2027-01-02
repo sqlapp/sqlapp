@@ -17,6 +17,6 @@ public class Oracle11gIndexReader extends OracleIndexReader {
 		super.readState(rs, index);
 		String visibility = getString(rs, "VISIBILITY");
 		if (visibility != null)
-			index.getSpecifics().put("oracle.index.visibility", visibility);
+			index.setVisible(!"INVISIBLE".equals(visibility));
 	}
 }

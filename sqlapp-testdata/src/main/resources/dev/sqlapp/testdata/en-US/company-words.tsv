@@ -1,0 +1,241 @@
+# The words that company.name combines. Example: Blue Sky + Trading + Inc. = Blue Sky Trading Inc.
+# brand: the name of its own. legalForm: the kind of company. The word between them comes from company-industries.tsv.
+# The weight says how often a legal form is chosen; other words are equally likely.
+# part	text	weight
+brand	Blue Sky
+brand	Evergreen
+brand	North Star
+brand	Silver Lake
+brand	Red Maple
+brand	Golden Field
+brand	Clearwater
+brand	Bright Harbor
+brand	Stonebridge
+brand	Summit Ridge
+brand	Willow Creek
+brand	Iron Gate
+brand	Maple Leaf
+brand	Sunrise
+brand	Oakwood
+brand	Amber Hill
+brand	Aspen Grove
+brand	Autumn Leaf
+brand	Azure Bay
+brand	Bay View
+brand	Bear Creek
+brand	Birchwood
+brand	Black Oak
+brand	Blue Heron
+brand	Blue Ridge
+brand	Brass Lantern
+brand	Briarwood
+brand	Brookside
+brand	Canyon Rock
+brand	Cardinal
+brand	Cedar Point
+brand	Cedar Valley
+brand	Chestnut Hill
+brand	Cobalt
+brand	Copper Creek
+brand	Copper Kettle
+brand	Coral Reef
+brand	Cornerstone
+brand	Cottonwood
+brand	Crescent Moon
+brand	Crimson Peak
+brand	Crystal Bay
+brand	Cypress
+brand	Dawn Light
+brand	Deep River
+brand	Desert Rose
+brand	Diamond Peak
+brand	Dogwood
+brand	Eagle Rock
+brand	East Wind
+brand	Ember
+brand	Emerald Isle
+brand	Fairview
+brand	Falcon Ridge
+brand	Fern Valley
+brand	Fieldstone
+brand	Fireside
+brand	First Light
+brand	Five Oaks
+brand	Flagstone
+brand	Forest Edge
+brand	Four Winds
+brand	Fox Hollow
+brand	Frontier
+brand	Garnet
+brand	Glacier Peak
+brand	Glenwood
+brand	Golden Gate
+brand	Golden Oak
+brand	Granite Peak
+brand	Grassland
+brand	Great Plains
+brand	Green Acre
+brand	Green Valley
+brand	Greenfield
+brand	Greystone
+brand	Gull Harbor
+brand	Harbor Light
+brand	Harvest Moon
+brand	Hawthorn
+brand	Hazelwood
+brand	Heartland
+brand	Heritage
+brand	Hickory Hill
+brand	High Plains
+brand	High Tide
+brand	Highland
+brand	Hillcrest
+brand	Hilltop
+brand	Horizon
+brand	Indigo
+brand	Ironwood
+brand	Ivy Hill
+brand	Jade River
+brand	Jasper
+brand	Juniper
+brand	Keystone
+brand	Lakeshore
+brand	Lakeside
+brand	Lantern Hill
+brand	Laurel Hill
+brand	Liberty Bell
+brand	Lighthouse
+brand	Limestone
+brand	Lone Pine
+brand	Lone Star
+brand	Long Meadow
+brand	Lookout Point
+brand	Magnolia
+brand	Mariner
+brand	Marble Arch
+brand	Meadowbrook
+brand	Meridian
+brand	Midland
+brand	Mill Creek
+brand	Millstone
+brand	Misty Ridge
+brand	Monarch
+brand	Moonlight
+brand	Morning Star
+brand	Mossy Creek
+brand	Mountain View
+brand	Mulberry
+brand	New Dawn
+brand	New Leaf
+brand	Northfield
+brand	Northwind
+brand	Oak Hill
+brand	Oak Ridge
+brand	Ocean Breeze
+brand	Old Mill
+brand	Olive Branch
+brand	Open Range
+brand	Orchard Hill
+brand	Osprey
+brand	Painted Rock
+brand	Palm Coast
+brand	Paper Crane
+brand	Pathfinder
+brand	Pebble Beach
+brand	Pelican Bay
+brand	Pine Ridge
+brand	Pinecrest
+brand	Pioneer
+brand	Plum Tree
+brand	Polar Star
+brand	Prairie Wind
+brand	Quail Run
+brand	Quarry Hill
+brand	Rainbow Falls
+brand	Raven Rock
+brand	Red Barn
+brand	Red Cedar
+brand	Red Hawk
+brand	Redwood
+brand	Riverbend
+brand	Riverside
+brand	Riverstone
+brand	Robin Hill
+brand	Rock Creek
+brand	Rocky Point
+brand	Rolling Hills
+brand	Rosewood
+brand	Royal Oak
+brand	Sage Brush
+brand	Salt Marsh
+brand	Sand Dollar
+brand	Sandstone
+brand	Sapphire
+brand	Seabreeze
+brand	Sequoia
+brand	Shady Grove
+brand	Silver Birch
+brand	Silver Creek
+brand	Silver Fox
+brand	Silver Pine
+brand	Sky Harbor
+brand	Slate Ridge
+brand	Snowy Owl
+brand	South Fork
+brand	Southwind
+brand	Spring Valley
+brand	Spruce Hill
+brand	Starlight
+brand	Still Water
+brand	Stone Creek
+brand	Stone Mill
+brand	Strawberry
+brand	Sugar Maple
+brand	Sun Valley
+brand	Sunflower
+brand	Sunset Ridge
+brand	Swift River
+brand	Sycamore
+brand	Tall Pines
+brand	Thistle
+brand	Three Rivers
+brand	Thunder Bay
+brand	Tidewater
+brand	Timberline
+brand	Topaz
+brand	Trailhead
+brand	Turtle Creek
+brand	Twin Lakes
+brand	Twin Oaks
+brand	Valley Forge
+brand	Vineyard
+brand	Violet Hill
+brand	Walnut Grove
+brand	Waterfall
+brand	West Wind
+brand	Westfield
+brand	Wheatland
+brand	White Birch
+brand	White Oak
+brand	White Pine
+brand	Wild Rose
+brand	Wildflower
+brand	Winding Brook
+brand	Windmill
+brand	Windward
+brand	Wolf Creek
+brand	Woodland
+brand	Yellow Birch
+brand	Zephyr
+legalForm	Inc.	40
+legalForm	LLC	35
+legalForm	Corp.	8
+legalForm	Co.	5
+legalForm	Ltd.	3
+legalForm	LP	2
+legalForm	LLP	2
+legalForm	Incorporated	1
+legalForm	Corporation	1
+legalForm	Company	1
+legalForm	Limited	1
+legalForm	LLLP	1

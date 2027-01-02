@@ -191,15 +191,12 @@ public class TableTest extends AbstractDbObjectTest<Table> {
 		final Column column = new Column("testc");
 		column.setDataTypeName("char");
 		column.setLength(10);
-		column.setOctetLength(30);
 		table.getColumns().add(column);
 		assertEquals(10L, column.getLength().longValue());
-		assertEquals(30L, column.getOctetLength().longValue());
 		assertEquals(DataType.CHAR, column.getDataType());
 		//
 		column.setDataTypeName("char");
 		table.getColumns().add(column);
 		assertEquals(10L, column.getLength().longValue());
-		assertEquals(30L, column.getOctetLength().longValue());
 	}
 }

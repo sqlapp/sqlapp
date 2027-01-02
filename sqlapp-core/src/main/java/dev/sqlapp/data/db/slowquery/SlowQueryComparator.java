@@ -20,6 +20,11 @@ import dev.sqlapp.data.db.maintenance.DatabaseIdentity;
  */
 public final class SlowQueryComparator {
 
+	/** Sources that lose the counters of a statement when it leaves the cache. */
+	private static final Set<SlowQuerySource> STATEMENT_CACHES = Set.of(SlowQuerySource.V_SQL,
+			SlowQuerySource.DB2_PACKAGE_CACHE, SlowQuerySource.M_SQL_PLAN_CACHE,
+			SlowQuerySource.OPENGAUSS_UNIQUE_SQL, SlowQuerySource.H2_QUERY_STATISTICS);
+
 	private SlowQueryComparator() {
 	}
 
@@ -288,9 +293,9 @@ public final class SlowQueryComparator {
 				} else if (deallocUncertain) {
 					estimate = true;
 					note = "Entry evictions (dealloc) increased since baseline; difference is an estimate.";
-				} else if (current.source() == SlowQuerySource.V_SQL) {
+				} else if (STATEMENT_CACHES.contains(current.source())) {
 					estimate = true;
-					note = "Cursors can leave the shared pool without a trace; difference is an estimate.";
+					note = "Statements can leave the statement cache without a trace; difference is an estimate.";
 				}
 				curExec = deltaExec;
 				curTotalMs = deltaTotalMs;

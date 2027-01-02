@@ -46,7 +46,7 @@ class Db2NicknameSqlTest {
 		assertTrue(sql.stream().anyMatch(s -> s.contains("column''s comment")));
 		assertFalse(sql.stream().anyMatch(s -> s.contains("CREATE INDEX") || s.contains("CREATE TABLE")));
 		assertEquals(List.of("DROP NICKNAME \"Local.Schema\".\"Nick.Name\""), sql(table, SqlType.DROP));
-		assertTrue(sql(new Table("NORMAL"), SqlType.DROP).getFirst().startsWith("DROP TABLE"));
+		assertEquals("DROP TABLE NORMAL", sql(new Table("NORMAL"), SqlType.DROP).getFirst());
 	}
 
 	@Test

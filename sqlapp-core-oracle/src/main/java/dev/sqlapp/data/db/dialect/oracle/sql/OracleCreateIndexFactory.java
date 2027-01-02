@@ -126,14 +126,11 @@ public class OracleCreateIndexFactory extends AbstractCreateIndexFactory<OracleS
 				builder.space()._add("REVERSE");
 			}
 		}
-		String visibility = index.getSpecifics().get("oracle.index.visibility");
-		if (visibility != null) {
+		if (!index.isVisible()) {
 			if (!(getDialect() instanceof dev.sqlapp.data.db.dialect.oracle.Oracle11g)
 					&& !(getDialect() instanceof dev.sqlapp.data.db.dialect.oracle.Oracle11gR2))
 				throw new IllegalArgumentException("Index visibility requires Oracle 11g or later: " + index.getName());
-			if (!"VISIBLE".equals(visibility) && !"INVISIBLE".equals(visibility))
-				throw new IllegalArgumentException("Invalid index visibility: " + index.getName());
-			builder.space()._add(visibility);
+			builder.space()._add("INVISIBLE");
 		}
 		String status = index.getSpecifics().get("oracle.index.status");
 		if ("UNUSABLE".equals(status)) {

@@ -19,6 +19,6 @@
 
 package dev.sqlapp.data.schemas.properties;
 
-public interface DataTypeLengthProperties<T> extends DataTypeProperties<T>, LengthProperties<T>, ScaleProperty<T> {
+public interface DataTypeLengthProperties<T> extends DataTypeProperties<T>, LengthProperty<T>, ScaleProperty<T> {
 
 }

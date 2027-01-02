@@ -76,6 +76,26 @@ final class SchemaMigrationPlanPanel extends JPanel {
 	private final ExecutionSaver executionSaver;
 	private final java.util.function.BiFunction<PlanningJdbc.Spec, char[], String> connectionTester;
 
+	final JButton checkDrift = new JButton("Check drift");
+	final JButton driftDetails = new JButton("Drift details\u2026");
+	final JButton updateBaseline = new JButton("Update baseline\u2026");
+	final JButton gradle = new JButton("Gradle settings\u2026");
+	final JLabel driftStatus = new JLabel();
+	/** Schema XML of the open project; null without one. */
+	private java.util.function.Supplier<BaselineUpdateService.ProjectFiles> projectFiles = () -> null;
+	/** What is known about the risk of the pending SQL. */
+	java.util.function.Supplier<String> riskText = () -> "DDL risk: not checked, so the risk is unknown.";
+	/** Receives the baseline file after it was replaced. */
+	java.util.function.Consumer<Path> baselineReceiver = file -> {
+	};
+	/** Asks for a password that was cleared; null to cancel. */
+	java.util.function.Supplier<char[]> passwordPrompt = this::askPassword;
+	java.util.function.Predicate<BaselineUpdateService.Review> baselineConfirmation = this::confirmBaseline;
+	private SchemaCheck drift = SchemaCheck.NOT_CHECKED;
+	private Path driftBaseline;
+	private String driftFingerprint;
+	private boolean passwordCleared;
+	private long connectionRevision;
 	private SchemaMigrationPlanningService.Result result;
 	private SchemaMigrationPlanningService.Request reviewedRequest;
 	private PlanningJdbc.Spec reviewedConnection;
@@ -210,7 +230,27 @@ final class SchemaMigrationPlanPanel extends JPanel {
 		final var footer = new JPanel(new BorderLayout(8, 0));
 		footer.add(statusPanel, BorderLayout.CENTER);
 		footer.add(savedReport, BorderLayout.EAST);
+		final var checks = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 0));
+		checks.add(driftStatus);
+		checks.add(checkDrift);
+		checks.add(driftDetails);
+		checks.add(updateBaseline);
+		checks.add(gradle);
+		footer.add(checks, BorderLayout.NORTH);
 		add(footer, BorderLayout.SOUTH);
+		checkDrift.setToolTipText("Compares the metadata of the database with the baseline. Nothing is changed.");
+		updateBaseline.setToolTipText(
+				"Exports the database to latest and, after a review, makes it the baseline of the project.");
+		checkDrift.addActionListener(event -> checkDrift());
+		driftDetails.addActionListener(event -> JOptionPane.showMessageDialog(this,
+				new JScrollPane(EditorStatusPanel.messageArea(drift.details())), "Schema drift",
+				JOptionPane.INFORMATION_MESSAGE));
+		updateBaseline.addActionListener(event -> updateBaseline());
+		gradle.addActionListener(event -> showGradle());
+		DisabledReason.install(updateBaseline, () -> busy ? "Wait for the current operation to finish."
+				: "Open a project with a design or a baseline first.");
+		showDrift(SchemaCheck.NOT_CHECKED);
+		updateBaseline.setEnabled(false);
 		advancedToggle.addActionListener(event -> {
 			advanced.setVisible(advancedToggle.isSelected());
 			input.revalidate();
@@ -233,6 +273,21 @@ final class SchemaMigrationPlanPanel extends JPanel {
 				setupDirectory, finalizeDirectory, targetVersion, historyTable, driverClass }) {
 			field.getDocument().addDocumentListener(changed);
 		}
+		final DocumentListener otherDatabase = new DocumentListener() {
+			public void insertUpdate(final DocumentEvent event) {
+				forgetDrift();
+			}
+
+			public void removeUpdate(final DocumentEvent event) {
+				forgetDrift();
+			}
+
+			public void changedUpdate(final DocumentEvent event) {
+				forgetDrift();
+			}
+		};
+		for (final var field : new JTextField[] { jdbcUrl, username, driverClass, historyTable })
+			field.getDocument().addDocumentListener(otherDatabase);
 		build.addActionListener(event -> build());
 		buildUrl.addActionListener(
 				event -> buildConnectionUrl(url -> JdbcUrlBuilderPanel.showDialog(this, url, "Schema migration")));
@@ -277,6 +332,248 @@ final class SchemaMigrationPlanPanel extends JPanel {
 		return panel;
 	}
 
+	void setProjectFiles(final java.util.function.Supplier<BaselineUpdateService.ProjectFiles> files) {
+		projectFiles = java.util.Objects.requireNonNull(files);
+		projectChanged();
+	}
+
+	/** Another project or Schema has another baseline. */
+	void projectChanged() {
+		forgetDrift();
+		updateBaseline.setEnabled(!busy && hasSchema(projectFiles.get()));
+	}
+
+	private static boolean hasSchema(final BaselineUpdateService.ProjectFiles files) {
+		return files != null && (Files.isRegularFile(files.design()) || Files.isRegularFile(files.baseline()));
+	}
+
+	private void forgetDrift() {
+		connectionRevision++;
+		passwordCleared = false;
+		showDrift(SchemaCheck.NOT_CHECKED);
+	}
+
+	private void showDrift(final SchemaCheck check) {
+		drift = check;
+		driftStatus.setText("Drift from the baseline: " + check.text());
+		driftDetails.setEnabled(check.state() != SchemaCheck.State.NOT_CHECKED);
+		checkDrift.setText(check.state() == SchemaCheck.State.FAILED ? "Retry drift check" : "Check drift");
+	}
+
+	/** @return the last check, unless its baseline was replaced since */
+	SchemaCheck drift() {
+		if (drift.state() != SchemaCheck.State.NOT_CHECKED) {
+			try {
+				if (!Files.isRegularFile(driftBaseline)
+						|| !SchemaXmlInput.fingerprint(Files.readAllBytes(driftBaseline)).equals(driftFingerprint))
+					showDrift(SchemaCheck.NOT_CHECKED);
+			} catch (final java.io.IOException e) {
+				showDrift(SchemaCheck.NOT_CHECKED);
+			}
+		}
+		return drift;
+	}
+
+	/** @return the connection of the form, or null after telling what is missing */
+	private PlanningJdbc.Spec connection() {
+		try {
+			return new PlanningJdbc.Spec(jdbcUrl.getText().trim(), username.getText().trim(),
+					driverClass.getText().trim(), profile.settingsFile());
+		} catch (final IllegalArgumentException failure) {
+			status.setText("Select a connection or enter a JDBC URL starting with jdbc: first.");
+			jdbcUrl.requestFocusInWindow();
+			return null;
+		}
+	}
+
+	/** Planning clears the password field, and typing it again would discard the plan. */
+	private char[] secret() {
+		final char[] secret = password.getPassword();
+		return secret.length > 0 || !passwordCleared ? secret : passwordPrompt.get();
+	}
+
+	private char[] askPassword() {
+		final var field = new JPasswordField(24);
+		final var panel = new JPanel(new BorderLayout(8, 0));
+		panel.add(new JLabel("Password for " + username.getText().trim()), BorderLayout.WEST);
+		panel.add(field, BorderLayout.CENTER);
+		final int choice = JOptionPane.showConfirmDialog(this, panel, "Connect", JOptionPane.OK_CANCEL_OPTION,
+				JOptionPane.PLAIN_MESSAGE);
+		final char[] secret = field.getPassword();
+		field.setText("");
+		if (choice == JOptionPane.OK_OPTION)
+			return secret;
+		Arrays.fill(secret, '\0');
+		return null;
+	}
+
+	/** Compares the database with the baseline. The result informs and blocks nothing. */
+	void checkDrift() {
+		if (busy || blockedByProfile())
+			return;
+		final var files = projectFiles.get();
+		Path chosen = files == null ? null : files.baseline();
+		if (files == null) {
+			final var chooser = outputDialogs.forFile(
+					new javax.swing.filechooser.FileNameExtensionFilter("Baseline Schema XML", "xml"), "");
+			if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION)
+				return;
+			chosen = chooser.getSelectedFile().toPath();
+		}
+		final Path baseline = chosen;
+		final var connection = connection();
+		if (connection == null)
+			return;
+		final char[] secret = secret();
+		if (secret == null)
+			return;
+		final String history = historyTable.getText();
+		final long requested = connectionRevision;
+		busy(true);
+		showDrift(SchemaCheck.NOT_CHECKED);
+		status.setText("Comparing the database with " + baseline + ". Only metadata is read.");
+		new SwingWorker<SchemaCheck, Void>() {
+			private String fingerprint;
+
+			@Override
+			protected SchemaCheck doInBackground() throws Exception {
+				try {
+					if (!Files.isRegularFile(baseline))
+						return SchemaCheck.failed("There is no baseline " + baseline);
+					fingerprint = SchemaXmlInput.fingerprint(Files.readAllBytes(baseline));
+					return new SchemaCheckService().drift(baseline, connection, secret, history);
+				} finally {
+					Arrays.fill(secret, '\0');
+				}
+			}
+
+			@Override
+			protected void done() {
+				SchemaCheck check;
+				try {
+					check = get();
+				} catch (final InterruptedException exception) {
+					Thread.currentThread().interrupt();
+					check = SchemaCheck.failed(EditorStatusPanel.failureDetails(exception));
+				} catch (final ExecutionException exception) {
+					check = SchemaCheck.failed(EditorStatusPanel.failureDetails(exception.getCause()));
+				} finally {
+					busy(false);
+				}
+				if (requested != connectionRevision) {
+					status.setText("The connection or the project changed. Check the drift again.");
+					return;
+				}
+				driftBaseline = baseline;
+				driftFingerprint = fingerprint;
+				showDrift(check);
+				status.setText("Drift from " + baseline.getFileName() + ": " + check.text() + ".");
+				statusPanel.setDetails(status.getText() + "\n\n" + check.details());
+			}
+		}.execute();
+	}
+
+	/** Exports the database and replaces the baseline after a confirmation. */
+	void updateBaseline() {
+		if (busy || blockedByProfile())
+			return;
+		final var files = projectFiles.get();
+		final var connection = files == null ? null : connection();
+		if (connection == null)
+			return;
+		final char[] secret = secret();
+		if (secret == null)
+			return;
+		final String history = historyTable.getText();
+		final long requested = connectionRevision;
+		final var service = new BaselineUpdateService();
+		busy(true);
+		status.setText("Exporting the metadata of the database to " + files.latest());
+		new SwingWorker<BaselineUpdateService.Review, Void>() {
+			@Override
+			protected BaselineUpdateService.Review doInBackground() throws Exception {
+				return service.export(files, connection, secret, history);
+			}
+
+			@Override
+			protected void done() {
+				try {
+					final var review = get();
+					if (requested != connectionRevision) {
+						status.setText("The connection or the project changed. The baseline was not replaced.");
+						return;
+					}
+					if (!baselineConfirmation.test(review)) {
+						status.setText("The baseline was not replaced. The export is in " + files.latest());
+						return;
+					}
+					service.replaceBaseline(review);
+					showDrift(SchemaCheck.NOT_CHECKED);
+					status.setText("Replaced the baseline " + files.baseline() + ". The next change starts from it.");
+					baselineReceiver.accept(files.baseline());
+				} catch (final InterruptedException exception) {
+					Thread.currentThread().interrupt();
+					baselineFailed(exception);
+				} catch (final ExecutionException exception) {
+					baselineFailed(exception.getCause());
+				} catch (final java.io.IOException exception) {
+					baselineFailed(exception);
+				} finally {
+					busy(false);
+				}
+			}
+		}.execute();
+	}
+
+	private void baselineFailed(final Throwable failure) {
+		status.setText("The baseline was not replaced: " + failure.getMessage());
+		statusPanel.setDetails(status.getText() + "\n\n" + EditorStatusPanel.failureDetails(failure));
+	}
+
+	private boolean confirmBaseline(final BaselineUpdateService.Review review) {
+		final var panel = new JPanel(new BorderLayout(8, 8));
+		panel.add(new JLabel("<html>Replace " + review.files().baseline().getFileName()
+				+ " in the baseline folder with the present state of<br>" + jdbcUrl.getText().replace("<", "&lt;")
+				+ "?<br><br>" + review.summary() + "</html>"), BorderLayout.NORTH);
+		panel.add(new JScrollPane(EditorStatusPanel.messageArea(review.text())), BorderLayout.CENTER);
+		final String[] options = { "Replace baseline", "Cancel" };
+		return JOptionPane.showOptionDialog(this, panel, "Update baseline", JOptionPane.DEFAULT_OPTION,
+				JOptionPane.QUESTION_MESSAGE, null, options, options[1]) == 0;
+	}
+
+	private void showGradle() {
+		final var files = projectFiles.get();
+		final var code = new ReadOnlyCodePanel(CodeEditors
+				.create(org.fife.ui.rsyntaxtextarea.SyntaxConstants.SYNTAX_STYLE_GROOVY, false));
+		code.showText(gradleText(files));
+		code.setPreferredSize(new Dimension(860, 520));
+		JOptionPane.showMessageDialog(this, code, "Gradle settings", JOptionPane.PLAIN_MESSAGE);
+	}
+
+	String gradleText(final BaselineUpdateService.ProjectFiles files) {
+		return MigrationGradleGuide.migration(files == null ? null : files.folder(), path(upDirectory.getText().trim()),
+				path(downDirectory.getText().trim()), historyTable.getText().trim(), profile.settingsFile(),
+				files == null ? null : files.baseline());
+	}
+
+	/** @return the state of a step for the overview */
+	String planState() {
+		// The last result stays available after another plan was reviewed.
+		if (result == null)
+			return execution == null ? "No reviewed plan"
+					: execution.successful() ? "Applied" : "Execution did not complete normally";
+		final var plan = result.artifact().plan();
+		final int pending = plan.pending().size() + plan.pendingRepeatables().size();
+		return pending + " pending" + (plan.hasBlockers() ? ", with blockers" : "");
+	}
+
+	/** Forgets the connection, because another project or connection is used. */
+	void clearConnection() {
+		for (final var field : new JTextField[] { jdbcUrl, username, password, driverClass })
+			if (field.getDocument().getLength() > 0)
+				field.setText("");
+	}
+
 	boolean selectUpDirectory(final Path directory) {
 		if (executing || !upDirectory.isEnabled())
 			return false;
@@ -319,6 +616,8 @@ final class SchemaMigrationPlanPanel extends JPanel {
 		ComponentEnablement.setTreeEnabled(form, !busy);
 		reviewFocus.setBusy(busy);
 		build.setEnabled(!busy);
+		checkDrift.setEnabled(!busy);
+		updateBaseline.setEnabled(!busy && hasSchema(projectFiles.get()));
 		save.setEnabled(!busy && result != null);
 		final String restriction = SchemaMigrationExecutionService.restriction(reviewedRequest, result);
 		apply.setEnabled(!busy && restriction == null);
@@ -424,6 +723,7 @@ final class SchemaMigrationPlanPanel extends JPanel {
 		final boolean repeated = repeatables.isSelected();
 		final boolean recurse = recursive.isSelected();
 		final char[] secret = password.getPassword();
+		passwordCleared |= secret.length > 0;
 		password.setText("");
 		clear();
 		final long requestedRevision = revision;
@@ -488,7 +788,7 @@ final class SchemaMigrationPlanPanel extends JPanel {
 		final var executionPassword = new JPasswordField(24);
 		final var text = new JTextArea("This applies SQL to the selected database.\n" + "JDBC URL: "
 				+ reviewedConnection.jdbcUrl() + "\nUser: " + reviewedConnection.username() + "\nPlan fingerprint: "
-				+ result.artifact().planFingerprint() + "\n\n" + result.review().summary(), 14, 65);
+				+ result.artifact().planFingerprint() + "\n" + checksText() + "\n\n" + result.review().summary(), 16, 65);
 		text.setEditable(false);
 		text.setLineWrap(true);
 		text.setWrapStyleWord(true);
@@ -511,6 +811,13 @@ final class SchemaMigrationPlanPanel extends JPanel {
 				status.setText("Plan changed during confirmation. Review the current plan before applying.");
 			}
 		}
+	}
+
+	/** Names a state that is not known, because the checks are only offered. */
+	String checksText() {
+		final var check = drift();
+		return "Drift from the baseline: " + check.text() + "." + (check.known() ? "" : " The drift is unknown.") + "\n"
+				+ riskText.get();
 	}
 
 	void applyReviewed(final char[] secret) {
@@ -557,6 +864,8 @@ final class SchemaMigrationPlanPanel extends JPanel {
 					failure(exception.getCause());
 				} finally {
 					executing = false;
+					// The database is not the one that was checked any more.
+					showDrift(SchemaCheck.NOT_CHECKED);
 					busy(false);
 				}
 			}

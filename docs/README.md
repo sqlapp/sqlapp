@@ -32,7 +32,7 @@ references at the documentation root.
 | Compare sqlapp with migration runners, documentation generators and ETL tools | [Why sqlapp](getting-started/why-sqlapp.md) | [Use cases](getting-started/use-cases.md) |
 | See three workflows and actual outputs in one run | [Guided demo tour](getting-started/demo-tour.md) | [Use cases](getting-started/use-cases.md) |
 | Try sqlapp without a database | [Offline customer/order demo](getting-started/offline-demo.md) | [HTML documentation](schema/html-documentation.md) |
-| Compare Schema XML, review/apply Schema migrations or inspect data plans in a desktop GUI | [Swing migration review](../sqlapp-swing/README.md) | [Versioned migrations](gradle-plugin/versioned-migrations.md) |
+| Design, compare and migrate the Schema of a project, or transfer data, in a desktop GUI | [sqlapp Desktop](../sqlapp-swing/README.md) | [Versioned migrations](gradle-plugin/versioned-migrations.md) |
 | Add sqlapp tasks to a Gradle build | [Gradle plugin getting started](gradle-plugin/getting-started.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Check a schema change for data loss and failure risks before applying it | [DDL risk diagnostics](gradle-plugin/ddl-risk-diagnostics.md) | [Task reference](gradle-plugin/task-reference.md) |
 | Check that a database still matches its Schema XML | [Schema drift match check](gradle-plugin/schema-drift.md) | [Task reference](gradle-plugin/task-reference.md) |

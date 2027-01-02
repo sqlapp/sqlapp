@@ -92,8 +92,26 @@ public class FunctionFamily extends AbstractDbObject<FunctionFamily> implements 
 		}
 		Matcher mathcer = FUNCTION_NAME_PATTERN.matcher(functionName);
 		if (mathcer.matches()) {
-			this.setFunction(new Function(mathcer.group(1)));
-			this.getFunction().setSpecificName(functionName);
+			Function value = new Function(mathcer.group(1));
+			value.setSpecificName(functionName);
+			if (this.getFunction() != null && isEmpty(this.getFunction().getName())) {
+				value.setSchemaName(this.getFunction().getSchemaName());
+			}
+			this.setFunction(value);
+		}
+		return this;
+	}
+
+	@Override
+	public FunctionFamily setFunctionSchemaName(String schemaName) {
+		if (this.getFunction() == null || !eq(this.getFunctionSchemaName(), schemaName)) {
+			Function value = new Function();
+			if (this.getFunction() != null) {
+				value.setName(this.getFunction().getName());
+				value.setSpecificName(this.getFunction().getSpecificName());
+			}
+			value.setSchemaName(schemaName);
+			this.setFunction(value);
 		}
 		return this;
 	}

@@ -152,7 +152,7 @@ public class H2CatalogReader extends AbstractISCatalogReader {
 
 	@Override
 	protected RoleMemberReader newRoleMemberReader() {
-		return null;
+		return new H2RoleMemberReader(this.getDialect());
 	}
 
 	@Override

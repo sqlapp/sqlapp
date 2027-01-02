@@ -403,6 +403,19 @@ final class TablePropertiesPanel extends JPanel {
 	}
 
 	/**
+	 * Runs an undo or a redo after {@link #commit()}. The fields still have the
+	 * values from before it, which must not be applied again.
+	 */
+	void replaceValues(final Runnable change) {
+		committing = true;
+		try {
+			change.run();
+		} finally {
+			committing = false;
+		}
+	}
+
+	/**
 	 * Stores text that is still being entered.
 	 *
 	 * @return false when it was not valid; the old value is shown again

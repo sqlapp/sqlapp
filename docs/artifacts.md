@@ -24,6 +24,7 @@ in Maven XML); replace it with a released version.
 | Read or write Parquet files | `sqlapp-core` (also included by `sqlapp-jdbc`) |
 | Use Gradle tasks | Apply `dev.sqlapp.db`, then add the required dialect and JDBC driver to the task runtime classpath |
 | Generate current ELK-based ER diagrams directly | `sqlapp-elk-svg` |
+| Generate names, addresses and similar [realistic test data](data/realistic-test-data.md) | `sqlapp-testdata` on the runtime class path of `sqlapp-command` or the Gradle task |
 | Reuse sqlapp test helpers | `sqlapp-core-test` in the test configuration only |
 
 `sqlapp-command` exposes `sqlapp-core`, `sqlapp-jdbc` and `sqlapp-elk-svg` transitively.
@@ -221,6 +222,7 @@ application runtime classpath.
 | `sqlapp-jdbc-spring-boot-starter` | Spring Boot auto-configuration of the client | `sqlapp-jdbc-spring` |
 | `sqlapp-gradle-plugin` | Plugin implementation for ID `dev.sqlapp.db` | `sqlapp-command`; also includes MDB, SQLite, DuckDB and ClickHouse dialects |
 | `sqlapp-elk-svg` | Current ELK-based SVG ER renderer | `sqlapp-core` |
+| `sqlapp-testdata` | Optional names, addresses and similar data for the data generator | `sqlapp-command` |
 | `sqlapp-core-test` | Shared test fixtures and utilities | `sqlapp-core` |
 
 The Gradle plugin should normally be applied with the `plugins` block. A direct

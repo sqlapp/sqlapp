@@ -60,6 +60,7 @@ public class PhoenixSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(dev.sqlapp.data.schemas.Index.class, SqlType.ALTER, PhoenixAlterIndexFactory.class);
 		registerSqlFactory(Table.class, SqlType.LOCK, PhoenixLockTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.TRUNCATE, PhoenixTruncateTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.ANALYZE, PhoenixAnalyzeTableFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.SEQUENCE_NEXT_VALUES, PhoenixSequenceNextValuesFactory.class);
 	}
 }

@@ -136,7 +136,6 @@ public class SqlServer2000ColumnReader extends ColumnReader {
 		obj.setIdentity(rs.getBoolean("is_identity"));
 		this.getDialect().setDbType(productDataType, notZero(max_length, precision), scale, obj);
 		obj.setDefaultValue(SqlServerUtils.unwrapParentheses(getString(rs, "default_definition")));
-		// column.setOctetLength(rs.getInt("CHAR_OCTET_LENGTH"));
 		obj.setCatalogName(getString(rs, CATALOG_NAME));
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setTableName(getString(rs, TABLE_NAME));

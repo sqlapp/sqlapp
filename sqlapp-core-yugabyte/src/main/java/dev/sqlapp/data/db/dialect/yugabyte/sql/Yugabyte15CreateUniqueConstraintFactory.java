@@ -19,6 +19,8 @@ public class Yugabyte15CreateUniqueConstraintFactory extends Postgres150CreateUn
 		var index = (sourceIndex == null ? constraint.getIndex() : sourceIndex).clone();
 		index.setName(constraint.getName()).setUnique(true);
 		index.getSpecifics().putAll(constraint.getSpecifics());
+		if (constraint.getNullsDistinct() != null)
+			index.setNullsDistinct(constraint.getNullsDistinct());
 		if (constraint.getSpecifics().containsKey("YSQL_TABLESPACE"))
 			index.setTableSpaceName(constraint.getSpecifics().get("YSQL_TABLESPACE"));
 		var owner = new Table(table.getName()).setSchemaName(table.getSchemaName());

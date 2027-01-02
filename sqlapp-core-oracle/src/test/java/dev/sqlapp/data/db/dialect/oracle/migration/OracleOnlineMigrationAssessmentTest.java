@@ -228,7 +228,7 @@ class OracleOnlineMigrationAssessmentTest {
 	void warnsWhenModeledAndDatabaseColumnLengthsDiffer() {
 		final var schema = schema();
 		schema.getTables().getFirst().getColumns()
-				.add(new Column("COL").setDataType(DataType.VARCHAR).setLength(10).setOctetLength(10));
+				.add(new Column("COL").setDataType(DataType.VARCHAR).setLength(10));
 		final var result = provider.assess(connection("Oracle", new ArrayList<>(), false), List.of(schema), "26ai",
 				Method.LOGICAL_MIGRATION, "AL32UTF8", false);
 		assertTrue(result.findings().stream()

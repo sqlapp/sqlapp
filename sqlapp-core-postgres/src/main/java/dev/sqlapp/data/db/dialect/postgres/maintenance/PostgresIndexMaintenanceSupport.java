@@ -10,6 +10,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 
 import dev.sqlapp.data.db.maintenance.TableIdentity;
 import dev.sqlapp.data.db.maintenance.index.IndexEnvironment;
@@ -42,7 +43,7 @@ import dev.sqlapp.data.db.maintenance.index.IndexPolicy;
 public class PostgresIndexMaintenanceSupport implements IndexMaintenanceSupport {
 
 	/** The leaf tables of the requested tables, themselves when not partitioned. */
-	private static final String LEAVES = "WITH RECURSIVE tree(root_id, id) AS ("
+	static final String LEAVES = "WITH RECURSIVE tree(root_id, id) AS ("
 			+ "SELECT c.oid, c.oid FROM pg_catalog.pg_class c WHERE c.oid = ANY (?::oid[]) "
 			+ "UNION ALL SELECT tree.root_id, i.inhrelid FROM tree "
 			+ "JOIN pg_catalog.pg_inherits i ON i.inhparent = tree.id "
@@ -51,20 +52,32 @@ public class PostgresIndexMaintenanceSupport implements IndexMaintenanceSupport 
 			+ "JOIN pg_catalog.pg_class c ON c.oid = tree.id AND c.relkind = 'r' "
 			+ "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace) ";
 
+	private final String product;
+
+	/** @param product the product name shown in plans and reasons */
+	public PostgresIndexMaintenanceSupport(String product) {
+		this.product = Objects.requireNonNull(product, "product");
+	}
+
 	@Override
 	public IndexEnvironment environment(Connection connection) throws SQLException {
-		return environment(connection.getMetaData().getDatabaseMajorVersion());
+		return environment(product, connection.getMetaData().getDatabaseMajorVersion());
 	}
 
 	/** The features of a major version. */
-	static IndexEnvironment environment(int majorVersion) {
+	static IndexEnvironment environment(String product, int majorVersion) {
 		boolean concurrently = majorVersion >= 12;
-		return new IndexEnvironment("PostgreSQL", majorVersion, concurrently, concurrently, concurrently, false, false,
+		return new IndexEnvironment(product, majorVersion, concurrently, concurrently, concurrently, false, false,
 				false, false);
 	}
 
 	@Override
 	public List<TableIdentity> tables(Connection connection) throws SQLException {
+		return userTables(connection);
+	}
+
+	/** Every user table; a partitioned table stands for its partitions. */
+	static List<TableIdentity> userTables(Connection connection) throws SQLException {
 		List<TableIdentity> tables = new ArrayList<>();
 		try (Statement st = connection.createStatement();
 				ResultSet rs = st.executeQuery("SELECT c.oid::bigint, n.nspname, c.relname FROM pg_catalog.pg_class c "

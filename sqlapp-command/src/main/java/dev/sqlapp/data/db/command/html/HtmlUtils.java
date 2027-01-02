@@ -613,6 +613,7 @@ public class HtmlUtils {
 		ParametersContext context = new ParametersContext();
 		context.put("nonEnforcedCount", list.stream().filter(o -> o instanceof dev.sqlapp.data.schemas.properties.EnforcedProperty<?> p && Boolean.FALSE.equals(p.getEnforced())).count());
 		context.put("unvalidatedCount", list.stream().filter(o -> o instanceof dev.sqlapp.data.schemas.properties.ValidatedProperty<?> p && Boolean.FALSE.equals(p.getValidated())).count());
+		context.put("invisibleCount", list.stream().filter(o -> o instanceof dev.sqlapp.data.schemas.properties.VisibleProperty<?> p && !p.isVisible()).count());
 		context.put("noInheritCount", list.stream().filter(o -> o instanceof dev.sqlapp.data.schemas.properties.NoInheritProperty<?> p && p.isNoInherit()).count());
 		Map<String, Integer> map = HtmlUtils.countProperties(list);
 		map.forEach((k, v) -> {

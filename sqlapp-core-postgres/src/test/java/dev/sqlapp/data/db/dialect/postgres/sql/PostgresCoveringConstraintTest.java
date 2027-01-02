@@ -20,7 +20,7 @@ class PostgresCoveringConstraintTest {
 				var key = new UniqueConstraint("key", primary);
 				key.getColumns().add(table.getColumns().get("id"));
 				key.getIndex().getIncludedColumns().add("Payload Value");
-				key.getSpecifics().put("nullsNotDistinct", "true");
+				key.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct);
 				key.setDeferrability(Deferrability.InitiallyDeferred);
 				table.getConstraints().add(key);
 				for (String sql : java.util.List.of(registry.createSql(key, SqlType.CREATE).get(0).getSqlText(),

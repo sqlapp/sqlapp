@@ -50,4 +50,22 @@ public class Db2_1150 extends Db2_1110 {
 	public dev.sqlapp.data.db.maintenance.purge.RowPurgeSupport createRowPurgeSupport() {
 		return new dev.sqlapp.data.db.dialect.db2.purge.Db2RowPurgeSupport(this);
 	}
+
+	/** Index maintenance with {@code REORG INDEXES} and the numbers of {@code REORGCHK}. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.db2.maintenance.Db2IndexMaintenanceSupport();
+	}
+
+	/** Statistics maintenance with {@code RUNSTATS} and the counters of {@code MON_GET_TABLE}. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.statistics.StatisticsMaintenanceSupport createStatisticsMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.db2.maintenance.Db2StatisticsMaintenanceSupport();
+	}
+
+	/** Slow query report from the package cache. */
+	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.db2.slowquery.Db2SlowQueryReader();
+	}
 }

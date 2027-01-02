@@ -679,3 +679,26 @@ Vertica versions (`< 25.1`) remain `UNSUPPORTED`.
   counts (`ros_row_count - deleted_row_count` on one superprojection).
 - See [docs/gradle-plugin/partition-maintenance.md](../docs/gradle-plugin/partition-maintenance.md#vertica)
   for full usage, permissions, and limits.
+
+## Table statistics
+
+`SqlType.ANALYZE` on a Schema `Table` generates one
+`SELECT ANALYZE_STATISTICS('"schema"."table"')`, which gathers statistics for all
+projections of the table:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var operations = registry.createSqlRequired(table, SqlType.ANALYZE);
+```
+
+The server default sample is used unless
+`VerticaAnalyzeTableFactory.setSamplePercent` sets a percentage above 0 up to 100.
+Columns and partition ranges are not exposed. The function returns 0 on success;
+other values are a result row, not an exception, so check them when the result
+matters. Without schema decoration the search path resolves the table. Use a
+maintenance connection outside application transactions.
+
+The factory is registered for every Vertica dialect. On 2027-01-01
+`VerticaAnalyzeTableDockerTest` passed on 25.1.0 with quoted names, a sample
+percentage and a missing table; older versions and missing privileges were not run.

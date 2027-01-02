@@ -60,7 +60,7 @@ dependencies {
 }
 
 application {
-    mainClass = 'dev.sqlapp.swing.MigrationApplication'
+    mainClass = 'dev.sqlapp.swing.DesktopApplication'
     // FlatLaf loads native libraries from the classpath (JDK 24+ restricted JNI access).
     applicationDefaultJvmArgs = ['--enable-native-access=ALL-UNNAMED']
 }

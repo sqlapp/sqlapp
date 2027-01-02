@@ -20,8 +20,6 @@
 package dev.sqlapp.data.db.dialect.postgres.metadata;
 
 import static dev.sqlapp.util.CommonUtils.list;
-import static dev.sqlapp.util.CommonUtils.split;
-import static dev.sqlapp.util.CommonUtils.unwrap;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -32,14 +30,10 @@ import dev.sqlapp.data.db.metadata.FunctionFamilyReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.Function;
 import dev.sqlapp.data.schemas.FunctionFamily;
-import dev.sqlapp.data.schemas.NamedArgument;
 import dev.sqlapp.data.schemas.ProductVersionInfo;
 import dev.sqlapp.jdbc.ExResultSet;
 import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
-import dev.sqlapp.util.CommonUtils;
-import dev.sqlapp.util.QuadKeyMap;
-import dev.sqlapp.util.SeparatedStringBuilder;
 
 /**
  * PostgresのFunctionFamily読み込みクラス
@@ -58,19 +52,10 @@ public class Postgres83FunctionFamilyReader extends FunctionFamilyReader {
 			final ProductVersionInfo productVersionInfo) {
 		SqlNode node = getSqlSqlNode(productVersionInfo);
 		final List<FunctionFamily> result = list();
-		final PostgresTypeLookup types = new PostgresTypeLookup(connection, getDialect());
-		final QuadKeyMap<String, String, String, String, FunctionFamily> map = CommonUtils.quadKeyMap();
 		execute(connection, node, context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(ExResultSet rs) throws SQLException {
-				FunctionFamily obj = createFunctionFamily(rs, types);
-				FunctionFamily obj1 = map.get(obj.getFunctionName(), obj.getSchemaName(), obj.getOperatorClassName(),
-						obj.getFunctionName());
-				if (obj1 == null) {
-					map.put(obj.getFunctionName(), obj.getSchemaName(), obj.getOperatorClassName(),
-							obj.getFunctionName(), obj);
-					result.add(obj);
-				}
+				result.add(createFunctionFamily(rs));
 			}
 		});
 		return result;
@@ -80,7 +65,7 @@ public class Postgres83FunctionFamilyReader extends FunctionFamilyReader {
 		return getSqlNodeCache().getString("functionFamilies83.sql");
 	}
 
-	protected FunctionFamily createFunctionFamily(ExResultSet rs, PostgresTypeLookup types) throws SQLException {
+	protected FunctionFamily createFunctionFamily(ExResultSet rs) throws SQLException {
 		FunctionFamily obj = new FunctionFamily();
 		obj.setDialect(this.getDialect());
 		obj.setOperatorClassName(getString(rs, "operator_class_name"));
@@ -88,20 +73,12 @@ public class Postgres83FunctionFamilyReader extends FunctionFamilyReader {
 		obj.setSupportNumber(rs.getInt("amprocnum"));
 		Function function = new Function(getString(rs, FUNCTION_NAME));
 		function.setSchemaName(getString(rs, "function_schema"));
-		int argNo = rs.getInt("pronargs");
-		if (argNo > 0) {
-			String allArgTypes = unwrap(rs.getString("proargtypes"), "{", "}");
-			if (allArgTypes != null) {
-				String[] argArray = split(allArgTypes, "[, ]");
-				SeparatedStringBuilder builder = new SeparatedStringBuilder(",");
-				List<NamedArgument> arguments = types.get(argArray);
-				for (NamedArgument argument : arguments) {
-					builder.add(PostgresUtils.typeName(argument));
-				}
-				function.setSpecificName(function.getName() + "(" + builder.toString() + ")");
-			}
-		}
+		function.setSpecificName(function.getName() + "(" + getString(rs, "function_arguments") + ")");
 		obj.setFunction(function);
+		if (rs.getInt("other_types") != 0) {
+			obj.getSpecifics().put(Postgres83OperatorClassReader.MEMBER_TYPES,
+					getString(rs, "left_type") + ", " + getString(rs, "right_type"));
+		}
 		return obj;
 	}
 

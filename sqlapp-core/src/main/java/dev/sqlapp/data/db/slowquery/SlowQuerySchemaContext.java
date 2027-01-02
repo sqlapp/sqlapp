@@ -18,12 +18,11 @@ import dev.sqlapp.data.schemas.AbstractSchemaObject;
 import dev.sqlapp.data.schemas.Catalog;
 import dev.sqlapp.data.schemas.Index;
 import dev.sqlapp.data.schemas.MaterializedView;
-import dev.sqlapp.data.schemas.Partition;
+import dev.sqlapp.data.schemas.ObjectStatistics;
 import dev.sqlapp.data.schemas.Partitioning;
 import dev.sqlapp.data.schemas.PublicSynonym;
 import dev.sqlapp.data.schemas.ReferenceColumn;
 import dev.sqlapp.data.schemas.Schema;
-import dev.sqlapp.data.schemas.Statistics;
 import dev.sqlapp.data.schemas.Synonym;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
@@ -157,7 +156,7 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 			return statement.schema();
 		}
 		return switch (report.source()) {
-		case PG_STAT_STATEMENTS, V_SQL -> null;
+		case PG_STAT_STATEMENTS, V_SQL, H2_QUERY_STATISTICS -> null;
 		case QUERY_STORE -> statement.module() != null ? statement.module().schemaName() : null;
 		// MySQL and its relatives, where a database is a schema
 		default -> report.databaseIdentity().databaseName();
@@ -304,6 +303,10 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 			case PG_STAT_STATEMENTS -> SqlLiteralMasker.Options.POSTGRES;
 			case QUERY_STORE -> SqlLiteralMasker.Options.SQL_SERVER_QUOTED_IDENTIFIER_ON;
 			case V_SQL -> SqlLiteralMasker.Options.ORACLE;
+			case DB2_PACKAGE_CACHE -> SqlLiteralMasker.Options.DB2;
+			case M_SQL_PLAN_CACHE -> SqlLiteralMasker.Options.SAP_HANA;
+			case OPENGAUSS_UNIQUE_SQL -> SqlLiteralMasker.Options.OPENGAUSS;
+			case H2_QUERY_STATISTICS -> SqlLiteralMasker.Options.H2;
 			default -> SqlLiteralMasker.Options.MYSQL_DIGEST;
 			});
 			if (sql.isBlank() || !masked.maskable()) {
@@ -366,7 +369,7 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 		}
 		Partitioning partitioning = table.getPartitioning();
 		List<String> partitionKey = partitioning == null ? List.of() : columns(partitioning.getPartitioningColumns());
-		return new TableInfo(name, type, table instanceof View ? null : rows(table),
+		return new TableInfo(name, type, table instanceof View ? null : ObjectStatistics.totalRowCount(table),
 				primaryKey == null ? List.of() : columns(primaryKey.getColumns()), List.copyOf(indexes),
 				partitioning == null || partitionKey.isEmpty() || partitioning.getPartitioningType() == null ? null
 						: partitioning.getPartitioningType().toString(),
@@ -380,29 +383,6 @@ public record SlowQuerySchemaContext(Map<String, TableInfo> tables, List<Stateme
 			result.add(column.getName());
 		}
 		return List.copyOf(result);
-	}
-
-	/** Some databases record rows for the partitions only. */
-	private static Long rows(Table table) {
-		Long own = Statistics.ROWS.getValue(table);
-		Partitioning partitioning = table.getPartitioning();
-		if (partitioning != null && (own == null || own <= 0)) {
-			Long sum = null;
-			for (Partition partition : partitioning.getPartitions()) {
-				sum = add(sum, Statistics.ROWS.getValue(partition));
-			}
-			if (sum == null) {
-				for (Table partition : partitioning.getPartitionTables()) {
-					sum = add(sum, rows(partition));
-				}
-			}
-			own = sum != null ? sum : own;
-		}
-		return own != null && own < 0 ? null : own;
-	}
-
-	private static Long add(Long sum, Long value) {
-		return value == null || value < 0 ? sum : Long.valueOf(sum == null ? value : sum + value);
 	}
 
 	private static String qualifiedName(AbstractSchemaObject<?> table) {

@@ -8,8 +8,10 @@
 `indexes` セクションです。[索引メンテナンスのガイド](../gradle-plugin/index-maintenance.md)と
 [実装上の注記](#index-implementation-notes)を参照してください。フェーズ 5 も実装済みです
 (2026-12-26): `RUN_RECORD_DELETE` を使う `housekeeping` セクション、ホスト単位の
-`.maintenance.lock`、サマリーの `attentionRequired` です。`statistics` セクションは、まだ
-対応していないものとして拒否します。この文書の残りはまだ実装されていません。
+`.maintenance.lock`、サマリーの `attentionRequired` です。フェーズ 4 も実装済みです
+(2027-01-01): SQL Server と PostgreSQL の `statistics` セクションです。
+[統計メンテナンスのガイド](../gradle-plugin/statistics-maintenance.md)と
+[実装上の注記](#statistics-implementation-notes)を参照してください。この文書の残りはまだ実装されていません。
 
 この仕様は、sqlapp の運用メンテナンス機能を 1 つのワークフロー
 `planMaintenance` / `applyMaintenance` と 1 つのポリシーファイルにまとめます。あわせて、
@@ -50,8 +52,8 @@ sqlapp 自身の実行記録の後片付けを追加します。新しい種類�
 |---|---|---|---|
 | パーティション | `partitions` | パーティションの DDL: 作成、切り離し、退避、削除、デフォルトパーティションからの行の移動 | 既存: PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、SAP HANA、Db2、Informix、ClickHouse、Vertica |
 | 行パージ | `rowPurge` | 期限切れの行を分割して `DELETE` | [行パージのメンテナンス](row-purge-maintenance.md)の仕様のとおり |
-| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築） |
-| 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS` | SQL Server 2008 R2 SP2、2012 SP1 以降 |
+| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、Db2 LUW 11.5以降、Oracle 18c以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築） |
+| 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS`、`ANALYZE`、`DBMS_STATS`、または `RUNSTATS` | SQL Server 2008 R2 SP2、2012 SP1 以降、PostgreSQL 10 以降、AlloyDB 15〜17、EDB EPAS 14〜17、Oracle 18c 以降、Db2 LUW 11.5 以降 |
 | 後片付け | `housekeeping` | ローカルの実行記録ディレクトリから古い sqlapp の実行記録を削除 | すべてのデータベース(ローカルファイルのみ) |
 
 1 回の apply の中では、種類は常に次の順に実行します。
@@ -343,6 +345,29 @@ INNODB_SYS_TABLESを使い、8.0以降はINNODB_TABLESへ差し替えます。5.
 SQLモードは変えません。圧縮された大小文字対応形式のファイル名は明示的に拒否します。
 他のMySQL派生製品では有効にしません。[対応範囲と必要権限](../gradle-plugin/index-maintenance.md#mysql)を参照してください。
 
+### Db2 {#db2}
+
+Db2 LUW 11.5 以降では、`SYSPROC.REORGCHK_IX_STATS` を計画ごとに1回呼び出して測ります。計算式を
+sqlapp に書き写すことはしません。`F7` と `F8` はクリーンアップで 0 になり、印の付いた `F5` は再構築で
+基準を満たすので、その最大値は必ず収束します。`F5` は印が付いたときだけ数えます。ページ分割で大きく
+なる正常な索引は、ページの約 70% しか使わないためです。共有の適用処理には、Db2 のために2つの機能を
+加えました。どの Dialect でも使えます。複数の索引が同じ文になるときは1回だけ実行することと、
+`IndexMaintenanceSupport.afterOperations` が表ごとに最後の文を1つ返せることです。Db2 に後者が必要なのは、
+`REORG` が測定のもとになる統計を更新せず、`RUNSTATS` を1つのデータパーティションに限定できないためです。
+[公開ガイド](../gradle-plugin/index-maintenance.md#db2)を参照してください。
+
+### Oracle {#oracle}
+
+Oracle 18c 以降には、複数の索引の断片化を、変更を止めずにまとめて測る方法がありません。`ANALYZE INDEX ...
+VALIDATE STRUCTURE` は表をロックし、1回に1つの索引しか扱えません。そこで、`AVG_COL_LEN`、`NUM_ROWS`、
+`LEAF_BLOCKS`、`PCT_FREE`、`INI_TRANS` からリーフの密度を見積もります。26ai では、試した索引のほとんどで、
+`ANALYZE` の `PCT_USED` との差は 1 ポイント以内でした。`AVG_COL_LEN` が丸められるため、短いキーや `NULL` の多い
+キーでは差が大きくなります。ブロックを半分以上減らせるときだけ数えるので、この誤差も吸収できます。
+`REBUILD ONLINE` は開いているトランザクションを無制限に待つため、`IndexMaintenanceSupport.execute` に
+ロックタイムアウトを渡し、先に共有ロックで待ちます。索引のパーティションの番号にはオブジェクト ID を使います。
+位置は、パーティションを削除すると変わるためです。明示的な `strategy: REBUILD` は、どの Dialect でも測定を
+必要としなくなりました。[公開ガイド](../gradle-plugin/index-maintenance.md#oracle)を参照してください。
+
 ### 索引の判定 {#index-decision}
 
 しきい値は、sqlapp の他のすべての範囲と同じく半開区間です。
@@ -521,8 +546,8 @@ SQL Server 2000 には `dm_db_index_physical_stats` がないので、索引メ�
   再構築(例: クラッシュの後)は、報告するだけで手を付けません。手作業で中止または再開してください。
 - **クエリのタイムアウト。** 各文のクエリのタイムアウトは `statementTimeout` です。再開可能な
   再構築は `MAX_DURATION` で自分で一時停止するので、5 分を足します。
-- **`maxDuration`。** 実行の予算は適用の開始から数え、いまは索引メンテナンスだけが使います。
-  予算を過ぎた後は、索引の操作を始めません。
+- **`maxDuration`。** 実行の予算は適用の開始から数え、索引と統計のメンテナンスだけが使います。
+  予算を過ぎた後は、これらの操作を始めません。
 - **オフラインの再構築**では `ONLINE` を書きません。既定が `OFF` で、2014 より前の単一パーティションの
   再構築はこのオプションを受け付けないためです。
 - **実行を失敗にしない状態:** `NO_CHANGE`、`EXCLUDED`、`NOT_ALLOWED`、`NOT_APPROVED`、
@@ -539,7 +564,7 @@ SQL Server 2000 には `dm_db_index_physical_stats` がないので、索引メ�
 
 - 一度も更新されておらず、テーブルに行がある
 - `modification_counter >= max(minModifications, rows * modificationRatio)`
-- `maxAge` が設定されていて、`last_updated` が `maxAge` より古い
+- `maxAge` が設定されていて、`last_updated` から `maxAge` 以上たっている
 
 再構築した索引の統計を外す規則はありません。apply は索引の手順の後で統計を測るので、再構築で
 実際に更新された統計は規則に一致しなくなり、更新されなかった統計(例えば
@@ -572,12 +597,12 @@ SELECT s.name AS schema_name, t.name AS table_name, st.name AS stats_name,
 FROM sys.tables t
 JOIN sys.schemas s ON s.schema_id = t.schema_id
 JOIN sys.stats st ON st.object_id = t.object_id
-CROSS APPLY sys.dm_db_stats_properties(st.object_id, st.stats_id) sp
+OUTER APPLY sys.dm_db_stats_properties(st.object_id, st.stats_id) sp
 WHERE t.is_ms_shipped = 0
 ```
 
 ```sql
-UPDATE STATISTICS [dbo].[orders] ([stats_name]) [WITH FULLSCAN | SAMPLE 20 PERCENT | RESAMPLE];
+UPDATE STATISTICS [dbo].[orders] [stats_name] [WITH FULLSCAN | SAMPLE 20 PERCENT | RESAMPLE [, NORECOMPUTE]];
 ```
 
 - `sys.dm_db_stats_properties` は SQL Server 2008 R2 SP2 と 2012 SP1 からあります。読み取りでは
@@ -586,6 +611,87 @@ UPDATE STATISTICS [dbo].[orders] ([stats_name]) [WITH FULLSCAN | SAMPLE 20 PERCE
 - 一時統計(`is_temporary = 1`、読み取り可能なセカンダリで作られる)、メモリ最適化テーブル、
   パーティションごとの増分統計は除外し、報告します。
 - テーブルのロックを取った状態で、そのテーブルの統計オブジェクトごとに 1 つの文を実行します。
+
+### 実装上の注記 {#statistics-implementation-notes}
+
+フェーズ 4 は、次の決定と変更を加えてこの節を実装しています。
+
+- **読めないことと未更新を区別する。** `sys.dm_db_stats_properties` は、ユーザーに `SELECT` がなければ
+  行を返さず、一度も更新されていない統計には `NULL` の行を返します。`OUTER APPLY` で両方を残し、前者は
+  黙って抜かさずに `NOT_MEASURED` のエラーにします。
+- **`NORECOMPUTE` を保つ。** これを付けない `UPDATE STATISTICS` は自動更新を再び有効にするので、
+  `no_recompute = 1` の統計はこれを付けて更新します。
+- **除外の追加。** 列ストア索引、無効化された索引、仮想の索引の統計と、外部テーブル、クラスター化索引が
+  無効化されたテーブルです。
+- **必要なテーブルだけロックする。** apply は全テーブルをまとめて測り(1 文で 1000 テーブル)、
+  古い統計があるテーブルだけをロックして測り直します。
+- **承認**は、更新する統計と `sample` の設定が対象です。`sample` を変えるとポリシーは `NOT_APPROVED` に
+  なります。
+- **経過時間**はサーバーで計算します。`last_updated` にはタイムゾーンがないためです。
+- **SQL** は Dialect の `SqlType.ANALYZE` のファクトリーで作ります。
+- **状態**は、索引メンテナンスから `NOT_ALLOWED` を除いたものです。記録は
+  `statistics-<object id>.json` と、`run.json` の `statistics` セクションです。
+- **`maxDuration`** は、索引と同じく統計にも適用します。
+
+### PostgreSQL の統計 {#statistics-on-postgresql}
+
+PostgreSQL 10 以降は、次の決定に基づいて実装済みです(2027-01-01)。
+
+- **項目はテーブルごとに 1 つ。** `ANALYZE` はテーブルのすべての統計を更新するためです。統計の名前は
+  `null`、キーは `schema.table` です。
+- **パーティションテーブルも項目にする**(PostgreSQL 14 以降)。autovacuum が解析しないためです。サーバーは
+  その変更を数えないので、パーティションとそれ自体の `reltuples` の差に、パーティションの
+  `n_mod_since_analyze` を足します。
+- **PostgreSQL 18 の `ANALYZE ONLY` は使わない。** パーティションのカウンターがそのまま残り、
+  パーティションテーブルが毎回古いと判定されるためです。
+- **`StatisticsMaintenanceSupport.covers`** は、パーティションテーブルの文がパーティションも解析したことを
+  applier に伝えます。文は 1 回だけ実行されます。
+- **`StatisticsMaintenanceSupport.sampleProblem`** は、データベースにない `sample` を無視せずに拒否します。
+- **権限は先に確かめる。** 権限のない `ANALYZE` は、警告を出して成功するためです。
+
+[公開ガイド](../gradle-plugin/statistics-maintenance.md#postgresql)を参照してください。
+
+### Oracle の統計 {#statistics-on-oracle}
+
+Oracle 18c 以降は、次の決定に基づいて実装済みです(2027-01-02)。
+
+- **テーブルと、その各パーティションを項目にする。** テーブルの文はテーブルの設定に従い、パーティションも
+  まとめて収集します。パーティションだけのときは `granularity => 'PARTITION'` で収集し、ほかの
+  パーティションは読みません。
+- **変更数は `*_TAB_MODIFICATIONS` からフラッシュせずに読む。** フラッシュには `ANALYZE ANY` が必要です。
+  18c と 23ai のビューは、まだメモリにある変更数も示しますが、最下位のレベルだけです。そのため、
+  パーティションの合計がテーブルの変更数より多ければ、合計を使います。テーブルの統計より古い
+  パーティションの変更数は合計に含めません。含めると、ロックされたパーティションのためにテーブルが
+  いつまでも古いままになります。
+- **ほかのユーザーのテーブルには `DBA_TAB_MODIFICATIONS` が必要。** `ALL_TAB_MODIFICATIONS` はそれらを
+  エラーなしで省くので、変更がないように見えます。23ai では `ANALYZE ANY` があっても、18c では `SELECT` だけの
+  パーティションテーブルで起こります。
+- **行数が分からないことがある**(`tableRows` は -1、計画では `null`)。`DELETE_TABLE_STATS` の後のように、
+  統計も変更数もなく、セグメントはある場合です。このテーブルは収集します。セグメントがなければ空なので、
+  何もしません。空のテーブルの統計は、最初のロードの後でオプティマイザーを誤らせるためです。
+
+[公開ガイド](../gradle-plugin/statistics-maintenance.md#oracle)を参照してください。
+
+### Db2 の統計 {#statistics-on-db2}
+
+Db2 LUW 11.5 以降は、次の決定に基づいて実装済みです(2027-01-02)。
+
+- **項目はテーブルごとに 1 つ。** `RUNSTATS` をデータパーティションに限定できないためです。
+  データパーティションの変更数は合計します。
+- **変更数は `MON_GET_TABLE` の `STATS_ROWS_MODIFIED` から読む。** 値は丸められますが、非活動化の後も残ります。
+  ただし、活動化の後にアクセスされていないデータパーティションの行は返しません。行がないことを変更なしと
+  読んではいけません。夜間のジョブが使われていないデータベースに接続したときは、すべてのテーブルがそうなります。
+- **行のないテーブルは `TABLESAMPLE SYSTEM(0.0001)` で開く。** すべてのデータパーティションを数ページずつ読みます。
+  `ADMIN_GET_TAB_INFO`、`REORGCHK_TB_STATS`、`ADMIN_GET_TAB_DICTIONARY_INFO` はテーブルを開きません。そのため、
+  このようなテーブルごとに 1 つの文を実行します。集合単位で読む原則の例外です。それでもそろわないテーブルは
+  `NOT_MEASURED` です。
+- **`TRUNCATE` と `LOAD REPLACE` の後の変更数は -1。** 以前の行数から新しい行数は分からないので、
+  `modifications` が -1(計画では `null`)なら、常に古い統計とします。
+- **変更の後の現在の行数は分からない。** Db2 は挿入と削除を一緒に数えるためです。
+- **適用の権限はサーバーが検査する。** 権限は、SQL からは見えないオペレーティングシステムのグループから
+  得られることがあるためです。
+
+[公開ガイド](../gradle-plugin/statistics-maintenance.md#db2)を参照してください。
 
 ## 後片付け {#housekeeping}
 
@@ -699,12 +805,12 @@ housekeeping:
 3. **SQL Server の索引メンテナンス。** 計画、読み取り、SQL、適用、再開可能な操作の扱い。
    実装済みです(2026-12-25)。[実装上の注記](#index-implementation-notes)を参照してください。
 4. **SQL Server の統計メンテナンス。** 索引の手順の後で測るので、再構築で更新済みの統計を
-   二重に更新しません。
+   二重に更新しません。実装済み(2027-01-01)。[実装上の注記](#statistics-implementation-notes)を参照。
 5. 実行記録の**後片付け**。
 6. 索引と統計の**対象データベースの追加**: PostgreSQL(`ANALYZE`、12 以降の
-   `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化。索引は 2026-12-26 に実装済み)、Db2
-   (`REORG INDEXES ... CLEANUP` または完全な `REORG INDEXES`、`RUNSTATS`)、Oracle
-   (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`)。
+   `REINDEX ... CONCURRENTLY`、`pgstattuple` 拡張による断片化。索引は 2026-12-26、統計は 2027-01-01 に実装済み)、Db2
+   (`REORG INDEXES ... CLEANUP` または完全な `REORG INDEXES`、`RUNSTATS`。索引は 2027-01-01、統計は 2027-01-02 に実装済み)、Oracle
+   (`COALESCE` または `REBUILD ONLINE`、`DBMS_STATS`。2027-01-02 に実装済み)。
 
 フェーズ 1 の後、フェーズ 2 と 3 は互いに依存しません。
 

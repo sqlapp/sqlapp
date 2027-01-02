@@ -1,0 +1,40 @@
+# The departments of company.department and the titles of person.jobTitle.
+# The weight says how often a title is chosen; departments are equally likely.
+# part	text	minAge	weight
+department	Sales
+department	Marketing
+department	Finance
+department	Accounting
+department	Human Resources
+department	Information Technology
+department	Legal
+department	Operations
+department	Customer Service
+department	Engineering
+department	Research and Development
+department	Product Management
+department	Purchasing
+department	Logistics
+department	Manufacturing
+department	Quality Assurance
+department	Public Relations
+department	Business Development
+department	Facilities
+department	Internal Audit
+department	Administration
+department	Training
+jobTitle	Associate	0	15
+jobTitle	Specialist	22	12
+jobTitle	Analyst	22	10
+jobTitle	Coordinator	20	10
+jobTitle	Administrator	22	6
+jobTitle	Assistant	0	8
+jobTitle	Engineer	22	10
+jobTitle	Consultant	25	4
+jobTitle	Supervisor	27	6
+jobTitle	Team Lead	27	6
+jobTitle	Manager	30	12
+jobTitle	Senior Manager	35	4
+jobTitle	Director	38	4
+jobTitle	Vice President	40	2
+jobTitle	Chief Executive Officer	40	1

@@ -28,6 +28,17 @@ public class ClickHouseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 
 	@Override
 	protected void initializeAllSqls() {
+		registerSqlFactory(ObjectPrivilege.class, SqlType.CREATE, ClickHouseCreateObjectPrivilegeFactory.class);
+		registerSqlFactory(ObjectPrivilege.class, SqlType.GRANT, ClickHouseGrantObjectPrivilegeFactory.class);
+		registerSqlFactory(ObjectPrivilege.class, SqlType.REVOKE, ClickHouseRevokeObjectPrivilegeFactory.class);
+		registerSqlFactory(ColumnPrivilege.class, SqlType.CREATE, ClickHouseCreateColumnPrivilegeFactory.class);
+		registerSqlFactory(ColumnPrivilege.class, SqlType.GRANT, ClickHouseGrantColumnPrivilegeFactory.class);
+		registerSqlFactory(ColumnPrivilege.class, SqlType.REVOKE, ClickHouseRevokeColumnPrivilegeFactory.class);
+		registerSqlFactory(Role.class, SqlType.CREATE, ClickHouseCreateRoleFactory.class);
+		registerSqlFactory(Role.class, SqlType.DROP, ClickHouseDropRoleFactory.class);
+		registerSqlFactory(RoleMember.class, SqlType.CREATE, ClickHouseGrantRoleMemberFactory.class);
+		registerSqlFactory(RoleMember.class, SqlType.GRANT, ClickHouseGrantRoleMemberFactory.class);
+		registerSqlFactory(RoleMember.class, SqlType.REVOKE, ClickHouseRevokeRoleMemberFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE, ClickHouseCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, ClickHouseAlterTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, ClickHouseCreateTemporaryTableFactory.class);

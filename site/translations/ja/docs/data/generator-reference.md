@@ -57,6 +57,8 @@ YAML または JSON でテストデータ生成設定を作成・編集・検証
 | `name` | 対象テーブルのリテラル名 | ドットはスキーマ修飾子として分割されません。 |
 | `randomSeed` | 再現用シード（`Long`） | 任意。コマンド側の `randomSeed` が優先されます。 |
 | `baseTime` | 固定の `LocalDateTime`（`"2026-01-02T03:04:00"`） | 任意。`_baseTime` として公開されます。コマンド側の `baseTime` が優先されます。 |
+| `locale` | カラムのジェネレーターに使う `ja-JP` などの言語タグ | 任意。省略時はコマンドの `dataLocale`。 |
+| `filter` | 現実的なテストデータの絞り込み。例: `address.region: [東京都]`（[ガイド](realistic-test-data.md#use-only-some-of-the-data)） | 任意。省略時はコマンドの `dataFilter`。 |
 | `dataSourceExpression` | `Iterable` を返す MVEL 式 | 通常は `iterator(100)`。`startValueSql` が返す**各行ごと**に評価されます。 |
 | `columnMappingExpression` | `Map` または `null` を返す MVEL 式 | `dataSourceExpression` の各要素を生成行にマッピングします。 |
 | `startValueSql` | シード／親行を取得する SQL | 1行返すと `iterator(N)` に対して `N` 行生成されます。 |
@@ -76,6 +78,7 @@ YAML または JSON でテストデータ生成設定を作成・編集・検証
 | `name` | カラム名。 |
 | `dataType` | 正規の sqlapp `DataType` 名。 |
 | `lookupGroup` | `queries` または `files` のいずれか1つのキーを参照（曖昧さ不可）。 |
+| `generator` | `person.fullName` などの現実的な値。`sqlapp-testdata` が必要です（[ガイド](realistic-test-data.md)）。 |
 | `minValue` | 初期値／下限を表す MVEL 式。 |
 | `maxValue` | **排他的**上限（`min <= x < max`）を表す MVEL 式。`maxValue` に到達すると `minValue`（または最初に生成された値）へ折り返します。 |
 | `nextValue` | 各生成行で評価される MVEL 式。 |
@@ -88,9 +91,10 @@ YAML または JSON でテストデータ生成設定を作成・編集・検証
 **値の優先順位**（高い順）:
 
 1. `lookupGroup`（Query または File ルックアップ）
-2. `values`（候補リスト）
-3. `nextValue`（MVEL 式。`maxValue` 設定時は折り返し）
-4. `startValueSql` / `minValue` をそのまま使用
+2. `generator`（現実的なテストデータ）
+3. `values`（候補リスト）
+4. `nextValue`（MVEL 式。`maxValue` 設定時は折り返し）
+5. `startValueSql` / `minValue` をそのまま使用
 
 `formatExpression` は値生成の後に実行されます。テーブルレベルの `columnMappingExpression` は生成後に生成行へマージされます。
 
@@ -153,6 +157,8 @@ YAML または JSON でテストデータ生成設定を作成・編集・検証
 | `minimal` | `GenerateDataConfigCommand` / `GenerateDataConfigTask` | `false` | `true` にするとダミーのルックアップ（`Group1`, `FileGroup1`）とボイラープレート SQL（`insertSql`, `startCountSql`, `finishCountSql`）を省略します。 |
 | `randomSeed` | `GenerateDataInsertCommand` / `GenerateDataTask` | `null` | ルックアップと組み込み乱数ヘルパーの再現用シード。 |
 | `baseTime` | `GenerateDataInsertCommand` / `GenerateDataTask` | `null` | `_baseTime` として公開する固定の `LocalDateTime`。 |
+| `dataLocale` | すべてのジェネレーターコマンドとタスク | `null` | 現実的なテストデータの言語タグ。省略時は JVM の既定ロケール。 |
+| `dataFilter` | `GenerateDataInsertCommand` / `GenerateDataTask`、ファイル出力、Tree JSONL 出力 | `null` | `filter` のない設定で、現実的なテストデータを絞り込みます。 |
 | `countRowsBeforeInsert` | `GenerateDataInsertCommand` / `GenerateDataTask` | `true` | `false` にすると事前件数カウントを省略し、大規模入力の開始を高速化します。 |
 | `insertMethod` | `GenerateDataInsertCommand` / `GenerateDataTask` | `JDBC_BATCH` | `JDBC_BATCH`, `AUTO`, または `NATIVE`。 |
 | `dmlBatchSize` / `batchesPerCommit` | `GenerateDataInsertCommand` / `GenerateDataTask` | `500` / `Long.MAX_VALUE` | バッチサイズおよび中間コミット間隔。 |

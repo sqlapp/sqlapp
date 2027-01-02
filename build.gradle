@@ -70,6 +70,7 @@ ext.mavenPublishedModules = [
 	':sqlapp-core-hsql',
 	':sqlapp-gradle-plugin',
 	':sqlapp-elk-svg',
+	':sqlapp-testdata',
 	':sqlapp-jdbc',
 	':sqlapp-jdbc-spring',
 	':sqlapp-jdbc-spring-boot-starter'

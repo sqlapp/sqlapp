@@ -196,6 +196,31 @@ version boundaries, explicit resets, invalid inputs and no-op normalization.
 References: [table options](https://phoenix.apache.org/docs/grammar/),
 [statistics/reset semantics](https://phoenix.apache.org/docs/features/statistics-collection/).
 
+## Table statistics
+
+`SqlType.ANALYZE` on a Schema `Table` generates one `UPDATE STATISTICS` statement,
+which collects the guideposts of the table and its index tables:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getOptions().setDecorateSchemaName(true);
+var operations = registry.createSqlRequired(table, SqlType.ANALYZE);
+```
+
+`PhoenixAnalyzeTableFactory.setScope` limits the work to the table (`COLUMNS`) or to
+its index tables (`INDEX`). The guidepost width comes from the server or from
+`PhoenixDdlOptions.GUIDE_POSTS_WIDTH`; the `SET` clause of the statement is not
+exposed, because its values last only until the next major compaction.
+
+The server writes the statistics after the statement returned, so `SYSTEM.STATS` can
+still show the previous state for a moment. The Phoenix documentation describes a
+minimum interval between manual updates (`phoenix.stats.minUpdateFrequency`).
+
+On 2027-01-01 `PhoenixAnalyzeTableDockerTest` passed on Phoenix 5.0.0 with HBase 2.0:
+every scope, case-sensitive names and a missing table. The same statements were run
+by hand on Phoenix 5.3.2 with HBase 2.6.5. Phoenix 4.x, a multi-node cluster and
+missing privileges were not run.
+
 ## WAL and append-only schema properties
 
 The existing table specifics map now supports `PhoenixDdlOptions.DISABLE_WAL`

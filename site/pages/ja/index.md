@@ -33,7 +33,7 @@ features:
     details: PostgreSQL・Oracle・SQL Server・MySQL・MariaDB・Db2・DuckDB・ClickHouse・TiDB・OceanBase・openGaussやクラウドDBに加え、HiRDB、Dr.Sum、Db2 for i、Db2 for z/OS、Microsoft Accessなど対応ツールの少ない製品もカバーします。
     link: /ja/docs/compatibility#database-dialect-matrix
   - title: sqlapp DesktopとJavaライブラリ
-    details: ER図編集（Schema Designer）・スキーマ比較・JDBC/CSV/Access転送をYAMLなしで実行できるsqlapp Desktop（Java同梱ポータブル版あり）に加え、Schema XMLからのJavaエンティティ生成やsqlapp-jdbc（実験的、Spring Boot starterあり）を提供します。
+    details: GradleプロジェクトのER図編集・スキーマ比較・移行計画の確認と、YAML不要のJDBC/CSV/Access転送ができるsqlapp Desktop（Java同梱ポータブル版あり）に加え、Schema XMLからのJavaエンティティ生成やsqlapp-jdbc（実験的、Spring Boot starterあり）を提供します。
     link: /ja/sqlapp-swing/README
   - title: スキーマ変更チェックと稼働中DB診断
     details: 差分SQL・Migration replay・DDLリスク診断・使い捨てDBリハーサル・ドリフト検知・PR向けSARIF出力に加え、読み取り専用のヘルスチェック・インデックス利用状況・スロークエリレポート・計画的なメンテナンスまで自動化できます。
@@ -70,7 +70,7 @@ erDiagram
 | 既存DBのHTMLリファレンス・クリック可能なER図を生成する（パーティション・観点・DDL対応） | [HTMLデータベースドキュメント](/ja/docs/schema/html-documentation) |
 | Excelルールからリレーション整合性のある大量テストデータを生成する | [Excelテンプレートからのテストデータ生成](/ja/docs/data/test-data-generation) |
 | 関連テーブルを検証付きで移行する・レガシーDBを段階的に刷新する | [データ移動と移行](/ja/docs/migration/README) · [Staged Migration](/ja/docs/gradle-plugin/migration-models#staged-migration) |
-| YAMLを書かずにGUIでER図設計・比較・転送を行う | [sqlapp Desktop](/ja/sqlapp-swing/README) |
+| GUIでプロジェクトのスキーマを設計・変更する、またはデータを転送する | [sqlapp Desktop](/ja/sqlapp-swing/README) |
 | Schema XMLからJavaエンティティ生成・2-way SQL・ツリー書き込みを行う（sqlapp-jdbcは実験的） | [Javaエンティティ生成](/ja/docs/gradle-plugin/java-entities) · [sqlapp-jdbc](/ja/docs/data/sqlapp-jdbc) · [Java API入門](/ja/docs/getting-started/java-api) |
 | PRやCIで危険なDDL変更・ドリフト検知・Migration replayを自動化する | [DDLリスク診断](/ja/docs/gradle-plugin/ddl-risk-diagnostics) · [スキーマドリフト検知](/ja/docs/gradle-plugin/schema-drift) · [Migration replay](/ja/docs/gradle-plugin/migration-replay) |
 | 稼働中DBのヘルス・インデックス・スロークエリ診断や定期保守を計画・実行する | [ヘルスチェック](/ja/docs/gradle-plugin/database-health) · [インデックス利用状況](/ja/docs/gradle-plugin/index-usage) · [スロークエリ](/ja/docs/gradle-plugin/slow-query-report) · [パーティション](/ja/docs/gradle-plugin/partition-maintenance) · [行削除](/ja/docs/gradle-plugin/row-purge) |

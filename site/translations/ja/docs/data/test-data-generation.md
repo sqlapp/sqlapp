@@ -46,7 +46,7 @@ tasks.register('generateData', dev.sqlapp.gradle.plugins.GenerateDataTask) {
 
 Windows では、`.\gradlew.bat` を使用します。これらのタスク名はこの例で登録されています。これらはプラグインによって自動的に提供される固定タスクではありません。ロードによって編集済みのテンプレートが再生成され、上書きされないように、ステップを分離してください。この例では、ターゲット テーブルがすでに存在していることを前提としています。テンプレートの生成では、構成されたデータベースが読み取られます。ロードすると、そこに挿入が行われ、設定された SQL フックが実行されます。
 
-既存のテンプレートをどう扱うかは `GenerateDataConfigTask` の `overwriteMode` で指定します。`OVERWRITE`（既定）は置換し、`SKIP` は編集済みテンプレートを保持して不足分だけ作成し、`BACKUP` は置換前に `<name>.<timestamp>.bak` にコピーし、`FAIL` はエラーで停止します。名前はテーブル名ですが、選択した複数スキーマに同名のテーブルがある場合は `<schema>.<table>` とし、SQL もスキーマ名で修飾します。
+既存のテンプレートをどう扱うかは `GenerateDataConfigTask` の `overwriteMode` で指定します。`OVERWRITE`（既定）は置換し、`SKIP` は編集済みテンプレートを保持して不足分だけ作成し、`BACKUP` は置換前に `<name>.<timestamp>.bak` にコピーし、`FAIL` はエラーで停止します。名前はテーブル名ですが、選択した複数スキーマに同名のテーブルがある場合は `<schema>.<table>` とし、SQL もスキーマ名で修飾します。`includeTables` などのフィルターは、データベースのテーブルにも、`targetFile` の Schema XML のテーブルにも適用されます。
 
 ## ワークブックで表現できること {#what-the-workbook-can-express}
 
@@ -67,6 +67,9 @@ Windows では、`.\gradlew.bat` を使用します。これらのタスク名�
 
 まず、行数といくつかの列を編集します。データセットがより具体的になるにつれて、SQL/ファイル ルックアップ、マッピング式、カスタム評価関数、およびカスタム INSERT SQL を導入できます。関連するサンプル プロジェクトでは、カスタム関数のインポートと Excel と YAML 間のジェネレーター構成の変換を示します。 [プロジェクトガイドの例](../gradle-plugin/example-project.md)を参照してください。
 
+氏名、住所、メールアドレスなどの値には、任意の `sqlapp-testdata` JARを追加してください。
+[現実的なテストデータ](realistic-test-data.md)を参照してください。
+
 ## 100 万行のデータセットを計画する {#plan-a-million-row-dataset}
 
 `Table` シートでは、`dataSourceExpression` は生成されたテンプレートの `iterator(n)` パターンを使用できます。たとえば、`iterator(1000000)` は 100 万回の反復を要求し、`startValueSql` によって返される **開始列ごとに** とします。したがって、1 つの開始行から 100 万行が生成されます。開始行が複数あると結果が乗算されます。親/子データの場合は、式がテーブルの最終行数であると想定するのではなく、生成された開始クエリを検査します。
@@ -76,6 +79,12 @@ Windows では、`.\gradlew.bat` を使用します。これらのタスク名�
 INSERT パスは、JDBC `addBatch` および `executeBatch` と構成された `dmlBatchSize` を使用します。バッチ サイズは、一緒に送信されるステートメントの数を制御します。テンプレートで記述された行の数とは関係ありません。例の 1,000 は測定の開始点であり、普遍的な最適値ではありません。
 
 `batchesPerCommit` はコミット間の JDBC バッチ実行回数を指定する任意の実行設定です。1回のコミットは最大で `dmlBatchSize` x `batchesPerCommit` 行を扱います。中間コミットを有効にする前に、生成経路とデータベースのトランザクション動作を確認してください。後で失敗してもコミット済みの処理は残る場合があります。このジェネレーターはバルク移行のチェックポイントや検証レポートを提供しません。
+
+`GenerateDataInsertCommand.getLoadResult()` は、直前の実行が各テーブルに何をしたかを返します。失敗した後も
+取得できます。状態は `COMPLETED`、`FAILED`、`NOT_STARTED` のいずれかで、コミットした行数も返します。コマンドが
+行数を把握できない場合は null です。カスタム SQL が他のテーブルに加えた変更は含みません。`plan()` は、行を挿入せずに、
+テンプレートをデータベースと照合して行数を数えます。[sqlapp Desktop](../../sqlapp-swing/README.md#test-data)
+は両方を画面に表示します。
 
 `insertMethod` は行の書き込み方法を選びます。`JDBC_BATCH`（既定）は `insertSql` を使う JDBC バッチです。`AUTO` は通常の INSERT と同じ行を書ける場合にデータベースのバルク挿入（PostgreSQL COPY、MySQL LOAD DATA、SQL Server bulk copy）を使い、それ以外は JDBC バッチに戻ります。`NATIVE` はバルク挿入を必須にします。カスタマイズされた `insertSql`、identity 列を持つテーブル、既存行をスキップする既定の INSERT（一意キー）には使いません。テーブルを1回で書くため `batchesPerCommit` は適用されません。
 

@@ -27,7 +27,7 @@ class GeneratorConfigSchemaTest {
 
 		@SuppressWarnings("unchecked")
 		Map<String, Object> tableProps = (Map<String, Object>) root.get("properties");
-		assertTrue(tableProps.keySet().containsAll(Set.of("schemaName", "name", "randomSeed", "baseTime",
+		assertTrue(tableProps.keySet().containsAll(Set.of("schemaName", "name", "randomSeed", "baseTime", "locale", "filter",
 				"startCountSql", "dataSourceExpression", "columnMappingExpression", "startValueSql", "initializeSql",
 				"insertSql", "finalizeSql", "finishCountSql", "columns", "queries", "files")));
 
@@ -36,7 +36,7 @@ class GeneratorConfigSchemaTest {
 		@SuppressWarnings("unchecked")
 		Map<String, Object> colProps = (Map<String, Object>) ((Map<String, Object>) defs.get("ColumnGeneratorConfig"))
 				.get("properties");
-		assertTrue(colProps.keySet().containsAll(Set.of("name", "dataType", "lookupGroup", "minValue", "maxValue",
+		assertTrue(colProps.keySet().containsAll(Set.of("name", "dataType", "lookupGroup", "generator", "minValue", "maxValue",
 				"nextValue", "formatExpression", "values", "nullRate", "valueSelectionStrategy", "valueWeights")));
 
 		@SuppressWarnings("unchecked")

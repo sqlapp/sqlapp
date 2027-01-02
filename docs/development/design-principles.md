@@ -49,6 +49,11 @@ produces features that nobody uses. (2026-12)
   `sqlapp-command` and Gradle, including scheduled (cron) runs. `sqlapp-swing`
   makes features easier to use; it may also run them but is not the primary
   execution path. (2026-12)
+- sqlapp Desktop mainly supports a Gradle project that uses sqlapp: ER diagram
+  maintenance, Schema change management and test data. Transfer between databases stays
+  available without a project but is not its main purpose. It relies on the usual project
+  folders and shared commands; it does not start Gradle or read build scripts. See
+  [Desktop project support](desktop-project-support-spec.md). (2027-01)
 
 ## Performance
 
@@ -97,8 +102,8 @@ is to convert whenever a reasonable value exists rather than reject input.
 ## Data type and value semantics
 
 - `Column.length` follows the database's own semantics: characters or bytes,
-  depending on the type and database. Byte counts are stored separately in
-  `octetLength`. (2026-11)
+  depending on the type and database. The Schema model does not keep a separate
+  byte count; a declared size must be in `length`. (2027-01)
 - `TIME WITH TIME ZONE` and `TIMESTAMP WITH TIME ZONE` values are `OffsetTime` and
   `OffsetDateTime`, handled in shared core for all dialects. Values without zone
   information are interpreted in the JVM default time zone, which must remain

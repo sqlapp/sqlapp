@@ -262,7 +262,7 @@ public class SapHanaTableReader extends TableReader {
 		setSpecifics(rs, "STORAGE_TYPE", partition);
 		Object threshold = rs.getObject("DYNAMIC_RANGE_THRESHOLD");
 		if (threshold != null && Long.parseLong(threshold.toString()) != -1) {
-			partition.getStatistics().put("DYNAMIC_RANGE_THRESHOLD", Long.parseLong(threshold.toString()));
+			partition.getSpecifics().put("DYNAMIC_RANGE_THRESHOLD", Long.parseLong(threshold.toString()));
 		}
 		setSpecifics(rs, "DYNAMIC_RANGE_INTERVAL", partition);
 		setSpecifics(rs, "PERSISTENT_MEMORY", partition);
@@ -288,7 +288,7 @@ public class SapHanaTableReader extends TableReader {
 				|| "OTHERS".equalsIgnoreCase(low) || "OTHERS".equalsIgnoreCase(high);
 		if (!others)
 			return;
-		String threshold = partition.getStatistics().get("DYNAMIC_RANGE_THRESHOLD");
+		String threshold = partition.getSpecifics().get("DYNAMIC_RANGE_THRESHOLD");
 		String interval = partition.getSpecifics().get("DYNAMIC_RANGE_INTERVAL");
 		if (threshold != null && Long.parseLong(threshold) > 0 || interval != null && !interval.isBlank())
 			partition.getSpecifics().put("IS_DYNAMIC", "TRUE");

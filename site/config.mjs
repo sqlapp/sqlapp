@@ -61,6 +61,7 @@ function theme(lang) {
   const dataList = [
     'docs/data/test-data-generation',
     'docs/data/generator-reproducibility',
+    'docs/data/realistic-test-data',
     'docs/data/sqlapp-jdbc',
     'docs/data/sqlapp-jdbc-vs-mybatis',
     'docs/data/jdbc-tree-data-session',
@@ -120,6 +121,7 @@ function theme(lang) {
     'docs/gradle-plugin/partition-maintenance',
     'docs/gradle-plugin/row-purge',
     'docs/gradle-plugin/index-maintenance',
+    'docs/gradle-plugin/statistics-maintenance',
     'docs/gradle-plugin/custom-tasks-and-migrations',
     'docs/gradle-plugin/example-project',
     'docs/gradle-plugin/troubleshooting'

@@ -221,7 +221,7 @@ public class SapHanaPartitionInspector implements PartitionInspector {
 		if (!CommonUtils.isEmpty(partition.getSpecifics().get("DYNAMIC_RANGE_INTERVAL"))) {
 			return true;
 		}
-		String threshold = partition.getStatistics().get("DYNAMIC_RANGE_THRESHOLD");
+		String threshold = partition.getSpecifics().get("DYNAMIC_RANGE_THRESHOLD");
 		if (threshold != null && !threshold.isBlank()) {
 			try {
 				if (Long.parseLong(threshold.trim()) > 0) {

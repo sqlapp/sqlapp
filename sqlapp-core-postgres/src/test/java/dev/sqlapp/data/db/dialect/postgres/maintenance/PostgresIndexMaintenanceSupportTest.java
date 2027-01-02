@@ -25,8 +25,8 @@ import dev.sqlapp.data.db.maintenance.index.IndexPolicyResult;
 
 class PostgresIndexMaintenanceSupportTest {
 
-	private static final IndexEnvironment V11 = PostgresIndexMaintenanceSupport.environment(11);
-	private static final IndexEnvironment V12 = PostgresIndexMaintenanceSupport.environment(12);
+	private static final IndexEnvironment V11 = PostgresIndexMaintenanceSupport.environment("PostgreSQL", 11);
+	private static final IndexEnvironment V12 = PostgresIndexMaintenanceSupport.environment("PostgreSQL", 12);
 
 	private static IndexMeasurement index(double fragmentation) {
 		return new IndexMeasurement("app", "orders", 100, "ix\"a", 7, IndexKind.NONCLUSTERED, 1, 1, true, fragmentation,
@@ -44,7 +44,7 @@ class PostgresIndexMaintenanceSupportTest {
 		assertTrue(item.online());
 		assertFalse(item.resumable());
 		assertEquals("REINDEX INDEX CONCURRENTLY \"app\".\"ix\"\"a\"",
-				new PostgresIndexMaintenanceSupport().rebuild(item, Rebuild.DEFAULT, 1));
+				new PostgresIndexMaintenanceSupport("PostgreSQL").rebuild(item, Rebuild.DEFAULT, 1));
 	}
 
 	@Test
@@ -56,7 +56,7 @@ class PostgresIndexMaintenanceSupportTest {
 				index(50));
 		assertTrue(offline.offlineRebuild());
 		assertEquals("REINDEX INDEX \"app\".\"ix\"\"a\"",
-				new PostgresIndexMaintenanceSupport().rebuild(offline, Rebuild.DEFAULT, 1));
+				new PostgresIndexMaintenanceSupport("PostgreSQL").rebuild(offline, Rebuild.DEFAULT, 1));
 	}
 
 	@Test

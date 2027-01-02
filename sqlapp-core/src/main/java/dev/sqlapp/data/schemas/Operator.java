@@ -184,7 +184,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 	protected void writeXmlOptionalAttributes(StaxWriter stax) throws XMLStreamException {
 		super.writeXmlOptionalAttributes(stax);
 		if (!CommonUtils.eq(this.getSchemaName(), getFunctionSchemaName())) {
-			stax.writeAttribute(SchemaProperties.FUNCTION_NAME.getLabel(), this.getFunctionSchemaName());
+			stax.writeAttribute(SchemaProperties.FUNCTION_SCHEMA_NAME.getLabel(), this.getFunctionSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.FUNCTION_NAME.getLabel(), this.getFunctionName());
 		//
@@ -199,11 +199,11 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 		}
 		stax.writeAttribute(SchemaProperties.NEGATION_OPERATOR_NAME.getLabel(), this.getNegationOperatorName());
 		if (!CommonUtils.eq(this.getSchemaName(), this.getRestrictFunctionSchemaName())) {
-			stax.writeAttribute(SchemaProperties.NEGATION_OPERATOR_SCHEMA_NAME.getLabel(),
+			stax.writeAttribute(SchemaProperties.RESTRICT_FUNCTION_SCHEMA_NAME.getLabel(),
 					this.getRestrictFunctionSchemaName());
 		}
 		stax.writeAttribute(SchemaProperties.RESTRICT_FUNCTION_NAME.getLabel(), this.getRestrictFunctionName());
-		if (!CommonUtils.eq(this.getSchemaName(), this.getRestrictFunctionSchemaName())) {
+		if (!CommonUtils.eq(this.getSchemaName(), this.getJoinFunctionSchemaName())) {
 			stax.writeAttribute(SchemaProperties.JOIN_FUNCTION_SCHEMA_NAME.getLabel(),
 					this.getJoinFunctionSchemaName());
 		}
@@ -337,7 +337,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 	@Override
 	public OperatorArgument getRightArgument() {
 		if (this.rightArgument != null) {
-			this.leftArgument.setParent(this);
+			this.rightArgument.setParent(this);
 		}
 		return rightArgument;
 	}
@@ -349,7 +349,7 @@ public final class Operator extends AbstractSchemaObject<Operator> implements Ha
 		}
 		this.rightArgument = rightArgument;
 		if (this.rightArgument != null) {
-			this.leftArgument.setDialect(this.getDialect());
+			this.rightArgument.setDialect(this.getDialect());
 			this.rightArgument.setParent(this);
 		}
 		renewParent();

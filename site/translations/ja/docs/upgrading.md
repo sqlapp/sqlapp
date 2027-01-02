@@ -4,6 +4,71 @@
 
 このガイドでは、消費者側の検証について説明します。稼働中の運用データベースは必要なく、データベース ベンダーのアップグレード ガイダンスに代わるものでもありません。
 
+## Schemaモデルからのバイト長の削除 {#byte-length-removed-from-the-schema-model}
+
+- `octetLength` を、カラム、引数、関数の戻り値の型、ドメイン、パーティション関数から削除しました。
+  `SchemaProperties.OCTET_LENGTH`、`OctetLengthProperty`、Schemaの `LengthProperties` インターフェイスも
+  削除しました。`length` を使ってください。Schema XML にはこの属性を出力しません。既存のファイルにある属性は無視します。
+- Oracle の `RAW` のカラムとドメインは、サイズを `length` に持つようになりました。以前は `RAW(16)` が
+  `RAW(0)` として生成され、サイズの変更が差分として報告されませんでした。Oracle の Schema XML に `RAW` が
+  含まれる場合は、エクスポートし直してください。以前に書き出したファイルには、その `length` がありません。
+- Oracle の文字セットのアセスメントは、文字の長さだけをデータベースと比較します。
+
+## テストデータ生成のテーブルフィルターとコミット {#test-data-generator-table-filters-and-commits}
+
+- `GenerateDataConfigTask` と `GenerateDataConfigCommand` は、`includeSchemas`、
+  `excludeSchemas`、`includeTables`、`excludeTables` を `targetFile` の指定時にも適用するようになりました。
+  以前はフィルターが無視され、Schema XML のすべてのテーブルのテンプレートが作成されていました。適用したくない
+  フィルターは削除してください。
+- `insertMethod` が `AUTO` または `NATIVE` の場合、バルク挿入で書き込むテーブルも、JDBC バッチと同じように、
+  テーブルの完了時にコミットするようになりました。以前は後のテーブルと一緒に、または最後にコミットされたため、
+  失敗すると完了済みのテーブルの行も失われることがありました。
+
+## スキーマドリフト: 状態を書いていない制約 {#schema-drift-constraints-without-a-stated-state}
+
+期待側の Schema XML に `enforced` と `validated` がなく、データベースが両方を true と報告する場合に、
+`checkSchemaDrift` がすべての制約を `DRIFT005` と報告することはなくなりました。この finding の抑止設定は
+削除してください。無効にされた制約は引き続き報告します。
+
+## テストデータ生成のジェネレーター列とデータのロケール {#test-data-generator-generator-column-and-data-locale}
+
+ジェネレーターの設定に、任意の項目が3つ増えました。テーブルの `locale` と `filter`、カラムの
+`generator` です。既存のYAML、JSON、TOML、Excelのファイルを変更する必要はありません。
+
+- 生成されるExcelテンプレートでは、Columnシートの書式の式の後にジェネレーター列が増え、値の列が
+  1列ずつ右にずれます。Tableシートには、スキーマ名の隣にデータのロケールと絞り込みのセルが増えます。
+  これらがないブックも引き続き読み込めます。セルの位置を指定して読み書きするスクリプトは
+  確認してください。
+- `generator` には、任意の `sqlapp-testdata` JARが必要です。JARがクラスパスにあると、
+  `GenerateDataConfigTask` は `EMAIL` のように意味が明確なカラムに、従来の式の代わりに
+  ジェネレーターを提案します。JARがなければ、提案される値は変わりません。
+- `GenerateDataTask`、`GenerateDataFileTask`、`GenerateDataTreeJsonlTask` が、Gradleの
+  configuration cacheで動くようになりました。以前は、変数を使う式がある設定が
+  「is not a valid expression」で失敗していました。この理由で `--no-configuration-cache` を
+  付けていた場合は、外してください。
+
+[現実的なテストデータ](data/realistic-test-data.md)を参照してください。
+
+## インデックスの可視性、NULLの扱い、統計のキー {#index-visibility-null-treatment-and-statistics-keys}
+
+次の値を含むSchema XMLは、書き出し直してください。以前の形式は変換されません。
+
+- 不可視または無視されるインデックスは `visible="false"` になります。以前は、MySQL、MariaDB、
+  TiDBでは `enabled="false"`、Oracleではspecificsの `oracle.index.visibility` でした。これらの
+  データベースでは、`setEnabled(false)` の代わりに `setVisible(false)` を使ってください。UNIQUE制約の
+  可視性の変更も、報告して適用するようになりました。
+- 一意キーのNULLの扱いは、プロパティ `nullsDistinct` になりました。specificsの
+  `h2.nullsDistinct`(`YES`、`NO`、`ALL`)と、PostgreSQLの `nullsNotDistinct` を置き換えます。
+  PostgreSQL 15以降は、表現できない `AllDistinct` を拒否します。
+- `getStatistics()` は、型付きの値を持つ `DbInfo` である `ObjectStatistics` を返します。行数のキーは、
+  Db2のパーティション、H2、DuckDBでも `ROWS` です。SQL Serverのパーティションは、`used_space` と
+  `total_space` の代わりに `DATA_LENGTH` と `ALLOCATED_LENGTH` を持ちます。`Statistics` では、
+  `AVG_ROW_COMPRESSION_RAITO` が `AVG_ROW_COMPRESSION_RATIO` に、`ROW_COMPRESSED` が
+  `PCT_ROWS_COMPRESSED` になりました。
+- 設定値を統計からspecificsへ移しました。SAP HANAのパーティションの `DYNAMIC_RANGE_THRESHOLD` と、
+  SQL Serverのファイルの `type` です。しきい値の変更は差分として報告されます。MySQLは
+  `ROW_FORMAT` を統計に重ねて入れなくなりました。
+
 ## SQL Serverのリンクサーバー {#sql-server-linked-servers}
 
 2005以降のPublicDbLinkメタデータはローカル・旧式のリモートサーバーを除外し、ログイン対応の
@@ -558,6 +623,11 @@ macOS と Linux のパッケージも作成する `desktopPortable` に置き換
 `~/.sqlapp` の設定は変わりません。
 [デスクトップガイド](../sqlapp-swing/README.md#packages-with-java-included)を参照してください。
 
+アプリケーションは **Project** で開き、画面を **Migrations**、**Transfer**、**Reports**、
+**Tools** にまとめるようになりました。メインクラスは `dev.sqlapp.swing.MigrationApplication` から
+`dev.sqlapp.swing.DesktopApplication` に変わりました。独自の起動設定は更新してください。
+Gradle の `run` とパッケージのランチャーは変更不要です。
+
 ## 適用対象がないときの setup と finalize の SQL {#setup-and-finalize-sql-without-pending-migrations}
 
 `migration` と `replayMigrations` は、未適用の版付き migration も repeatable もない場合、
@@ -1049,6 +1119,11 @@ SQL Server では索引メンテナンスも加わります。[索引メンテ�
 - `MaintenanceKind.INDEXES` は実装済みになり、`MaintenanceOperation` に `INDEX_REBUILD_OFFLINE` が加わります。`applyMaintenance` には `maxDuration`(既定はなし)が加わります。
 - SQL Server 2005 以降では、`Dialect.createMaintenanceSessionSupport()` は、セッションに対する実行ロックも取る `SqlServerMaintenanceSessionSupport` を返します。パーティションメンテナンスは引き続き `createPartitionApplySupport()` を使います。
 - パーティションの履歴は、実行ディレクトリの `indexes-*.json` も読みません。
+
+SQL Server と PostgreSQL の[統計メンテナンス](gradle-plugin/statistics-maintenance.md)が加わり、すべての種類がそろいます。
+
+- `statistics` セクションは、拒否されるのではなく読まれるようになります。`MaintenancePolicyFile.Policies` では、`housekeeping` の前に要素 `statistics` が加わります。
+- すべての種類が実装済みになったので、`MaintenanceKind.isImplemented()` を削除しました。
 
 ## 索引の条件、付加列、索引の対応付け {#index-predicates-included-columns-and-index-matching}
 

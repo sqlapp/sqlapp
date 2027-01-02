@@ -151,13 +151,13 @@ public final class IndexPolicyFile {
 				sort != null && sort.asBoolean(), low);
 	}
 
-	private static void mapping(JsonNode node, String path) {
+	static void mapping(JsonNode node, String path) {
 		if (node == null || !node.isObject()) {
 			throw new CommandException(path + ": a mapping is required");
 		}
 	}
 
-	private static void keys(JsonNode node, Set<String> allowed, String path) {
+	static void keys(JsonNode node, Set<String> allowed, String path) {
 		for (String key : node.propertyNames()) {
 			if (!allowed.contains(key)) {
 				throw new CommandException(path + "." + key + ": unknown key; use one of " + new java.util.TreeSet<>(allowed));
@@ -165,7 +165,7 @@ public final class IndexPolicyFile {
 		}
 	}
 
-	private static boolean bool(JsonNode node, String key, String path, boolean fallback) {
+	static boolean bool(JsonNode node, String key, String path, boolean fallback) {
 		JsonNode value = node.get(key);
 		if (value == null || value.isNull()) {
 			return fallback;
@@ -176,7 +176,7 @@ public final class IndexPolicyFile {
 		return value.asBoolean();
 	}
 
-	private static String text(JsonNode node, String key, String path, boolean required) {
+	static String text(JsonNode node, String key, String path, boolean required) {
 		JsonNode value = node.get(key);
 		if (value == null && !required) {
 			return null;
@@ -187,7 +187,7 @@ public final class IndexPolicyFile {
 		return value.asString();
 	}
 
-	private static List<String> names(JsonNode node, String key, String path) {
+	static List<String> names(JsonNode node, String key, String path) {
 		JsonNode value = node.get(key);
 		if (value == null) {
 			return List.of();
@@ -208,7 +208,7 @@ public final class IndexPolicyFile {
 		return List.copyOf(names);
 	}
 
-	private static long integer(JsonNode node, String key, String path, long min, long max, long fallback) {
+	static long integer(JsonNode node, String key, String path, long min, long max, long fallback) {
 		JsonNode value = node.get(key);
 		if (value == null) {
 			return fallback;
@@ -242,7 +242,7 @@ public final class IndexPolicyFile {
 		}
 	}
 
-	private static Duration duration(JsonNode node, String key, String path) {
+	static Duration duration(JsonNode node, String key, String path) {
 		String value = text(node, key, path, false);
 		if (value == null) {
 			return null;

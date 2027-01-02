@@ -7,6 +7,73 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## Byte length removed from the Schema model
+
+- `octetLength` is removed from columns, arguments, function return types, domains and
+  partition functions, with `SchemaProperties.OCTET_LENGTH`, `OctetLengthProperty` and the
+  Schema `LengthProperties` interface. Use `length`. Schema XML no longer contains the
+  attribute; the attribute in an existing file is ignored.
+- Oracle `RAW` columns and domains now have their size in `length`. Before, `RAW(16)` was
+  generated as `RAW(0)`, and a changed size was not reported as a difference. Export Oracle
+  Schema XML again if it contains `RAW`: a file written before has no `length` for it.
+- The Oracle character set assessment compares only the character length with the database.
+
+## Test data generator: table filters and commits
+
+- `GenerateDataConfigTask` and `GenerateDataConfigCommand` now apply `includeSchemas`,
+  `excludeSchemas`, `includeTables` and `excludeTables` also with `targetFile`. Before, the
+  filters were ignored and templates for all tables of the Schema XML were written. Remove
+  filters that you do not want to be applied.
+- With `insertMethod` `AUTO` or `NATIVE`, a table that is written by a bulk insert is now
+  committed when it completes, as JDBC batches already were. Before, its rows were
+  committed with a later table or at the end, so a failure could also remove completed tables.
+
+## Schema drift: constraints without a stated state
+
+`checkSchemaDrift` no longer reports `DRIFT005` for every constraint when the expected
+Schema XML has no `enforced` and `validated` and the database reports both as true.
+Remove suppressions for these findings. Disabled constraints are still reported.
+
+## Test data generator: generator column and data locale
+
+Generator configurations have three new optional settings: `locale` and `filter` on the
+table and `generator` on a column. Existing YAML, JSON, TOML and Excel files need no change.
+
+- Generated Excel templates have a new generator column after the format expression in
+  the Column sheet, so the value columns start one column further to the right. The
+  Table sheet has cells for the data locale and the data filter next to the schema name. sqlapp still
+  reads workbooks without them. Check scripts that read or write cells by position.
+- `generator` needs the optional `sqlapp-testdata` JAR. When the JAR is on the class
+  path, `GenerateDataConfigTask` suggests generators for columns with clear names
+  such as `EMAIL`, instead of the previous expressions. Without the JAR the
+  suggested values do not change.
+- The tasks `GenerateDataTask`, `GenerateDataFileTask` and `GenerateDataTreeJsonlTask`
+  now work with the Gradle configuration cache. Before, a configuration with an
+  expression that used a variable failed with "is not a valid expression". Remove
+  `--no-configuration-cache` if you added it for this reason.
+
+See [realistic test data](data/realistic-test-data.md).
+
+## Index visibility, null treatment and statistics keys
+
+Export Schema XML again if it contains one of these values; the old forms are not converted.
+
+- An invisible or ignored index has `visible="false"`. Before, MySQL, MariaDB and TiDB used
+  `enabled="false"`, and Oracle used the specific `oracle.index.visibility`. Use
+  `setVisible(false)` instead of `setEnabled(false)` for these databases. A changed visibility
+  of a UNIQUE constraint is now reported and applied too.
+- The null treatment of unique keys is the property `nullsDistinct`. It replaces the specifics
+  `h2.nullsDistinct` (`YES`, `NO`, `ALL`) and `nullsNotDistinct` of PostgreSQL. PostgreSQL 15 or
+  later rejects `AllDistinct`, which it cannot represent.
+- `getStatistics()` returns `ObjectStatistics`, a `DbInfo` with typed values. The row count has
+  the key `ROWS` also for Db2 partitions, H2 and DuckDB. Partitions of SQL Server have
+  `DATA_LENGTH` and `ALLOCATED_LENGTH` instead of `used_space` and `total_space`. In
+  `Statistics`, `AVG_ROW_COMPRESSION_RAITO` is now `AVG_ROW_COMPRESSION_RATIO`, and
+  `ROW_COMPRESSED` is now `PCT_ROWS_COMPRESSED`.
+- Settings moved from statistics to specifics: `DYNAMIC_RANGE_THRESHOLD` of SAP HANA partitions
+  and `type` of SQL Server files. A changed threshold is now reported as a difference. MySQL
+  no longer repeats `ROW_FORMAT` in the statistics.
+
 ## SQL Server linked servers
 
 From 2005, PublicDbLink metadata now excludes local/legacy remote server entries
@@ -642,6 +709,11 @@ packaged folder, launcher and files are named `sqlapp-desktop` instead of
 settings in `~/.sqlapp` are unchanged. See the
 [desktop guide](../sqlapp-swing/README.md#packages-with-java-included).
 
+The application now opens on **Project** and groups its screens by **Migrations**,
+**Transfer**, **Reports** and **Tools**. The main class is
+`dev.sqlapp.swing.DesktopApplication` instead of `dev.sqlapp.swing.MigrationApplication`;
+update own launch configurations. Gradle `run` and the packaged launchers need no change.
+
 ## Setup and finalize SQL without pending migrations
 
 `migration` and `replayMigrations` now skip `setupSqlDirectory` and
@@ -1214,6 +1286,15 @@ Index maintenance joins them for SQL Server; see
   `createPartitionApplySupport()`.
 - The partition history also ignores the `indexes-*.json` files of a run
   directory.
+
+[Statistics maintenance](gradle-plugin/statistics-maintenance.md) for SQL Server
+and PostgreSQL completes the kinds:
+
+- The `statistics` section is read instead of being rejected.
+  `MaintenancePolicyFile.Policies` has the component `statistics` before
+  `housekeeping`.
+- `MaintenanceKind.isImplemented()` is removed, because every kind is
+  implemented.
 
 ## Index predicates, included columns and index matching
 

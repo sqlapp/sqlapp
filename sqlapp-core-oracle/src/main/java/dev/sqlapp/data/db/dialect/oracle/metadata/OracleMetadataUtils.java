@@ -65,6 +65,23 @@ public class OracleMetadataUtils {
 	};
 
 	/**
+	 * Returns the declared length or precision of a column type. CHAR_LENGTH is 0
+	 * for RAW, whose declared size is DATA_LENGTH.
+	 *
+	 * @param dataType   DATA_TYPE
+	 * @param charLength CHAR_LENGTH
+	 * @param precision  DATA_PRECISION
+	 * @param dataLength DATA_LENGTH
+	 */
+	static Long declaredLength(final String dataType, final Long charLength, final Long precision,
+			final Long dataLength) {
+		if ("RAW".equalsIgnoreCase(dataType)) {
+			return dataLength;
+		}
+		return charLength != null && charLength > 0 ? charLength : precision;
+	}
+
+	/**
 	 * パーティションカラム情報を設定します
 	 * 
 	 * @param connection

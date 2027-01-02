@@ -715,7 +715,7 @@ public class OracleSqlBuilder extends AbstractSqlBuilder<OracleSqlBuilder> {
 			this._add("IN OUT").space();
 		}
 		argumentTypeDefinition(obj.getDataType(), obj.getDataTypeName(),
-				CommonUtils.notZero(obj.getLength(), obj.getOctetLength()), obj.getScale());
+				CommonUtils.notZero(obj.getLength()), obj.getScale());
 		if (hasDefault) {
 			this.space()._add("DEFAULT").space()._add(obj.getDefaultValue());
 		}
@@ -785,7 +785,7 @@ public class OracleSqlBuilder extends AbstractSqlBuilder<OracleSqlBuilder> {
 	 */
 	public OracleSqlBuilder _add(FunctionReturning obj) {
 		argumentTypeDefinition(obj.getDataType(), obj.getDataTypeName(),
-				CommonUtils.notZero(obj.getLength(), obj.getOctetLength()), obj.getScale());
+				CommonUtils.notZero(obj.getLength()), obj.getScale());
 		return instance();
 	}
 

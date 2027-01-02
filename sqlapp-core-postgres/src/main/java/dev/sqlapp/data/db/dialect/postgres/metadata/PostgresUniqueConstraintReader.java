@@ -71,9 +71,7 @@ public class PostgresUniqueConstraintReader extends UniqueConstraintReader {
 					c.setRemarks(getString(rs, "remarks"));
 					c.setIndexName(getString(rs, "index_name"));
 					if (rs.getBoolean("nulls_not_distinct")) {
-						c.getSpecifics().put(
-								dev.sqlapp.data.db.dialect.postgres.sql.PostgresCreateIndexFactory.NULLS_NOT_DISTINCT,
-								"true");
+						c.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct);
 					}
 					c.setDeferrability(Deferrability.getDeferrability(rs.getBoolean("is_deferrable"),
 							rs.getBoolean("initially_deferred")));

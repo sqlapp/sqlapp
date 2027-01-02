@@ -25,6 +25,27 @@ AlloyDB / AlloyDB Omni 15–17 enables `planMaintenance` and
 and 17 containers (`AlloyDBOmniPartitionMaintenanceDockerTest`); managed
 Google Cloud AlloyDB remains **experimental / real-service unverified**.
 
+### Index and statistics maintenance and slow query report
+
+AlloyDB / AlloyDB Omni 15–17 supports the `indexes` and `statistics` sections of
+`maintenance.yaml` ([index maintenance](../docs/gradle-plugin/index-maintenance.md#alloydb),
+[statistics maintenance](../docs/gradle-plugin/statistics-maintenance.md#postgresql)) and
+`reportSlowQueries`
+([requirements](../docs/gradle-plugin/slow-query-report.md#alloydb-requirements)).
+They are verified on the official AlloyDB Omni 15, 16 and 17 containers
+(`AlloyDBIndexMaintenanceDockerTest`, `AlloyDBStatisticsMaintenanceDockerTest`,
+`AlloyDBSlowQueryDockerTest`); managed
+Google Cloud AlloyDB remains **real-service unverified**.
+
+### Rules, roles, privileges and tablespaces
+
+AlloyDB / AlloyDB Omni 15–17 reads, recreates and alters rules, roles, users, role
+memberships, object and column privileges and tablespaces with the
+[inherited PostgreSQL factories](../sqlapp-core-postgres/README.md#rules-roles-privileges-and-tablespaces).
+Verified on the official AlloyDB Omni 15, 16 and 17 containers
+(`AlloyDBRuleAndSecurityDockerTest`) as the superuser of the container; managed
+Google Cloud AlloyDB, which grants no superuser, remains **real-service unverified**.
+
 ### Transform models
 
 AlloyDB/Omni 15–17 has a dedicated VIEW, TABLE and INCREMENTAL provider. Use

@@ -20,7 +20,9 @@
 package dev.sqlapp.data.schemas;
 
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.text.NumberFormat;
+import java.time.LocalDateTime;
 import java.util.Locale;
 
 import dev.sqlapp.data.schemas.properties.StatisticsProperty;
@@ -34,7 +36,7 @@ public enum Statistics {
 	DATA_LENGTH_MBYTES() {
 		@SuppressWarnings("unchecked")
 		@Override
-		public <T> T getValue(StatisticsProperty<?> obj) {
+		public <T> T getValue(DbInfo obj) {
 			Long value = DATA_LENGTH.getValue(obj);
 			if (value == null) {
 				return null;
@@ -46,7 +48,7 @@ public enum Statistics {
 	DATA_LENGTH_GBYTES() {
 		@SuppressWarnings("unchecked")
 		@Override
-		public <T> T getValue(StatisticsProperty<?> obj) {
+		public <T> T getValue(DbInfo obj) {
 			Long value = DATA_LENGTH.getValue(obj);
 			if (value == null) {
 				return null;
@@ -59,13 +61,13 @@ public enum Statistics {
 	},
 	AVG_COMPRESSED_ROW_LENGTH() {
 	},
-	AVG_ROW_COMPRESSION_RAITO() {
+	AVG_ROW_COMPRESSION_RATIO() {
 		@Override
 		protected Class<?> getType() {
 			return Float.class;
 		}
 	},
-	ROW_COMPRESSED() {
+	PCT_ROWS_COMPRESSED() {
 		@Override
 		protected Class<?> getType() {
 			return Float.class;
@@ -74,7 +76,7 @@ public enum Statistics {
 	DATA_LENGTH() {
 		@SuppressWarnings("unchecked")
 		@Override
-		public <T> T getValue(StatisticsProperty<?> obj) {
+		public <T> T getValue(DbInfo obj) {
 			Long ret = getValueInternal(obj);
 			if (ret != null) {
 				return (T) ret;
@@ -93,14 +95,28 @@ public enum Statistics {
 	INDEX_LENGTH() {
 	},
 	LOB_LENGTH() {
+	},
+	/** Bytes reserved for the object, including unused space. */
+	ALLOCATED_LENGTH() {
+	},
+	/** Time at which the database collected the statistics. */
+	COLLECTED_AT() {
+		@Override
+		protected Class<?> getType() {
+			return LocalDateTime.class;
+		}
 	};
 
 	public <T> T getValue(final StatisticsProperty<?> obj) {
-		return getValueInternal(obj);
+		return getValue(obj.getStatistics());
+	}
+
+	public <T> T getValue(final DbInfo statistics) {
+		return getValueInternal(statistics);
 	}
 
 	public String getFormatedValue(final StatisticsProperty<?> obj, final Locale locale) {
-		final Object value = getValueInternal(obj);
+		final Object value = getValueInternal(obj.getStatistics());
 		if (value == null) {
 			return "";
 		}
@@ -119,8 +135,8 @@ public enum Statistics {
 	}
 
 	@SuppressWarnings("unchecked")
-	protected <T> T getValueInternal(final StatisticsProperty<?> obj) {
-		return obj.getStatistics().get(this.toString(), (Class<T>) getType());
+	protected <T> T getValueInternal(final DbInfo statistics) {
+		return statistics.get(this.toString(), (Class<T>) getType());
 	}
 
 	protected Class<?> getType() {
@@ -134,7 +150,9 @@ public enum Statistics {
 	public void setValue(StatisticsProperty<?> obj, Object value) {
 		String statisticsKey = this.toString();
 		obj.getStatistics().remove(statisticsKey);
-		obj.getStatistics().put(statisticsKey, value);
+		if (value != null) {
+			obj.getStatistics().put(statisticsKey, value);
+		}
 	}
 
 	protected void setValue(ExResultSet rs, String columnKey, String statisticsKey, StatisticsProperty<?> obj)
@@ -144,6 +162,9 @@ public enum Statistics {
 			setLongValue(rs, columnKey, statisticsKey, obj);
 		} else if (clazz == Float.class) {
 			setFloatValue(rs, columnKey, statisticsKey, obj);
+		} else if (clazz == LocalDateTime.class) {
+			final Timestamp value = rs.getTimestamp(columnKey);
+			setValue(obj, value == null ? null : value.toLocalDateTime());
 		}
 	}
 

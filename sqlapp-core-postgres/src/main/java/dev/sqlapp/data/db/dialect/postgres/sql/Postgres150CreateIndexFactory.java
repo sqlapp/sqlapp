@@ -7,8 +7,8 @@ import dev.sqlapp.data.schemas.Table;
 public class Postgres150CreateIndexFactory extends Postgres110CreateIndexFactory {
 	@Override
 	protected void addIncludesAfter(Index obj, Table table, PostgresSqlBuilder builder) {
-		if (obj.isUnique() && Boolean.parseBoolean(obj.getSpecifics().get(NULLS_NOT_DISTINCT))) {
-			builder.space()._add("NULLS NOT DISTINCT");
+		if (obj.isUnique()) {
+			PostgresConstraintOptions.appendNullsNotDistinct(obj.getName(), obj.getNullsDistinct(), builder);
 		}
 	}
 }

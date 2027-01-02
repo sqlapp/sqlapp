@@ -113,7 +113,9 @@ public class Oracle23aiDomainReader extends DomainReader {
 				Long length = getLong(rs, "CHAR_LENGTH");
 				Integer scale = getInteger(rs, "DATA_SCALE");
 				String type = getString(rs, "DATA_TYPE");
-				getDialect().setDbType(type, length != null && length > 0 ? length : precision, scale, column);
+				getDialect().setDbType(type,
+						OracleMetadataUtils.declaredLength(type, length, precision, getLong(rs, "DATA_LENGTH")), scale,
+						column);
 				if ("NUMBER".equalsIgnoreCase(type))
 					column.setLength(precision).setScale(scale);
 				column.setNullable(!"N".equals(getString(rs, "NULLABLE")));
@@ -205,7 +207,8 @@ public class Oracle23aiDomainReader extends DomainReader {
 		final Long charLength = getLong(rs, "CHAR_LENGTH");
 		final Long precision = getLong(rs, "DATA_PRECISION");
 		final Integer scale = getInteger(rs, "DATA_SCALE");
-		final Long size = charLength != null && charLength > 0 ? charLength : precision;
+		final Long size = OracleMetadataUtils.declaredLength(productDataType, charLength, precision,
+				getLong(rs, "DATA_LENGTH"));
 		getDialect().setDbType(productDataType, size, scale, domain);
 		if ("NUMBER".equalsIgnoreCase(productDataType)) {
 			// Absent precision/scale denotes Oracle's unconstrained NUMBER, not
@@ -213,7 +216,6 @@ public class Oracle23aiDomainReader extends DomainReader {
 			domain.setLength(precision);
 			domain.setScale(scale);
 		}
-		domain.setOctetLength(getLong(rs, "DATA_LENGTH"));
 		domain.setNullable(!"N".equalsIgnoreCase(getString(rs, "NULLABLE")));
 		domain.setDefaultValue(getString(rs, "DATA_DEFAULT"));
 		domain.setCollation(getString(rs, "COLLATION"));

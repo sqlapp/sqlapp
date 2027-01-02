@@ -58,6 +58,12 @@ final class StagingH2 extends H2_200 {
 		super(() -> null);
 	}
 
+	/** Another product, so that the bulk providers of H2 leave it alone. */
+	@Override
+	public String getProductName() {
+		return "Staging H2";
+	}
+
 	/** Registered as a service for tests only. */
 	public static final class Provider implements BulkUpsertProvider {
 		@Override

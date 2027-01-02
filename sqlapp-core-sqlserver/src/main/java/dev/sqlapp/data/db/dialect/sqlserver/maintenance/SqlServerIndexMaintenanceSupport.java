@@ -87,6 +87,10 @@ public class SqlServerIndexMaintenanceSupport implements IndexMaintenanceSupport
 
 	@Override
 	public List<TableIdentity> tables(Connection connection) throws SQLException {
+		return userTables(connection);
+	}
+
+	static List<TableIdentity> userTables(Connection connection) throws SQLException {
 		List<TableIdentity> tables = new ArrayList<>();
 		try (Statement st = connection.createStatement();
 				ResultSet rs = st.executeQuery("SELECT t.object_id, s.name, t.name FROM sys.tables t "
@@ -220,6 +224,10 @@ public class SqlServerIndexMaintenanceSupport implements IndexMaintenanceSupport
 
 	@Override
 	public String alterPermissionProblem(Connection connection, TableIdentity table) throws SQLException {
+		return alterProblem(connection, table);
+	}
+
+	static String alterProblem(Connection connection, TableIdentity table) throws SQLException {
 		try (PreparedStatement ps = connection
 				.prepareStatement("SELECT HAS_PERMS_BY_NAME(QUOTENAME(?) + '.' + QUOTENAME(?), 'OBJECT', 'ALTER')")) {
 			ps.setString(1, table.schemaName());

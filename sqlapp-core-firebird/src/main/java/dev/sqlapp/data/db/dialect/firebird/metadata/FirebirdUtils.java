@@ -196,14 +196,12 @@ public class FirebirdUtils {
 	public static void setDbType(AbstractColumn<?> column, int type, int subType, int length, int precision, int scale,
 			int segmentLength) {
 		column.setLength(0);
-		column.setOctetLength(0);
 		column.setScale(0);
 		if ((type == 7 || type == 8 || type == 16 || type == 26) && (subType == 1 || subType == 2)) {
 			column.setDataType(subType == 1 ? NUMERIC : DECIMAL);
 			column.setDataTypeName(subType == 1 ? "NUMERIC" : "DECIMAL");
 			column.setLength(precision);
 			column.setScale(Math.abs(scale));
-			column.setOctetLength(length);
 			return;
 		}
 		switch (type) {
@@ -212,25 +210,21 @@ public class FirebirdUtils {
 			column.setDataType(dev.sqlapp.data.db.datatype.DataType.DECIMALFLOAT);
 			column.setDataTypeName("DECFLOAT");
 			column.setLength(type == 24 ? 16 : 34);
-			column.setOctetLength(length);
 			break;
 		case 26:// INT128, 4.0+
 			column.setDataType(DECIMAL);
 			column.setDataTypeName("INT128");
 			column.setLength(38);
-			column.setOctetLength(length);
 			break;
 		case 28:// TIME WITH TIME ZONE, 4.0+
 		case 29:// TIMESTAMP WITH TIME ZONE, 4.0+
 			column.setDataType(type == 28 ? dev.sqlapp.data.db.datatype.DataType.TIME_WITH_TIMEZONE
 					: dev.sqlapp.data.db.datatype.DataType.TIMESTAMP_WITH_TIMEZONE);
 			column.setDataTypeName(type == 28 ? "TIME WITH TIME ZONE" : "TIMESTAMP WITH TIME ZONE");
-			column.setOctetLength(length);
 			break;
 		case 23:// BOOLEAN (3.0+)
 			column.setDataType(dev.sqlapp.data.db.datatype.DataType.BOOLEAN);
 			column.setDataTypeName("BOOLEAN");
-			column.setOctetLength(length);
 			break;
 		case 45:// legacy UDF BLOB descriptor
 			column.setDataType(BLOB).setDataTypeName("BLOB");
@@ -238,33 +232,27 @@ public class FirebirdUtils {
 		case 7:// SHORT
 			column.setDataTypeName("SMALLINT");
 			column.setDataType(SMALLINT);
-			column.setOctetLength(2);
 			break;
 		case 8:// LONG
 			column.setDataTypeName("INTEGER");
 			column.setDataType(INT);
-			column.setOctetLength(4);
 			break;
 		case 10:// FLOAT
 			column.setDataTypeName("FLOAT");
 			column.setDataType(REAL);
-			column.setOctetLength(4);
 			break;
 		case 12:// DATE
 			column.setDataTypeName("DATE");
 			column.setDataType(DATE);
-			column.setOctetLength(length);
 			break;
 		case 13:// TIME
 			column.setDataTypeName("TIME");
 			column.setDataType(TIME);
-			column.setOctetLength(length);
 			break;
 		case 14:// TEXT
 			column.setDataTypeName("CHAR");
 			column.setDataType(CHAR);
 			column.setLength(length);
-			column.setOctetLength(length);
 			break;
 		case 16:// INT64
 			switch (subType) {
@@ -283,25 +271,21 @@ public class FirebirdUtils {
 			default:// 0
 				column.setDataTypeName("BIGINT");
 				column.setDataType(BIGINT);
-				column.setOctetLength(length);
 				break;
 			}
 			break;
 		case 27:// DOUBLE
 			column.setDataTypeName("DOUBLE PRECISION");
 			column.setDataType(DOUBLE);
-			column.setOctetLength(length);
 			break;
 		case 35:// TIMESTAMP
 			column.setDataTypeName("TIMESTAMP");
 			column.setDataType(TIMESTAMP);
-			column.setOctetLength(length);
 			break;
 		case 37:// VARYING
 			column.setDataTypeName("VARCHAR");
 			column.setDataType(VARCHAR);
 			column.setLength(length);
-			column.setOctetLength(length);
 			break;
 		case 261:// BLOB
 			if (segmentLength > 0)
@@ -314,13 +298,11 @@ public class FirebirdUtils {
 				column.setDataTypeName("BLOB SUB_TYPE BINARY");
 				column.setDataType(BLOB);
 				column.setLength((Long) null);
-				column.setOctetLength((Long) null);
 				break;
 			case 1:// CLOB
 				column.setDataTypeName("BLOB SUB_TYPE TEXT");
 				column.setDataType(CLOB);
 				column.setLength((Long) null);
-				column.setOctetLength((Long) null);
 				break;
 			default:
 				// Other subtypes (BLR, ACL, user-defined filters, ...) hold bytes; the
@@ -328,7 +310,6 @@ public class FirebirdUtils {
 				column.setDataTypeName("BLOB SUB_TYPE " + subType);
 				column.setDataType(BLOB);
 				column.setLength((Long) null);
-				column.setOctetLength((Long) null);
 				column.getSpecifics().put(dev.sqlapp.data.db.dialect.firebird.util.FirebirdSqlBuilder.BLOB_SUB_TYPE,
 						Integer.toString(subType));
 				break;
@@ -338,7 +319,6 @@ public class FirebirdUtils {
 			column.setDataTypeName("CSTRING");
 			column.setDataType(VARCHAR);
 			column.setLength(length);
-			column.setOctetLength(length);
 			break;
 		case 9:// QUAD: reserved, never creatable
 			column.setDataTypeName("QUAD");

@@ -165,6 +165,119 @@ class ClickHouseMetadataTest {
 		assertNull(schema.getTableReader().getForeignKeyConstraintReader());
 	}
 
+	@Test
+	void readsServerSettingsInOneQueryWithoutInventingDefaults() throws Exception {
+		Fixture fixture = new Fixture();
+		fixture.rows.add(Map.of("name", "max_connections", "value", "4096", "description", "connections",
+				"type", "UInt64", "changed", "1"));
+		var reader = new ClickHouseSettingReader(DialectHolder.defaultDialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		ParametersContext context = new ParametersContext();
+		context.put("settingName", List.of("max_connections"));
+		var settings = reader.doGetAll(null, context, null);
+		assertEquals(1, fixture.queries.size());
+		assertTrue(fixture.queries.getFirst().contains("system.server_settings"));
+		assertTrue(fixture.queries.getFirst().contains("name IN"));
+		Setting setting = settings.getFirst();
+		assertEquals("4096", setting.getValue());
+		assertNull(setting.getDefaultValue());
+		assertEquals("1", setting.getSpecifics().get("clickhouse.changed"));
+		Setting restored = SchemaUtils.readXml(new StringReader(setting.asXml()));
+		assertEquals(setting, restored);
+		assertInstanceOf(ClickHouseSettingReader.class, DialectHolder.defaultDialect.getCatalogReader().getSettingReader());
+	}
+
+	@Test
+	void readsUsersAndMembershipWithoutAuthenticationSecrets() throws Exception {
+		Fixture fixture = new Fixture();
+		fixture.rows.add(Map.of("name", "reader", "id", "uuid", "storage", "local_directory"));
+		var users = new ClickHouseUserReader(DialectHolder.defaultDialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var user = users.doGetAll(null, new ParametersContext(), null).getFirst();
+		assertEquals("reader", user.getName());
+		assertEquals("uuid", user.getId());
+		assertFalse(fixture.queries.getFirst().contains("auth"));
+		fixture.rows.set(0, Map.of("name", "reader ", "id", "uuid", "storage", "local_directory"));
+		assertThrows(IllegalArgumentException.class, () -> users.doGetAll(null, new ParametersContext(), null));
+		fixture.rows.clear();
+		fixture.rows.add(Map.of("grantee", "reader", "grantee_type", "USER", "granted_role_name", "role",
+				"with_admin_option", "1", "granted_role_is_default", "0"));
+		var members = new ClickHouseRoleMemberReader(DialectHolder.defaultDialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var member = members.doGetAll(null, new ParametersContext(), null).getFirst();
+		assertTrue(member.isAdmin());
+		assertFalse(member.isDefault());
+		assertEquals("reader", member.getGranteeName());
+		assertEquals("role", member.getMemberRoleName());
+		assertEquals(3, fixture.queries.size());
+		RoleMember restored = SchemaUtils.readXml(new StringReader(member.asXml()));
+		assertEquals(member, restored);
+	}
+
+	@Test
+	void parsesCanonicalRoleIdentitiesAndRejectsMalformedDefinitions() {
+		assertEquals("reader", ClickHouseAccessDefinitions.roleName("CREATE ROLE reader SETTINGS max_threads = 2"));
+		assertEquals("a` b", ClickHouseAccessDefinitions.roleName("CREATE ROLE `a`` b` SETTINGS max_threads = 2"));
+		assertEquals("a`b", ClickHouseAccessDefinitions.roleName("CREATE ROLE `a\\`b`"));
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE ROLE "));
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE USER reader"));
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE ROLE `broken"));
+	}
+
+	@Test
+	void distinguishesPrefixGrantsFromQuotedAsterisksAndRoleMembership() {
+		assertEquals(new ClickHouseGrantScopes.Scope("reader", "db", "prefix"),
+				ClickHouseGrantScopes.prefix("GRANT SELECT ON db.prefix* TO reader"));
+		assertEquals(new ClickHouseGrantScopes.Scope("quoted reader", "db prefix", null),
+				ClickHouseGrantScopes.prefix("REVOKE SELECT ON `db prefix`*.* FROM `quoted reader`"));
+		assertNull(ClickHouseGrantScopes.prefix("GRANT SELECT ON db.* TO reader WITH GRANT OPTION"));
+		assertNull(ClickHouseGrantScopes.prefix("GRANT SELECT ON db.`prefix*` TO reader"));
+		assertNull(ClickHouseGrantScopes.prefix("GRANT `role ON TO *` TO reader"));
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseGrantScopes.prefix("GRANT SELECT ON `broken"));
+	}
+
+	@Test
+	void readsPrivilegeStatesWithOneQueryAndKeepsNewerScopeMetadata() throws Exception {
+		Fixture fixture = new Fixture();
+		var row = new HashMap<String, Object>();
+		row.put("grantee", "reader");
+		row.put("database", "db");
+		row.put("table", null);
+		row.put("access_type", "SELECT");
+		row.put("grant_option", "1");
+		row.put("is_partial_revoke", "0");
+		row.put("is_wildcard", "1");
+		fixture.rows.add(row);
+		var reader = new ClickHouseObjectPrivilegeReader(DialectHolder.defaultDialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var privilege = reader.doGetAll(null, new ParametersContext(), null).getFirst();
+		assertEquals(1, fixture.queries.size());
+		assertEquals(PrivilegeState.Grant, privilege.getState());
+		assertTrue(privilege.isGrantable());
+		assertFalse(privilege.isHierarchy());
+		assertEquals("1", privilege.getSpecifics().get("clickhouse.table_wildcard"));
+		ObjectPrivilege restored = SchemaUtils.readXml(new StringReader(privilege.asXml()));
+		assertEquals(privilege, restored);
+		assertThrows(UnsupportedOperationException.class,
+				() -> DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(restored, SqlType.CREATE));
+	}
+
 	private static Map<String, Object> tableRow(String name) {
 		return new HashMap<>(Map.of("table_name", name, "table_schema", "db", "remarks", "table comment",
 				"create_table_query", "CREATE TABLE db." + name + " (id UInt64) ENGINE = MergeTree ORDER BY id;",

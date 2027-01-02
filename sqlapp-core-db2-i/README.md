@@ -648,3 +648,169 @@ Run unit tests with the repository Java 25 Gradle Wrapper:
 ```powershell
 ./gradlew.bat :sqlapp-core-db2:test :sqlapp-core-db2-zos:test :sqlapp-core-db2-i:test
 ```
+
+## Table statistics
+
+Optimizer statistics are collected automatically on IBM i 7.4, 7.5 and 7.6.
+Manual statistics collection is classified as TODO in the feature matrix:
+the product provides native APIs, but sqlapp does not wrap them.
+sqlapp does not register a factory for SqlType.ANALYZE on tables
+for this product; requesting it through createSqlRequired fails explicitly.
+This does not provide a manual statistics refresh API.
+
+For manual collection, IBM provides native Statistics Manager APIs such as
+Request Statistics Collections (QDBSTRS) and Update Statistics Collection
+(QDBSTUS). They require native API parameter structures and are not the Db2 LUW
+RUNSTATS command or the z/OS DSNUTILU procedure. They are not wrapped by sqlapp.
+No IBM i statistics update has been executed for this change.
+
+References: [IBM i 7.4 statistics management](https://www.ibm.com/docs/en/ssw_ibm_i_74/pdf/rzajqpdf.pdf),
+[Statistics Manager APIs](https://www.ibm.com/docs/en/i/7.5.0?topic=manager-apis),
+and [Update Statistics Collection](https://www.ibm.com/docs/en/i/7.5.0?topic=q-update-statistics-collection-qdbstus-qdbstupdatestatistics).
+
+## Table locking
+
+IBM i 7.4, 7.5 and 7.6 support table-level locks through SqlType.LOCK.
+The default is EXCLUSIVE; use the shared table options to choose SHARE:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+registry.getTableOptions().setLockMode(table -> TableLockMode.SHARE);
+var operations = registry.createSqlRequired(table, SqlType.LOCK);
+```
+
+The generated statement is LOCK TABLE followed by the quoted table identity and
+IN SHARE MODE or IN EXCLUSIVE MODE. Schema decoration follows the registry
+options. A missing mode or table name is rejected. EXCLUSIVE MODE ALLOW READ,
+member-specific locks and per-statement wait options are not exposed.
+
+The target must be a base table, not a catalog or declared temporary table.
+The caller manages connection, commitment control and lock lifetime; generation
+neither acquires a lock nor changes autocommit. With commitment control, locks
+normally last until commit or rollback; without it their lifetime follows IBM i
+SQL program/job rules. IBM Toolbox defaults to holding cursors across commit,
+which also retains explicitly acquired table locks with COMMIT/ROLLBACK HOLD.
+For release at the transaction boundary, set
+`connection.setHoldability(ResultSet.CLOSE_CURSORS_AT_COMMIT)` before acquiring
+the lock. Otherwise, explicitly release locks according to the server's rules;
+do not assume that JDBC commit alone releases them.
+Native authority, timeout and deadlock errors propagate
+when the caller executes the statement. See IBM's
+[LOCK TABLE reference](https://www.ibm.com/docs/en/i/7.5.0?topic=statements-lock-table)
+for authorization and release rules.
+
+Unit tests cover generated SQL for 7.4–7.6. Two external tests passed on PUB400
+IBM i 7.5 with jt400 21.0.7 on 2027-01-02: compatible SHARE locks, a waiting
+EXCLUSIVE lock and acquisition after commit/rollback with CLOSE_CURSORS_AT_COMMIT.
+7.4/7.6 have not been tested on a server. Registration is specific to Db2 for i;
+the shared host dialect and z/OS registrations are unchanged.
+
+Run the dedicated external locking test only with the authorized test-schema
+settings described above:
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2ILockExternalTest
+```
+
+It creates its own journaled table, checks SHARE compatibility and conflicts
+with an EXCLUSIVE lock on a second connection, then checks release on commit
+and rollback. It uses the existing external fixture (IBM i 7.5+), requires
+journal/receiver creation authority, and never locks a pre-existing table.
+
+## Temporary tables
+
+IBM i 7.4–7.6 provides declared, connection-local temporary tables through
+SqlType.CREATE_TEMPORARY. The shared generator uses the Schema table as a
+template for columns and indexes. IBM i rejects all constraints on declared
+temporary tables, so constraints (including primary/unique keys and column
+CHECKs) and partitioning are rejected before SQL generation. Use a constraint-free
+template and explicit indexes; no constraint is silently removed. Triggers and
+permanent-table storage attributes are outside this temporary-table projection.
+
+The common path uses the existing SQL factory registry:
+
+```java
+var temporary = new Table("WORK");
+temporary.getColumns().add(new Column("ID").setDataType(DataType.INT));
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.createSqlRequired(temporary, SqlType.CREATE_TEMPORARY);
+```
+
+The name always resolves in SESSION (IBM i's QTEMP), including generated index
+names; the template's original schema is not used. Shared table options provide
+name prefixes/suffixes and tempTableOnCommitPreserveRows (true by default).
+A false value uses the server default ON COMMIT DELETE ROWS. No WITH REPLACE is
+emitted, so an existing temporary table is not silently replaced.
+
+SqlType.TRUNCATE_TEMPORARY clears rows with DELETE FROM the same session name.
+It does not issue a commit or restart identity values. Invoke it only for a
+temporary table already declared by the caller. The shared getTemporaryTableName
+method returns the quoted name to use for subsequent SQL. The caller owns the
+connection and transaction; HOLD cursor behavior also affects commit processing,
+so use CLOSE_CURSORS_AT_COMMIT when testing commit-time row deletion.
+
+The tables are local to the connection and are removed when it ends. They are
+not discovered by the permanent-table catalog reader. To remove one earlier,
+execute DROP TABLE with its resolved session name. An empty name or a table
+without columns is rejected before generation.
+
+Unit tests cover SQL generation for 7.4–7.6. On 2027-01-02, the external test
+passed on PUB400 IBM i 7.5 with jt400 21.0.7, covering same-name tables on two
+connections, both commit policies, ordinary/unique indexes, duplicate declaration
+rejection and clearing without identity restart. 7.4/7.6 remain untested on a server.
+
+The opt-in external test uses only SESSION tables on two test connections:
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2ITemporaryExternalTest
+```
+
+See IBM's [DECLARE GLOBAL TEMPORARY TABLE reference](https://www.ibm.com/docs/en/i/7.4.0?topic=statements-declare-global-temporary-table).
+
+## Server system values
+
+IBM i 7.4–7.6 exposes its system values through the existing catalog SettingReader:
+
+```java
+var reader = dialect.getCatalogReader().getSettingReader();
+reader.setObjectName("QCCSID"); // Omit this filter to read every system value.
+var settings = reader.getAllFull(connection);
+```
+
+Full Catalog extraction also includes these settings. The reader executes one
+set-based query on QSYS2.SYSTEM_VALUE_INFO per request; it does not query each
+setting separately. It selects only the original SYSTEM_VALUE_NAME,
+CURRENT_NUMERIC_VALUE and CURRENT_CHARACTER_VALUE columns, avoiding later
+PTF-dependent formatted/default-value columns.
+
+Numeric values retain decimal precision without floating-point conversion.
+Character values retain their leading, internal and trailing spaces. Names are
+trimmed. Setting.value and displayValue hold the raw representation for available
+values. For *NOTAVL, missing values, or the documented numeric -1 marker for
+protected audit settings, value is null, displayValue retains the marker and
+remarks explains that the value is unavailable. A -1 outside those protected
+audit settings remains a numeric value. The caller must not use the display
+marker as an actual configuration value. Shipped defaults, changeability,
+per-job/session attributes and connection properties are not inferred.
+
+No ALTER/CHGSYSVAL operations are provided. Protected audit values require
+*ALLOBJ or *AUDIT authority to inspect; other product-specific privilege limits
+also apply. Missing optional authority produces unavailable values as above;
+a query failure itself propagates rather than becoming an empty settings list.
+See IBM's [SYSTEM_VALUE_INFO reference](https://www.ibm.com/docs/en/i/7.4.0?topic=services-system-value-info-view).
+
+Unit tests cover registration for 7.4–7.6, one-query retrieval, numeric precision,
+character padding, unavailable markers, filtering, failure propagation and XML.
+On 2027-01-02, a read-only test on PUB400 IBM i 7.5 with jt400 21.0.7 read 158
+system values, verified an exact QCCSID filter against the view, and retained the
+settings in Catalog XML. 7.4/7.6 remain untested on a server.
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2ISettingsExternalTest
+```
+
+This task requires only the SQLAPP_DB2_I_JDBC_URL, SQLAPP_DB2_I_USER and
+SQLAPP_DB2_I_PASSWORD environment variables. It creates no objects and changes
+no server values or job attributes, so neither a test schema nor the destructive
+test permission flag is required. Existing write-test tasks retain their explicit
+permission guard.

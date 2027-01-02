@@ -85,6 +85,7 @@ class YugabytePlacementTest {
 			var unique = table.getConstraints().addUniqueConstraint("uq", table.getColumns().get("id"));
 			unique.getSpecifics().put("YSQL_HASH_COLUMNS", "0");
 			unique.getSpecifics().put("YSQL_TABLESPACE", "index space");
+			unique.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct);
 			unique.getSpecifics().put("YSQL_SPLIT_AT_BASE64", java.util.Base64.getEncoder()
 					.encodeToString("SPLIT AT VALUES ((10))".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 			Table restored = SchemaUtils.readXml(new StringReader(table.asXml()));
@@ -92,6 +93,7 @@ class YugabytePlacementTest {
 			String sql = sql(dialect, restored);
 			assertTrue(sql.contains("CREATE UNIQUE INDEX"), sql);
 			assertTrue(sql.contains("UNIQUE USING INDEX"), sql);
+			assertEquals(dialect instanceof Yugabyte15, sql.contains("NULLS NOT DISTINCT"), sql);
 			assertTrue(sql.contains("SPLIT AT VALUES ((10))"), sql);
 			assertTrue(sql.indexOf("CREATE UNIQUE INDEX") < sql.indexOf("UNIQUE USING INDEX"), sql);
 			assertEquals(before, restored.asXml());

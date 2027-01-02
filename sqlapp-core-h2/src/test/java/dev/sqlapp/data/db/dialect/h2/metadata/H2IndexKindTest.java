@@ -43,11 +43,11 @@ class H2IndexKindTest {
 
 	private static void assertIndexes(Table table) {
 		var indexes = table.getIndexes();
-		assertEquals("NO", indexes.get("UNN").getSpecifics().get("h2.nullsDistinct"));
-		assertEquals("ALL", indexes.get("UALL").getSpecifics().get("h2.nullsDistinct"));
-		assertEquals("YES", indexes.get("UDEF").getSpecifics().get("h2.nullsDistinct"));
+		assertEquals(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct, indexes.get("UNN").getNullsDistinct());
+		assertEquals(dev.sqlapp.data.schemas.NullsDistinct.AllDistinct, indexes.get("UALL").getNullsDistinct());
+		assertEquals(dev.sqlapp.data.schemas.NullsDistinct.Distinct, indexes.get("UDEF").getNullsDistinct());
 		assertEquals(IndexType.Hash, indexes.get("H").getIndexType());
-		assertNull(indexes.get("H").getSpecifics().get("h2.nullsDistinct"));
+		assertNull(indexes.get("H").getNullsDistinct());
 		assertEquals(IndexType.Spatial, indexes.get("S").getIndexType());
 		assertNull(indexes.get("UNN").getIndexType());
 	}
@@ -78,17 +78,17 @@ class H2IndexKindTest {
 		var h2_21 = resolver.getDialect("H2", 2, 1, 214).createSqlFactoryRegistry();
 		var h2_23 = resolver.getDialect("H2", 2, 3, 232).createSqlFactoryRegistry();
 
-		index.getSpecifics().put("h2.nullsDistinct", "YES");
+		index.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.Distinct);
 		assertFalse(h2_21.createSql(index, SqlType.CREATE).get(0).getSqlText().contains("NULLS"));
 		assertTrue(h2_23.createSql(index, SqlType.CREATE).get(0).getSqlText().contains("UNIQUE NULLS DISTINCT INDEX"));
 
-		index.getSpecifics().put("h2.nullsDistinct", "NO");
+		index.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct);
 		assertThrows(IllegalArgumentException.class, () -> h2_21.createSql(index, SqlType.CREATE));
 
 		index.setUnique(false);
 		assertThrows(IllegalArgumentException.class, () -> h2_23.createSql(index, SqlType.CREATE));
 
-		index.getSpecifics().remove("h2.nullsDistinct");
+		index.setNullsDistinct(null);
 		index.setUnique(true).setIndexType(IndexType.Spatial);
 		assertThrows(IllegalArgumentException.class, () -> h2_23.createSql(index, SqlType.CREATE));
 	}

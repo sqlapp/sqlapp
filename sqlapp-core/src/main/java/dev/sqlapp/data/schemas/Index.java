@@ -38,6 +38,8 @@ import dev.sqlapp.data.schemas.properties.PartitioningProperty;
 import dev.sqlapp.data.schemas.properties.TableNameProperty;
 import dev.sqlapp.data.schemas.properties.UniqueProperty;
 import dev.sqlapp.data.schemas.properties.VectorDistanceTypeProperty;
+import dev.sqlapp.data.schemas.properties.NullsDistinctProperty;
+import dev.sqlapp.data.schemas.properties.VisibleProperty;
 import dev.sqlapp.data.schemas.properties.WhereProperty;
 import dev.sqlapp.data.schemas.properties.complex.TableSpaceProperty;
 import dev.sqlapp.data.schemas.properties.object.ReferenceColumnsProperty;
@@ -55,7 +57,8 @@ public final class Index extends AbstractSchemaObject<Index>
 		implements HasParent<IndexCollection>, TableNameProperty<Index>, UniqueProperty<Index>, EnabledProperty<Index>,
 		ReferenceColumnsProperty<Index>, IncludedColumnsProperty<Index>, CompressionProperty<Index>,
 		CompressionTypeProperty<Index>, IndexTypeProperty<Index>, PartitioningProperty<Index>, WhereProperty<Index>,
-		VectorDistanceTypeProperty<Index>, TableSpaceProperty<Index> {
+		VectorDistanceTypeProperty<Index>, TableSpaceProperty<Index>, VisibleProperty<Index>,
+		NullsDistinctProperty<Index> {
 	/** ユニーク */
 	private boolean unique = (Boolean) SchemaProperties.UNIQUE.getDefaultValue();
 	/** インデックスタイプ */
@@ -80,6 +83,10 @@ public final class Index extends AbstractSchemaObject<Index>
 	private final TableSpace tableSpace = null;
 	/** インデックスが有効かを表す */
 	private boolean enable = (Boolean) SchemaProperties.ENABLED.getDefaultValue();
+	/** False when the optimizer ignores the index although it is maintained */
+	private boolean visible = (Boolean) SchemaProperties.VISIBLE.getDefaultValue();
+	/** Null treatment of a unique key; null means the database default */
+	private NullsDistinct nullsDistinct = null;
 
 	protected Index() {
 	}
@@ -118,6 +125,28 @@ public final class Index extends AbstractSchemaObject<Index>
 	public Index setEnabled(final boolean enable) {
 		this.enable = enable;
 		return instance();
+	}
+
+	@Override
+	public boolean isVisible() {
+		return visible;
+	}
+
+	@Override
+	public Index setVisible(final boolean visible) {
+		this.visible = visible;
+		return this;
+	}
+
+	@Override
+	public NullsDistinct getNullsDistinct() {
+		return nullsDistinct;
+	}
+
+	@Override
+	public Index setNullsDistinct(final NullsDistinct nullsDistinct) {
+		this.nullsDistinct = nullsDistinct;
+		return this;
 	}
 
 	@Override
@@ -229,6 +258,12 @@ public final class Index extends AbstractSchemaObject<Index>
 		if (!equals(SchemaProperties.ENABLED, val, equalsHandler)) {
 			return false;
 		}
+		if (!equals(SchemaProperties.VISIBLE, val, equalsHandler)) {
+			return false;
+		}
+		if (!equals(SchemaProperties.NULLS_DISTINCT, val, equalsHandler)) {
+			return false;
+		}
 		if (!equals(SchemaProperties.COMPRESSION, val, equalsHandler)) {
 			return false;
 		}
@@ -275,6 +310,8 @@ public final class Index extends AbstractSchemaObject<Index>
 		}
 		builder.add(SchemaProperties.WHERE, this.getWhere());
 		builder.add(SchemaProperties.ENABLED, this.isEnabled());
+		builder.add(SchemaProperties.VISIBLE, this.isVisible());
+		builder.add(SchemaProperties.NULLS_DISTINCT, this.getNullsDistinct());
 		builder.add(SchemaProperties.COMPRESSION, this.isCompression());
 		builder.add(SchemaProperties.COMPRESSION_TYPE, this.getCompressionType());
 		builder.add(SchemaProperties.TABLE_SPACE_NAME, this.getTableSpaceName());
@@ -428,6 +465,10 @@ public final class Index extends AbstractSchemaObject<Index>
 		if (!this.isEnabled()) {
 			stax.writeAttribute(SchemaProperties.ENABLED.getLabel(), this.isEnabled());
 		}
+		if (!this.isVisible()) {
+			stax.writeAttribute(SchemaProperties.VISIBLE.getLabel(), this.isVisible());
+		}
+		stax.writeAttribute(SchemaProperties.NULLS_DISTINCT.getLabel(), this.getNullsDistinct());
 	}
 
 	@Override

@@ -34,7 +34,7 @@ class FileImportH2Test extends AbstractFileImportTest {
 
 	@Override
 	ImportRoute upsertRoute() {
-		return ImportRoute.JDBC_BATCH;
+		return ImportRoute.BULK_UPSERT;
 	}
 
 	@Test

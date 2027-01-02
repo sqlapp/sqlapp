@@ -2221,8 +2221,8 @@ class YugabyteMetadataReaderTest {
 					assertEquals(List.of("b", "a"), key.getColumns().stream().map(c -> c.getName()).toList());
 					assertEquals(List.of("Payload Value"),
 							key.getIndex().getIncludedColumns().stream().map(c -> c.getName()).toList());
-					assertEquals(!primary && nullsNotDistinct ? "true" : null,
-							key.getSpecifics().get("nullsNotDistinct"));
+					assertEquals(!primary && nullsNotDistinct ? dev.sqlapp.data.schemas.NullsDistinct.NotDistinct : null,
+							key.getNullsDistinct());
 					Table restored = dev.sqlapp.data.schemas.SchemaUtils
 							.readXml(new java.io.StringReader(model.asXml()));
 					var restoredKey = (dev.sqlapp.data.schemas.UniqueConstraint) restored.getConstraints()
@@ -3700,14 +3700,14 @@ class YugabyteMetadataReaderTest {
 						.orElseThrow();
 				var index = table.getIndexes().get("null_code");
 				assertNotNull(index);
-				assertEquals(supportsNotDistinct ? "true" : null, index.getSpecifics().get("nullsNotDistinct"));
+				assertEquals(supportsNotDistinct ? dev.sqlapp.data.schemas.NullsDistinct.NotDistinct : null, index.getNullsDistinct());
 				var registry = dialect.createSqlFactoryRegistry();
 				registry.getOptions().setDecorateSchemaName(true);
 				if (!supportsNotDistinct) {
-					index.getSpecifics().put("nullsNotDistinct", "true");
+					index.setNullsDistinct(dev.sqlapp.data.schemas.NullsDistinct.NotDistinct);
 					assertFalse(registry.createSql(index, SqlType.CREATE).get(0).getSqlText()
 							.contains("NULLS NOT DISTINCT"));
-					index.getSpecifics().remove("nullsNotDistinct");
+					index.setNullsDistinct(null);
 				}
 				statement.execute("DROP INDEX " + schemaName + ".null_code");
 				for (var op : registry.createSql(index, SqlType.CREATE))

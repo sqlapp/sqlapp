@@ -233,7 +233,7 @@ public final class RowPurgePlanner {
 					.anyMatch(c -> (Objects.equals(c.getIndexName(), index.getName()) || Objects.equals(c.getName(), index.getName()))
 							&& (c.getDeferrability() != Deferrability.NotDeferrable
 								|| Boolean.FALSE.equals(c.getEnforced()) || Boolean.FALSE.equals(c.getValidated())));
-			if (index.isEnabled() && index.isUnique() && empty(index.getWhere()) && !deferredConstraint) {
+			if (index.isEnabled() && index.isVisible() && index.isUnique() && empty(index.getWhere()) && !deferredConstraint) {
 				List<String> names = keyColumns(table, index.getColumns(), true);
 				if (!names.isEmpty()) {
 					return names;
@@ -272,7 +272,7 @@ public final class RowPurgePlanner {
 		filters.stream().filter(f -> f.operator() == RowPurgeFilter.Operator.EQUALS)
 				.forEach(f -> equalities.add(f.column()));
 		for (Index index : metadata.table().getIndexes()) {
-			if (!index.isEnabled() || !empty(index.getWhere())
+			if (!index.isEnabled() || !index.isVisible() || !empty(index.getWhere())
 					|| !metadata.rangeIndexNames().contains(index.getName())) {
 				continue;
 			}

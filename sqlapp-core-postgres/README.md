@@ -109,7 +109,8 @@ registry.createSql(role.diff(changedRole));           // also users and tablespa
 `PostgresRuleAndSecurityRoundTripTest` recreates and alters all of these on PostgreSQL 10.23
 and 18.4. YugabyteDB 2026.1 passes the same test without tablespaces, which it defines
 differently, and without disabled rules, which it does not support. On openGauss 7.0.0-RC3 rules, a user with a password, and object and column
-privileges are verified; openGauss requires a password for every user and role. The other
+privileges are verified; openGauss requires a password for every user and role. AlloyDB Omni 15, 16
+and 17 and EDB Postgres Advanced Server 14 to 17 pass the same test in full. The other
 derived products inherit the factories, which are not verified there.
 
 ## Index maintenance
@@ -117,6 +118,12 @@ derived products inherit the factories, which are not verified there.
 The `indexes` section of `maintenance.yaml` measures B-tree indexes with the `pgstattuple`
 extension and rebuilds them with `REINDEX INDEX CONCURRENTLY` from PostgreSQL 12. See
 [index maintenance](../docs/gradle-plugin/index-maintenance.md#postgresql).
+
+## Statistics maintenance
+
+The `statistics` section of `maintenance.yaml` runs `ANALYZE` for stale tables and, from
+PostgreSQL 14, for partitioned tables, which autovacuum never analyzes. See
+[statistics maintenance](../docs/gradle-plugin/statistics-maintenance.md#postgresql).
 
 ## PostgreSQL 19
 

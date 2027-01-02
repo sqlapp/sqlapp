@@ -62,7 +62,12 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 	private List<GeneratorPreviewDiagnostic> previewDiagnostics = List.of();
 	@Setter(lombok.AccessLevel.NONE)
 	private List<String> previewNotes = List.of();
+	/** What the insert step wrote for each table, also when it failed. */
+	@Setter(lombok.AccessLevel.NONE)
+	private GeneratorLoadResult loadResult = GeneratorLoadResult.EMPTY;
 	private Long randomSeed;
+	/** Accepted values by generator name, such as {@code address.region}. */
+	private Map<String, List<String>> dataFilter;
 	private java.time.LocalDateTime baseTime;
 	private boolean isCloseDataSourceInternal;
 	/** Whether the insert step, which closes the DataSource, has been started. */
@@ -101,6 +106,7 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 		previewRows = List.of();
 		previewDiagnostics = List.of();
 		previewNotes = List.of();
+		loadResult = GeneratorLoadResult.EMPTY;
 		if (getTargetFile() != null && !preview) {
 			throw new IllegalArgumentException(
 					"targetFile offline mode requires preview=true (cannot INSERT without a database connection).");
@@ -144,6 +150,8 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 		command.setAllowedDataDirectory(allowedDataDirectory);
 		command.setRandomSeed(randomSeed);
 		command.setBaseTime(baseTime);
+		command.setDataLocale(getDataLocale());
+		command.setDataFilter(dataFilter);
 		command.setBatchesPerCommit(this.getBatchesPerCommit());
 		command.setDmlBatchSize(dmlBatchSize);
 		command.setCommitLogEnabled(this.isCommitLogEnabled());
@@ -160,6 +168,7 @@ public class GenerateDataConfigAndInsertCommand extends GenerateDataConfigComman
 			previewRows = command.getPreviewRows();
 			previewDiagnostics = command.getPreviewDiagnostics();
 			previewNotes = command.getPreviewNotes();
+			loadResult = command.getLoadResult();
 		}
 		after.accept(command, files);
 	}

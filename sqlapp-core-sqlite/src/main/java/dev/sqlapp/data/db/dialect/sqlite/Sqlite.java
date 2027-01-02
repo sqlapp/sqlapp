@@ -529,6 +529,15 @@ public class Sqlite extends Dialect {
 		return new dev.sqlapp.data.db.dialect.sqlite.purge.SqliteRowPurgeSupport(this);
 	}
 
+	/**
+	 * {@code REINDEX} by the unused space of the pages. See
+	 * {@link dev.sqlapp.data.db.dialect.sqlite.maintenance.SqliteIndexMaintenanceSupport}.
+	 */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.sqlite.maintenance.SqliteIndexMaintenanceSupport();
+	}
+
 	@Override
 	public dev.sqlapp.data.db.dialect.ConstraintStateSupport getConstraintEnforcementSupport(dev.sqlapp.data.schemas.Constraint constraint) {
 		if (supportsNonEnforcedConstraint(constraint)) return dev.sqlapp.data.db.dialect.ConstraintStateSupport.MUTABLE;

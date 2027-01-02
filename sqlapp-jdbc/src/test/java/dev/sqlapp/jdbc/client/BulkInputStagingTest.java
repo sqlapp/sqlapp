@@ -31,6 +31,11 @@ class BulkInputStagingTest extends BulkInputH2Test {
 		assertFalse(result.isStagingTableRemaining());
 	}
 
+	@Override
+	ImportRoute insertRoute() {
+		return ImportRoute.JDBC_BATCH;
+	}
+
 	@Test
 	void sourceFailureInStagingNeverAppliesPartialData() {
 		final var applied = new AtomicBoolean();

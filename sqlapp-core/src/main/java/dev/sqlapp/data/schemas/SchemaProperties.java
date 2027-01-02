@@ -2441,54 +2441,6 @@ public enum SchemaProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
-	OCTET_LENGTH() {
-		@Override
-		public final Class<?> getPropertyClass() {
-			return OctetLengthProperty.class;
-		}
-
-		@Override
-		public Class<?> getValueClass() {
-			return Long.class;
-		}
-
-		@Override
-		public boolean isInstanceof(final Object obj) {
-			return obj instanceof OctetLengthProperty;
-		}
-
-		@Override
-		public final SchemaProperties getDependent() {
-			return LENGTH;
-		}
-
-		@Override
-		public boolean isEnabled(final Object obj) {
-			final SchemaProperties dependent = getDependent();
-			if (dependent != null && dependent.isInstanceof(obj)) {
-				final Long maxLength = (Long) dependent.getValue(obj);
-				if (!CommonUtils.eq(maxLength, this.getValue(obj))) {
-					return true;
-				}
-				return dependent.isEnabled(obj);
-			}
-			return false;
-		}
-
-		@Override
-		protected final boolean setValueInternal(final Object obj, final Object value) {
-			((OctetLengthProperty<?>) obj).setOctetLength(converters.convertObject(value, Long.class));
-			return true;
-		}
-
-		@Override
-		public Long getValue(final Object obj) {
-			if (isGetterInstanceof(obj)) {
-				return ((OctetLengthProperty<?>) obj).getOctetLength();
-			}
-			return null;
-		}
-	},
 	PRECISION() {
 		@Override
 		public final Class<?> getPropertyClass() {
@@ -5869,6 +5821,72 @@ public enum SchemaProperties implements SchemaModelProperty {
 			return null;
 		}
 	},
+	VISIBLE() {
+		@Override
+		public final Class<?> getPropertyClass() {
+			return VisibleProperty.class;
+		}
+
+		@Override
+		public Class<?> getValueClass() {
+			return boolean.class;
+		}
+
+		@Override
+		public Boolean getDefaultValue() {
+			return Boolean.TRUE;
+		}
+
+		@Override
+		public boolean isInstanceof(final Object obj) {
+			return obj instanceof VisibleProperty;
+		}
+
+		@Override
+		protected final boolean setValueInternal(final Object obj, final Object value) {
+			((VisibleProperty<?>) obj).setVisible(toBoolean(value));
+			return true;
+		}
+
+		@Override
+		public Boolean getValue(final Object obj) {
+			if (isGetterInstanceof(obj)) {
+				return ((VisibleProperty<?>) obj).isVisible();
+			}
+			return null;
+		}
+	},
+	NULLS_DISTINCT() {
+		@Override
+		public final Class<?> getPropertyClass() {
+			return NullsDistinctProperty.class;
+		}
+
+		@Override
+		public Class<?> getValueClass() {
+			return NullsDistinct.class;
+		}
+
+		@Override
+		public boolean isInstanceof(final Object obj) {
+			return obj instanceof NullsDistinctProperty;
+		}
+
+		@Override
+		protected final boolean setValueInternal(final Object obj, final Object value) {
+			((NullsDistinctProperty<?>) obj).setNullsDistinct(value instanceof NullsDistinct ? (NullsDistinct) value
+					: NullsDistinct.parse(value == null ? null : value.toString()));
+			return true;
+		}
+
+		@Override
+		public NullsDistinct getValue(final Object obj) {
+			if (isGetterInstanceof(obj)) {
+				return ((NullsDistinctProperty<?>) obj).getNullsDistinct();
+			}
+			return null;
+		}
+	},
 	DEFAULT() {
 		@Override
 		public final Class<?> getPropertyClass() {
@@ -7523,7 +7541,7 @@ public enum SchemaProperties implements SchemaModelProperty {
 
 		@Override
 		public DbInfo getDefaultValue() {
-			return new DbInfo();
+			return new ObjectStatistics();
 		}
 
 		@Override

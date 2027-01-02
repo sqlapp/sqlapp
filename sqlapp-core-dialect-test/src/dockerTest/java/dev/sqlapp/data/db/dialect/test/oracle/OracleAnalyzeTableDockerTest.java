@@ -31,7 +31,6 @@ class OracleAnalyzeTableDockerTest {
 				String name = "Stats'.名";
 				sql.execute("CREATE TABLE \"" + name + "\" (id NUMBER)");
 				sql.execute("INSERT INTO \"" + name + "\" SELECT LEVEL FROM dual CONNECT BY LEVEL <= 20");
-				connection.commit();
 				var registry = DialectResolver.getInstance().getDialect(connection).createSqlFactoryRegistry();
 				var table = new Table(name).setSchemaName("TEST");
 				var factory = (OracleAnalyzeTableFactory) registry.getSqlFactory(table, SqlType.ANALYZE);

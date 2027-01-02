@@ -18,6 +18,7 @@ sqlapp は、Maven グループ `dev.sqlapp` で、用途ごとに分かれた�
  | Parquetファイルを読み書きする | `sqlapp-core`（`sqlapp-jdbc` にも含まれます） |
  | Gradle タスクを使用する | `dev.sqlapp.db` を適用し、必要なDialectと JDBC ドライバーをタスク ランタイム クラスパスに追加します。 |
  | 現在の ELK ベースの ER 図を直接生成します | `sqlapp-elk-svg` | 
+ | 氏名や住所などの[現実的なテストデータ](data/realistic-test-data.md)を生成する | `sqlapp-command` またはGradleタスクのランタイムクラスパスに `sqlapp-testdata` を追加 |
  | sqlapp テスト ヘルパーを再利用する | `sqlapp-core-test` テスト構成のみ | 
 
 `sqlapp-command` は、`sqlapp-core`、`sqlapp-jdbc`、`sqlapp-elk-svg` を推移的に公開します。 Gradle プラグインは `sqlapp-command` を公開し、実装の依存関係として Access/MDB、SQLite、DuckDB、ClickHouse のDialectを含みます。他のターゲット データベース言語は、使用するビルドで選択する必要があります。
@@ -183,6 +184,7 @@ dependencies {
  | `sqlapp-jdbc-spring-boot-starter` | クライアントの Spring Boot 自動構成 | `sqlapp-jdbc-spring` | 
  | `sqlapp-gradle-plugin` | ID `dev.sqlapp.db` のプラグイン実装 | `sqlapp-command`; MDB、SQLite、DuckDB、ClickHouse Dialectも含まれます |
  | `sqlapp-elk-svg` | 現在の ELK ベースの SVG ER レンダラー | `sqlapp-core` | 
+ | `sqlapp-testdata` | データ生成で使う氏名や住所などの任意データ | `sqlapp-command` |
  | `sqlapp-core-test` | 共有テストフィクスチャとユーティリティ | `sqlapp-core` | 
 
 Gradle プラグインは通常、`plugins` ブロックとともに適用する必要があります。 `dev.sqlapp:sqlapp-gradle-plugin` への直接の依存関係は、通常のビルド構成ではなく、プラグイン開発または高度な埋め込みを目的としています。

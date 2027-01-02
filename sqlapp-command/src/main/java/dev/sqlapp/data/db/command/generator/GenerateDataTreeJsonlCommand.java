@@ -117,6 +117,16 @@ public class GenerateDataTreeJsonlCommand extends AbstractTableCommand
 	private File foreignKeyDefinitionDirectory = null;
 	private Long randomSeed;
 	private LocalDateTime baseTime;
+	/**
+	 * Language tag, such as ja-JP, of the data that column generators produce in
+	 * configurations without {@code locale}. Null uses the JVM default locale.
+	 */
+	private String dataLocale;
+	/**
+	 * Accepted values by generator name, such as {@code address.region}, for
+	 * configurations without {@code filter}.
+	 */
+	private Map<String, List<String>> dataFilter;
 	/** Optional hard cap on generated root tree rows. */
 	private Long maxRootRows;
 	/** Optional directory restricting fileIterator/fileIteratorRecursive access. */
@@ -290,6 +300,7 @@ public class GenerateDataTreeJsonlCommand extends AbstractTableCommand
 			}
 			config.check();
 			config.validateExpressions();
+			config.resolveGenerators(dataLocale, dataFilter);
 			config.initializeTableColumnData(table);
 			final ChildEdge incomingEdge = parentEdgeByChild.get(table);
 			final Set<String> treeFkCols = incomingEdge == null ? Collections.emptySet()

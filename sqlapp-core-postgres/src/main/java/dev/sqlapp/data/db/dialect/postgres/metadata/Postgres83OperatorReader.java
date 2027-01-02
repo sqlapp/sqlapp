@@ -73,8 +73,17 @@ public class Postgres83OperatorReader extends OperatorReader {
 		obj.setSchemaName(getString(rs, SCHEMA_NAME));
 		obj.setDialect(this.getDialect());
 		obj.setId(getString(rs, "oid"));
-		obj.setLeftArgument(getString(rs, "left_type"));
-		obj.setRightArgument(getString(rs, "right_type"));
+		obj.setHashes(rs.getBoolean("oprcanhash"));
+		obj.setMerges(rs.getBoolean("oprcanmerge"));
+		// a prefix operator has no left argument, a postfix operator (before PostgreSQL 14) no right one
+		String left = getString(rs, "left_type");
+		if (left != null) {
+			obj.setLeftArgument(left);
+		}
+		String right = getString(rs, "right_type");
+		if (right != null) {
+			obj.setRightArgument(right);
+		}
 		obj.setFunctionName(getString(rs, "code_function_name"));
 		if (obj.getFunction() != null) {
 			obj.getFunction().setSchemaName(getString(rs, "code_function_schema"));
@@ -87,8 +96,14 @@ public class Postgres83OperatorReader extends OperatorReader {
 		if (obj.getJoinFunction() != null) {
 			obj.getJoinFunction().setSchemaName(getString(rs, "join_function_schema"));
 		}
-		obj.setCommutativeOperatorName(getString(rs, "oprcom_name"));
-		obj.setNegationOperatorName(getString(rs, "oprnegate_name"));
+		if (getString(rs, "oprcom_name") != null) {
+			obj.setCommutativeOperatorSchemaName(getString(rs, "oprcom_schema"));
+			obj.setCommutativeOperatorName(getString(rs, "oprcom_name"));
+		}
+		if (getString(rs, "oprnegate_name") != null) {
+			obj.setNegationOperatorSchemaName(getString(rs, "oprnegate_schema"));
+			obj.setNegationOperatorName(getString(rs, "oprnegate_name"));
+		}
 		return obj;
 	}
 }

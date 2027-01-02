@@ -44,6 +44,9 @@ class IndexApplierTest {
 	final Set<Long> locked = new HashSet<>();
 	List<IndexMeasurement> measurements = new ArrayList<>();
 	IndexEnvironment environment = IndexPlannerTest.ENTERPRISE_2022;
+	/** the database rebuilds all indexes of a table together */
+	boolean rebuildsTogether;
+	String after;
 	/** paused rebuilds after a statement, by index ID */
 	final Map<Integer, PausedRebuild> pausedAfter = new HashMap<>();
 
@@ -87,8 +90,13 @@ class IndexApplierTest {
 
 		@Override
 		public String rebuild(IndexPlanItem item, IndexPolicy.Rebuild settings, long maxDurationMinutes) {
-			return "REBUILD " + item.measurement().indexName() + (item.online() ? " ONLINE" : " OFFLINE")
+			return rebuildsTogether ? "REBUILD ALL" : "REBUILD " + item.measurement().indexName() + (item.online() ? " ONLINE" : " OFFLINE")
 					+ (item.resumable() ? " RESUMABLE " + maxDurationMinutes : "");
+		}
+
+		@Override
+		public String afterOperations(TableIdentity table, List<IndexPlanItem> applied) {
+			return after == null ? null : after + " " + applied.size();
 		}
 
 		@Override
@@ -261,6 +269,45 @@ class IndexApplierTest {
 		assertEquals(Status.FAILED, status(result, "ix_a"));
 		assertEquals(Status.APPLIED, status(result, "ix_b"));
 		assertEquals("42000", result.results().getFirst().sqlState());
+	}
+
+	@Test
+	void aStatementForSeveralIndexesRunsOnce() throws SQLException {
+		rebuildsTogether = true;
+		measurements = List.of(index("ix_a", 2, 60), index("ix_b", 3, 20), index("ix_c", 4, 60));
+		IndexApplyResult result = apply(new IndexPolicy("p"), options(false, null));
+		assertEquals(List.of("REBUILD ALL", "REORGANIZE ix_b"), executed);
+		assertEquals(Status.APPLIED, status(result, "ix_c"));
+		assertEquals("covered by the statement of dbo.orders.ix_a#1", result.results().getLast().message());
+
+		executed.clear();
+		failing.add("REBUILD ALL");
+		result = apply(new IndexPolicy("p"), options(false, null));
+		assertEquals(List.of("REBUILD ALL", "REORGANIZE ix_b"), executed);
+		assertEquals(Status.FAILED, status(result, "ix_c"));
+	}
+
+	@Test
+	void theClosingStatementRunsOnceAfterAppliedOperations() throws SQLException {
+		after = "RUNSTATS";
+		measurements = List.of(index("ix_a", 2, 20), index("ix_b", 3, 20), index("ix_c", 4, 5));
+		failing.add("REORGANIZE ix_b");
+		IndexApplyResult result = apply(new IndexPolicy("p"), options(false, null));
+		assertEquals(List.of("REORGANIZE ix_a", "REORGANIZE ix_b", "RUNSTATS 1"), executed);
+		assertEquals(Status.APPLIED, result.results().getLast().status());
+
+		executed.clear();
+		failing.clear();
+		failing.add("RUNSTATS 2");
+		result = apply(new IndexPolicy("p"), options(false, null));
+		assertEquals(Status.FAILED, result.results().getLast().status());
+		assertEquals(Status.APPLIED, status(result, "ix_a"));
+		assertFalse(result.isSuccessful());
+
+		executed.clear();
+		measurements = List.of(index("ix_c", 4, 5));
+		assertTrue(apply(new IndexPolicy("p"), options(false, null)).isSuccessful());
+		assertEquals(List.of(), executed);
 	}
 
 	@Test

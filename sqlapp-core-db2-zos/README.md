@@ -395,6 +395,42 @@ Not covered, or verified only by unit tests:
   FOR BIT DATA; other CCSIDs are not recreated, as for columns. A complete
   `CREATE VARIABLE` in `definition` is replayed verbatim.
 
+## Table statistics
+
+Db2 for z/OS has no SQL statement that gathers statistics; the `RUNSTATS` utility does.
+`SqlType.ANALYZE` on a Schema `Table` therefore generates one call of
+`SYSPROC.DSNUTILU`, and `Db2ZosUtilityExecutor` runs it:
+
+```java
+var table = new Table("ORDERS").setSchemaName("SALES");
+var result = new Db2ZosUtilityExecutor(dialect).analyze(connection, table);
+// result.returnCode() is 0, or 4 for warnings; result.output() is the SYSPRINT text
+```
+
+Use the executor and not the ordinary SQL execution: a JDBC `Statement` cannot run a
+`CALL` on z/OS, and the procedure reports a failed utility only through its return
+code. The executor throws an `SQLException` with the utility output for a code above 4.
+
+- The utility works on table spaces. `LISTDEF` finds the one that contains the table, so
+  no table space name is needed, but every table in that table space is analyzed.
+- `Db2ZosAnalyzeTableFactory.setSamplePercent` (1 to 100) adds `SAMPLE`, and
+  `setIndexes(false)` omits the index statistics. Pass the operation of a configured
+  factory to `execute(connection, operation)`.
+- The schema name is required and always written, because the utility would otherwise
+  use its own user ID. Names with `%`, `?`, `*` or a double quote are rejected:
+  `LISTDEF` reads the first three as patterns that can match other tables.
+- The utility ID is the same for each run on a table, so a second run fails while the
+  first is active. After a failure, end a stopped utility with `-TERM UTIL` before
+  the next run.
+- `DSNUTILU` needs its WLM environment, `EXECUTE` on its package and the privileges for
+  `RUNSTATS`, such as `STATS` on the database.
+
+**This has not run on a Db2 for z/OS server.** Unit tests check the generated text and
+the return code handling against the Db2 12 manuals:
+[DSNUTILU](https://www.ibm.com/docs/en/SSEPEK_12.0.0/pdf/db2z_12_sqlrefbook.pdf) in the SQL
+Reference, and `RUNSTATS` and `LISTDEF` in the
+[Utility Guide](https://www.ibm.com/docs/en/SSEPEK_12.0.0/pdf/db2z_12_ugrefbook.pdf).
+
 ## Limits and verification
 
 **No real Db2 for z/OS server has been used to validate this implementation.**

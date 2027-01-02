@@ -43,6 +43,7 @@ public class MySqlCreateIndexFactory extends AbstractCreateIndexFactory<MySqlSql
 		checkFeatures(obj);
 		Table indexTable = table == null ? obj.getTable() : table;
 		MySqlIndexValidation.validate(obj, indexTable, getDialect(), false, false);
+		MySqlIndexValidation.validateVisibility(obj.getName(), obj.isVisible(), false, getDialect());
 		if (obj.getIndexType() == IndexType.FullText) {
 			builder.fulltext();
 		} else if (MySqlIndexValidation.isSpatial(obj.getIndexType())) {
@@ -90,7 +91,7 @@ public class MySqlCreateIndexFactory extends AbstractCreateIndexFactory<MySqlSql
 		if (obj.getRemarks() != null) {
 			builder.comment().space().sqlChar(obj.getRemarks());
 		}
-		if (!obj.isEnabled()) {
+		if (!obj.isVisible()) {
 			if ("MariaDB".equalsIgnoreCase(getDialect().getProductName())) {
 				builder.space()._add("IGNORED");
 			} else {

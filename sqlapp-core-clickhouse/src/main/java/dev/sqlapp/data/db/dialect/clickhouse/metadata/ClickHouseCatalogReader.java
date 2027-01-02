@@ -91,17 +91,17 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected UserReader newUserReader() {
-		return null;
+		return new ClickHouseUserReader(getDialect());
 	}
 
 	@Override
 	protected RoleReader newRoleReader() {
-		return null;
+		return new ClickHouseRoleReader(getDialect());
 	}
 
 	@Override
 	protected ObjectPrivilegeReader newObjectPrivilegeReader() {
-		return null;
+		return new ClickHouseObjectPrivilegeReader(getDialect());
 	}
 
 	@Override
@@ -111,7 +111,7 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected ColumnPrivilegeReader newColumnPrivilegeReader() {
-		return null;
+		return new ClickHouseColumnPrivilegeReader(getDialect());
 	}
 
 	@Override
@@ -121,7 +121,7 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected RoleMemberReader newRoleMemberReader() {
-		return null;
+		return new ClickHouseRoleMemberReader(getDialect());
 	}
 
 	@Override
@@ -131,6 +131,6 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected SettingReader newSettingReader() {
-		return null;
+		return new ClickHouseSettingReader(getDialect());
 	}
 }

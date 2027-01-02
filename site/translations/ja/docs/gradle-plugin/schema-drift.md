@@ -97,6 +97,10 @@ default 値、CHECK 条件、ビューの文、索引の述語は文字列とし
 期待側の Schema XML が設定していない catalog 名やスキーマ名（たとえば外部キーの参照先
 テーブルの catalog）は違いとして扱いません。
 
+期待側の Schema XML が `enforced` や `validated` を書かずに制約を定義している場合は、有効で検証済みの
+制約を期待しているものとして扱います。データベースがそのとおりに報告すれば一致です。無効にされた制約や
+検証されていない制約は `DRIFT005` として報告します。
+
 ## ポリシーと抑止 {#policy-and-suppressions}
 
 ポリシー、抑止、失敗条件は [DDL リスク診断](ddl-risk-diagnostics.md#policy-and-suppressions)

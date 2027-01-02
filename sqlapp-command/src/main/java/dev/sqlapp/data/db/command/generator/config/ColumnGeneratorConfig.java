@@ -28,6 +28,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import dev.sqlapp.data.db.command.generator.config.strategy.ValueSelectStrategy;
+import dev.sqlapp.data.db.command.generator.testdata.TestDataProviders;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.util.CommonUtils;
@@ -52,35 +53,43 @@ public class ColumnGeneratorConfig {
 	/** 生成タイプ */
 	@JsonProperty(index = 2)
 	private String lookupGroup;
-	/** 開始値 */
+	/**
+	 * Test data generator such as {@code person.fullName}, or
+	 * {@code address.city@shipping} for a second, independent group of values in the
+	 * same row. It needs a {@code TestDataProvider} on the class path.
+	 */
 	@JsonProperty(index = 3)
+	@JsonInclude(JsonInclude.Include.NON_NULL)
+	private String generator;
+	/** 開始値 */
+	@JsonProperty(index = 4)
 	private String minValue;
 	/**
 	 * 最大値（この値を含まない）。Exclusive upper bound. A generated value that reaches it wraps
 	 * around to minValue (or to the first generated value when minValue is not
 	 * set).
 	 */
-	@JsonProperty(index = 4)
+	@JsonProperty(index = 5)
 	private String maxValue;
 	/** 次の値の式 */
-	@JsonProperty(index = 5)
+	@JsonProperty(index = 6)
 	private String nextValue;
 	/** 値のフォーマット式 */
-	@JsonProperty(index = 6)
+	@JsonProperty(index = 7)
 	private String formatExpression;
 	/** 値のバリエーション */
-	@JsonProperty(index = 7)
+	@JsonProperty(index = 8)
 	private List<Object> values;
 	/** Optional probability (0.0 to 1.0) of emitting null for this column. */
-	@JsonProperty(index = 8)
+	@JsonProperty(index = 9)
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	private Double nullRate;
 	/** Optional selection strategy for {@code values} (defaults to cyclic NEXT_VALUE). */
-	@JsonProperty(index = 9)
+	@JsonProperty(index = 10)
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	private ValueSelectStrategy valueSelectionStrategy;
 	/** Optional non-negative weights matching {@code values} for weighted random selection. */
-	@JsonProperty(index = 10)
+	@JsonProperty(index = 11)
 	@JsonInclude(JsonInclude.Include.NON_NULL)
 	private List<Number> valueWeights;
 	/** 開始値(SQL) */
@@ -96,6 +105,9 @@ public class ColumnGeneratorConfig {
 	private QueryGeneratorConfig queryGeneratorConfig;
 	@JsonIgnore
 	private FileGeneratorConfig fileGeneratorConfig;
+	@JsonIgnore
+	@ToString.Exclude
+	private TestDataProviders.Generator resolvedGenerator;
 	@JsonIgnore
 	private Column column;
 	@JsonIgnore

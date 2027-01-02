@@ -79,6 +79,10 @@ public record GeneratorPreviewReport(boolean offline, int previewLimit, Long ran
 	 * (otherwise), using atomic file replacement where supported.
 	 */
 	public void write(File file) throws IOException {
+		write(this, file);
+	}
+
+	static void write(Object report, File file) throws IOException {
 		final Path target = file.toPath().toAbsolutePath().normalize();
 		final Path parent = target.getParent();
 		if (parent != null && !Files.exists(parent)) {
@@ -89,7 +93,7 @@ public record GeneratorPreviewReport(boolean offline, int previewLimit, Long ran
 				: DataFormat.JSON;
 		final JsonConverter converter = format.createJsonConverter();
 		converter.setIndentOutput(true);
-		final byte[] bytes = converter.toJsonString(this).getBytes(StandardCharsets.UTF_8);
+		final byte[] bytes = converter.toJsonString(report).getBytes(StandardCharsets.UTF_8);
 		final Path temp = Files.createTempFile(parent, "." + file.getName() + ".", ".tmp");
 		try {
 			try (OutputStream os = new BufferedOutputStream(Files.newOutputStream(temp))) {

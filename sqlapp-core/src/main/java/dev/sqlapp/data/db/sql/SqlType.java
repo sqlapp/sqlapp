@@ -645,6 +645,12 @@ public enum SqlType {
 	 */
 	VALIDATE_CONSTRAINT(SqlMetaType.DDL, null),
 	/**
+	 * Create optimizer statistics objects of an existing table. {@link #ANALYZE}
+	 * updates statistics; this operation is for databases where they must be created
+	 * first. It is never part of a schema difference.
+	 */
+	CREATE_STATISTICS(SqlMetaType.DDL, null),
+	/**
 	 * Import a stream into an existing table; execution requires a COPY-capable
 	 * executor.
 	 */

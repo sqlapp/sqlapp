@@ -33,35 +33,35 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 |---|--:|--:|--:|--:|--:|
 | **PostgreSQL** | 49 | 0 | 0 | 1 | 0 |
 | Aurora PostgreSQL | 40 | 7 | 2 | 1 | 0 |
-| AlloyDB | 40 | 7 | 2 | 1 | 0 |
-| EDB EPAS | 40 | 7 | 2 | 1 | 0 |
+| AlloyDB | 49 | 0 | 0 | 1 | 0 |
+| EDB EPAS | 49 | 0 | 0 | 1 | 0 |
 | YugabyteDB | 44 | 0 | 2 | 3 | 1 |
 | CockroachDB | 36 | 0 | 0 | 14 | 0 |
-| openGauss | 37 | 3 | 9 | 0 | 1 |
-| Oracle | 33 | 7 | 4 | 6 | 0 |
+| openGauss | 38 | 3 | 8 | 0 | 1 |
+| Oracle | 36 | 7 | 1 | 6 | 0 |
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
-| Db2 LUW | 34 | 1 | 7 | 8 | 0 |
-| Db2 for z/OS | 21 | 0 | 23 | 6 | 0 |
-| Db2 for i | 21 | 0 | 19 | 10 | 0 |
+| Db2 LUW | 38 | 1 | 3 | 8 | 0 |
+| Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
+| Db2 for i | 24 | 0 | 16 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
-| SAP HANA | 31 | 0 | 7 | 12 | 0 |
-| Informix | 34 | 1 | 6 | 8 | 1 |
-| SAP ASE | 20 | 5 | 18 | 7 | 0 |
+| SAP HANA | 33 | 0 | 5 | 12 | 0 |
+| Informix | 35 | 1 | 5 | 8 | 1 |
+| SAP ASE | 21 | 5 | 17 | 7 | 0 |
 | Firebird | 27 | 1 | 7 | 15 | 0 |
-| HiRDB | 17 | 2 | 16 | 12 | 3 |
-| Vertica | 20 | 5 | 9 | 16 | 0 |
+| HiRDB | 17 | 2 | 15 | 13 | 3 |
+| Vertica | 21 | 5 | 8 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
-| Cloud Spanner | 15 | 0 | 7 | 26 | 2 |
-| Phoenix | 10 | 2 | 5 | 33 | 0 |
-| H2 | 21 | 3 | 6 | 20 | 0 |
+| Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
+| Phoenix | 11 | 2 | 4 | 33 | 0 |
+| H2 | 26 | 3 | 0 | 21 | 0 |
 | HSQLDB | 30 | 1 | 2 | 16 | 1 |
-| SQLite | 18 | 0 | 4 | 28 | 0 |
+| SQLite | 20 | 1 | 1 | 28 | 0 |
 | DuckDB | 21 | 0 | 5 | 24 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
 
@@ -80,7 +80,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SQL Server | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Db2 LUW | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Db2 for z/OS | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
-| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | TODO |
+| Db2 for i | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | Aurora MySQL | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK | OK |
@@ -105,14 +105,16 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 
 HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table constraint; the dialect supports primary keys, unique indexes and cluster keys. Dr.Sum translates keys to `NOT NULL UNIQUE` or `COMPOUND KEY`. ClickHouse has no enforced primary key; its sorting key is modeled separately. HiRDB CHECK and foreign keys, and SQLite foreign keys, are generated only inside `CREATE TABLE`. YugabyteDB inherits the PostgreSQL `EXCLUDE` code, but the product rejects the constraint.
 
+Db2 for i 7.4–7.6 temporary tables are implemented through SqlType.CREATE_TEMPORARY and SqlType.TRUNCATE_TEMPORARY. The SESSION table supports column definitions, identity and indexes; constraints and partitioning are rejected. On 2027-01-02, an external test passed on PUB400 IBM i 7.5 with jt400 21.0.7 for connection isolation, both commit policies, duplicate-declaration rejection and clearing without identity restart. 7.4/7.6 have unit tests only. See [scope and usage](../../sqlapp-core-db2-i/README.md#temporary-tables).
+
 ## Views, routines and types
 
 | Dialect | View | Materialized view | Function | Procedure | Trigger | Sequence | Domain | User-defined type | Rule | Operator / class |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
-| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | OK | OK | OK | N/A | OK | N/A | N/A |
 | openGauss | OK | OK | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -143,7 +145,7 @@ HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table cons
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | TODO | N/A | N/A |
 | Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
-PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
+PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on AlloyDB Omni, EDB EPAS, YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
 
 SQL Server Domain is `OK` for ordinary scalar alias types from 2005: a one-query reader and `CREATE TYPE` / `DROP TYPE` preserve the base type, size and nullability. Collation mismatch and automatic recreation of legacy DEFAULT/RULE bindings are rejected; CLR/table types are excluded. See [scope and usage](../../sqlapp-core-sqlserver/README.md#alias-data-types).
 
@@ -205,16 +207,16 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora PostgreSQL | Read | Read | Read | Read | Read | OK | Read | OK |
-| AlloyDB | Read | Read | Read | Read | Read | OK | Read | OK |
-| EDB EPAS | Read | Read | Read | Read | Read | OK | Read | OK |
+| AlloyDB | OK | OK | OK | OK | OK | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | CockroachDB | OK | OK | OK | OK | N/A | OK | N/A | OK |
 | openGauss | Read | Read | OK | OK | OK | OK | Read | OK |
-| Oracle | Read | Read | Read | Read | Read | TODO | Read | OK |
+| Oracle | Read | Read | Read | Read | Read | OK | Read | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | Partial | OK |
 | Db2 LUW | OK | OK | N/A | OK | OK | OK | Read | TODO |
 | Db2 for z/OS | TODO | TODO | N/A | OK | OK | OK | TODO | TODO |
-| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | TODO |
+| Db2 for i | N/A | N/A | N/A | OK | OK | OK | N/A | OK |
 | MySQL | OK | OK | OK | OK | OK | OK | OK | OK |
 | Aurora MySQL | Read | Read | Read | Read | Read | Gen | TODO | OK |
 | MariaDB | OK | OK | OK | OK | OK | OK | N/A | OK |
@@ -231,9 +233,9 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
-| H2 | Read | TODO | Read | Read | N/A | N/A | N/A | OK |
+| H2 | Read | OK | Read | Read | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | Read | OK | OK | OK | N/A | OK |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
@@ -271,6 +273,10 @@ product identity in Schema XML and explicit offline AzureSqlDatabase selection
 enable this behavior. Managed Instance retains
 SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-core-sqlserver/README.md#empty-filegroup-creation-and-deletion).
 
+Oracle routine privileges are `OK` from 10g: `EXECUTE` and `DEBUG` grants on standalone routines and packages are read in one query and generated as `GRANT` / `REVOKE`. A complete inventory needs access to `DBA_TAB_PRIVS`. See [scope, permissions and replay](../../sqlapp-core-oracle/README.md#routine-privileges).
+
+Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingReader() from QSYS2.SYSTEM_VALUE_INFO in one query. Character padding and exact numeric values are retained; protected unavailable values have a null value, the original display marker and an explanatory remark. On 2027-01-02, a read-only test on PUB400 IBM i 7.5 with jt400 21.0.7 verified 158 settings, name filtering and Catalog XML. No system values were changed; 7.4/7.6 have unit tests only. See [scope and privileges](../../sqlapp-core-db2-i/README.md#server-system-values).
+
 ## Data transfer and Transform
 
 | Dialect | Native bulk insert | Bulk upsert | MERGE / upsert SQL | Sequence block fetch | Key counter restart | Atomic table replace | SCD2 snapshot | Transform |
@@ -282,9 +288,9 @@ SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-co
 | YugabyteDB | OK | OK | OK | OK | OK | OK | TODO | OK |
 | CockroachDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | openGauss | OK | OK | TODO | OK | OK | OK | OK | OK |
-| Oracle | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Oracle | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | OK | OK | OK |
-| Db2 LUW | OK | OK | OK | OK | OK | TODO | OK | OK |
+| Db2 LUW | OK | OK | OK | OK | OK | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | Db2 for i | TODO | TODO | OK | OK | TODO | TODO | TODO | TODO |
 | MySQL | OK | OK | OK | N/A | OK | OK | OK | OK |
@@ -303,7 +309,7 @@ SQL Server filegroup behavior. See [the platform-specific scope](../../sqlapp-co
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
-| H2 | TODO | TODO | OK | OK | OK | TODO | OK | OK |
+| H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
 | DuckDB | OK | OK | OK | OK | TODO | OK | OK | OK |
@@ -319,20 +325,22 @@ MariaDB atomic table replacement was updated to `OK` on 2026-12-30 for 10.6.1+. 
 
 SQL Server atomic table replacement is `OK` from 2005 for transactional row replacement through STAGED_REPLACE, not physical TABLE_REPLACE. Existing tables are retained; TABLOCKX/HOLDLOCK protects empty and populated targets. Side-effecting table features are rejected through batched, version-gated catalog checks. Azure SQL Database and ASE are excluded. See [scope and privileges](../../sqlapp-core-sqlserver/README.md#sql-server-staged-row-replacement).
 
+Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as transactional row replacement through `STAGED_REPLACE` like SQL Server, after it ran on Oracle 18c XE and 26ai Free. See [scope and limits](../gradle-plugin/direct-transfer.md#oracle-staged-row-replacement). Db2 LUW followed on the same day for 11.5+, after it ran on Db2 11.5.8 and 12.1.5; there, readers wait for the replacement too. See [scope and limits](../gradle-plugin/direct-transfer.md#db2-staged-row-replacement).
+
 ## Partition, row, index and query maintenance
 
 | Dialect | Create partitions | Move default rows | Detach | Archive detached | Drop detached table | Drop / move directly | Row purge | Index maintenance | Slow query report |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | **PostgreSQL** | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | Aurora PostgreSQL | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| AlloyDB | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
-| EDB EPAS | OK | OK | OK | OK | OK | — | OK | TODO | TODO |
+| AlloyDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
+| EDB EPAS | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | YugabyteDB | OK | OK | OK | OK | OK | — | OK | N/A | TODO |
 | CockroachDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
-| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
-| Oracle | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
+| openGauss | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
+| Oracle | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SQL Server | OK | OK | OK | OK | OK | — | OK | OK | OK |
-| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | TODO | TODO |
+| Db2 LUW | OK | N/A | OK | N/A | OK | — | OK | OK | OK |
 | Db2 for z/OS | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Db2 for i | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | MySQL | OK | OK | OK | OK | OK | — | OK | OK | OK |
@@ -340,7 +348,7 @@ SQL Server atomic table replacement is `OK` from 2005 for transactional row repl
 | MariaDB | OK | OK | OK | OK | OK | — | OK | OK | OK |
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
-| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | TODO |
+| SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | TODO |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
@@ -351,9 +359,9 @@ SQL Server atomic table replacement is `OK` from 2005 for transactional row repl
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
-| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
+| H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | OK | OK | N/A |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A |
 
@@ -386,6 +394,35 @@ verified JDBC_DIRECT publication journal and requires Connector/J native
 transaction-state access, direct metadata grants and external writer/DDL
 coordination. See [scope and recovery limits](../../sqlapp-core-mysql/README.md#verified-table-replacement).
 
+AlloyDB index maintenance and the slow query report were updated to `OK` on 2027-01-01 after
+they ran on AlloyDB Omni 15, 16 and 17.
+
+AlloyDB rules, roles, role memberships, users, object and column privileges and tablespaces were
+updated to `OK` on 2027-01-01 after they were read, created again and altered on AlloyDB Omni
+15, 16 and 17.
+
+The same cells of EDB EPAS, index maintenance and the slow query report included, were updated to
+`OK` on 2027-01-01 after they ran on EPAS 14.18, 15.13, 16.9 and 17.5 in Oracle compatibility mode.
+On EPAS 18, for which no public image was found, index maintenance and the slow query report are not
+enabled. The public images on quay.io are deprecated and under the EnterpriseDB Limited Use License.
+
+The slow query report was updated to `OK` for Db2 LUW (11.5+) and SAP HANA 2.0 on 2027-01-01
+after it ran on Db2 11.5.8 and 12.1.5 and on HANA express 2.00.088. HANA Cloud is not enabled.
+openGauss followed on the same day, after it ran on 5.0.0, 6.0.0 and 7.0.0-RC3.
+
+Index maintenance was updated to `OK` for Db2 LUW (11.5+) on 2027-01-01 after it ran on Db2
+11.5.8 and 12.1.5. It was updated to `OK` for Oracle (18c+) on 2027-01-02 after it ran on Oracle 18c XE
+and 26ai Free.
+
+H2 was updated on 2027-01-02. Role membership, bulk insert (JDBC batches), bulk upsert, staged row replacement and
+the slow query report are `OK` for H2 2.x, after they ran in-process on 2.0.206, 2.2.224 and 2.5.252; the replacement
+ran on 2.3.232 instead of 2.5.252. Index maintenance is `N/A`: H2 has no statement that rebuilds an index.
+
+SQLite was updated on 2027-01-02. Index maintenance is `OK` for 3.37+, after it ran on 3.55.0; see the
+[scope](../gradle-plugin/index-maintenance.md#sqlite). `VACUUM` was already generated through `SqlType.DEFRAG`. Server
+settings are `Partial`: `getSettingReader()` reads the pragmas, but a catalog export does not contain them, because
+the JDBC driver reports no catalog.
+
 ## SQL operations and transactions
 
 | Dialect | Transactional DDL | LOCK TABLE | Analyze statistics | Vacuum / optimize | Validate constraint | COPY stream |
@@ -399,28 +436,28 @@ coordination. See [scope and recovery limits](../../sqlapp-core-mysql/README.md#
 | openGauss | OK | OK | OK | OK | OK | OK |
 | Oracle | N/A | OK | OK | TODO | OK | N/A |
 | SQL Server | OK | OK | OK | OK | OK | N/A |
-| Db2 LUW | OK | OK | TODO | TODO | TODO | N/A |
-| Db2 for z/OS | OK | TODO | TODO | TODO | TODO | N/A |
-| Db2 for i | OK | TODO | TODO | TODO | N/A | N/A |
+| Db2 LUW | OK | OK | OK | TODO | TODO | N/A |
+| Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
+| Db2 for i | OK | OK | TODO | TODO | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
 | TiDB | N/A | OK | OK | OK | N/A | N/A |
 | OceanBase (MySQL) | N/A | OK | OK | OK | N/A | N/A |
-| SAP HANA | N/A | OK | TODO | TODO | N/A | N/A |
-| Informix | OK | TODO | TODO | TODO | ? | N/A |
-| SAP ASE | OK | OK | TODO | TODO | N/A | N/A |
+| SAP HANA | N/A | OK | OK | TODO | N/A | N/A |
+| Informix | OK | TODO | OK | TODO | ? | N/A |
+| SAP ASE | OK | OK | OK | TODO | N/A | N/A |
 | Firebird | OK | OK | OK | N/A | N/A | N/A |
-| HiRDB | N/A | OK | TODO | ? | N/A | N/A |
-| Vertica | N/A | TODO | TODO | TODO | N/A | N/A |
+| HiRDB | N/A | OK | N/A | ? | N/A | N/A |
+| Vertica | N/A | TODO | OK | TODO | N/A | N/A |
 | ClickHouse | N/A | N/A | N/A | OK | N/A | N/A |
 | Databricks | N/A | N/A | OK | TODO | N/A | N/A |
 | Dr.Sum | N/A | ? | ? | ? | N/A | N/A |
-| Cloud Spanner | N/A | N/A | TODO | N/A | N/A | N/A |
-| Phoenix | N/A | N/A | TODO | N/A | N/A | N/A |
+| Cloud Spanner | N/A | N/A | OK | N/A | N/A | N/A |
+| Phoenix | N/A | N/A | OK | N/A | N/A | N/A |
 | H2 | N/A | OK | OK | N/A | N/A | N/A |
 | HSQLDB | N/A | OK | ? | TODO | N/A | N/A |
-| SQLite | OK | N/A | OK | TODO | N/A | N/A |
+| SQLite | OK | N/A | OK | OK | N/A | N/A |
 | DuckDB | OK | N/A | OK | TODO | N/A | N/A |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A |
 
@@ -432,8 +469,22 @@ SQL Server optimize is `OK` for rowstore index reorganization from 2005 through 
 
 Oracle statistics updates are `OK` from 10g through `SqlType.ANALYZE`, using
 `DBMS_STATS.GATHER_TABLE_STATS` with server defaults and optional sampling/index
-statistics. No server execution was verified for this change. See
+statistics. Verified on 18c XE and Oracle Free 23.26.4. See
 [scope, privileges and transaction limits](../../sqlapp-core-oracle/README.md#table-statistics).
+
+Db2 LUW and Informix statistics updates are `OK` through `SqlType.ANALYZE`. Db2 calls `RUNSTATS` and gathers distribution and index statistics by default; verified on 11.5.8 and 12.1.5. Informix uses `UPDATE STATISTICS` with the server default mode; verified on 12.10, 14.10 and 15.0. See the scope for [Db2 LUW](../../sqlapp-core-db2/docs/dialect-parity.md#table-statistics) and [Informix](../../sqlapp-core-informix/README.md#table-statistics).
+
+SAP HANA, SAP ASE and Vertica statistics updates are `OK` through `SqlType.ANALYZE`. HANA uses `REFRESH STATISTICS`, which needs existing statistics objects, created with `SqlType.CREATE_STATISTICS`; ASE uses `UPDATE STATISTICS` with a selectable column scope; Vertica uses `ANALYZE_STATISTICS`. Verified on HANA express 2.00.088, ASE 16 and Vertica 25.1. See the scope for [HANA](../../sqlapp-core-saphana/docs/dialect.md#table-statistics), [ASE](../../sqlapp-core-sybase/README.md#table-statistics) and [Vertica](../../sqlapp-core-vertica/README.md#table-statistics).
+
+Phoenix statistics updates are `OK` through `SqlType.ANALYZE`, using `UPDATE STATISTICS` for the table and its indexes by default. Verified on 5.0.0 and 5.3.2. See the [scope](../../sqlapp-core-phoenix/README.md#table-statistics).
+
+Cloud Spanner statistics updates are `OK` for the whole database: `ANALYZE` takes no table name, so `SqlType.ANALYZE` is registered for `Catalog`. Checked on the emulator only. HiRDB is `N/A` because it collects statistics with the `pdgetcst` command and not with SQL. See the scope for [Cloud Spanner](../../sqlapp-core-spanner/README.md#optimizer-statistics) and [HiRDB](../../sqlapp-core-hirdb/README.md#optimizer-statistics).
+
+Db2 for z/OS statistics updates are `OK` through `SqlType.ANALYZE`, which calls the `RUNSTATS` utility with `SYSPROC.DSNUTILU`. Run the operation with `Db2ZosUtilityExecutor`, which also checks the return code. Unit tests only; it has not run on a server. See the [scope](../../sqlapp-core-db2-zos/README.md#table-statistics).
+
+Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. The matrix marks this as TODO because equivalent manual collection exists in the product. No statistics update was run on an IBM i server. See the [scope and IBM references](../../sqlapp-core-db2-i/README.md#table-statistics).
+
+Db2 for i 7.4–7.6 table locking is implemented through SqlType.LOCK (EXCLUSIVE by default, or SHARE through the shared table options). Two external tests passed on PUB400 IBM i 7.5 with jt400 21.0.7 on 2027-01-02: SHARE compatibility, EXCLUSIVE waiting and acquisition after commit/rollback with CLOSE_CURSORS_AT_COMMIT. Toolbox's default HOLD behavior retains explicit locks; 7.4/7.6 have unit tests only. See [scope and usage](../../sqlapp-core-db2-i/README.md#table-locking).
 
 ## PostgreSQL-only features
 
@@ -453,4 +504,4 @@ These have no shared Schema model or SPI, so they are not compared with other di
 
 ## Gaps on PostgreSQL itself
 
-Every compared feature is implemented. Statistics maintenance remains, which no dialect implements yet.
+Every compared feature is implemented. Statistics are updated with `SqlType.ANALYZE`; the `statistics` section of `maintenance.yaml`, run by `planMaintenance` and `applyMaintenance`, is implemented for SQL Server, PostgreSQL, AlloyDB, EDB EPAS, Oracle and Db2 LUW only. See [statistics maintenance](../gradle-plugin/statistics-maintenance.md).

@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import javax.swing.JFrame;
 
 import dev.sqlapp.swing.ApplicationIcon;
+import dev.sqlapp.swing.project.SqlappProject;
 
 /** The designer window. It is created when it is first opened. */
 public final class SchemaDesigner {
@@ -26,12 +27,18 @@ public final class SchemaDesigner {
 	}
 
 	private final Comparison comparison;
+	private final Runnable projectChooser;
+	private SqlappProject project;
 	private JFrame frame;
 	private DesignerPanel panel;
 
-	/** @param comparison opens the comparison screen */
-	public SchemaDesigner(final Comparison comparison) {
+	/**
+	 * @param comparison     opens the comparison screen
+	 * @param projectChooser lets the user open a project for the whole application
+	 */
+	public SchemaDesigner(final Comparison comparison, final Runnable projectChooser) {
 		this.comparison = comparison;
+		this.projectChooser = projectChooser;
 	}
 
 	/** Shows the window; an open diagram stays as it is. */
@@ -39,6 +46,8 @@ public final class SchemaDesigner {
 		if (frame == null) {
 			panel = new DesignerPanel();
 			panel.comparison = comparison;
+			panel.projectChooser = projectChooser;
+			panel.setProject(project);
 			frame = new JFrame(NAME);
 			ApplicationIcon.install(frame);
 			panel.title = text -> frame.setTitle(text == null ? NAME : text + " - " + NAME);
@@ -64,9 +73,37 @@ public final class SchemaDesigner {
 		panel.open(file);
 	}
 
+	/**
+	 * Uses another project from now on. An open window shows the old one, so it is
+	 * closed; ask {@link #canDiscardChanges()} first.
+	 *
+	 * @param project {@code null} for none
+	 */
+	public void setProject(final SqlappProject project) {
+		this.project = project;
+		if (panel != null)
+			dispose();
+	}
+
+	/** Shows the window with the Schema of the project; an open design stays. */
+	public void openProject(final String level) {
+		open();
+		if (project != null && !panel.showsDesign(project, level))
+			panel.openProject(project, level);
+	}
+
+	/** Tells an open design that its baseline was replaced. */
+	public void baselineChanged() {
+		if (panel != null)
+			panel.baselineChanged();
+	}
+
 	private void close() {
-		if (!panel.canDiscardChanges())
-			return;
+		if (panel.canDiscardChanges())
+			dispose();
+	}
+
+	private void dispose() {
 		panel.cancelTask();
 		frame.dispose();
 		frame = null;

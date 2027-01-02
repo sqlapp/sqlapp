@@ -325,9 +325,10 @@ public class Db2 extends Dialect {
 		return true;
 	}
 
+	/** DROP TABLE has no CASCADE clause; it always drops the foreign keys that reference the table. */
 	@Override
 	public boolean supportsDropCascade() {
-		return true;
+		return false;
 	}
 
 	@Override
