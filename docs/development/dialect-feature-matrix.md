@@ -42,7 +42,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 41 | 1 | 0 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 24 | 0 | 16 | 10 | 0 |
+| Db2 for i | 25 | 0 | 15 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -469,7 +469,7 @@ Rights on a whole schema and `ALTER ANY SCHEMA` are not read.
 | SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | N/A |
 | Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
-| Db2 for i | OK | OK | TODO | TODO | N/A | N/A |
+| Db2 for i | OK | OK | TODO | OK | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
@@ -548,6 +548,8 @@ the cell stays TODO because the product has native mutation-based deletion.
 Atomic replacement remains per table. The Column mask question is unchanged:
 managed Cloud masking is not claimed for the 24.8 self-managed baseline.
 See the [implemented scope and limits](../../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps).
+
+Db2 for i 7.4–7.6 Optimize is implemented through SqlType.OPTIMIZE and cancellable RGZPFM. It resolves SQL names to system identifiers at execution and requires one permanent, unpartitioned SQL table member. Exclusive locking is the default; allowRead selects the native exclusive-allow-read lock. On 2027-01-02, a PUB400 IBM i 7.5 test with jt400 21.0.7 verified deleted-record reclamation, row/index preservation and rejection of views/missing targets in both lock modes. Journaling is required; reorganization is not rolled back with the caller transaction. 7.4/7.6 have unit tests only. See [scope and privileges](../../sqlapp-core-db2-i/README.md#table-reorganization).
 
 ## PostgreSQL-only features
 

@@ -42,7 +42,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | SQL Server | 43 | 2 | 0 | 5 | 0 |
 | Db2 LUW | 41 | 1 | 0 | 8 | 0 |
 | Db2 for z/OS | 22 | 0 | 22 | 6 | 0 |
-| Db2 for i | 24 | 0 | 16 | 10 | 0 |
+| Db2 for i | 25 | 0 | 15 | 10 | 0 |
 | MySQL | 38 | 0 | 0 | 12 | 0 |
 | Aurora MySQL | 28 | 6 | 4 | 12 | 0 |
 | MariaDB | 39 | 0 | 0 | 11 | 0 |
@@ -464,7 +464,7 @@ SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 �
 | SQL Server | OK | OK | OK | OK | OK | N/A |
 | Db2 LUW | OK | OK | OK | OK | OK | N/A |
 | Db2 for z/OS | OK | TODO | OK | TODO | TODO | N/A |
-| Db2 for i | OK | OK | TODO | TODO | N/A | N/A |
+| Db2 for i | OK | OK | TODO | OK | N/A | N/A |
 | MySQL | N/A | OK | OK | OK | N/A | N/A |
 | Aurora MySQL | N/A | OK | OK | OK | N/A | N/A |
 | MariaDB | N/A | OK | OK | OK | N/A | N/A |
@@ -539,6 +539,8 @@ DETACH・切り離し後の退避・削除には、共通機構の独立テー�
 アトミック置換は引き続きテーブル単位です。Column mask の疑問符も維持します。
 マネージド Cloud のマスキング機能を、24.8 の自己管理サーバーで利用できるとは扱っていません。
 [実装範囲と制限](../../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps)を参照してください。
+
+Db2 for i 7.4–7.6 の Optimize は SqlType.OPTIMIZE とキャンセル可能な RGZPFM で実装しています。実行時に SQL 名をシステム名へ解決し、永続的な非パーティション SQL 表の単一メンバーを対象にします。既定は排他ロックで、allowRead によりネイティブの読み取り許可ロックを選択できます。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で、両ロック設定での削除済み領域の回収、行・索引の保持、ビューと存在しない対象の拒否を確認しました。ジャーナルが必要で、再編成は呼び出し元トランザクションの rollback では戻りません。7.4/7.6 は単体テストだけです。[対応範囲と権限](../../sqlapp-core-db2-i/README.md#table-reorganization)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

@@ -814,3 +814,69 @@ SQLAPP_DB2_I_PASSWORD environment variables. It creates no objects and changes
 no server values or job attributes, so neither a test schema nor the destructive
 test permission flag is required. Existing write-test tasks retain their explicit
 permission guard.
+
+## Table reorganization
+
+IBM i 7.4–7.6 provides physical deleted-record reclamation through the existing
+SqlType.OPTIMIZE entry point:
+
+```java
+var registry = dialect.createSqlFactoryRegistry();
+var operations = registry.createSqlRequired(table, SqlType.OPTIMIZE);
+```
+
+Execute the returned SQL compound statement on a dedicated autocommit connection.
+It resolves the SQL schema/table through QSYS2.SYSTABLES and SYSPARTITIONSTAT at
+execution, so long or quoted SQL names do not need duplicated CL system names.
+Schema decoration follows registry options; otherwise CURRENT SCHEMA is used.
+A supplied catalog must match CURRENT SERVER. The target must resolve to exactly
+one member of a permanent, unpartitioned SQL table. Views, aliases, DDS files,
+partitioned/multiple-member tables and missing targets are rejected. Native
+library/file/member identifiers must be regular system names.
+
+The statement calls the QSYS2.QCMDEXC procedure with RGZPFM, explicit FILE/MBR,
+KEYFILE(*NONE), RBDACCPTH(*YES), ALWCANCEL(*YES) and LOCK(*EXCL). It does not
+reorder by a key file. Relative record numbers can change. The operation is
+physical maintenance, not optimizer statistics collection or index-maintenance
+plan/apply support. The table must already be journaled; sqlapp does not start
+journaling or change job attributes. Native authority and command failures
+propagate. It never retries with ALWCANCEL(*NO) or a stronger lock.
+
+The optional factory property allowRead selects LOCK(*EXCLRD) instead:
+
+```java
+var factory = (Db2IOptimizeTableFactory) registry.getSqlFactory(table, SqlType.OPTIMIZE);
+factory.setAllowRead(true);
+var operations = factory.createSql(table);
+```
+
+This selects native lock behavior; it is not a guarantee of zero blocking.
+Concurrent writes are not enabled. The command needs object-operational,
+management-or-alter and data authority on the target, library execute authority
+and access to RGZPFM/QCMDEXC and the catalog views. Some referential-constraint
+configurations prevent cancellable reorganization; native rejection is preserved.
+
+Reorganization is not undone by a caller rollback. Cancellation can leave a
+partially completed physical reorganization; inspect the native command/status
+information before retrying. Do not treat the SQL compound statement as an
+atomic maintenance transaction. Large operations also need journal-receiver and
+working-space capacity. See IBM's
+[RGZPFM reference](https://www.ibm.com/docs/en/i/7.5.0?topic=ssw_ibm_i_75%2Fcl%2Frgzpfm.html)
+and [option comparison](https://www.ibm.com/support/pages/node/668043).
+
+Unit tests cover generation and registration for 7.4–7.6. On 2027-01-02, a test
+on PUB400 IBM i 7.5 with jt400 21.0.7 executed both lock settings on owned,
+journaled tables with quoted SQL names. Deleted-record counts fell to zero,
+all surviving IDs/text (including Unicode and trailing spaces) stayed unchanged,
+and secondary indexes remained present. Views and missing tables failed before
+the command ran. Cleanup of owned tables, views, indexes, journal and receiver
+completed. Other versions, actual concurrent readers, multi-member/partitioned
+targets, cancellation, exhaustion and restricted-authority execution remain
+unverified. LOB, temporal and referential-constraint cases were not run.
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2IOptimizeExternalTest
+```
+
+The external task uses the existing authorized-schema/write-test guard and needs
+journal/receiver creation authority. It never reorganizes pre-existing tables.
