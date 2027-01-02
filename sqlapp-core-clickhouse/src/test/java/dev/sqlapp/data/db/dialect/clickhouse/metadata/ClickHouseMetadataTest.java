@@ -205,6 +205,8 @@ class ClickHouseMetadataTest {
 		assertEquals("reader", user.getName());
 		assertEquals("uuid", user.getId());
 		assertFalse(fixture.queries.getFirst().contains("auth"));
+		fixture.rows.set(0, Map.of("name", "reader ", "id", "uuid", "storage", "local_directory"));
+		assertThrows(IllegalArgumentException.class, () -> users.doGetAll(null, new ParametersContext(), null));
 		fixture.rows.clear();
 		fixture.rows.add(Map.of("grantee", "reader", "grantee_type", "USER", "granted_role_name", "role",
 				"with_admin_option", "1", "granted_role_is_default", "0"));
@@ -219,7 +221,7 @@ class ClickHouseMetadataTest {
 		assertFalse(member.isDefault());
 		assertEquals("reader", member.getGranteeName());
 		assertEquals("role", member.getMemberRoleName());
-		assertEquals(2, fixture.queries.size());
+		assertEquals(3, fixture.queries.size());
 		RoleMember restored = SchemaUtils.readXml(new StringReader(member.asXml()));
 		assertEquals(member, restored);
 	}
@@ -232,6 +234,48 @@ class ClickHouseMetadataTest {
 		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE ROLE "));
 		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE USER reader"));
 		assertThrows(IllegalArgumentException.class, () -> ClickHouseAccessDefinitions.roleName("CREATE ROLE `broken"));
+	}
+
+	@Test
+	void distinguishesPrefixGrantsFromQuotedAsterisksAndRoleMembership() {
+		assertEquals(new ClickHouseGrantScopes.Scope("reader", "db", "prefix"),
+				ClickHouseGrantScopes.prefix("GRANT SELECT ON db.prefix* TO reader"));
+		assertEquals(new ClickHouseGrantScopes.Scope("quoted reader", "db prefix", null),
+				ClickHouseGrantScopes.prefix("REVOKE SELECT ON `db prefix`*.* FROM `quoted reader`"));
+		assertNull(ClickHouseGrantScopes.prefix("GRANT SELECT ON db.* TO reader WITH GRANT OPTION"));
+		assertNull(ClickHouseGrantScopes.prefix("GRANT SELECT ON db.`prefix*` TO reader"));
+		assertNull(ClickHouseGrantScopes.prefix("GRANT `role ON TO *` TO reader"));
+		assertThrows(IllegalArgumentException.class, () -> ClickHouseGrantScopes.prefix("GRANT SELECT ON `broken"));
+	}
+
+	@Test
+	void readsPrivilegeStatesWithOneQueryAndKeepsNewerScopeMetadata() throws Exception {
+		Fixture fixture = new Fixture();
+		var row = new HashMap<String, Object>();
+		row.put("grantee", "reader");
+		row.put("database", "db");
+		row.put("table", null);
+		row.put("access_type", "SELECT");
+		row.put("grant_option", "1");
+		row.put("is_partial_revoke", "0");
+		row.put("is_wildcard", "1");
+		fixture.rows.add(row);
+		var reader = new ClickHouseObjectPrivilegeReader(DialectHolder.defaultDialect) {
+			@Override
+			protected JdbcQueryHandler execute(Connection c, SqlNode n, ParametersContext p, ResultSetNextHandler h) {
+				return fixture.execute(n, p, h);
+			}
+		};
+		var privilege = reader.doGetAll(null, new ParametersContext(), null).getFirst();
+		assertEquals(1, fixture.queries.size());
+		assertEquals(PrivilegeState.Grant, privilege.getState());
+		assertTrue(privilege.isGrantable());
+		assertFalse(privilege.isHierarchy());
+		assertEquals("1", privilege.getSpecifics().get("clickhouse.table_wildcard"));
+		ObjectPrivilege restored = SchemaUtils.readXml(new StringReader(privilege.asXml()));
+		assertEquals(privilege, restored);
+		assertThrows(UnsupportedOperationException.class,
+				() -> DialectHolder.defaultDialect.createSqlFactoryRegistry().createSql(restored, SqlType.CREATE));
 	}
 
 	private static Map<String, Object> tableRow(String name) {

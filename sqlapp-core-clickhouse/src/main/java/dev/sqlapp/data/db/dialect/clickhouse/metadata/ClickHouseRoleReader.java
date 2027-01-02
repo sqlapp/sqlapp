@@ -26,7 +26,7 @@ public class ClickHouseRoleReader extends RoleReader {
 		execute(connection, getSqlNodeCache().getString("roles.sql"), context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
-				var object = new Role(getString(rs, "name"));
+				var object = new Role(ClickHouseAccessDefinitions.principalName(rs.getString("name")));
 				object.setId(getString(rs, "id"));
 				object.getSpecifics().put("clickhouse.storage", getString(rs, "storage"));
 				result.add(object);

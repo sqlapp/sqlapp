@@ -14,6 +14,13 @@ import dev.sqlapp.data.schemas.Role;
 final class ClickHouseAccessDefinitions {
 	private ClickHouseAccessDefinitions() { }
 
+	static String principalName(String name) {
+		if (name == null || name.isBlank() || !name.equals(name.trim()))
+			throw new IllegalArgumentException("ClickHouse access principal has a blank or edge-whitespace name "
+					+ "that the shared Schema model cannot preserve; use explicit native access SQL");
+		return name;
+	}
+
 	static void loadRoles(Connection connection, Dialect dialect, List<Role> roles) {
 		if (roles.isEmpty())
 			return;

@@ -25,8 +25,8 @@ public class ClickHouseRoleMemberReader extends RoleMemberReader {
 			@Override
 			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
 				var member = new RoleMember();
-				member.setGranteeName(getString(rs, "grantee"));
-				member.setMemberRoleName(getString(rs, "granted_role_name"));
+				member.setGranteeName(ClickHouseAccessDefinitions.principalName(rs.getString("grantee")));
+				member.setMemberRoleName(ClickHouseAccessDefinitions.principalName(rs.getString("granted_role_name")));
 				member.setAdmin("1".equals(getString(rs, "with_admin_option")));
 				member.setDefault("1".equals(getString(rs, "granted_role_is_default")));
 				member.getSpecifics().put("clickhouse.grantee_type", getString(rs, "grantee_type"));

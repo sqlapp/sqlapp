@@ -8,18 +8,6 @@ application include this dialect, without bundling that driver.
 
 ## Read and recreate a database
 
-### Server settings
-
-`dialect.getCatalogReader().getSettingReader().getAllFull(connection)` reads
-node-local server configuration from `system.server_settings` in one query.
-Use `setObjectName` to select a setting. Values, descriptions and types are
-retained; `clickhouse.changed` means explicitly configured, not unequal to a
-default. Defaults are unknown on the 24.8 baseline and remain unset. This does
-not export session settings, every XML configuration section or secrets, and
-does not modify server configuration. SELECT access to the system table is
-required. Verified on Docker 24.8.14.39 and 25.8.33.6 on 2027-01-02.
-See the [server-settings reference](https://clickhouse.com/docs/reference/system-tables/server_settings).
-
 ```java
 ClickHouse dialect = (ClickHouse) DialectResolver.getInstance().getDialect(connection);
 Schema schema = dialect.readSchema(connection, "analytics");
@@ -39,7 +27,7 @@ SQL UDF `definition` fields retain complete executable CREATE SQL. Embedded TTL,
 engine arguments, codecs, projections and newer clauses remain authoritative.
 CREATE replays that definition. Renaming or retargeting an object therefore also
 requires updating its definition. Server-redacted secrets must be supplied
-separately. Executable UDF configuration, privileges, dictionaries and detached
+separately. Executable UDF configuration, dictionaries and detached
 objects are outside the reader's scope.
 
 Projections are extracted from complete table DDL, including on 24.8 without
@@ -47,6 +35,18 @@ Projections are extracted from complete table DDL, including on 24.8 without
 `~`, `~1` for `/`); `clickhouse.name` holds the physical name. Identical projection
 names on different tables remain distinct. MergeTree primary keys are physical
 `clickhouse.primary_key` specifics, never relational uniqueness constraints.
+
+## Server settings
+
+`dialect.getCatalogReader().getSettingReader().getAllFull(connection)` reads
+node-local server configuration from `system.server_settings` in one query.
+Use `setObjectName` to select a setting. Values, descriptions and types are
+retained; `clickhouse.changed` means explicitly configured, not unequal to a
+default. Defaults are unknown on the 24.8 baseline and remain unset. This does
+not export session settings, every XML configuration section or secrets, and
+does not modify server configuration. SELECT access to the system table is
+required. Verified on Docker 24.8.14.39 and 25.8.33.6 on 2027-01-02.
+See the [server-settings reference](https://clickhouse.com/docs/reference/system-tables/server_settings).
 
 ## Create modeled objects
 
@@ -125,9 +125,7 @@ moves, other properties and complete `definition` changes require explicit
 native SQL. A read projection's table CREATE definition remains authoritative;
 read the schema again after applying projection changes before recreating tables.
 
-## SQL operations and value transfer
-
-### Access entities
+## Access entities
 
 The catalog reader exports roles, user names/IDs/storage and explicit role
 memberships in node-local batches. Role definitions use `SHOW CREATE ROLE` in
@@ -142,11 +140,78 @@ Membership metadata preserves default-role selection. GRANT/REVOKE alone does
 not restore that user-level selection: generate ordinary grants with
 `default=false`, then apply a complete explicit DEFAULT ROLE list. Generating a
 grant with `default=true` fails instead of overwriting unrelated defaults.
+Principal names with leading/trailing whitespace are rejected because the shared
+Schema model trims them; they are never silently retargeted.
 Access entities stored in XML remain read-only on the server; DDL does not edit
 configuration files. The operations are not transactional. Verified on Docker
 24.8.14.39 and 25.8.33.6 on 2027-01-02, including role settings recreation.
 See the [SHOW reference](https://clickhouse.com/docs/reference/statements/show)
 and [membership reference](https://clickhouse.com/docs/reference/system-tables/role_grants).
+
+### Object and column privileges
+
+The catalog readers export explicit global, database, table and column grants
+from the local system.grants table, including GRANT OPTION and partial REVOKE.
+Wildcard specifics distinguish an all-object scope from a missing identifier.
+A missing authored scope is an error, never an inferred grant on every object.
+CREATE replays the recorded grant/revoke state; explicit GRANT/REVOKE rejects
+conflicting states. For authored ObjectPrivilege set hierarchy=false, because
+ClickHouse has no WITH HIERARCHY OPTION. Roles/users must already exist.
+
+Older system.grants versions omit the prefix-wildcard flag even though the
+syntax exists. A batched SHOW GRANTS (up to 256 principals per request) detects
+these scopes without N+1 queries. Prefix, parameterized and obsolete grants are
+retained in specifics but rejected by SQL generation; use explicit native SQL
+for them. Ordinary grants and partial column revokes were recreated on Docker
+24.8.14.39 and 25.8.33.6; a 25.8 prefix grant was detected and refused safely.
+SELECT on system.grants and SHOW GRANTS access are required. This is explicit
+metadata, not an expansion of inherited/effective privileges; it supplies no
+inferred grantor. Replay broad grants before their partial revocations.
+See the [grant catalog](https://clickhouse.com/docs/reference/system-tables/grants).
+
+## Slow query reporting
+
+The shared reportSlowQueries task uses system.query_log on ClickHouse 24.8+.
+It aggregates only initial-query QueryFinish and ExceptionWhileProcessing events
+for the connected node and current database. Completion timestamps use a
+half-open interval (24 hours by default); duration and maximum duration are in
+milliseconds. Failed executions are counted; CPU and logical-page reads remain
+unknown. Identifiers retain the unsigned normalized query hash. Atomic database
+UUID and server UUID identify the source; a zero database UUID stays unknown.
+Baseline lower bounds apply only to a proven matching database.
+
+Reports always explain that logging filters, sampling, retention and asynchronous
+flush delay can omit executions. An empty interval fails with an actionable
+message instead of claiming zero activity. SQL text is never fetched: MASKED
+requests report NOT_MASKABLE until ClickHouse-specific literal and INSERT payload
+masking exists; NONE reports identifiers and metrics only. No log flush or server
+setting changes occur. SELECT on system.query_log and system.databases is
+required. Verified on Docker 24.8.14.39 and 25.8.33.6, including restricted users
+and empty logs. See the [query-log reference](https://clickhouse.com/docs/reference/system-tables/query_log).
+
+## Remaining matrix gaps
+
+- SCD2 snapshot execution remains TODO: shared executors expire and insert
+  history in one transaction. ClickHouse mutations plus INSERT cannot provide
+  that guarantee. A table-replacement executor would need explicit write
+  fencing, dependency handling, publication/recovery and history validation;
+  the existing per-model Transform provider is not a snapshot provider.
+- DETACH, archive-detached and drop-detached remain TODO in the common maintenance
+  path: its retirement records identify detached SQL tables, while ClickHouse
+  DETACH retains physical parts inside the source table's detached directory.
+  Safe support needs part identity, disk/reason inspection and interrupted-run
+  recovery, not a table DROP. Use existing checked MOVE/DROP_PARTITION retention.
+- Chunked row purge remains outside the approved v1 scope for analytical engines.
+  No synchronous, rollbackable bounded-delete guarantee is advertised. The matrix
+  keeps TODO because the product has native DELETE/mutations; use TTL or existing
+  partition retention for this version of sqlapp.
+- User recreation, complete DEFAULT ROLE lists and the advanced grant cases above
+  remain partial/read-only. Full Catalog CREATE now encounters exported users
+  and fails explicitly; read/recreate a Schema for database objects, and review
+  access entities separately. Existing common APIs and Schema XML formats are unchanged; the shared
+  report-source enum adds CLICKHOUSE_QUERY_LOG.
+
+## SQL operations and value transfer
 
 Factories support database CREATE/DROP, table CREATE/DROP/TRUNCATE, Memory
 temporary tables, SELECT including LIMIT/OFFSET, INSERT, typed INSERT_ROWS,

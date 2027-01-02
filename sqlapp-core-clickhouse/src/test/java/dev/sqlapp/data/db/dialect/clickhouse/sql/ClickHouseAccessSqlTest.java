@@ -7,8 +7,31 @@ import dev.sqlapp.data.db.dialect.clickhouse.DialectHolder;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Role;
 import dev.sqlapp.data.schemas.RoleMember;
+import dev.sqlapp.data.schemas.ObjectPrivilege;
+import dev.sqlapp.data.schemas.ColumnPrivilege;
+import dev.sqlapp.data.schemas.PrivilegeState;
 
 class ClickHouseAccessSqlTest {
+	@Test
+	void privilegesKeepWildcardsRevocationsAndRejectAmbiguousScopes() {
+		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();
+		var privilege = new ObjectPrivilege().setPrivilege("SELECT").setGranteeName("reader").setHierarchy(false);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(privilege, SqlType.GRANT));
+		privilege.getSpecifics().put("clickhouse.database_wildcard", "1");
+		privilege.getSpecifics().put("clickhouse.table_wildcard", "1");
+		assertTrue(registry.createSql(privilege, SqlType.CREATE).getFirst().getSqlText().contains(" ON *.* "));
+		privilege.setState(PrivilegeState.Revoke).setGrantable(true);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(privilege, SqlType.GRANT));
+		assertTrue(registry.createSql(privilege, SqlType.CREATE).getFirst().getSqlText().startsWith("REVOKE GRANT OPTION FOR SELECT"));
+		privilege.setState(PrivilegeState.Deny);
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(privilege, SqlType.CREATE));
+		privilege.setState(PrivilegeState.Grant).setPrivilege("SELECT; DROP ROLE reader");
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(privilege, SqlType.CREATE));
+		var column = new ColumnPrivilege().setSchemaName("db").setObjectName("table").setPrivilege("SELECT").setGranteeName("reader");
+		assertThrows(IllegalArgumentException.class, () -> registry.createSql(column, SqlType.CREATE));
+		column.setColumnName("quoted column");
+		assertTrue(registry.createSql(column, SqlType.CREATE).getFirst().getSqlText().contains("`quoted column`"));
+	}
 	@Test
 	void quotesNamesAndRetainsAuthoritativeSettings() {
 		var registry = DialectHolder.defaultDialect.createSqlFactoryRegistry();

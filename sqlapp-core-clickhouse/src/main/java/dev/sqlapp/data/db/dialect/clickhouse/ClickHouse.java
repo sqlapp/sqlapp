@@ -417,6 +417,11 @@ public class ClickHouse extends Dialect {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
+		return new dev.sqlapp.data.db.dialect.clickhouse.slowquery.ClickHouseSlowQueryReader();
+	}
+
+	@Override
 	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
 		return new dev.sqlapp.data.db.dialect.clickhouse.partition.ClickHousePartitionDdlFactory(this);
 	}

@@ -101,7 +101,7 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected ObjectPrivilegeReader newObjectPrivilegeReader() {
-		return null;
+		return new ClickHouseObjectPrivilegeReader(getDialect());
 	}
 
 	@Override
@@ -111,7 +111,7 @@ public class ClickHouseCatalogReader extends CatalogReader {
 
 	@Override
 	protected ColumnPrivilegeReader newColumnPrivilegeReader() {
-		return null;
+		return new ClickHouseColumnPrivilegeReader(getDialect());
 	}
 
 	@Override

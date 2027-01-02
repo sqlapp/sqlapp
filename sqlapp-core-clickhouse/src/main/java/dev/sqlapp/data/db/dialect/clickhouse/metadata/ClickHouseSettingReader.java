@@ -27,7 +27,7 @@ public class ClickHouseSettingReader extends SettingReader {
 			@Override
 			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
 				Setting setting = new Setting(getString(rs, "name"));
-				setting.setValue(getString(rs, "value"));
+				setting.setValue(rs.getString("value"));
 				setting.setRemarks(getString(rs, "description"));
 				setting.getSpecifics().put("clickhouse.source", "system.server_settings");
 				setting.getSpecifics().put("clickhouse.type", getString(rs, "type"));

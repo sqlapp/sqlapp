@@ -26,7 +26,7 @@ public class ClickHouseUserReader extends UserReader {
 		execute(connection, getSqlNodeCache().getString("users.sql"), context, new ResultSetNextHandler() {
 			@Override
 			public void handleResultSetNext(final ExResultSet rs) throws SQLException {
-				var object = new User(getString(rs, "name"));
+				var object = new User(ClickHouseAccessDefinitions.principalName(rs.getString("name")));
 				object.setId(getString(rs, "id"));
 				object.getSpecifics().put("clickhouse.storage", getString(rs, "storage"));
 				result.add(object);
