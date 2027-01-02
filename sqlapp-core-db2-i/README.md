@@ -766,3 +766,51 @@ The opt-in external test uses only SESSION tables on two test connections:
 ```
 
 See IBM's [DECLARE GLOBAL TEMPORARY TABLE reference](https://www.ibm.com/docs/en/i/7.4.0?topic=statements-declare-global-temporary-table).
+
+## Server system values
+
+IBM i 7.4–7.6 exposes its system values through the existing catalog SettingReader:
+
+```java
+var reader = dialect.getCatalogReader().getSettingReader();
+reader.setObjectName("QCCSID"); // Omit this filter to read every system value.
+var settings = reader.getAllFull(connection);
+```
+
+Full Catalog extraction also includes these settings. The reader executes one
+set-based query on QSYS2.SYSTEM_VALUE_INFO per request; it does not query each
+setting separately. It selects only the original SYSTEM_VALUE_NAME,
+CURRENT_NUMERIC_VALUE and CURRENT_CHARACTER_VALUE columns, avoiding later
+PTF-dependent formatted/default-value columns.
+
+Numeric values retain decimal precision without floating-point conversion.
+Character values retain their leading, internal and trailing spaces. Names are
+trimmed. Setting.value and displayValue hold the raw representation for available
+values. For *NOTAVL, missing values, or the documented numeric -1 marker for
+protected audit settings, value is null, displayValue retains the marker and
+remarks explains that the value is unavailable. A -1 outside those protected
+audit settings remains a numeric value. The caller must not use the display
+marker as an actual configuration value. Shipped defaults, changeability,
+per-job/session attributes and connection properties are not inferred.
+
+No ALTER/CHGSYSVAL operations are provided. Protected audit values require
+*ALLOBJ or *AUDIT authority to inspect; other product-specific privilege limits
+also apply. Missing optional authority produces unavailable values as above;
+a query failure itself propagates rather than becoming an empty settings list.
+See IBM's [SYSTEM_VALUE_INFO reference](https://www.ibm.com/docs/en/i/7.4.0?topic=services-system-value-info-view).
+
+Unit tests cover registration for 7.4–7.6, one-query retrieval, numeric precision,
+character padding, unavailable markers, filtering, failure propagation and XML.
+On 2027-01-02, a read-only test on PUB400 IBM i 7.5 with jt400 21.0.7 read 158
+system values, verified an exact QCCSID filter against the view, and retained the
+settings in Catalog XML. 7.4/7.6 remain untested on a server.
+
+```powershell
+.\gradlew.bat :sqlapp-core-db2-i:db2ISettingsExternalTest
+```
+
+This task requires only the SQLAPP_DB2_I_JDBC_URL, SQLAPP_DB2_I_USER and
+SQLAPP_DB2_I_PASSWORD environment variables. It creates no objects and changes
+no server values or job attributes, so neither a test schema nor the destructive
+test permission flag is required. Existing write-test tasks retain their explicit
+permission guard.

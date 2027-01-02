@@ -11,4 +11,9 @@ public class Db2I75CatalogReader extends AbstractDb2HostCatalogReader {
 	public Db2I75CatalogReader(Dialect dialect) {
 		super(dialect, Db2I75CatalogReader.class);
 	}
+
+	@Override
+	protected dev.sqlapp.data.db.metadata.SettingReader newSettingReader() {
+		return new Db2ISettingReader(getDialect());
+	}
 }

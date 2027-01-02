@@ -46,6 +46,8 @@ Cloud Spanner の文は表名を指定できないため、`SqlType.ANALYZE` は
 単体テストだけで、サーバーでは実行していません。専用の実行クラスが必要です。
 [対応範囲](../sqlapp-core-db2-zos/README.md#table-statistics)を参照してください。
 
+Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() により QSYS2.SYSTEM_VALUE_INFO から1クエリで読み取ります。文字列の空白と数値の精度を保持し、権限不足などで取得できない値は null とし、元の表示マーカーと説明を残します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 の読み取り専用テストで158件の設定、名前フィルター、Catalog XML を確認しました。システム値は変更していません。7.4/7.6 は単体テストだけです。[対応範囲と権限](../sqlapp-core-db2-i/README.md#server-system-values)を参照してください。
+
 Db2 for i 7.4–7.6 の一時表は SqlType.CREATE_TEMPORARY と SqlType.TRUNCATE_TEMPORARY で実装しています。SESSION 表では列定義・identity・索引に対応し、制約とパーティションは拒否します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で外部テストが成功し、接続間の分離、commit 時の行保持／削除、二重宣言の拒否、identity を再開しないデータ消去を確認しました。7.4/7.6 は単体テストだけです。[対応範囲と使用例](../sqlapp-core-db2-i/README.md#temporary-tables)を参照してください。
 
 Db2 for i 7.4–7.6 は SqlType.LOCK により表ロック SQL（EXCLUSIVE または SHARE）を生成します。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で外部テスト2件が成功しました。SHARE 同士の共存、EXCLUSIVE の待機、CLOSE_CURSORS_AT_COMMIT を設定した commit/rollback 後の取得を確認しました。Toolbox の既定の HOLD 動作では明示的なロックが保持されます。7.4/7.6 は単体テストだけです。[表ロック](../sqlapp-core-db2-i/README.md#table-locking)を参照してください。
