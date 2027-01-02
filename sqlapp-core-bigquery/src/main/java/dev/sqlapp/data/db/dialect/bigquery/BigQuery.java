@@ -189,6 +189,16 @@ public class BigQuery extends Dialect {
 	}
 
 	@Override
+	public dev.sqlapp.data.db.maintenance.partition.PartitionInspector createPartitionInspector() {
+		return new dev.sqlapp.data.db.dialect.bigquery.partition.BigQueryPartitionInspector();
+	}
+
+	@Override
+	public dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory createPartitionDdlFactory() {
+		return new dev.sqlapp.data.db.dialect.bigquery.partition.BigQueryPartitionDdlFactory(this);
+	}
+
+	@Override
 	public boolean supportsMerge() {
 		return true;
 	}

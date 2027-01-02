@@ -1,0 +1,109 @@
+/*
+ * Copyright (C) 2026 Tatsuo Satoh <multisqllib@gmail.com>
+ *
+ * This file is part of sqlapp-core-bigquery.
+ */
+package dev.sqlapp.data.db.dialect.bigquery.partition;
+
+import java.time.LocalDate;
+import java.time.Year;
+import java.time.YearMonth;
+import java.time.format.DateTimeFormatter;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+
+import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory;
+import dev.sqlapp.data.db.dialect.bigquery.util.BigQuerySqlBuilder;
+import dev.sqlapp.data.db.maintenance.partition.PartitionBound;
+import dev.sqlapp.data.db.maintenance.partition.PartitionDdlFactory;
+import dev.sqlapp.data.db.maintenance.partition.PartitionOperation;
+import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.util.CommonUtils;
+
+/**
+ * Partition maintenance DDL factory for Google BigQuery.
+ * <p>
+ * BigQuery creates date/time partitions automatically on write. Dropping an
+ * expired date partition emits a partition-pruned {@code DELETE} over the
+ * half-open range {@code [start, end)}, which BigQuery executes as a zero-byte
+ * metadata drop when the filter matches whole partitions.
+ * </p>
+ */
+public class BigQueryPartitionDdlFactory implements PartitionDdlFactory {
+
+	private static final DateTimeFormatter DAILY_ID = DateTimeFormatter.BASIC_ISO_DATE;
+	private static final DateTimeFormatter MONTHLY_ID = DateTimeFormatter.ofPattern("yyyyMM");
+
+	private final Dialect dialect;
+
+	public BigQueryPartitionDdlFactory(final Dialect dialect) {
+		this.dialect = dialect;
+	}
+
+	@Override
+	public Set<PartitionOperation> supportedOperations() {
+		return EnumSet.of(PartitionOperation.DROP_PARTITION);
+	}
+
+	@Override
+	public boolean usesInJvmRunLock() {
+		return true;
+	}
+
+	@Override
+	public boolean isCreateTransactional() {
+		return false;
+	}
+
+	@Override
+	public boolean requiresNoTransaction(final DetachMode mode) {
+		return true;
+	}
+
+	@Override
+	public List<SqlOperation> createPartition(final Table parent, final Table partition, final PartitionBound bound) {
+		throw new IllegalArgumentException("BigQuery creates partitions automatically on write");
+	}
+
+	@Override
+	public List<SqlOperation> detachPartition(final Table parent, final Table partition, final DetachMode mode) {
+		throw new IllegalArgumentException("BigQuery does not support DETACH PARTITION");
+	}
+
+	@Override
+	public List<SqlOperation> dropPartition(final Table parent, final Table partition) {
+		if (partition == null || CommonUtils.isEmpty(partition.getName())) {
+			throw new IllegalArgumentException("BigQuery partition_id is required");
+		}
+		final String expr = parent.getSpecifics().get(BigQueryCreateTableFactory.PARTITION_BY);
+		if (CommonUtils.isEmpty(expr)) {
+			throw new IllegalArgumentException("BigQuery table has no PARTITION BY expression: " + parent.getName());
+		}
+		final String partitionId = partition.getName().trim();
+		final LocalDate start;
+		final LocalDate end;
+		if (partitionId.matches("\\d{8}")) {
+			start = LocalDate.parse(partitionId, DAILY_ID);
+			end = start.plusDays(1);
+		} else if (partitionId.matches("\\d{6}")) {
+			final YearMonth ym = YearMonth.parse(partitionId, MONTHLY_ID);
+			start = ym.atDay(1);
+			end = ym.plusMonths(1).atDay(1);
+		} else if (partitionId.matches("\\d{4}")) {
+			final Year y = Year.of(Integer.parseInt(partitionId));
+			start = y.atDay(1);
+			end = y.plusYears(1).atDay(1);
+		} else {
+			throw new IllegalArgumentException("Unsupported BigQuery partition_id format for drop: " + partitionId);
+		}
+		final BigQuerySqlBuilder builder = (BigQuerySqlBuilder) dialect.createSqlBuilder();
+		builder.delete().from().name(parent, true)
+				.space().where().space()._add(expr)._add(" >= DATE '")._add(start.toString())
+				._add("' AND ")._add(expr)._add(" < DATE '")._add(end.toString())._add("'");
+		return List.of(new SqlOperation(builder.toString(), SqlType.DROP_PARTITION, partition));
+	}
+}

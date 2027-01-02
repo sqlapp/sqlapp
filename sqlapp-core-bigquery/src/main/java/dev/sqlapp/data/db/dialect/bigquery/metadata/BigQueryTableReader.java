@@ -71,6 +71,7 @@ public class BigQueryTableReader extends TableReader {
 		final List<Object> params = new ArrayList<>();
 		BigQueryMetadataSupport.appendInFilter(sql, "t.table_name", tableNames, params);
 		sql.append(" ORDER BY t.table_schema, t.table_name");
+		final List<Table> schemaTables = list();
 		try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
 			for (int i = 0; i < params.size(); i++) {
 				ps.setObject(i + 1, params.get(i));
@@ -94,8 +95,51 @@ public class BigQueryTableReader extends TableReader {
 					if (!CommonUtils.isEmpty(desc)) {
 						table.setRemarks(desc);
 					}
-					result.add(table);
+					schemaTables.add(table);
 				}
+			}
+		}
+		loadActivePartitions(connection, catalogName, schemaName, schemaTables);
+		result.addAll(schemaTables);
+	}
+
+	private void loadActivePartitions(final Connection connection, final String catalogName, final String schemaName,
+			final List<Table> tables) throws SQLException {
+		final java.util.Map<String, Table> partitioned = new java.util.LinkedHashMap<>();
+		for (Table table : tables) {
+			if (!CommonUtils.isEmpty(
+					table.getSpecifics().get(dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory.PARTITION_BY))) {
+				partitioned.put(table.getName(), table);
+			}
+		}
+		if (partitioned.isEmpty()) {
+			return;
+		}
+		final String partitionsView = BigQueryMetadataSupport.informationSchemaView(catalogName, schemaName,
+				"PARTITIONS");
+		final StringBuilder sql = new StringBuilder();
+		sql.append("SELECT table_name, partition_id FROM ").append(partitionsView)
+				.append(" WHERE partition_id IS NOT NULL");
+		final List<Object> params = new ArrayList<>();
+		BigQueryMetadataSupport.appendInFilter(sql, "table_name", new ArrayList<>(partitioned.keySet()), params);
+		sql.append(" ORDER BY table_name, partition_id");
+		final java.util.Map<String, List<String>> idsByTable = new java.util.LinkedHashMap<>();
+		try (PreparedStatement ps = connection.prepareStatement(sql.toString())) {
+			for (int i = 0; i < params.size(); i++) {
+				ps.setObject(i + 1, params.get(i));
+			}
+			try (ResultSet rs = ps.executeQuery()) {
+				while (rs.next()) {
+					idsByTable.computeIfAbsent(rs.getString(1), k -> new ArrayList<>()).add(rs.getString(2));
+				}
+			}
+		}
+		for (java.util.Map.Entry<String, List<String>> entry : idsByTable.entrySet()) {
+			final Table table = partitioned.get(entry.getKey());
+			if (table != null && !entry.getValue().isEmpty()) {
+				table.getSpecifics().put(
+						dev.sqlapp.data.db.dialect.bigquery.partition.BigQueryPartitionInspector.ACTIVE_PARTITIONS_KEY,
+						String.join("\n", entry.getValue()));
 			}
 		}
 	}

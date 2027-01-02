@@ -53,12 +53,12 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SAP ASE | 26 | 5 | 12 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
-| Vertica | 24 | 5 | 5 | 16 | 0 |
+| Vertica | 25 | 5 | 4 | 16 | 0 |
 | ClickHouse | 17 | 4 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
-| BigQuery | 15 | 1 | 3 | 31 | 0 |
+| BigQuery | 18 | 1 | 0 | 31 | 0 |
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
@@ -319,7 +319,7 @@ Db2 for i 7.4–7.6 server settings are read through CatalogReader.getSettingRea
 | Databricks | OK | OK | OK | N/A | TODO | N/A | TODO | OK |
 | Dr.Sum | TODO | ? | N/A | N/A | N/A | TODO | TODO | TODO |
 | Cloud Spanner | TODO | TODO | OK | OK | TODO | TODO | TODO | OK |
-| BigQuery | OK | TODO | OK | N/A | N/A | OK | TODO | OK |
+| BigQuery | OK | OK | OK | N/A | N/A | OK | OK | OK |
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
 | H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
@@ -377,12 +377,12 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | TODO |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
-| Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
+| Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | OK |
 | ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | OK |
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
-| BigQuery | N/A | N/A | N/A | N/A | N/A | TODO | N/A | N/A | OK |
+| BigQuery | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A | OK |
 | Phoenix | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | TODO |
 | H2 | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | OK |
 | HSQLDB | N/A | N/A | N/A | N/A | N/A | N/A | OK | N/A | N/A |
@@ -430,6 +430,8 @@ The same cells of EDB EPAS, index maintenance and the slow query report included
 `OK` on 2027-01-01 after they ran on EPAS 14.18, 15.13, 16.9 and 17.5 in Oracle compatibility mode.
 On EPAS 18, for which no public image was found, index maintenance and the slow query report are not
 enabled. The public images on quay.io are deprecated and under the EnterpriseDB Limited Use License.
+
+The Vertica slow query report is `OK` from the request history of the Data Collector. Verified on 25.1. See [requirements](../gradle-plugin/slow-query-report.md#vertica-requirements).
 
 The slow query report was updated to `OK` for Db2 LUW (11.5+) and SAP HANA 2.0 on 2027-01-01
 after it ran on Db2 11.5.8 and 12.1.5 and on HANA express 2.00.088. HANA Cloud is not enabled.

@@ -88,5 +88,50 @@ class BigQueryBulkAndDclTest {
 		assertInstanceOf(BigQueryBulkInsertExecutor.class, executor);
 		assertFalse(executor.supportsCallerTransactionAtomicity());
 		assertTrue(pub.supports(dialect));
+
+		final var upsert = ServiceLoader.load(dev.sqlapp.jdbc.bulk.BulkUpsertProvider.class).stream()
+				.map(ServiceLoader.Provider::get)
+				.filter(p -> p.supports(dialect))
+				.findFirst()
+				.orElseThrow();
+		assertFalse(upsert.create(dialect).supportsCallerTransactionAtomicity());
+
+		final var snapshot = ServiceLoader.load(dev.sqlapp.jdbc.snapshot.SetBasedMigrationSnapshotProvider.class)
+				.stream()
+				.map(ServiceLoader.Provider::get)
+				.filter(p -> p.supports(dialect))
+				.findFirst()
+				.orElseThrow();
+		assertInstanceOf(dev.sqlapp.data.db.dialect.bigquery.bulk.BigQuerySetBasedMigrationSnapshotExecutor.class,
+				snapshot.create(dialect));
+	}
+
+	@Test
+	void inspectsAndDropsDatePartitions() {
+		final var inspector = dialect.createPartitionInspector();
+		final var ddlFactory = dialect.createPartitionDdlFactory();
+		assertTrue(inspector.isAutoPartitioned(new dev.sqlapp.data.schemas.Table("events")));
+		assertTrue(ddlFactory.supportedOperations()
+				.contains(dev.sqlapp.data.db.maintenance.partition.PartitionOperation.DROP_PARTITION));
+
+		final var table = new dev.sqlapp.data.schemas.Table("events").setSchemaName("analytics");
+		table.getSpecifics().put(dev.sqlapp.data.db.dialect.bigquery.sql.BigQueryCreateTableFactory.PARTITION_BY,
+				"event_date");
+		table.getSpecifics().put(
+				dev.sqlapp.data.db.dialect.bigquery.partition.BigQueryPartitionInspector.ACTIVE_PARTITIONS_KEY,
+				"20261201\n202612\n__NULL__\n2025");
+
+		assertTrue(inspector.validateTable(table, java.util.List.of(table)).isEmpty());
+		final var parts = inspector.partitionsOf(table, java.util.List.of(table));
+		assertEquals(3, parts.size());
+		assertEquals("20261201", parts.get(0).name());
+		assertEquals(java.time.LocalDate.of(2026, 12, 1), parts.get(0).bound().lower().get(0).value());
+		assertEquals(java.time.LocalDate.of(2026, 12, 2), parts.get(0).bound().upper().get(0).value());
+
+		final var ops = ddlFactory.dropPartition(table, new dev.sqlapp.data.schemas.Table("20261201"));
+		assertEquals(1, ops.size());
+		assertEquals(
+				"DELETE FROM `analytics`.`events` WHERE event_date >= DATE '2026-12-01' AND event_date < DATE '2026-12-02'",
+				ops.get(0).getSqlText());
 	}
 }
