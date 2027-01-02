@@ -159,6 +159,15 @@ Oracle互換（`A`）データベースでは、Oracleの型名はPostgreSQLの�
 - openGaussは`SERIALIZABLE`を`REPEATABLE READ`（トランザクション全体で1つのスナップショット）として実行します。
   そのため、Transferの検証と段階的置き換えは`REPEATABLE READ`で読み取ります。
 
+## 1行のMERGE {#single-row-merge}
+
+`SqlType.MERGE`は、1行分のバインド値に対する同じ`MERGE`を生成します。openGaussはここでVALUESの並びを受け付けないため、
+ソース行はSELECTです。各値は列の型にキャストします。文字型は長さを付けないので、長すぎる値は切り詰められずに失敗します。
+10進数と日時は精度を付けます。付けないと`B`データベースが小数部を落とすためです。
+
+`OpenGaussMergeTest`で、5.0.0、6.0.0、7.0.0-RC3の`PG`、`A`、`B`、`C`データベースに対して実行しました
+（`B`にはdolphinが必要で、5.0.0のイメージにはありません）。
+
 ## 生成キーと履歴スナップショット {#generated-keys-and-history-snapshots}
 
 - データロード後、`serial`列と、`LARGE SEQUENCE`を含むスキーマのシーケンスを、インポートしたキーより後の値から

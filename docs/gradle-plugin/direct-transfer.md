@@ -1250,7 +1250,7 @@ generatedKeyCounters: WARN   # optional; default SYNCHRONIZE
 
 PostgreSQL 10+, H2 2.x, Oracle 12c+ and Firebird 3.0+ are restarted and SQL Server 2005+ is
 reseeded with `DBCC CHECKIDENT` (which needs ALTER permission on the table);
-MySQL, MariaDB, HSQLDB, Access and
+MySQL, MariaDB, HSQLDB, Access, Informix and
 SQLite raise the counter past inserted keys by themselves. DuckDB has no identity
 columns; the sequence in `DEFAULT nextval(...)` is raised with `setval`, or before
 DuckDB 2.0 by taking the values in between (at most 1,000,000,000). Db2 for LUW never
