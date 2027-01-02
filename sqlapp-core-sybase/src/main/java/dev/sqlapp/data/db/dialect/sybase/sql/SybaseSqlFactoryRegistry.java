@@ -35,6 +35,7 @@ public class SybaseSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		super.initializeAllSqls();
 		registerSqlFactory(Table.class, SqlType.MERGE, SybaseMergeFactory.class);
 		registerSqlFactory(Table.class, SqlType.ANALYZE, SybaseAnalyzeTableFactory.class);
+		registerSqlFactory(Table.class, SqlType.OPTIMIZE, SybaseOptimizeTableFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Trigger.class, SqlType.CREATE, SybaseCreateDefinitionFactory.class);
 		registerSqlFactory(dev.sqlapp.data.schemas.Procedure.class, SqlType.CREATE,
 				SybaseCreateDefinitionFactory.class);

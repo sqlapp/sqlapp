@@ -24,7 +24,7 @@ public class SybaseBulkInsertExecutor extends JdbcBatchBulkInsertExecutor {
 		if (!keepIdentity) {
 			return super.execute(connection, table, options);
 		}
-		final String name = dialect.getObjectFullName(table.getSchemaName(), table.getName());
+		final String name = dialect.createSqlBuilder().name(table, true).toString();
 		try (var statement = connection.createStatement()) {
 			statement.execute("set identity_insert " + name + " on");
 		}
