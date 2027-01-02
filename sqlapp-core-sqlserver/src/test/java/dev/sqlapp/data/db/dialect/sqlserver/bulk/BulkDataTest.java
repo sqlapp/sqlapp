@@ -50,6 +50,40 @@ class BulkDataTest {
 	}
 
 	@Test
+	void sendsBooleanAsBit() throws Exception {
+		final Table table = new Table("t");
+		table.getColumns().add(new Column("a").setDataType(DataType.BOOLEAN));
+		try (BulkData data = new BulkData(table, BulkOption.defaults())) {
+			assertEquals(Types.BIT, data.getColumnType(1));
+		}
+	}
+
+	@Test
+	void sendsFloatAsDouble() throws Exception {
+		final Table table = new Table("t");
+		table.getColumns().add(new Column("a").setDataType(DataType.FLOAT).setLength(53));
+		try (BulkData data = new BulkData(table, BulkOption.defaults())) {
+			assertEquals(Types.DOUBLE, data.getColumnType(1));
+		}
+	}
+
+	@Test
+	void sendsUuidAsText() throws Exception {
+		final Table table = new Table("t");
+		table.getColumns().add(new Column("a").setDataType(DataType.UUID));
+		final var id = java.util.UUID.randomUUID();
+		final var row = table.newRow();
+		row.put("a", id);
+		table.getRows().add(row);
+		try (BulkData data = new BulkData(table, BulkOption.defaults())) {
+			assertEquals(Types.CHAR, data.getColumnType(1));
+			assertEquals(36, data.getPrecision(1));
+			assertTrue(data.next());
+			assertArrayEquals(new Object[] { id.toString() }, data.getRowData());
+		}
+	}
+
+	@Test
 	void sendsDateAsIsoText() throws Exception {
 		final Table table = new Table("t");
 		table.getColumns().add(new Column("a").setDataType(DataType.DATE));

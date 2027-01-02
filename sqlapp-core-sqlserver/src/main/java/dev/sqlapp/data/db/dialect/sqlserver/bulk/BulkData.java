@@ -102,6 +102,18 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			// The driver shifts the time when it is sent as the JDBC type.
 			return microsoft.sql.Types.DATETIMEOFFSET;
 		}
+		if (column.getDataType() == DataType.BOOLEAN) {
+			// BIT columns are BOOLEAN in the Schema model, which bulk copy does not accept.
+			return java.sql.Types.BIT;
+		}
+		if (column.getDataType() == DataType.FLOAT) {
+			// The value is a Double, which bulk copy does not accept as FLOAT.
+			return java.sql.Types.DOUBLE;
+		}
+		if (column.getDataType() == DataType.UUID) {
+			// Sent as text, which the server converts to UNIQUEIDENTIFIER.
+			return java.sql.Types.CHAR;
+		}
 		return column.getDataType().getJdbcType().getVendorTypeNumber();
 	}
 
@@ -110,6 +122,7 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 	 * length of the column does not apply to it.
 	 */
 	private static final int TEMPORAL_TEXT_LENGTH = 50;
+	private static final int UUID_TEXT_LENGTH = 36;
 	/** SQL Server's widest decimal precision. */
 	static final int MAX_DECIMAL_PRECISION = 38;
 	/**
@@ -137,6 +150,8 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 				throw new IllegalArgumentException("Missing VECTOR dimension for " + column.getName());
 			return dimension;
 		}
+		if (column.getDataType() == DataType.UUID)
+			return UUID_TEXT_LENGTH;
 		switch (getColumnType(ordinal)) {
 		case java.sql.Types.DATE, java.sql.Types.TIME, java.sql.Types.TIMESTAMP, microsoft.sql.Types.DATETIMEOFFSET:
 			return TEMPORAL_TEXT_LENGTH;
@@ -182,6 +197,8 @@ public class BulkData implements ISQLServerBulkData, AutoCloseable {
 			} else if (value instanceof final java.time.OffsetDateTime time
 					&& getColumnType(i + 1) == microsoft.sql.Types.DATETIMEOFFSET) {
 				values[i] = microsoft.sql.DateTimeOffset.valueOf(time);
+			} else if (value != null && column.getDataType() == DataType.UUID) {
+				values[i] = value.toString();
 			} else if (value instanceof final java.time.LocalDate date) {
 				values[i] = java.time.format.DateTimeFormatter.ISO_LOCAL_DATE.format(date);
 			} else if (value instanceof final java.time.LocalTime time) {
