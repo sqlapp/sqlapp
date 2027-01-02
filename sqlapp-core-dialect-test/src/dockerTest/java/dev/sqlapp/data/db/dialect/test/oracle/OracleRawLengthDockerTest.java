@@ -70,29 +70,33 @@ class OracleRawLengthDockerTest {
 						.diff(changed.getColumns().get("R16"), new DefaultSchemaEqualsHandler()).getState());
 
 				if (connection.getMetaData().getDatabaseMajorVersion() >= 23) {
-					// The 26ai reader keeps multi-column domains as complete DDL.
-					domains(connection, DialectResolver.getInstance().getDialect("Oracle", 23, 0));
+					domains(connection, DialectResolver.getInstance().getDialect("Oracle", 23, 0), dialect);
 				}
 			}
 		}
 	}
 
-	private static void domains(final Connection connection, final Dialect dialect) throws Exception {
+	private static void domains(final Connection connection, final Dialect... dialects) throws Exception {
 		execute(connection, "CREATE DOMAIN RAW_D AS RAW(16)");
 		execute(connection, "CREATE DOMAIN RAW_M AS (A AS RAW(8), B AS VARCHAR2(10))");
-		for (final String name : List.of("RAW_D", "RAW_M")) {
-			final Domain domain = domain(connection, dialect, name);
-			assertDomain(domain);
-			final Domain restored = SchemaUtils.readXml(new StringReader(domain.asXml()));
-			execute(connection, "DROP DOMAIN " + name);
-			create(connection, dialect, restored);
-			assertDomain(domain(connection, dialect, name));
+		execute(connection, "CREATE DOMAIN NUM_D AS NUMBER(10)");
+		for (final Dialect dialect : dialects) {
+			for (final String name : List.of("RAW_D", "RAW_M", "NUM_D")) {
+				final Domain domain = domain(connection, dialect, name);
+				assertDomain(domain);
+				final Domain restored = SchemaUtils.readXml(new StringReader(domain.asXml()));
+				execute(connection, "DROP DOMAIN " + name);
+				create(connection, dialect, restored);
+				assertDomain(domain(connection, dialect, name));
+			}
 		}
 	}
 
 	private static void assertDomain(final Domain domain) {
 		if ("RAW_D".equals(domain.getName())) {
 			assertEquals(16L, domain.getLength());
+		} else if ("NUM_D".equals(domain.getName())) {
+			assertEquals(10L, domain.getLength());
 		} else {
 			assertEquals(8L, domain.getColumns().get("A").getLength());
 			assertEquals(10L, domain.getColumns().get("B").getLength());
