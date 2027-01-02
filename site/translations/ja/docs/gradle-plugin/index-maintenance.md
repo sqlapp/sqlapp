@@ -14,7 +14,7 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)、[SAP ASE 15.7 以降](#sap-ase)、[SQLite 3.37 以降](#sqlite)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)、[SAP ASE 15.7 以降](#sap-ase)、[Informix](#informix)、[SQLite 3.37 以降](#sqlite)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
 
@@ -361,6 +361,37 @@ SAP ASE 15.7 以降でも、ポリシー、計画、適用は同じです。
 
 16.0 SP03 PL02 で確認しました。ラウンドロビンのパーティションも含みます。セマンティックパーティションには、
 試験用サーバーにないライセンスが必要です。15.7 では実行していません。
+
+## Informix {#informix}
+
+Informix でも、ポリシー、計画、適用は同じです。実行するのは SQL 管理 API の `index repack shrink` で、
+`sysadmin:task(...)` として呼び出します。
+
+- 断片化は、サーバーの現在の数値から見積もります。`UPDATE STATISTICS` は不要です。使うのは、表の行数、索引の
+  ページ数、**キーの最大長**です。すべてのキーが最大長だとしても空いたままになるページの割合(%)を断片化とします。
+  50 以上のときだけ報告し、それ未満は 0 とします。ページ密度はその残りです。`scanMode` を変えても結果は同じです。
+- 列の最大長より短いキーや、重複したキーに必要な領域は、この仮定より小さくなります。そのため、`VARCHAR` 列の
+  索引では、実際の空きが計画の表示より多いことがあります。その場合は、表を明示した `strategy: REBUILD` を
+  使ってください。
+- 断片化された索引(複数のパーティションを持つ索引)は、全パーティションで 1 つの項目です。
+- repack は常にオンラインで動くため、`online: OFF` はエラーです。`maxDop`、`sortInTempdb`、`waitAtLowPriority` を
+  設定したポリシーもエラーです。`REORGANIZE` と再開可能な再構築はありません。
+- 大量に削除した直後は、削除した項目がサーバーにまだ残っていて、最初の repack で減るページが少ないことがあります。
+  残りは次の実行で減ります。値の種類がとても少ない索引は、見積もりより大きいままになることがあります。
+  パーティションは、最初のエクステントより小さくなりません。
+- 関数索引、ほかのアクセスメソッドの索引、無効な索引は `EXCLUDED` です。不透明型の列の索引は、`not measured` として
+  `EXCLUDED` になります。
+
+repack は、表で開いているトランザクションを無制限に待ちます。この待ちは `statementTimeout` でも終わりません。
+その間も、ほかのセッションは表を読み書きできます。そこで sqlapp は、先に表の共有ロックを取得してすぐ解放します。
+同じトランザクションを、ロックタイムアウトまでに限って待つためです。ロックを取得できないと、操作は `FAILED` になり、
+索引は変わりません。ロックの解放後に始まったトランザクションが、repack を遅らせる可能性は残ります。
+
+ユーザーには SQL 管理 API の利用権限が必要です。`informix` のような DBSA グループのメンバーか、データベース
+`sysadmin` への `CONNECT` と、`sysadmin:task('grant admin', ...)` による権限を持つユーザーです。計画はどのユーザーでも
+できます。接続には `DELIMIDENT=Y` と、ログを取るデータベースが必要です。
+
+12.10.FC12W1、14.10.FC9W1、15.0.1.0.3 で確認しました。
 
 ## 計画 {#planning}
 

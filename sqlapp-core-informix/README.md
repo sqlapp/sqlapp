@@ -789,6 +789,16 @@ table is locked until the statement ends. A fragmented table is refused, because
 would remove its fragments. The sysadmin function `table repack shrink` works online,
 but it returns a failure as text and not as an error, so sqlapp does not use it.
 
+## Index maintenance
+
+The `indexes` section of a maintenance policy runs `index repack shrink` of the SQL administration
+API. See the [scope and limits](../docs/gradle-plugin/index-maintenance.md#informix).
+
+On 2027-01-02 `InformixIndexMaintenanceDockerTest` passed on 12.10.FC12W1, 14.10.FC9W1 and
+15.0.1.0.3: a fragmented index, an open transaction, and a user without the administration
+privilege. The entry size of Informix 15, which has longer row identifiers, was measured on
+15.0.1.0.3.
+
 ## Slow query report
 
 `reportSlowQueries` and `createSlowQueryReader()` read the SQL trace, which must be switched

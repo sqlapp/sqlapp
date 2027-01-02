@@ -15,7 +15,7 @@ contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), [MariaDB 10.5+](#mariadb), [SAP ASE 15.7+](#sap-ase), and [SQLite 3.37+](#sqlite). Every other
+Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), [MariaDB 10.5+](#mariadb), [SAP ASE 15.7+](#sap-ase), [Informix](#informix), and [SQLite 3.37+](#sqlite). Every other
 database, including SQL Server 2000 and the other products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
@@ -390,6 +390,41 @@ tables are `EXCLUDED` as `not measured`.
 
 Tested on 16.0 SP03 PL02, including round-robin partitions. Semantic partitions need a license that
 the test server does not have, and 15.7 was not run.
+
+## Informix {#informix}
+
+Informix uses the same policy, plan and apply. The statement is `index repack shrink` of the SQL
+administration API, called as `sysadmin:task(...)`.
+
+- Fragmentation is estimated from live numbers of the server, without `UPDATE STATISTICS`: the rows
+  of the table, the pages of the index, and **the longest possible key**. It is the percent of the
+  pages that would stay empty even if every key had its full length. It is reported only from 50,
+  and is 0 otherwise. Page density is the other part. `scanMode` changes nothing.
+- Keys that are shorter than their column allows, and repeated keys, need less space than this
+  assumes. An index on a `VARCHAR` column can therefore have more free space than the plan shows.
+  Use `strategy: REBUILD` with explicit tables for it.
+- All partitions of a fragmented index are one item.
+- A repack always runs online, so `online: OFF` is an error, and so is a policy that sets `maxDop`,
+  `sortInTempdb` or `waitAtLowPriority`. There is no `REORGANIZE` and no resumable rebuild.
+- Right after a large delete the server can still hold the deleted entries, and the first repack
+  frees less. The next run does the rest. An index with very few distinct values can stay larger
+  than the estimate. A partition does not get smaller than its first extent.
+- Functional indexes, indexes of other access methods and disabled indexes are `EXCLUDED`. An index
+  on an opaque type is `EXCLUDED` as `not measured`.
+
+The repack waits without limit for the transactions that are open on the table, and
+`statementTimeout` does not end that wait. Other sessions can read and change the table meanwhile.
+sqlapp therefore first takes and releases a share lock on the table, which waits for the same
+transactions for at most the lock timeout. When it does not get the lock, the operation is `FAILED`
+and the index is unchanged. A transaction that starts after the lock was released can still delay
+the repack.
+
+The user needs access to the SQL administration API: a member of the DBSA group, such as
+`informix`, or a user with `CONNECT` on the database `sysadmin` and a privilege from
+`sysadmin:task('grant admin', ...)`. Any user can plan. The connection needs `DELIMIDENT=Y` and a
+database with logging.
+
+Tested on 12.10.FC12W1, 14.10.FC9W1 and 15.0.1.0.3.
 
 ## Planning
 

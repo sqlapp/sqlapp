@@ -49,7 +49,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
-| Informix | 39 | 1 | 1 | 8 | 1 |
+| Informix | 40 | 1 | 0 | 8 | 1 |
 | SAP ASE | 28 | 5 | 10 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
@@ -371,7 +371,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
-| Informix | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
+| Informix | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | OK | OK |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
@@ -428,6 +428,8 @@ EPAS 18 では、索引メンテナンスとスロークエリレポートを有
 SAP ASE のインデックス保守は、データオンリーロックの表について `OK` です。インデックスまたはインデックスパーティションごとに `REORG REBUILD` を実行します。16.0 SP03 PL02 で検証しました。[範囲と制限](../gradle-plugin/index-maintenance.md#sap-ase)を参照してください。
 
 SAP ASE のスロークエリレポートは、アドホックな文について `OK` です。ステートメントキャッシュから集計します。16.0 SP03 PL02 で検証しました。[要件](../gradle-plugin/slow-query-report.md#sap-ase-requirements)を参照してください。
+
+Informix のインデックス保守は `OK` です。SQL 管理 API の `index repack shrink` を実行します。12.10、14.10、15.0 で検証しました。[範囲と制限](../gradle-plugin/index-maintenance.md#informix)を参照してください。
 
 Informix のスロークエリレポートは `OK` です。SQL トレースから集計するため、トレースを有効にする必要があります。12.10、14.10、15.0 で検証しました。[要件](../gradle-plugin/slow-query-report.md#informix-requirements)を参照してください。
 

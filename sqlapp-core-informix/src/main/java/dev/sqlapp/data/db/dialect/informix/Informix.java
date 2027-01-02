@@ -409,4 +409,10 @@ public class Informix extends Dialect {
 	public boolean supportsNonEnforcedConstraint(dev.sqlapp.data.schemas.Constraint constraint) {
 		return true;
 	}
+
+	/** Index maintenance with the SQL administration API. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.informix.maintenance.InformixIndexMaintenanceSupport();
+	}
 }

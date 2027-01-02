@@ -52,7 +52,7 @@ sqlapp 自身の実行記録の後片付けを追加します。新しい種類�
 |---|---|---|---|
 | パーティション | `partitions` | パーティションの DDL: 作成、切り離し、退避、削除、デフォルトパーティションからの行の移動 | 既存: PostgreSQL、MySQL、MariaDB、SQL Server、Oracle、SAP HANA、Db2、Informix、ClickHouse、Vertica |
 | 行パージ | `rowPurge` | 期限切れの行を分割して `DELETE` | [行パージのメンテナンス](row-purge-maintenance.md)の仕様のとおり |
-| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、Db2 LUW 11.5以降、Oracle 18c以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築）、SAP ASE 15.7以降 |
+| 索引 | `indexes` | 断片化に応じた `ALTER INDEX ... REORGANIZE` または `REBUILD`、または明示的な表全体の再構築 | SQL Server 2005以降、PostgreSQL 10以降、Db2 LUW 11.5以降、Oracle 18c以降、MySQL 5.7以降とMariaDB 10.5以降（明示的なInnoDB再構築）、SAP ASE 15.7以降、Informix |
 | 統計 | `statistics` | 変更が多い統計の `UPDATE STATISTICS`、`ANALYZE`、`DBMS_STATS`、または `RUNSTATS` | SQL Server 2008 R2 SP2、2012 SP1 以降、PostgreSQL 10 以降、AlloyDB 15〜17、EDB EPAS 14〜17、Oracle 18c 以降、Db2 LUW 11.5 以降 |
 | 後片付け | `housekeeping` | ローカルの実行記録ディレクトリから古い sqlapp の実行記録を削除 | すべてのデータベース(ローカルファイルのみ) |
 

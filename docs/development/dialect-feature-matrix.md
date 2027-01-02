@@ -49,7 +49,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | TiDB | 28 | 7 | 0 | 15 | 0 |
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
-| Informix | 39 | 1 | 1 | 8 | 1 |
+| Informix | 40 | 1 | 0 | 8 | 1 |
 | SAP ASE | 28 | 5 | 10 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
@@ -377,7 +377,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | TiDB | OK | OK | Partial | Partial | Partial | OK | OK | N/A | Partial |
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
-| Informix | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
+| Informix | OK | OK | OK | N/A | OK | — | OK | OK | OK |
 | SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | OK | OK |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
@@ -438,6 +438,8 @@ enabled. The public images on quay.io are deprecated and under the EnterpriseDB 
 SAP ASE index maintenance is `OK` for tables with data-only locking, through `REORG REBUILD` of an index or index partition. Verified on 16.0 SP03 PL02. See [scope and limits](../gradle-plugin/index-maintenance.md#sap-ase).
 
 The SAP ASE slow query report is `OK` from the statement cache, for ad hoc statements. Verified on 16.0 SP03 PL02. See [requirements](../gradle-plugin/slow-query-report.md#sap-ase-requirements).
+
+Informix index maintenance is `OK` through `index repack shrink` of the SQL administration API. Verified on 12.10, 14.10 and 15.0. See [scope and limits](../gradle-plugin/index-maintenance.md#informix).
 
 The Informix slow query report is `OK` from the SQL trace, which must be switched on. Verified on 12.10, 14.10 and 15.0. See [requirements](../gradle-plugin/slow-query-report.md#informix-requirements).
 
