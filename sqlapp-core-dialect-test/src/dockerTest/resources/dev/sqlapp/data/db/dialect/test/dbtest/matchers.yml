@@ -1,0 +1,16 @@
+dbt_child:
+  - id: 1
+    parent_id: ${notNull()}
+    amount: ${near(12, 0.5)}
+    flag: ${value == true || value == 1}
+    at_time: ${near('2026-01-02T03:04:05', '1s')}
+    doc: ${notNull()}
+    uuid_key: ${notNull()}
+    bin: ${value.length == 3}
+    code: ${matches('a.')}
+    ratio: ${near(1, 0.11)}
+    day: ${near('2026-01-03', '1d')}
+  - { id: 2, flag: '${value == null}' }
+dbt_parent:
+  - { id: '${value > 10}', name: "${value.startsWith('S')}" }
+  - { id: '${notNull()}', name: 佐藤 }

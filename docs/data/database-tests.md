@@ -52,7 +52,7 @@ several, name the field with `dataSource`.
 
 ## Files
 
-A file is YAML or JSON. It is looked up next to the test class first and then from the root of
+A file is YAML, JSON, [CSV or Excel](#csv-and-excel). It is looked up next to the test class first and then from the root of
 the classpath. Several files, as in `@DataSet({"master.yml", "case1.yml"})`, are merged before
 anything runs.
 
@@ -69,6 +69,25 @@ anything runs.
 - A JSON column accepts nested YAML or JSON.
 - A value can be an expression such as `${1 + 2}`. Expressions can run code, so treat the files
   like test source code.
+
+### CSV and Excel
+
+- A `.csv` file holds one table and has its name: `users.csv`, `before/users.csv` or
+  `sales.orders.csv`. It is read as UTF-8.
+- An `.xlsx` file holds one table per sheet, and the sheet has the name of the table. Excel
+  allows 31 characters for it.
+
+The first line names the columns. Leave out a column to get the default or to skip it in the
+comparison; single cells cannot be left out. An empty cell is `NULL`. An empty text is `""` in CSV
+and `${''}` in Excel:
+
+```text
+id,name,note
+1,Satoh,
+2,Suzuki,""
+```
+
+Expressions work as in YAML. JSON and array columns take JSON text.
 
 ## Loading
 
@@ -96,6 +115,50 @@ PUBLIC.USERS: 1 row differs, 1 row is missing
 Values are compared by column type. `100` equals `100.0`, times with a zone are equal when they
 are the same instant, and the key order in JSON does not matter. An expected value that the
 column cannot hold, such as `1.5` for an integer, is an error in the file.
+
+### Values that are not known exactly
+
+Use an expression instead of leaving the column out:
+
+```yaml
+users:
+  - id: 1
+    public_id: ${notNull()}
+    code: ${matches('U-[0-9]+')}
+    score: ${near(0.3, 0.001)}
+    created_at: ${near(now, '5s')}
+    visits: ${value > 0 && value < 10}
+```
+
+| Expression | Accepts |
+|---|---|
+| `${notNull()}` | Any value except `NULL` |
+| `${matches('regex')}` | A value whose whole text matches the regular expression |
+| `${near(value, tolerance)}` | A number, date or time within the tolerance. For a date or time it is a duration: `'500ms'`, `'5s'`, `'2m'`, `'1h'`, `'1d'` or `'PT1M30S'` |
+| An expression that uses `value` | A value for which it is true |
+
+- In a condition, `value` is a `BigDecimal` for an integer or decimal column, a `LocalDateTime` for
+  a time without a zone and an `OffsetDateTime` for one with a zone. `NULL` does not match unless the
+  condition asks for it, as in `${value == null}`.
+- When the primary key is such an expression, the rows of the table are matched in any order.
+- These expressions stand for a whole column value, not for a part of a JSON value or an array. They
+  are errors when loading.
+
+### Current time
+
+`now` and `today` are the time and the date at which the files of one call are read:
+`${now.minusDays(1)}`, `${today}`. A column without a zone gets the local time. To fix them, give
+the code under test and the files the same clock. The annotations take it from a field of type
+`Clock` in the test class, also an `@Autowired` one:
+
+```java
+class UserServiceTest {
+    final Clock clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC);
+    final UserService service = new UserService(dataSource, clock);
+}
+```
+
+The Java API uses `DbTest.of(dataSource).withClock(clock)`.
 
 ## Spring
 
@@ -163,6 +226,19 @@ complete; the warning appears only when that is not possible, as with a pool of 
 file if the test inserts more rows. `SyncCounters.ALWAYS` raises the counter anyway and gives
 up the rollback. `SyncCounters.OFF` never raises it.
 
+### Write a file from the database
+
+```java
+db.write(Path.of("src/test/resources/users.yml"), "users", "orders");
+```
+
+This writes all rows of the tables in the order of their primary key, as a start for a data set. The
+extension selects the format, and an existing file is replaced. Columns that the database computes
+are left out. In JSON values, `2.50` is written as `2.5`. Do not commit personal data from a shared
+database.
+
+### Metadata
+
 Table metadata is read once per `DataSource`. Call `db.clearMetadata()` after a test changes
 tables.
 
@@ -192,4 +268,5 @@ A tunnel from `localhost` to a remote database cannot be recognized.
 - Loading and comparing are tested on H2, PostgreSQL, MySQL, Oracle and SQL Server. They are
   not tested on other databases. The Spring integration is tested on H2 with Spring 7.1 and
   Hibernate 7.4.
-- CSV and Excel files, patterns and tolerances are not supported.
+- Writing a file always takes all rows of a table; there is no filter.
+- Of the Excel formats only `.xlsx` is supported.

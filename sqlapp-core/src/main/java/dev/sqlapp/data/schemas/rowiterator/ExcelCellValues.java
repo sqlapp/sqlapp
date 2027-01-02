@@ -67,7 +67,7 @@ final class ExcelCellValues {
 		return null;
 	}
 
-	private static Object toNumber(double n) {
+	static Object toNumber(double n) {
 		int i = (int) n;
 		if (n == (double) i) {
 			return i;

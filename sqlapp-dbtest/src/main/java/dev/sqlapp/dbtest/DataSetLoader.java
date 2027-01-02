@@ -282,7 +282,7 @@ final class DataSetLoader {
 			if (!names.contains(column.getName())) {
 				continue;
 			}
-			if (column.isHidden() || column.getFormula() != null && !column.getFormula().isEmpty()) {
+			if (TableRows.isComputed(column)) {
 				throw new DataSetException(first.location() + ": the database computes the column " + column.getName()
 						+ "; leave it out when loading");
 			}

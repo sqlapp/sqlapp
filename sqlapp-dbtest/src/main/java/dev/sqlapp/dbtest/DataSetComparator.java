@@ -2,9 +2,7 @@
 package dev.sqlapp.dbtest;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -14,13 +12,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
-import dev.sqlapp.data.schemas.UniqueConstraint;
 import dev.sqlapp.dbtest.TableRows.DataRow;
 
 /** Compares the rows of a data set with the database and describes the differences. */
@@ -58,10 +54,7 @@ final class DataSetComparator {
 		TableComparison(final TableRows rows) {
 			this.table = rows.table();
 			this.source = rows.rows();
-			final UniqueConstraint primaryKey = table.getConstraints().getPrimaryKeyConstraint();
-			if (primaryKey != null) {
-				primaryKey.getColumns().forEach(column -> key.add(column.getName()));
-			}
+			key.addAll(TableRows.primaryKey(table));
 			final Set<String> names = new LinkedHashSet<>(key);
 			source.forEach(row -> names.addAll(row.values().keySet()));
 			if (names.isEmpty()) {
@@ -80,11 +73,16 @@ final class DataSetComparator {
 			for (final DataRow row : source) {
 				expected.add(expected(row));
 			}
-			final List<Map<String, Object>> actual = read();
+			final List<Map<String, Object>> actual = TableRows.read(connection, dialect, table, columns, false);
 			final boolean keyed = !key.isEmpty() && !expected.isEmpty() && expected.stream()
-					.allMatch(row -> key.stream().allMatch(name -> row.values().get(name) != null));
+					.allMatch(row -> key.stream().allMatch(name -> isExact(row.values().get(name))));
 			final int[] match = keyed ? matchByKey(expected, actual) : matchAnyOrder(expected, actual);
 			describe(expected, actual, match, report);
+		}
+
+		/** Rows with a condition on the key are matched like rows without one. */
+		private static boolean isExact(final Object value) {
+			return value != null && !(value instanceof ColumnValues.Check);
 		}
 
 		private Expected expected(final DataRow row) {
@@ -93,35 +91,12 @@ final class DataSetComparator {
 				try {
 					values.put(name, columns.get(name).expected(value));
 				} catch (final RuntimeException e) {
-					throw new DataSetException("The column cannot hold the expected value " + row.location() + "." + name
+					throw new DataSetException((value instanceof ValueMatcher ? "Cannot use the expected value "
+							: "The column cannot hold the expected value ") + row.location() + "." + name
 							+ " = " + value + ": " + e.getMessage(), e);
 				}
 			});
 			return new Expected(row, values);
-		}
-
-		private List<Map<String, Object>> read() throws SQLException {
-			final var sql = dialect.createSqlBuilder();
-			sql._add("SELECT ");
-			String separator = "";
-			for (final String name : columns.keySet()) {
-				sql._add(separator).name(table.getColumns().get(name));
-				separator = ", ";
-			}
-			sql._add(" FROM ").name(table, true);
-			final List<Map<String, Object>> rows = new ArrayList<>();
-			try (Statement statement = connection.createStatement();
-					ResultSet result = statement.executeQuery(sql.toString())) {
-				while (result.next()) {
-					final Map<String, Object> row = new HashMap<>();
-					int index = 0;
-					for (final Map.Entry<String, ColumnValues> column : columns.entrySet()) {
-						row.put(column.getKey(), column.getValue().read(result, ++index));
-					}
-					rows.add(row);
-				}
-			}
-			return rows;
 		}
 
 		private Object actual(final Map<String, Object> row, final String name, final Object expected) {
@@ -154,7 +129,7 @@ final class DataSetComparator {
 
 		private boolean matches(final Expected expected, final Map<String, Object> actual) {
 			return expected.values().entrySet().stream().allMatch(
-					entry -> Objects.equals(entry.getValue(), actual(actual, entry.getKey(), entry.getValue())));
+					entry -> ColumnValues.equal(entry.getValue(), actual(actual, entry.getKey(), entry.getValue())));
 		}
 
 		/** Gives each expected row a different equal row; the rest gets the most similar one. */
@@ -232,7 +207,7 @@ final class DataSetComparator {
 			final List<String> lines = new ArrayList<>();
 			expected.values().forEach((name, value) -> {
 				final Object found = actual(actual, name, value);
-				if (!Objects.equals(value, found)) {
+				if (!ColumnValues.equal(value, found)) {
 					lines.add(name + ": expected " + show(value) + " but was " + show(found));
 				}
 			});

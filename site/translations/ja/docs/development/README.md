@@ -23,7 +23,7 @@ AIを使う場合は、[読む順番と実装・テスト対応表](ai-guide.md)
 | sqlapp DesktopのGradleプロジェクト支援の計画を確認する | [デスクトップのプロジェクト支援](desktop-project-support-spec.md) |
 | Windows、macOS、Linux向けデスクトップ配布の提案を確認する | [デスクトップ配布](desktop-distribution-spec.md) |
 | sqlapp-jdbcによるCSV・TSVファイル取り込みの設計を確認する | [sqlapp-jdbcのファイル取り込み](sqlapp-jdbc-file-import.md) |
-| テストデータの投入と期待データとの比較の提案を確認する（段階1と2を実装済み） | [sqlapp-dbtestの仕様](sqlapp-dbtest-spec.md) |
+| テストデータの投入と期待データとの比較の提案を確認する（段階1から3を実装済み） | [sqlapp-dbtestの仕様](sqlapp-dbtest-spec.md) |
 | 後続強化の優先順位、Schemaチェック、Export契約を確認する | [sqlapp-jdbcの後続強化](sqlapp-jdbc-enhancements.md) |
 | Beanの構造宣言、監査アノテーション、CREATE/ALTER連携を確認する | [Bean宣言と監査値](sqlapp-jdbc-bean-declarations.md) |
 | `merge()` からの生成値返却のDialect対応と設計を確認する | [`merge()` からの生成値の返却](sqlapp-jdbc-merge-generated-values.md) |

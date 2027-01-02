@@ -5,8 +5,9 @@ import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
-import java.util.List;
+import java.time.Clock;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.function.Function;
@@ -78,7 +79,7 @@ public final class DbTestExtension implements BeforeTestExecutionCallback, After
 	}
 
 	private static DbTest dbTest(final ExtensionContext context, final String name, final Class<?> base) {
-		return DbTest.of(dataSource(context, name)).relativeTo(base);
+		return DbTest.of(dataSource(context, name)).relativeTo(base).withClock(() -> clock(context));
 	}
 
 	private static DataSource dataSource(final ExtensionContext context, final String name) {
@@ -92,26 +93,7 @@ public final class DbTestExtension implements BeforeTestExecutionCallback, After
 	}
 
 	private static DataSource fromFields(final ExtensionContext context, final String name) {
-		final List<String> names = new ArrayList<>();
-		final List<DataSource> found = new ArrayList<>();
-		// The innermost instance comes last; an outer one is used only without a match there.
-		for (final Object instance : context.getRequiredTestInstances().getAllInstances().reversed()) {
-			for (final Field field : ReflectionSupport.findFields(instance.getClass(),
-					field -> DataSource.class.isAssignableFrom(field.getType()),
-					HierarchyTraversalMode.BOTTOM_UP)) {
-				if (!name.isEmpty() && !name.equals(field.getName())) {
-					continue;
-				}
-				final DataSource value = read(field, instance);
-				if (value != null && found.stream().noneMatch(other -> other == value)) {
-					found.add(value);
-					names.add(field.getName());
-				}
-			}
-			if (!found.isEmpty()) {
-				break;
-			}
-		}
+		final Map<String, DataSource> found = fields(context, DataSource.class, name);
 		final String testClass = context.getRequiredTestClass().getName();
 		if (found.isEmpty()) {
 			throw new DbTestException(name.isEmpty()
@@ -121,15 +103,47 @@ public final class DbTestExtension implements BeforeTestExecutionCallback, After
 					: "No DataSource field " + name + " with a value in " + testClass);
 		}
 		if (found.size() > 1) {
-			throw new DbTestException("Several DataSource fields in " + testClass + ": " + names
+			throw new DbTestException("Several DataSource fields in " + testClass + ": " + found.keySet()
 					+ "; choose one with the dataSource attribute of the annotation");
 		}
-		return found.getFirst();
+		return found.values().iterator().next();
 	}
 
-	private static DataSource read(final Field field, final Object instance) {
+	/** The clock in a field of the test class, or the system clock. */
+	private static Clock clock(final ExtensionContext context) {
+		final Map<String, Clock> found = fields(context, Clock.class, "");
+		if (found.size() > 1) {
+			throw new DbTestException("Several Clock fields in " + context.getRequiredTestClass().getName() + ": "
+					+ found.keySet() + "; use DbTest.withClock instead of the annotation");
+		}
+		return found.isEmpty() ? Clock.systemDefaultZone() : found.values().iterator().next();
+	}
+
+	/** The different values of the fields of a type, by field name. */
+	private static <T> Map<String, T> fields(final ExtensionContext context, final Class<T> type, final String name) {
+		final Map<String, T> found = new LinkedHashMap<>();
+		// The innermost instance comes last; an outer one is used only without a match there.
+		for (final Object instance : context.getRequiredTestInstances().getAllInstances().reversed()) {
+			for (final Field field : ReflectionSupport.findFields(instance.getClass(),
+					field -> type.isAssignableFrom(field.getType()), HierarchyTraversalMode.BOTTOM_UP)) {
+				if (!name.isEmpty() && !name.equals(field.getName())) {
+					continue;
+				}
+				final T value = type.cast(read(field, instance));
+				if (value != null && found.values().stream().noneMatch(other -> other == value)) {
+					found.putIfAbsent(field.getName(), value);
+				}
+			}
+			if (!found.isEmpty()) {
+				break;
+			}
+		}
+		return found;
+	}
+
+	private static Object read(final Field field, final Object instance) {
 		final Function<Object, Object> reader = target -> ReflectionSupport.tryToReadFieldValue(field, target)
-				.getOrThrow(e -> new DbTestException("Cannot read the DataSource field " + field.getName(), e));
-		return (DataSource) reader.apply(Modifier.isStatic(field.getModifiers()) ? null : instance);
+				.getOrThrow(e -> new DbTestException("Cannot read the field " + field.getName(), e));
+		return reader.apply(Modifier.isStatic(field.getModifiers()) ? null : instance);
 	}
 }

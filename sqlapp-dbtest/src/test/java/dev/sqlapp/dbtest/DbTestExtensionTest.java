@@ -6,6 +6,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.platform.engine.discovery.DiscoverySelectors.selectClass;
 
 import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import javax.sql.DataSource;
@@ -60,6 +63,23 @@ class DbTestExtensionTest {
 		@Test
 		@ExpectedDataSet("users.yml")
 		void usesTheEnclosingClass() {
+		}
+	}
+
+	@Nested
+	class WithAClock {
+		final Clock clock = Clock.fixed(Instant.parse("2026-01-02T03:04:05Z"), ZoneOffset.UTC);
+
+		@Test
+		@DataSet("clock.yml")
+		@ExpectedDataSet("clock.yml")
+		void takesTheTimeFromTheField() throws SQLException {
+			try (var connection = DATA_SOURCE.getConnection();
+					var statement = connection.createStatement();
+					var rows = statement.executeQuery("SELECT name FROM users")) {
+				rows.next();
+				assertEquals("2026-01-02", rows.getString(1));
+			}
 		}
 	}
 

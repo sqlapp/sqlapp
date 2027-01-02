@@ -22,7 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 public @interface DataSet {
 
 	/**
-	 * YAML or JSON files on the classpath, looked up relative to the test class and
+	 * YAML, JSON, CSV or Excel files on the classpath, looked up relative to the test class and
 	 * then from the root. Several files are merged before anything runs.
 	 */
 	String[] value();

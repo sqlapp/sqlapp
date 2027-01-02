@@ -25,7 +25,7 @@
   "docs/data/text-file-io.md": "e40f9473ba712d06931833e911cc147231ce987943c7962c5b3d2148bc5bf6cb",
   "docs/development/architecture.md": "cadccfea668c16b7811be3ed3b812be4225cff300e1caa7126d7271ff8c8c88c",
   "docs/development/build-and-test.md": "a26ee345514d7127936421a0bc44f14174845b1d21b79834665ae0f2f4e8d0d3",
-  "docs/development/README.md": "ab63a85671f2c03c3185b6b8e757504dc0a9bd7f79be4a09af6675deed8b158e",
+  "docs/development/README.md": "cf4df41e41833cf67f087ced701a5173889fd5d2ae391b1df834c3e6118957f3",
   "docs/development/roadmap.md": "fca5f5d5ef4c6784007e43093527ea492cebe1b0e2bf4ba3dde27c29f91e4ee6",
   "docs/examples/direct-transfer/README.md": "a9811ab4c15fd98d2746bbd13afa8d59dfe50968ef39e8c55e2c5c20f8189592",
   "docs/examples/file-transfer/README.md": "2ec53e07f108ccd58a334fea08a044f0935780a20f1a60f59eeec8b405ffa4bd",
@@ -110,5 +110,5 @@
   "docs/development/slow-query-report.md": "57ff09763f7d70d84104be0f9e2472728715c6b6eb678ce9d99b3ded7310ed88",
   "docs/gradle-plugin/statistics-maintenance.md": "8da774d93b56c4a7c4d780838d2e012888413efd48a50cd1f849bac3b482e2a5",
   "docs/data/realistic-test-data.md": "a58786c44830474b0ef21eef121edb34b2ddf4c0d49991508632bbd99d11699d",
-  "docs/data/database-tests.md": "1c5f8eb6abf17fe1a4bcc75391d8ac200237d65c8ae0bc75362fa01900b924ec"
+  "docs/data/database-tests.md": "d1fd596637a8ca7576b2e4fc49ba49ee8ffe2a11d8f1e797490b740a9e74b359"
 }

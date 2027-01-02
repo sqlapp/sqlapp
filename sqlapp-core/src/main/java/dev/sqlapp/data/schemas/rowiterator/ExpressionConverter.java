@@ -22,6 +22,7 @@ package dev.sqlapp.data.schemas.rowiterator;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.Objects;
 
 import dev.sqlapp.util.eval.mvel.CachedMvelEvaluator;
 import dev.sqlapp.util.eval.mvel.MvelUtils;
@@ -34,6 +35,18 @@ public class ExpressionConverter {
 	private boolean placeholders;
 
 	private File fileDirectory = null;
+
+	public ExpressionConverter() {
+		this(new CachedMvelEvaluator());
+	}
+
+	/**
+	 * @param evaluator evaluates the expressions, for example with functions of its
+	 *                  own
+	 */
+	public ExpressionConverter(final CachedMvelEvaluator evaluator) {
+		this.cachedMvelEvaluator = Objects.requireNonNull(evaluator, "evaluator");
+	}
 
 	/**
 	 * @return the placeholderPrefix
@@ -109,7 +122,7 @@ public class ExpressionConverter {
 		}
 	}
 
-	private CachedMvelEvaluator cachedMvelEvaluator = new CachedMvelEvaluator();
+	private final CachedMvelEvaluator cachedMvelEvaluator;
 
 	private Object convertInternal(Object value, Object context) throws IOException {
 		if (value == null) {

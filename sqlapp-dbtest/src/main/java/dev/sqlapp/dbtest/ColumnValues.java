@@ -10,12 +10,17 @@ import java.sql.Clob;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLXML;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.OffsetTime;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.Temporal;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -23,7 +28,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
 import dev.sqlapp.data.converter.Converters;
@@ -33,6 +40,7 @@ import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.db.datatype.PrecisionProperties;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.StreamWriteFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -43,7 +51,8 @@ import tools.jackson.databind.json.JsonMapper;
 final class ColumnValues {
 
 	private static final JsonMapper JSON = JsonMapper.builder()
-			.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
+			.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+			.enable(StreamWriteFeature.WRITE_BIGDECIMAL_AS_PLAIN).build();
 
 	private static final Pattern UUID_TEXT = Pattern
 			.compile("[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
@@ -129,8 +138,11 @@ final class ColumnValues {
 		if (value == null) {
 			return null;
 		}
+		if (value instanceof ValueMatcher) {
+			throw new IllegalArgumentException("a condition can be used only in expected data");
+		}
 		if (kind == Kind.ARRAY) {
-			return value instanceof final List<?> list ? list.toArray() : value;
+			return list(value) instanceof final List<?> list ? list.toArray() : value;
 		}
 		if (value instanceof Map<?, ?> || value instanceof List<?>) {
 			if (kind != Kind.JSON && kind != Kind.TEXT) {
@@ -142,6 +154,23 @@ final class ColumnValues {
 		case NUMBER, FLOAT, DOUBLE -> value instanceof final Boolean bool ? (bool ? 1 : 0) : value;
 		case BINARY -> bytes(value);
 		case TEXT, FIXED_TEXT, JSON -> text(value);
+		default -> local(value);
+		};
+	}
+
+	/** CSV and Excel files hold an array as JSON text. */
+	private static Object list(final Object value) {
+		return value instanceof final String text && text.stripLeading().startsWith("[") ? parse(text) : value;
+	}
+
+	/** A column without a zone holds the local value of a time with a zone, in that zone. */
+	private Object local(final Object value) {
+		if (kind != Kind.DATE && kind != Kind.TIME && kind != Kind.TIMESTAMP) {
+			return value;
+		}
+		return switch (value) {
+		case final OffsetDateTime time -> time.toLocalDateTime();
+		case final ZonedDateTime time -> time.toLocalDateTime();
 		default -> value;
 		};
 	}
@@ -177,6 +206,9 @@ final class ColumnValues {
 
 	/** The comparable form of a value from a file. Fails when the column cannot hold it. */
 	Object expected(final Object value) {
+		if (value instanceof final ValueMatcher matcher) {
+			return check(matcher);
+		}
 		if (value == null || emptyIsNull && "".equals(value)) {
 			return null;
 		}
@@ -194,7 +226,7 @@ final class ColumnValues {
 		case TIME, TIMESTAMP, TIME_ZONED, TIMESTAMP_ZONED -> temporal(value, true);
 		case JSON -> new Json(json(parse(text(value))));
 		case BINARY -> new Binary(HexFormat.of().formatHex(bytes(value)));
-		case ARRAY -> array(value, true);
+		case ARRAY -> array(list(value), true);
 		default -> comparable(value);
 		};
 	}
@@ -228,6 +260,99 @@ final class ColumnValues {
 		case BINARY -> new Binary(HexFormat.of().formatHex(value instanceof final byte[] bytes ? bytes : bytes(value)));
 		case ARRAY -> array(value, false);
 		default -> comparable(value);
+		};
+	}
+
+	/** An expected form that accepts more than one value. */
+	record Check(ValueMatcher matcher, Predicate<Object> test) {
+		@Override
+		public String toString() {
+			return matcher.toString();
+		}
+	}
+
+	/** Compares the results of {@link #expected} and {@link #actual}. */
+	static boolean equal(final Object expected, final Object actual) {
+		return expected instanceof final Check check ? check.test().test(actual) : Objects.equals(expected, actual);
+	}
+
+	private Check check(final ValueMatcher matcher) {
+		return new Check(matcher, switch (matcher) {
+		case ValueMatcher.NotNull notNull -> Objects::nonNull;
+		case final ValueMatcher.Matches matches -> actual -> actual != null && matches.pattern()
+				.matcher(actual instanceof final BigDecimal number ? number.toPlainString() : actual.toString()).matches();
+		case final ValueMatcher.Near near -> near(near);
+		case final ValueMatcher.Condition condition -> actual -> condition.test(plain(actual));
+		});
+	}
+
+	private Predicate<Object> near(final ValueMatcher.Near near) {
+		switch (kind) {
+		case NUMBER, FLOAT, DOUBLE -> {
+			final BigDecimal center = number(near.value());
+			final BigDecimal tolerance = Matchers.number(near.tolerance());
+			return actual -> actual != null && isFinite(actual)
+					&& number(actual).subtract(center).abs().compareTo(tolerance) <= 0;
+		}
+		case DATE, TIME, TIMESTAMP, TIME_ZONED, TIMESTAMP_ZONED -> {
+			final Temporal center = dayStart(temporal(near.value(), false));
+			final Duration tolerance = Matchers.duration(near.tolerance());
+			return actual -> actual != null
+					&& Duration.between(center, dayStart(actual)).abs().compareTo(tolerance) <= 0;
+		}
+		default -> throw new IllegalArgumentException("near needs a number, date or time column");
+		}
+	}
+
+	private static boolean isFinite(final Object value) {
+		return !(value instanceof Float || value instanceof Double) || Double.isFinite(((Number) value).doubleValue());
+	}
+
+	private static Temporal dayStart(final Object value) {
+		return value instanceof final LocalDate date ? date.atStartOfDay() : (Temporal) value;
+	}
+
+	/** What a condition sees instead of the internal forms. */
+	private static Object plain(final Object actual) {
+		return switch (actual) {
+		case null -> null;
+		case final Json json -> json.value();
+		case final Binary binary -> HexFormat.of().parseHex(binary.hex());
+		default -> actual;
+		};
+	}
+
+	// ---- writing
+
+	/** The value of a data set file for a value read with {@link #read}: one that JSON can hold. */
+	Object toFile(final Object value) {
+		final Object written = written(actual(value, null));
+		return written instanceof final String text ? Expressions.literal(text) : written;
+	}
+
+	private static Object written(final Object value) {
+		return switch (value) {
+		case null -> null;
+		case final Json json -> json.value() instanceof Map<?, ?> || json.value() instanceof List<?> ? json.value()
+				: json.toString();
+		case final Binary binary -> Base64.getEncoder().encodeToString(HexFormat.of().parseHex(binary.hex()));
+		case final List<?> list -> {
+			final List<Object> result = new ArrayList<>();
+			list.forEach(element -> result.add(written(element)));
+			yield result;
+		}
+		case final Number number -> {
+			if (!isFinite(number)) {
+				throw new IllegalArgumentException("a data set cannot hold this number");
+			}
+			yield number(number);
+		}
+		case final LocalTime time -> DateTimeFormatter.ISO_LOCAL_TIME.format(time);
+		case final LocalDateTime time -> DateTimeFormatter.ISO_LOCAL_DATE_TIME.format(time);
+		case final OffsetTime time -> DateTimeFormatter.ISO_OFFSET_TIME.format(time);
+		case final Instant time -> DateTimeFormatter.ISO_INSTANT.format(time);
+		case final Boolean bool -> bool;
+		default -> value.toString();
 		};
 	}
 
@@ -333,7 +458,8 @@ final class ColumnValues {
 		return number;
 	}
 
-	private Object exactDate(final Object value) {
+	private Object exactDate(final Object source) {
+		final Object value = local(source);
 		if (!(value instanceof LocalDate)) {
 			LocalDateTime time = null;
 			try {
@@ -348,7 +474,8 @@ final class ColumnValues {
 		return temporal(value, true);
 	}
 
-	private Object temporal(final Object value, final boolean round) {
+	private Object temporal(final Object source, final boolean round) {
+		final Object value = local(source);
 		final Converters converters = Converters.standard();
 		final Object result = switch (kind) {
 		case DATE -> converters.convertObject(value, LocalDate.class);
@@ -427,6 +554,10 @@ final class ColumnValues {
 		final Column unit = column.clone();
 		unit.setArrayDimension(0);
 		return new ColumnValues(dialect, unit);
+	}
+
+	static String jsonText(final Object value) {
+		return JSON.writeValueAsString(value);
 	}
 
 	private static Object parse(final String text) {

@@ -23,7 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 public @interface ExpectedDataSet {
 
 	/**
-	 * YAML or JSON files on the classpath, looked up relative to the test class and
+	 * YAML, JSON, CSV or Excel files on the classpath, looked up relative to the test class and
 	 * then from the root. Tables and columns that they do not name are not compared.
 	 */
 	String[] value();

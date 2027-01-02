@@ -7,9 +7,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Comparator;
 import java.util.Locale;
 
 import javax.sql.DataSource;
@@ -117,7 +122,7 @@ class DbTestDockerTest {
 			}
 		}
 		final DbTest db = files(DbTest.of(source));
-		assertAll(() -> loadAndCompare(source, db), () -> failuresLeaveNoChange(source, db),
+		assertAll(() -> loadAndCompare(source, db), () -> writeAndLoad(db), () -> failuresLeaveNoChange(source, db),
 				() -> borrowed(source, skipsCounter), () -> joined(source), () -> {
 					if (always != null) {
 						generatedAlways(source, db, acceptsAlwaysKey);
@@ -141,6 +146,38 @@ class DbTestDockerTest {
 		final String reference = assertThrows(DbTestException.class, () -> db.load("parent-only.yml")).getMessage();
 		assertTrue(reference.toLowerCase(Locale.ROOT).contains("dbt_child: []"), reference);
 		db.assertMatches("expected.yml");
+	}
+
+	/** Writes the tables in each format and loads them again. */
+	private static void writeAndLoad(final DbTest db) throws Exception {
+		db.load("load.yml");
+		db.assertMatches("matchers.yml");
+		final Path directory = Files.createTempDirectory("dbtest");
+		final Thread thread = Thread.currentThread();
+		final ClassLoader previous = thread.getContextClassLoader();
+		try (URLClassLoader loader = new URLClassLoader(new URL[] { directory.toUri().toURL() }, previous)) {
+			thread.setContextClassLoader(loader);
+			for (final String[] names : new String[][] { { "all.yml" }, { "all.json" }, { "all.xlsx" },
+					{ "dbt_parent.csv", "dbt_child.csv" } }) {
+				if (names.length == 1) {
+					db.write(directory.resolve(names[0]), "dbt_parent", "dbt_child");
+				} else {
+					db.write(directory.resolve(names[0]), "dbt_parent");
+					db.write(directory.resolve(names[1]), "dbt_child");
+				}
+				db.load("cleared.yml");
+				db.load(names);
+				db.assertMatches("expected.yml");
+				db.assertMatches(names);
+			}
+		} finally {
+			thread.setContextClassLoader(previous);
+			try (var files = Files.walk(directory)) {
+				for (final Path file : files.sorted(Comparator.reverseOrder()).toList()) {
+					Files.delete(file);
+				}
+			}
+		}
 	}
 
 	private static void failuresLeaveNoChange(final DataSource source, final DbTest db) throws Exception {

@@ -61,6 +61,14 @@ public class MvelCompiledEvaluator extends AbstractEvaluator {
 		return parserContext;
 	}
 
+	/**
+	 * Returns the variables that the expression reads but does not assign itself.
+	 * Imported functions and classes are not included.
+	 */
+	public Set<String> getInputNames() {
+		return inputNames;
+	}
+
 	public MvelCompiledEvaluator(String expression, ParserContext parserContext) {
 		super(expression);
 		this.parserContext = parserContext;

@@ -6,21 +6,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.net.URISyntaxException;
 import java.net.URL;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-
-import dev.sqlapp.data.parameter.ParametersContext;
-import dev.sqlapp.data.schemas.rowiterator.ExpressionConverter;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.StreamReadFeature;
-import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
-import tools.jackson.dataformat.yaml.YAMLMapper;
+import java.util.function.Supplier;
 
 /**
  * The content of one file, before it is matched with the database.
@@ -31,48 +23,40 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  */
 record DataSetFile(String name, Map<String, List<Map<String, Object>>> tables) {
 
-	private static final ObjectMapper YAML = YAMLMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-			.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
-
-	private static final ObjectMapper JSON = JsonMapper.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
-			.enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
-
-	static List<DataSetFile> read(final Class<?> base, final String... names) {
+	static List<DataSetFile> read(final Class<?> base, final Supplier<Clock> clocks, final String... names) {
 		Objects.requireNonNull(names, "files");
 		if (names.length == 0) {
 			throw new DataSetException("No data set file is given");
 		}
+		final Expressions expressions = new Expressions(clocks);
 		final List<DataSetFile> files = new ArrayList<>();
 		for (final String name : names) {
-			files.add(read(base, name));
+			files.add(read(base, expressions, name));
 		}
 		return files;
 	}
 
-	private static DataSetFile read(final Class<?> base, final String name) {
-		final ObjectMapper mapper = mapper(name);
+	private static DataSetFile read(final Class<?> base, final Expressions expressions, final String name) {
+		final DataSetFormat format = DataSetFormat.of(name);
 		final URL url = find(base, name);
 		final Object root;
 		try (InputStream in = url.openStream()) {
-			root = mapper.readValue(in, Object.class);
-		} catch (final IOException | JacksonException e) {
+			root = format.read(name, in);
+		} catch (final IOException | RuntimeException e) {
 			throw new DataSetException("Cannot read data set " + name + ": " + e.getMessage(), e);
 		}
 		if (!(root instanceof final Map<?, ?> tables) || tables.isEmpty()) {
 			throw new DataSetException("Data set " + name + " must map table names to lists of rows");
 		}
-		final ExpressionConverter expressions = new ExpressionConverter();
-		expressions.setPlaceholders(true);
-		expressions.setFileDirectory(directory(url));
-		final ParametersContext context = new ParametersContext();
+		final File directory = directory(url);
 		final Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
 		tables.forEach((table, rows) -> result.put(String.valueOf(table),
-				rows(name, String.valueOf(table), rows, expressions, context)));
+				rows(name, String.valueOf(table), rows, expressions, directory)));
 		return new DataSetFile(name, result);
 	}
 
 	private static List<Map<String, Object>> rows(final String file, final String table, final Object value,
-			final ExpressionConverter expressions, final ParametersContext context) {
+			final Expressions expressions, final File directory) {
 		if (!(value instanceof final List<?> list)) {
 			throw new DataSetException("Table " + table + " in " + file
 					+ " must be a list of rows; write [] for a table without rows");
@@ -87,7 +71,7 @@ record DataSetFile(String name, Map<String, List<Map<String, Object>>> tables) {
 			for (final Map.Entry<?, ?> entry : source.entrySet()) {
 				final String column = String.valueOf(entry.getKey());
 				try {
-					row.put(column, expressions.convert(entry.getValue(), context));
+					row.put(column, expressions.evaluate(entry.getValue(), directory));
 				} catch (final IOException | RuntimeException e) {
 					throw new DataSetException(
 							"Cannot evaluate " + location + "." + column + ": " + entry.getValue() + ": " + e.getMessage(),
@@ -101,17 +85,6 @@ record DataSetFile(String name, Map<String, List<Map<String, Object>>> tables) {
 
 	static String location(final String file, final String table, final int index) {
 		return file + ": " + table + "[" + index + "]";
-	}
-
-	private static ObjectMapper mapper(final String name) {
-		final String lower = Objects.requireNonNull(name, "file").toLowerCase(Locale.ROOT);
-		if (lower.endsWith(".yml") || lower.endsWith(".yaml")) {
-			return YAML;
-		}
-		if (lower.endsWith(".json")) {
-			return JSON;
-		}
-		throw new DataSetException("Data set " + name + " must be a .yml, .yaml or .json file");
 	}
 
 	private static URL find(final Class<?> base, final String name) {

@@ -2,8 +2,8 @@
 
 [Development index](README.md) · [Design principles](design-principles.md)
 
-Status: approved (2027-01-02); stages 1 and 2 are implemented, see the
-[user guide](../data/database-tests.md). Stage 3 is not started, and names in it are proposals.
+Status: approved (2027-01-02); stages 1 to 3 are implemented, see the
+[user guide](../data/database-tests.md).
 
 ## Goal
 
@@ -49,7 +49,7 @@ users:
 orders: []
 ```
 
-Stage 1 reads YAML and JSON. A file name is resolved from the classpath, first relative to
+Files are YAML, JSON, [CSV or Excel](#csv-and-excel). A file name is resolved from the classpath, first relative to
 the test class and then from the root.
 
 - A table or column name is resolved against the database, qualified with the schema when
@@ -240,6 +240,50 @@ An expected value that cannot be converted to the column type without loss is an
 the data set, not a difference. The rounding of `DATETIME` in SQL Server to 1/300 second is
 not modeled; leave such a column out or load a value that it holds exactly.
 
+### Matchers
+
+An expected value can be a condition, written as an expression:
+
+- The functions `notNull()`, `matches(regex)` and `near(value, tolerance)` of `Matchers` are
+  imported into the expressions. A tolerance for a date or time is a duration.
+- An expression that reads the variable `value` is a condition. It is recognized by the variables
+  that MVEL reports for the compiled expression, so it needs no function around it. It sees the
+  comparable form of the actual value, with plain types. A condition that fails on `NULL` does not
+  match; a failure for another value is an error in the data set.
+- A name that is neither `now`, `today` nor `value` is an error. The evaluator alone would return
+  `null` for it.
+- Rows are matched by key only when all key values are exact.
+- A matcher stands for a whole column value. In a file that is loaded it is an error.
+
+### Clock
+
+`now` and `today` come from one `java.time.Clock`, which is read once per call: by default the
+system clock, otherwise the one of `DbTest.withClock` or of the only `Clock` field of the test
+class. Several fields are an error only when an expression needs the time. A column without a zone
+takes the local value of `now`, as `LocalDateTime.now(clock)` in the application does.
+
+## CSV and Excel
+
+- A CSV file is one table with the name of the file, an Excel sheet one with the name of the
+  sheet. A file or sheet without rows is a table without rows, so an unnamed extra sheet is
+  reported as an unknown table instead of being ignored.
+- An empty cell is `NULL`, because both formats lose the difference between absent and empty.
+  Quoted `""` in CSV is an empty text, as in PostgreSQL.
+- A CSV record with more or fewer values than the first line is an error.
+- `WorkbookSheets` in `sqlapp-core` reads and writes all sheets, without Apache POI types. The row
+  iterators still read the first sheet only.
+
+## Writing a data set
+
+`DbTest.write(file, tables)` writes what the same class reads back to equal rows:
+
+- Computed columns are left out. A text that looks like an expression is written as one that
+  returns it.
+- A number that a cell would round is written as text. Names and values that the format cannot
+  hold are errors, and an existing file is replaced only after all rows were converted.
+- It only reads the database, so the allowed hosts are not checked.
+- There is no annotation and no filter for rows.
+
 ## Java API
 
 ```java
@@ -335,7 +379,7 @@ depend on each other, and `sqlapp-dbtest` does not know entity mappings.
 - **Version and audit columns are not filled in.** A `NOT NULL` column without a database
   default, such as one mapped with `@DbVersion`, must be in the file when loading. When
   comparing, leave out the key to ignore the column.
-- **Time and actor.** The fixed clock of stage 3 is a `java.time.Clock`, so a test can give
+- **Time and actor.** The [clock](#clock) is a `java.time.Clock`, so a test can give
   the same object to `SqlappJdbcClient.Builder.auditClock`. The actor is fixed with
   `auditActorProvider`.
 - **Transactions.** With Spring both use the connection of the current transaction. Entity
@@ -383,9 +427,7 @@ error. The first source that is present is used:
 | 2 | Spring: shared transaction, `DataSource` lookup, JPA `flush()` and `clear()` |
 | 3 | Matchers (not null, pattern, tolerance, MVEL condition), fixed clock, CSV and Excel, writing a data set from the database |
 
-Stage 2 follows directly after stage 1, because Spring applications are the main use. The
-Excel readers of `sqlapp-core` read the first sheet only, so one sheet per table needs a
-change there.
+Stage 2 follows directly after stage 1, because Spring applications are the main use.
 
 ### Later work
 
@@ -413,7 +455,7 @@ The rest only after a concrete request:
 - moving `MigrationTransformationTestRunner` to this comparison. It exists in
   `sqlapp-command` and compares values as text, so `100.0` and `100` differ there.
 
-## Acceptance of stages 1 and 2
+## Acceptance
 
 - H2 in ordinary tests; PostgreSQL, MySQL, Oracle and SQL Server in the Docker tests of
   `sqlapp-core-dialect-test`.
@@ -444,6 +486,10 @@ The rest only after a concrete request:
   with the loaded values.
 - Spring with `sqlapp-jdbc` entities as a test dependency: loading, an entity write and
   comparing share one transaction, and a rollback removes all of it.
+- Every matcher on `NULL` and on each kind of column, and a fixed clock whose zone differs from
+  the one of the computer.
+- A table with every kind of column is equal after writing and loading it in each format, also
+  with texts that YAML, CSV or an expression could change.
 - The runtime classpath of `sqlapp-dbtest` has no `sqlapp-jdbc`, `sqlapp-command` or JUnit.
 
 The new modules also need entries in `settings.gradle`, `sqlapp-bom` and

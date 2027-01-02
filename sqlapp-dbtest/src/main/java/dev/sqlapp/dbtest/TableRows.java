@@ -2,7 +2,9 @@
 package dev.sqlapp.dbtest;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -15,6 +17,7 @@ import java.util.Set;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
+import dev.sqlapp.data.schemas.UniqueConstraint;
 
 /**
  * The rows of one table from all files.
@@ -33,6 +36,49 @@ record TableRows(Table table, List<DataRow> rows) {
 
 	static String displayName(final Table table) {
 		return table.getSchemaName() == null ? table.getName() : table.getSchemaName() + "." + table.getName();
+	}
+
+	/** The database gives the value; an INSERT cannot name the column. */
+	static boolean isComputed(final Column column) {
+		return column.isHidden() || column.getFormula() != null && !column.getFormula().isEmpty();
+	}
+
+	static List<String> primaryKey(final Table table) {
+		final UniqueConstraint primaryKey = table.getConstraints().getPrimaryKeyConstraint();
+		return primaryKey == null ? List.of() : primaryKey.getColumns().stream().map(column -> column.getName()).toList();
+	}
+
+	/** Reads the given columns of all rows, as {@link ColumnValues#read} returns them. */
+	static List<Map<String, Object>> read(final Connection connection, final Dialect dialect, final Table table,
+			final Map<String, ColumnValues> columns, final boolean ordered) throws SQLException {
+		final var sql = dialect.createSqlBuilder();
+		sql._add("SELECT ");
+		String separator = "";
+		for (final String name : columns.keySet()) {
+			sql._add(separator).name(table.getColumns().get(name));
+			separator = ", ";
+		}
+		sql._add(" FROM ").name(table, true);
+		if (ordered) {
+			separator = " ORDER BY ";
+			for (final String name : primaryKey(table)) {
+				sql._add(separator).name(table.getColumns().get(name));
+				separator = ", ";
+			}
+		}
+		final List<Map<String, Object>> rows = new ArrayList<>();
+		try (Statement statement = connection.createStatement();
+				ResultSet result = statement.executeQuery(sql.toString())) {
+			while (result.next()) {
+				final Map<String, Object> row = new HashMap<>();
+				int index = 0;
+				for (final Map.Entry<String, ColumnValues> column : columns.entrySet()) {
+					row.put(column.getKey(), column.getValue().read(result, ++index));
+				}
+				rows.add(row);
+			}
+		}
+		return rows;
 	}
 
 	static List<TableRows> resolve(final List<DataSetFile> files, final MetadataCache metadata,
