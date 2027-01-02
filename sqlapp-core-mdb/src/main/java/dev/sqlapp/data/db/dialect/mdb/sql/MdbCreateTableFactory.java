@@ -5,8 +5,11 @@
  */
 package dev.sqlapp.data.db.dialect.mdb.sql;
 
+import java.util.List;
+
 import dev.sqlapp.data.db.dialect.mdb.util.MdbSqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractCreateTableFactory;
+import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Table;
 import dev.sqlapp.data.schemas.UniqueConstraint;
@@ -19,6 +22,19 @@ public class MdbCreateTableFactory extends AbstractCreateTableFactory<MdbSqlBuil
 		super.addColumnDefinition(column, builder);
 		if (isInlineAutoNumberPrimaryKey(column)) {
 			builder.space().primaryKey();
+		}
+	}
+
+	@Override
+	protected void addCheckConstraintDefinitions(final Table table, final MdbSqlBuilder builder) {
+		// Written by addOtherDefinitions.
+	}
+
+	@Override
+	protected void addOtherDefinitions(final Table table, final List<SqlOperation> result) {
+		final SqlOperation rules = MdbValidationRules.operation(null, table);
+		if (rules != null) {
+			result.add(rules);
 		}
 	}
 

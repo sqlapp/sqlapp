@@ -131,6 +131,24 @@ public final class MdbFileLoader {
 		return schema;
 	}
 
+	/** The saved SELECT and UNION queries of an open file as views. */
+	public static List<Table> views(final Database database) throws IOException {
+		final Schema schema = new Schema("");
+		loadQueries(database.getQueries(), schema);
+		return schema.getViews().stream().map(Table::clone).toList();
+	}
+
+	/** Reads what belongs to the table itself: its description and validation rule. */
+	public static void readTableProperties(final Table table, final io.github.spannm.jackcess.Table source)
+			throws IOException {
+		final PropertyMap properties = source.getProperties();
+		table.setRemarks(toString(properties.getValue(PropertyMap.DESCRIPTION_PROP)));
+		final String validationRule = toString(properties.getValue(PropertyMap.VALIDATION_RULE_PROP));
+		if (validationRule != null) {
+			table.getConstraints().addCheckConstraint(null, validationRule);
+		}
+	}
+
 	static void loadQueries(final Iterable<Query> queries, final Schema schema) {
 		for (final Query query : queries) {
 			if (query.isHidden() || (query.getType() != Query.Type.SELECT && query.getType() != Query.Type.UNION)) {
@@ -178,12 +196,7 @@ public final class MdbFileLoader {
 		if (source.getUpdatedDate() != null) {
 			table.setLastAlteredAt(source.getUpdatedDate());
 		}
-		final PropertyMap tableProperties = source.getProperties();
-		table.setRemarks(toString(tableProperties.getValue(PropertyMap.DESCRIPTION_PROP)));
-		final String validationRule = toString(tableProperties.getValue(PropertyMap.VALIDATION_RULE_PROP));
-		if (validationRule != null) {
-			table.getConstraints().addCheckConstraint(null, validationRule);
-		}
+		readTableProperties(table, source);
 		for (final io.github.spannm.jackcess.Column sourceColumn : source.getColumns()) {
 			final Column column = MdbColumnSupport.read(sourceColumn);
 			table.getColumns().add(column);

@@ -28,6 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 import dev.sqlapp.data.db.datatype.DataType;
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.sql.SqlOperation;
+import dev.sqlapp.data.db.sql.ConnectionSqlExecutor;
 import dev.sqlapp.data.db.sql.SqlType;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.CascadeRule;
@@ -419,9 +420,8 @@ class MdbSqlIntegrationTest {
 			final View view = new View("CHILD VIEW");
 			view.setDialect(dialect);
 			view.setStatement("SELECT ID, PARENT_ID FROM [CHILD TABLE]");
-			final UnsupportedOperationException viewError = assertThrows(UnsupportedOperationException.class,
-					() -> dialect.createSqlFactoryRegistry().createSql(view, SqlType.CREATE));
-			assertTrue(viewError.getMessage().contains("UCanAccess does not support CREATE or DROP VIEW"));
+			new ConnectionSqlExecutor(connection)
+					.execute(dialect.createSqlFactoryRegistry().createSql(view, SqlType.CREATE));
 
 			final UnsupportedOperationException indexError = assertThrows(UnsupportedOperationException.class,
 					() -> dialect.createSqlFactoryRegistry().createSql(index, SqlType.DROP));
@@ -436,6 +436,7 @@ class MdbSqlIntegrationTest {
 		}
 		final var persistedRows = MdbFileLoader.loadTable(database, "CHILD TABLE").getRows().iterator();
 		assertFalse(persistedRows.hasNext());
+		assertNotNull(MdbFileLoader.loadSchema(database).getViews().get("CHILD VIEW"));
 	}
 
 	@Test

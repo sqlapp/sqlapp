@@ -63,7 +63,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
 | SQLite | 22 | 0 | 0 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
-| Access (MDB) | 8 | 2 | 0 | 40 | 0 |
+| Access (MDB) | 10 | 0 | 0 | 40 | 0 |
 
 ## テーブルと制約 {#tables-and-constraints}
 
@@ -101,7 +101,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | SQLite | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | DuckDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
-| Access (MDB) | OK | OK | OK | OK | OK | Partial | N/A | N/A | N/A |
+| Access (MDB) | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
 
 HiRDB の PK / UNIQUE が `Partial` なのは、汎用の `UNIQUE` 表制約が DB にないためです。主キー、ユニーク索引、クラスタキーには対応しています。Dr.Sum はキーを `NOT NULL UNIQUE` または `COMPOUND KEY` に変換します。ClickHouse には強制される主キーがなく、ソートキーは別にモデル化しています。HiRDB の CHECK と外部キー、SQLite の外部キーは `CREATE TABLE` の中でだけ生成します。YugabyteDB は PostgreSQL の `EXCLUDE` 用コードを継承していますが、製品側がこの制約を拒否します。
 
@@ -143,7 +143,7 @@ Db2 for i 7.4–7.6 の一時表は SqlType.CREATE_TEMPORARY と SqlType.TRUNCAT
 | HSQLDB | OK | N/A | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | SQLite | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A | N/A |
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | OK | N/A | N/A |
-| Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Access (MDB) | OK | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 PostgreSQL のプロシージャは `Function` モデル（`ROUTINE_KIND=PROCEDURE`）で読み取り・生成します。PostgreSQL のルールは、完全な定義から再作成します。派生製品も `CREATE RULE` のファクトリを継承します。AlloyDB Omni、EDB EPAS、YugabyteDB、openGauss では確認済みで、ほかは `Read` のままです。DuckDB の `CREATE TYPE` の列挙型と、Firebird・Db2 for z/OS・Db2 for i の独自型はドメインとして扱います。Phoenix と Access で汎用 JDBC リーダー（`Jdbc*Reader`）が返す値は、Phoenix の関数を除いて数えていません。CockroachDB は PostgreSQL のトリガーとドメインのファクトリを継承していますが、読み取りに対応していないため数えていません。
 
@@ -445,9 +445,9 @@ DuckDB は 2027-01-02 に更新しました。ユーザー定義型、サーバ�
 1.4.4、1.5.6、2.0 のプロセス内で実行済みです。[モジュールのガイド](../../sqlapp-core-duckdb/README.md)を参照してください。
 `CHECKPOINT` は以前から `SqlType.DEFRAG` で生成できます。DuckDB に `REINDEX` はないため、インデックス保守は `N/A` です。
 
-Access は 2027-01-02 に UCanAccess 5.4.0 で更新しました。ネイティブ bulk insert とキーカウンターの再開始は `OK` です。CHECK は
-`Partial` です。入力規則は読み取れ、Jackcess による直接書き込みでも保存できますが、JDBC の `CREATE TABLE` に書いた CHECK は
-ファイルを開き直すと消えます。テーブルのアトミック置換、セットベースの SCD2 スナップショット、Transform は `N/A` です。ファイルへの
+Access は 2027-01-02 に UCanAccess 5.4.0 で更新しました。ネイティブ bulk insert とキーカウンターの再開始は `OK` です。CHECK と
+ビューは、5.5.0 での検証後に `OK` にしました。UCanAccess に対応する SQL がないため、生成した操作を sqlapp が実行するときに、
+入力規則と保存クエリを sqlapp がファイルへ書き込みます。[対応範囲](../../sqlapp-core-mdb/README.md#validation-rules-and-saved-queries)を参照してください。テーブルのアトミック置換、セットベースの SCD2 スナップショット、Transform は `N/A` です。ファイルへの
 コミットがアトミックでなく、100,000 行のコミット中にプロセスを止めると 26,322 行だけが残りました。インデックス保守は、
 UCanAccess に対応する文がないため `N/A` です。
 

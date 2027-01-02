@@ -25,6 +25,12 @@ public class MdbSqlBuilder extends AbstractSqlBuilder<MdbSqlBuilder> {
 		return this;
 	}
 
+	/** Validation rules are written by a separate operation. */
+	@Override
+	protected MdbSqlBuilder checkConstraintDefinition(final Column column) {
+		return this;
+	}
+
 	@Override
 	protected MdbSqlBuilder typeDefinition(final Column column) {
 		if (!column.isIdentity() && column.getDataType() == DataType.UUID) {

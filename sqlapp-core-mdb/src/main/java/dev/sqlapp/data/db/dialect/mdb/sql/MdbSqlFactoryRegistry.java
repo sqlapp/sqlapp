@@ -35,7 +35,7 @@ public class MdbSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Index.class, SqlType.CREATE, MdbCreateIndexFactory.class);
 		registerSqlFactory(Index.class, SqlType.DROP, MdbDropIndexFactory.class);
 		registerSqlFactory(ForeignKeyConstraint.class, SqlType.CREATE, MdbCreateForeignKeyConstraintFactory.class);
-		registerSqlFactory(View.class, SqlType.CREATE, MdbUnsupportedViewFactory.class);
-		registerSqlFactory(View.class, SqlType.DROP, MdbUnsupportedViewFactory.class);
+		registerSqlFactory(View.class, SqlType.CREATE, MdbCreateViewFactory.class);
+		registerSqlFactory(View.class, SqlType.DROP, MdbDropViewFactory.class);
 	}
 }

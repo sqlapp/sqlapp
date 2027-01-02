@@ -64,7 +64,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
 | SQLite | 22 | 0 | 0 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
-| Access (MDB) | 8 | 2 | 0 | 40 | 0 |
+| Access (MDB) | 10 | 0 | 0 | 40 | 0 |
 
 ## Tables and constraints
 
@@ -103,7 +103,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | SQLite | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
 | DuckDB | OK | OK | OK | OK | OK | OK | N/A | N/A | OK |
-| Access (MDB) | OK | OK | OK | OK | OK | Partial | N/A | N/A | N/A |
+| Access (MDB) | OK | OK | OK | OK | OK | OK | N/A | N/A | N/A |
 
 HiRDB is `Partial` for PK / UNIQUE because it has no general `UNIQUE` table constraint; the dialect supports primary keys, unique indexes and cluster keys. Dr.Sum translates keys to `NOT NULL UNIQUE` or `COMPOUND KEY`. ClickHouse has no enforced primary key; its sorting key is modeled separately. HiRDB CHECK and foreign keys, and SQLite foreign keys, are generated only inside `CREATE TABLE`. YugabyteDB inherits the PostgreSQL `EXCLUDE` code, but the product rejects the constraint.
 
@@ -146,7 +146,7 @@ Db2 for i 7.4–7.6 temporary tables are implemented through SqlType.CREATE_TEMP
 | HSQLDB | OK | N/A | OK | OK | OK | OK | OK | OK | N/A | N/A |
 | SQLite | OK | N/A | N/A | N/A | OK | N/A | N/A | N/A | N/A | N/A |
 | DuckDB | OK | N/A | OK | N/A | N/A | OK | OK | OK | N/A | N/A |
-| Access (MDB) | Read | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
+| Access (MDB) | OK | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
 PostgreSQL procedures are read and generated through the `Function` model (`ROUTINE_KIND=PROCEDURE`). PostgreSQL rules are recreated from their complete definition. The derived products inherit the `CREATE RULE` factory; it is confirmed on AlloyDB Omni, EDB EPAS, YugabyteDB and openGauss, and the others keep `Read`. DuckDB `CREATE TYPE` enums and Firebird, Db2 for z/OS and Db2 for i distinct types are modeled as domains. Phoenix and Access values from the generic JDBC readers (`Jdbc*Reader`) are not counted, except Phoenix functions. The CockroachDB registry inherits the PostgreSQL domain factory, which is not counted because the dialect does not read domains. CockroachDB procedures are read through `Function` (`ROUTINE_KIND=PROCEDURE`) using `crdb_internal.create_procedure_statements` when `pg_get_functiondef()` returns only the body (v24.3); trigger metadata reading requires CockroachDB 25.4+ (v24.3 leaves `pg_catalog.pg_trigger` empty).
 
@@ -454,9 +454,10 @@ DuckDB was updated on 2027-01-02. User-defined types, server settings and key co
 in-process on 1.0.0, 1.1.3, 1.2.2, 1.4.4, 1.5.6 and 2.0; see the [module guide](../../sqlapp-core-duckdb/README.md).
 `CHECKPOINT` was already generated through `SqlType.DEFRAG`. Index maintenance is `N/A`: DuckDB has no `REINDEX`.
 
-Access was updated on 2027-01-02 with UCanAccess 5.4.0. Native bulk insert and key counter restart are `OK`. CHECK is
-`Partial`: validation rules are read, and written by the direct Jackcess writer, but a CHECK in JDBC `CREATE TABLE` is gone
-after the file is reopened. Atomic table replacement, the set-based SCD2 snapshot and Transform are `N/A`, because a commit
+Access was updated on 2027-01-02 with UCanAccess 5.4.0. Native bulk insert and key counter restart are `OK`. CHECK and
+views are `OK` since 5.5.0 was tested: sqlapp writes validation rules and saved queries to the file itself when it executes the
+generated operations, because UCanAccess has no SQL for them; see the
+[scope](../../sqlapp-core-mdb/README.md#validation-rules-and-saved-queries). Atomic table replacement, the set-based SCD2 snapshot and Transform are `N/A`, because a commit
 is not atomic in the file: a process that stopped during the commit of 100,000 rows left 26,322 of them. Index maintenance
 is `N/A`, because UCanAccess has no statement for it.
 

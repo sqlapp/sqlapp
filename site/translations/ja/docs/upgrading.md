@@ -11,6 +11,13 @@
 Schema XML は作り直してください。検査で接続先と比較するためです。UCanAccess 自身のエラーの SQLState は `15000` ではなく
 標準の値になります。この値を指定した再試行の設定は直してください。
 
+- Access の CREATE TABLE に CHECK を含めなくなりました。生成した操作を sqlapp が実行するときに、入力規則として保存します。
+  スクリプトにはコメントとして出力します。ビューの CREATE と DROP は例外にならず、同じ方法で保存クエリを書き込み、または削除します。
+  `MdbUnsupportedViewFactory` は削除しました。
+- JDBC で Access を読み取ると、保存クエリの SQL と、表の入力規則と説明も返すようになりました。比較する前に Schema XML を
+  作り直してください。クロス集計、アクション、非表示のクエリを、SQL のないビューとして返すことはなくなりました。
+- 独自の実行クラスでは、`getSqlText()` を送る代わりに `SqlOperation.execute(statement)` を呼び出してください。
+
 ## 生成キーのカウンターの確認だけを行う処理 {#generated-key-counters-that-are-only-inspected}
 
 `GeneratedKeyCounters.Action` に定数 `BEHIND` を追加しました。これを返すのは、新しいメソッド `GeneratedKeyCounters.inspect` だけです。`Action` を `default` なしの `switch` 式で扱っている場合は、この定数の分岐が必要です。`synchronize` は変わりません。

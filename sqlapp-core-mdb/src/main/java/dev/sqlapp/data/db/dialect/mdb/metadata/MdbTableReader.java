@@ -151,6 +151,9 @@ public class MdbTableReader extends JdbcTableReader {
 				addPhysicalColumns(connection, table);
 			}
 		}
+		for (final Table table : tables) {
+			addTableProperties(connection, table);
+		}
 		for (final var key : getUniqueConstraintReader().getAllFull(connection)) {
 			final Table table = byName.get(key.getTableName());
 			if (table != null) {
@@ -169,6 +172,17 @@ public class MdbTableReader extends JdbcTableReader {
 				MdbRelationshipSupport.bindColumns(key, table, byName.get(key.getRelatedTableName()));
 				table.getConstraints().add(key);
 			}
+		}
+	}
+
+	private void addTableProperties(final Connection connection, final Table table) {
+		try {
+			final var source = MdbMetadataSupport.table(MdbMetadataSupport.database(connection), table.getName());
+			if (source != null) {
+				MdbFileLoader.readTableProperties(table, source);
+			}
+		} catch (final SQLException | IOException e) {
+			throw new RuntimeException("Failed to read Access table properties of " + table.getName(), e);
 		}
 	}
 

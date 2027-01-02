@@ -13,6 +13,7 @@ import dev.sqlapp.data.db.dialect.mdb.util.MdbSqlBuilder;
 import dev.sqlapp.data.db.sql.AbstractAlterTableFactory;
 import dev.sqlapp.data.db.sql.SqlOperation;
 import dev.sqlapp.data.db.sql.SqlType;
+import dev.sqlapp.data.schemas.CheckConstraint;
 import dev.sqlapp.data.schemas.Column;
 import dev.sqlapp.data.schemas.Constraint;
 import dev.sqlapp.data.schemas.DbObjectDifference;
@@ -27,7 +28,8 @@ public class MdbAlterTableFactory extends AbstractAlterTableFactory<MdbSqlBuilde
 		final Table original = difference.getOriginal(Table.class);
 		final Table target = difference.getTarget(Table.class);
 		if (original == null || target == null || Objects.equals(original.getName(), target.getName())) {
-			return super.createDiffSql(difference);
+			return original == null || target == null ? super.createDiffSql(difference)
+					: withRules(original, target, super.createDiffSql(difference));
 		}
 		// A table rename also changes the owning table name of indexes/constraints.
 		// Compare after renaming so these are not treated as DROP/recreate changes.
@@ -37,8 +39,28 @@ public class MdbAlterTableFactory extends AbstractAlterTableFactory<MdbSqlBuilde
 		builder.alter().table().name(original, getOptions().isDecorateSchemaName());
 		builder.rename().to().name(target, getOptions().isDecorateSchemaName());
 		result.add(createOperation(builder.toString(), SqlType.ALTER, original, target));
-		result.addAll(super.createDiffSql(renamed.diff(target)));
+		result.addAll(withRules(renamed, target, super.createDiffSql(renamed.diff(target))));
 		return result;
+	}
+
+	private static List<SqlOperation> withRules(final Table original, final Table target,
+			final List<SqlOperation> operations) {
+		final SqlOperation rules = MdbValidationRules.operation(original, target);
+		if (rules == null) {
+			return operations;
+		}
+		final List<SqlOperation> result = new ArrayList<>(operations);
+		result.add(rules);
+		return result;
+	}
+
+	@Override
+	protected void addConstraintDefinition(final Table originalTable, final Table table,
+			final Constraint originalConstraint, final Constraint constraint, final DbObjectDifference diff,
+			final List<SqlOperation> result) {
+		if (!(originalConstraint instanceof CheckConstraint) && !(constraint instanceof CheckConstraint)) {
+			super.addConstraintDefinition(originalTable, table, originalConstraint, constraint, diff, result);
+		}
 	}
 
 	@Override
@@ -50,7 +72,9 @@ public class MdbAlterTableFactory extends AbstractAlterTableFactory<MdbSqlBuilde
 	@Override
 	protected void addAlterColumn(final Table originalTable, final Table table, final Column oldColumn,
 			final Column column, final DbObjectDifference diff, final List<SqlOperation> result) {
-		throw unsupported("column definition alteration");
+		if (oldColumn.clone().setCheck(column.getCheck()).diff(column).getState().isChanged()) {
+			throw unsupported("column definition alteration");
+		}
 	}
 
 	@Override

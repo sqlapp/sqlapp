@@ -19,6 +19,9 @@
 
 package dev.sqlapp.data.db.sql;
 
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Collection;
 
 import dev.sqlapp.data.db.dialect.util.SqlTerminator;
@@ -98,6 +101,37 @@ public class SqlOperation extends SqlTerminator {
 	private DbCommonObject<?>[] originals = null;
 
 	private DbCommonObject<?>[] targets = null;
+
+	private DirectExecution directExecution = null;
+
+	/** Does the work of an operation for which the JDBC driver has no SQL. */
+	@FunctionalInterface
+	public interface DirectExecution {
+		void execute(Connection connection) throws SQLException;
+	}
+
+	/**
+	 * Sets what {@link #execute(Statement)} runs instead of the SQL text. The text
+	 * still describes the operation in files and logs.
+	 */
+	public SqlOperation setDirectExecution(final DirectExecution directExecution) {
+		this.directExecution = directExecution;
+		return this;
+	}
+
+	/** Whether the operation runs without sending its SQL text. */
+	public boolean isDirectExecution() {
+		return directExecution != null;
+	}
+
+	/** Sends the SQL text, or runs the direct execution on its connection. */
+	public void execute(final Statement statement) throws SQLException {
+		if (directExecution != null) {
+			directExecution.execute(statement.getConnection());
+		} else {
+			statement.execute(sqlText);
+		}
+	}
 
 	/**
 	 * @return the original

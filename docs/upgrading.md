@@ -15,6 +15,13 @@ Schema XML again when they record the old product name or version of an Access d
 checks compare them with the connection. Errors of UCanAccess itself report a standard SQLState
 instead of `15000`; adapt retry settings that name it.
 
+- CREATE TABLE for Access no longer contains CHECK. sqlapp stores the checks as validation rules when it executes the
+  generated operations; a script contains them as a comment. CREATE and DROP of a view no longer throw an exception and write
+  or remove a saved query in the same way. `MdbUnsupportedViewFactory` is removed.
+- Reading Access through JDBC now returns the SQL of saved queries and the validation rule and description of a table. Create
+  Schema XML again before you compare it. Crosstab, action and hidden queries are no longer returned as views without SQL.
+- Custom executors should call `SqlOperation.execute(statement)` instead of sending `getSqlText()`.
+
 ## Generated key counters that are only inspected
 
 `GeneratedKeyCounters.Action` has the new constant `BEHIND`, which only the new method

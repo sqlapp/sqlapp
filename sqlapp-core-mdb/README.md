@@ -67,8 +67,8 @@ notes for the older versions below still apply unless stated here.
   failed with 5.2.0.
 - **SQLState.** Errors of UCanAccess itself report a standard SQLState instead of
   `15000`; the error code stays 15000.
-- Still not available through JDBC, checked with 5.5.0: `CREATE VIEW`,
-  `DROP INDEX`, `DROP COLUMN`, `DROP CONSTRAINT`, column changes and renames,
+- Still not available through JDBC, checked with 5.5.0: `CREATE VIEW` (sqlapp
+  writes [saved queries](#validation-rules-and-saved-queries) itself), `DROP INDEX`, `DROP COLUMN`, `DROP CONSTRAINT`, column changes and renames,
   GUID columns without AutoNumber, one generated key per row of a batch, and
   deletes that need `ON DELETE SET NULL`.
 
@@ -147,9 +147,29 @@ switch AutoNumber off; use `AUTO` or `NATIVE` to keep the keys.
 UCanAccess writes a commit to the file row by row. A process that stops during a
 commit leaves a part of the rows, so keep a copy of the file before a large load.
 
-A CHECK constraint in `CREATE TABLE` is enforced only until the file is closed,
-because UCanAccess does not store it. Use the direct Jackcess writer, which stores
-it as a validation rule.
+## Validation rules and saved queries
+
+UCanAccess forgets a CHECK in `CREATE TABLE` when the file is closed, and it has no
+`CREATE VIEW`. sqlapp writes both to the file of the open connection when it
+executes the generated operations (`ConnectionSqlExecutor`,
+`DataSourceSqlExecutor` or `SqlOperation.execute`):
+
+- The checks of a table and its columns become validation rules. Access and
+  UCanAccess enforce them for new rows; existing rows are not checked. A schema
+  difference changes and removes rules. Multiple table checks become one rule
+  with `AND`. An expression must be valid in Access; it is not translated.
+- `CREATE VIEW` and `DROP VIEW` write and remove a saved query, in the grammar of
+  `createSavedQuery` below. SQL can select from a new query after the file is
+  opened again; UCanAccess keeps a closed file in memory for a while unless the
+  URL has `immediatelyReleaseResources=true`.
+
+Like DDL, neither is undone by a rollback. A generated script cannot do this: it
+contains the rules as a comment, and UCanAccess rejects its `CREATE VIEW`. A direct
+transfer that creates a table reports the rules as a warning. Code with its own
+connection can call `MdbConnectionObjects`.
+
+The JDBC metadata readers return the SQL of saved SELECT and UNION queries and the
+validation rules and description of a table, as `MdbFileLoader` does.
 
 ## Current limitation
 
@@ -230,15 +250,14 @@ statement is still reused. Use explicit, non-AutoNumber keys when maximum
 parent/child loading throughput is required; those rows continue to use JDBC
 batching and reuse one prepared statement per SQL signature.
 
-UCanAccess cannot persist `CREATE VIEW`, `DROP VIEW`, `DROP INDEX`,
-`DROP COLUMN`, `DROP CONSTRAINT`, column renames, or column-definition
+UCanAccess cannot persist `DROP INDEX`, `DROP COLUMN`, `DROP CONSTRAINT`, column renames, or column-definition
 changes through JDBC. The MDB SQL registry rejects these operations with an
 actionable `UnsupportedOperationException` instead of returning SQL that fails
 later. These unsupported schema changes currently require rebuilding the
 Access table outside the JDBC dialect. Table renaming is supported and does
 not require rebuilding the file.
 Existing saved SELECT/UNION queries, including parameter declarations, can be loaded as
-Schema views by `MdbFileLoader`.
+Schema views by `MdbFileLoader` and by the JDBC metadata readers.
 
 ## Row purge
 

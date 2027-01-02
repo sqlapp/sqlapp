@@ -72,11 +72,11 @@ public class ConnectionSqlExecutor implements SqlExecutor {
 				if (operation == null || isEmpty(operation.getSqlText())) {
 					continue;
 				}
-				if (operation.getSqlType() == SqlType.COMMENT) {
+				if (operation.getSqlType() == SqlType.COMMENT && !operation.isDirectExecution()) {
 					logger.warn(operation.getSqlText());
 					continue;
 				}
-				statement.execute(operation.getSqlText());
+				operation.execute(statement);
 			}
 		} finally {
 			DbUtils.close(statement);
