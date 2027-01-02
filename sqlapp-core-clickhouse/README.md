@@ -149,6 +149,23 @@ User user = new User("report_reader").setPassword(passwordFromYourSecretStore);
 List<SqlOperation> ddl = dialect.createSqlFactoryRegistry().createSql(user, SqlType.CREATE);
 ```
 
+ClickHouseUserHosts supplies a complete HOST selection with ip (IPv4/IPv6 or
+CIDR), names and regexps lists. Attach it with setOn(user); empty lists
+mean HOST NONE. Do not combine it with clickhouse.host. Values are quoted as
+SQL literals. The server validates addresses and patterns. This selection survives
+Schema XML through clickhouse.user_hosts. HOST LIKE requires explicit native SQL. Explicit User ALTER can replace HOST,
+DEFAULT DATABASE and/or default-role selection; absent properties are unchanged.
+When combined, account options precede SET DEFAULT ROLE in separate operations,
+so the operation list is not atomic. Execute every returned operation.
+
+The reader maps default_database to User.defaultSchemaName (empty means absent).
+It does not export HOST: on 24.8.14.39, system.users.host_names_like omits some
+HOST LIKE entries in a mixed HOST selection (SHOW CREATE USER also omits them).
+Reading that catalog as a complete policy could discard restrictions. Authentication material is not
+fetched to work around this. Explicit HOST CREATE/ALTER, IPv4/IPv6, NAME, REGEXP,
+NONE and default-database round trips were verified on disposable
+24.8.14.39 and 25.8.33.6 servers.
+
 A read User does not describe its authentication, hosts or account settings.
 It cannot be automatically recreated as an equivalent account, even by adding
 a password: construct an explicit target User after reviewing those policies.

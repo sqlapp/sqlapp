@@ -530,6 +530,10 @@ Db2 for i 7.4–7.6 の表ロックは SqlType.LOCK で実装しています（�
 所属は、完全な Catalog の CREATE またはユーザー単位の明示的な選択によって OK になりました。
 NONE、固定リスト、ALL、ALL EXCEPT は、将来のロール付与に対する意味も保持します。
 User は Partial です。パスワードを明示した CREATE/DROP に対応しましたが、認証・接続元・アカウント設定を自動再作成用にはエクスポートしません。
+明示的なユーザーの HOST CREATE/ALTER は ClickHouseUserHosts で IP、NAME、REGEXP に対応し、User ALTER は DEFAULT DATABASE にも対応します。
+リーダーは空でない既定データベースを保持します。24.8.14.39 の system.users.host_names_like が設定済みの LIKE を返さないため、HOST の自動取得は引き続き対象外です。
+接続元制限と既定データベースの再生成を 24.8.14.39 と 25.8.33.6 で検証しました。
+
 デフォルトロール方針は認証情報を取得せずに読み取ります。引数付き・廃止済み権限が未対応のため、オブジェクト／列権限は Partial のままです。
 接頭辞権限は 24.10 以降で生成し、24.8–24.9 では拒否します。SHOW CREATE ROLE と SHOW GRANTS の一括取得により、
 接頭辞フラグのないカタログでもオブジェクトごとの問い合わせを避けます。

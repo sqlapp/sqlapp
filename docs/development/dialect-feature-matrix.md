@@ -537,6 +537,12 @@ default-role selection: NONE, a fixed list, ALL and ALL EXCEPT retain their
 future-grant meaning. User is Partial: explicit password-backed CREATE/DROP is
 implemented, but authentication, host and account policies are not exported for
 automatic recreation. Default-role policy is read without authentication secrets.
+Explicit user HOST CREATE/ALTER now accepts IP, NAME and REGEXP via
+ClickHouseUserHosts; User ALTER also supports DEFAULT DATABASE. The reader
+retains a nonempty default database, but still omits HOST because 24.8.14.39
+fails to expose existing LIKE entries in system.users.host_names_like.
+Host/default-database recreation was tested on 24.8.14.39 and 25.8.33.6.
+
 Object/column privileges remain Partial for parameterized/obsolete grants.
 Prefix grant scopes are generated from 24.10; 24.8–24.9 reject them. Batched
 SHOW CREATE ROLE / SHOW GRANTS avoid per-object queries, including when the

@@ -9,6 +9,15 @@ production database and does not replace database-vendor upgrade guidance.
 
 ## ClickHouse catalog and access metadata
 
+From 24.8, explicit User CREATE/ALTER accepts ClickHouseUserHosts (IP, NAME and REGEXP);
+empty lists mean HOST NONE. Do not combine it with
+clickhouse.host. User ALTER also accepts User.defaultSchemaName, which the reader
+now populates from a nonempty default_database. Re-export Schema XML before
+comparison. Execute the full returned SQL operation list: account options and
+default roles may be separate non-atomic operations. HOST is still not exported:
+24.8.14.39 omits configured LIKE values from system.users.host_names_like.
+No authentication material is fetched. Existing shared APIs are unchanged.
+
 ClickHouse catalogs now read roles, user identity/default-role policy, memberships,
 explicit privileges and server settings. Authentication, host and full account
 policies are not exported, so Catalog CREATE still refuses identity-only users.

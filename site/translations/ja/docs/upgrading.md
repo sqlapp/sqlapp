@@ -6,6 +6,14 @@
 
 ## ClickHouse のカタログとアクセス情報 {#clickhouse-catalog-and-access-metadata}
 
+24.8 以降では、明示的な User CREATE/ALTER に ClickHouseUserHosts（IP、NAME、REGEXP）を指定できます。
+リストがすべて空なら HOST NONE です。clickhouse.host と併用しないでください。
+User ALTER は User.defaultSchemaName にも対応し、リーダーは空でない default_database をこの値に設定します。
+比較前に Schema XML を再エクスポートしてください。返された SQL 操作はすべて実行してください。
+アカウント設定とデフォルトロールが別操作になる場合があり、全体は原子的ではありません。
+HOST の自動取得は引き続き対象外です。24.8.14.39 では system.users.host_names_like に設定済みの LIKE が現れません。
+認証情報は取得しません。既存の共通 API は変更していません。
+
 ClickHouse のカタログはロール、ユーザー識別情報、デフォルトロール方針、所属、明示的な権限とサーバー設定を取得します。
 認証・接続元・アカウント設定の完全な再作成情報は取得しないため、識別情報だけのユーザーを Catalog CREATE で再作成することは拒否します。
 ターゲットの User を明示的に作り、User.setPassword で別途パスワードを指定してください。新規ユーザーのデフォルトロールは NONE です。
