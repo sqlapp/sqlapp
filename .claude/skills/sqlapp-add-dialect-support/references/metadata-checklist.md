@@ -69,6 +69,17 @@ DDL. A generated-SQL test does not establish that a real DB accepts the SQL.
   values. Check default expressions, generated/identity attributes and constraint
   states only as relevant to the change; sequence `nextValue` means the next
   value to be issued, not the last issued value.
+- Compare catalog values used in filters and branches (object, routine and
+  constraint types) with the values the DB really returns. A wrong literal hides
+  objects without an error.
+- Read properties outside the columns too: table options, view column lists and
+  schema descriptions. Decode the escapes of catalog text and encode them again
+  with the literal rules of the DB.
+- Keep the reported name as the key until child rows are attached; remove a
+  prefix that the catalog adds only after that. Test two tables in one schema
+  whose constraints have the same name.
+- Do not catch an exception and return an empty result: missing permission must
+  differ from "no objects".
 - Check both sides of version boundaries for catalog columns and SQL syntax,
   resolver selection and inherited behavior in derived Dialects.
 - Use set-based retrieval. Verify that joins retain objects with no child rows

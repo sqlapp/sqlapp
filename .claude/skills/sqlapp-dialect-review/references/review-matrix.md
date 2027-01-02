@@ -14,6 +14,7 @@ Use this as a **coverage menu**, not a fixed requirement to run every possible t
 | Version-sensitive DB features | Invisible/generated columns, identity, partitions, JSON, CTE, default expressions, max precision, driver changes | Verify version claims and syntax with authoritative docs or disposable DB, not only current JDBC version |
 | Inherited behavior | Common core helpers, subclass Dialects (e.g. MariaDB/Aurora MySQL), default options | Follow a fix or failure to dependent modules and callers; avoid asserting inheritance compatibility without checking |
 | Existing tests and gaps | Expectations that merely match broken output, narrow fixtures, missing integration coverage | Inspect assertions for meaning; run targeted tests and report exact number; identify missing regression tests |
+| Object kinds and scripts | Kinds with their own statement (materialized view, snapshot, external table, table function, aggregate function), control statements in the SQL splitter | Compare the kinds the reader selects with the values the live catalog returns; `CREATE` and `DROP` each kind; split scripts with `IF`/`LOOP`/`CASE`, functions of the same names, and transaction starts |
 
 ## High-yield invariants
 

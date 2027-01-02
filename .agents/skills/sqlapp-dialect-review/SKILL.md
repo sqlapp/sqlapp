@@ -66,6 +66,9 @@ Trace critical end-to-end invariants and try small, observable counterexamples:
 - **Preserve schema:** DB metadata → sqlapp schema/model → generated `CREATE` DDL → recreated metadata → `diff()` / generated `ALTER` DDL → re-read metadata across every supported data-type family (unbounded vs parameterized scalars, `ARRAY`/`STRUCT`/`RANGE`/composite types, temporal/interval/JSON/spatial). Check length, precision/scale (no invented defaults for unbounded types), composite-type whitespace/syntax preservation against `sqlapp-core` normalization, catalog-vs-DDL nullability/modifier asymmetries (for example types reported as non-nullable in catalog that forbid `NOT NULL` or `ALTER COLUMN DROP/SET NOT NULL` in DDL), identity state, hidden/generated attributes, partition values, defaults, keys, and constraints.
 - **Generate valid SQL:** Inspect the factory *and* its capability flag; compare output to the selected DB version. Test representative boundary cases such as empty collections, no mutable columns, renames, and both directions of a structural change.
 - **Surface failures:** Check whether load/batch warnings, count differences, data coercion, ignored rows, and cleanup/rollback failures propagate to callers instead of being treated as success.
+- **Challenge inherited defaults:** List what the Dialect does *not* override and check each against the DB: `supportsValues()`, the dummy table for `SELECT` without `FROM`, string/binary/boolean/temporal literals, parameter binding per type (including a typed `null`), and `UPDATE`/`DELETE` without `WHERE`. A Dialect with its own syntax usually fails here, and a registered provider proves nothing.
+- **Accept types of other databases:** Create a column of every `DataType` with the Dialect's SQL builder. An empty type, a lost length or a type the DB does not know is a defect in migrations from another product.
+- **Report changes the DB cannot make:** Diff every property the model holds (partitioning, clustering, collation, options, `NOT NULL` on a new column). An empty ALTER for a real difference is a silent failure; require SQL or an explicit error.
 - **Respect supported versions:** Check both sides of claimed version boundaries, especially when a base class supplies behavior to older engines.
 
 For each candidate issue, attempt the strongest **safe, feasible** evidence:
@@ -74,9 +77,15 @@ For each candidate issue, attempt the strongest **safe, feasible** evidence:
 2. Produce a minimal local model/converter/generated-SQL probe when possible. A Java probe without DB connection is **not** an actual DB reproduction.
 3. Use an already available, authorized disposable DB to verify execution, stored values, or metadata when feasible; state exact engine/driver version.
 4. Consult authoritative vendor/JDBC documentation when accessible, and apply the specification to the correct version.
+   With an authorized DB, run the *executors* (bulk insert of every type with and without `null`, upsert, snapshot, incremental model, partition removal), not only the SQL they generate. Read a value through the type handler and write it back. Recreate an object from the metadata under another name in the same schema, then require an empty `diff()`; two objects with equal constraint names reveal wrong joins and keys.
+   Name every object with a prefix of your own, drop all of them at the end and list the schema to confirm it.
 5. Run focused existing tests; where feasible, run the entire relevant module and applicable dependent modules. Inspect assertions, not just pass counts.
 
 Classify evidence as **`DB reproduced`**, **`local code/SQL reproduced`**, **`code + official specification verified`**, or **`suspected / unverified`**. Report the actual observed input, expected output, actual output, and method. A warning in documentation, a generated SQL string, and a live reproduction are distinct things.
+
+Check claims in the documentation too, such as "not supported in this edition" or "only unit-tested": they go stale and hide untested paths.
+
+If fixes are authorized, repeat the probes of the same area after each fix. A fix can break a neighbor, for example a name that is normalized for output but also used as a join key.
 
 If given findings from another reviewer or model, verify them independently, identify false positives and design choices, and investigate nearby unreported failure paths. Do not accept the other review as ground truth.
 
