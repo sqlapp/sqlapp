@@ -19,6 +19,8 @@ Related: [database maintenance](maintenance.md),
 [SARIF reports](sarif-report-design.md) and
 [design principles](design-principles.md).
 
+ClickHouse 24.8 LTS and later implements node-local system.query_log completion-event intervals (verified on 24.8.14.39 and 25.8.33.6). Reports always describe retention, sampling and flush incompleteness; an empty interval fails. Raw SQL is not fetched; CPU and logical-page reads stay unknown. See the [scope](../../sqlapp-core-clickhouse/README.md#slow-query-reporting).
+
 ## Decisions
 
 - **A separate read-only task.** It is not a kind of `applyMaintenance`: it has

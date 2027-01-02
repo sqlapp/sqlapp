@@ -7,6 +7,19 @@ XML and SQL even when application source still compiles.
 This guide describes consumer-side verification. It does not require a live
 production database and does not replace database-vendor upgrade guidance.
 
+## ClickHouse catalog and access metadata
+
+ClickHouse catalog reading now includes roles, user names/IDs/storage, memberships,
+explicit privileges and server settings, requiring corresponding system-table and
+SHOW access. Users without authentication material cannot be recreated: replaying
+a full catalog with CREATE now fails explicitly. Read a Schema to recreate
+database objects and review access entities separately. Membership default=true
+requires a complete user-level default-role list. Ambiguous scopes, prefix,
+parameterized and obsolete grants fail generation instead of becoming ordinary
+grants. The shared report-source enum adds CLICKHOUSE_QUERY_LOG; existing APIs
+and Schema XML formats are not removed or changed.
+See the [scope and limits](../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps).
+
 ## Oracle 26ai domains missing from metadata
 
 Ordinary domains are now read on Oracle 26ai releases that report their type as `REGULAR`,

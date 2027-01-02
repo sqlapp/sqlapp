@@ -54,7 +54,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 24 | 5 | 5 | 16 | 0 |
-| ClickHouse | 13 | 1 | 12 | 24 | 0 |
+| ClickHouse | 16 | 5 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
@@ -228,7 +228,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
 | Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
-| ClickHouse | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
+| ClickHouse | OK | Partial | Read | Partial | Partial | N/A | N/A | OK |
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
@@ -366,7 +366,7 @@ Oracle atomic table replacement was updated to `OK` on 2027-01-02 for 12c+, as t
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
-| ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | TODO |
+| ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | OK |
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
@@ -522,6 +522,28 @@ Db2 for z/OS statistics updates are `OK` through `SqlType.ANALYZE`, which calls 
 Db2 for i 7.4–7.6 uses automatic optimizer statistics collection. Manual collection uses the native Statistics Manager APIs, not LUW RUNSTATS or a table ANALYZE statement. sqlapp does not wrap these APIs and does not register a table-statistics SQL factory. The matrix marks this as TODO because equivalent manual collection exists in the product. No statistics update was run on an IBM i server. See the [scope and IBM references](../../sqlapp-core-db2-i/README.md#table-statistics).
 
 Db2 for i 7.4–7.6 table locking is implemented through SqlType.LOCK (EXCLUSIVE by default, or SHARE through the shared table options). Two external tests passed on PUB400 IBM i 7.5 with jt400 21.0.7 on 2027-01-02: SHARE compatibility, EXCLUSIVE waiting and acquisition after commit/rollback with CLOSE_CURSORS_AT_COMMIT. Toolbox's default HOLD behavior retains explicit locks; 7.4/7.6 have unit tests only. See [scope and usage](../../sqlapp-core-db2-i/README.md#table-locking).
+
+## ClickHouse implementation scope
+
+Updated on 2027-01-02 for ClickHouse 24.8 LTS and later. Node-local server
+settings and roles are implemented. Membership is Partial (default-role lists
+need explicit user-level SQL); User is Read (names, IDs and storage only).
+Object and column privileges are Partial: ordinary scopes, GRANT OPTION and
+partial REVOKE are read and generated, while prefix/parameterized/obsolete grants
+are retained and refused by generation. Batched SHOW CREATE ROLE and SHOW GRANTS
+avoid per-object queries, including when system.grants lacks a prefix flag.
+Slow query reporting uses completed initial-query events in system.query_log;
+SQL text is withheld and reports describe logging/retention/flush incompleteness.
+Verified on disposable 24.8.14.39 and 25.8.33.6 servers with JDBC 0.9.8.
+
+Remaining TODOs were inspected, not implemented: SCD2 needs a transactional or
+fenced table-publication executor; DETACH/archive/drop-detached need physical
+part identity and recovery instead of the shared detached-table assumptions.
+Chunked row purge is excluded by the approved analytical-engine v1 scope;
+the cell stays TODO because the product has native mutation-based deletion.
+Atomic replacement remains per table. The Column mask question is unchanged:
+managed Cloud masking is not claimed for the 24.8 self-managed baseline.
+See the [implemented scope and limits](../../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps).
 
 ## PostgreSQL-only features
 

@@ -54,7 +54,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 24 | 5 | 5 | 16 | 0 |
-| ClickHouse | 13 | 1 | 12 | 24 | 0 |
+| ClickHouse | 16 | 5 | 5 | 24 | 0 |
 | Databricks | 14 | 0 | 15 | 20 | 1 |
 | Dr.Sum | 4 | 0 | 6 | 20 | 20 |
 | Cloud Spanner | 16 | 0 | 6 | 26 | 2 |
@@ -228,7 +228,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
 | Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
-| ClickHouse | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
+| ClickHouse | OK | Partial | Read | Partial | Partial | N/A | N/A | OK |
 | Databricks | N/A | N/A | N/A | TODO | TODO | TODO | N/A | TODO |
 | Dr.Sum | N/A | ? | ? | TODO | N/A | ? | N/A | ? |
 | Cloud Spanner | OK | OK | N/A | OK | OK | ? | N/A | N/A |
@@ -366,7 +366,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | TODO |
-| ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | TODO |
+| ClickHouse | N/A | N/A | TODO | TODO | TODO | OK | TODO | N/A | OK |
 | Databricks | TODO | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
 | Dr.Sum | ? | ? | ? | ? | ? | ? | N/A | ? | ? |
 | Cloud Spanner | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A | TODO |
@@ -517,6 +517,24 @@ Db2 for z/OS の統計更新は `SqlType.ANALYZE` で `OK` です。`SYSPROC.DSN
 Db2 for i 7.4–7.6 のオプティマイザー統計は自動収集されます。手動収集には LUW の RUNSTATS や表の ANALYZE 文ではなく、ネイティブの Statistics Manager API を使います。sqlapp はこれらの API をラップせず、表統計の SQL factory を登録しません。手動収集に相当する製品機能があるため、マトリクスでは未実装の TODO としています。IBM i サーバーでの統計更新は実行していません。[対応範囲と IBM の資料](../../sqlapp-core-db2-i/README.md#table-statistics)を参照してください。
 
 Db2 for i 7.4–7.6 の表ロックは SqlType.LOCK で実装しています（既定は EXCLUSIVE、共通の表オプションで SHARE を指定可能）。2027-01-02 に PUB400 IBM i 7.5 と jt400 21.0.7 で外部テスト2件が成功しました。SHARE の共存、EXCLUSIVE の待機、CLOSE_CURSORS_AT_COMMIT を設定した commit/rollback 後の取得を確認しました。Toolbox の既定の HOLD 動作では明示的なロックが保持されます。7.4/7.6 は単体テストだけです。[対応範囲と使用例](../../sqlapp-core-db2-i/README.md#table-locking)を参照してください。
+
+## ClickHouse の実装範囲 {#clickhouse-implementation-scope}
+
+ClickHouse 24.8 LTS 以降について 2027-01-02 に更新しました。接続ノードのサーバー設定とロールを実装しました。
+所属は Partial（デフォルトロール一覧はユーザー単位の明示 SQL が必要）、User は Read（名前、ID、保存先のみ）です。
+オブジェクト権限と列権限は Partial です。通常の対象、GRANT OPTION、部分 REVOKE の取得と生成に対応し、
+接頭辞・引数付き・廃止済み権限は保持しますが生成は拒否します。SHOW CREATE ROLE と SHOW GRANTS の一括取得で、
+system.grants に接頭辞フラグがない場合もオブジェクトごとの問い合わせを避けています。
+スロークエリは system.query_log の初期クエリ完了イベントを集計します。SQL 本文は出力せず、
+ログ条件・保存期間・書き出し遅延による不完全さを報告します。
+使い捨ての 24.8.14.39・25.8.33.6 サーバーと JDBC 0.9.8 で検証しました。
+
+残る TODO は調査済みですが未実装です。SCD2 にはトランザクションまたは書き込みを停止してテーブルを公開する実行機構が必要です。
+DETACH・切り離し後の退避・削除には、共通機構の独立テーブルという前提ではなく、物理パーツの識別と復旧処理が必要です。
+分割した行削除は分析エンジンを対象外とする承認済み v1 の範囲に従いますが、製品にはミューテーションによる削除があるためセルは TODO のままです。
+アトミック置換は引き続きテーブル単位です。Column mask の疑問符も維持します。
+マネージド Cloud のマスキング機能を、24.8 の自己管理サーバーで利用できるとは扱っていません。
+[実装範囲と制限](../../sqlapp-core-clickhouse/README.md#remaining-matrix-gaps)を参照してください。
 
 ## PostgreSQL だけの機能 {#postgresql-only-features}
 

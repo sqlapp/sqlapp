@@ -11,6 +11,7 @@ configuration, resets statistics, enables extensions or runs `EXPLAIN`.
 
 Supported databases:
 
+- **ClickHouse 24.8 LTS and later** (node-local query-log intervals). See [ClickHouse requirements](#clickhouse-requirements).
 - **PostgreSQL 10 and later** (`pg_stat_statements`). Derived dialects such as
   Aurora PostgreSQL and YugabyteDB are not enabled automatically.
 - **AlloyDB 15 to 17** (the same source, tested on AlloyDB Omni 15.17.0, 16.8.0 and
@@ -45,6 +46,29 @@ Supported databases:
 
 The design specification is in
 [slow query report](../development/slow-query-report.md).
+
+## ClickHouse requirements
+
+ClickHouse 24.8 LTS and later uses the connected node's system.query_log for
+initial-query completion events in the current database. Docker verification on
+2027-01-02 covered 24.8.14.39 and 25.8.33.6 with JDBC 0.9.8. Grant SELECT on
+system.query_log and system.databases, and enable query logging separately.
+The task never enables logging or flushes logs. Empty intervals fail with
+instructions to check logging, filters, sampling, retention and flush delay.
+
+The window is half-open and uses completion time, not query start time; a query
+that spans a boundary belongs to the interval containing its completion.
+Durations are milliseconds, failed processing events are counted, and CPU time
+and logical-page reads are unknown. Child queries are excluded to avoid double
+counting. Retention, sampling and asynchronous flushing can omit executions, so
+reports are always marked incomplete. This is node-local, not a cluster total.
+
+SQL text is never read: MASKED requests have NOT_MASKABLE status; NONE retains
+identifiers and metrics only. Unsigned normalized query hashes identify entries.
+Comparisons use server and database UUIDs; databases without a UUID cannot prove
+identity. A baseline lower bound is applied only to the same known database.
+See the [module scope](../../sqlapp-core-clickhouse/README.md#slow-query-reporting)
+and [ClickHouse query log](https://clickhouse.com/docs/reference/system-tables/query_log).
 
 ## Minimal example
 

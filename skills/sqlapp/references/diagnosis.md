@@ -11,7 +11,7 @@ change the database only after the user agrees.
 | Question | Use | Databases |
 |---|---|---|
 | Is something about to fail? Sequences that run out, invalid indexes, unvalidated constraints, transaction ID wraparound | `checkDatabaseHealth` | PostgreSQL, CockroachDB, SQL Server, MySQL, MariaDB, TiDB, Oracle |
-| Which statements take the time? Did a release make them slower? | `reportSlowQueries` | PostgreSQL, CockroachDB, MySQL, Oracle, SQL Server, TiDB, Db2, SAP HANA, openGauss, H2 |
+| Which statements take the time? Did a release make them slower? | `reportSlowQueries` | PostgreSQL, CockroachDB, MySQL, Oracle, SQL Server, TiDB, Db2, SAP HANA, openGauss, H2, ClickHouse |
 | Which indexes are duplicate or unused? | `reportIndexUsage` | PostgreSQL, CockroachDB, SQL Server, MySQL, MariaDB, TiDB, Oracle |
 | Does the database still match the expected schema? | `checkSchemaDrift` | Those that `exportSchemaXml` reads |
 

@@ -15,6 +15,8 @@ TiDB 7.5 以降でも、クラスター全体の文サマリー履歴の完了�
 関連: [データベースの保守](maintenance.md)、[SARIF レポート](sarif-report-design.md)、
 [設計原則](design-principles.md)。
 
+ClickHouse 24.8 LTS 以降では、接続ノードの system.query_log の完了イベントを区間集計します。24.8.14.39・25.8.33.6 で検証しました。保存期間・サンプリング・書き出し遅延により常に不完全とし、空の区間は失敗させます。SQL 本文は読み取らず、CPU と論理ページ読み取りは不明です。[対応範囲](../../sqlapp-core-clickhouse/README.md#slow-query-reporting)を参照してください。
+
 ## 決定事項 {#decisions}
 
 - **独立した読み取り専用のタスクにする。** `applyMaintenance` の一種ではありません。ポリシー、承認、ロック、
