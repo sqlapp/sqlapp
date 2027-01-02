@@ -150,6 +150,37 @@ with `ALTER SEQUENCE ... RESTART WITH`. The check takes one value of the sequenc
 On 2027-01-02 `SapHanaTableMaintenanceDockerTest` passed on HANA express 2.00.088. HANA
 Cloud inherits both and is unverified.
 
+## Column masks, views, jobs and remote sources
+
+These were verified on HANA express 2.00.088 by reading, dropping and recreating the objects.
+
+| HANA object | Model |
+| --- | --- |
+| Column mask | `Column.maskingFunction` holds the expression after `USING`. Specifics `MASK_MODE` of the table or view is `SESSION USER` when it is not the default |
+| View | `statement` holds the query, `columns` the names. Specifics: `IS_READ_ONLY`, `HAS_STRUCTURED_PRIVILEGE_CHECK`, `HAS_PARAMETERS` |
+| Scheduler job | `Event`: specifics `CRON`, `starts`, `ends`, `enabled`, `remarks`. `statement` holds `PROCEDURE "S"."P" PARAMETERS "X"=1` |
+| Remote source | `PublicDbLink`: `driverClassName` is the adapter, `dataSource` the configuration |
+
+Example of a mask:
+
+```java
+table.getColumns().get("CARD").setMaskingFunction("'XX-' || RIGHT(CARD, 2)");
+```
+
+- HANA masks character columns only. A mask is dropped before its column changes to another
+  type. All masks of a table share one mode, so a changed mode replaces them: the columns are
+  not masked between the two statements.
+- The catalog has only the query of a view, so the view is rebuilt from the query, columns and
+  options. A view with parameters needs a complete CREATE in `definition`; generation fails
+  otherwise. The catalog does not show `WITH CHECK OPTION`, so it is lost.
+- A changed job or remote source is dropped and created again. The job then belongs to the user
+  who runs the DDL. Jobs are read from HANA 2.0.
+- HANA never shows the password of a remote source. Specifics `CREDENTIAL_TYPE` says that a
+  technical user exists. Set `userId` and `password` before creating such a source, or remove
+  `CREDENTIAL_TYPE`. Other credential types and data provisioning agents need explicit DDL.
+  Without the rights to see `SYS.CREDENTIALS`, `CREDENTIAL_TYPE` can be missing.
+- HANA refuses to drop a remote source while virtual tables use it.
+
 ## Compatibility and limits
 
 Public method signatures and Schema XML/YAML formats are unchanged. Native
@@ -187,7 +218,7 @@ an implementation path, not proof that every advanced vendor option works.
 | --- | --- | --- |
 | Resolution, quoting, numeric types | Platform/Cloud resolver tests, SQL tests and Platform Docker round trips | Actual older Platform and Cloud engines |
 | Tables, columns, keys, checks, indexes | Native readers, modeled single/two-level partitions, three-level complete-DDL replay including indexes, expression/NSE/aging options, single-level HASH NUMA recreation, HANA CREATE/ALTER table/index paths | Three-level trees are opaque complete definitions, not editable modeled partition trees. Arbitrary modeled expressions, mixed modeled subpartition types and independent HASH load-unit overrides require explicit DDL. Live Cloud vector/fuzzy options are not verified |
-| Views, routines, triggers | Catalog DDL replay, modeled SQLScript signatures and explicit security/default-schema clauses | Non-SQLScript engines and optional external language runtimes |
+| Views, routines, triggers | Views rebuilt from the catalog query, catalog DDL replay for routines and triggers, modeled SQLScript signatures and explicit security/default-schema clauses | Non-SQLScript engines and optional external language runtimes |
 | User-defined types | HANA table types use shared Type columns and native CREATE TYPE | PostgreSQL enum/range/domain types have no automatic HANA conversion |
 | Sequences and synonyms | CREATE/ALTER sequence, RESET BY restart fixture, native synonym namespaces and shared DROP paths | Actual remote database access and live Cloud/older-engine verification |
 | Users, roles and privileges | Password-user lifecycle, restricted-user creation, local role lifecycle, user/role system privileges, object/schema/member/routine grants, explicit invalid/column-grant boundaries | External authentication providers, externally mapped roles and vendor authorization policies not represented by the shared model require explicit DDL. Column access uses an explicit projection view rather than silently broadening a grant |

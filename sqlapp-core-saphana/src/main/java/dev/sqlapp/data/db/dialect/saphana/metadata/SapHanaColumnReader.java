@@ -100,7 +100,8 @@ public class SapHanaColumnReader extends ColumnReader {
 			obj.setFormulaPersisted(true);
 		}
 		obj.setRemarks(getString(rs, "COMMENTS"));
-		// Optional catalog field: older HANA versions do not expose NSE load units.
+		// Optional catalog fields: older HANA versions have no masks or NSE load units.
+		obj.setMaskingFunction(getString(rs, "MASK_EXPRESSION"));
 		setSpecifics(rs, "LOAD_UNIT", obj);
 		return obj;
 	}

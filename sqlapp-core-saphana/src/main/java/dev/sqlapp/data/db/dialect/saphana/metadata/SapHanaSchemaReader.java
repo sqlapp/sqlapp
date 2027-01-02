@@ -196,7 +196,7 @@ public class SapHanaSchemaReader extends SchemaReader {
 
 	@Override
 	protected EventReader newEventReader() {
-		return null;
+		return new SapHanaEventReader(this.getDialect());
 	}
 
 	@Override

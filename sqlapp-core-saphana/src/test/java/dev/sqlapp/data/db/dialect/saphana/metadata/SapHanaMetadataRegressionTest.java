@@ -138,6 +138,18 @@ class SapHanaMetadataRegressionTest {
 	}
 
 	@Test
+	void readsViewQueryAsStatementWithItsOptions() throws Exception {
+		Table view = new SapHanaViewReader(DialectHolder.defaultDialect).createTable(
+				row(Map.of("VIEW_NAME", "V", "SCHEMA_NAME", "S", "DEFINITION", "WITH X AS (SELECT 1 N FROM DUMMY) SELECT N FROM X",
+						"IS_READ_ONLY", "TRUE", "HAS_PARAMETERS", "FALSE", "MASK_MODE", "SESSION USER")));
+		assertTrue(view.getDefinition().isEmpty());
+		assertTrue(String.join("", view.getStatement()).startsWith("WITH X AS"));
+		assertEquals("TRUE", view.getSpecifics().get("IS_READ_ONLY"));
+		assertNull(view.getSpecifics().get("HAS_PARAMETERS"));
+		assertEquals("SESSION USER", view.getSpecifics().get("MASK_MODE"));
+	}
+
+	@Test
 	void keepsTableScopedCompositeForeignKeysSeparateWithOneQuery() {
 		var queries = new AtomicInteger();
 		var reader = new SapHanaForeignKeyConstraintReader(DialectHolder.defaultDialect) {

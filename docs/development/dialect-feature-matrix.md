@@ -177,7 +177,7 @@ SQL Server User-defined type is `Partial` from 2008: two-query table-type metada
 | MariaDB | OK | N/A | OK | N/A | N/A | N/A |
 | TiDB | N/A | N/A | N/A | N/A | N/A | N/A |
 | OceanBase (MySQL) | N/A | N/A | OK | N/A | N/A | N/A |
-| SAP HANA | N/A | OK | TODO | TODO | TODO | N/A |
+| SAP HANA | N/A | OK | OK | OK | OK | N/A |
 | Informix | ? | OK | N/A | ? | N/A | N/A |
 | SAP ASE | N/A | N/A | N/A | Read | N/A | N/A |
 | Firebird | OK | N/A | N/A | N/A | N/A | N/A |
@@ -202,6 +202,8 @@ openGauss packages are supported in Oracle-compatible (`A`) databases. Specifica
 MariaDB Package was updated to `OK` on 2026-12-30 for 10.3.5+. Specifications and bodies retain complete executable definitions, SQL mode and collation context; native replacement restores the attached target body and retains grants. Oracle mode is required before 11.4; 11.4+ also supports SQL/PSM. Set-based readers do not issue SHOW per package. This table is excluded from the summary counts. See the [entry point, permissions and limits](../../sqlapp-core-mariadb/README.md#packages-and-package-bodies).
 
 SQL Server column masks are `OK` from 2016 through `Column.maskingFunction`: batch column metadata, XML, CREATE and mask-only ALTER additions/replacements/removals. These are column attributes, not standalone Mask objects. Functions are server-validated; same-column structural changes and temporal mask diffs must be handled separately. See [scope and evidence](../../sqlapp-core-sqlserver/README.md#dynamic-data-masking).
+
+SAP HANA 2.0 column masks are `OK` through `Column.maskingFunction`, for tables and views: batch metadata, CREATE and mask changes in ALTER TABLE. Event / job is `OK` for `SCHEDULER JOB`, read with its procedure call and recreated. DB link is `OK` for remote sources through `PublicDbLink`; passwords are never read, so a source with a technical user needs them before it is recreated. This table is excluded from the summary counts. Verified on HANA express 2.00.088. See [scope and limits](../../sqlapp-core-saphana/docs/dialect.md#column-masks-views-jobs-and-remote-sources).
 
 SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked servers: one-row-per-server metadata and guarded DROP, with explicit opt-in to remove login mappings. CREATE/ALTER and authentication replay are excluded. The local server is protected, provider strings are omitted and login mappings are not collapsed into userId. Azure SQL Database disables this DROP. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#linked-server-metadata-and-removal).
 

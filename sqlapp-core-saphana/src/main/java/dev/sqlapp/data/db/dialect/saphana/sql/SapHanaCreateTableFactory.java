@@ -105,6 +105,11 @@ public class SapHanaCreateTableFactory extends AbstractCreateTableFactory<SapHan
 			addSubPartitioning(table, builder);
 		}
 		addLoadUnit(table, builder);
+		final var masked = SapHanaMasks.maskedColumns(table);
+		if (!masked.isEmpty()) {
+			builder._add(" WITH ");
+			SapHanaMasks.appendMasks(table, masked, builder);
+		}
 	}
 
 	private void validateInheritedPartitionLoadUnits(final Table table) {

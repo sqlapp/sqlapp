@@ -24,6 +24,7 @@ import static dev.sqlapp.util.CommonUtils.list;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.regex.Pattern;
 
 import dev.sqlapp.data.db.dialect.Dialect;
 import dev.sqlapp.data.db.metadata.ColumnReader;
@@ -38,6 +39,7 @@ import dev.sqlapp.jdbc.sql.ResultSetNextHandler;
 import dev.sqlapp.jdbc.sql.node.SqlNode;
 
 public class SapHanaViewReader extends ViewReader {
+	private static final Pattern CREATE = Pattern.compile("\\s*CREATE\\s", Pattern.CASE_INSENSITIVE);
 
 	protected SapHanaViewReader(Dialect dialect) {
 		super(dialect);
@@ -63,7 +65,18 @@ public class SapHanaViewReader extends ViewReader {
 		table.setId("" + rs.getLong("VIEW_OID"));
 		table.setSchemaName(getString(rs, SCHEMA_NAME));
 		table.setRemarks(getString(rs, "COMMENTS"));
-		table.setDefinition(getString(rs, "DEFINITION"));
+		final String definition = getString(rs, "DEFINITION");
+		if (definition != null && CREATE.matcher(definition).lookingAt()) {
+			table.setDefinition(definition);
+		} else {
+			// The catalog has only the query, without the name, columns and options
+			table.setStatement(definition);
+			for (final String option : List.of("IS_READ_ONLY", "HAS_STRUCTURED_PRIVILEGE_CHECK", "HAS_PARAMETERS")) {
+				if ("TRUE".equalsIgnoreCase(getString(rs, option)))
+					table.getSpecifics().put(option, "TRUE");
+			}
+		}
+		SapHanaTableReader.readMaskMode(getString(rs, "MASK_MODE"), table);
 		return table;
 	}
 

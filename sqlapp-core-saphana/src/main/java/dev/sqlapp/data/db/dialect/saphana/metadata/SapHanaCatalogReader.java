@@ -148,7 +148,7 @@ public class SapHanaCatalogReader extends CatalogReader {
 
 	@Override
 	protected PublicDbLinkReader newPublicDbLinkReader() {
-		return null;
+		return new SapHanaPublicDbLinkReader(this.getDialect());
 	}
 
 	@Override

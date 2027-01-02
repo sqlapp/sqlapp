@@ -48,6 +48,7 @@ public class SapHanaViewColumnReader extends ColumnReader {
 		column.setNullable("TRUE".equalsIgnoreCase(getString(rs, "IS_NULLABLE")));
 		getDialect().setDbType(getString(rs, "DATA_TYPE_NAME"), rs.getLong("LENGTH"), getInteger(rs, "SCALE"), column);
 		column.setRemarks(getString(rs, "COMMENTS"));
+		column.setMaskingFunction(getString(rs, "MASK_EXPRESSION"));
 		return column;
 	}
 }

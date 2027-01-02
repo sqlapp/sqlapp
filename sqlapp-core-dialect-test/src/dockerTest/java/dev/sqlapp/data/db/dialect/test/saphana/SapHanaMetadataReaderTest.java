@@ -413,7 +413,7 @@ class SapHanaMetadataReaderTest {
 				dev.sqlapp.data.db.dialect.test.Db2HanaSequenceAuditAssertions.verify(connection, false);
 				var view = schema.getViews().get("METADATA_VIEW");
 				assertNotNull(view);
-				assertTrue(view.getDefinition().toString().contains("METADATA_CHILD"));
+				assertTrue(view.getStatement().toString().contains("METADATA_CHILD"));
 				assertEquals(3, view.getColumns().size());
 				assertEquals(DataType.BIGINT, view.getColumns().get("ID").getDataType());
 				assertEquals(DataType.DECIMAL, view.getColumns().get("AMOUNT").getDataType());

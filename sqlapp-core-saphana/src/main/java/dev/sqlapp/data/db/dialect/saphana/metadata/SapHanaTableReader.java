@@ -301,8 +301,15 @@ public class SapHanaTableReader extends TableReader {
 		table.setRemarks(getString(rs, "COMMENTS"));
 		table.setTableDataStoreType(getString(rs, "TABLE_TYPE"));
 		setSpecifics(rs, table);
+		readMaskMode(getString(rs, "MASK_MODE"), table);
 		setStatistics(rs, table);
 		return table;
+	}
+
+	/** Keeps only the mode that differs from the default. */
+	static void readMaskMode(String mode, Table table) {
+		if (mode != null && !"DEFAULT".equalsIgnoreCase(mode))
+			table.getSpecifics().put("MASK_MODE", mode);
 	}
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {

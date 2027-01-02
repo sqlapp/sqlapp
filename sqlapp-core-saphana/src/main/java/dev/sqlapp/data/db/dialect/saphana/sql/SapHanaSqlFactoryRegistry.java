@@ -77,6 +77,18 @@ public class SapHanaSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Synonym.class, SqlType.CREATE, SapHanaCreateSynonymFactory.class);
 		registerSqlFactory(PublicSynonym.class, SqlType.CREATE, SapHanaCreatePublicSynonymFactory.class);
 		registerSqlFactory(PublicSynonym.class, SqlType.DROP, SapHanaDropPublicSynonymFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.View.class, SqlType.CREATE, SapHanaCreateViewFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Event.class, SqlType.CREATE, SapHanaCreateEventFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.Event.class, SqlType.DROP, SapHanaDropEventFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.PublicDbLink.class, SqlType.CREATE,
+				SapHanaCreatePublicDbLinkFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.PublicDbLink.class, SqlType.DROP,
+				SapHanaDropPublicDbLinkFactory.class);
+		for (final Class<?> type : java.util.List.<Class<?>>of(dev.sqlapp.data.schemas.Event.class,
+				dev.sqlapp.data.schemas.PublicDbLink.class)) {
+			registerSqlFactory(type, dev.sqlapp.data.schemas.State.Added, SqlType.CREATE);
+			registerSqlFactory(type, dev.sqlapp.data.schemas.State.Deleted, SqlType.DROP);
+		}
 		registerSqlFactory(Table.class, SqlType.CREATE, SapHanaCreateTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.ALTER, SapHanaAlterTableFactory.class);
 		registerSqlFactory(Table.class, SqlType.CREATE_TEMPORARY, SapHahaCreateTemporaryTableFactory.class);
@@ -99,5 +111,12 @@ public class SapHanaSqlFactoryRegistry extends SimpleSqlFactoryRegistry {
 		registerSqlFactory(Sequence.class, SqlType.CREATE, SapHanaCreateSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.ALTER, SapHanaAlterSequenceFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.SEQUENCE_NEXT_VALUES, SapHanaSequenceNextValuesFactory.class);
+	}
+
+	/** A changed scheduler job or remote source is dropped and created again. */
+	@Override
+	protected boolean replacedOnChange(final Object dbObject) {
+		return dbObject instanceof dev.sqlapp.data.schemas.Event
+				|| dbObject instanceof dev.sqlapp.data.schemas.PublicDbLink || super.replacedOnChange(dbObject);
 	}
 }
