@@ -1499,7 +1499,7 @@ quiescence or atomically replace table structure. The reviewed SQL records the
 assumption as a no-op comment. See the [TiDB conditions](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits).
 
 Supported targets are PostgreSQL, HSQLDB 2.x in LOCKS or MVLOCKS mode,
-DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
+DuckDB, SQL Server 2005+ (see [its restrictions](#sql-server-staged-row-replacement)), Oracle 12c+ (see [its restrictions](#oracle-staged-row-replacement)), Db2 LUW 11.5+ (see [its restrictions](#db2-staged-row-replacement)), H2 2.x (see [its restrictions](#h2-staged-row-replacement)), SQLite, and TiDB under the conditions above. This mode requires privileges to create and drop staging tables, lock the
 selected targets, and read, delete and insert their rows. The job stops if
 an unselected table references a selected target or if the selected
 relationships cannot be ordered. PostgreSQL requires ordinary standalone
@@ -1517,6 +1517,12 @@ or recreate the tables without foreign keys. Sequence allocations can advance
 even if row changes roll back. Prepare a stable source before the transfer.
 Use the normal `insertMethod` setting to select the PostgreSQL COPY provider
 or JDBC batch. The staged SQL shown in the GUI is a review outline.
+
+SQLite requires a database file with `PRAGMA journal_mode = WAL`, because the
+staging tables are read while the replacement commits, and ordinary tables
+without triggers. The replacement holds the write lock of the whole database
+file. An `INCREMENTAL` cursor must be a number, because SQLite returns dates
+stored as text or integers in the stored form.
 
 `STAGED_REPLACE` applies to verified JDBC and [file transfers](file-transfer.md#replace-existing-rows-after-staging).
 This mode uses transactional DELETE and INSERT. Existing

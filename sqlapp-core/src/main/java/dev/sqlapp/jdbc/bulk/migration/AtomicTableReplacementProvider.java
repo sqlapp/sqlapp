@@ -26,6 +26,15 @@ public interface AtomicTableReplacementProvider {
 	List<String> lockSql(Dialect dialect, List<Table> tables);
 
 	/**
+	 * The alias of the target table as it follows the table name in
+	 * {@code DELETE FROM}. Most databases take the name alone, and Oracle rejects
+	 * {@code AS}.
+	 */
+	default String deleteAlias(final String alias) {
+		return alias;
+	}
+
+	/**
 	 * The JDBC isolation level of the replacement transaction, or {@code null} for the
 	 * one of stable reads. A provider can choose a weaker level when its table locks
 	 * already keep every other writer out.

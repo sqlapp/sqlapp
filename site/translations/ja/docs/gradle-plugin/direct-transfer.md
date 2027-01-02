@@ -530,9 +530,11 @@ TiDB も、ターゲット接続に `tidb.assumeWritesStopped=true` を明示し
 ターゲットの行変更はトランザクションにまとめますが、外部の停止の強制や表構造の原子的な置換は行いません。
 レビュー SQL は前提を何もしないコメントとして記録します。[TiDB の条件](../../sqlapp-core-tidb/README.md#remaining-write-fencing-limits)を参照してください。
 
-対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
+対応する移行先はPostgreSQL、LOCKSまたはMVLOCKSモードのHSQLDB 2.x、DuckDB、SQL Server 2005以降（[制限](#sql-server-staged-row-replacement)を参照）、Oracle 12c以降（[制限](#oracle-staged-row-replacement)を参照）、Db2 LUW 11.5以降（[制限](#db2-staged-row-replacement)を参照）、H2 2.x（[制限](#h2-staged-row-replacement)を参照）、SQLite、および上記条件を満たすTiDBです。このモードでは、ステージングテーブルの作成・削除、選択した移行先のロック、行の読み取り・削除・挿入の権限が必要です。選択外のテーブルが選択した移行先を参照する場合や、選択した関連性を順序付けできない場合は停止します。PostgreSQLでは、行レベルセキュリティ、書き換え規則、ユーザートリガーのない通常の独立したテーブルが必要です。HSQLDBではユーザートリガーのないテーブルが必要です。
 
 DuckDBにはテーブルロックがありません。楽観的並行制御により、別の接続が同じ行を変更すると置換は中止されますが、別の接続がその間に挿入した行は置換された行とともに残ります。そのため、このジョブだけがデータベースに書き込む必要があります。またDuckDBは、参照元の行を削除したトランザクション内で、参照先の行を削除できません。このためジョブはレビュー時に、外部キーから参照されるDuckDBテーブルと、そのような外部キー付きで作成する予定のテーブルを拒否します。`createForeignKeys: false` を指定するか、外部キーなしでテーブルを再作成してください。行の変更がロールバックされてもシーケンスの割り当ては進む場合があります。転送前に安定した移行元を用意してください。PostgreSQLのCOPYプロバイダーまたはJDBCバッチの選択には通常の `insertMethod` を使用します。GUIに表示するステージングSQLはレビュー用の概要です。
+
+SQLiteでは、`PRAGMA journal_mode = WAL` のデータベースファイルと、トリガーのない通常のテーブルが必要です。置換をコミットしながらステージングテーブルを読み取るためです。置換中はデータベースファイル全体の書き込みロックを保持します。SQLiteはテキストや整数で保存した日付を保存形式のまま返すため、`INCREMENTAL` のカーソルは数値でなければなりません。
 
 `STAGED_REPLACE` は、検証済みの JDBC および [ファイル転送](file-transfer.md#replace-existing-rows-after-staging) に適用されます。このモードはトランザクション DELETE および INSERT を使用します。既存の転送 YAML とコンストラクターは引き続き有効です。 `TransferJobConfiguration`、`Review`、および `Outcome` の Java レコード パターンは、追加されたコンポーネントを考慮する必要があります。
 

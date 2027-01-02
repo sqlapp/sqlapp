@@ -61,7 +61,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
-| SQLite | 20 | 1 | 1 | 28 | 0 |
+| SQLite | 21 | 1 | 0 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
 | Access (MDB) | 6 | 1 | 6 | 36 | 1 |
 
@@ -311,7 +311,7 @@ Db2 for i 7.4–7.6 のサーバー設定は CatalogReader.getSettingReader() �
 | Phoenix | TODO | OK | OK | OK | N/A | N/A | TODO | TODO |
 | H2 | OK | OK | OK | OK | OK | OK | OK | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | OK | OK |
-| SQLite | OK | OK | OK | N/A | OK | TODO | OK | OK |
+| SQLite | OK | OK | OK | N/A | OK | OK | OK | OK |
 | DuckDB | OK | OK | OK | OK | OK | OK | OK | OK |
 | Access (MDB) | TODO | N/A | N/A | N/A | TODO | TODO | TODO | TODO |
 
@@ -426,7 +426,8 @@ DuckDB は 2027-01-02 に更新しました。ユーザー定義型、サーバ�
 SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 以降で `OK` です(3.55.0 で実行済み)。
 [対応範囲](../gradle-plugin/index-maintenance.md#sqlite)を参照してください。`VACUUM` は以前から `SqlType.DEFRAG` で生成できます。
 サーバー設定は `Partial` です。`getSettingReader()` で PRAGMA を読み取れますが、JDBC ドライバーがカタログを返さないため、
-カタログのエクスポートには含まれません。
+カタログのエクスポートには含まれません。テーブルのアトミック置換は、`journal_mode = WAL` のデータベースファイルで `OK` です
+(3.55.0 で転送とロールバックを実行済み)。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}
 
