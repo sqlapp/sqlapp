@@ -20,7 +20,6 @@ sqlapp は、Maven グループ `dev.sqlapp` で、用途ごとに分かれた�
  | 現在の ELK ベースの ER 図を直接生成します | `sqlapp-elk-svg` | 
  | 氏名や住所などの[現実的なテストデータ](data/realistic-test-data.md)を生成する | `sqlapp-command` またはGradleタスクのランタイムクラスパスに `sqlapp-testdata` を追加 |
  | データベーステストで[テストデータを投入し、テーブルを比較する](data/database-tests.md) | `sqlapp-dbtest` と必要なDialectおよび JDBC ドライバー (テスト構成) |
- | sqlapp テスト ヘルパーを再利用する | `sqlapp-core-test` テスト構成のみ | 
 
 `sqlapp-command` は、`sqlapp-core`、`sqlapp-jdbc`、`sqlapp-elk-svg` を推移的に公開します。 Gradle プラグインは `sqlapp-command` を公開し、実装の依存関係として Access/MDB、SQLite、DuckDB、ClickHouse のDialectを含みます。他のターゲット データベース言語は、使用するビルドで選択する必要があります。
 
@@ -163,16 +162,6 @@ dependencies {
 
 sqlapp タスクは、Java プロジェクトの `runtimeClasspath` を使用します。 Java プラグインのないプロジェクトの場合は、[Gradle プラグイン スタートガイド](gradle-plugin/getting-started.md) の説明に従って明示的なタスク ランタイムを構成します。
 
-### テストヘルパー {#test-helpers}
-
-```groovy
-dependencies {
-    testImplementation 'dev.sqlapp:sqlapp-core-test:<sqlapp-version>'
-}
-```
-
-`sqlapp-core-test` は、`sqlapp-core` をテストに公開します。アプリケーションのランタイム クラスパスには置かないでください。
-
 ## コアおよび統合成果物 {#core-and-integration-artifacts}
 
  | 成果物 | 目的 | 重要な推移的な sqlapp 依存関係 | 
@@ -188,7 +177,6 @@ dependencies {
  | `sqlapp-elk-svg` | 現在の ELK ベースの SVG ER レンダラー | `sqlapp-core` | 
  | `sqlapp-testdata` | データ生成で使う氏名や住所などの任意データ | `sqlapp-command` |
  | `sqlapp-dbtest` | データベーステスト用の[テストデータと期待データ](data/database-tests.md) | `sqlapp-core` |
- | `sqlapp-core-test` | 共有テストフィクスチャとユーティリティ | `sqlapp-core` | 
 
 Gradle プラグインは通常、`plugins` ブロックとともに適用する必要があります。 `dev.sqlapp:sqlapp-gradle-plugin` への直接の依存関係は、通常のビルド構成ではなく、プラグイン開発または高度な埋め込みを目的としています。
 
@@ -234,13 +222,13 @@ Gradle プラグインは通常、`plugins` ブロックとともに適用する
  | Symfowareサーバ(Postgres) | `sqlapp-core-postgres` | PostgreSQL JDBC 識別。ベンダーの動作は未確認 | 
  | Vertica | `sqlapp-core-vertica` | Vertica JDBC ドライバー | 
 
-`sqlapp-core-dialect-test` は内部統合テスト プロジェクトです。これは Maven Central 集約の一部ではないため、アプリケーションの依存関係として使用しないでください。
+`sqlapp-core-test` (Dialectの単体テストの基底クラス) と `sqlapp-core-dialect-test` (統合テスト) は内部プロジェクトです。Maven Central 集約の一部ではないため、アプリケーションの依存関係として使用しないでください。
 
 ## 依存関係スコープのガイダンス {#dependency-scope-guidance}
 
 - アプリケーション ソースが成果物からクラスをインポートする場合は、`implementation` を使用します。
 - 実行時に検出されたDialectとその JDBC ドライバーには、`runtimeOnly` を使用します。
-- `sqlapp-core-test` およびテストでのみ使用されるデータベース ドライバーには、`testImplementation` を使用します。
+- `sqlapp-dbtest` およびテストでのみ使用されるデータベース ドライバーには、`testImplementation` を使用します。
 - リリースされたビルドでは、`+` などのバージョン範囲を避けてください。再現可能なスキーマと移行出力のために、sqlapp バージョンと JDBC ドライバー バージョンを固定します。
 - 実際にすべてのデータベース ファミリに接続する場合を除き、すべてのDialect成果物を 1 つのアプリケーションに追加しないでください。ランタイムが短くなるとドライバーの競合が減り、Dialectの選択が診断しやすくなります。
 

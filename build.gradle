@@ -34,7 +34,6 @@ ext.mavenPublishedModules = [
 	':sqlapp-bom',
 	':sqlapp-core',
 	':sqlapp-command',
-	':sqlapp-core-test',
 	':sqlapp-core-db2',
 	':sqlapp-core-db2-zos',
 	':sqlapp-core-db2-i',

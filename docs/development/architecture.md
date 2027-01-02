@@ -130,7 +130,7 @@ while the tables and relationships being rendered remain Schema model objects.
 ## Test modules
 
 `sqlapp-core-test` provides reusable test support and depends on the shared
-core model. It is intended for test configurations, not application runtime.
+core model. It is an internal module for test configurations and is not published.
 
 `sqlapp-core-dialect-test` assembles dialects, JDBC drivers, commands, and
 Testcontainers-based suites for real-engine verification. Its normal `test`

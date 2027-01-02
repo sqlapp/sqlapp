@@ -41,6 +41,12 @@ were left out without an error, and multi-column domains had no columns. Export 
 Schema XML again before you compare it: a domain that is missing in an old file is
 reported as a difference.
 
+## sqlapp-core-test is no longer published
+
+`sqlapp-core-test` is now an internal module. It is not in `sqlapp-bom` and no longer
+released. Remove the dependency. To load test data and compare tables in database tests, use
+[`sqlapp-dbtest`](data/database-tests.md); it does not replace the former base classes.
+
 ## System schemas of H2 and HSQLDB
 
 - CREATE of an H2 or HSQLDB Catalog no longer generates `INFORMATION_SCHEMA`, `SYSTEM_LOBS` and the privileges on their

@@ -227,7 +227,6 @@ Maven Central は、Maven の既定のリポジトリ設定によって検索さ
  | Schemaモデル、XML、共有SQL API | `sqlapp-core` | データベース固有またはライブ JDBC 作業用の Dialect および JDBC ドライバー | 
  | エクスポート、HTML、変換、生成、または移行コマンド | `sqlapp-command` | コマンドがデータベースに接続するときのDialectと JDBC ドライバーの一致 | 
  | ELK 図の直接レンダリング | `sqlapp-elk-svg` | その成果物によってもたらされる依存関係 | 
- | 共有テストユーティリティ | `sqlapp-core-test` と `test` スコープ | テストで必要なドライバー/Dialect | 
 
 `sqlapp-command` は、コア モデルと ELK レンダラーを推移的に公開します。コマンド クラスを使用するアプリケーションは、その依存関係を意図的に文書化または制限する場合を除き、`sqlapp-core` を繰り返す必要はありません。
 

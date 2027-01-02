@@ -245,7 +245,6 @@ the sqlapp coordinates remain `dev.sqlapp:<artifact>:<version>`.
 | Schema model, XML, shared SQL API | `sqlapp-core` | Dialect and JDBC driver for database-specific or live JDBC work |
 | Export, HTML, conversion, generation, or migration commands | `sqlapp-command` | Matching dialect and JDBC driver when the command connects to a database |
 | ELK diagram rendering directly | `sqlapp-elk-svg` | Dependencies brought by that artifact |
-| Shared test utilities | `sqlapp-core-test` with `test` scope | Driver/dialect required by the test |
 
 `sqlapp-command` exposes the core model and ELK renderer transitively. An
 application using command classes does not need to repeat `sqlapp-core` unless

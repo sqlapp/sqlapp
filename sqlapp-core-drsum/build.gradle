@@ -7,7 +7,6 @@ plugins {
 // java.sql only, so the driver is supplied at runtime by the user.
 dependencies {
 	api project(':sqlapp-core')
-	testImplementation project(':sqlapp-core-test')
 }
 
 javadoc {

@@ -5,7 +5,6 @@ plugins {
 dependencies {
 	api project(':sqlapp-core')
 	api project(':sqlapp-core-postgres')
-	testImplementation project(':sqlapp-core-test')
 }
 
 javadoc {

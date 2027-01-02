@@ -116,7 +116,6 @@ dependencies {
 	dockerTestImplementation project(':sqlapp-jdbc')
 	dockerTestRuntimeOnly 'com.clickhouse:clickhouse-jdbc:0.9.8:all'
 	implementation project(':sqlapp-command')
-	implementation project(':sqlapp-core-test')
 	implementation project(':sqlapp-core-db2')
 	implementation project(':sqlapp-core-duckdb')
 	implementation project(':sqlapp-core-firebird')

@@ -13,7 +13,6 @@ dependencies {
 	implementation project(':sqlapp-elk-svg')
 	// Compiles annotated Java classes to the Schema model (generateJavaSchema).
 	implementation project(':sqlapp-jdbc')
-	testImplementation project(':sqlapp-core-test')
 	// Create local Access fixtures for offline assessment tests.
 	testRuntimeOnly project(':sqlapp-core-mdb')
 	testImplementation('io.github.spannm:ucanaccess:5.4.0')
@@ -49,7 +48,6 @@ dependencies {
 	testImplementation('org.duckdb:duckdb_jdbc:2.0.0.1')
 	// IBM CCSID 1390/1399 charsets for COBOL host data set extraction tests (not in the JDK).
 	testImplementation('com.ibm.icu:icu4j-charset:78.1')
-	testImplementation(project(":sqlapp-core-test"))
 }
 
 

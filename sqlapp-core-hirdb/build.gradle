@@ -5,7 +5,6 @@ plugins {
 // The proprietary HiRDB JDBC driver is supplied by the user at runtime.
 dependencies {
 	api project(':sqlapp-core')
-	testImplementation project(':sqlapp-core-test')
 	// Exercise the public data generator against the supplied evaluation JDBC driver.
 	testImplementation project(':sqlapp-command')
 }

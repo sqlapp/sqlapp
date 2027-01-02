@@ -26,7 +26,6 @@ in Maven XML); replace it with a released version.
 | Generate current ELK-based ER diagrams directly | `sqlapp-elk-svg` |
 | Generate names, addresses and similar [realistic test data](data/realistic-test-data.md) | `sqlapp-testdata` on the runtime class path of `sqlapp-command` or the Gradle task |
 | [Load test data and compare tables](data/database-tests.md) in database tests | `sqlapp-dbtest` plus the required dialect and JDBC driver, in the test configuration |
-| Reuse sqlapp test helpers | `sqlapp-core-test` in the test configuration only |
 
 `sqlapp-command` exposes `sqlapp-core`, `sqlapp-jdbc` and `sqlapp-elk-svg` transitively.
 The Gradle plugin exposes `sqlapp-command` and includes the Access/MDB,
@@ -200,17 +199,6 @@ sqlapp tasks use the Java project's `runtimeClasspath`. For a project without
 the Java plugin, configure an explicit task runtime as described in the
 [Gradle plugin getting-started guide](gradle-plugin/getting-started.md).
 
-### Test helpers
-
-```groovy
-dependencies {
-    testImplementation 'dev.sqlapp:sqlapp-core-test:<sqlapp-version>'
-}
-```
-
-`sqlapp-core-test` exposes `sqlapp-core` to tests. Do not put it on the
-application runtime classpath.
-
 ## Core and integration artifacts
 
 | Artifact | Purpose | Important transitive sqlapp dependency |
@@ -226,7 +214,6 @@ application runtime classpath.
 | `sqlapp-elk-svg` | Current ELK-based SVG ER renderer | `sqlapp-core` |
 | `sqlapp-testdata` | Optional names, addresses and similar data for the data generator | `sqlapp-command` |
 | `sqlapp-dbtest` | [Test data and expected data](data/database-tests.md) for database tests | `sqlapp-core` |
-| `sqlapp-core-test` | Shared test fixtures and utilities | `sqlapp-core` |
 
 The Gradle plugin should normally be applied with the `plugins` block. A direct
 dependency on `dev.sqlapp:sqlapp-gradle-plugin` is intended for plugin
@@ -278,16 +265,17 @@ recommended.
 | Symfoware Server (Postgres) | `sqlapp-core-postgres` | PostgreSQL JDBC identification; vendor behavior unverified |
 | Vertica | `sqlapp-core-vertica` | Vertica JDBC driver |
 
-`sqlapp-core-dialect-test` is an internal integration-test project. It is not
-part of the Maven Central aggregation and should not be used as an application
-dependency.
+`sqlapp-core-test` (base classes of the dialect unit tests) and
+`sqlapp-core-dialect-test` (integration tests) are internal projects. They are not
+part of the Maven Central aggregation and should not be used as application
+dependencies.
 
 ## Dependency-scope guidance
 
 - Use `implementation` when application source imports classes from the
   artifact.
 - Use `runtimeOnly` for a dialect discovered at runtime and for its JDBC driver.
-- Use `testImplementation` for `sqlapp-core-test` and database drivers used
+- Use `testImplementation` for `sqlapp-dbtest` and database drivers used
   only by tests.
 - Avoid version ranges such as `+` in released builds. Pin the sqlapp version
   and JDBC driver version for reproducible schema and migration output.
