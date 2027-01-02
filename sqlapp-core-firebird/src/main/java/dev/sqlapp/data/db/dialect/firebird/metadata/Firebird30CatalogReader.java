@@ -44,4 +44,9 @@ public class Firebird30CatalogReader extends Firebird25CatalogReader {
 		return new Firebird30UserPrivilegeReader(getDialect());
 	}
 
+	@Override
+	protected dev.sqlapp.data.db.metadata.UserReader newUserReader() {
+		return new Firebird30UserReader(getDialect());
+	}
+
 }

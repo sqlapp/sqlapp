@@ -60,6 +60,20 @@ with a named sequence take their values before the insert.
 On 2027-01-02 `FirebirdGeneratedKeyCounterTest` passed on 2.5.9 (block fetch only), 3.0,
 4.0 and 5.0. Jaybird connects to 2.5 only with `enableProtocol=*`.
 
+## Users
+
+From Firebird 3.0, reading a catalog includes the users of the server from `SEC$USERS`:
+name, administrator flag, comment, first, middle and last name, inactive state and the
+authentication plugins (`FirebirdUsers` names the specifics). Passwords are never read. An
+administrator sees all users, another user only itself.
+
+`SqlType.CREATE` on a `User` needs a password set with `User.setPassword` and generates
+`CREATE USER` and the comment for each plugin, `SqlType.DROP` generates `DROP USER`. Without
+a plugin the server uses its default one. Custom attributes (`TAGS`) and ALTER are not
+supported. Users belong to the server, not to one database.
+
+On 2027-01-02 `FirebirdUserTest` passed on 3.0, 4.0 and 5.0 with the `Srp` plugin.
+
 ## Row purge
 
 Firebird 4.0 and later support row purge (`rowPurge` of `planMaintenance` and

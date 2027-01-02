@@ -38,6 +38,8 @@ public class Firebird30SqlRegistryFactory extends Firebird25SqlFactoryRegistry {
 		registerSqlFactory(Function.class, SqlType.CREATE, Firebird30CreateFunctionFactory.class);
 		registerSqlFactory(Function.class, SqlType.ALTER, Firebird30AlterFunctionFactory.class);
 		registerSqlFactory(Sequence.class, SqlType.CREATE, Firebird30CreateSequenceFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.CREATE, Firebird30CreateUserFactory.class);
+		registerSqlFactory(dev.sqlapp.data.schemas.User.class, SqlType.DROP, Firebird30DropUserFactory.class);
 		//
 		registerSqlFactory(Package.class, SqlType.CREATE, Firebird30CreatePackageFactory.class);
 		registerSqlFactory(Package.class, SqlType.ALTER, Firebird30AlterPackageFactory.class);

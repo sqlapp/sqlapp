@@ -51,7 +51,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | SAP HANA | 33 | 0 | 5 | 12 | 0 |
 | Informix | 35 | 1 | 5 | 8 | 1 |
 | SAP ASE | 21 | 5 | 17 | 7 | 0 |
-| Firebird | 29 | 1 | 5 | 15 | 0 |
+| Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 21 | 5 | 8 | 16 | 0 |
 | ClickHouse | 13 | 1 | 12 | 24 | 0 |
@@ -225,7 +225,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | SAP HANA | OK | OK | OK | OK | OK | OK | N/A | OK |
 | Informix | OK | OK | OK | OK | OK | OK | Read | OK |
 | SAP ASE | Read | Read | Read | TODO | TODO | TODO | Read | OK |
-| Firebird | OK | OK | TODO | OK | OK | OK | Read | OK |
+| Firebird | OK | OK | OK | OK | OK | OK | Read | OK |
 | HiRDB | N/A | N/A | OK | OK | ? | TODO | Read | TODO |
 | Vertica | Read | Read | Read | Read | TODO | TODO | Read | OK |
 | ClickHouse | TODO | TODO | TODO | TODO | TODO | N/A | N/A | TODO |
@@ -262,6 +262,8 @@ MariaDB table/view and column privileges were updated to `OK` on 2026-12-30. Dir
 MariaDB Role was updated to `OK` on 2026-12-30. CREATE/DROP use hostless identifiers from 10.0.5. CREATE adds the native creator admin membership; memberships and privileges are restored separately. Reserved PUBLIC/NONE names are rejected. See the [creation, deletion and replay limits](../../sqlapp-core-mariadb/README.md#role-creation-and-deletion).
 
 MariaDB User was updated to `OK` on 2026-12-30. From 10.0, users retain host-qualified identities and CREATE/DROP supports native-password provisioning with explicit runtime credentials. Roles are excluded from user metadata from 10.0.5. Authentication configuration/policy restoration remains outside the scope. See the [user scope and permissions](../../sqlapp-core-mariadb/README.md#user-creation-and-deletion).
+
+Firebird User is `OK` from 3.0: users are read from `SEC$USERS` without passwords, and CREATE/DROP needs a password given at run time. Verified on 3.0, 4.0 and 5.0. See [scope](../../sqlapp-core-firebird/README.md#users).
 
 SQL Server User is `OK` from 2005 for SQL database users: object-level CREATE/DROP supports existing login mapping or WITHOUT LOGIN and default schema. From 2012, one-query metadata classifies authentication and refuses to recreate invisible/orphaned INSTANCE mappings without an explicit login. Contained/Windows/external CREATE, login provisioning and ALTER remain excluded. See [scope and permissions](../../sqlapp-core-sqlserver/README.md#database-user-creation-and-deletion).
 
