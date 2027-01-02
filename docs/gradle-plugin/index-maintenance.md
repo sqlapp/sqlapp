@@ -15,7 +15,7 @@ contains `INDEX_REBUILD_OFFLINE`. Index maintenance changes no index definition.
 It never passes `FILLFACTOR`, `PAD_INDEX` or `DATA_COMPRESSION`.
 
 Supported databases: SQL Server 2005 and later, Azure SQL Database, Azure SQL
-Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), [MariaDB 10.5+](#mariadb), and [SQLite 3.37+](#sqlite). Every other
+Managed Instance, [PostgreSQL 10 and later](#postgresql), [AlloyDB 15 to 17](#alloydb), [EDB Postgres Advanced Server 14 to 17](#edb-postgres-advanced-server), [Db2 for Linux, UNIX and Windows 11.5 and later](#db2), [Oracle 18c and later](#oracle), [MySQL 5.7+](#mysql), [MariaDB 10.5+](#mariadb), [SAP ASE 15.7+](#sap-ase), and [SQLite 3.37+](#sqlite). Every other
 database, including SQL Server 2000 and the other products built on PostgreSQL, is
 reported as `UNSUPPORTED`. The design is in
 [database maintenance](../development/maintenance.md#index-maintenance).
@@ -364,6 +364,32 @@ is `FAILED`.
 
 Tested on Oracle Database 18c XE and Oracle AI Database 26ai Free (23.26.4). Not tested on
 Standard Edition.
+
+## SAP ASE {#sap-ase}
+
+SAP ASE 15.7 and later uses the same policy, plan and apply.
+
+- Fragmentation is the percent of the index pages that no entry uses, from
+  `derived_stat(..., 'space utilization')`. It is reported only when less than half of the space
+  that the fill factor of the index leaves for entries is used, and is 0 otherwise. Page density is
+  that space utilization. `scanMode` changes nothing.
+- A rebuild is `REORG REBUILD table index`. It always runs online, so `online: OFF` is an error,
+  and so is a policy that sets `maxDop`, `sortInTempdb` or `waitAtLowPriority`. There is no
+  resumable rebuild.
+- ASE has no `REORGANIZE` here: `REORG RECLAIM_SPACE` did not reduce the pages of an index in our
+  tests. An index between `reorganizeFrom` and `rebuildFrom` is `SKIPPED`.
+- Each partition of a local index is planned and rebuilt by itself. Its number in plans and records
+  is its partition ID.
+- **Tables with allpages locking are not maintained**, because ASE refuses `REORG` for them. This
+  is the default lock scheme, so check the scheme when an index is `EXCLUDED` as `other index`.
+  Recreate such an index, or change the table with `ALTER TABLE ... LOCK DATAROWS`.
+- An index whose name contains `]` is `EXCLUDED` too, because `REORG` does not find it.
+
+The user must own the table or have `sa_role`, both to measure and to rebuild. Indexes of other
+tables are `EXCLUDED` as `not measured`.
+
+Tested on 16.0 SP03 PL02, including round-robin partitions. Semantic partitions need a license that
+the test server does not have, and 15.7 was not run.
 
 ## Planning
 

@@ -50,7 +50,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | OceanBase (MySQL) | 33 | 1 | 6 | 10 | 0 |
 | SAP HANA | 35 | 0 | 3 | 12 | 0 |
 | Informix | 39 | 1 | 1 | 8 | 1 |
-| SAP ASE | 27 | 5 | 11 | 7 | 0 |
+| SAP ASE | 28 | 5 | 10 | 7 | 0 |
 | Firebird | 30 | 1 | 4 | 15 | 0 |
 | HiRDB | 17 | 2 | 15 | 13 | 3 |
 | Vertica | 27 | 4 | 2 | 17 | 0 |
@@ -372,7 +372,7 @@ Oracleのatomic table replacementは、Oracle 18c XEと26ai Freeで実行した�
 | OceanBase (MySQL) | OK | TODO | TODO | TODO | TODO | OK | OK | N/A | OK |
 | SAP HANA | OK | OK | N/A | N/A | N/A | TODO | OK | TODO | OK |
 | Informix | OK | OK | OK | N/A | OK | — | OK | TODO | OK |
-| SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | TODO | OK |
+| SAP ASE | TODO | TODO | TODO | TODO | TODO | TODO | OK | OK | OK |
 | Firebird | N/A | N/A | N/A | N/A | N/A | N/A | OK | TODO | TODO |
 | HiRDB | TODO | TODO | TODO | TODO | TODO | TODO | TODO | TODO | ? |
 | Vertica | N/A | N/A | N/A | N/A | N/A | OK | TODO | N/A | OK |
@@ -424,6 +424,8 @@ EDB EPAS の同じ項目（索引メンテナンスとスロークエリレポ�
 14.18、15.13、16.9、17.5 で実行したうえで、2027-01-01 に `OK` へ更新しました。公開イメージが見つからない
 EPAS 18 では、索引メンテナンスとスロークエリレポートを有効にしていません。quay.io の公開イメージは
 廃止予定で、EnterpriseDB Limited Use License の対象です。
+
+SAP ASE のインデックス保守は、データオンリーロックの表について `OK` です。インデックスまたはインデックスパーティションごとに `REORG REBUILD` を実行します。16.0 SP03 PL02 で検証しました。[範囲と制限](../gradle-plugin/index-maintenance.md#sap-ase)を参照してください。
 
 SAP ASE のスロークエリレポートは、アドホックな文について `OK` です。ステートメントキャッシュから集計します。16.0 SP03 PL02 で検証しました。[要件](../gradle-plugin/slow-query-report.md#sap-ase-requirements)を参照してください。
 

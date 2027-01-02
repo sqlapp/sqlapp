@@ -48,4 +48,10 @@ public class Sybase15_7 extends Sybase {
 	public dev.sqlapp.data.db.slowquery.SlowQueryReader createSlowQueryReader() {
 		return new dev.sqlapp.data.db.dialect.sybase.slowquery.SybaseSlowQueryReader();
 	}
+
+	/** Index maintenance with {@code REORG REBUILD}. */
+	@Override
+	public dev.sqlapp.data.db.maintenance.index.IndexMaintenanceSupport createIndexMaintenanceSupport() {
+		return new dev.sqlapp.data.db.dialect.sybase.maintenance.SybaseIndexMaintenanceSupport();
+	}
 }

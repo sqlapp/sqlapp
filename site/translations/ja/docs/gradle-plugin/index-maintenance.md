@@ -14,7 +14,7 @@
 `FILLFACTOR`、`PAD_INDEX`、`DATA_COMPRESSION` を指定することはありません。
 
 対応データベース: SQL Server 2005 以降、Azure SQL Database、Azure SQL Managed Instance、
-[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)、[SQLite 3.37 以降](#sqlite)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
+[PostgreSQL 10 以降](#postgresql)、[AlloyDB 15〜17](#alloydb)、[EDB Postgres Advanced Server 14〜17](#edb-postgres-advanced-server)、[Db2 for Linux, UNIX and Windows 11.5 以降](#db2)、[Oracle 18c 以降](#oracle)、[MySQL 5.7以降](#mysql)、[MariaDB 10.5以降](#mariadb)、[SAP ASE 15.7 以降](#sap-ase)、[SQLite 3.37 以降](#sqlite)。SQL Server 2000 と、PostgreSQL をもとにしたその他の製品を含む
 ほかのデータベースは `UNSUPPORTED` と報告します。設計は
 [データベースのメンテナンス](../development/maintenance.md#index-maintenance)にあります。
 
@@ -338,6 +338,29 @@ Oracle 18c(12.2.0.2)以降でも、ポリシー、計画、適用は同じです
 
 Oracle Database 18c XE と Oracle AI Database 26ai Free(23.26.4)で確認しました。Standard Edition では
 試験していません。
+
+## SAP ASE {#sap-ase}
+
+SAP ASE 15.7 以降でも、ポリシー、計画、適用は同じです。
+
+- 断片化は、索引のページのうち項目に使われていない割合(%)で、`derived_stat(..., 'space utilization')` から
+  求めます。索引のフィルファクターが項目に残す領域の半分未満しか使われていないときだけ報告し、それ以外は 0 と
+  します。ページ密度はこの領域使用率です。`scanMode` を変えても結果は同じです。
+- 再構築は `REORG REBUILD table index` です。常にオンラインで動くため、`online: OFF` はエラーです。
+  `maxDop`、`sortInTempdb`、`waitAtLowPriority` を設定したポリシーもエラーです。再開可能な再構築はありません。
+- ASE には、ここで使える `REORGANIZE` がありません。試験では、`REORG RECLAIM_SPACE` を実行しても索引のページは
+  減りませんでした。`reorganizeFrom` 以上 `rebuildFrom` 未満の索引は `SKIPPED` です。
+- ローカル索引のパーティションは、1つずつ計画して再構築します。計画と記録での番号は、そのパーティション ID です。
+- **オールページロックの表は保守しません**。ASE が `REORG` を拒否するためです。これは既定のロック方式なので、
+  索引が `other index` として `EXCLUDED` になったときは、ロック方式を確認してください。そのような索引は作り直すか、
+  `ALTER TABLE ... LOCK DATAROWS` で表を変更してください。
+- 名前に `]` を含む索引も `EXCLUDED` です。`REORG` がその索引を見つけられないためです。
+
+測定と再構築のどちらにも、表の所有者であるか、`sa_role` が必要です。それ以外の表の索引は、`not measured` として
+`EXCLUDED` になります。
+
+16.0 SP03 PL02 で確認しました。ラウンドロビンのパーティションも含みます。セマンティックパーティションには、
+試験用サーバーにないライセンスが必要です。15.7 では実行していません。
 
 ## 計画 {#planning}
 

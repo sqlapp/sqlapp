@@ -117,6 +117,16 @@ is restarted after a transfer. A higher next value of the source is not applied.
 On 2027-01-02 `SybaseTableMaintenanceDockerTest` passed on 16.0 SP03 PL02 with both lock
 schemes, both modes, a missing option and a missing table. Older versions were not run.
 
+## Index maintenance
+
+The `indexes` section of a maintenance policy rebuilds indexes with `REORG REBUILD`. Tables with
+allpages locking, the default of ASE, are not maintained. See the
+[scope and limits](../docs/gradle-plugin/index-maintenance.md#sap-ase).
+
+On 2027-01-02 `SybaseIndexMaintenanceDockerTest` passed on 16.0 SP03 PL02: both data-only lock
+schemes, a local index on round-robin partitions, a fill factor, a rebuild during an open
+transaction, and a login without `sa_role`.
+
 ## Slow query report
 
 `reportSlowQueries` and `createSlowQueryReader()` read the ad hoc statements of the statement
