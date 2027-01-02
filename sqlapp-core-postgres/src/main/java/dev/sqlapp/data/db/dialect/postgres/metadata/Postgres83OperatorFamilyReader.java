@@ -26,6 +26,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 import dev.sqlapp.data.db.dialect.Dialect;
+import dev.sqlapp.data.db.dialect.postgres.Postgres91;
 import dev.sqlapp.data.db.metadata.OperatorFamilyReader;
 import dev.sqlapp.data.parameter.ParametersContext;
 import dev.sqlapp.data.schemas.OperatorFamily;
@@ -62,7 +63,13 @@ public class Postgres83OperatorFamilyReader extends OperatorFamilyReader {
 	}
 
 	protected SqlNode getSqlSqlNode(ProductVersionInfo productVersionInfo) {
-		return getSqlNodeCache().getString("operatorFamilies83.sql");
+		// FOR ORDER BY operators exist since 9.1
+		return getSqlNodeCache()
+				.getString(orderByOperators() ? "operatorFamilies91.sql" : "operatorFamilies83.sql");
+	}
+
+	private boolean orderByOperators() {
+		return getDialect() instanceof Postgres91;
 	}
 
 	protected OperatorFamily createOperatorFamily(ExResultSet rs) throws SQLException {
@@ -78,6 +85,10 @@ public class Postgres83OperatorFamilyReader extends OperatorFamilyReader {
 		if (rs.getInt("other_types") != 0) {
 			obj.getSpecifics().put(Postgres83OperatorClassReader.MEMBER_TYPES,
 					getString(rs, "left_type") + ", " + getString(rs, "right_type"));
+		}
+		String sortFamily = orderByOperators() ? getString(rs, "sort_family") : null;
+		if (sortFamily != null) {
+			obj.getSpecifics().put(Postgres83OperatorClassReader.SORT_FAMILY, sortFamily);
 		}
 		return obj;
 	}

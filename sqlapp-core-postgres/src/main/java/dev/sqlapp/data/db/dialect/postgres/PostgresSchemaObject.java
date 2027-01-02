@@ -14,7 +14,7 @@ public record PostgresSchemaObject(Kind kind, String schemaName, String name, St
 		List<String> definition, String dropDefinition, Map<String, String> attributes) {
 	public enum Kind {
 		EXTENSION, COLLATION, FOREIGN_DATA_WRAPPER, SERVER, USER_MAPPING, FOREIGN_TABLE, POLICY, ROW_SECURITY,
-		STATISTICS, PUBLICATION, SUBSCRIPTION
+		STATISTICS, PUBLICATION, SUBSCRIPTION, OPERATOR_FAMILY
 	}
 
 	public PostgresSchemaObject {
@@ -26,8 +26,10 @@ public record PostgresSchemaObject(Kind kind, String schemaName, String name, St
 				|| (parentName != null && parentName.indexOf('\0') >= 0)) {
 			throw new IllegalArgumentException("Schema and parent identifiers must not contain NUL.");
 		}
-		if ((kind == Kind.POLICY || kind == Kind.USER_MAPPING) && (parentName == null || parentName.isEmpty())) {
-			throw new IllegalArgumentException("Containing table/server identity is required for " + kind);
+		if ((kind == Kind.POLICY || kind == Kind.USER_MAPPING || kind == Kind.OPERATOR_FAMILY)
+				&& (parentName == null || parentName.isEmpty())) {
+			throw new IllegalArgumentException(
+					"Containing table/server or index method identity is required for " + kind);
 		}
 		definition = List.copyOf(definition);
 		if (definition.isEmpty()

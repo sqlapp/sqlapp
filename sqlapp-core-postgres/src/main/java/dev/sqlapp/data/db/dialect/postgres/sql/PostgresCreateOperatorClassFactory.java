@@ -21,6 +21,9 @@ package dev.sqlapp.data.db.dialect.postgres.sql;
 
 import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.INDEX_METHOD;
 import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.MEMBER_TYPES;
+import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.OPERATOR_FAMILY;
+import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.OPERATOR_FAMILY_SCHEMA;
+import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.SORT_FAMILY;
 import static dev.sqlapp.data.db.dialect.postgres.metadata.Postgres83OperatorClassReader.STORAGE_TYPE;
 import static dev.sqlapp.util.CommonUtils.list;
 
@@ -59,7 +62,14 @@ public class PostgresCreateOperatorClassFactory extends AbstractCreateOperatorCl
 		}
 		builder.for_().type().space();
 		PostgresCreateOperatorFactory.addType(obj, builder);
-		builder.using().space()._add(indexMethod(obj)).as();
+		builder.using().space()._add(indexMethod(obj));
+		String family = obj.getSpecifics().get(OPERATOR_FAMILY);
+		if (family != null) {
+			builder._add(" FAMILY ");
+			addSchemaName(obj, obj.getSpecifics().get(OPERATOR_FAMILY_SCHEMA), builder);
+			builder._add(getDialect().quote(family));
+		}
+		builder.as();
 		builder.appendIndent(+1);
 		boolean first = true;
 		for (OperatorFamily member : obj.getOperatorFamilies()) {
@@ -67,7 +77,11 @@ public class PostgresCreateOperatorClassFactory extends AbstractCreateOperatorCl
 			builder._add("OPERATOR ")._add(member.getStrategyNumber())._add(" ");
 			addSchemaName(obj, member.getOperatorSchemaName(), builder);
 			builder._add(member.getOperator().getName());
+			String sortFamily = member.getSpecifics().get(SORT_FAMILY);
 			addMemberTypes(member.getSpecifics().get(MEMBER_TYPES), builder);
+			if (sortFamily != null) {
+				builder._add(" FOR ORDER BY ")._add(sortFamily);
+			}
 		}
 		for (FunctionFamily member : obj.getFunctionFamilies()) {
 			first = separator(first, builder);
@@ -87,6 +101,11 @@ public class PostgresCreateOperatorClassFactory extends AbstractCreateOperatorCl
 		if (storage != null) {
 			separator(first, builder);
 			builder._add("STORAGE ")._add(storage);
+		} else if (first) {
+			// The syntax needs an item; the input type as the storage type changes nothing.
+			builder.lineBreak();
+			builder._add("STORAGE ");
+			PostgresCreateOperatorFactory.addType(obj, builder);
 		}
 		builder.appendIndent(-1);
 	}

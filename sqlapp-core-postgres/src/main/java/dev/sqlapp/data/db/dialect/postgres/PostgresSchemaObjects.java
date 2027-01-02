@@ -63,7 +63,7 @@ public final class PostgresSchemaObjects {
 	private static void validateScope(SpecificsProperty<?> owner, List<PostgresSchemaObject> objects) {
 		for (var object : objects) {
 			boolean schemaScoped = switch (object.kind()) {
-			case COLLATION, FOREIGN_TABLE, POLICY, ROW_SECURITY, STATISTICS -> true;
+			case COLLATION, FOREIGN_TABLE, POLICY, ROW_SECURITY, STATISTICS, OPERATOR_FAMILY -> true;
 			default -> false;
 			};
 			if (owner instanceof dev.sqlapp.data.schemas.Schema schema) {

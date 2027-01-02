@@ -93,4 +93,24 @@ class PostgresOperatorFactoryTest {
 		assertEquals(expected, sql(restored, SqlType.CREATE, true));
 		assertEquals("DROPOPERATORCLASSapp.opsUSINGGIN", sql(restored, SqlType.DROP, true));
 	}
+
+	@Test
+	void operatorClassNamesItsFamilyAndSortFamily() {
+		Schema schema = new Schema("app");
+		schema.setDialect(dialect);
+		OperatorClass operatorClass = new OperatorClass("ops");
+		schema.getOperatorClasses().add(operatorClass);
+		operatorClass.setDataTypeName("int4");
+		operatorClass.setIndexType("gist");
+		operatorClass.getSpecifics().put("OPERATOR_FAMILY", "My family");
+		assertEquals("CREATEOPERATORCLASSapp.opsFORTYPEINTUSINGGISTFAMILYapp.\"Myfamily\"ASSTORAGEINT",
+				sql(operatorClass, SqlType.CREATE, true));
+		operatorClass.getSpecifics().put("OPERATOR_FAMILY_SCHEMA", "other");
+		OperatorFamily distance = new OperatorFamily().setStrategyNumber(15);
+		distance.setOperatorName("<->").setOperatorSchemaName("pg_catalog");
+		distance.getSpecifics().put("SORT_FAMILY", "pg_catalog.float_ops");
+		operatorClass.getOperatorFamilies().add(distance);
+		assertEquals("CREATEOPERATORCLASSopsFORTYPEINTUSINGGISTFAMILYother.\"Myfamily\"AS"
+				+ "OPERATOR15pg_catalog.<->FORORDERBYpg_catalog.float_ops", sql(operatorClass, SqlType.CREATE, false));
+	}
 }

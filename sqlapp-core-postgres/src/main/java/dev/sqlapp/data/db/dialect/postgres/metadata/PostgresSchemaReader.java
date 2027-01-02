@@ -107,13 +107,17 @@ public class PostgresSchemaReader extends SchemaReader {
 	@Override
 	protected void setSchemaAfter(Connection connection, Schema schema) {
 		super.setSchemaAfter(connection, schema);
-		if (!getDialect().getClass().getPackageName().equals("dev.sqlapp.data.db.dialect.postgres")) {
-			return;
-		}
+		var reader = new PostgresSchemaObjectReader(getDialect());
+		var objects = new java.util.ArrayList<dev.sqlapp.data.db.dialect.postgres.PostgresSchemaObject>();
 		try {
-			new PostgresSchemaObjectReader(getDialect()).markExtensionMembers(connection, schema);
-			dev.sqlapp.data.db.dialect.postgres.PostgresSchemaObjects.set(schema,
-					new PostgresSchemaObjectReader(getDialect()).readSchema(connection, schema.getName()));
+			if (getDialect().getClass().getPackageName().equals("dev.sqlapp.data.db.dialect.postgres")) {
+				reader.markExtensionMembers(connection, schema);
+				objects.addAll(reader.readSchema(connection, schema.getName()));
+			} else if (newOperatorClassReader() != null) {
+				// An operator class names its family, so every product that reads the classes needs them.
+				objects.addAll(reader.readOperatorFamilies(connection, schema.getName()));
+			}
+			dev.sqlapp.data.db.dialect.postgres.PostgresSchemaObjects.set(schema, objects);
 		} catch (SQLException exception) {
 			throw new IllegalStateException("Failed to read PostgreSQL objects in schema " + schema.getName(),
 					exception);

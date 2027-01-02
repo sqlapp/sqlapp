@@ -17,6 +17,18 @@ import dev.sqlapp.data.db.dialect.postgres.PostgresSchemaObjects;
  * boundaries.
  */
 public class PostgresCreateSchemaFactory extends CreateSchemaFactory {
+	/** An operator needs its function and types, which the shared order creates later. */
+	@Override
+	protected void initialize() {
+		super.initialize();
+		var order = new java.util.ArrayList<>(getCreateCollectionOrder());
+		var operators = List.of("operators", "operatorClasses");
+		order.removeAll(operators);
+		order.addAll(order.indexOf("procedures") + 1, operators);
+		getCreateCollectionOrder().clear();
+		getCreateCollectionOrder().addAll(order);
+	}
+
 	@Override
 	protected void addCreateSortedSchemaObjectCollection(String property,
 			List<? extends AbstractSchemaObject<?>> objects, List<SqlOperation> sql) {
@@ -35,6 +47,9 @@ public class PostgresCreateSchemaFactory extends CreateSchemaFactory {
 			List<SqlOperation> sql) {
 		if (property.equals("views")) {
 			append(collection.getSchema(), Kind.FOREIGN_TABLE, sql);
+		}
+		if (property.equals("operatorClasses")) {
+			append(collection.getSchema(), Kind.OPERATOR_FAMILY, sql);
 		}
 		super.addCreateSchemaObjectCollection(property, collection, sql);
 	}

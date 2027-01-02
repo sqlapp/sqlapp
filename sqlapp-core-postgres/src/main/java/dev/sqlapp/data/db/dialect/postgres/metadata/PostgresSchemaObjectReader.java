@@ -127,7 +127,104 @@ public class PostgresSchemaObjectReader {
 			read(connection, Kind.STATISTICS, statisticsSql(), schema, objects);
 		}
 		addPrivileges(connection, schema, objects);
+		if (since(DialectHolder.postgreSQL83)) {
+			objects.addAll(readOperatorFamilies(connection, schema));
+		}
 		return List.copyOf(objects);
+	}
+
+	/**
+	 * The operator families of a schema. The first definition creates the family;
+	 * each member that no operator class takes follows as its own statement.
+	 */
+	public List<PostgresSchemaObject> readOperatorFamilies(Connection connection, String schema) throws SQLException {
+		var objects = new ArrayList<PostgresSchemaObject>();
+		read(connection, Kind.OPERATOR_FAMILY, operatorFamilySql(), schema, objects);
+		if (objects.isEmpty()) {
+			return List.of();
+		}
+		var members = new java.util.HashMap<List<String>, List<String>>();
+		try (var statement = connection.prepareStatement(operatorFamilyMemberSql())) {
+			statement.setString(1, schema);
+			statement.setString(2, schema);
+			try (var rs = statement.executeQuery()) {
+				while (rs.next()) {
+					members.computeIfAbsent(List.of(rs.getString("family_name"), rs.getString("method_name")),
+							ignored -> new ArrayList<>()).add(rs.getString("member"));
+				}
+			}
+		}
+		return objects.stream().map(object -> {
+			var definition = new ArrayList<>(object.definition());
+			for (String member : members.getOrDefault(List.of(object.name(), object.parentName()), List.of())) {
+				definition.add("ALTER " + target(object.kind(), object.schemaName(), object.name(), object.parentName())
+						+ " ADD " + member);
+			}
+			return new PostgresSchemaObject(object.kind(), object.schemaName(), object.name(), object.parentName(),
+					definition, object.dropDefinition(), object.attributes());
+		}).toList();
+	}
+
+	String operatorFamilySql() {
+		String name = "quote_ident(n.nspname) || '.' || quote_ident(f.opfname) || ' USING ' || quote_ident(m.amname)";
+		return """
+				SELECT n.nspname AS schema_name,f.opfname AS name,m.amname AS parent_name,
+				 'CREATE OPERATOR FAMILY ' || %1$s AS ddl,'DROP OPERATOR FAMILY ' || %1$s AS drop_sql,
+				 pg_catalog.pg_get_userbyid(f.opfowner) AS owner,pg_catalog.obj_description(f.oid,'pg_opfamily') AS remarks
+				 FROM pg_catalog.pg_opfamily f JOIN pg_catalog.pg_namespace n ON n.oid=f.opfnamespace
+				 JOIN pg_catalog.pg_am m ON m.oid=f.opfmethod
+				 WHERE n.nspname=? AND n.nspname NOT IN ('pg_catalog','information_schema')
+				 AND %2$s ORDER BY f.opfname,m.amname
+				""".formatted(name, notExtension("f", "pg_opfamily"));
+	}
+
+	/**
+	 * The members that the operator class readers leave out, in the syntax of ALTER
+	 * OPERATOR FAMILY ... ADD. The condition is the opposite of the one in
+	 * operatorFamilies83.sql and functionFamilies83.sql.
+	 */
+	String operatorFamilyMemberSql() {
+		String sort = since(DialectHolder.postgreSQL91) ? """
+				 || CASE WHEN a.amoppurpose='o' THEN (SELECT ' FOR ORDER BY ' || quote_ident(sn.nspname) || '.' || quote_ident(sf.opfname)
+				 FROM pg_catalog.pg_opfamily sf JOIN pg_catalog.pg_namespace sn ON sn.oid=sf.opfnamespace
+				 WHERE sf.oid=a.amopsortfamily) ELSE '' END""" : "";
+		String operators = """
+				SELECT f.opfname AS family_name,m.amname AS method_name,1 AS kind,a.amopstrategy AS number,
+				 'OPERATOR ' || a.amopstrategy || ' ' || quote_ident(pn.nspname) || '.' || p.oprname || ' (' || %s || ', ' || %s || ')'%s AS member
+				 FROM pg_catalog.pg_amop a JOIN pg_catalog.pg_opfamily f ON f.oid=a.amopfamily
+				 JOIN pg_catalog.pg_operator p ON p.oid=a.amopopr JOIN pg_catalog.pg_namespace pn ON pn.oid=p.oprnamespace
+				""".formatted(typeName("a.amoplefttype"), typeName("a.amoprighttype"), sort);
+		String functions = """
+				SELECT f.opfname,m.amname,2,a.amprocnum,
+				 'FUNCTION ' || a.amprocnum || ' (' || %s || ', ' || %s || ') ' || quote_ident(pn.nspname) || '.' || quote_ident(p.proname)
+				 || '(' || array_to_string(ARRAY(SELECT %s FROM generate_series(0,p.pronargs-1) AS s(i) ORDER BY s.i),', ') || ')'
+				 FROM pg_catalog.pg_amproc a JOIN pg_catalog.pg_opfamily f ON f.oid=a.amprocfamily
+				 JOIN pg_catalog.pg_proc p ON p.oid=a.amproc JOIN pg_catalog.pg_namespace pn ON pn.oid=p.pronamespace
+				""".formatted(typeName("a.amproclefttype"), typeName("a.amprocrighttype"), typeName("p.proargtypes[s.i]"));
+		return operators + looseMember("pg_amop", "a.amoplefttype", "a.amoprighttype") + " UNION ALL " + functions
+				+ looseMember("pg_amproc", "a.amproclefttype", "a.amprocrighttype") + " ORDER BY 1,2,3,4,5";
+	}
+
+	private String looseMember(String catalog, String left, String right) {
+		return """
+				 JOIN pg_catalog.pg_namespace n ON n.oid=f.opfnamespace JOIN pg_catalog.pg_am m ON m.oid=f.opfmethod
+				 WHERE n.nspname=? AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_depend d
+				 WHERE d.classid=CAST('pg_catalog.%s' AS regclass) AND d.objid=a.oid
+				 AND d.refclassid=CAST('pg_catalog.pg_opclass' AS regclass))
+				 AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_opclass c WHERE c.opcfamily=f.oid
+				 AND ((%s=c.opcintype AND %s=c.opcintype)
+				 OR NOT EXISTS (SELECT 1 FROM pg_catalog.pg_opclass o WHERE o.opcfamily=f.oid AND o.oid<>c.oid)))
+				""".formatted(catalog, left, right);
+	}
+
+	private String typeName(String oid) {
+		return """
+				(SELECT CASE WHEN tn.nspname='pg_catalog' THEN COALESCE(e.typname,t.typname)
+				 ELSE quote_ident(tn.nspname) || '.' || quote_ident(COALESCE(e.typname,t.typname)) END
+				 || CASE WHEN e.oid IS NULL THEN '' ELSE '[]' END
+				 FROM pg_catalog.pg_type t JOIN pg_catalog.pg_namespace tn ON tn.oid=t.typnamespace
+				 LEFT JOIN pg_catalog.pg_type e ON t.typelem=e.oid AND t.typlen=-1 AND e.typarray=t.oid
+				 WHERE t.oid=%s)""".formatted(oid);
 	}
 
 	private void addForeignColumnDetails(Connection connection, String schema, List<PostgresSchemaObject> objects)
@@ -341,6 +438,7 @@ public class PostgresSchemaObjectReader {
 		case POLICY -> "POLICY " + quote(name) + " ON " + quote(schema) + "." + quote(parent);
 		case USER_MAPPING ->
 			"USER MAPPING FOR " + (name.equals("PUBLIC") ? "PUBLIC" : quote(name)) + " SERVER " + quote(parent);
+		case OPERATOR_FAMILY -> "OPERATOR FAMILY " + qualified + " USING " + quote(parent);
 		case EXTENSION, SERVER, PUBLICATION, SUBSCRIPTION -> kind.name() + " " + quote(name);
 		default -> kind.name() + " " + qualified;
 		};

@@ -26,6 +26,8 @@ class PostgresSchemaObjectQueryTest {
 			assertEquals(version >= 14, reader.subscriptionSql().contains("s.substream"));
 			assertEquals(version >= 17, reader.subscriptionSql().contains("s.subfailover"));
 			assertEquals(version >= 13, reader.statisticsSql().contains("s.stxstattarget"));
+			assertDoesNotThrow(reader::operatorFamilySql);
+			assertTrue(reader.operatorFamilyMemberSql().contains("a.amoppurpose"));
 			assertDoesNotThrow(reader::fdwSql);
 			assertDoesNotThrow(reader::userMappingSql);
 			assertDoesNotThrow(reader::foreignTableSql);
