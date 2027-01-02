@@ -48,6 +48,11 @@ MASKED のレポートには安全にマスクした SELECT/WITH 本文が現れ
 依存関係を削除してください。データベーステストでテストデータを投入し、テーブルを比較するには
 [`sqlapp-dbtest`](data/database-tests.md) を使ってください。以前の基底クラスを置き換えるものではありません。
 
+## SQLite のカタログ {#sqlite-catalog}
+
+カタログリーダーは、SQLite のデータベースを名前のないカタログ 1 つとして返すようになりました。以前は何も返さなかったため、
+既定のターゲット `catalog` で `exportSchemaXml` を実行すると、空のファイルが出力されていました。出力にはスキーマと設定が含まれます。
+
 ## H2 と HSQLDB のシステムスキーマ {#system-schemas-of-h2-and-hsqldb}
 
 - H2 と HSQLDB の Catalog の CREATE は、`INFORMATION_SCHEMA`、`SYSTEM_LOBS` と、そのオブジェクトの権限を生成しなくなりました。

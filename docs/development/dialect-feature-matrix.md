@@ -62,7 +62,7 @@ Number of features by mark, without the table of objects that PostgreSQL does no
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
-| SQLite | 21 | 1 | 0 | 28 | 0 |
+| SQLite | 22 | 0 | 0 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
 | Access (MDB) | 8 | 2 | 0 | 40 | 0 |
 
@@ -240,7 +240,7 @@ SQL Server DB link is `Partial` from 2005 for instance-level PublicDbLink linked
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
 | H2 | OK | OK | OK | OK | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
@@ -460,8 +460,7 @@ is `N/A`, because UCanAccess has no statement for it.
 
 SQLite was updated on 2027-01-02. Index maintenance is `OK` for 3.37+, after it ran on 3.55.0; see the
 [scope](../gradle-plugin/index-maintenance.md#sqlite). `VACUUM` was already generated through `SqlType.DEFRAG`. Server
-settings are `Partial`: `getSettingReader()` reads the pragmas, but a catalog export does not contain them, because
-the JDBC driver reports no catalog. Atomic table replacement is `OK` for database files with `journal_mode = WAL`, after
+settings are `OK`: `getSettingReader()` reads the pragmas, and a catalog export contains them. Atomic table replacement is `OK` for database files with `journal_mode = WAL`, after
 a transfer and its rollback ran on 3.55.0.
 
 Roles, users, table privileges and linked tables (DB link) of H2 followed on the same day, after they ran on 2.5.252.

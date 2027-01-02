@@ -61,7 +61,7 @@ PostgreSQL を基準に、各 Dialect モジュールが実装している機能
 | Phoenix | 11 | 2 | 4 | 33 | 0 |
 | H2 | 29 | 0 | 0 | 21 | 0 |
 | HSQLDB | 32 | 0 | 0 | 18 | 0 |
-| SQLite | 21 | 1 | 0 | 28 | 0 |
+| SQLite | 22 | 0 | 0 | 28 | 0 |
 | DuckDB | 25 | 0 | 0 | 25 | 0 |
 | Access (MDB) | 8 | 2 | 0 | 40 | 0 |
 
@@ -235,7 +235,7 @@ SQL Server DB linkは2005以降のインスタンス単位のPublicDbLinkリン�
 | Phoenix | N/A | N/A | N/A | Read | N/A | N/A | N/A | N/A |
 | H2 | OK | OK | OK | OK | N/A | N/A | N/A | OK |
 | HSQLDB | OK | OK | OK | OK | OK | OK | N/A | OK |
-| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | Partial |
+| SQLite | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | DuckDB | N/A | N/A | N/A | N/A | N/A | N/A | N/A | OK |
 | Access (MDB) | N/A | N/A | N/A | N/A | N/A | N/A | N/A | N/A |
 
@@ -451,8 +451,7 @@ UCanAccess に対応する文がないため `N/A` です。
 
 SQLite は 2027-01-02 に更新しました。インデックス保守は 3.37 以降で `OK` です(3.55.0 で実行済み)。
 [対応範囲](../gradle-plugin/index-maintenance.md#sqlite)を参照してください。`VACUUM` は以前から `SqlType.DEFRAG` で生成できます。
-サーバー設定は `Partial` です。`getSettingReader()` で PRAGMA を読み取れますが、JDBC ドライバーがカタログを返さないため、
-カタログのエクスポートには含まれません。テーブルのアトミック置換は、`journal_mode = WAL` のデータベースファイルで `OK` です
+サーバー設定は `OK` です。`getSettingReader()` で PRAGMA を読み取り、カタログのエクスポートにも含めます。テーブルのアトミック置換は、`journal_mode = WAL` のデータベースファイルで `OK` です
 (3.55.0 で転送とロールバックを実行済み)。
 
 ## SQL 操作とトランザクション {#sql-operations-and-transactions}

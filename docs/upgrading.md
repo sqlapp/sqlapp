@@ -61,6 +61,11 @@ reported as a difference.
 released. Remove the dependency. To load test data and compare tables in database tests, use
 [`sqlapp-dbtest`](data/database-tests.md); it does not replace the former base classes.
 
+## SQLite catalog
+
+The catalog reader returns one catalog without a name for a SQLite database. It returned none before, so `exportSchemaXml`
+with the default target `catalog` wrote an empty file. The export now contains the schemas and the settings.
+
 ## System schemas of H2 and HSQLDB
 
 - CREATE of an H2 or HSQLDB Catalog no longer generates `INFORMATION_SCHEMA`, `SYSTEM_LOBS` and the privileges on their
